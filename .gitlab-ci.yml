@@ -65,11 +65,12 @@ variables:
     - *wait-dind
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
-# --- Probe (T5): misst die Runner-Annahmen, bevor die übrigen Jobs auf sie bauen. Bricht nichts, meldet nur. --------
-# Wenn alles gemessen und in DEPLOYMENT eingetragen ist, auf `when: manual` stellen oder entfernen (WORKLOG).
+# --- Probe (T5): misst die Runner-Annahmen. Gemessen am 2026-11-18, Ergebnis in DEPLOYMENT (Spike e).
+# Nur noch von Hand starten, z. B. nach einer Änderung am Runner. Bricht nichts, meldet nur.
 probe:runner:
   stage: .pre
   extends: .dind
+  when: manual
   allow_failure: true
   services:
     - name: postgres:18
