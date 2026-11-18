@@ -5,6 +5,7 @@
 > **Referenz-Hardware** (Produkt-Referenz, nicht die <redacted>, D16) für alle Leistungs-Kriterien: 4 CPU-Kerne, 8 GB RAM, NVMe-SSD für `/config`, DB und `/transcode`, NVIDIA-GPU ab Turing für NVENC.
 
 ## M0: Fundament
+Zerlegt in umsetzbare Schritte mit Fertig-Kriterien: [M0_TASKS.md](M0_TASKS.md) (Zuschnitt D58).
 - [x] Ordner `plex-clon` → `snugshelf` umbenennen, Repo (`git init -b main`, Remote `gitlab.example.org/private/snugshelf`), `LICENSE.md` (AGPL-3.0 aus Nachbarrepo kopieren, D14), `.gitignore`, `CLAUDE.md`
 - [ ] Solution-Gerüst laut [ARCHITECTURE.md](ARCHITECTURE.md) §3, Test-Projekte, `Directory.Build.props` (Nullable, TreatWarningsAsErrors)
 - [ ] `web/`-Gerüst: Vite + React + TS (relative Assets, `Http:BaseUrl` zur Laufzeit), i18next (de/en), Routing, API-Client-Generierung, `web/src/platform/secure.ts` samt ESLint-Regel gegen Secure-Context-APIs außerhalb (D36)
@@ -12,9 +13,9 @@
 - [ ] Dockerfile (Cross-Build, Volumes mit UID 1000) + `.gitlab-ci.yml` (test → build → verify → publish `:edge`, `needs` per CI-Lint prüfen), `openapi:check` + `tools/export-openapi.sh`, `license:check`
 - [ ] Spikes vor dem DB-Code: Npgsql-Übersetzungen auf ICU-Collations (postgres:18), jellyfin-ffmpeg-Pakete für noble amd64 + arm64, Stand von PG 19 (GA, `postgres:19`, `postgresql-client-19`), Erkennung von Transaction-Poolern (`pg_backend_pid`, PgBouncer in der CI)
 - [ ] Konfiguration, Zeitzone, Serilog mit Rotation und Maskierung von `st`, Health-Endpunkte + `healthcheck`-Unterbefehl (ohne Host), Graceful Shutdown und feste Startreihenfolge (ARCHITECTURE §9), Startprüfung schreibbarer Ordner, `GET /system/info`, „Über“-Seite (AGPL §13)
-- [ ] Admin-Hinweise (`AdminNotice` mit Dedupe, SSE-Event `notice`), weil schon die `Http:TrustedProxies`-Warnung in M0 sie braucht
+- [ ] Admin-Hinweise (`AdminNotice` mit Dedupe, SSE-Event `notice`), weil schon die `Http:TrustedProxies`-Warnung in M0 sie braucht. Dazu die SSE-Basis (`/events` mit Header-Auth, Heartbeat, Boot-ID, `resync`, `IEventVisibility`) und die Timer-Infrastruktur (Cronos, `Server:TimeZone`), D58
 - [ ] DB-Schicht laut [features/DATABASE.md](features/DATABASE.md): `IDatabaseProvider`, Postgres 18/19 (Standard, D25) + SQLite, getrennte Migrations-Projekte, `tools/add-migration.sh`, `database.lock`, Start-Lock (D26, eigene Verbindung, Verhalten bei Verlust), Tests gegen beide Provider, compose-Beispiele (PGDATA-Pfad ab PG 18)
-- [ ] Schlüsselverwaltung: Data Protection in `/config/keys`, eigene JWT- und HMAC-Schlüssel mit `kid` und Rotation, Sofort-Rotation über `POST /admin/keys/rotate` mit `revokeLogins` (D33), CLI `snugshelf keys rotate --now [--keep-logins]` nur bei gestopptem Server (beendet offene Sessions, D41), CLI-Wrapper `snugshelf` im Image, Unterbefehle vor dem Host (D41) mit Schema-Prüfung und `db upgrade` für `Database:AutoMigrate=false` (D50)
+- [ ] Schlüsselverwaltung: Data Protection in `/config/keys`, eigene JWT- und HMAC-Schlüssel mit `kid` und Rotation, Pseudonym-Schlüssel (D37), Sofort-Rotation über `POST /admin/keys/rotate` mit `revokeLogins` (D33), CLI `snugshelf keys rotate --now [--keep-logins]` nur bei gestopptem Server (beendet offene Sessions, D41), CLI-Wrapper `snugshelf` im Image, Unterbefehle vor dem Host (D41) mit Schema-Prüfung und `db upgrade` für `Database:AutoMigrate=false` (D50)
 - [ ] Auth: Ersteinrichtung mit Setup-Token bzw. Admin per Env (D18), Login, JWT + Refresh pro Device mit Prüfung von `gen` und `Disabled` je Request (Cache, verworfen nach dem Commit, D45), `did` und `iatms` im Token und `Device.AccessRevokedAt` (D56), Sicherheits-Audit `SecurityAudit` (D51), Reuse-Erkennung (`FamilyId`) und Reuse-Intervall (D29, nur ohne Widerruf, Web Locks in der SPA mit Fallback ohne Secure Context, D36), `TokenGeneration`, `LastActivityAt` (D27), „Abmelden auf allen Geräten“
 - [ ] User-Verwaltung (Admin): Einladung, Reset-Code (Codes im Body, D42), Sperren und Entsperren, Löschen mit/ohne Historie (Systemuser `deleted`), der letzte aktive Admin lässt sich nicht sperren, löschen oder herabstufen und CLI `snugshelf admin reset-password` als Notzugang, auch im Betrieb (D38). Das Löschen folgt der Tabelle in ARCHITECTURE §7 (D37), sie wächst mit jeder neuen User-Tabelle und wird dort mitgetestet (`PlayEvent` M2, `PlaybackSession` und `UserShowPrefs` M3, `ImportRecord` und `ImportAccountMap` M3.5, `KeepMark` (mit Admin-Schutz an `deleted`), `CleanupRuleUser` und `CleanupAuditEntry` M4, `ApiKey` und `DeviceCode` M5)
 - [ ] Signierte Medien-URLs (`IMediaUrlSigner`, D17): Session-Token ohne festes Ablaufdatum (Pfadsegment bei HLS) und Bild-Token in 24-h-Fenstern (gültig bis N+1), dazu `ISessionLiveness` (Core) mit Test-Double. Sicherheitstests, soweit sie ohne `PlaybackSession` gehen (Signatur, Generation, Bildfenster). Die echte `ISessionLiveness` über `PlaybackSession` samt ihren Sicherheitstests gehört zu M3. M1 (Bilder) und M3 (Wiedergabe) nutzen den Signierer nur noch
@@ -22,15 +23,12 @@
 
 **Ausstiegskriterien:** Container startet mit Postgres und mit SQLite. Eine zweite Instanz auf derselben DB startet nicht. `/setup` ohne Token → 403. Alle Sicherheitstests aus ARCHITECTURE §10, die M0 betreffen, sind grün. Das Image läuft als UID 1000.
 
-**Bei der Umsetzung klären** (Re-Review 1752, ohne Text in den Feature-Docs):
-- S-1: Startreihenfolge vollständig in einer Liste (ARCHITECTURE §9), inkl. `/transcode`-Aufräumen, Ordnerprüfung, `database.lock`, Postgres-Version, Pooler-Erkennung, Setup-Token, Env-Admin; Schlusssatz von §9 einordnen
-- S-4: FKs `RefreshToken.DeviceId`, `ApiKey.DeviceId`, `PlaybackSession.DeviceId` festlegen (`RESTRICT` oder `CASCADE`, wichtig für das Löschen von Devices in `housekeeping`)
-- E-9: Uhrensprung zurück, `AccessRevokedAt` liegt in der Zukunft → neue Tokens des Devices 401 (D56), Verhalten festlegen und mit Fake-Clock testen
+**Bei der Umsetzung klären** (Re-Review 1752): im M0-Durchgang entschieden. S-1 → ARCHITECTURE §9 (D54), S-4 → D57, E-9 → D56 (Device beim Login).
 
 ## M1: Bibliotheken und Scan (Filme, Serien)
 - [ ] Bibliotheken anlegen (Typ, mehrere Ordner als `LibraryFolder`, Land für Altersfreigaben `RatingCountry`), Zugriff pro User
 - [ ] Altersfreigabe: `AgeRating`, `EffectiveAgeRating`, `MaxAge`, `UnratedPolicy`, zentraler Filter `VisibleItemsFor(user)` mit Architekturtest
-- [ ] Job-System + Admin-Seite „Aufgaben" mit SSE-Fortschritt, Abgrenzung Job/Timer (D54, `Job` mit Ziel und `Parameters`, `Queued` übersteht einen Neustart, `WaitingForApproval` nie, `housekeeping` als Job mit allen Aufbewahrungsfristen, nächtliche Kette `Jobs:NightlyCron`, D57), `IEventVisibility` mit Empfänger-Tabelle, SSE-Wiederaufnahme mit Boot-ID und `resync`
+- [ ] Job-System + Admin-Seite „Aufgaben" mit SSE-Fortschritt, Abgrenzung Job/Timer (D54, `Job` mit Ziel und `Parameters`, `Queued` übersteht einen Neustart, `WaitingForApproval` nie, `housekeeping` als Job mit allen Aufbewahrungsfristen, nächtliche Kette `Jobs:NightlyCron`, D57), Job-Events über die SSE-Basis aus M0 (D58)
 - [ ] Backup-Job + `snugshelf db restore` (beide Provider, DB + Schlüssel, Manifest mit Schema-Stand, lehnt neueres Schema ab (D50), Restore-Marke `InProgress|Ready` in der DB und Nachlauf beim ersten Start: widerruft Anmeldungen, `DatabaseRestored` (D52), `pre-restore`-Archiv und CLI `db backup` (D55), optional mit Passphrase über Argon2id + AES-GCM mit Archiv-Header, Client je Postgres-Major), Backup vor jeder Migration, CI-Restore-Test
 - [ ] Scanner: Discover, Namens-Parser Film/Serie (Testtabelle!), ffprobe-Analyse, externe Untertitel, `AddedAt`-Rangfolge mit `AddedAtSource` (D19), Erst-Scan je Ordner (`InitialScanCompletedAt`), *arr-`dateAdded` per Massenabruf je Scan (kein Aufruf pro Datei, im Benchmark messen), Belege für alte MTimes aus realen Entpacker-Ausgaben (SABnzbd/NZBGet) in der Testtabelle
 - [ ] Missing-Handling (`MissingSince`, `RemovedAt`, Reaktivierung mit `ReactivatedAt`) + Massenverlust-Schutz
@@ -42,7 +40,7 @@
 
 **Bei der Umsetzung klären** (Re-Review 1752, ohne Text in den Feature-Docs):
 - GAP-3 und T-2: Lock-Katalog mit Schlüsseln (`scan:{libraryId}`, `cleanup-run`, `import-source:{id}`, `trash`, `keys`, `admin-set` …) und globaler Reihenfolge; Quellen mit `ImportSourceLibrary` ohne Quell-Items, `trash` bei `library-delete`/Ordner-Entfernung, Teil-Scan nach `DeleteViaArr` einstellen statt abwarten, Haltedauer über alle Batches
-- GAP-6: Startschritt 6 (`EXECUTING` fortsetzen) als `cleanup-run` unter dem Lauf-Lock statt außerhalb eines Jobs
+- GAP-6: Startschritt 12 (`EXECUTING` fortsetzen) als `cleanup-run` unter dem Lauf-Lock statt außerhalb eines Jobs
 - GAP-4: Signatur von `IItemPurgeParticipant` für Item-Mengen, Bibliothek und Ordner, Rückgabe der Zähler, Zeitpunkt der `TrashEntry`-Löschung bei `LibraryDelete`
 - GAP-7: Betreiber-Anleitung „CLI bei gestopptem Server“ für compose (`run --rm --no-deps`) und Kubernetes (`replicas: 0`, einmaliger Pod), Neustart-Schleife nach `InProgress`
 - GAP-8 (Rest): Was Admins in `GET /libraries` bei `DeletingAt` sehen (`deletingAt`, `jobId`)

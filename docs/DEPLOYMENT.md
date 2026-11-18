@@ -7,7 +7,7 @@
 ```dockerfile
 # Cross-Build: SDK- und Node-Stufe laufen auf der Build-Plattform, nur die Runtime je Zielplattform (kein QEMU für dotnet/npm)
 # 1) WebUI
-FROM --platform=$BUILDPLATFORM node:22-alpine AS web
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /web
 COPY web/package*.json ./
 RUN npm ci
@@ -79,7 +79,7 @@ test:server:
 
 test:web:
   stage: test
-  image: node:22-alpine
+  image: node:24-alpine
   script: [cd web, npm ci, npm run lint, npm run typecheck, npm test -- --run]
 
 migrations:check:        # beide Provider: Modell und Migrationen müssen übereinstimmen

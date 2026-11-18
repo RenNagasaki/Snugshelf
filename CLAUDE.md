@@ -18,8 +18,9 @@ Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme
 | Import der Wiedergabe-Historie (Plex zuerst) | `docs/features/IMPORT.md` |
 | Dockerfile, GitLab-Pipeline, Betrieb | `docs/DEPLOYMENT.md` |
 | Meilensteine M0 bis M5 (plus M3.5 „Umzug“ vor dem Löschen) | `docs/ROADMAP.md` |
+| M0 in Schritten T0 bis T15 mit Fertig-Kriterien und M0-Sicherheitstests | `docs/M0_TASKS.md` |
 | Reviews (Befunde, nicht der Plan selbst) | `docs/reviews/` |
-| Entscheidungen D1 bis D57, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
+| Entscheidungen D1 bis D58, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
 
 ## Kernregeln des Projekts
 - **Produkt, kein Homelab-Setup (D16):** Entscheidungen gelten für beliebige Betreiber. Die eigene Umgebung (unten) ist nur Machbarkeitsprüfung, nie Begründung.
