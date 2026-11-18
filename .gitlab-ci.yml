@@ -217,13 +217,23 @@ build:image:
         VERSION="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)-edge.$CI_PIPELINE_IID"
       fi
       echo "VERSION=$VERSION"
-    - >
-      docker buildx build --platform linux/amd64,linux/arm64 --pull
-      --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$CI_COMMIT_SHA"
-      --label org.opencontainers.image.source="$CI_PROJECT_URL"
-      --cache-from type=registry,ref="$IMAGE:buildcache"
-      --cache-to type=registry,ref="$IMAGE:buildcache",mode=max
-      -t "$IMAGE_TAG" --push .
+    # Cache-Export und Image-Push nacheinander, nicht in einem Aufruf: Gleichzeitig ließ buildkit am 2026-11-18
+    # zweimal das amd64-Manifest aus (kein PUT im Registry-Log), die Registry wies dann das Attestation-Manifest
+    # mit MANIFEST_BLOB_UNKNOWN ab (#488, #489). Der zweite Aufruf nimmt alles aus dem Cache des Builders.
+    # Ohne Provenance-Attestationen (SBOM und Signatur kommen mit publish:release, DEPLOYMENT), mit Retry für den Push.
+    - |
+      build() {
+        docker buildx build --platform linux/amd64,linux/arm64 \
+          --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$CI_COMMIT_SHA" \
+          --label org.opencontainers.image.source="$CI_PROJECT_URL" \
+          --cache-from type=registry,ref="$IMAGE:buildcache" "$@" .
+      }
+      build --pull --cache-to type=registry,ref="$IMAGE:buildcache",mode=max --output type=cacheonly
+      for i in 1 2 3; do
+        build --provenance=false -t "$IMAGE_TAG" --push && break
+        [ "$i" = 3 ] && exit 1
+        echo "push failed, retry $i/2"; sleep 15
+      done
   after_script:
     - docker buildx rm snugshelf || true
 
@@ -240,6 +250,11 @@ smoke:image:
     matrix:
       - PLATFORM: [linux/amd64, linux/arm64]
   variables:
+    # Docker-Daten des dind liegen per hostPath auf <redacted> und überleben den Job: Namen je Job, after_script räumt auf.
+    SNUG: snug-$CI_JOB_ID
+    SNUGPG: snugpg-$CI_JOB_ID
+    PGC: pg-$CI_JOB_ID
+    NET: snugnet-$CI_JOB_ID
     LITE: SNUGSHELF__Database__Provider=sqlite
     PG: SNUGSHELF__Database__ConnectionString=Host=pg;Username=postgres;Password=smoke
   script:
@@ -250,30 +265,31 @@ smoke:image:
         cat abort.log; test "$code" = "$want" && grep -q "$text" abort.log; }
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
       # SQLite
-      docker run -d --name snug --platform "$PLATFORM" -e "$LITE" "$IMAGE_TAG"
-      wait_healthy snug
-      test "$(docker exec snug id -u)" = 1000
-      test "$(docker exec snug id -g)" = 1000
-      docker exec snug test -f /config/data/snugshelf.db
-      test "$(docker exec snug cat /config/database.lock)" = sqlite
-      docker exec snug /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
-      docker exec snug sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
-      expect_exit 75 "D26" --volumes-from snug -e "$LITE" "$IMAGE_TAG"
+      docker run -d --name "$SNUG" --platform "$PLATFORM" -e "$LITE" "$IMAGE_TAG"
+      wait_healthy "$SNUG"
+      test "$(docker exec "$SNUG" id -u)" = 1000
+      test "$(docker exec "$SNUG" id -g)" = 1000
+      docker exec "$SNUG" test -f /config/data/snugshelf.db
+      test "$(docker exec "$SNUG" cat /config/database.lock)" = sqlite
+      docker exec "$SNUG" /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
+      docker exec "$SNUG" sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
+      expect_exit 75 "D26" --volumes-from "$SNUG" -e "$LITE" "$IMAGE_TAG"
       # Postgres (Standard)
-      docker network create snugnet
-      docker run -d --name pg --network snugnet -e POSTGRES_PASSWORD=smoke postgres:18
-      for i in $(seq 60); do docker exec pg pg_isready -U postgres && break; sleep 2; done
-      docker run -d --name snugpg --network snugnet --platform "$PLATFORM" -e "$PG" "$IMAGE_TAG"
-      wait_healthy snugpg
-      test "$(docker exec snugpg cat /config/database.lock)" = postgres
-      expect_exit 75 "D26" --network snugnet -e "$PG" "$IMAGE_TAG"
+      docker network create "$NET"
+      docker run -d --name "$PGC" --network "$NET" --network-alias pg -e POSTGRES_PASSWORD=smoke postgres:18
+      for i in $(seq 60); do docker exec "$PGC" pg_isready -U postgres && break; sleep 2; done
+      docker run -d --name "$SNUGPG" --network "$NET" --platform "$PLATFORM" -e "$PG" "$IMAGE_TAG"
+      wait_healthy "$SNUGPG"
+      test "$(docker exec "$SNUGPG" cat /config/database.lock)" = postgres
+      expect_exit 75 "D26" --network "$NET" -e "$PG" "$IMAGE_TAG"
       # Abbrüche vor der DB
       expect_exit 78 "Database:ConnectionString" "$IMAGE_TAG"
       expect_exit 73 "chown -R 1000:1000" -e "$LITE" --tmpfs /config:uid=0,gid=0,mode=0755 "$IMAGE_TAG"
   after_script:
-    - docker logs snug || true
-    - docker logs snugpg || true
-    - docker rm -f snug snugpg pg || true
+    - docker logs "$SNUG" || true
+    - docker logs "$SNUGPG" || true
+    - docker rm -f -v "$SNUG" "$SNUGPG" "$PGC" || true
+    - docker network rm "$NET" || true
 
 scan:trivy:
   stage: verify
