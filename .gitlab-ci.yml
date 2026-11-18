@@ -1,9 +1,10 @@
 # Snugshelf-Pipeline (DEPLOYMENT, M0 T5). Scan und Smoke-Test laufen VOR dem Publish.
 #
 # Runner-Annahmen (Spike e, gelesen aus dem Runner-Manifest, gemessen von probe:runner):
-# - Kubernetes-Executor, privilegiert. docker:27-dind hängt als GLOBALER Service (Alias `docker`) an jedem Job,
-#   DOCKER_HOST=tcp://docker:2376 mit TLS kommt aus der Runner-Umgebung. Docker-Jobs deklarieren deshalb KEINEN
-#   eigenen dind-Service (zwei Daemons im selben Pod kämen sich auf 2376 in die Quere).
+# - Kubernetes-Executor, privilegiert. docker:27-dind hängt als GLOBALER Service (Alias `docker`) an jedem Job.
+#   Docker-Jobs deklarieren deshalb KEINEN eigenen dind-Service (zwei Daemons im selben Pod kämen sich auf 2376 in die
+#   Quere). DOCKER_HOST und TLS setzt `.dind` selbst: Die `environment` des Runners kommt nicht im Job an (erster Lauf:
+#   der Client suchte unix:///var/run/docker.sock), dasselbe Muster nutzt sd-mcp-server auf diesem Runner.
 # - Job-Services teilen den Pod, sind also über localhost erreichbar und brauchen verschiedene Ports.
 #   Ob zusätzlich der Alias (z. B. `postgres`) auflöst, misst probe:runner. Die Testjobs fallen auf localhost zurück.
 # - buildkit (docker-container-Treiber) läuft mit network=host im dind-Daemon, damit es dieselbe /etc/hosts sieht wie
@@ -41,16 +42,34 @@ variables:
       files: [web/package-lock.json]
     paths: [.npm]
 
-.docker:
+# dind-Sidecar des Runners: TLS auf 2376, die Zertifikate legt dind ins gemeinsame emptyDir /certs/client.
+.dind:
   image: docker:27
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_CERT_PATH: "/certs/client"
+    DOCKER_TLS_VERIFY: "1"
   before_script:
+    - &wait-dind |
+      # dind braucht ein paar Sekunden für die Zertifikate und den Start des Daemons.
+      for i in $(seq 1 60); do
+        [ -f /certs/client/ca.pem ] && docker info >/dev/null 2>&1 && break
+        echo "waiting for dind ($i/60)"; sleep 2
+      done
+      docker info --format 'dind {{.ServerVersion}} {{.Architecture}}'
+
+.docker:
+  extends: .dind
+  before_script:
+    - *wait-dind
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
 # --- Probe (T5): misst die Runner-Annahmen, bevor die übrigen Jobs auf sie bauen. Bricht nichts, meldet nur. --------
 # Wenn alles gemessen und in DEPLOYMENT eingetragen ist, auf `when: manual` stellen oder entfernen (WORKLOG).
 probe:runner:
   stage: .pre
-  image: docker:27
+  extends: .dind
   allow_failure: true
   services:
     - name: postgres:18
