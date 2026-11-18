@@ -93,13 +93,15 @@ probe:runner:
       docker buildx version && result buildx ok || result buildx FEHLT
       echo "== binfmt arm64 (gilt für den Kernel des ganzen Knotens)"
       docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64 && result binfmt-install ok || result binfmt-install FEHLT
+      # eigener Tag für arm64, sonst laufen die folgenden alpine-Aufrufe unter QEMU
       [ "$(docker run --rm --platform linux/arm64 alpine:3.22 uname -m)" = aarch64 ] && result arm64-run ok || result arm64-run FEHLT
-      echo "== buildkit mit network=host"
-      docker buildx create --name probe --driver docker-container --driver-opt network=host --use >/dev/null && docker buildx inspect --bootstrap | grep -i platforms && result buildkit ok || result buildkit FEHLT
+      echo "== buildkit mit network=host (über einen Context, buildx nimmt TLS nicht aus der Umgebung)"
+      docker context create probe-dind >/dev/null
+      docker buildx create --name probe --driver docker-container --driver-opt network=host --use probe-dind >/dev/null && docker buildx inspect --bootstrap | grep -i platforms && result buildkit ok || result buildkit FEHLT
       echo "== Registry-Auflösung (Pod /etc/hosts vs. dind-Container)"
       getent hosts "$CI_REGISTRY" || true
-      docker run --rm --network host alpine:3.22 getent hosts "$CI_REGISTRY" || true
-      docker run --rm alpine:3.22 getent hosts "$CI_REGISTRY" || true
+      docker run --rm --platform linux/amd64 --network host alpine:3.22 getent hosts "$CI_REGISTRY" || true
+      docker run --rm --platform linux/amd64 alpine:3.22 getent hosts "$CI_REGISTRY" || true
       echo "== Services"
       for i in $(seq 60); do nc -z localhost 5432 2>/dev/null && break; sleep 1; done
       nc -z localhost 5432 && result "localhost:5432 (postgres)" offen || result "localhost:5432 (postgres)" ZU
@@ -196,7 +198,9 @@ build:image:
   needs: [test:server:pg18, test:web, openapi:check, license:check]
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
-    - docker buildx create --name snugshelf --driver docker-container --driver-opt network=host --use
+    # buildx nimmt DOCKER_HOST mit TLS nicht aus der Umgebung, sondern nur über einen Context (GitLab-Doku, probe:runner)
+    - docker context create ci-dind
+    - docker buildx create --name snugshelf --driver docker-container --driver-opt network=host --use ci-dind
     - |
       if [ -n "$CI_COMMIT_TAG" ]; then
         VERSION="${CI_COMMIT_TAG#v}"
