@@ -1,0 +1,255 @@
+# Snugshelf-Pipeline (DEPLOYMENT, M0 T5). Scan und Smoke-Test laufen VOR dem Publish.
+#
+# Runner-Annahmen (Spike e, gelesen aus dem Runner-Manifest, gemessen von probe:runner):
+# - Kubernetes-Executor, privilegiert. docker:27-dind hängt als GLOBALER Service (Alias `docker`) an jedem Job,
+#   DOCKER_HOST=tcp://docker:2376 mit TLS kommt aus der Runner-Umgebung. Docker-Jobs deklarieren deshalb KEINEN
+#   eigenen dind-Service (zwei Daemons im selben Pod kämen sich auf 2376 in die Quere).
+# - Job-Services teilen den Pod, sind also über localhost erreichbar und brauchen verschiedene Ports.
+#   Ob zusätzlich der Alias (z. B. `postgres`) auflöst, misst probe:runner. Die Testjobs fallen auf localhost zurück.
+# - buildkit (docker-container-Treiber) läuft mit network=host im dind-Daemon, damit es dieselbe /etc/hosts sieht wie
+#   der Pod (Registry-Push an Cloudflare vorbei, DEPLOYMENT). probe:runner prüft auch das.
+
+stages: [test, build, verify, publish]
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH
+
+default:
+  interruptible: true
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  NUGET_PACKAGES: $CI_PROJECT_DIR/.nuget/packages
+  npm_config_cache: $CI_PROJECT_DIR/.npm
+
+.nuget-cache:
+  cache:
+    key:
+      prefix: nuget
+      files: [Directory.Packages.props, src/Snugshelf.Server/packages.lock.json]
+    paths: [.nuget/packages]
+
+.npm-cache:
+  cache:
+    key:
+      prefix: npm
+      files: [web/package-lock.json]
+    paths: [.npm]
+
+.docker:
+  image: docker:27
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+# --- Probe (T5): misst die Runner-Annahmen, bevor die übrigen Jobs auf sie bauen. Bricht nichts, meldet nur. --------
+# Wenn alles gemessen und in DEPLOYMENT eingetragen ist, auf `when: manual` stellen oder entfernen (WORKLOG).
+probe:runner:
+  stage: .pre
+  image: docker:27
+  allow_failure: true
+  services:
+    - name: postgres:18
+      alias: postgres
+      variables:
+        POSTGRES_PASSWORD: probe
+    - name: edoburu/pgbouncer:v1.26.1-p0
+      alias: pgbouncer
+      variables:
+        DATABASE_URL: postgres://postgres:probe@localhost:5432/postgres
+        LISTEN_PORT: "6432"
+        POOL_MODE: transaction
+        AUTH_TYPE: plain
+  script:
+    - |
+      result() { printf '%-42s %s\n' "$1" "$2"; }
+      command -v getent >/dev/null || apk add --no-cache musl-utils >/dev/null
+      echo "== Umgebung"; uname -m; nproc; free -m | head -2
+      env | grep -E '^DOCKER_(HOST|TLS_VERIFY|CERT_PATH|TLS_CERTDIR)=' || true
+      echo "== Docker"; docker version --format 'client {{.Client.Version}} / server {{.Server.Version}} {{.Server.Arch}}' && result docker ok || result docker FEHLT
+      docker buildx version && result buildx ok || result buildx FEHLT
+      echo "== binfmt arm64 (gilt für den Kernel des ganzen Knotens)"
+      docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64 && result binfmt-install ok || result binfmt-install FEHLT
+      [ "$(docker run --rm --platform linux/arm64 alpine:3.22 uname -m)" = aarch64 ] && result arm64-run ok || result arm64-run FEHLT
+      echo "== buildkit mit network=host"
+      docker buildx create --name probe --driver docker-container --driver-opt network=host --use >/dev/null && docker buildx inspect --bootstrap | grep -i platforms && result buildkit ok || result buildkit FEHLT
+      echo "== Registry-Auflösung (Pod /etc/hosts vs. dind-Container)"
+      getent hosts "$CI_REGISTRY" || true
+      docker run --rm --network host alpine:3.22 getent hosts "$CI_REGISTRY" || true
+      docker run --rm alpine:3.22 getent hosts "$CI_REGISTRY" || true
+      echo "== Services"
+      for i in $(seq 60); do nc -z localhost 5432 2>/dev/null && break; sleep 1; done
+      nc -z localhost 5432 && result "localhost:5432 (postgres)" offen || result "localhost:5432 (postgres)" ZU
+      nc -z localhost 6432 && result "localhost:6432 (pgbouncer)" offen || result "localhost:6432 (pgbouncer)" ZU
+      getent hosts postgres && result "Alias postgres" löst-auf || result "Alias postgres" FEHLT
+      getent hosts pgbouncer && result "Alias pgbouncer" löst-auf || result "Alias pgbouncer" FEHLT
+      getent hosts docker && result "Alias docker (dind)" löst-auf || result "Alias docker (dind)" FEHLT
+  after_script:
+    - docker buildx rm probe || true
+
+# --- test ----------------------------------------------------------------------------------------------------------
+.test-server:
+  stage: test
+  extends: .nuget-cache
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  needs: []
+  variables:
+    POSTGRES_PASSWORD: test
+  before_script:
+    # Alias `postgres`, sonst localhost (Kubernetes-Executor teilt den Pod), dann warten, bis der Service annimmt.
+    - PG_HOST=postgres; getent hosts postgres >/dev/null || PG_HOST=localhost
+    - for i in $(seq 90); do (echo > /dev/tcp/$PG_HOST/5432) 2>/dev/null && break; sleep 1; done
+    - export SNUGSHELF_TEST_PG="Host=$PG_HOST;Username=postgres;Password=test"
+    # dasselbe jellyfin-ffmpeg wie im Runtime-Image (nicht Distro-ffmpeg), sonst weichen HLS-fMP4-Flags und Tonemapping ab
+    - ./tools/install-jellyfin-ffmpeg.sh
+  script:
+    - dotnet restore Snugshelf.slnx --locked-mode
+    - dotnet build Snugshelf.slnx --no-restore -c Debug
+    - dotnet test --solution Snugshelf.slnx --no-build --report-xunit-junit --results-directory "$CI_PROJECT_DIR/junit"
+  artifacts:
+    when: always
+    reports:
+      junit: junit/*.xml
+
+test:server:pg18:
+  extends: .test-server
+  services:
+    - name: postgres:18
+      alias: postgres
+
+# D25. Spike c (2026-11-18): PG 19 ist noch RC 2, GA geplant für den 19.11.2026, auf Docker Hub gibt es nur
+# `postgres:19rc2`. Nach der GA auf postgres:19 umstellen und allow_failure streichen (WORKLOG).
+test:server:pg19:
+  extends: .test-server
+  allow_failure: true
+  services:
+    - name: postgres:19rc2
+      alias: postgres
+
+test:web:
+  stage: test
+  extends: .npm-cache
+  image: node:24-alpine
+  needs: []
+  script:
+    - cd web
+    - npm ci --no-audit --no-fund
+    - npm run api:check
+    - npm run lint
+    - npm run typecheck
+    - npm test
+
+# API-Vertrag: der Debug-Build schreibt docs/api/openapi.json, die eingecheckte Datei muss gleich sein.
+openapi:check:
+  stage: test
+  extends: .nuget-cache
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  needs: []
+  script:
+    - ./tools/export-openapi.sh
+    - git diff --exit-code docs/api/openapi.json || { echo "docs/api/openapi.json ist veraltet, tools/export-openapi.sh ausführen und einchecken"; exit 1; }
+
+# Lizenzen aller NuGet- und npm-Abhängigkeiten gegen die AGPL-kompatible Allowlist (D14), erzeugt THIRD-PARTY-NOTICES.md.
+license:check:
+  stage: test
+  extends: .nuget-cache
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  needs: []
+  before_script:
+    - ./tools/ci/install-node.sh
+  script:
+    - (cd web && npm ci --no-audit --no-fund --ignore-scripts)
+    - ./tools/check-licenses.sh THIRD-PARTY-NOTICES.md
+  artifacts:
+    when: always
+    paths: [THIRD-PARTY-NOTICES.md]
+
+# migrations:check kommt mit der DB-Schicht (T6): ./tools/check-migrations.sh für beide Provider.
+
+# --- build ---------------------------------------------------------------------------------------------------------
+build:image:
+  stage: build
+  extends: .docker
+  needs: [test:server:pg18, test:web, openapi:check, license:check]
+  script:
+    - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
+    - docker buildx create --name snugshelf --driver docker-container --driver-opt network=host --use
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        VERSION="${CI_COMMIT_TAG#v}"
+      else
+        VERSION="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)-edge.$CI_PIPELINE_IID"
+      fi
+      echo "VERSION=$VERSION"
+    - >
+      docker buildx build --platform linux/amd64,linux/arm64 --pull
+      --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$CI_COMMIT_SHA"
+      --label org.opencontainers.image.source="$CI_PROJECT_URL"
+      --cache-from type=registry,ref="$IMAGE:buildcache"
+      --cache-to type=registry,ref="$IMAGE:buildcache",mode=max
+      -t "$IMAGE_TAG" --push .
+  after_script:
+    - docker buildx rm snugshelf || true
+
+# --- verify --------------------------------------------------------------------------------------------------------
+# Fertig-Kriterium T5: das Image startet (noch ohne DB), läuft als UID 1000, `snugshelf healthcheck` meldet gesund.
+# Je Plattform, arm64 über binfmt. Abbruch mit chown-Hinweis bei nicht schreibbarem /config (Exit 73).
+# Die Playwright-E2E-Stufe (e2e) kommt mit T14 dazu.
+smoke:image:
+  stage: verify
+  extends: .docker
+  needs: [build:image]
+  parallel:
+    matrix:
+      - PLATFORM: [linux/amd64, linux/arm64]
+  script:
+    - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64
+    - docker run -d --name snug --platform "$PLATFORM" "$IMAGE_TAG"
+    - for i in $(seq 90); do docker exec snug snugshelf healthcheck && break; sleep 2; done
+    - docker exec snug snugshelf healthcheck
+    - test "$(docker exec snug id -u)" = 1000
+    - test "$(docker exec snug id -g)" = 1000
+    - docker exec snug /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
+    - docker exec snug sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
+    - set +e; docker run --rm --platform "$PLATFORM" --tmpfs /config:uid=0,gid=0,mode=0755 "$IMAGE_TAG" > abort.log 2>&1; code=$?; set -e
+    - cat abort.log; test "$code" = 73 && grep -q "chown -R 1000:1000" abort.log
+  after_script:
+    - docker logs snug || true
+    - docker rm -f snug || true
+
+scan:trivy:
+  stage: verify
+  needs: [build:image]
+  image:
+    name: aquasec/trivy:0.76.2
+    entrypoint: [""]
+  variables:
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+    TRIVY_NO_PROGRESS: "true"
+    TRIVY_CACHE_DIR: .trivycache/
+  cache:
+    key: trivy
+    paths: [.trivycache/]
+  script:
+    # ohne --platform prüft trivy nur eine Plattform des Multi-Arch-Manifests, deshalb beide ausdrücklich
+    - for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 0 --severity HIGH,CRITICAL "$IMAGE_TAG"; done
+    # blockiert Releases
+    - '[ -z "$CI_COMMIT_TAG" ] || for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE_TAG" || exit 1; done'
+
+# --- publish -------------------------------------------------------------------------------------------------------
+# Kein Neubau: dasselbe geprüfte Manifest bekommt den Tag :edge (DEPLOYMENT, D23). publish:release (GHCR, cosign,
+# SBOM) kommt mit dem ersten Release.
+publish:edge:
+  stage: publish
+  extends: .docker
+  needs: [smoke:image, scan:trivy]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  interruptible: false
+  script:
+    - docker buildx imagetools create -t "$IMAGE:edge" "$IMAGE_TAG"

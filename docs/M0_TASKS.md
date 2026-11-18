@@ -20,7 +20,7 @@
 
 **Bleibt offen, blockiert den Start aber nicht** (wird im jeweiligen Schritt geprüft, nicht entschieden):
 - Runner auf `gitlab.example.org`: privilegiertes `docker:dind`, `buildx` und `binfmt` für arm64, Services für Postgres und PgBouncer (T1, Spike e).
-- Allowlist der Lizenzen für `license:check`. Vorschlag für T5: MIT, BSD-2/3-Clause, 0BSD, ISC, Apache-2.0, MPL-2.0, LGPL-2.1+/3.0, GPL-3.0+, AGPL-3.0, Zlib, Unlicense, CC0-1.0, CC-BY-4.0 (nur Daten), BlueOak-1.0.0. Abweichungen nur per Ausnahme mit Begründung.
+- Allowlist der Lizenzen für `license:check`. In T5 umgesetzt als `tools/licenses/allowed.json`: MIT, BSD-2/3-Clause, 0BSD, ISC, Apache-2.0, MPL-2.0, LGPL-2.1+/3.0, GPL-3.0+, AGPL-3.0, Zlib, Unlicense, CC0-1.0, CC-BY-4.0 (nur Daten), BlueOak-1.0.0, dazu **PostgreSQL** (Npgsql, freizügig wie BSD). Abweichungen nur per Ausnahme mit Begründung (`tools/licenses/exceptions.json`).
 
 ## Reihenfolge
 
@@ -57,7 +57,9 @@ Vite, React, TS, Node 24, TanStack Router und Query, i18next (de/en), `base: './
 Baut und testet Server und Web. Postgres kommt aus `SNUGSHELF_TEST_PG`, sonst über Testcontainers (D58). Die Zeile `BITTE PRUEFEN UND FERTIGSTELLEN` wird entfernt.
 **Fertig:** grün auf sauberem Stand, `exit ≠ 0` bei einem roten Test (einmal absichtlich geprüft), ohne Docker eine klare Meldung.
 
-### T5: Host-Grundgerüst, Pipeline und Image
+### T5: Host-Grundgerüst, Pipeline und Image 🔄 (2026-11-18: lokal fertig, offen nur der erste Pipeline-Lauf nach dem Push)
+**Stand:** Host, CLI, Health, `/system/info`, problem+json, OpenAPI-Export, `web/src/api` (openapi-typescript 7.13 per npm-`overrides` auf TS 6, dazu `openapi-fetch`), Dockerfile, `.gitlab-ci.yml` mit `probe:runner`, Tools und Lizenzprüfung sind da, `verify.js` grün. Das Image ist lokal (arm64) gebaut und geprüft (DEPLOYMENT). Offen: Push durch den Autor, Ergebnis von `probe:runner` in DEPLOYMENT eintragen, Pipeline auf `main` grün. Abweichungen vom Entwurf: `test:server` als zwei Jobs statt Matrix (nur PG 19 mit `allow_failure`), .NET portabel statt je RID veröffentlicht, Smoke-Test `smoke:image` bis `e2e` (T14) kommt, `THIRD-PARTY-NOTICES.md` vorerst nur als CI-Artefakt (ins Image mit T14), eigenes TLS ohne Reload (T9), `Logging:MinimumLevel` neu in der Tabelle.
+
 - Optionen für jede Einstellung aus der Tabelle in ARCHITECTURE §9 (D39) samt `_FILE`, Validierung beim Start. Zeitzone. Serilog (JSON nach stdout, Datei mit Rotation, Maskierung von `st`, `token` und `/stream/`-Segment).
 - CLI-Abzweig vor dem Host (Schritt 0) mit `healthcheck`. `/health/live` und `/health/ready` ohne BaseUrl. Startschritte 1 bis 3 und 16. Graceful Shutdown als Gerüst (§9).
 - `GET /system/info` (Version, `minClientVersion`, `license`, `sourceUrl`), `problem+json`-Grundlage, OpenAPI-Export (`tools/export-openapi.sh` → `docs/api/openapi.json`).

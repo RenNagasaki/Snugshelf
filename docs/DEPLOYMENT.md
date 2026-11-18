@@ -4,49 +4,16 @@
 
 ## Docker-Image (multi-stage)
 
-```dockerfile
-# Cross-Build: SDK- und Node-Stufe laufen auf der Build-Plattform, nur die Runtime je Zielplattform (kein QEMU für dotnet/npm)
-# 1) WebUI
-FROM --platform=$BUILDPLATFORM node:24-alpine AS web
-WORKDIR /web
-COPY web/package*.json ./
-RUN npm ci
-COPY web/ .
-RUN npm run build                       # → /web/dist (relative Assets, base: './')
-
-# 2) Server
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-ARG TARGETARCH
-WORKDIR /src
-COPY Directory.Build.props Directory.Packages.props global.json nuget.config Snugshelf.slnx ./
-COPY src/*/*.csproj src/*/packages.lock.json ./   # per Skript in die Ordnerstruktur zurücksortiert, dann restore --locked-mode (Layer-Cache)
-RUN dotnet restore src/Snugshelf.Server -a $TARGETARCH --locked-mode
-COPY . .                                # .dockerignore: web/node_modules, .git, **/bin, **/obj
-COPY --from=web /web/dist src/Snugshelf.Server/wwwroot
-RUN dotnet publish src/Snugshelf.Server -c Release -a $TARGETARCH -o /app /p:UseAppHost=false
-
-# 3) Runtime (aspnet:10.0 basiert auf Ubuntu 24.04 „noble“)
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# jellyfin-ffmpeg (NVENC/VAAPI/QSV) aus repo.jellyfin.org, Paket jellyfin-ffmpeg8 (Spike b, unten), Binärdateien in /usr/lib/jellyfin-ffmpeg/
-# postgresql-client aus dem PGDG-Repo für ALLE unterstützten Majors (18, 19): Backup/Restore wählen den Client passend zum Server
-#   (bis zur GA von PG 19 liegt postgresql-client-19 nur in der Komponente „19“ von noble-pgdg, nicht in „main“, Spike c)
-RUN ./tools/install-jellyfin-ffmpeg.sh && … install postgresql-client-18 postgresql-client-19 …
-COPY --from=build /app /app
-# CLI `snugshelf` (D5, D41): Shell-Wrapper `exec dotnet /app/Snugshelf.Server.dll "$@"`, damit `docker exec <c> snugshelf …` geht
-COPY --chmod=0755 tools/snugshelf /usr/local/bin/snugshelf
-ENV SNUGSHELF__Paths__Config=/config SNUGSHELF__Paths__Cache=/cache SNUGSHELF__Paths__Transcode=/transcode
-# Ordner vor VOLUME anlegen und UID 1000 geben, sonst übernehmen Named Volumes root als Besitzer
-RUN mkdir -p /config /cache /transcode && chown 1000:1000 /config /cache /transcode && chmod 0770 /config /cache /transcode
-VOLUME ["/config", "/cache", "/transcode"]
-EXPOSE 8420
-# Der Unterbefehl zweigt VOR dem Aufbau des Hosts ab: liest nur Port, Bind-Adresse und Schema (http/https) aus der Konfiguration,
-# ruft http(s)://127.0.0.1:{port}/health/live mit 3 s Timeout auf und beendet sich. Bei https ohne Zertifikatsprüfung
-# (nur auf Loopback, das Zertifikat lautet auf den Hostnamen). Kein Host, keine DB, kein Start-Lock.
-# Health-Endpunkte liegen immer ohne BaseUrl-Präfix (aspnet enthält kein curl). start-period deckt Migration + Backup ab
-HEALTHCHECK --start-period=10m --interval=30s --timeout=5s CMD ["snugshelf", "healthcheck"]
-USER 1000:1000                          # fest, kein PUID/PGID (D24)
-ENTRYPOINT ["dotnet", "/app/Snugshelf.Server.dll"]
-```
+Quelle: [`Dockerfile`](../Dockerfile) (M0 T5), Build-Kontext gefiltert über `.dockerignore`. Die Eckpunkte:
+- **Cross-Build:** Web (`node:24-alpine`) und .NET (`sdk:10.0`) bauen mit `--platform=$BUILDPLATFORM` genau einmal, ohne QEMU. Das .NET-Ergebnis ist **portabel** (framework-dependent, ohne `-a`/RID), dieselben Dateien laufen auf amd64 und arm64. Ein RID-spezifischer Restore würde `packages.lock.json` um Laufzeit-Abschnitte erweitern und `--locked-mode` brechen. Nur die Runtime-Stufe (`aspnet:10.0`, Ubuntu 24.04 „noble“) baut je Zielplattform, ihre `RUN`-Schritte unter arm64 über binfmt.
+- **Restore-Cache:** Eine Hilfsstufe kopiert nur `*.csproj` und `packages.lock.json` aus `src/`, der Restore-Layer (`dotnet restore --locked-mode`) läuft also nur bei Paketänderungen neu.
+- **Version:** `--build-arg VERSION` → `/p:Version`, `SOURCE_REVISION` → `/p:SourceRevisionId` (SemVer-Build-Metadaten, `/system/info` lässt sie weg). OCI-Labels für Version, Revision und Lizenz.
+- **Runtime-Pakete:** `tools/install-jellyfin-ffmpeg.sh` (Version gepinnt, unten) und `tools/install-postgresql-client.sh` (`postgresql-client-18` und `-19` aus PGDG für Backup und Restore passend zum Server; bis zur GA von PG 19 mit der Komponente „19“ von noble-pgdg, Spike c). Beide entfernen `curl` und `gnupg` wieder, wenn sie sie selbst installiert haben.
+- **CLI:** `tools/snugshelf` liegt als `/usr/local/bin/snugshelf` im Image (`exec dotnet /app/Snugshelf.Server.dll "$@"`), damit `docker exec <c> snugshelf …` geht (D5, D41).
+- **Ordner und Benutzer:** `/config`, `/cache` und `/transcode` werden vor `VOLUME` angelegt und UID 1000 gegeben, sonst übernehmen Named Volumes root als Besitzer. `USER 1000:1000` (D24). `ASPNETCORE_HTTP_PORTS` ist geleert, der Port kommt nur aus `Http:Port`.
+- **Healthcheck:** `HEALTHCHECK --start-period=10m --interval=30s --timeout=5s CMD ["snugshelf", "healthcheck"]`. Der Unterbefehl zweigt vor dem Aufbau des Hosts ab, liest nur `Http:Port`, `Http:BindAddress` und das Schema (https, sobald `Http:CertificatePath` gesetzt ist) und ruft `/health/live` mit 3 s Timeout auf: auf `127.0.0.1` (bei `::` auf `[::1]`, bei einer festen Bind-Adresse auf diese), bei https ohne Zertifikatsprüfung, weil das Zertifikat auf den Hostnamen lautet. Kein Host, keine DB, kein Start-Lock. Health-Endpunkte liegen immer ohne BaseUrl-Präfix, aspnet enthält kein curl. `start-period` deckt Migration und Backup ab.
+- **Gemessen (2026-11-18, arm64 lokal unter Colima):** Start ohne DB, `snugshelf healthcheck` → `healthy`, `id` → 1000:1000, ffmpeg `8.1.3-Jellyfin`, `pg_dump` 18.7 und 19rc2, `Europe/Berlin` aus `TZ`. `/config` als root-eigenes tmpfs → Exit 73 mit `chown -R 1000:1000`-Hinweis. amd64 prüft die Pipeline (`smoke:image`).
+- **Lokal bauen ohne buildx-Plugin** (z. B. Colima): `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/work -w /work docker:27 docker buildx build --load -t snugshelf:local .`
 
 **GPU:** Das Image enthält nur die FFmpeg-Seite. Treiber und Device liefert der Host:
 - docker-compose, NVIDIA: `deploy.resources.reservations.devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]` (NVIDIA Container Toolkit auf dem Host)
@@ -63,81 +30,27 @@ ENTRYPOINT ["dotnet", "/app/Snugshelf.Server.dll"]
 
 ## GitLab-Pipeline
 
-```yaml
-stages: [test, build, verify, publish]   # Scan und E2E VOR dem Publish
+Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build → verify → publish`, Scan und Smoke-Test laufen **vor** dem Publish.
 
-variables:
-  IMAGE: $CI_REGISTRY_IMAGE
-
-test:server:
-  stage: test
-  image: mcr.microsoft.com/dotnet/sdk:10.0
-  parallel:
-    matrix: [{ PG_IMAGE: "postgres:18", RUN_SQLITE: "true" }, { PG_IMAGE: "postgres:19", RUN_SQLITE: "false" }]   # D25, SQLite-Tests nur in einem Zweig
-  # postgres:19 mit allow_failure bis zur GA. Spike c (2026-11-18): PG 19 ist noch RC 2, GA geplant für den 19.11.2026
-  #   (https://www.postgresql.org/about/news/postgresql-187-1712-1616-1520-1425-and-19-rc-2-released-3442/), auf Docker Hub
-  #   gibt es nur `postgres:19rc2`, kein `postgres:19`, und `postgresql-client-19` (19~rc2) liegt nur in der Komponente „19“ von noble-pgdg.
-  #   Bis dahin läuft der Zweig mit PG_IMAGE `postgres:19rc2`. Nach der GA neu prüfen, dann allow_failure streichen (WORKLOG).
-  services: [{ name: $PG_IMAGE, alias: postgres }]   # Integrationstests laufen gegen Postgres UND SQLite
-  variables: { POSTGRES_PASSWORD: test, SNUGSHELF_TEST_PG: "Host=postgres;Username=postgres;Password=test" }
-  # dasselbe jellyfin-ffmpeg wie im Runtime-Image (nicht Distro-ffmpeg), sonst weichen HLS-fMP4-Flags und Tonemapping ab
-  before_script: [./tools/install-jellyfin-ffmpeg.sh]
-  script:
-    - dotnet test --logger "junit;LogFilePath=../../junit/{assembly}.xml" --collect "XPlat Code Coverage"
-  artifacts: { reports: { junit: junit/*.xml } }
-
-test:web:
-  stage: test
-  image: node:24-alpine
-  script: [cd web, npm ci, npm run lint, npm run typecheck, npm test -- --run]
-
-migrations:check:        # beide Provider: Modell und Migrationen müssen übereinstimmen
-  stage: test
-  image: mcr.microsoft.com/dotnet/sdk:10.0
-  script: [dotnet tool restore, ./tools/check-migrations.sh]
-
-openapi:check:            # API-Vertrag: erzeugte openapi.json muss eingecheckt und aktuell sein (ab M0)
-  stage: test
-  image: mcr.microsoft.com/dotnet/sdk:10.0
-  script: [dotnet build, ./tools/export-openapi.sh, git diff --exit-code docs/api/openapi.json]
-
-license:check:            # Lizenzen aller NuGet- und npm-Abhängigkeiten gegen eine AGPL-kompatible Allowlist (D14)
-  stage: test
-  image: mcr.microsoft.com/dotnet/sdk:10.0   # + Node per before_script
-  script: [./tools/check-licenses.sh]   # z. B. dotnet-project-licenses + license-checker, erzeugt auch THIRD-PARTY-NOTICES
-
-build:image:
-  stage: build
-  image: docker:27
-  services: [docker:27-dind]
-  script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - docker run --privileged --rm tonistiigi/binfmt --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
-    - docker buildx create --use --driver docker-container
-    - docker buildx build --platform linux/amd64,linux/arm64 --pull -t $IMAGE:$CI_COMMIT_SHORT_SHA --push .
-
-e2e:
-  stage: verify
-  needs: [build:image]
-  # Container starten, Playwright gegen ihn: Ersteinrichtung mit Setup-Token → Bibliothek → Testvideo abspielen,
-  # dazu ein Lauf mit BaseUrl-Präfix und axe-Prüfung (Barrierefreiheit)
-
-publish:edge:      { needs: [e2e, scan:trivy], rules: [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }], … retag → :edge }
-publish:release:   { needs: [e2e, scan:trivy], rules: [{ if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/' }], … siehe „Veröffentlichung“ }
-
-scan:trivy:
-  stage: verify
-  needs: [build:image]
-  image: aquasec/trivy
-  script:
-    # ohne --platform prüft trivy nur eine Plattform des Multi-Arch-Manifests, deshalb beide ausdrücklich
-    - for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 0 --severity HIGH,CRITICAL $IMAGE:$CI_COMMIT_SHORT_SHA; done   # Bericht
-    - '[ -z "$CI_COMMIT_TAG" ] || for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 1 --severity CRITICAL --ignore-unfixed $IMAGE:$CI_COMMIT_SHORT_SHA || exit 1; done'   # blockiert Releases
-```
+| Job | Stufe | Inhalt |
+|---|---|---|
+| `probe:runner` | `.pre` | misst die Runner-Annahmen (Spike e, unten): buildx, binfmt arm64, buildkit mit `network=host`, Auflösung der Registry, Service-Aliase und Ports. `allow_failure`, meldet nur. Nach dem Eintragen der Ergebnisse auf `when: manual` stellen oder entfernen |
+| `test:server:pg18`, `test:server:pg19` | test | `dotnet test --solution` gegen einen Postgres-Service (D25), JUnit über `--report-xunit-junit`. Vorher `tools/install-jellyfin-ffmpeg.sh` (dasselbe ffmpeg wie im Image). Host: Alias `postgres`, sonst `localhost`. PG 19 bis zur GA als `postgres:19rc2` mit `allow_failure` (Spike c). Zwei Jobs statt `parallel:matrix`, damit nur der 19er-Zweig `allow_failure` trägt |
+| `test:web` | test | `npm ci`, `api:check`, `lint`, `typecheck`, `test` |
+| `openapi:check` | test | `tools/export-openapi.sh` (Debug-Build schreibt `docs/api/openapi.json`), dann `git diff --exit-code` |
+| `license:check` | test | `tools/check-licenses.sh`: NuGet (`nuget-license`, Tool-Manifest `.config/dotnet-tools.json`) und npm-`production` (`license-checker-rseidelsohn`) gegen `tools/licenses/allowed.json`, Ausnahmen nur in `tools/licenses/exceptions.json` mit Begründung. Erzeugt `THIRD-PARTY-NOTICES.md` als Artefakt. Node kommt per `tools/ci/install-node.sh` ins SDK-Image |
+| `migrations:check` | test | ab T6 (`tools/check-migrations.sh`, beide Provider) |
+| `build:image` | build | binfmt arm64, `buildx` (docker-container, `network=host`), `linux/amd64,linux/arm64`, Registry-Cache `:buildcache`, Push als `:<short-sha>`. Version: Tag ohne `v`, sonst `<VersionPrefix>-edge.<Pipeline-IID>` |
+| `smoke:image` | verify | je Plattform: Start ohne DB, `snugshelf healthcheck`, UID/GID 1000, ffmpeg und `pg_dump`, Abbruch mit Exit 73 und `chown`-Hinweis bei root-eigenem `/config` |
+| `scan:trivy` | verify | `aquasec/trivy:0.76.2`, beide Plattformen ausdrücklich, Bericht HIGH/CRITICAL, blockiert Releases bei behebbaren CRITICAL |
+| `e2e` | verify | ab T14 (Playwright gegen den Container, mit BaseUrl-Präfix und axe) |
+| `publish:edge` | publish | nur auf dem Standardbranch: dasselbe Manifest bekommt `:edge` (`buildx imagetools create`), kein Neubau |
+| `publish:release` | publish | mit dem ersten Release-Tag, siehe „Veröffentlichung“ |
 
 **Allgemein:**
-- NuGet- und npm-Caches laufen über GitLab-Cache-Keys (`packages.lock.json`, `package-lock.json`).
-- **Versionierung:** SemVer per Git-Tag. Die Version wird über `/p:Version=$CI_COMMIT_TAG` ins Assembly geschrieben und von `/api/v1/system/info` gemeldet (die Apps prüfen damit die Kompatibilität, `minClientVersion`).
+- NuGet- und npm-Caches laufen über GitLab-Cache-Keys (`Directory.Packages.props` + `packages.lock.json` des Servers, `web/package-lock.json`).
+- **Versionierung:** SemVer per Git-Tag. Die Version wird über `/p:Version` ins Assembly geschrieben und von `/api/v1/system/info` gemeldet (die Apps prüfen damit die Kompatibilität, `minClientVersion`). Lokal gilt `0.1.0-dev` aus `Directory.Build.props`.
+- Die `needs` prüft der CI-Lint von GitLab (`CI/CD › Pipelines › CI lint` oder `glab ci lint`).
 
 ## Veröffentlichung (D23)
 
@@ -195,7 +108,7 @@ Das ist der Standardweg für Betreiber. Im Repo liegen zwei Beispiele:
 > Nur ein Beispiel-Betreiber (D16). Nichts hier ist eine Produktanforderung. Es zeigt nur, dass die Produktentscheidungen in dieser Umgebung umsetzbar sind. Die Manifeste entstehen im Repo `<redacted>-cluster`, nicht hier.
 
 - Build: GitLab CE `gitlab.example.org` (Repo `private/snugshelf`), Registry `registry.example.org`, Runner = k8s-Executor mit DinD auf <redacted>. Betrieb im k3s-Cluster über ArgoCD.
-- **Runner (Spike e, M0, gelesen 2026-11-18 aus `<redacted>-cluster/k8s/gitlab/runner.yaml`, noch nicht per Probe-Pipeline gemessen):** gitlab-runner v18.10.1, Kubernetes-Executor, `privileged = true` für Runner und Build-Container, `docker:27-dind` ist als **globaler Service für jeden Job** eingetragen (auch Test-Jobs bekommen den DinD-Sidecar), `concurrent = 1`, Job-Pods nur auf `k3s-<redacted>`, Speicherlimit 16 GiB je Container. Job-Services (Postgres, PgBouncer) teilen beim Kubernetes-Executor den Pod, sind also über `localhost` erreichbar und brauchen verschiedene Ports. Offen bis zum ersten Pipeline-Lauf in T5: `buildx` im Image `docker:27`, `tonistiigi/binfmt --install arm64` auf dem Kernel von <redacted> (binfmt_misc gilt für den ganzen Host) und ob der Alias `postgres` neben `localhost` auflöst. T5 legt dafür zuerst einen Probe-Job an.
+- **Runner (Spike e, M0, gelesen 2026-11-18 aus `<redacted>-cluster/k8s/gitlab/runner.yaml`, Messung durch `probe:runner` steht beim ersten Push aus):** gitlab-runner v18.10.1, Kubernetes-Executor, `privileged = true` für Runner und Build-Container, `docker:27-dind` ist als **globaler Service für jeden Job** eingetragen (auch Test-Jobs bekommen den DinD-Sidecar), `concurrent = 1`, Job-Pods nur auf `k3s-<redacted>`, Speicherlimit 16 GiB je Container. Job-Services (Postgres, PgBouncer) teilen beim Kubernetes-Executor den Pod, sind also über `localhost` erreichbar und brauchen verschiedene Ports. Offen bis zum ersten Pipeline-Lauf in T5: `buildx` im Image `docker:27`, `tonistiigi/binfmt --install arm64` auf dem Kernel von <redacted> (binfmt_misc gilt für den ganzen Host) und ob der Alias `postgres` neben `localhost` auflöst. Der Probe-Job `probe:runner` misst das. Folgen für die Pipeline: Docker-Jobs deklarieren keinen eigenen dind-Service (der globale belegt schon `docker:2376`, `DOCKER_HOST` mit TLS kommt aus der Runner-Umgebung), und buildkit läuft mit `--driver-opt network=host`. Sonst sähe der buildkit-Container im dind-Daemon nicht die `host_aliases` des Pods und schöbe die Registry-Pushes über Cloudflare (100-MB-Limit). Der Probe-Job vergleicht die Auflösung von `$CI_REGISTRY` im Pod, mit und ohne Host-Netz. `binfmt --install arm64` registriert QEMU im Kernel von <redacted> bis zum nächsten Neustart.
 - Der Registry-Push geht über `host_aliases` direkt ans Ingress. Das Image (aspnet + ffmpeg ≈ 400 MB) würde sonst am Cloudflare-Limit von 100 MB scheitern. Das ist schon so eingerichtet.
 - `concurrent = 1` und die langsame <redacted>-Platte machen Pipelines zäh. Der DinD-Layer-Cache bleibt erhalten (hostPath auf <redacted>).
 - Deployment `strategy: Recreate` (eine Instanz, D26), `zone=sensitive` (GPU und Medien-Platten).

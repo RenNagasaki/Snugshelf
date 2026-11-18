@@ -1,0 +1,181 @@
+namespace Snugshelf.Core.Configuration;
+
+// Alle Einstellungen aus ARCHITECTURE §9 (D39), Schema `Bereich:Name`, als Env `SNUGSHELF__Bereich__Name`.
+// Jede Einstellung kann auch als `…_FILE` kommen (Docker/Kubernetes-Secrets), das löst der Host auf.
+// Listen (Netze, Origins) sind Texte mit Komma oder Semikolon als Trenner, damit sie als eine Env-Variable gehen.
+// Die Standardwerte stehen hier und in der Tabelle, beide müssen übereinstimmen. Geprüft wird im Host beim Start.
+
+/// <summary>Wurzel aller Einstellungen, ein Abschnitt je Bereich.</summary>
+public sealed class SnugshelfSettings
+{
+    public HttpSettings Http { get; set; } = new();
+    public DatabaseSettings Database { get; set; } = new();
+    public PathsSettings Paths { get; set; } = new();
+    public SetupSettings Setup { get; set; } = new();
+    public AdminSettings Admin { get; set; } = new();
+    public ServerSettings Server { get; set; } = new();
+    public AuthSettings Auth { get; set; } = new();
+    public PlaybackSettings Playback { get; set; } = new();
+    public TranscodeSettings Transcode { get; set; } = new();
+    public MetadataSettings Metadata { get; set; } = new();
+    public LibrarySettings Library { get; set; } = new();
+    public ImportSettings Import { get; set; } = new();
+    public CleanupSettings Cleanup { get; set; } = new();
+    public JobsSettings Jobs { get; set; } = new();
+    public BackupSettings Backup { get; set; } = new();
+    public MetricsSettings Metrics { get; set; } = new();
+    public SmtpSettings Smtp { get; set; } = new();
+    public AuditSettings Audit { get; set; } = new();
+    public LoggingSettings Logging { get; set; } = new();
+}
+
+public sealed class HttpSettings
+{
+    public int Port { get; set; } = 8420;
+    public string BindAddress { get; set; } = "0.0.0.0";
+    public string? CertificatePath { get; set; }
+    public string? CertificateKeyPath { get; set; }
+    public string? CertificatePassword { get; set; }
+    public string? CorsOrigins { get; set; }
+    public string? TrustedProxies { get; set; }
+    public string? LocalNetworks { get; set; }
+    public string? BaseUrl { get; set; }
+
+    /// <summary>Eigenes TLS ist an, sobald ein Zertifikat konfiguriert ist (§11).</summary>
+    public bool UsesTls => !string.IsNullOrWhiteSpace(CertificatePath);
+}
+
+public sealed class DatabaseSettings
+{
+    public string Provider { get; set; } = "postgres";
+    public string? ConnectionString { get; set; }
+    public string SqlitePath { get; set; } = "/config/data/snugshelf.db";
+    public bool AutoMigrate { get; set; } = true;
+}
+
+public sealed class PathsSettings
+{
+    public string Config { get; set; } = "/config";
+    public string Cache { get; set; } = "/cache";
+    public string Transcode { get; set; } = "/transcode";
+}
+
+public sealed class SetupSettings
+{
+    public string? Token { get; set; }
+    public string? AdminUser { get; set; }
+    public string? AdminPassword { get; set; }
+}
+
+public sealed class AdminSettings
+{
+    public string? AllowedNetworks { get; set; }
+}
+
+public sealed class ServerSettings
+{
+    /// <summary>IANA-Name. Leer heißt: aus <c>TZ</c>, sonst UTC.</summary>
+    public string? TimeZone { get; set; }
+}
+
+public sealed class AuthSettings
+{
+    public int RefreshReuseSeconds { get; set; } = 30;
+    public int RefreshDays { get; set; } = 90;
+    public int InviteDays { get; set; } = 7;
+    public int ResetHours { get; set; } = 24;
+}
+
+public sealed class PlaybackSettings
+{
+    public int ActiveStreamSeconds { get; set; } = 120;
+    public int PausedActiveMinutes { get; set; } = 60;
+    public int StreamIdleHours { get; set; } = 6;
+    public int SessionRetentionDays { get; set; } = 90;
+    /// <summary>Leer und 0 heißen unbegrenzt (D39).</summary>
+    public int? ServerMaxTranscodes { get; set; }
+    public int WatchedPercent { get; set; } = 90;
+    public int ResumeMinSeconds { get; set; } = 120;
+}
+
+public sealed class TranscodeSettings
+{
+    /// <summary><c>none</c>, <c>nvenc</c>, <c>vaapi</c> oder <c>qsv</c>.</summary>
+    public string Hardware { get; set; } = "none";
+    public string VaapiDevice { get; set; } = "/dev/dri/renderD128";
+    /// <summary>Leer heißt: höchstens 80 % des Dateisystems von <c>/transcode</c>.</summary>
+    public double? MaxSizeGb { get; set; }
+}
+
+public sealed class MetadataSettings
+{
+    public string? TmdbApiKey { get; set; }
+}
+
+public sealed class LibrarySettings
+{
+    public bool FileWatcher { get; set; } = true;
+    public int MissingGraceDays { get; set; } = 7;
+    public int MassLossPercent { get; set; } = 10;
+    public int MassLossFiles { get; set; } = 50;
+}
+
+public sealed class ImportSettings
+{
+    public int ScanWaitHours { get; set; } = 6;
+    public PlexImportSettings Plex { get; set; } = new();
+}
+
+public sealed class PlexImportSettings
+{
+    public string? Token { get; set; }
+}
+
+public sealed class CleanupSettings
+{
+    public int ActiveUserDays { get; set; } = 90;
+    public int TrashRetentionDays { get; set; } = 30;
+    public int AuditRetentionDays { get; set; } = 365;
+}
+
+public sealed class JobsSettings
+{
+    public string NightlyCron { get; set; } = "0 3 * * *";
+    public int RetentionDays { get; set; } = 30;
+}
+
+public sealed class BackupSettings
+{
+    public int KeepCount { get; set; } = 14;
+    public string Path { get; set; } = "/config/backups";
+    public string? Passphrase { get; set; }
+}
+
+public sealed class MetricsSettings
+{
+    public bool Enabled { get; set; }
+    public string? Token { get; set; }
+    public string? AllowedNetworks { get; set; }
+}
+
+public sealed class SmtpSettings
+{
+    public string? Host { get; set; }
+    public int? Port { get; set; }
+    public string? User { get; set; }
+    public string? Password { get; set; }
+    public string? From { get; set; }
+}
+
+public sealed class AuditSettings
+{
+    public int RetentionDays { get; set; } = 180;
+    public int IpTruncateDays { get; set; } = 30;
+}
+
+public sealed class LoggingSettings
+{
+    public int RetentionDays { get; set; } = 14;
+    /// <summary><c>Verbose</c>, <c>Debug</c>, <c>Information</c>, <c>Warning</c>, <c>Error</c> oder <c>Fatal</c>.</summary>
+    public string MinimumLevel { get; set; } = "Information";
+}

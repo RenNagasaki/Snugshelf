@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 import { secureContextModule, secureContextRules } from './eslint.secure-context.js';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'src/api/schema.d.ts'] },
+  { ignores: ['dist', 'node_modules', 'src/api/schema.gen.ts'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],

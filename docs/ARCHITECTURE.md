@@ -292,6 +292,9 @@ Standard-Port ist **8420** (`SNUGSHELF__Http__Port`, D15). Einstellungen kommen 
 | `Audit:RetentionDays` | 180 | Sicherheits-Audit `SecurityAudit` (§11, D51, Job `housekeeping`) |
 | `Audit:IpTruncateDays` | 30 | danach werden IPs im Sicherheits-Audit gekürzt und versuchte Namen ohne passenden User entfernt (§11) |
 | `Logging:RetentionDays` | 14 | Log-Dateien |
+| `Logging:MinimumLevel` | `Information` | kleinste Log-Stufe (`Verbose` … `Fatal`), `Microsoft.AspNetCore` bleibt auf `Warning`. Maskiert wird auf jeder Stufe |
+
+**Lesen und Prüfen (M0 T5):** Quellen sind nur `{Paths:Config}/settings.json` (der Ordner kommt dafür aus `SNUGSHELF__Paths__Config`) und darüber die Umgebung mit Präfix `SNUGSHELF__`. Keine `appsettings*.json`, keine Variablen ohne Präfix. Jeder Schlüssel geht auch als `…_FILE`, ein abschließender Zeilenumbruch fällt weg. Wert und `…_FILE` zugleich sind ein Fehler. Listen (Netze, Origins) sind ein Text mit Komma oder Semikolon, Netze als IP oder CIDR. `Database:SqlitePath` und `Backup:Path` folgen einem verlegten `Paths:Config`, solange sie nicht selbst gesetzt sind. Schritt 1 meldet alle Fehler auf einmal und endet mit Exit-Code 78, Schritt 2 mit 73. Die CLI nutzt dieselben Quellen. Code: `src/Snugshelf.Server/Configuration`, Klassen der Abschnitte in `Snugshelf.Core.Configuration`.
 
 **Limits (D39):** Bei allen Limits (`User.MaxStreams`, `MaxTranscodes`, `MaxRemoteBitrate`, `MaxKeepMarks`, `Playback:ServerMaxTranscodes`) heißen leer (`null`) und `0` beide unbegrenzt.
 

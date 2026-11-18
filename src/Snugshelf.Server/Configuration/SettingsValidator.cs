@@ -1,0 +1,168 @@
+using System.Net;
+using Cronos;
+using Serilog.Events;
+using Snugshelf.Core.Configuration;
+
+namespace Snugshelf.Server.Configuration;
+
+/// <summary>
+/// Prüft alle Einstellungen beim Start (Schritt 1) und sammelt jeden Fehler, damit der Betreiber alles auf einmal sieht.
+/// Normalisiert nebenbei <c>Http:BaseUrl</c> (führender, kein abschließender Schrägstrich).
+/// Die Prüfung des Connection-Strings gehört zur DB-Schicht (M0 T6).
+/// </summary>
+public static class SettingsValidator
+{
+    private static readonly string[] Providers = ["postgres", "sqlite"];
+    private static readonly string[] HardwareModes = ["none", "nvenc", "vaapi", "qsv"];
+
+    public static void Validate(SnugshelfSettings s, ICollection<string> errors)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(errors);
+        var v = new Collector(errors);
+
+        // Http
+        v.Range("Http:Port", s.Http.Port, 1, 65535);
+        if (!IPAddress.TryParse(s.Http.BindAddress, out _))
+            v.Add("Http:BindAddress", $"'{s.Http.BindAddress}' is not an IP address (e.g. 0.0.0.0 or ::).");
+        if (!s.Http.UsesTls && (!string.IsNullOrWhiteSpace(s.Http.CertificateKeyPath) || !string.IsNullOrWhiteSpace(s.Http.CertificatePassword)))
+            v.Add("Http:CertificatePath", "is required when Http:CertificateKeyPath or Http:CertificatePassword is set.");
+        foreach (var origin in SettingList.Split(s.Http.CorsOrigins))
+        {
+            if (!IsOrigin(origin))
+                v.Add("Http:CorsOrigins", $"'{origin}' is not an origin (scheme://host[:port], no path).");
+        }
+        v.Networks("Http:TrustedProxies", s.Http.TrustedProxies);
+        v.Networks("Http:LocalNetworks", s.Http.LocalNetworks);
+        s.Http.BaseUrl = NormalizeBaseUrl(s.Http.BaseUrl, v);
+
+        // Database
+        if (!Providers.Contains(s.Database.Provider, StringComparer.OrdinalIgnoreCase))
+            v.Add("Database:Provider", $"'{s.Database.Provider}' is not supported (postgres or sqlite).");
+        else
+            s.Database.Provider = s.Database.Provider.ToLowerInvariant();
+
+        // Paths
+        v.Required("Paths:Config", s.Paths.Config);
+        v.Required("Paths:Cache", s.Paths.Cache);
+        v.Required("Paths:Transcode", s.Paths.Transcode);
+
+        // Setup (D18): Benutzer und Passwort nur gemeinsam
+        if (string.IsNullOrWhiteSpace(s.Setup.AdminUser) != string.IsNullOrEmpty(s.Setup.AdminPassword))
+            v.Add("Setup:AdminUser", "Setup:AdminUser and Setup:AdminPassword(_FILE) must be set together.");
+
+        v.Networks("Admin:AllowedNetworks", s.Admin.AllowedNetworks);
+
+        // Auth
+        v.Range("Auth:RefreshReuseSeconds", s.Auth.RefreshReuseSeconds, 1, 3600);
+        v.Range("Auth:RefreshDays", s.Auth.RefreshDays, 1, 3650);
+        v.Range("Auth:InviteDays", s.Auth.InviteDays, 1, 365);
+        v.Range("Auth:ResetHours", s.Auth.ResetHours, 1, 24 * 30);
+
+        // Playback
+        v.Range("Playback:ActiveStreamSeconds", s.Playback.ActiveStreamSeconds, 1, 86400);
+        v.Range("Playback:PausedActiveMinutes", s.Playback.PausedActiveMinutes, 1, 1440);
+        v.Range("Playback:StreamIdleHours", s.Playback.StreamIdleHours, 1, 24 * 30);
+        v.Range("Playback:SessionRetentionDays", s.Playback.SessionRetentionDays, 1, 3650);
+        if (s.Playback.ServerMaxTranscodes is < 0)
+            v.Add("Playback:ServerMaxTranscodes", "must be 0 (unlimited) or greater.");
+        v.Range("Playback:WatchedPercent", s.Playback.WatchedPercent, 1, 100);
+        v.Range("Playback:ResumeMinSeconds", s.Playback.ResumeMinSeconds, 0, 86400);
+
+        // Transcode
+        if (!HardwareModes.Contains(s.Transcode.Hardware, StringComparer.OrdinalIgnoreCase))
+            v.Add("Transcode:Hardware", $"'{s.Transcode.Hardware}' is not supported (none, nvenc, vaapi or qsv).");
+        else
+            s.Transcode.Hardware = s.Transcode.Hardware.ToLowerInvariant();
+        if (s.Transcode.MaxSizeGb is <= 0)
+            v.Add("Transcode:MaxSizeGb", "must be greater than 0 or empty.");
+
+        // Library
+        v.Range("Library:MissingGraceDays", s.Library.MissingGraceDays, 0, 3650);
+        v.Range("Library:MassLossPercent", s.Library.MassLossPercent, 1, 100);
+        v.Range("Library:MassLossFiles", s.Library.MassLossFiles, 1, int.MaxValue);
+
+        v.Range("Import:ScanWaitHours", s.Import.ScanWaitHours, 0, 24 * 30);
+
+        // Cleanup
+        v.Range("Cleanup:ActiveUserDays", s.Cleanup.ActiveUserDays, 1, 3650);
+        v.Range("Cleanup:TrashRetentionDays", s.Cleanup.TrashRetentionDays, 1, 3650);
+        v.Range("Cleanup:AuditRetentionDays", s.Cleanup.AuditRetentionDays, 1, 36500);
+
+        // Jobs
+        try
+        {
+            CronExpression.Parse(s.Jobs.NightlyCron, CronFormat.Standard);
+        }
+        catch (CronFormatException e)
+        {
+            v.Add("Jobs:NightlyCron", $"'{s.Jobs.NightlyCron}' is not a cron expression with five fields ({e.Message}).");
+        }
+        v.Range("Jobs:RetentionDays", s.Jobs.RetentionDays, 1, 3650);
+
+        // Backup
+        v.Range("Backup:KeepCount", s.Backup.KeepCount, 1, 1000);
+        v.Required("Backup:Path", s.Backup.Path);
+
+        // Metrics, Smtp
+        v.Networks("Metrics:AllowedNetworks", s.Metrics.AllowedNetworks);
+        if (s.Smtp.Port is { } smtpPort)
+            v.Range("Smtp:Port", smtpPort, 1, 65535);
+
+        // Audit, Logging
+        v.Range("Audit:RetentionDays", s.Audit.RetentionDays, 1, 36500);
+        v.Range("Audit:IpTruncateDays", s.Audit.IpTruncateDays, 1, 36500);
+        v.Range("Logging:RetentionDays", s.Logging.RetentionDays, 1, 3650);
+        if (!Enum.TryParse<LogEventLevel>(s.Logging.MinimumLevel, ignoreCase: true, out _))
+            v.Add("Logging:MinimumLevel", $"'{s.Logging.MinimumLevel}' is not a level (Verbose, Debug, Information, Warning, Error, Fatal).");
+    }
+
+    /// <summary>Genau scheme://host[:port], ohne Pfad, Query und Benutzerangabe.</summary>
+    private static bool IsOrigin(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        && string.IsNullOrEmpty(uri.UserInfo)
+        && string.Equals(value.TrimEnd('/'), uri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"" oder "/a/b": nur ein Pfad, nie eine Origin (ARCHITECTURE §8).</summary>
+    private static string? NormalizeBaseUrl(string? value, Collector v)
+    {
+        var trimmed = value?.Trim().TrimEnd('/');
+        if (string.IsNullOrEmpty(trimmed))
+            return null;
+        if (!trimmed.StartsWith('/') || trimmed.StartsWith("//", StringComparison.Ordinal)
+            || trimmed.IndexOfAny(['?', '#', '\\', ' ']) >= 0
+            || trimmed.Split('/').Any(segment => segment is "." or ".."))
+        {
+            v.Add("Http:BaseUrl", $"'{value}' must be a path like /snugshelf (no scheme, host, query or '..').");
+            return value;
+        }
+        return trimmed;
+    }
+
+    private sealed class Collector(ICollection<string> errors)
+    {
+        public void Add(string key, string message) => errors.Add($"{key}: {message}");
+
+        public void Range(string key, int value, int min, int max)
+        {
+            if (value < min || value > max)
+                Add(key, $"must be between {min} and {max} (is {value}).");
+        }
+
+        public void Required(string key, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                Add(key, "must not be empty.");
+        }
+
+        public void Networks(string key, string? value)
+        {
+            foreach (var entry in SettingList.Split(value))
+            {
+                if (!SettingList.TryParseNetwork(entry, out _))
+                    Add(key, $"'{entry}' is neither an IP address nor a network in CIDR notation (e.g. 10.0.0.0/8).");
+            }
+        }
+    }
+}

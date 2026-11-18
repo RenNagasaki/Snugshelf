@@ -7,8 +7,9 @@
 //   exit 0        = Build UND Tests grün
 //   exit != 0     = kaputt; stdout/stderr enthalten den ersten echten Fehler
 //
-// Schritte (M0 T4): Web (npm ci bei Bedarf, lint, typecheck, test, build nach Server/wwwroot),
-// dann .NET (build ohne Warnung, alle Tests inkl. Architektur- und Integrationstests).
+// Schritte (M0 T4, T5): .NET-Build ohne Warnung (schreibt docs/api/openapi.json neu), dann Web (npm ci bei
+// Bedarf, api:check gegen die frische openapi.json, lint, typecheck, test, build nach Server/wwwroot),
+// dann alle .NET-Tests inkl. Architektur- und Integrationstests.
 //
 // Postgres für die Integrationstests (D58): SNUGSHELF_TEST_PG (Connection-String, z. B. CI-Service
 // oder lokale Instanz), sonst startet Testcontainers postgres:18. Ohne beides bricht verify mit
@@ -63,18 +64,21 @@ if (!pgFromEnv && run("docker", ["info"], root, true) !== 0) {
   );
 }
 
+// --- .NET-Build (Debug schreibt docs/api/openapi.json, die Web-Typen prüfen dagegen) --------------
+step("dotnet: build", "dotnet", ["build", "Snugshelf.slnx", "--nologo", "-v", "q"]);
+
 // --- Web -------------------------------------------------------------------
 const lock = path.join(web, "package-lock.json");
 const installed = path.join(web, "node_modules", ".package-lock.json");
 const needsInstall = !fs.existsSync(installed) || fs.statSync(lock).mtimeMs > fs.statSync(installed).mtimeMs;
 if (needsInstall) step("web: npm ci", "npm", ["ci", "--no-audit", "--no-fund"], web);
+step("web: api:check (sonst: cd web && npm run api:generate)", "npm", ["run", "api:check"], web);
 step("web: lint", "npm", ["run", "lint"], web);
 step("web: typecheck", "npm", ["run", "typecheck"], web);
 step("web: test", "npm", ["test"], web);
 step("web: build", "npm", ["run", "build"], web);
 
-// --- .NET ------------------------------------------------------------------
-step("dotnet: build", "dotnet", ["build", "Snugshelf.slnx", "--nologo", "-v", "q"]);
+// --- .NET-Tests -------------------------------------------------------------
 step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build"]);
 
 console.log("\nverify: GRÜN");

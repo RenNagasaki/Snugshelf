@@ -1,5 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <AssemblyName>Snugshelf.Server</AssemblyName>
+    <!-- Quellcode-Link für /system/info und die „Über“-Seite (AGPL §13). Ein Fork setzt hier seinen eigenen. -->
+    <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://gitlab.example.org/private/snugshelf</SnugshelfSourceUrl>
+  </PropertyGroup>
+
+  <!-- OpenAPI-Export (M0 T5): Jeder Debug-Build schreibt docs/api/openapi.json neu, die CI prüft per
+       git diff, dass die eingecheckte Datei aktuell ist (openapi:check). Release-Builds (Image) lassen das aus. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
+    <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
+    <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../docs/api</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="SourceUrl" Value="$(SnugshelfSourceUrl)" />
+    <InternalsVisibleTo Include="Snugshelf.Server.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+    <PackageReference Include="Cronos" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Snugshelf.Scanning/Snugshelf.Scanning.csproj" />
