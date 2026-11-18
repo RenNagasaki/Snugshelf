@@ -33,3 +33,6 @@ web/dist/
 .claude/settings.local.json
 .claude/session-logs/
 .claude/verify-results/
+
+# WebUI-Build (vite outDir)
+src/Snugshelf.Server/wwwroot/

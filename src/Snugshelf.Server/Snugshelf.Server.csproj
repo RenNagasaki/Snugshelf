@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+
+  <ItemGroup>
+    <ProjectReference Include="../Snugshelf.Scanning/Snugshelf.Scanning.csproj" />
+    <ProjectReference Include="../Snugshelf.Metadata/Snugshelf.Metadata.csproj" />
+    <ProjectReference Include="../Snugshelf.Streaming/Snugshelf.Streaming.csproj" />
+    <ProjectReference Include="../Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
+    <ProjectReference Include="../Snugshelf.Integrations/Snugshelf.Integrations.csproj" />
+    <ProjectReference Include="../Snugshelf.Import/Snugshelf.Import.csproj" />
+    <ProjectReference Include="../Snugshelf.LibraryTypes.Video/Snugshelf.LibraryTypes.Video.csproj" />
+    <ProjectReference Include="../Snugshelf.Data.Postgres/Snugshelf.Data.Postgres.csproj" />
+    <ProjectReference Include="../Snugshelf.Data.Sqlite/Snugshelf.Data.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Snugshelf.Integrations/Snugshelf.Integrations.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,32 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
+    <Project Path="src/Snugshelf.Core/Snugshelf.Core.csproj" />
+    <Project Path="src/Snugshelf.Data.Postgres/Snugshelf.Data.Postgres.csproj" />
+    <Project Path="src/Snugshelf.Data.Sqlite/Snugshelf.Data.Sqlite.csproj" />
+    <Project Path="src/Snugshelf.Data/Snugshelf.Data.csproj" />
+    <Project Path="src/Snugshelf.Import/Snugshelf.Import.csproj" />
+    <Project Path="src/Snugshelf.Integrations/Snugshelf.Integrations.csproj" />
+    <Project Path="src/Snugshelf.LibraryTypes.Video/Snugshelf.LibraryTypes.Video.csproj" />
+    <Project Path="src/Snugshelf.Metadata/Snugshelf.Metadata.csproj" />
+    <Project Path="src/Snugshelf.Scanning/Snugshelf.Scanning.csproj" />
+    <Project Path="src/Snugshelf.Server/Snugshelf.Server.csproj" />
+    <Project Path="src/Snugshelf.Streaming/Snugshelf.Streaming.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Snugshelf.ArchitectureTests/Snugshelf.ArchitectureTests.csproj" />
+    <Project Path="tests/Snugshelf.Cleanup.Tests/Snugshelf.Cleanup.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Core.Tests/Snugshelf.Core.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Data.Postgres.Tests/Snugshelf.Data.Postgres.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Data.Sqlite.Tests/Snugshelf.Data.Sqlite.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Data.Tests/Snugshelf.Data.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Import.Tests/Snugshelf.Import.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Integrations.Tests/Snugshelf.Integrations.Tests.csproj" />
+    <Project Path="tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj" />
+    <Project Path="tests/Snugshelf.LibraryTypes.Video.Tests/Snugshelf.LibraryTypes.Video.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Metadata.Tests/Snugshelf.Metadata.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Scanning.Tests/Snugshelf.Scanning.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Server.Tests/Snugshelf.Server.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Streaming.Tests/Snugshelf.Streaming.Tests.csproj" />
+  </Folder>
+</Solution>

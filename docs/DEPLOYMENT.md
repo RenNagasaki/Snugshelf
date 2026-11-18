@@ -18,19 +18,19 @@ RUN npm run build                       # → /web/dist (relative Assets, base: 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG TARGETARCH
 WORKDIR /src
-COPY Directory.Build.props *.sln ./
-COPY src/*/*.csproj ./                  # per Skript in die Ordnerstruktur zurücksortiert, dann restore (Layer-Cache)
-RUN dotnet restore -a $TARGETARCH
+COPY Directory.Build.props Directory.Packages.props global.json nuget.config Snugshelf.slnx ./
+COPY src/*/*.csproj src/*/packages.lock.json ./   # per Skript in die Ordnerstruktur zurücksortiert, dann restore --locked-mode (Layer-Cache)
+RUN dotnet restore src/Snugshelf.Server -a $TARGETARCH --locked-mode
 COPY . .                                # .dockerignore: web/node_modules, .git, **/bin, **/obj
 COPY --from=web /web/dist src/Snugshelf.Server/wwwroot
 RUN dotnet publish src/Snugshelf.Server -c Release -a $TARGETARCH -o /app /p:UseAppHost=false
 
 # 3) Runtime (aspnet:10.0 basiert auf Ubuntu 24.04 „noble“)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# jellyfin-ffmpeg (NVENC/VAAPI/QSV) aus repo.jellyfin.org, aktuelle Major-Version (Stand 2026-11: jellyfin-ffmpeg8, amd64 + arm64;
-#   Paketquelle für noble und beide Plattformen im M0-Spike belegen)
+# jellyfin-ffmpeg (NVENC/VAAPI/QSV) aus repo.jellyfin.org, Paket jellyfin-ffmpeg8 (Spike b, unten), Binärdateien in /usr/lib/jellyfin-ffmpeg/
 # postgresql-client aus dem PGDG-Repo für ALLE unterstützten Majors (18, 19): Backup/Restore wählen den Client passend zum Server
-RUN … install jellyfin-ffmpeg8 postgresql-client-18 postgresql-client-19 …
+#   (bis zur GA von PG 19 liegt postgresql-client-19 nur in der Komponente „19“ von noble-pgdg, nicht in „main“, Spike c)
+RUN ./tools/install-jellyfin-ffmpeg.sh && … install postgresql-client-18 postgresql-client-19 …
 COPY --from=build /app /app
 # CLI `snugshelf` (D5, D41): Shell-Wrapper `exec dotnet /app/Snugshelf.Server.dll "$@"`, damit `docker exec <c> snugshelf …` geht
 COPY --chmod=0755 tools/snugshelf /usr/local/bin/snugshelf
@@ -55,6 +55,12 @@ ENTRYPOINT ["dotnet", "/app/Snugshelf.Server.dll"]
 
 **Plattformen:** `linux/amd64` und `linux/arm64` (per `docker buildx`). NVENC gibt es nur auf amd64.
 
+**jellyfin-ffmpeg (Spike b, M0, geprüft 2026-11-18 an den Paketlisten des Repos):**
+- Quelle: `https://repo.jellyfin.org/ubuntu`, Suite `noble`, Komponente `main` ([Release](https://repo.jellyfin.org/ubuntu/dists/noble/Release), Architekturen amd64, armhf, arm64). Schlüssel `https://repo.jellyfin.org/jellyfin_team.gpg.key`, per `gpg --dearmor` nach `/etc/apt/keyrings/jellyfin.gpg`, Quelle im deb822-Format in `/etc/apt/sources.list.d/jellyfin.sources` mit `Signed-By:` darauf (so wie das offizielle [install-debuntu.sh](https://repo.jellyfin.org/install-debuntu.sh)).
+- Paket **`jellyfin-ffmpeg8`**, Stand `8.1.3-2-noble` für **amd64 und arm64** ([binary-amd64/Packages](https://repo.jellyfin.org/ubuntu/dists/noble/main/binary-amd64/Packages), [binary-arm64/Packages](https://repo.jellyfin.org/ubuntu/dists/noble/main/binary-arm64/Packages)). Es ersetzt die Pakete 5 bis 7 (`Conflicts`/`Replaces`). `tools/install-jellyfin-ffmpeg.sh` pinnt die Version, die „Über“-Seite nennt den Quell-Tag (GPL).
+- Pfade: `/usr/lib/jellyfin-ffmpeg/ffmpeg`, `ffprobe` und `vainfo`, Bibliotheken in `/usr/lib/jellyfin-ffmpeg/lib` ([debian/jellyfin-ffmpeg8.install](https://github.com/jellyfin/jellyfin-ffmpeg/blob/jellyfin/debian/jellyfin-ffmpeg8.install)).
+- GPU-Teile kommen im Paket mit, nicht als apt-Abhängigkeit: libva, libdrm, libvpl, Vulkan/libplacebo, auf amd64 zusätzlich Intel `iHD` und `i965`, vpl-gpu-rt und der Mesa-Treiber `radeonsi`, auf arm64 rkmpp und librga ([docker-build.sh](https://github.com/jellyfin/jellyfin-ffmpeg/blob/jellyfin/docker-build.sh)). NVENC lädt den NVIDIA-Treiber zur Laufzeit vom Host (Container Toolkit), im Paket liegt keine NVIDIA-Bibliothek. Apt-Abhängigkeiten sind nur Codec- und Systembibliotheken plus `ocl-icd-libopencl1 | libopencl1`.
+
 ## GitLab-Pipeline
 
 ```yaml
@@ -68,7 +74,10 @@ test:server:
   image: mcr.microsoft.com/dotnet/sdk:10.0
   parallel:
     matrix: [{ PG_IMAGE: "postgres:18", RUN_SQLITE: "true" }, { PG_IMAGE: "postgres:19", RUN_SQLITE: "false" }]   # D25, SQLite-Tests nur in einem Zweig
-  # postgres:19 bis zur GA (angekündigt 19.11.2026) und stabilen PGDG-Paketen mit allow_failure
+  # postgres:19 mit allow_failure bis zur GA. Spike c (2026-11-18): PG 19 ist noch RC 2, GA geplant für den 19.11.2026
+  #   (https://www.postgresql.org/about/news/postgresql-187-1712-1616-1520-1425-and-19-rc-2-released-3442/), auf Docker Hub
+  #   gibt es nur `postgres:19rc2`, kein `postgres:19`, und `postgresql-client-19` (19~rc2) liegt nur in der Komponente „19“ von noble-pgdg.
+  #   Bis dahin läuft der Zweig mit PG_IMAGE `postgres:19rc2`. Nach der GA neu prüfen, dann allow_failure streichen (WORKLOG).
   services: [{ name: $PG_IMAGE, alias: postgres }]   # Integrationstests laufen gegen Postgres UND SQLite
   variables: { POSTGRES_PASSWORD: test, SNUGSHELF_TEST_PG: "Host=postgres;Username=postgres;Password=test" }
   # dasselbe jellyfin-ffmpeg wie im Runtime-Image (nicht Distro-ffmpeg), sonst weichen HLS-fMP4-Flags und Tonemapping ab
@@ -186,6 +195,7 @@ Das ist der Standardweg für Betreiber. Im Repo liegen zwei Beispiele:
 > Nur ein Beispiel-Betreiber (D16). Nichts hier ist eine Produktanforderung. Es zeigt nur, dass die Produktentscheidungen in dieser Umgebung umsetzbar sind. Die Manifeste entstehen im Repo `<redacted>-cluster`, nicht hier.
 
 - Build: GitLab CE `gitlab.example.org` (Repo `private/snugshelf`), Registry `registry.example.org`, Runner = k8s-Executor mit DinD auf <redacted>. Betrieb im k3s-Cluster über ArgoCD.
+- **Runner (Spike e, M0, gelesen 2026-11-18 aus `<redacted>-cluster/k8s/gitlab/runner.yaml`, noch nicht per Probe-Pipeline gemessen):** gitlab-runner v18.10.1, Kubernetes-Executor, `privileged = true` für Runner und Build-Container, `docker:27-dind` ist als **globaler Service für jeden Job** eingetragen (auch Test-Jobs bekommen den DinD-Sidecar), `concurrent = 1`, Job-Pods nur auf `k3s-<redacted>`, Speicherlimit 16 GiB je Container. Job-Services (Postgres, PgBouncer) teilen beim Kubernetes-Executor den Pod, sind also über `localhost` erreichbar und brauchen verschiedene Ports. Offen bis zum ersten Pipeline-Lauf in T5: `buildx` im Image `docker:27`, `tonistiigi/binfmt --install arm64` auf dem Kernel von <redacted> (binfmt_misc gilt für den ganzen Host) und ob der Alias `postgres` neben `localhost` auflöst. T5 legt dafür zuerst einen Probe-Job an.
 - Der Registry-Push geht über `host_aliases` direkt ans Ingress. Das Image (aspnet + ffmpeg ≈ 400 MB) würde sonst am Cloudflare-Limit von 100 MB scheitern. Das ist schon so eingerichtet.
 - `concurrent = 1` und die langsame <redacted>-Platte machen Pipelines zäh. Der DinD-Layer-Cache bleibt erhalten (hostPath auf <redacted>).
 - Deployment `strategy: Recreate` (eine Instanz, D26), `zone=sensitive` (GPU und Medien-Platten).

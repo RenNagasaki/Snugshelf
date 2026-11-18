@@ -34,7 +34,9 @@ T1 läuft neben T2 bis T5. Spike a muss vor T6 fertig sein, Spike b vor dem Dock
 ### T0: Repo-Basis ✅ (erledigt)
 `git init -b main`, `LICENSE.md` (AGPL-3.0), `.gitignore`, Remote `origin`. Offen davon nur noch der Stand-Satz in `CLAUDE.md`, sobald Code entsteht.
 
-### T1: Spikes (Ergebnis ersetzt jeweils den Satz „klärt ein Spike“ im Dokument)
+### T1: Spikes (Ergebnis ersetzt jeweils den Satz „klärt ein Spike“ im Dokument) ✅ bis auf zwei Reste (2026-11-18)
+**Ergebnis:** a, b und d gemessen bzw. belegt (DATABASE, DEPLOYMENT). Reste: c) PG 19 ist noch RC 2, `allow_failure` bleibt bis zur GA. d) Die Erkennung über zwei `pg_backend_pid()` trägt nicht, verlässlich ist `ProcessID` ≠ `pg_backend_pid()`, Entscheidung zum Session-Modus vor T6 (DATABASE). e) aus dem Runner-Manifest gelesen, der Probe-Job in T5 misst `buildx`, `binfmt` und die Service-Aliase.
+
 - a) Npgsql auf ICU-Collations (postgres:18): Wie werden `Contains`, `StartsWith`, `EndsWith` und `IndexOf` übersetzt, und läuft das auf nicht-deterministischen Collations? Dazu Entwurf des Tests, der verbotene Übersetzungen findet. → [features/DATABASE.md](features/DATABASE.md)
 - b) jellyfin-ffmpeg: Paketquelle und Paketname für noble amd64 und arm64 → [DEPLOYMENT.md](DEPLOYMENT.md), Grundlage für `tools/install-jellyfin-ffmpeg.sh`
 - c) PG 19: GA (angekündigt für den 19.11.2026), `postgres:19`, `postgresql-client-19` im PGDG-Repo. Wenn alles da ist, `allow_failure` aus DATABASE und DEPLOYMENT streichen.
@@ -43,15 +45,15 @@ T1 läuft neben T2 bis T5. Spike a muss vor T6 fertig sein, Spike b vor dem Dock
 
 **Fertig:** Jedes Ergebnis steht im Zieldokument, mit Quelle oder Messung. Der Spike-Code wird zum Test oder gelöscht.
 
-### T2: Solution-Gerüst
+### T2: Solution-Gerüst ✅ (2026-11-18)
 Projekte und Abhängigkeiten laut ARCHITECTURE §3, je Projekt ein `*.Tests`, dazu `Snugshelf.IntegrationTests`. `global.json` (SDK 10), `Directory.Build.props` (Nullable, `TreatWarningsAsErrors`), zentrale Paketversionen, `packages.lock.json` (CI-Cache-Key laut DEPLOYMENT). Architekturtests (NetArchTest): Abhängigkeitsrichtung, Raw SQL nur in `Data.Postgres` und `Data.Sqlite`.
 **Fertig:** `dotnet build` ohne Warnung, Architekturtests grün, und ein Test mit absichtlichem Verstoß schlägt fehl.
 
-### T3: `web/`-Gerüst
+### T3: `web/`-Gerüst ✅ (2026-11-18, `openapi-typescript` erst in T5: 7.13 erwartet TypeScript 5, das Gerüst nutzt 6.0, weil `typescript-eslint` 8.73 TypeScript 7 noch nicht trägt)
 Vite, React, TS, Node 24, TanStack Router und Query, i18next (de/en), `base: './'`, Leser für den `Http:BaseUrl`-JSON-Block (ARCHITECTURE §8), `web/src/platform/secure.ts` mit ESLint-Regel `no-restricted-properties` (D36), Vitest. Den API-Client erzeugt `openapi-typescript` aus `docs/api/openapi.json`, angebunden in T5.
 **Fertig:** `npm run lint`, `typecheck` und `test` grün. Eine Testdatei mit `navigator.locks` außerhalb von `secure.ts` lässt den Lint scheitern.
 
-### T4: `.claude/verify.js`
+### T4: `.claude/verify.js` ✅ (2026-11-18, roter Test → exit 2, ohne Docker und ohne `SNUGSHELF_TEST_PG` → exit 3)
 Baut und testet Server und Web. Postgres kommt aus `SNUGSHELF_TEST_PG`, sonst über Testcontainers (D58). Die Zeile `BITTE PRUEFEN UND FERTIGSTELLEN` wird entfernt.
 **Fertig:** grün auf sauberem Stand, `exit ≠ 0` bei einem roten Test (einmal absichtlich geprüft), ohne Docker eine klare Meldung.
 

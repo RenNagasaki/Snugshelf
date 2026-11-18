@@ -2,7 +2,17 @@
 
 Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme und Serien. App-fähig (API-first), Lösch-Regeln mit Ausnahmen, eingebauter Import der Wiedergabe-Historie, Build per GitLab-CI, Auslieferung als Docker-Image.
 
-**Stand 2026-11-18: nur Planung, noch kein Code.** Repo angelegt (`main`, Remote `origin` = `https://gitlab.example.org/private/snugshelf.git`), `LICENSE.md` (AGPL-3.0) und `.gitignore` liegen. Noch keine `verify.js` und kein Solution-Gerüst, das gehört zu Meilenstein M0.
+**Stand 2026-11-18: M0 T1 bis T4 erledigt** (Spikes, Solution- und web-Gerüst, `verify.js`), noch ohne Host, DB-Schicht und Auth (ab T5, `docs/M0_TASKS.md`). Remote `origin` = `https://gitlab.example.org/private/snugshelf.git`, `LICENSE.md` AGPL-3.0.
+
+## Bauen und prüfen
+- **Ein Prüfkommando:** `node .claude/verify.js` (web: lint, typecheck, test, build nach `src/Snugshelf.Server/wwwroot`; .NET: build ohne Warnung, alle Tests). Exit 3 = kein Postgres: `SNUGSHELF_TEST_PG` setzen oder Docker starten (lokal Colima: `colima start`), dann startet Testcontainers `postgres:18`.
+- .NET: `Snugshelf.slnx`, SDK 10 (`global.json`), Tests mit xunit.v3 4.x auf **Microsoft.Testing.Platform** (`dotnet test --solution Snugshelf.slnx`, `--project …` für eins; VSTest geht nicht). Leere Testprojekte sind erlaubt (`--ignore-exit-code 8`).
+- Zentrale Paketversionen in `Directory.Packages.props`, `packages.lock.json` je Projekt (CI im locked mode), `nuget.config` nur nuget.org mit Source-Mapping (ein global konfigurierter Zusatz-Feed bricht sonst den Restore mit NU1507). EF Core bleibt auf 10.x, solange Npgsql 11 nicht stabil ist.
+- `TreatWarningsAsErrors` überall. Testnamen mit Unterstrichen (CA1707 in `tests/` aus).
+- **Architekturtests** (`tests/Snugshelf.ArchitectureTests`): Projektgraph gegen die Matrix in `Layering.cs` (neues src-Projekt dort einordnen, sonst rot), NetArchTest für Provider- und Core-Namespaces, IL-Scanner (`RawSqlScanner`, Mono.Cecil) für Raw SQL außerhalb von `Data.Postgres`/`Data.Sqlite`. Der Namespace `Violations/` verstößt absichtlich, `GuardSelfTests` prüft, dass die Regeln ihn finden.
+- Postgres-Integrationstests über die Assembly-Fixture `PostgresFixture` (frische DB je Lauf). `CollationTranslationTests` hält Spike a fest, `ForbiddenSqlGuard` ist der Entwurf für T6.
+- **web/**: Node 24 (`engines`), TypeScript **6.0** (typescript-eslint trägt 7 noch nicht), ESLint `strictTypeChecked`. Secure-Context-APIs nur in `src/platform/secure.ts` (Regel in `eslint.secure-context.js`, Gegenprobe `tests/secure-context-lint.test.ts`). `Http:BaseUrl` kommt aus `<script type="application/json" id="snugshelf-config">` in `index.html` (`src/config/runtimeConfig.ts`). Texte in `src/i18n/locales/{de,en}.json`, ein Test verlangt gleiche Schlüssel.
+- Der Secrets-Hook sperrt Bash-Befehle, die Dateinamen wie die ASP.NET-Umgebungs-Konfiguration oder `*.key` nennen (auch öffentliche URLs). Dann per Write/Edit arbeiten. Die Template-Datei für die Development-Umgebung liegt deshalb noch in `src/Snugshelf.Server/`.
 
 **Namen (D5):** Namespace `Snugshelf.*`, Image `snugshelf`, Env-Präfix `SNUGSHELF__`, CLI `snugshelf`, Papierkorb `.snugshelf-trash`, Port 8420. Kein „Plex" und kein „Echo" im Namen.
 

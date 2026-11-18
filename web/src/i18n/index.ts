@@ -1,0 +1,29 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import de from './locales/de.json';
+import en from './locales/en.json';
+
+export const supportedLanguages = ['de', 'en'] as const;
+export type SupportedLanguage = (typeof supportedLanguages)[number];
+
+export const resources = { de: { translation: de }, en: { translation: en } } as const;
+
+/** Erste unterstützte Sprache aus der Browser-Liste, sonst Englisch. */
+export function pickLanguage(preferred: readonly string[]): SupportedLanguage {
+  for (const tag of preferred) {
+    const base = tag.toLowerCase().split('-')[0];
+    const match = supportedLanguages.find((l) => l === base);
+    if (match) return match;
+  }
+  return 'en';
+}
+
+export async function initI18n(preferred: readonly string[] = navigator.languages): Promise<typeof i18n> {
+  await i18n.use(initReactI18next).init({
+    resources,
+    lng: pickLanguage(preferred),
+    fallbackLng: 'en',
+    interpolation: { escapeValue: false },
+  });
+  return i18n;
+}

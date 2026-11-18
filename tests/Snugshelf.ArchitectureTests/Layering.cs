@@ -1,0 +1,83 @@
+namespace Snugshelf.ArchitectureTests;
+
+/// <summary>
+/// Erlaubte Projektreferenzen laut ARCHITECTURE §3:
+/// Server → {Fachmodule} → Data → Core, Data.Postgres/Data.Sqlite → Data, und nur der Server
+/// referenziert die beiden Provider. Fachmodule kennen einander nicht.
+/// </summary>
+public static class Layering
+{
+    public const string Core = "Snugshelf.Core";
+    public const string Data = "Snugshelf.Data";
+    public const string DataPostgres = "Snugshelf.Data.Postgres";
+    public const string DataSqlite = "Snugshelf.Data.Sqlite";
+    public const string Server = "Snugshelf.Server";
+
+    public static readonly IReadOnlyList<string> Modules =
+    [
+        "Snugshelf.Scanning",
+        "Snugshelf.Metadata",
+        "Snugshelf.Streaming",
+        "Snugshelf.Cleanup",
+        "Snugshelf.Integrations",
+        "Snugshelf.Import",
+        "Snugshelf.LibraryTypes.Video",
+    ];
+
+    /// <summary>Alle Projekte unter src/, die die Regeln kennen. Ein neues Projekt muss hier eingeordnet werden.</summary>
+    public static IReadOnlyList<string> AllProjects { get; } =
+        [Core, Data, DataPostgres, DataSqlite, .. Modules, Server];
+
+    /// <summary>Projekte, in denen Raw SQL erlaubt ist (DATABASE.md, „Regel“).</summary>
+    public static IReadOnlySet<string> RawSqlAllowed { get; } = new HashSet<string>(StringComparer.Ordinal) { DataPostgres, DataSqlite };
+
+    /// <summary>Welche Projekte ein Projekt direkt referenzieren darf.</summary>
+    public static IReadOnlySet<string> AllowedReferences(string project)
+    {
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        if (project == Core)
+        {
+            return allowed;
+        }
+
+        if (project == Data)
+        {
+            allowed.Add(Core);
+        }
+        else if (project is DataPostgres or DataSqlite || Modules.Contains(project))
+        {
+            allowed.UnionWith([Data, Core]);
+        }
+        else if (project == Server)
+        {
+            allowed.UnionWith([.. Modules, Data, Core, DataPostgres, DataSqlite]);
+        }
+
+        return allowed;
+    }
+
+    /// <summary>Liefert je unerlaubter Kante eine lesbare Meldung. Leer heißt: alles in Ordnung.</summary>
+    public static IReadOnlyList<string> Violations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> graph)
+    {
+        var result = new List<string>();
+        foreach (var (project, references) in graph.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            if (!AllProjects.Contains(project))
+            {
+                result.Add($"{project}: unbekanntes Projekt, in Layering einordnen");
+                continue;
+            }
+
+            var allowed = AllowedReferences(project);
+            foreach (var reference in references.Order(StringComparer.Ordinal))
+            {
+                if (!allowed.Contains(reference))
+                {
+                    result.Add($"{project} → {reference} ist nicht erlaubt");
+                }
+            }
+        }
+
+        return result;
+    }
+}

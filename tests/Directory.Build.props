@@ -1,0 +1,19 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <!-- Testnamen sind Sätze mit Unterstrichen, CA1707 passt dort nicht. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <!-- Microsoft.Testing.Platform (global.json). Exit-Code 8 = "keine Tests": Die Testprojekte der
+         Fachmodule sind bis zu ihrem Meilenstein leer und sollen den Lauf nicht rot machen. -->
+    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

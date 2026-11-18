@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// .claude/verify.js — das EINE Prüfkommando dieses Projekts.
+//
+// Aufruf:  node .claude/verify.js      (keine Argumente, aus dem Repo-Wurzelverzeichnis)
+//
+// Vertrag (global, siehe CLAUDE.md, 'Verify-Konvention'):
+//   exit 0        = Build UND Tests grün
+//   exit != 0     = kaputt; stdout/stderr enthalten den ersten echten Fehler
+//
+// Schritte (M0 T4): Web (npm ci bei Bedarf, lint, typecheck, test, build nach Server/wwwroot),
+// dann .NET (build ohne Warnung, alle Tests inkl. Architektur- und Integrationstests).
+//
+// Postgres für die Integrationstests (D58): SNUGSHELF_TEST_PG (Connection-String, z. B. CI-Service
+// oder lokale Instanz), sonst startet Testcontainers postgres:18. Ohne beides bricht verify mit
+// exit 3 und klarer Meldung ab, statt die Postgres-Tests still zu überspringen.
+
+const { spawnSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
+const root = path.resolve(__dirname, "..");
+const web = path.join(root, "web");
+const win = process.platform === "win32";
+
+// Ein Aufruf. Die Ausgabe geht unverändert durch, damit der erste echte
+// Fehler im Klartext sichtbar bleibt statt in einem Puffer zu verschwinden.
+function run(cmd, args, cwd = root, quiet = false) {
+  // Windows löst npm/npx nur über ihre .cmd-Wrapper auf.
+  const bin = win && /^(npm|npx)$/.test(cmd) ? `${cmd}.cmd` : cmd;
+  const r = spawnSync(bin, args, { stdio: quiet ? "ignore" : "inherit", cwd, shell: win && bin.endsWith(".cmd") });
+  if (r.error) {
+    if (!quiet) console.error(`verify: '${cmd}' nicht ausführbar — ${r.error.message}`);
+    return 127;
+  }
+  return r.status === null ? 1 : r.status;
+}
+
+// Ein Schritt, der grün sein MUSS: beim ersten roten ist Schluss.
+function step(label, cmd, args, cwd = root) {
+  console.log(`\n== verify: ${label}`);
+  const code = run(cmd, args, cwd);
+  if (code !== 0) {
+    console.error(`\nverify: ROT bei '${label}' (exit ${code})`);
+    process.exit(code);
+  }
+}
+
+function fail(code, msg) {
+  console.error(`verify: ${msg}`);
+  process.exit(code);
+}
+
+// --- Vorbedingungen --------------------------------------------------------
+if (run("dotnet", ["--version"], root, true) !== 0) fail(2, "dotnet nicht gefunden (SDK laut global.json)");
+if (run("npm", ["--version"], root, true) !== 0) fail(2, "npm nicht gefunden (Node 24 LTS)");
+
+const pgFromEnv = (process.env.SNUGSHELF_TEST_PG || "").trim() !== "";
+if (!pgFromEnv && run("docker", ["info"], root, true) !== 0) {
+  fail(
+    3,
+    "kein Postgres für die Integrationstests. Entweder SNUGSHELF_TEST_PG auf eine Postgres-18/19-Instanz " +
+      "setzen (Connection-String, die DB wird je Testlauf neu angelegt) oder Docker starten (Testcontainers, D58).",
+  );
+}
+
+// --- Web -------------------------------------------------------------------
+const lock = path.join(web, "package-lock.json");
+const installed = path.join(web, "node_modules", ".package-lock.json");
+const needsInstall = !fs.existsSync(installed) || fs.statSync(lock).mtimeMs > fs.statSync(installed).mtimeMs;
+if (needsInstall) step("web: npm ci", "npm", ["ci", "--no-audit", "--no-fund"], web);
+step("web: lint", "npm", ["run", "lint"], web);
+step("web: typecheck", "npm", ["run", "typecheck"], web);
+step("web: test", "npm", ["test"], web);
+step("web: build", "npm", ["run", "build"], web);
+
+// --- .NET ------------------------------------------------------------------
+step("dotnet: build", "dotnet", ["build", "Snugshelf.slnx", "--nologo", "-v", "q"]);
+step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build"]);
+
+console.log("\nverify: GRÜN");

@@ -1,0 +1,9 @@
+{
+  "app": {
+    "name": "Snugshelf",
+    "loading": "Loading …"
+  },
+  "home": {
+    "welcome": "Welcome to Snugshelf."
+  }
+}

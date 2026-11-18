@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Snugshelf</title>
+    <!-- Laufzeit-Konfiguration: Der Server ersetzt diesen Datenblock beim Ausliefern (Http:BaseUrl,
+         ARCHITECTURE §8). Ein JSON-Datenblock wird nie ausgeführt, die CSP bleibt ohne unsafe-inline. -->
+    <script type="application/json" id="snugshelf-config">{"baseUrl":""}</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
