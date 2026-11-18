@@ -1,0 +1,35 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage/
+
+# Node / Web
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+
+# Lokale Laufzeitdaten
+/config/
+/transcode/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+
+# Claude, maschinen-lokal
+.claude/settings.local.json
+.claude/session-logs/
+.claude/verify-results/
