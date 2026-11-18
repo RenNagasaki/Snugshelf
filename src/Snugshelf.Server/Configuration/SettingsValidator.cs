@@ -8,7 +8,7 @@ namespace Snugshelf.Server.Configuration;
 /// <summary>
 /// Prüft alle Einstellungen beim Start (Schritt 1) und sammelt jeden Fehler, damit der Betreiber alles auf einmal sieht.
 /// Normalisiert nebenbei <c>Http:BaseUrl</c> (führender, kein abschließender Schrägstrich).
-/// Die Prüfung des Connection-Strings gehört zur DB-Schicht (M0 T6).
+/// Ob die Datenbank erreichbar und passend ist, prüft Startschritt 4.
 /// </summary>
 public static class SettingsValidator
 {
@@ -41,6 +41,14 @@ public static class SettingsValidator
             v.Add("Database:Provider", $"'{s.Database.Provider}' is not supported (postgres or sqlite).");
         else
             s.Database.Provider = s.Database.Provider.ToLowerInvariant();
+        // Kein stiller Rückfall auf SQLite, sonst landen die Daten unbemerkt in einer Datei (DATABASE.md).
+        if (s.Database.Provider == "postgres" && string.IsNullOrWhiteSpace(s.Database.ConnectionString))
+        {
+            v.Add("Database:ConnectionString", "is required for Database:Provider=postgres. Either set it (or Database:ConnectionString_FILE), "
+                + "or choose Database:Provider=sqlite for a single-file database.");
+        }
+        if (s.Database.Provider == "sqlite")
+            v.Required("Database:SqlitePath", s.Database.SqlitePath);
 
         // Paths
         v.Required("Paths:Config", s.Paths.Config);

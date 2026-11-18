@@ -26,13 +26,16 @@ public sealed class CliTests
     [InlineData("admin")]
     [InlineData("keys")]
     [InlineData("db")]
+    [InlineData("db backup")]
+    [InlineData("db restore")]
+    [InlineData("db migrate")]
     [InlineData("bogus")]
     public async Task Unavailable_or_unknown_commands_fail_with_usage_code(string command)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        var code = await CliDispatcher.RunAsync([command], output, error, Ct);
+        var code = await CliDispatcher.RunAsync(command.Split(' '), output, error, Ct);
 
         Assert.Equal(ExitCodes.Usage, code);
         Assert.Contains(command, error.ToString(), StringComparison.Ordinal);

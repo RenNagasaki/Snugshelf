@@ -7,7 +7,7 @@
 - **PostgreSQL ist der Standard** und die empfohlene, voll getestete Variante (mehrere gleichzeitige Nutzer, viele gleichzeitige Schreibvorgänge). Unterstützt sind **PostgreSQL 18 und 19** (D25), allgemein die **zwei jüngsten Major-Versionen**. Eine neue Major-Version kommt mit dem nächsten Minor-Release von Snugshelf dazu, die älteste fällt dann mit Ankündigung weg. Ältere **und neuere** Major-Versionen weist der Server beim Start mit einer Meldung ab, die die unterstützten Versionen nennt (für einen neueren Server gäbe es keinen passenden `pg_dump`, das Backup vor der Migration schlüge fehl). (Stand 2026-11-17: PG 19 ist noch Release Candidate, GA ist für den 19.11.2026 angekündigt. Bis `postgres:19` und `postgresql-client-19` im PGDG-Repo stabil vorliegen, läuft der 19er-CI-Zweig mit `allow_failure`.)
 - Pflicht-Extension `pg_trgm`. Der Server legt sie bei Bedarf an. Fehlen die Rechte (z. B. bei managed Postgres ohne Superuser), bricht er mit einer Meldung ab, die den nötigen `CREATE EXTENSION`-Befehl nennt.
 - Es läuft genau eine Server-Instanz pro Datenbank (D26), ein Start-Lock verhindert eine zweite (Details unter „Start-Lock“).
-- Transaction-Pooler (PgBouncer `pool_mode=transaction`) werden nicht unterstützt, weil der Start-Lock (Session-Advisory-Lock) dort nicht funktioniert. Der Server prüft das beim Start. **Spike d (M0, gemessen 2026-11-18, PgBouncer 1.26.1, postgres:18.7, Npgsql 10.0.3, je 20 Läufe):** Zweimal `SELECT pg_backend_pid()` in getrennten Transaktionen derselben Verbindung erkennt den Transaktions-Pooler **nicht verlässlich**: ohne Last 0/20, mit 4 parallelen Clients 3/20. Eine Variante (A hält eine Transaktion offen, B fragt vor und nach deren Commit) trifft mit `pool_size=5` und `=1` 20/20, mit `server_round_robin=1` ohne Last aber 0/20. Verlässlich ist der Vergleich der PID aus dem Verbindungsaufbau (`NpgsqlConnection.ProcessID`, BackendKeyData) mit `pg_backend_pid()`: PgBouncer reicht einen eigenen Cancel-Key durch, abweichend in **jedem** Modus 20/20 (transaction mit pool 5, pool 1, round-robin, session), direkt gegen PG 18.7 und 19rc2 0/20. Er unterscheidet aber nicht zwischen Session- und Transaktionsmodus. **Vor T6 zu entscheiden:** jeden erkannten Pooler abweisen oder im Session-Modus zulassen (dann braucht es zusätzlich die Variante mit offener Transaktion, die `server_round_robin=1` ohne Last nicht erkennt). Der CI-Test aus T6 deckt diese vier PgBouncer-Konfigurationen und die direkte Verbindung ab. Die Doku sagt es.
+- **Pooler werden nicht unterstützt (D59),** in keinem Modus: Im Transaktionsmodus wirkt der Start-Lock (Session-Advisory-Lock) nicht, und den Session-Modus kann der Server nicht verlässlich davon unterscheiden. Startschritt 4 vergleicht auf der Lock-Verbindung `NpgsqlConnection.ProcessID` (PID aus dem Verbindungsaufbau, BackendKeyData) mit `SELECT pg_backend_pid()`. Weichen sie ab, bricht der Start mit Exit-Code 78 ab, die Meldung nennt die direkte Verbindung zu Postgres und `Provider=sqlite`. **Spike d (M0, gemessen 2026-11-18, PgBouncer 1.26.1, postgres:18.7, Npgsql 10.0.3, je 20 Läufe):** Zweimal `SELECT pg_backend_pid()` in getrennten Transaktionen derselben Verbindung erkennt den Transaktions-Pooler **nicht verlässlich**: ohne Last 0/20, mit 4 parallelen Clients 3/20. Eine Variante (A hält eine Transaktion offen, B fragt vor und nach deren Commit) trifft mit `pool_size=5` und `=1` 20/20, mit `server_round_robin=1` ohne Last aber 0/20. Verlässlich ist der Vergleich der PID aus dem Verbindungsaufbau (`NpgsqlConnection.ProcessID`, BackendKeyData) mit `pg_backend_pid()`: PgBouncer reicht einen eigenen Cancel-Key durch, abweichend in **jedem** Modus 20/20 (transaction mit pool 5, pool 1, round-robin, session), direkt gegen PG 18.7 und 19rc2 0/20. Er unterscheidet aber nicht zwischen Session- und Transaktionsmodus. Damit ist der Vergleich mit `ProcessID` die Prüfung. Der CI-Test aus T6 deckt PgBouncer mit `pool_mode=transaction` (pool 5, pool 1, `server_round_robin=1`), `pool_mode=session` und die direkte Verbindung ab.
 - **SQLite ist eine Option** für Einzelinstallationen ohne DB-Server: ein Container, `docker run`, fertig.
 - Die Wahl trifft man **vor dem ersten Start** per Umgebungsvariable. Später wechseln geht per Migrationswerkzeug (M5), nicht durch Umschalten.
 - Fachlogik (Core, Scanning, Cleanup, …) weiß nicht, welche Datenbank läuft.
@@ -36,17 +36,20 @@ Snugshelf.Data            SnugshelfDbContext (gemeinsames Modell), Repositories 
 **EF Core ist die eigentliche Abstraktion für Abfragen.** Repositories schreiben nur LINQ, und das funktioniert auf beiden Datenbanken. Die Zwischenklasse `IDatabaseProvider` kapselt nur das, was sich wirklich unterscheidet:
 
 ```csharp
-public interface IDatabaseProvider
+public interface IDatabaseProvider                                   // Snugshelf.Data, umgesetzt in T6
 {
     DatabaseKind Kind { get; }
-    void ConfigureDbContext(DbContextOptionsBuilder options);   // UseNpgsql / UseSqlite + MigrationsAssembly
-    void CustomizeModel(ModelBuilder model);                     // Collations, Indexe, Spaltentypen
-    void RegisterServices(IServiceCollection services);          // Fähigkeiten unten
-    Task<DatabaseHealth> CheckHealthAsync(CancellationToken ct);
+    void ConfigureDbContext(DbContextOptionsBuilder options);         // UseNpgsql / UseSqlite + MigrationsAssembly
+    void ConfigureConventions(ModelConfigurationBuilder configuration); // z. B. DateTimeOffset als Ticks (SQLite)
+    void CustomizeModel(ModelBuilder model);                           // Collations, Indexe, Spaltentypen, Extensions
+    Task<DatabaseServerCheck> CheckServerAsync(CancellationToken ct);  // Startschritt 4: Version, Pooler, Netz-FS
+    Task<IReadOnlyList<string>> PrepareSchemaAsync(CancellationToken ct); // Schritt 8 vor der Migration: pg_trgm
+    IInstanceLock CreateInstanceLock();                                // Start-Lock (D26)
+    Task<DatabaseHealth> CheckHealthAsync(CancellationToken ct);       // /health/ready
 }
 ```
 
-Die Auswahl passiert **genau einmal** beim Start (`AddSnugshelfDatabase(config)`). Dort wird der passende Provider per DI registriert. Es gibt kein `if (isSqlite)` im übrigen Code.
+Die Auswahl passiert **genau einmal**: `DatabaseProviders.Create(DatabaseSettings)` im Host (`src/Snugshelf.Server/Database`), genutzt von `AddSnugshelfDatabase()` und der CLI. Es gibt kein `if (isSqlite)` im übrigen Code. **Abweichung vom Entwurf (T6):** Statt `RegisterServices(IServiceCollection)` liefert der Provider seine Fähigkeiten über Fabrikmethoden (`CreateInstanceLock()`, später ebenso `ISearchIndex` usw.), denn die Einstellungen stehen erst nach dem Aufbau der DI fest (Test-Overrides), die Registrierung im Host ist ein `sp => provider.Create…()`. Kontexte entstehen nur über `SnugshelfDbContextFactory` (`IDbContextFactory<SnugshelfDbContext>`), auch in CLI und Tests.
 
 ### Fähigkeiten mit eigener Implementierung je Datenbank
 
@@ -67,13 +70,14 @@ Die Auswahl passiert **genau einmal** beim Start (`AddSnugshelfDatabase(config)`
 - JSON-Spalten (`ExtraJson`, `Settings`) über `ToJson()` (EF Core Owned Types). Gefiltert wird nicht im JSON. Was gefiltert werden muss, bekommt eine eigene Spalte.
 - Keine Datenbank-Enums, keine Arrays als Spaltentyp (Postgres-only). n:m-Beziehungen immer als Tabelle.
 - Optimistische Nebenläufigkeit über eine `Version`-Spalte (Concurrency Token), nicht über Postgres-`xmin`.
+- **Umsetzung (T6):** Entities erben `Snugshelf.Core.Entities.Entity` (`Id = Guid.CreateVersion7()`, im Code erzeugt) und tragen bei Bedarf `IVersioned`. `SnugshelfDbContext` setzt für jedes `IVersioned` den Concurrency Token und erhöht `Version` beim Speichern geänderter Zeilen, eine veraltete Kopie scheitert mit `DbUpdateConcurrencyException`. Alle `DateTimeOffset` gehen per Konvention in UTC in die DB (Npgsql verlangt für `timestamptz` ohnehin Offset 0), der SQLite-Provider überschreibt die Konvention mit UTC-Ticks (`INTEGER`). Tests: `tests/Snugshelf.IntegrationTests/Database/ModelRuleTests.cs`, gegen beide Provider.
 
 ## Migrationen
 
 EF Core braucht **getrennte Migrationen je Provider**. Damit beide nie auseinanderlaufen:
 
-- `tools/add-migration.sh <Name>` erzeugt die Migration **in beiden** Projekten im selben Schritt.
-- CI-Prüfung für beide Provider: `dotnet ef migrations has-pending-model-changes`. Schlägt sie fehl, hat jemand das Modell geändert, ohne Migrationen zu erzeugen.
+- `tools/add-migration.sh <Name>` erzeugt die Migration **in beiden** Projekten im selben Schritt. Die Migrationen liegen in `src/Snugshelf.Data.Postgres/Migrations` und `src/Snugshelf.Data.Sqlite/Migrations` (die beiden Provider-Projekte sind die getrennten Migrations-Projekte), `dotnet ef` kommt als lokales Tool aus `.config/dotnet-tools.json`, das Modell zur Entwurfszeit aus `PostgresDesignTimeFactory` bzw. `SqliteDesignTimeFactory` (ohne Verbindung). `Microsoft.EntityFrameworkCore.Design` hängt mit `PrivateAssets=all` nur an den Provider-Projekten und landet nicht im Image.
+- CI-Prüfung für beide Provider (`migrations:check`, auch Schritt von `verify.js`): `tools/check-migrations.sh` führt `dotnet ef migrations has-pending-model-changes` aus und vergleicht die Namen der Migrationen beider Provider in ihrer Reihenfolge (die Zeitstempel weichen um Sekunden ab). Schlägt sie fehl, hat jemand das Modell geändert, ohne Migrationen zu erzeugen, oder nur für einen Provider.
 - Migrationen laufen beim Serverstart automatisch (mit Lock und **vorher immer ein Backup**, bei beiden Providern). Abschalten geht per `SNUGSHELF__Database__AutoMigrate=false`. Dann bricht der Server bei ausstehenden Migrationen mit Exit-Code ≠ 0 ab und nennt den Befehl `snugshelf db upgrade`. Dieser läuft nur bei gestopptem Server (Start-Lock), sichert vorher wie der Start und migriert dann (D50).
 - Ein **Downgrade** von Snugshelf nach einer Migration wird nicht unterstützt. Der Weg zurück ist das Backup von vor der Migration.
 
@@ -89,9 +93,10 @@ EF Core braucht **getrennte Migrationen je Provider**. Damit beide nie auseinand
 
 ## Start-Lock (D26)
 
-- **Postgres:** eigene, **nicht gepoolte** Verbindung (`Pooling=false`), darauf `pg_try_advisory_lock(<fester Schlüssel>)`. Gelingt es nicht, bricht der Start ab. Die Verbindung wird alle 30 s geprüft. Geht sie verloren (z. B. Postgres-Neustart), versucht der Server sofort, den Lock neu zu holen. Gelingt das nicht, fährt er herunter (Readiness rot, Exit-Code ≠ 0).
-- **SQLite:** exklusiv gelockte Datei `snugshelf.db.instance-lock` neben der DB. Nicht zu verwechseln mit `/config/database.lock`, das nur den gewählten Provider festhält.
-- Test: zweite Instanz auf derselben DB startet nicht. Verbindungsabbruch → Neuversuch oder Shutdown.
+- **Postgres:** eigene, **nicht gepoolte** Verbindung (`Pooling=false`, `ApplicationName=snugshelf-instance-lock`), darauf `pg_try_advisory_lock(<fester Schlüssel>)` (`PostgresInstanceLock.LockKey`, gilt je Datenbank). Gelingt es nicht, bricht der Start ab (Exit-Code 75). Die Verbindung wird alle 30 s geprüft (`InstanceLockMonitor`: hält diese Sitzung den Lock laut `pg_locks` noch?). Geht sie verloren (z. B. Postgres-Neustart), versucht der Server sofort, den Lock neu zu holen. Gelingt das nicht, fährt er herunter (Readiness rot, Exit-Code 75).
+- **SQLite:** exklusiv gelockte Datei `snugshelf.db.instance-lock` neben der DB (`FileShare.None`, unter Linux `flock`, der Kernel gibt ihn beim Prozessende frei, auch über Container auf demselben Volume). Wird die Datei gelöscht, holt die Prüfung den Lock auf einer neuen. Nicht zu verwechseln mit `/config/database.lock`, das nur den gewählten Provider festhält.
+- Test: zweite Instanz auf derselben DB startet nicht (beide Provider, `StartupTests`, und im Image per `smoke:image`). Verbindungsabbruch → Neuversuch (`pg_terminate_backend`) oder `Lost`, wenn inzwischen eine andere Sitzung den Lock hält (`Postgres/InstanceLockTests`).
+- **Ablauf der Startschritte 4 bis 8** (`src/Snugshelf.Server/Database/DatabaseStartup.cs`, gemeinsam für Host und CLI): 4) `CheckServerAsync`, 5) Start-Lock, 6) `database.lock` gegen `Database:Provider`, 8) Schema-Stand: dem Image unbekannte Migrationen (neueres Schema) → Abbruch, ausstehende → `pg_trgm` anlegen und migrieren bzw. Abbruch bei `AutoMigrate=false` mit Hinweis auf `snugshelf db upgrade`. Danach die Meta-Zeile `DatabaseInfo` und, falls sie fehlt, `/config/database.lock`. Exit-Codes: 69 DB nicht erreichbar, 75 Start-Lock belegt oder verloren, 78 falsche Version, Pooler, anderer Provider oder `pg_trgm` ohne Rechte, 65 Schema passt nicht, 70 Migration gescheitert. Die CLI nutzt denselben Ablauf (`CliDatabase`): `db upgrade` migriert immer, alle übrigen DB-Befehle nur prüfend (D50), Befehle für den gestoppten Server holen den Start-Lock, solche neben dem laufenden Server (D38) nicht.
 
 ## SQLite: Schutzmaßnahmen
 
@@ -99,7 +104,7 @@ Damit die Option nicht die bekannten Plex-Probleme erbt:
 
 - `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON` bei jeder Verbindung, auch bei denen des CLI neben dem laufenden Server (D38). Integrationstest für beide Provider: `admin reset-password` während 10 simulierter Streams → Code angelegt, kein `SQLITE_BUSY`.
 - **Schreiblast drosseln:** Fortschrittsmeldungen der Player werden im Speicher gesammelt und alle 30 s gebündelt geschrieben. Das gilt auch bei Postgres. Ausnahme: Das Überschreiten der Gesehen-Schwelle schreibt `PlayEvent` und `Watched` sofort. `User.LastActivityAt` läuft über denselben Puffer und wird höchstens einmal pro Stunde geschrieben. Der Scanner schreibt in Batches mit kurzen Transaktionen.
-- Startwarnung, wenn die DB-Datei auf einem Netzwerk- oder FUSE-Dateisystem liegt (Erkennung über `/proc/mounts`: nfs, cifs, fuse, virtiofs). Die Doku empfiehlt dann Postgres.
+- Startwarnung, wenn die DB-Datei auf einem Netzwerk- oder FUSE-Dateisystem liegt (Erkennung über den längsten passenden Mount-Punkt in `/proc/mounts`: nfs, cifs/smb, fuse.*, virtiofs, 9p, `NetworkFileSystemDetector`). Die Doku empfiehlt dann Postgres. Die PRAGMAs setzt ein `DbConnectionInterceptor` bei jedem Öffnen, den Ordner der DB-Datei legt Startschritt 4 an.
 - Nächtliches Backup mit `VACUUM INTO` und `PRAGMA integrity_check`, aufbewahrt werden die letzten `Backup:KeepCount` (Standard 14) Backups.
 
 ## Wechsel SQLite → Postgres (M5)
@@ -117,6 +122,7 @@ Auch die Gegenrichtung ist möglich. Das ist nicht kritisch, fällt aber durch d
 
 ## Tests
 
-- **Alle Integrationstests laufen gegen beide Provider.** Dafür gibt es eine xUnit-Theory bzw. Collection-Fixture mit Parameter `DatabaseKind`. In der CI ist Postgres ein Job-Service, als Matrix `postgres:18` und `postgres:19`.
+- **Alle Integrationstests laufen gegen beide Provider.** Dafür gibt es eine xUnit-Theory bzw. Collection-Fixture mit Parameter `DatabaseKind`. In der CI ist Postgres ein Job-Service, als Matrix `postgres:18` und `postgres:19`. **Umsetzung (T6):** `[ClassData(typeof(AllDatabaseKinds))]` liefert beide Provider, `TestDatabase.CreateAsync(kind, postgres, ct)` eine frische, leere DB samt eigenem Ordner (Postgres: neue Datenbank über `PostgresFixture.CreateDatabaseAsync`, SQLite: eigene Datei), Kontexte daraus tragen den `ForbiddenSqlGuard`. `TestHost` baut den echten Host (`AddSnugshelf`) auf einem TestServer und ruft die Startschritte selbst, denn unter `WebApplicationFactory` läuft `Program` weiter und führt sie parallel zum Test aus.
+- **Pooler und Major-Version** (D59, D25) prüfen `Postgres/PoolerAndVersionTests` mit eigenen Containern (Testcontainers): PgBouncer `edoburu/pgbouncer:v1.26.1-p0` in den vier Konfigurationen aus Spike d (transaction mit pool 5, pool 1, `server_round_robin=1`, session) vor einem eigenen `postgres:18` im Docker-Netz, dazu `postgres:17-alpine`. Docker braucht es dafür immer, auch mit `SNUGSHELF_TEST_PG`. In der CI laufen die Container im dind-Sidecar (`test:server` setzt `DOCKER_HOST`/TLS wie `.dind`), nicht als Job-Service: Der PgBouncer-Service war im Probe-Lauf auf `localhost:6432` nicht erreichbar, und vier Konfigurationen gingen als Services ohnehin nicht.
 - Provider-spezifische Tests für Suche, Backup, Start-Lock und FK-Verhalten (`PlayEvent` bleibt beim Aufräumen alter Sessions, `ON DELETE SET NULL`).
 - Ein Migrationswerkzeug-Test kopiert eine SQLite-Testdatenbank nach Postgres und vergleicht danach den Inhalt.

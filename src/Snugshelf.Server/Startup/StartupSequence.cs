@@ -1,14 +1,35 @@
+using Snugshelf.Core.Data;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Database;
 
 namespace Snugshelf.Server.Startup;
 
 /// <summary>
-/// Startschritte 1 bis 3 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
-/// Die Schritte 4 bis 15 kommen mit ihren Meilensteinen dazu (DB ab T6). Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
+/// Startschritte 1 bis 6 und 8 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
+/// Die DB-Schritte liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 7 und 9 ff. kommen mit ihren
+/// Meilensteinen. Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
 /// </summary>
 public static partial class StartupSequence
 {
+    public static async Task<int> RunAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        var code = RunPreflight(services);
+        if (code != ExitCodes.Ok)
+            return code;
+
+        // 4) bis 6) und 8): Datenbank. Den Start-Lock hält der Host danach bis zum Ende, InstanceLockMonitor prüft ihn.
+        var settings = services.GetRequiredService<Snugshelf.Core.Configuration.SnugshelfSettings>();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Snugshelf.Startup");
+        var mode = settings.Database.AutoMigrate ? DatabaseStartupMode.Server : DatabaseStartupMode.ServerWithoutAutoMigrate;
+        code = await DatabaseProviders.CreateStartup(services, logger).RunAsync(mode, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (code != ExitCodes.Ok)
+            return code;
+        services.GetRequiredService<InstanceLockHolder>().Set(services.GetRequiredService<IInstanceLock>());
+        return ExitCodes.Ok;
+    }
+
+    /// <summary>Schritte 1 bis 3, ohne Datenbank.</summary>
     public static int RunPreflight(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);

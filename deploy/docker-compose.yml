@@ -1,0 +1,53 @@
+# Snugshelf mit PostgreSQL (Standard, DEPLOYMENT „Betrieb allgemein“).
+#
+#   1. Neben dieser Datei eine .env anlegen:
+#        SNUGSHELF_IMAGE=ghcr.io/<owner>/snugshelf:<version>
+#        POSTGRES_PASSWORD=<langes Zufallspasswort>
+#   2. docker compose up -d
+#   3. Setup-Token: docker compose logs snugshelf  (bzw. /config/setup-token)
+#
+# Genau eine Snugshelf-Instanz je Datenbank (D26), kein PgBouncer o. Ä. dazwischen (D59).
+
+services:
+  snugshelf:
+    image: ${SNUGSHELF_IMAGE:?set SNUGSHELF_IMAGE in .env, e.g. ghcr.io/<owner>/snugshelf:<version>}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SNUGSHELF__Database__Provider: postgres
+      SNUGSHELF__Database__ConnectionString: Host=postgres;Database=snugshelf;Username=snugshelf;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Zeitzone der Zeitpläne (nächtliche Jobs, Lösch-Regeln), IANA-Name
+      TZ: Europe/Berlin
+    ports:
+      - "8420:8420"
+    volumes:
+      - config:/config
+      - cache:/cache
+      - transcode:/transcode
+      # Medien: je Platte ein Ordner. Schreibrecht nur, wenn Lösch-Regeln direkt löschen sollen.
+      - /srv/media:/media
+
+  postgres:
+    # PostgreSQL 18 oder 19 (D25). Ab 18 liegen die Daten unter /var/lib/postgresql/<major>/docker, das Volume
+    # gehört deshalb nach /var/lib/postgresql, nicht nach …/data.
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: snugshelf
+      POSTGRES_USER: snugshelf
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U snugshelf -d snugshelf"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  config:
+  cache:
+  transcode:
+  pgdata:

@@ -12,8 +12,9 @@
 // dann alle .NET-Tests inkl. Architektur- und Integrationstests.
 //
 // Postgres für die Integrationstests (D58): SNUGSHELF_TEST_PG (Connection-String, z. B. CI-Service
-// oder lokale Instanz), sonst startet Testcontainers postgres:18. Ohne beides bricht verify mit
-// exit 3 und klarer Meldung ab, statt die Postgres-Tests still zu überspringen.
+// oder lokale Instanz), sonst startet Testcontainers postgres:18. Docker braucht es seit T6 immer:
+// Die Pooler- und Versionstests starten PgBouncer und postgres:17 per Testcontainers (D59). Ohne
+// Docker bricht verify mit exit 3 und klarer Meldung ab, statt Tests still zu überspringen.
 
 const { spawnSync } = require("child_process");
 const fs = require("fs");
@@ -55,12 +56,11 @@ function fail(code, msg) {
 if (run("dotnet", ["--version"], root, true) !== 0) fail(2, "dotnet nicht gefunden (SDK laut global.json)");
 if (run("npm", ["--version"], root, true) !== 0) fail(2, "npm nicht gefunden (Node 24 LTS)");
 
-const pgFromEnv = (process.env.SNUGSHELF_TEST_PG || "").trim() !== "";
-if (!pgFromEnv && run("docker", ["info"], root, true) !== 0) {
+if (run("docker", ["info"], root, true) !== 0) {
   fail(
     3,
-    "kein Postgres für die Integrationstests. Entweder SNUGSHELF_TEST_PG auf eine Postgres-18/19-Instanz " +
-      "setzen (Connection-String, die DB wird je Testlauf neu angelegt) oder Docker starten (Testcontainers, D58).",
+    "kein Docker für die Integrationstests (Testcontainers: PgBouncer und postgres:17 für die Startprüfungen, " +
+      "ohne SNUGSHELF_TEST_PG auch postgres:18). Docker starten, lokal z. B. 'colima start'.",
   );
 }
 
@@ -77,6 +77,9 @@ step("web: lint", "npm", ["run", "lint"], web);
 step("web: typecheck", "npm", ["run", "typecheck"], web);
 step("web: test", "npm", ["test"], web);
 step("web: build", "npm", ["run", "build"], web);
+
+// --- Migrationen: Modell ohne Migration, beide Provider gleich (wie CI-Job migrations:check) ----------
+step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 
 // --- .NET-Tests -------------------------------------------------------------
 step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build"]);

@@ -22,13 +22,14 @@ if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocumen
     return ExitCodes.Ok;
 }
 
-// 1) bis 3) prüfen und aufräumen, 16) Port öffnen.
-var preflight = StartupSequence.RunPreflight(app.Services);
-if (preflight != ExitCodes.Ok)
-    return preflight;
+// 1) bis 6) und 8) prüfen, aufräumen, DB verbinden, Start-Lock, migrieren, 16) Port öffnen.
+var startup = await StartupSequence.RunAsync(app.Services);
+if (startup != ExitCodes.Ok)
+    return startup;
 
 await app.RunAsync();
-return ExitCodes.Ok;
+// InstanceLockMonitor setzt bei verlorenem Start-Lock einen eigenen Code.
+return app.Services.GetRequiredService<ProcessExitCode>().Code;
 
 /// <summary>Einstiegspunkt, öffentlich für <c>WebApplicationFactory</c> in den Tests.</summary>
 public partial class Program;

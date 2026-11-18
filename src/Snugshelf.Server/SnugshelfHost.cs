@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Database;
 using Snugshelf.Server.Health;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Logging;
@@ -36,6 +37,7 @@ public static class SnugshelfHost
         services.AddSingleton<IReadiness, Readiness>();
         services.AddHostedService<ShutdownCoordinator>();
         services.AddSnugshelfHealth();
+        services.AddSnugshelfDatabase();
 
         services.AddSingleton<ISystemInfo, SystemInfo>();
         services.AddProblemDetails(o => o.CustomizeProblemDetails = ProblemCodes.Apply);

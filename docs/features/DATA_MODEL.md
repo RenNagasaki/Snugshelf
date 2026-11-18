@@ -6,6 +6,7 @@
 Das Modell ist **generisch und hierarchisch**, damit spätere Typen ohne Schemabruch dazukommen.
 
 ```
+DatabaseInfo (Id, Provider, CreatedAt, Version)   Meta-Tabelle, genau eine Zeile (T6): Provider, für den die DB angelegt wurde. Gegenstück zu /config/database.lock (DATABASE.md)
 Library (Id, Name, Type, RatingCountry, Settings JSON (u. a. `EpisodeOrdering` und `FileNumbering` = Paar der Datei-Nummerierung, Standard `tvdb.aired`, bei Serien, D48), ScanSchedule, ArrInstanceId?, HistoryBaselineAt?, DeletingAt?)   `DeletingAt` (D53): Bibliothek wird gelöscht (Job `library-delete`), für User unsichtbar, schreibende Anfragen → 409 `library.deleting`
  ├─ LibraryFolder (Id, LibraryId, Path, InitialScanCompletedAt?)   eigene Tabelle, weil danach gefiltert wird; Erst-Scan (§5)
  └─ Item (Id, LibraryId, ParentId?, Kind, Title, SortTitle, OriginalTitle, Year,

@@ -11,8 +11,13 @@ public sealed class SettingsLoaderTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private static SettingsLoadResult Load(Dictionary<string, string?> values, string? tz = null) =>
-        SettingsLoader.Load(new ConfigurationBuilder().AddInMemoryCollection(values).Build(), tz ?? string.Empty);
+    /// <summary>Mit Connection-String, damit der Standard-Provider Postgres gültig ist, außer <paramref name="withDatabase"/> ist false.</summary>
+    private static SettingsLoadResult Load(Dictionary<string, string?> values, string? tz = null, bool withDatabase = true)
+    {
+        if (withDatabase)
+            values.TryAdd("Database:ConnectionString", "Host=db");
+        return SettingsLoader.Load(new ConfigurationBuilder().AddInMemoryCollection(values).Build(), tz ?? string.Empty);
+    }
 
     private string SecretFile(string content)
     {
@@ -24,6 +29,7 @@ public sealed class SettingsLoaderTests : IDisposable
     [Fact]
     public void Defaults_are_valid_and_match_the_table()
     {
+        // Postgres ist Standard und braucht den Connection-String (Load setzt ihn), sonst sind alle Standardwerte gültig.
         var result = Load([]);
 
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
@@ -38,6 +44,26 @@ public sealed class SettingsLoaderTests : IDisposable
         Assert.Equal("0 3 * * *", s.Jobs.NightlyCron);
         Assert.Equal(14, s.Logging.RetentionDays);
         Assert.Equal(TimeZoneInfo.Utc, result.TimeZone);
+    }
+
+    [Fact]
+    public void Postgres_without_connection_string_names_both_ways_and_does_not_fall_back()
+    {
+        var result = Load([], withDatabase: false);
+
+        var error = Assert.Single(result.Errors);
+        Assert.StartsWith("Database:ConnectionString:", error, StringComparison.Ordinal);
+        Assert.Contains("Database:Provider=sqlite", error, StringComparison.Ordinal);
+        Assert.Contains("ConnectionString_FILE", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sqlite_needs_no_connection_string()
+    {
+        var result = Load(new() { ["Database:Provider"] = "SQLite" }, withDatabase: false);
+
+        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal("sqlite", result.Settings!.Database.Provider);
     }
 
     [Fact]

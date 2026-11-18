@@ -7,6 +7,8 @@
 #   der Client suchte unix:///var/run/docker.sock), dasselbe Muster nutzt sd-mcp-server auf diesem Runner.
 # - Job-Services teilen den Pod, sind also über localhost erreichbar und brauchen verschiedene Ports.
 #   Ob zusätzlich der Alias (z. B. `postgres`) auflöst, misst probe:runner. Die Testjobs fallen auf localhost zurück.
+# - PgBouncer läuft NICHT als Job-Service (im Probe-Lauf war localhost:6432 zu), sondern wie postgres:17 per
+#   Testcontainers im dind-Sidecar (T6, D59): Die Tests brauchen vier PgBouncer-Konfigurationen, das geht nur so.
 # - buildkit (docker-container-Treiber) läuft mit network=host im dind-Daemon, damit es dieselbe /etc/hosts sieht wie
 #   der Pod (Registry-Push an Cloudflare vorbei, DEPLOYMENT). probe:runner prüft auch das.
 
@@ -77,13 +79,6 @@ probe:runner:
       alias: postgres
       variables:
         POSTGRES_PASSWORD: probe
-    - name: edoburu/pgbouncer:v1.26.1-p0
-      alias: pgbouncer
-      variables:
-        DATABASE_URL: postgres://postgres:probe@localhost:5432/postgres
-        LISTEN_PORT: "6432"
-        POOL_MODE: transaction
-        AUTH_TYPE: plain
   script:
     - |
       result() { printf '%-42s %s\n' "$1" "$2"; }
@@ -106,9 +101,7 @@ probe:runner:
       echo "== Services"
       for i in $(seq 60); do nc -z localhost 5432 2>/dev/null && break; sleep 1; done
       nc -z localhost 5432 && result "localhost:5432 (postgres)" offen || result "localhost:5432 (postgres)" ZU
-      nc -z localhost 6432 && result "localhost:6432 (pgbouncer)" offen || result "localhost:6432 (pgbouncer)" ZU
       getent hosts postgres && result "Alias postgres" löst-auf || result "Alias postgres" FEHLT
-      getent hosts pgbouncer && result "Alias pgbouncer" löst-auf || result "Alias pgbouncer" FEHLT
       getent hosts docker && result "Alias docker (dind)" löst-auf || result "Alias docker (dind)" FEHLT
   after_script:
     - docker buildx rm probe || true
@@ -121,7 +114,14 @@ probe:runner:
   needs: []
   variables:
     POSTGRES_PASSWORD: test
+    # Testcontainers (PgBouncer, postgres:17) über den dind-Sidecar, gleiche Werte wie `.dind`. Mapped Ports
+    # erscheinen unter `docker` = 127.0.0.1 (hostAliases), dind teilt das Pod-Netz. Ryuk aus: Der Pod ist ohnehin weg.
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
+    TESTCONTAINERS_RYUK_DISABLED: "true"
   before_script:
+    - for i in $(seq 60); do [ -f /certs/client/ca.pem ] && (echo > /dev/tcp/docker/2376) 2>/dev/null && break; echo "waiting for dind ($i/60)"; sleep 2; done
     # Alias `postgres`, sonst localhost (Kubernetes-Executor teilt den Pod), dann warten, bis der Service annimmt.
     - PG_HOST=postgres; getent hosts postgres >/dev/null || PG_HOST=localhost
     - for i in $(seq 90); do (echo > /dev/tcp/$PG_HOST/5432) 2>/dev/null && break; sleep 1; done
@@ -190,13 +190,21 @@ license:check:
     when: always
     paths: [THIRD-PARTY-NOTICES.md]
 
-# migrations:check kommt mit der DB-Schicht (T6): ./tools/check-migrations.sh für beide Provider.
+# Beide Provider: Modell ohne Migration (has-pending-model-changes) und gleiche Migrationen (DATABASE.md, T6).
+migrations:check:
+  stage: test
+  extends: .nuget-cache
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  needs: []
+  script:
+    - dotnet restore Snugshelf.slnx --locked-mode
+    - ./tools/check-migrations.sh
 
 # --- build ---------------------------------------------------------------------------------------------------------
 build:image:
   stage: build
   extends: .docker
-  needs: [test:server:pg18, test:web, openapi:check, license:check]
+  needs: [test:server:pg18, test:web, migrations:check, openapi:check, license:check]
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
     # buildx nimmt DOCKER_HOST mit TLS nicht aus der Umgebung, sondern nur über einen Context (GitLab-Doku, probe:runner)
@@ -220,9 +228,10 @@ build:image:
     - docker buildx rm snugshelf || true
 
 # --- verify --------------------------------------------------------------------------------------------------------
-# Fertig-Kriterium T5: das Image startet (noch ohne DB), läuft als UID 1000, `snugshelf healthcheck` meldet gesund.
-# Je Plattform, arm64 über binfmt. Abbruch mit chown-Hinweis bei nicht schreibbarem /config (Exit 73).
-# Die Playwright-E2E-Stufe (e2e) kommt mit T14 dazu.
+# Fertig-Kriterien T5 und T6, je Plattform (arm64 über binfmt): Das Image startet mit SQLite und mit Postgres, läuft als
+# UID 1000, `snugshelf healthcheck` meldet gesund. Eine zweite Instanz auf derselben DB startet nicht (Exit 75), ohne
+# Connection-String bricht der Start ab (Exit 78), ein nicht schreibbares /config mit chown-Hinweis (Exit 73).
+# Die Pooler- und Versionsfälle prüfen die Integrationstests. Die Playwright-E2E-Stufe (e2e) kommt mit T14 dazu.
 smoke:image:
   stage: verify
   extends: .docker
@@ -230,20 +239,41 @@ smoke:image:
   parallel:
     matrix:
       - PLATFORM: [linux/amd64, linux/arm64]
+  variables:
+    LITE: SNUGSHELF__Database__Provider=sqlite
+    PG: SNUGSHELF__Database__ConnectionString=Host=pg;Username=postgres;Password=smoke
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64
-    - docker run -d --name snug --platform "$PLATFORM" "$IMAGE_TAG"
-    - for i in $(seq 90); do docker exec snug snugshelf healthcheck && break; sleep 2; done
-    - docker exec snug snugshelf healthcheck
-    - test "$(docker exec snug id -u)" = 1000
-    - test "$(docker exec snug id -g)" = 1000
-    - docker exec snug /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
-    - docker exec snug sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
-    - set +e; docker run --rm --platform "$PLATFORM" --tmpfs /config:uid=0,gid=0,mode=0755 "$IMAGE_TAG" > abort.log 2>&1; code=$?; set -e
-    - cat abort.log; test "$code" = 73 && grep -q "chown -R 1000:1000" abort.log
+    - |
+      # Erwarteter Abbruch: Exit-Code und ein Stück der Meldung.
+      expect_exit() { want=$1; text=$2; shift 2; set +e; docker run --rm --platform "$PLATFORM" "$@" > abort.log 2>&1; code=$?; set -e
+        cat abort.log; test "$code" = "$want" && grep -q "$text" abort.log; }
+      wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
+      # SQLite
+      docker run -d --name snug --platform "$PLATFORM" -e "$LITE" "$IMAGE_TAG"
+      wait_healthy snug
+      test "$(docker exec snug id -u)" = 1000
+      test "$(docker exec snug id -g)" = 1000
+      docker exec snug test -f /config/data/snugshelf.db
+      test "$(docker exec snug cat /config/database.lock)" = sqlite
+      docker exec snug /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
+      docker exec snug sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
+      expect_exit 75 "D26" --volumes-from snug -e "$LITE" "$IMAGE_TAG"
+      # Postgres (Standard)
+      docker network create snugnet
+      docker run -d --name pg --network snugnet -e POSTGRES_PASSWORD=smoke postgres:18
+      for i in $(seq 60); do docker exec pg pg_isready -U postgres && break; sleep 2; done
+      docker run -d --name snugpg --network snugnet --platform "$PLATFORM" -e "$PG" "$IMAGE_TAG"
+      wait_healthy snugpg
+      test "$(docker exec snugpg cat /config/database.lock)" = postgres
+      expect_exit 75 "D26" --network snugnet -e "$PG" "$IMAGE_TAG"
+      # Abbrüche vor der DB
+      expect_exit 78 "Database:ConnectionString" "$IMAGE_TAG"
+      expect_exit 73 "chown -R 1000:1000" -e "$LITE" --tmpfs /config:uid=0,gid=0,mode=0755 "$IMAGE_TAG"
   after_script:
     - docker logs snug || true
-    - docker rm -f snug || true
+    - docker logs snugpg || true
+    - docker rm -f snug snugpg pg || true
 
 scan:trivy:
   stage: verify

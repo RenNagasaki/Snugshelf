@@ -1,0 +1,25 @@
+# Snugshelf mit SQLite: ein Container, kein DB-Server (DATABASE.md, DEPLOYMENT „Betrieb allgemein“).
+# Für Einzelinstallationen. Die DB-Datei liegt in /config/data, /config gehört auf eine lokale Platte
+# (kein NFS/SMB/FUSE, der Server warnt sonst beim Start). Später nach Postgres wechseln: 'snugshelf db migrate' (M5).
+#
+#   SNUGSHELF_IMAGE=ghcr.io/<owner>/snugshelf:<version> docker compose -f docker-compose.sqlite.yml up -d
+
+services:
+  snugshelf:
+    image: ${SNUGSHELF_IMAGE:?set SNUGSHELF_IMAGE, e.g. ghcr.io/<owner>/snugshelf:<version>}
+    restart: unless-stopped
+    environment:
+      SNUGSHELF__Database__Provider: sqlite
+      TZ: Europe/Berlin
+    ports:
+      - "8420:8420"
+    volumes:
+      - config:/config
+      - cache:/cache
+      - transcode:/transcode
+      - /srv/media:/media
+
+volumes:
+  config:
+  cache:
+  transcode:

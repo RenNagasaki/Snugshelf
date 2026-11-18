@@ -36,13 +36,13 @@ Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build �
 | Job | Stufe | Inhalt |
 |---|---|---|
 | `probe:runner` | `.pre` | misst die Runner-Annahmen (Spike e, unten): buildx, binfmt arm64, buildkit mit `network=host`, Auflösung der Registry, Service-Aliase und Ports. `allow_failure`, meldet nur. Seit der Messung (2026-11-18) `when: manual`, für Änderungen am Runner |
-| `test:server:pg18`, `test:server:pg19` | test | `dotnet test --solution` gegen einen Postgres-Service (D25), JUnit über `--report-xunit-junit`. Vorher `tools/install-jellyfin-ffmpeg.sh` (dasselbe ffmpeg wie im Image). Host: Alias `postgres`, sonst `localhost`. PG 19 bis zur GA als `postgres:19rc2` mit `allow_failure` (Spike c). Zwei Jobs statt `parallel:matrix`, damit nur der 19er-Zweig `allow_failure` trägt |
+| `test:server:pg18`, `test:server:pg19` | test | `dotnet test --solution` gegen einen Postgres-Service (D25), JUnit über `--report-xunit-junit`. Vorher `tools/install-jellyfin-ffmpeg.sh` (dasselbe ffmpeg wie im Image). Host: Alias `postgres`, sonst `localhost`. Die Pooler- und Versionstests (T6, D59) starten PgBouncer und `postgres:17` per Testcontainers im dind-Sidecar: Der Job setzt `DOCKER_HOST`/TLS wie `.dind`, wartet auf die Zertifikate und schaltet Ryuk ab (`TESTCONTAINERS_RYUK_DISABLED`). PG 19 bis zur GA als `postgres:19rc2` mit `allow_failure` (Spike c). Zwei Jobs statt `parallel:matrix`, damit nur der 19er-Zweig `allow_failure` trägt |
 | `test:web` | test | `npm ci`, `api:check`, `lint`, `typecheck`, `test` |
 | `openapi:check` | test | `tools/export-openapi.sh` (Debug-Build schreibt `docs/api/openapi.json`), dann `git diff --exit-code` |
 | `license:check` | test | `tools/check-licenses.sh`: NuGet (`nuget-license`, Tool-Manifest `.config/dotnet-tools.json`) und npm-`production` (`license-checker-rseidelsohn`) gegen `tools/licenses/allowed.json`, Ausnahmen nur in `tools/licenses/exceptions.json` mit Begründung. Erzeugt `THIRD-PARTY-NOTICES.md` als Artefakt. Node kommt per `tools/ci/install-node.sh` ins SDK-Image |
-| `migrations:check` | test | ab T6 (`tools/check-migrations.sh`, beide Provider) |
+| `migrations:check` | test | `tools/check-migrations.sh`: `has-pending-model-changes` für beide Provider, dazu gleiche Migrationen in beiden (T6) |
 | `build:image` | build | binfmt arm64, `buildx` (docker-container, `network=host`), `linux/amd64,linux/arm64`, Registry-Cache `:buildcache`, Push als `:<short-sha>`. Version: Tag ohne `v`, sonst `<VersionPrefix>-edge.<Pipeline-IID>` |
-| `smoke:image` | verify | je Plattform: Start ohne DB, `snugshelf healthcheck`, UID/GID 1000, ffmpeg und `pg_dump`, Abbruch mit Exit 73 und `chown`-Hinweis bei root-eigenem `/config` |
+| `smoke:image` | verify | je Plattform: Start mit SQLite und mit `postgres:18` (Docker-Netz im dind), `snugshelf healthcheck`, `database.lock`, UID/GID 1000, ffmpeg und `pg_dump`. Eine zweite Instanz auf derselben DB endet mit Exit 75, ohne Connection-String mit 78, ein root-eigenes `/config` mit 73 und `chown`-Hinweis. Lokal nachgestellt am 2026-11-18 (arm64, `snugshelf:local`), dazu `db upgrade` bei laufendem Server → 75 |
 | `scan:trivy` | verify | `aquasec/trivy:0.76.2`, beide Plattformen ausdrücklich, Bericht HIGH/CRITICAL, blockiert Releases bei behebbaren CRITICAL |
 | `e2e` | verify | ab T14 (Playwright gegen den Container, mit BaseUrl-Präfix und axe) |
 | `publish:edge` | publish | nur auf dem Standardbranch: dasselbe Manifest bekommt `:edge` (`buildx imagetools create`), kein Neubau |
@@ -64,9 +64,11 @@ Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build �
 
 ## Betrieb allgemein: docker-compose
 
-Das ist der Standardweg für Betreiber. Im Repo liegen zwei Beispiele:
+Das ist der Standardweg für Betreiber. Im Repo liegen zwei Beispiele (seit T6, geprüft mit `docker compose config`):
 - `deploy/docker-compose.yml`: Server + `postgres:18` (Standard, D25). Ab PG 18 setzt das offizielle Image `PGDATA=/var/lib/postgresql/18/docker` und `VOLUME /var/lib/postgresql`, das Volume gehört also nach `pgdata:/var/lib/postgresql`, **nicht** nach `…/data` (sonst Startfehler bzw. Daten in einem anonymen Volume)
 - `deploy/docker-compose.sqlite.yml`: nur der Server, `SNUGSHELF__Database__Provider=sqlite`
+
+**Start und Exit-Codes:** Ohne Connection-String startet der Standard-Provider Postgres nicht (kein stiller Rückfall auf SQLite). Der Container endet beim Start mit einem eigenen Code, damit Betreiber und Orchestrierung den Grund sehen: 78 Konfiguration oder unpassende DB (Version, Pooler D59, anderer Provider in `/config/database.lock`, `pg_trgm` ohne Rechte), 73 Ordner nicht schreibbar, 69 DB nicht erreichbar, 75 eine andere Instanz hält den Start-Lock (D26, auch wenn der Lock im Betrieb verloren geht), 65 Schema passt nicht (ausstehende Migrationen bei `Database:AutoMigrate=false`, dann `docker compose run --rm snugshelf snugshelf db upgrade` bei gestopptem Server, oder ein neueres Schema als das Image), 70 Migration gescheitert. Die Meldung steht im Log.
 
 **Ersteinrichtung (D18):** Nach dem ersten Start steht das Setup-Token im Log (`docker compose logs snugshelf`) und in `/config/setup-token`. Für unbeaufsichtigte Installationen den Admin per `SNUGSHELF__Setup__AdminUser` + `SNUGSHELF__Setup__AdminPassword_FILE` vorbelegen.
 
@@ -74,7 +76,7 @@ Das ist der Standardweg für Betreiber. Im Repo liegen zwei Beispiele:
 
 **Benutzer im Container (D24):** Das Image läuft als UID/GID 1000. Gehören die Medien einem anderen User, setzt der Betreiber `user: "<uid>:<gid>"` in compose (bzw. `securityContext.runAsUser`/`runAsGroup` in Kubernetes). Die Gruppe für `/dev/dri` kommt per `group_add` dazu. Ein schon angelegtes Volume mit anderem Besitzer muss der Betreiber per `chown` anpassen, die Startprüfung nennt den Befehl. In Kubernetes zusätzlich `securityContext.fsGroup` setzen.
 
-**Eine Instanz (D26):** Nie zwei Snugshelf-Container auf dieselbe DB. In Kubernetes `replicas: 1` und `strategy: Recreate`, ein RollingUpdate scheitert am Start-Lock. Keine Transaction-Pooler vor Postgres ([features/DATABASE.md](features/DATABASE.md)).
+**Eine Instanz (D26):** Nie zwei Snugshelf-Container auf dieselbe DB. In Kubernetes `replicas: 1` und `strategy: Recreate`, ein RollingUpdate scheitert am Start-Lock. Kein Pooler (PgBouncer, auch im Session-Modus) vor Postgres, der Start bricht dann ab (D59, [features/DATABASE.md](features/DATABASE.md)).
 
 **Secrets:** DB-Passwort, Plex-Token und *arr-API-Keys lassen sich per WebUI setzen (verschlüsselt in der DB) oder per `*_FILE` übergeben, z. B. `SNUGSHELF__Database__ConnectionString_FILE`, `SNUGSHELF__Import__Plex__Token_FILE`.
 

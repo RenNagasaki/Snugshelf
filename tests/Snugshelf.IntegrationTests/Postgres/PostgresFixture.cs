@@ -7,7 +7,8 @@ namespace Snugshelf.IntegrationTests.Postgres;
 
 /// <summary>
 /// Postgres für die Integrationstests (D58): <c>SNUGSHELF_TEST_PG</c> (CI-Service oder lokale Instanz),
-/// sonst Testcontainers <c>postgres:18</c>. Je Testlauf eine frische Datenbank, danach gelöscht.
+/// sonst Testcontainers <c>postgres:18</c>. Je Testlauf eine frische Datenbank, danach gelöscht, dazu je Test auf
+/// Wunsch weitere über <see cref="CreateDatabaseAsync"/> (Startschritte brauchen eine leere DB).
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
@@ -17,6 +18,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private PostgreSqlContainer? _container;
     private string? _adminConnectionString;
     private string? _databaseName;
+    private readonly System.Collections.Concurrent.ConcurrentBag<string> _extraDatabases = [];
 
     /// <summary>Connection-String auf die frische Test-Datenbank.</summary>
     public string ConnectionString { get; private set; } = string.Empty;
@@ -40,15 +42,30 @@ public sealed class PostgresFixture : IAsyncLifetime
             _adminConnectionString = _container.GetConnectionString();
         }
 
-        _databaseName = $"snugshelf_test_{Guid.CreateVersion7():N}";
+        _databaseName = NewName();
+        ConnectionString = await CreateAsync(_databaseName, CancellationToken.None);
+    }
+
+    /// <summary>Eine weitere, leere Datenbank, am Ende des Laufs gelöscht.</summary>
+    public async Task<string> CreateDatabaseAsync(CancellationToken cancellationToken = default)
+    {
+        var name = NewName();
+        _extraDatabases.Add(name);
+        return await CreateAsync(name, cancellationToken);
+    }
+
+    private static string NewName() => $"snugshelf_test_{Guid.CreateVersion7():N}";
+
+    private async Task<string> CreateAsync(string name, CancellationToken cancellationToken)
+    {
         await using (var admin = new NpgsqlConnection(_adminConnectionString))
         {
-            await admin.OpenAsync();
-            await using var create = new NpgsqlCommand($"CREATE DATABASE \"{_databaseName}\"", admin);
-            await create.ExecuteNonQueryAsync();
+            await admin.OpenAsync(cancellationToken);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", admin);
+            await create.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        ConnectionString = new NpgsqlConnectionStringBuilder(_adminConnectionString) { Database = _databaseName }.ConnectionString;
+        return new NpgsqlConnectionStringBuilder(_adminConnectionString) { Database = name }.ConnectionString;
     }
 
     public async ValueTask DisposeAsync()
@@ -58,8 +75,11 @@ public sealed class PostgresFixture : IAsyncLifetime
             NpgsqlConnection.ClearAllPools();
             await using var admin = new NpgsqlConnection(_adminConnectionString);
             await admin.OpenAsync();
-            await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", admin);
-            await drop.ExecuteNonQueryAsync();
+            foreach (var name in _extraDatabases.Append(_databaseName))
+            {
+                await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", admin);
+                await drop.ExecuteNonQueryAsync();
+            }
         }
 
         if (_container is not null)

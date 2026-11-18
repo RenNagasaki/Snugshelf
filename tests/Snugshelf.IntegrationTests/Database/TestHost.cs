@@ -1,0 +1,86 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog.Core;
+using Snugshelf.Server;
+using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Startup;
+using Snugshelf.Server.Tests;
+
+namespace Snugshelf.IntegrationTests.Database;
+
+/// <summary>
+/// Der echte Host (<see cref="SnugshelfHost"/>) auf einem TestServer, ohne <c>Program</c>: Die Tests rufen die
+/// Startschritte selbst und sehen ihren Exit-Code. Nur nach grünem Start läuft der Host (Health, Monitor).
+/// </summary>
+public sealed class TestHost : IAsyncDisposable
+{
+    private readonly WebApplication _app;
+    private bool _started;
+    private string? _ownedRoot;
+
+    private TestHost(WebApplication app, CapturingSink logs)
+    {
+        _app = app;
+        Logs = logs;
+    }
+
+    public CapturingSink Logs { get; }
+
+    public int ExitCode { get; private set; } = -1;
+
+    public IServiceProvider Services => _app.Services;
+
+    public string Messages => string.Join(Environment.NewLine, Logs.RenderedWithProperties());
+
+    public static async Task<TestHost> StartAsync(string root, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Paths:Config"] = Path.Combine(root, "config"),
+            ["Paths:Cache"] = Path.Combine(root, "cache"),
+            ["Paths:Transcode"] = Path.Combine(root, "transcode"),
+        });
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.AddSnugshelf();
+        var logs = new CapturingSink();
+        builder.Services.AddSingleton<ILogEventSink>(logs);
+
+        var app = builder.Build();
+        app.UseSnugshelf();
+        var host = new TestHost(app, logs);
+        host.ExitCode = await StartupSequence.RunAsync(app.Services, cancellationToken);
+        if (host.ExitCode == ExitCodes.Ok)
+        {
+            await app.StartAsync(cancellationToken);
+            host._started = true;
+        }
+        return host;
+    }
+
+    /// <summary>Host mit eigenem, am Ende gelöschtem Ordner (für Tests ohne <see cref="TestDatabase"/>).</summary>
+    public static async Task<TestHost> StartInTempAsync(IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "snugshelf-it", Guid.NewGuid().ToString("N"));
+        var host = await StartAsync(root, settings, cancellationToken);
+        host._ownedRoot = root;
+        return host;
+    }
+
+    public HttpClient CreateClient() => _app.GetTestClient();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_started)
+            await _app.StopAsync();
+        await _app.DisposeAsync();
+        if (_ownedRoot is not null && Directory.Exists(_ownedRoot))
+            Directory.Delete(_ownedRoot, recursive: true);
+    }
+}

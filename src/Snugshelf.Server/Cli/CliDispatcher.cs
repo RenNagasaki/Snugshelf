@@ -10,8 +10,8 @@ namespace Snugshelf.Server.Cli;
 /// </summary>
 public static class CliDispatcher
 {
-    /// <summary>Unterbefehle, die erst spätere Schritte bringen (admin: T11, keys: T8/T12, db: T6/M1).</summary>
-    private static readonly string[] NotYetAvailable = ["admin", "keys", "db"];
+    /// <summary>Unterbefehle, die erst spätere Schritte bringen (admin: T11, keys: T8/T12).</summary>
+    private static readonly string[] NotYetAvailable = ["admin", "keys"];
 
     /// <summary>Ein erstes Argument ohne führenden Bindestrich ist ein Unterbefehl, sonst startet der Server.</summary>
     public static bool IsCommand(IReadOnlyList<string> args)
@@ -31,6 +31,12 @@ public static class CliDispatcher
         {
             var configuration = new ConfigurationBuilder().AddSnugshelfSources().Build();
             return await HealthcheckCommand.RunAsync(configuration, output, error, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (command == "db")
+        {
+            var configuration = new ConfigurationBuilder().AddSnugshelfSources().Build();
+            return await DbCommand.RunAsync([.. args.Skip(1)], configuration, output, error, cancellationToken).ConfigureAwait(false);
         }
 
         if (command is "help")
@@ -58,6 +64,7 @@ public static class CliDispatcher
 
         Commands:
           healthcheck   Ask the running server on this machine for /health/live (exit 0 = healthy).
+          db upgrade    Apply pending database migrations while the server is stopped.
           help          Show this text.
         """;
 }
