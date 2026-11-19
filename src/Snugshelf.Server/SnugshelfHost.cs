@@ -16,6 +16,7 @@ using Snugshelf.Server.Keys;
 using Snugshelf.Server.Logging;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
+using Snugshelf.Server.Web;
 
 namespace Snugshelf.Server;
 
@@ -39,7 +40,13 @@ public static class SnugshelfHost
         });
 
         services.AddSnugshelfLogging(builder.Environment);
+        services.AddSingleton<TlsCertificateStore>();
+        services.AddSingleton<IScheduledTimer, CertificateCheckTimer>();
         services.AddSingleton<IConfigureOptions<KestrelServerOptions>, KestrelSetup>();
+        services.AddSingleton<NetworkPolicy>();
+        services.AddSnugshelfSecurity();
+        services.AddSnugshelfRateLimiting();
+        services.AddSnugshelfSpa();
         services.Configure<HostOptions>(o => o.ShutdownTimeout = ShutdownCoordinator.ShutdownTimeout);
 
         services.AddSingleton<IReadiness, Readiness>();
@@ -78,20 +85,35 @@ public static class SnugshelfHost
     public static WebApplication UseSnugshelf(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+        // Zuerst die Client-Adresse (§11), alles danach sieht die echte: Log, Limits, Admin-Netze, HSTS.
+        app.UseSnugshelfForwardedHeaders();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseSnugshelfRequestLogging();
+        app.UseSnugshelfSecurityHeaders();
+
+        // Http:BaseUrl (§8): Ein Proxy darf den Präfix weiterreichen oder abschneiden, beides kommt hier an.
+        // Danach erst das Routing, sonst liefe es auf dem Pfad samt Präfix.
+        var baseUrl = app.Services.GetRequiredService<SettingsLoadResult>().Settings?.Http.BaseUrl;
+        if (!string.IsNullOrEmpty(baseUrl))
+            app.UsePathBase(baseUrl);
+        app.UseSnugshelfStaticFiles();
+        app.UseRouting();
+        app.UseSnugshelfCors();
         app.UseAuthentication();
+        // Nach der Anmeldung: die Policies zählen je User, sonst je IP.
+        app.UseRateLimiter();
         app.UseAuthorization();
 
         // Health immer ohne Http:BaseUrl (§9).
         app.MapSnugshelfHealth();
 
-        var api = app.MapGroup(ApiPrefix);
+        var api = app.MapGroup(ApiPrefix).RequireRateLimiting(RateLimitPolicies.Api);
         api.MapSystemEndpoints();
         api.MapEventStreamEndpoints();
         api.MapAdminNoticeEndpoints();
-        app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous();
+        app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
+        app.MapSnugshelfSpa();
 
         return app;
     }

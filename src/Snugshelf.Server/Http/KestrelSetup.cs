@@ -1,16 +1,17 @@
 using System.Net;
-using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.Options;
 using Snugshelf.Server.Configuration;
 
 namespace Snugshelf.Server.Http;
 
 /// <summary>
-/// Ein Endpunkt aus <c>Http:BindAddress</c> und <c>Http:Port</c> (D15). Mit <c>Http:CertificatePath</c> eigenes TLS
-/// (PFX mit Passwort oder PEM mit privatem Schlüssel). Reload bei Dateiänderung und Ablauf-Hinweis kommen mit T9.
+/// Ein Endpunkt aus <c>Http:BindAddress</c> und <c>Http:Port</c> (D15). Mit <c>Http:CertificatePath</c> eigenes TLS:
+/// Das Zertifikat kommt bei jedem Handshake aus <see cref="TlsCertificateStore"/>, geladen in Startschritt 14 und
+/// danach bei jeder Dateiänderung neu (§11). Kestrel liest diese Optionen erst beim Öffnen des Ports (Schritt 16).
 /// </summary>
-public sealed class KestrelSetup(SettingsLoadResult settings) : IConfigureOptions<KestrelServerOptions>
+public sealed class KestrelSetup(SettingsLoadResult settings, TlsCertificateStore certificates) : IConfigureOptions<KestrelServerOptions>
 {
     public void Configure(KestrelServerOptions options)
     {
@@ -22,18 +23,12 @@ public sealed class KestrelSetup(SettingsLoadResult settings) : IConfigureOption
         options.AddServerHeader = false;
         options.Listen(IPAddress.Parse(s.Http.BindAddress), s.Http.Port, listen =>
         {
-            if (s.Http.UsesTls)
-                listen.UseHttps(LoadCertificate(s.Http.CertificatePath!, s.Http.CertificateKeyPath, s.Http.CertificatePassword));
+            if (certificates.Enabled)
+                listen.UseHttps(https => ConfigureHttps(https, certificates));
         });
     }
 
-    internal static X509Certificate2 LoadCertificate(string path, string? privateKeyPath, string? password)
-    {
-        var extension = Path.GetExtension(path);
-        if (extension.Equals(".pfx", StringComparison.OrdinalIgnoreCase) || extension.Equals(".p12", StringComparison.OrdinalIgnoreCase))
-            return X509CertificateLoader.LoadPkcs12FromFile(path, password);
-        return string.IsNullOrWhiteSpace(privateKeyPath)
-            ? X509Certificate2.CreateFromPemFile(path)
-            : X509Certificate2.CreateFromPemFile(path, privateKeyPath);
-    }
+    /// <summary>Auch für den Reload-Test mit echtem Kestrel.</summary>
+    internal static void ConfigureHttps(HttpsConnectionAdapterOptions https, TlsCertificateStore certificates) =>
+        https.ServerCertificateSelector = certificates.ServerCertificateSelector;
 }

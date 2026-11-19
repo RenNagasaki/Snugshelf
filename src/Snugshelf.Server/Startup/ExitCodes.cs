@@ -10,6 +10,8 @@ public static class ExitCodes
     public const int Usage = 64;
     /// <summary>Schema-Stand passt nicht: ausstehende Migrationen bei <c>AutoMigrate=false</c> oder in der CLI, neueres Schema als das Image (D50).</summary>
     public const int SchemaMismatch = 65;
+    /// <summary>Eigenes TLS-Zertifikat nicht lesbar oder ohne privaten Schlüssel (Startschritt 14, M0 T9).</summary>
+    public const int CertificateUnusable = 66;
     /// <summary>Datenbank nicht erreichbar (Startschritt 4).</summary>
     public const int DatabaseUnavailable = 69;
     /// <summary>Migration gescheitert (Startschritt 8).</summary>

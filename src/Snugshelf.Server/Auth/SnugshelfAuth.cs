@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
 namespace Snugshelf.Server.Auth;
@@ -36,14 +37,19 @@ public static class SnugshelfAuth
 {
     public const string Scheme = "Bearer";
 
-    /// <summary>Nur Admins (Rolle <c>admin</c> im Token).</summary>
+    /// <summary>Nur Admins (Rolle <c>admin</c> im Token) aus <c>Admin:AllowedNetworks</c> (§11).</summary>
     public const string AdminPolicy = "admin";
 
     public static IServiceCollection AddSnugshelfAuth(this IServiceCollection services)
     {
         services.AddAuthentication(Scheme).AddScheme<AuthenticationSchemeOptions, PendingBearerHandler>(Scheme, null);
+        services.AddSingleton<IAuthorizationHandler, AdminNetworkHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, SnugshelfAuthorizationResultHandler>();
         services.AddAuthorizationBuilder()
-            .AddPolicy(AdminPolicy, p => p.RequireAuthenticatedUser().RequireClaim(SnugshelfClaims.Role, SnugshelfClaims.AdminRole));
+            .AddPolicy(AdminPolicy, p => p.RequireAuthenticatedUser()
+                .RequireClaim(SnugshelfClaims.Role, SnugshelfClaims.AdminRole)
+                .AddRequirements(new AdminNetworkRequirement()));
+        services.AddSingleton<IFailedAttemptThrottle, FailedAttemptThrottle>();
         return services;
     }
 }

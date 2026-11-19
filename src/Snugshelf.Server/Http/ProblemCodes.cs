@@ -19,6 +19,10 @@ public static class ProblemCodes
     public const string PayloadTooLarge = "request.too_large";
     public const string UnsupportedMediaType = "request.unsupported_media_type";
     public const string TooManyRequests = "request.rate_limited";
+    /// <summary>Progressive Verzögerung nach Fehlversuchen (§11), <c>Retry-After</c> nennt die Wartezeit.</summary>
+    public const string TooManyAttempts = "auth.too_many_attempts";
+    /// <summary>Admin-Funktion aus einem Netz außerhalb von <c>Admin:AllowedNetworks</c> (§11).</summary>
+    public const string AdminNetworkDenied = "auth.admin_network_denied";
     public const string InternalError = "server.internal_error";
     public const string Unavailable = "server.unavailable";
 
@@ -61,4 +65,22 @@ public static class ApiProblem
             title: title,
             detail: detail,
             extensions: new Dictionary<string, object?> { [ProblemCodes.Extension] = code });
+
+    /// <summary><c>Retry-After</c> in ganzen Sekunden, mindestens 1 (429 aus Rate-Limit und Drosselung).</summary>
+    public static void SetRetryAfter(HttpResponse response, TimeSpan wait)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Schreibt die Problem-Antwort direkt, für Middleware ohne Endpunkt (Rate-Limit, Admin-Netze).</summary>
+    public static async Task WriteAsync(HttpContext context, int status, string code, string title, string? detail = null)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.Response.StatusCode = status;
+        var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = status, Title = title, Detail = detail };
+        problem.Extensions[ProblemCodes.Extension] = code;
+        var writer = context.RequestServices.GetRequiredService<IProblemDetailsService>();
+        await writer.WriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem }).ConfigureAwait(false);
+    }
 }
