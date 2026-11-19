@@ -15,7 +15,9 @@ public static class LoggingSetup
 
     public static IServiceCollection AddSnugshelfLogging(this IServiceCollection services, IHostEnvironment environment)
     {
-        services.AddSerilog((sp, lc) => Configure(lc, sp.GetRequiredService<SettingsLoadResult>(), environment, sp));
+        // preserveStaticLogger: Sonst setzt jeder Host das statische Log.Logger, und mehrere Hosts in einem Prozess
+        // (Tests) schreiben in die Senken des zuletzt gebauten. Snugshelf nutzt Log.Logger nicht.
+        services.AddSerilog((sp, lc) => Configure(lc, sp.GetRequiredService<SettingsLoadResult>(), environment, sp), preserveStaticLogger: true);
         return services;
     }
 

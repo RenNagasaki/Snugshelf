@@ -1,0 +1,27 @@
+namespace Snugshelf.Core.Events;
+
+/// <summary>
+/// Ein Domain-Event, das auch Clients über <c>GET /api/v1/events</c> (SSE) bekommen. Wer es sieht, entscheidet
+/// allein <c>IEventVisibility</c> im Host (ARCHITECTURE §7 „Sichtbarkeit von Events“), je Typ mit Test.
+/// </summary>
+public interface IClientEvent : IDomainEvent
+{
+    /// <summary>SSE-Feld <c>event</c>, einer der Werte aus <see cref="ClientEventTypes"/>.</summary>
+    string EventType { get; }
+
+    /// <summary>Wird als JSON ins SSE-Feld <c>data</c> geschrieben.</summary>
+    object Data { get; }
+}
+
+/// <summary>Alle Event-Typen, die Clients sehen können. Ein neuer Typ braucht eine Regel in <c>EventVisibility</c>.</summary>
+public static class ClientEventTypes
+{
+    /// <summary>Admin-Hinweis neu, wiederholt oder bestätigt. Nur Admins.</summary>
+    public const string Notice = "notice";
+
+    /// <summary>Die Server-Version hat sich seit der letzten Event-ID des Clients geändert. Alle angemeldeten User.</summary>
+    public const string ServerUpdated = "server-updated";
+
+    /// <summary>Verpasste Events lassen sich nicht nachliefern, der Client lädt seine Daten neu. Alle angemeldeten User.</summary>
+    public const string Resync = "resync";
+}

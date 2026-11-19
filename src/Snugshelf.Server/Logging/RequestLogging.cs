@@ -9,6 +9,8 @@ public static class RequestLogging
     public static IApplicationBuilder UseSnugshelfRequestLogging(this IApplicationBuilder app) =>
         app.UseSerilogRequestLogging(o =>
         {
+            // Der Logger des Hosts, nicht das statische Log.Logger (LoggingSetup: preserveStaticLogger).
+            o.Logger = app.ApplicationServices.GetRequiredService<Serilog.ILogger>();
             o.MessageTemplate = "HTTP {RequestMethod:l} {RequestPath:l}{QueryString:l} responded {StatusCode} in {Elapsed:0.0} ms";
             o.EnrichDiagnosticContext = (diagnostics, http) =>
                 diagnostics.Set("QueryString", LogMasking.Apply(http.Request.QueryString.Value ?? string.Empty));

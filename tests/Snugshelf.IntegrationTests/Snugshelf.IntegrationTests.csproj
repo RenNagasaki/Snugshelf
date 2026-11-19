@@ -12,6 +12,7 @@
   <ItemGroup>
     <!-- Dieselbe Log-Senke wie in Snugshelf.Server.Tests, nicht kopiert. -->
     <Compile Include="../Snugshelf.Server.Tests/CapturingSink.cs" Link="Shared/CapturingSink.cs" />
+    <Compile Include="../Snugshelf.Server.Tests/TestAuth.cs" Link="Shared/TestAuth.cs" />
   </ItemGroup>
 
 </Project>

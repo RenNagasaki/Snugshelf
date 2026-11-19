@@ -38,7 +38,8 @@ KeepMark (Id, ItemId, UserId, Locked, Reason?, ExpiresAt?, CreatedAt)   Behalten
             Höchstens ein Admin-Schutz je Item (partieller Unique-Index auf `ItemId` mit `Locked`), ein zweiter Admin ändert den bestehenden
 AdminNotice (Id, Severity, Code, Scope, Message, Count, CreatedAt, LastSeenAt, AcknowledgedAt?, AcknowledgedBy?)
             Admin-Hinweise, dedupliziert über (Code, Scope): Wiederholungen erhöhen Count/LastSeenAt,
-            eine bestätigte Notiz öffnet sich erst bei erneutem Auftreten wieder
+            eine bestätigte Notiz öffnet sich erst bei erneutem Auftreten wieder. `Severity` = Info|Warning|Error (als Text),
+            `Scope` leer = der ganze Server (nie `null`, sonst greift der Unique-Index auf (Code, Scope) nicht). Jede Änderung sendet SSE `notice` (M0 T7)
 PlaybackSession (Id, UserId, DeviceId, ItemId, MediaVersionId, Mode, StartedAt, LastStreamedAt, PausedSince?, EndedAt?,
                  EndReason?=Stopped|Timeout|Replaced|Revoked, …)
             nur die technische Session (live und abgeschlossen), keine Historie. `EndReason` (D35): `Stopped` = `DELETE /sessions/{id}` (vom Player beim Stop, von einem anderen Device des Users oder vom Admin),

@@ -230,13 +230,13 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
-          "Snugshelf.Core": "[1.0.0, )"
+          "Snugshelf.Core": "[0.1.0-dev, )"
         }
       },
       "snugshelf.librarytypes.video": {
         "type": "Project",
         "dependencies": {
-          "Snugshelf.Data": "[1.0.0, )"
+          "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
       "Microsoft.EntityFrameworkCore.Relational": {

@@ -3,6 +3,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Postgres;
 using Snugshelf.Data.Sqlite;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Database;
 
@@ -63,6 +64,10 @@ public sealed class TestDatabase : IDisposable
     /// <summary>Ein Host auf dieser DB mit den Startschritten. Mehrere Hosts teilen Ordner und DB (zweite Instanz).</summary>
     public Task<TestHost> StartHostAsync(CancellationToken cancellationToken, params (string Key, string? Value)[] extra) =>
         TestHost.StartAsync(Root, Settings(extra), cancellationToken);
+
+    /// <summary>Wie <see cref="StartHostAsync"/>, mit Test-Anmeldung (<c>TestAuthHandler</c>).</summary>
+    public Task<TestHost> StartHostWithTestAuthAsync(CancellationToken cancellationToken) =>
+        TestHost.StartAsync(Root, Settings(), cancellationToken, s => s.AddTestAuth());
 
     public IDatabaseProvider CreateProvider() => Kind == DatabaseKind.Postgres
         ? new PostgresProvider(ConnectionString!)

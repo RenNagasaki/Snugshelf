@@ -284,14 +284,14 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
-          "Snugshelf.Core": "[1.0.0, )"
+          "Snugshelf.Core": "[0.1.0-dev, )"
         }
       },
       "snugshelf.data.sqlite": {
         "type": "Project",
         "dependencies": {
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.15, )",
-          "Snugshelf.Data": "[1.0.0, )"
+          "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
       "Microsoft.EntityFrameworkCore.Relational": {

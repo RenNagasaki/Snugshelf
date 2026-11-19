@@ -13,6 +13,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 {
     public DbSet<DatabaseInfo> DatabaseInfo => Set<DatabaseInfo>();
 
+    public DbSet<AdminNotice> AdminNotices => Set<AdminNotice>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

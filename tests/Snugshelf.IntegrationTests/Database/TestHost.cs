@@ -35,7 +35,8 @@ public sealed class TestHost : IAsyncDisposable
 
     public string Messages => string.Join(Environment.NewLine, Logs.RenderedWithProperties());
 
-    public static async Task<TestHost> StartAsync(string root, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
+    public static async Task<TestHost> StartAsync(string root, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken,
+        Action<IServiceCollection>? configureServices = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
@@ -51,6 +52,7 @@ public sealed class TestHost : IAsyncDisposable
         builder.AddSnugshelf();
         var logs = new CapturingSink();
         builder.Services.AddSingleton<ILogEventSink>(logs);
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.UseSnugshelf();

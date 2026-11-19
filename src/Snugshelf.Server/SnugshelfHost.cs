@@ -1,13 +1,20 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Snugshelf.Core.Notices;
+using Snugshelf.Data.Notices;
 using Snugshelf.Server.Api;
+using Snugshelf.Server.Auth;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Database;
+using Snugshelf.Server.Events;
 using Snugshelf.Server.Health;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Logging;
 using Snugshelf.Server.Startup;
+using Snugshelf.Server.Timers;
 
 namespace Snugshelf.Server;
 
@@ -39,7 +46,16 @@ public static class SnugshelfHost
         services.AddSnugshelfHealth();
         services.AddSnugshelfDatabase();
 
+        services.AddSnugshelfAuth();
+        services.AddSnugshelfEvents();
+        services.AddSingleton<AdminNoticeService>();
+        services.AddSingleton<IAdminNotices>(sp => sp.GetRequiredService<AdminNoticeService>());
+        // Startschritt 15 (Timer): Hosted Services starten nach den Startschritten, vor dem Port.
+        services.AddHostedService<TimerScheduler>();
+
         services.AddSingleton<ISystemInfo, SystemInfo>();
+        // Enums als camelCase-Text, in der API wie im Event-Stream.
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
         services.AddProblemDetails(o => o.CustomizeProblemDetails = ProblemCodes.Apply);
         services.AddOpenApi(OpenApiDocument, o => o.AddDocumentTransformer((document, _, _) =>
         {
@@ -63,12 +79,16 @@ public static class SnugshelfHost
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseSnugshelfRequestLogging();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         // Health immer ohne Http:BaseUrl (§9).
         app.MapSnugshelfHealth();
 
         var api = app.MapGroup(ApiPrefix);
         api.MapSystemEndpoints();
+        api.MapEventStreamEndpoints();
+        api.MapAdminNoticeEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous();
 
         return app;
