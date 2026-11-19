@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -32,6 +33,25 @@ public sealed class AuthUnitTests
         var stronger = Hasher(memoryKib: 128, iterations: 2);
         Assert.True(stronger.Verify("correct horse", hash));
         Assert.True(stronger.NeedsRehash(hash));
+    }
+
+    [Fact]
+    public void Default_parameters_hash_fast_enough_for_a_login()
+    {
+        // Die übrigen Tests hashen mit kleinen Parametern. Dieser läuft mit den echten (OWASP), damit die CI auf amd64
+        // eine langsame oder hängende Argon2-Umsetzung findet (e2e in Pipeline #508 hing in POST /setup).
+        var hasher = new Argon2idPasswordHasher(Options.Create(new PasswordHashOptions()));
+        hasher.Hash("warm up");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var hash = hasher.Hash("correct horse");
+        watch.Stop();
+
+        var info = $"{watch.ElapsedMilliseconds} ms, {RuntimeInformation.ProcessArchitecture}, {Environment.ProcessorCount} CPUs, "
+            + $"Vector<byte>.Count {System.Numerics.Vector<byte>.Count}, accelerated {System.Numerics.Vector.IsHardwareAccelerated}, "
+            + $"AVX2 {System.Runtime.Intrinsics.X86.Avx2.IsSupported}, SSE4.1 {System.Runtime.Intrinsics.X86.Sse41.IsSupported}";
+        TestContext.Current.TestOutputHelper?.WriteLine(info);
+        Assert.True(hasher.Verify("correct horse", hash));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), info);
     }
 
     [Theory]

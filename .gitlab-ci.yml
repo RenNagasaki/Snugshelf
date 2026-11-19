@@ -331,6 +331,9 @@ e2e:
       POD_IP="$(hostname -i | awk '{print $1}')"
       PW="$(grep -A1 '"node_modules/@playwright/test"' web/package-lock.json | sed -n 's/.*"version": "\(.*\)".*/\1/p')"
       echo "pod $POD_IP, playwright $PW"
+      # Diagnose (Pipeline #508, POST /setup hing im Argon2-Hash): CPU des Knotens
+      grep -m1 "model name" /proc/cpuinfo || true
+      grep -m1 "^flags" /proc/cpuinfo | grep -o -w -E "avx2|sse4_2|avx512f" | tr '\n' ' ' || true; echo
       docker run -d --name "$RUNNER" --network host --ipc host -w /e2e/web \
         -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" \
         -e E2E_PREFIX_URL=http://127.0.0.1:18421/snug/ -e "E2E_LAN_URL=http://$POD_IP:18422/" \
