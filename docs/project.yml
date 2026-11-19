@@ -1,0 +1,11 @@
+# Projekt-Portal: Steckbrief dieses Projekts (Schema: projekt-portal/README.md)
+name: Snugshelf
+description: Selbst gehosteter Medienserver (Filme, Serien), Plex-Ersatz mit WebUI und App-API
+status: aktiv            # aktiv | pausiert | fertig | archiviert
+roadmap: docs/ROADMAP.md # Meilensteine = Abschnitte "## <ID>: <Titel>", Fortschritt = Checkboxen darin
+docs: docs               # Ordner, der im Portal als Doku-Baum erscheint
+exclude:                 # Pfade unterhalb von docs, die das Portal nicht zeigt
+  - reviews
+milestones:              # optional: Termine und Status-Overrides je Meilenstein-ID
+  M0:
+    start: 2026-11-17
