@@ -382,6 +382,23 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("User", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            CreatedAt = 639306432000000000L,
+                            Disabled = false,
+                            IsGuest = false,
+                            IsSystem = true,
+                            Locale = "en",
+                            Name = "deleted",
+                            NameKey = "system:deleted",
+                            PasswordHash = "",
+                            Role = "User",
+                            TokenGeneration = 0L,
+                            Version = 0L
+                        });
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Device", b =>

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Data;
@@ -122,6 +123,21 @@ public sealed class AuthHost : IAsyncDisposable
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         return await Client.SendAsync(request, cancellationToken);
     }
+
+    /// <summary>Ein Request mit Access-Token und JSON-Body.</summary>
+    public async Task<HttpResponseMessage> SendJsonAsync(HttpMethod method, string path, string accessToken, object body, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body, options: Json) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return await Client.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>Einstellungen für einen CLI-Befehl auf derselben DB und denselben Ordnern.</summary>
+    public IConfiguration CliConfiguration() =>
+        new ConfigurationBuilder().AddInMemoryCollection(_db.Settings(
+            ("Paths:Config", Path.Combine(_db.Root, "config")),
+            ("Paths:Cache", Path.Combine(_db.Root, "cache")),
+            ("Paths:Transcode", Path.Combine(_db.Root, "transcode")))).Build();
 
     /// <summary>Status eines geschützten Admin-Endpunkts mit diesem Token.</summary>
     public async Task<HttpStatusCode> ProbeAdminAsync(string accessToken, CancellationToken cancellationToken)

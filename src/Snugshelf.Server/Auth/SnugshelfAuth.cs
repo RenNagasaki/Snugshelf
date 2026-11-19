@@ -72,6 +72,10 @@ public static class SnugshelfAuth
         services.AddSingleton<AuthService>();
         services.AddSingleton<SetupTokenStore>();
         services.AddSingleton<SetupService>();
+        services.AddSingleton<AccountCodeService>();
+        services.AddSingleton<Users.UserAdminService>();
+        foreach (var step in Data.Users.CoreUserDeletionSteps.All)
+            services.AddSingleton(step);
         services.AddSingleton<ActivityBuffer>();
         services.AddSingleton<IScheduledTimer>(sp => sp.GetRequiredService<ActivityBuffer>());
         services.AddSingleton<IShutdownStep>(sp => sp.GetRequiredService<ActivityBuffer>());

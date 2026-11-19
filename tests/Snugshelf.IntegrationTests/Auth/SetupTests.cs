@@ -118,7 +118,7 @@ public sealed class SetupTests(PostgresFixture postgres)
         Assert.True(second.ExitCode == ExitCodes.Ok, second.Messages);
         Assert.Contains("are ignored", second.Messages, StringComparison.Ordinal);
         await using var db = database.CreateContexts().CreateDbContext();
-        var admin = await db.Users.SingleAsync(Ct);
+        var admin = await db.Users.SingleAsync(u => !u.IsSystem, Ct);
         Assert.Equal(UserRole.Admin, admin.Role);
         Assert.True(second.Services.GetRequiredService<IPasswordHasher>().Verify(Password, admin.PasswordHash));
         Assert.Equal(1, await db.SecurityAudits.CountAsync(a => a.Kind == SecurityAuditKind.SetupCompleted, Ct));

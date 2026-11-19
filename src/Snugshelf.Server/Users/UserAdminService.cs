@@ -1,0 +1,245 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Security;
+using Snugshelf.Data;
+using Snugshelf.Data.Security;
+using Snugshelf.Data.Users;
+using Snugshelf.Server.Auth;
+using Snugshelf.Server.Http;
+
+namespace Snugshelf.Server.Users;
+
+/// <summary>Ein User, wie ihn <c>/users</c> zeigt. Systemuser erscheinen nie.</summary>
+public sealed record UserView(
+    Guid Id,
+    string Name,
+    string Role,
+    bool IsGuest,
+    bool Disabled,
+    DateTimeOffset? DisabledAt,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? LastLoginAt,
+    DateTimeOffset? LastActivityAt)
+{
+    public static UserView From(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return new(user.Id, user.Name, AccessTokenService.RoleName(user.Role), user.IsGuest, user.Disabled, user.DisabledAt,
+            user.CreatedAt, user.LastLoginAt, user.LastActivityAt);
+    }
+}
+
+/// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
+public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
+
+/// <summary>Neuer Reset-Code. <see cref="Code"/> steht nur in dieser Antwort (D42).</summary>
+public sealed record ResetCodeCreated(Guid UserId, string Code, DateTimeOffset ExpiresAt);
+
+/// <summary>Ergebnis einer Admin-Aktion: Wert oder Fehler mit Status und Code.</summary>
+public sealed record UserResult<T>(T? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null)
+{
+    public static UserResult<T> Ok(T value) => new(value);
+
+    public static UserResult<T> Fail(int status, string code, string title) => new(default, status, code, title);
+}
+
+/// <summary>
+/// User-Verwaltung der Admins (ARCHITECTURE §7 „User-Lebenszyklus“, M0 T11): Einladung, Reset-Code, Sperren,
+/// Entsperren, Rollenwechsel und Löschen. Alles, was die Menge der aktiven Admins ändern kann, läuft unter dem Lock
+/// <see cref="SetupService.AdminSetLock"/>, gezählt wird in derselben Transaktion wie die Änderung (D38).
+/// Generation und Sperre ändert nur <see cref="AuthRevocation"/>. Systemuser sind für alle Aktionen 404.
+/// </summary>
+public sealed class UserAdminService(
+    IServiceProvider services,
+    SnugshelfSettings settings,
+    AuthRevocation revocation,
+    IEnumerable<IUserDeletionStep> deletionSteps,
+    IJobLock locks,
+    TimeProvider time)
+{
+    private static readonly string[] NoLibraries = [];
+
+    public async Task<IReadOnlyList<UserView>> ListAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. users.OrderBy(u => u.NameKey, StringComparer.Ordinal).Select(UserView.From)];
+    }
+
+    public async Task<UserView?> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && !u.IsSystem, cancellationToken).ConfigureAwait(false);
+        return user is null ? null : UserView.From(user);
+    }
+
+    /// <summary>Einladung mit Ablauf <c>Auth:InviteDays</c>. Der Code steht nur in der Antwort.</summary>
+    public async Task<UserResult<InvitationCreated>> InviteAsync(
+        Guid actorId, UserRole role, bool isGuest, int? maxAge, IReadOnlyList<Guid>? libraryIds, string? ip, CancellationToken cancellationToken)
+    {
+        if (maxAge is < 0 or > 99)
+            return UserResult<InvitationCreated>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "maxAge must be between 0 and 99.");
+        var now = time.GetUtcNow();
+        var code = AccessCodes.Generate();
+        var invitation = new Invitation
+        {
+            CodeHash = AccessCodes.Hash(AccessCodes.Normalize(code)!),
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(settings.Auth.InviteDays),
+            CreatedBy = actorId,
+            Role = role,
+            IsGuest = isGuest,
+            MaxAge = maxAge,
+            LibraryIds = JsonSerializer.Serialize(libraryIds?.Distinct().Select(i => i.ToString()) ?? NoLibraries),
+        };
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        db.Invitations.Add(invitation);
+        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.InviteCreated,
+            new JsonObject { ["invitationId"] = invitation.Id.ToString(), ["role"] = AccessTokenService.RoleName(role) },
+            ActorId: actorId, Ip: ip), now);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return UserResult<InvitationCreated>.Ok(new InvitationCreated(invitation.Id, code, invitation.ExpiresAt, AccessTokenService.RoleName(role), isGuest));
+    }
+
+    /// <summary>Reset-Code mit Ablauf <c>Auth:ResetHours</c>. Ältere Codes des Users werden ungültig.</summary>
+    public async Task<UserResult<ResetCodeCreated>> CreateResetCodeAsync(Guid actorId, Guid userId, string? ip, CancellationToken cancellationToken)
+    {
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await FindUserAsync(db, userId, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<ResetCodeCreated>.Fail(StatusCodes.Status404NotFound, ProblemCodes.UserNotFound, "User not found.");
+        var now = time.GetUtcNow();
+        var (code, row) = await ResetCodes.IssueAsync(db, user.Id, now, TimeSpan.FromHours(settings.Auth.ResetHours), cancellationToken).ConfigureAwait(false);
+        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.ResetCodeCreated,
+            new JsonObject { ["codeId"] = row.Id.ToString() }, user.Id, actorId, ip), now);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return UserResult<ResetCodeCreated>.Ok(new ResetCodeCreated(user.Id, code, row.ExpiresAt));
+    }
+
+    public Task<UserResult<UserView>> DisableAsync(Guid actorId, Guid userId, string? ip, CancellationToken cancellationToken) =>
+        ChangeAdminSetAsync(actorId, userId, removesAdmin: true, selfForbidden: true, (db, user) =>
+            user.Disabled
+                ? null
+                : revocation.DisableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], user.Id, actorId, ip)),
+            cancellationToken);
+
+    public Task<UserResult<UserView>> EnableAsync(Guid actorId, Guid userId, string? ip, CancellationToken cancellationToken) =>
+        ChangeAdminSetAsync(actorId, userId, removesAdmin: false, selfForbidden: false, (db, user) =>
+            !user.Disabled
+                ? null
+                : revocation.EnableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserEnabled, [], user.Id, actorId, ip)),
+            cancellationToken);
+
+    /// <summary>Rollenwechsel. Herabstufen des letzten aktiven Admins → 409 <c>user.last_admin</c>.</summary>
+    public Task<UserResult<UserView>> ChangeRoleAsync(Guid actorId, Guid userId, UserRole role, string? ip, CancellationToken cancellationToken) =>
+        ChangeAdminSetAsync(actorId, userId, removesAdmin: role != UserRole.Admin, selfForbidden: false, (db, user) =>
+            user.Role == role
+                ? null
+                : revocation.ChangeRole(db, user, role, new SecurityAuditEntry(SecurityAuditKind.RoleChanged,
+                    new JsonObject { ["from"] = AccessTokenService.RoleName(user.Role), ["to"] = AccessTokenService.RoleName(role) },
+                    user.Id, actorId, ip)),
+            cancellationToken);
+
+    /// <summary>
+    /// Löscht den User nach der Löschtabelle (ARCHITECTURE §7, D37): alle <see cref="IUserDeletionStep"/>s, dann der
+    /// User selbst und ein Audit <c>UserDeleted</c> mit dem Pseudonym, alles in einer Transaktion. Ohne Historie in M0
+    /// wirkt <paramref name="purgeHistory"/> erst mit den Wiedergabe-Tabellen (M3).
+    /// </summary>
+    public async Task<UserResult<bool>> DeleteAsync(Guid actorId, Guid userId, bool purgeHistory, string? ip, CancellationToken cancellationToken)
+    {
+        var result = await ChangeAdminSetAsync(actorId, userId, removesAdmin: true, selfForbidden: true, async (db, user) =>
+        {
+            var now = time.GetUtcNow();
+            var context = new UserDeletionContext(user.Id, actorId, purgeHistory, services.GetRequiredService<IPseudonymizer>(), now);
+            foreach (var step in deletionSteps.OrderBy(s => s.Order))
+                await step.ApplyAsync(db, context, cancellationToken).ConfigureAwait(false);
+            SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.UserDeleted,
+                new JsonObject
+                {
+                    ["subject"] = context.Pseudonymizer.Pseudonymize(PseudonymPurpose.Audit, user.Id),
+                    ["purgeHistory"] = purgeHistory,
+                },
+                ActorId: actorId, Ip: ip), now);
+            db.Users.Remove(user);
+            return revocation.UserDeleted(user.Id);
+        }, cancellationToken).ConfigureAwait(false);
+        return result.Code is null ? UserResult<bool>.Ok(true) : UserResult<bool>.Fail(result.Status, result.Code, result.Title!);
+    }
+
+    private Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
+        Func<SnugshelfDbContext, User, AuthChange?> apply, CancellationToken cancellationToken) =>
+        ChangeAdminSetAsync(actorId, userId, removesAdmin, selfForbidden, (db, user) => Task.FromResult(apply(db, user)), cancellationToken);
+
+    /// <summary>
+    /// Gemeinsamer Ablauf: Lock <c>admin-set</c>, Handelnden und Ziel frisch lesen, D38 prüfen, Änderung, Commit,
+    /// danach <see cref="AuthChange.Committed"/>. <paramref name="apply"/> gibt <c>null</c> zurück, wenn nichts zu tun ist.
+    /// </summary>
+    private async Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
+        Func<SnugshelfDbContext, User, Task<AuthChange?>> apply, CancellationToken cancellationToken)
+    {
+        await using var adminSet = await locks.AcquireAsync(SetupService.AdminSetLock, cancellationToken).ConfigureAwait(false);
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        // Der Handelnde kann gerade selbst gesperrt oder herabgestuft worden sein (parallele Sperren).
+        var actor = await db.Users.SingleOrDefaultAsync(u => u.Id == actorId, cancellationToken).ConfigureAwait(false);
+        if (actor is not { Role: UserRole.Admin, Disabled: false, IsSystem: false })
+            return UserResult<UserView>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The signed-in admin is no longer an active admin.");
+        var user = await FindUserAsync(db, userId, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<UserView>.Fail(StatusCodes.Status404NotFound, ProblemCodes.UserNotFound, "User not found.");
+        if (selfForbidden && user.Id == actorId)
+            return UserResult<UserView>.Fail(StatusCodes.Status409Conflict, ProblemCodes.SelfLockout, "You cannot disable or delete your own account.");
+        if (removesAdmin && IsActiveAdmin(user)
+            && await db.Users.CountAsync(u => u.Role == UserRole.Admin && !u.Disabled && !u.IsSystem, cancellationToken).ConfigureAwait(false) <= 1)
+            return UserResult<UserView>.Fail(StatusCodes.Status409Conflict, ProblemCodes.LastAdmin, "This is the last active admin.");
+
+        var change = await apply(db, user).ConfigureAwait(false);
+        if (change is not null)
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            change.Committed();
+        }
+        return UserResult<UserView>.Ok(UserView.From(user));
+    }
+
+    private static bool IsActiveAdmin(User user) => user is { Role: UserRole.Admin, Disabled: false, IsSystem: false };
+
+    private static Task<User?> FindUserAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem, cancellationToken);
+
+    private Task<SnugshelfDbContext> CreateContextAsync(CancellationToken cancellationToken) =>
+        services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(cancellationToken);
+}
+
+/// <summary>Reset-Codes anlegen, gemeinsam für Admin-API und CLI <c>admin reset-password</c> (D38, D42).</summary>
+public static class ResetCodes
+{
+    /// <summary>Feste Gültigkeit beim Notzugang über das CLI (§7).</summary>
+    public static readonly TimeSpan CliLifetime = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Legt einen neuen Code im Kontext an (noch ohne Speichern) und entfernt die noch nicht eingelösten älteren Codes
+    /// des Users: Ein neuer Code macht ältere ungültig.
+    /// </summary>
+    public static async Task<(string Code, PasswordResetCode Row)> IssueAsync(
+        SnugshelfDbContext db, Guid userId, DateTimeOffset now, TimeSpan lifetime, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var older = await db.PasswordResetCodes.Where(c => c.UserId == userId && c.UsedAt == null)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        db.PasswordResetCodes.RemoveRange(older);
+        var code = AccessCodes.Generate();
+        var row = new PasswordResetCode
+        {
+            UserId = userId,
+            CodeHash = AccessCodes.Hash(AccessCodes.Normalize(code)!),
+            CreatedAt = now,
+            ExpiresAt = now + lifetime,
+        };
+        db.PasswordResetCodes.Add(row);
+        return (code, row);
+    }
+}

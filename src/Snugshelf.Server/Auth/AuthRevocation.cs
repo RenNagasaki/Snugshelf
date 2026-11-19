@@ -32,6 +32,47 @@ public sealed class AuthRevocation(
         return new AuthChange(this, user.Id, null, GenerationRaised: true);
     }
 
+    /// <summary>Sperren (§7): <c>Disabled</c> plus neue Generation, damit enden alle Anmeldungen und Event-Streams.</summary>
+    public AuthChange DisableUser(SnugshelfDbContext db, User user, SecurityAuditEntry audit)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        user.Disabled = true;
+        user.DisabledAt = time.GetUtcNow();
+        return RaiseGeneration(db, user, audit);
+    }
+
+    /// <summary>Entsperren (§7): ohne neue Generation, der User meldet sich neu an. Der Cache-Eintrag wird verworfen.</summary>
+    public AuthChange EnableUser(SnugshelfDbContext db, User user, SecurityAuditEntry audit)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(audit);
+        user.Disabled = false;
+        user.DisabledAt = null;
+        SecurityAuditService.Add(db, audit, time.GetUtcNow());
+        return new AuthChange(this, user.Id, null, GenerationRaised: false);
+    }
+
+    /// <summary>
+    /// Rollenwechsel (D43): Herabstufen erhöht die Generation, sonst behielte das Access-Token bis zu 15 min die
+    /// Admin-Rolle. Hochstufen wirkt ab dem nächsten Refresh.
+    /// </summary>
+    public AuthChange ChangeRole(SnugshelfDbContext db, User user, UserRole role, SecurityAuditEntry audit)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(audit);
+        var demoted = user.Role == UserRole.Admin && role != UserRole.Admin;
+        user.Role = role;
+        if (demoted)
+            return RaiseGeneration(db, user, audit);
+        SecurityAuditService.Add(db, audit, time.GetUtcNow());
+        return new AuthChange(this, user.Id, null, GenerationRaised: false);
+    }
+
+    /// <summary>Der User wird gelöscht: nach dem Commit wie eine neue Generation (Cache, Klartext, Event-Streams).</summary>
+    public AuthChange UserDeleted(Guid userId) => new(this, userId, null, GenerationRaised: true);
+
     /// <summary>
     /// Sperrt ein Device (Logout, Reuse-Erkennung, später Widerruf in M5): <c>AccessRevokedAt</c> = jetzt, alle seine
     /// Refresh-Tokens widerrufen. Noch ohne Speichern.

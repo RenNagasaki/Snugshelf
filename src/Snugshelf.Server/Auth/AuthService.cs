@@ -202,6 +202,47 @@ public sealed partial class AuthService(
         revocation.RaiseGenerationAsync(userId,
             new SecurityAuditEntry(SecurityAuditKind.LogoutAll, [], userId, userId, address?.ToString()), cancellationToken);
 
+    /// <summary>
+    /// <c>PUT /users/me/password</c> (§7): prüft das bisherige Passwort (Drosselung je User und IP), erhöht die
+    /// Generation und gibt dem aufrufenden Device ein neues Token-Paar. Alle anderen Devices springen zur Anmeldung.
+    /// </summary>
+    public async Task<AuthResult> ChangePasswordAsync(Guid userId, Guid deviceId, string? currentPassword, string? newPassword,
+        IPAddress? address, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(currentPassword) || currentPassword.Length > AccountRules.MaxPasswordLength)
+            return AuthResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The current password is required.");
+        if (AccountRules.CheckPassword(newPassword) is { } passwordError)
+            return AuthResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText);
+
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.FindAsync([userId], cancellationToken).ConfigureAwait(false);
+        var device = await db.Devices.FindAsync([deviceId], cancellationToken).ConfigureAwait(false);
+        if (user is null || user.IsSystem || user.Disabled || device is null || device.UserId != userId)
+            return AuthResult.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+
+        var throttleKey = FailedAttemptKeys.UserAndAddress(user.Name, address);
+        if (throttle.RetryAfter(throttleKey) is { } wait)
+            return AuthResult.Throttled(wait);
+        if (!hasher.Verify(currentPassword, user.PasswordHash))
+        {
+            throttle.RecordFailure(throttleKey);
+            // 403 statt 401: Das Access-Token ist gültig, der Client soll nicht refreshen.
+            return AuthResult.Fail(StatusCodes.Status403Forbidden, ProblemCodes.InvalidCredentials, "The current password is wrong.");
+        }
+        throttle.RecordSuccess(throttleKey);
+
+        var now = time.GetUtcNow();
+        user.PasswordHash = hasher.Hash(newPassword!);
+        var change = revocation.RaiseGeneration(db, user,
+            new SecurityAuditEntry(SecurityAuditKind.PasswordChanged, new JsonObject { ["deviceId"] = deviceId.ToString() }, userId, userId, address?.ToString()));
+        // Neue Familie mit der neuen Generation, die alten Tokens gelten mit der alten Generation nicht mehr.
+        var (refreshToken, refreshRow) = NewRefreshToken(device.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
+        db.RefreshTokens.Add(refreshRow);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        change.Committed();
+        return AuthResult.Ok(Tokens(user, device.Id, refreshToken, refreshRow.ExpiresAt));
+    }
+
     /// <summary>SHA-256 hex des Klartexts, so steht ein Refresh-Token in der DB.</summary>
     public static string HashToken(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

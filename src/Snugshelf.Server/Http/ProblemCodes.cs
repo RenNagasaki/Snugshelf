@@ -37,6 +37,14 @@ public static class ProblemCodes
     public const string PasswordInvalid = "auth.password_invalid";
     public const string NameInvalid = "user.name_invalid";
     public const string NameTaken = "user.name_taken";
+    /// <summary>Unbekannter User oder Systemuser wie <c>deleted</c> (§7: jede Änderung an ihnen → 404).</summary>
+    public const string UserNotFound = "user.not_found";
+    /// <summary>Sperren, Löschen oder Herabstufen des letzten aktiven Admins (D38).</summary>
+    public const string LastAdmin = "user.last_admin";
+    /// <summary>Eigene Sperre oder eigene Löschung (D38).</summary>
+    public const string SelfLockout = "user.self_lockout";
+    /// <summary>Einladungs- oder Reset-Code unbekannt, abgelaufen oder schon eingelöst (D42). Ein Code für alle Fälle.</summary>
+    public const string CodeInvalid = "auth.code_invalid";
     /// <summary><c>/setup</c> ohne oder mit falschem Setup-Token (D18).</summary>
     public const string SetupTokenInvalid = "setup.token_invalid";
     /// <summary><c>/setup</c>, nachdem es einen Admin gibt (D18).</summary>

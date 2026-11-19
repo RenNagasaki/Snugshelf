@@ -1,0 +1,180 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Entities;
+using Snugshelf.Server.Auth;
+using Snugshelf.Server.Http;
+using Snugshelf.Server.Users;
+
+namespace Snugshelf.Server.Api;
+
+/// <summary>Neue Einladung. <c>role</c> ist <c>admin</c> oder <c>user</c> (Standard).</summary>
+public sealed record InviteRequest(string? Role, bool IsGuest, int? MaxAge, IReadOnlyList<Guid>? LibraryIds);
+
+/// <summary>Änderung eines Users durch einen Admin. In M0 nur die Rolle.</summary>
+public sealed record UserPatchRequest(string? Role);
+
+public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
+/// <summary>
+/// User-Verwaltung (ARCHITECTURE §7 „Admin“, M0 T11) unter <c>/users</c>, nur Policy <c>admin</c>, und der eigene
+/// Passwortwechsel <c>PUT /users/me/password</c>. Systemuser erscheinen nicht und sind für jede Änderung 404.
+/// </summary>
+public static class UserEndpoints
+{
+    public static RouteGroupBuilder MapUserEndpoints(this RouteGroupBuilder api)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+
+        var me = api.MapGroup("/users/me").WithTags("Account");
+        me.MapPut("/password", ChangePasswordAsync)
+            .WithName("changeOwnPassword")
+            .WithSummary("Change the own password. The answer carries a new token pair for this device, all other devices sign in again.")
+            .WithDescription("403 auth.invalid_credentials: the current password is wrong.")
+            .RequireAuthorization()
+            .RequireRateLimiting(RateLimitPolicies.Auth)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        var users = api.MapGroup("/users").WithTags("Admin").RequireAuthorization(SnugshelfAuth.AdminPolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        users.MapGet("/", ListAsync)
+            .WithName("listUsers")
+            .WithSummary("All users without system users.");
+        users.MapGet("/{id:guid}", GetAsync)
+            .WithName("getUser")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        users.MapPost("/invite", InviteAsync)
+            .WithName("inviteUser")
+            .WithSummary("Create an invitation. The code is only in this answer (D42), the link carries it in the fragment (/#/invite?code=).")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+        users.MapPost("/{id:guid}/reset-code", ResetCodeAsync)
+            .WithName("createResetCode")
+            .WithSummary("Create a password reset code (D42). The code is only in this answer, older codes of the user stop working.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        users.MapPost("/{id:guid}/disable", DisableAsync)
+            .WithName("disableUser")
+            .WithSummary("Disable a user: all sign-ins and event streams end.")
+            .WithDescription("409 user.last_admin, 409 user.self_lockout (D38).")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        users.MapPost("/{id:guid}/enable", EnableAsync)
+            .WithName("enableUser")
+            .WithSummary("Enable a disabled user. The user signs in again.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        users.MapPatch("/{id:guid}", PatchAsync)
+            .WithName("updateUser")
+            .WithSummary("Change the role. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
+            .WithDescription("409 user.last_admin (D38).")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        users.MapDelete("/{id:guid}", DeleteAsync)
+            .WithName("deleteUser")
+            .WithSummary("Delete a user (D37). purgeHistory=true deletes the watch history instead of anonymizing it.")
+            .WithDescription("409 user.last_admin, 409 user.self_lockout (D38).")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        return api;
+    }
+
+    private static async Task<Results<Ok<AuthTokens>, ProblemHttpResult>> ChangePasswordAsync(
+        ChangePasswordRequest request, ClaimsPrincipal user, HttpContext context, AuthService auth, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId || SnugshelfClaims.DeviceId(user) is not { } deviceId)
+            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+        var result = await auth.ChangePasswordAsync(userId, deviceId, request.CurrentPassword, request.NewPassword,
+            context.Connection.RemoteIpAddress, cancellationToken);
+        return AuthEndpoints.ToResult(context, result);
+    }
+
+    private static async Task<Ok<IReadOnlyList<UserView>>> ListAsync(UserAdminService users, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await users.ListAsync(cancellationToken));
+
+    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetAsync(Guid id, UserAdminService users, CancellationToken cancellationToken) =>
+        await users.GetAsync(id, cancellationToken) is { } view
+            ? TypedResults.Ok(view)
+            : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.UserNotFound, "User not found.");
+
+    private static async Task<Results<Created<InvitationCreated>, ProblemHttpResult>> InviteAsync(
+        InviteRequest request, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return NotSignedIn();
+        if (ParseRole(request.Role ?? SnugshelfClaims.UserRole) is not { } role)
+            return InvalidRole();
+        var result = await users.InviteAsync(actorId, role, request.IsGuest, request.MaxAge, request.LibraryIds, Ip(context), cancellationToken);
+        NoStore(context);
+        return result.Value is { } created ? TypedResults.Created((string?)null, created) : Problem(result);
+    }
+
+    private static async Task<Results<Created<ResetCodeCreated>, ProblemHttpResult>> ResetCodeAsync(
+        Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return NotSignedIn();
+        var result = await users.CreateResetCodeAsync(actorId, id, Ip(context), cancellationToken);
+        NoStore(context);
+        return result.Value is { } created ? TypedResults.Created((string?)null, created) : Problem(result);
+    }
+
+    private static Task<Results<Ok<UserView>, ProblemHttpResult>> DisableAsync(
+        Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken) =>
+        RunAsync(user, actorId => users.DisableAsync(actorId, id, Ip(context), cancellationToken));
+
+    private static Task<Results<Ok<UserView>, ProblemHttpResult>> EnableAsync(
+        Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken) =>
+        RunAsync(user, actorId => users.EnableAsync(actorId, id, Ip(context), cancellationToken));
+
+    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> PatchAsync(
+        Guid id, UserPatchRequest request, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (request.Role is null)
+        {
+            // Nichts zu ändern: den aktuellen Stand zurückgeben.
+            return await users.GetAsync(id, cancellationToken) is { } view
+                ? TypedResults.Ok(view)
+                : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.UserNotFound, "User not found.");
+        }
+        if (ParseRole(request.Role) is not { } role)
+            return InvalidRole();
+        return await RunAsync(user, actorId => users.ChangeRoleAsync(actorId, id, role, Ip(context), cancellationToken));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
+        Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken, bool purgeHistory = false)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return NotSignedIn();
+        var result = await users.DeleteAsync(actorId, id, purgeHistory, Ip(context), cancellationToken);
+        return result.Code is null ? TypedResults.NoContent() : Problem(result);
+    }
+
+    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> RunAsync(ClaimsPrincipal user, Func<Guid, Task<UserResult<UserView>>> action)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return NotSignedIn();
+        var result = await action(actorId);
+        return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
+    }
+
+    private static UserRole? ParseRole(string role) => role switch
+    {
+        SnugshelfClaims.AdminRole => UserRole.Admin,
+        SnugshelfClaims.UserRole => UserRole.User,
+        _ => null,
+    };
+
+    private static string? Ip(HttpContext context) => context.Connection.RemoteIpAddress?.ToString();
+
+    /// <summary>Antworten mit Code nie zwischenspeichern (Proxy, Browser).</summary>
+    private static void NoStore(HttpContext context) => context.Response.Headers.CacheControl = "no-store";
+
+    private static ProblemHttpResult Problem<T>(UserResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Title!);
+
+    private static ProblemHttpResult NotSignedIn() => ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+
+    private static ProblemHttpResult InvalidRole() => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "role must be 'admin' or 'user'.");
+}

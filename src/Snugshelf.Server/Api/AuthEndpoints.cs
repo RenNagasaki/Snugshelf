@@ -15,9 +15,18 @@ public sealed record SetupRequest(string? SetupToken, string? Username, string? 
 
 public sealed record SetupResponse(Guid UserId);
 
+/// <summary>Neues Passwort per Reset-Code (D42). Der Code kommt aus dem Fragment des Links oder vom Admin.</summary>
+public sealed record ResetRequest(string? Code, string? Password);
+
+/// <summary>Einladung annehmen (D42): Code und das neue Konto.</summary>
+public sealed record InviteRedeemRequest(string? Code, string? Username, string? Password);
+
+public sealed record InviteRedeemResponse(Guid UserId);
+
 /// <summary>
-/// <c>POST /auth/login</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>, <c>/auth/logout-all</c> und <c>POST /setup</c>
-/// (ARCHITECTURE §7). Login und Setup prüfen ein Geheimnis: Policy <c>auth</c> und progressive Verzögerung (§11).
+/// <c>POST /auth/login</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>, <c>/auth/logout-all</c>, <c>/auth/reset</c>,
+/// <c>/auth/invite</c> und <c>POST /setup</c> (ARCHITECTURE §7). Login, Setup und die Codes prüfen ein Geheimnis:
+/// Policy <c>auth</c> und progressive Verzögerung (§11).
 /// </summary>
 public static class AuthEndpoints
 {
@@ -50,6 +59,24 @@ public static class AuthEndpoints
             .WithSummary("Sign out on all devices (new token generation).")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        auth.MapPost("/reset", ResetAsync)
+            .WithName("redeemResetCode")
+            .WithSummary("Set a new password with a reset code (D42). All sign-ins of the user end.")
+            .WithDescription("400 auth.code_invalid: unknown, expired or already used. A disabled user stays disabled.")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Auth)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+        auth.MapPost("/invite", RedeemInviteAsync)
+            .WithName("redeemInvitation")
+            .WithSummary("Accept an invitation: create the account with the invitation code (D42).")
+            .WithDescription("400 auth.code_invalid: unknown, expired or already used. 409 user.name_taken: the code stays valid.")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Auth)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         api.MapPost("/setup", SetupAsync)
             .WithTags("Auth")
@@ -105,7 +132,26 @@ public static class AuthEndpoints
         return ApiProblem.Create(result.Status, result.Code!, result.Title!);
     }
 
-    private static Results<Ok<AuthTokens>, ProblemHttpResult> ToResult(HttpContext context, AuthResult result)
+    private static async Task<Results<NoContent, ProblemHttpResult>> ResetAsync(
+        ResetRequest request, HttpContext context, AccountCodeService codes, CancellationToken cancellationToken)
+    {
+        var result = await codes.RedeemResetAsync(request.Code, request.Password, context.Connection.RemoteIpAddress, cancellationToken);
+        if (result.UserId is not null)
+            return TypedResults.NoContent();
+        return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(result.Status, result.Code!, result.Title!);
+    }
+
+    private static async Task<Results<Created<InviteRedeemResponse>, ProblemHttpResult>> RedeemInviteAsync(
+        InviteRedeemRequest request, HttpContext context, AccountCodeService codes, CancellationToken cancellationToken)
+    {
+        var result = await codes.RedeemInviteAsync(request.Code, request.Username, request.Password, context.Connection.RemoteIpAddress, cancellationToken);
+        if (result.UserId is { } userId)
+            return TypedResults.Created((string?)null, new InviteRedeemResponse(userId));
+        return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(result.Status, result.Code!, result.Title!);
+    }
+
+    /// <summary>Token-Paar oder Problem, gemeinsam für Login, Refresh und den eigenen Passwortwechsel.</summary>
+    internal static Results<Ok<AuthTokens>, ProblemHttpResult> ToResult(HttpContext context, AuthResult result)
     {
         if (result.Tokens is { } tokens)
         {

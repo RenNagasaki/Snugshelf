@@ -32,14 +32,12 @@ public sealed class AccessTokenTests(PostgresFixture postgres)
         return (host, user, await host.LoginAsync("alice", Password, Ct));
     }
 
-    /// <summary>Was T11 beim Sperren tut: Sperre plus Generation über den zentralen Dienst, verworfen nach dem Commit.</summary>
+    /// <summary>Sperre wie in T11: Sperre plus Generation über den zentralen Dienst, verworfen nach dem Commit.</summary>
     private static async Task DisableAsync(AuthHost host, Guid userId)
     {
         await using var db = await host.DbAsync(Ct);
         var user = await db.Users.SingleAsync(u => u.Id == userId, Ct);
-        user.Disabled = true;
-        user.DisabledAt = host.Clock.GetUtcNow();
-        var change = host.Service<AuthRevocation>().RaiseGeneration(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], userId));
+        var change = host.Service<AuthRevocation>().DisableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], userId));
         await db.SaveChangesAsync(Ct);
         change.Committed();
     }

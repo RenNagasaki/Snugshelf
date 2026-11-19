@@ -389,6 +389,23 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsUnique();
 
                     b.ToTable("User", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 19, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Disabled = false,
+                            IsGuest = false,
+                            IsSystem = true,
+                            Locale = "en",
+                            Name = "deleted",
+                            NameKey = "system:deleted",
+                            PasswordHash = "",
+                            Role = "User",
+                            TokenGeneration = 0L,
+                            Version = 0L
+                        });
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Device", b =>

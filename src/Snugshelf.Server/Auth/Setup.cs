@@ -210,9 +210,9 @@ public sealed class SetupService(
     public async Task<SetupResult> CreateAdminAsync(string? userName, string? password, string source, string? ip, CancellationToken cancellationToken)
     {
         if (AccountRules.CheckName(userName) is { } nameError)
-            return new SetupResult(null, StatusCodes.Status400BadRequest, nameError, "The user name must have 1 to 64 characters.");
+            return new SetupResult(null, StatusCodes.Status400BadRequest, nameError, AccountRules.NameRuleText);
         if (AccountRules.CheckPassword(password) is { } passwordError)
-            return new SetupResult(null, StatusCodes.Status400BadRequest, passwordError, $"The password must have at least {AccountRules.MinPasswordLength} characters.");
+            return new SetupResult(null, StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText);
 
         await using var adminSet = await locks.AcquireAsync(AdminSetLock, cancellationToken).ConfigureAwait(false);
         var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();

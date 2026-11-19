@@ -130,6 +130,11 @@ public static class AccountRules
     public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 1024;
 
+    /// <summary>Titel der 400er zu <see cref="CheckPassword"/> und <see cref="CheckName"/>.</summary>
+    public static readonly string PasswordRuleText = $"The password must have {MinPasswordLength} to {MaxPasswordLength} characters.";
+
+    public static readonly string NameRuleText = $"The user name must have 1 to {Core.Entities.User.MaxNameLength} characters without control characters.";
+
     /// <summary>Fehlercode oder <c>null</c>.</summary>
     public static string? CheckPassword(string? password) =>
         password is null || password.Length < MinPasswordLength || password.Length > MaxPasswordLength ? Http.ProblemCodes.PasswordInvalid : null;
