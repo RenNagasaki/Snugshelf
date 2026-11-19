@@ -23,6 +23,24 @@ public static class ProblemCodes
     public const string TooManyAttempts = "auth.too_many_attempts";
     /// <summary>Admin-Funktion aus einem Netz außerhalb von <c>Admin:AllowedNetworks</c> (§11).</summary>
     public const string AdminNetworkDenied = "auth.admin_network_denied";
+    /// <summary>Access-Token mit alter Generation, gesperrtem oder gelöschtem User, widerrufenem Device oder ungültiger <c>kid</c> (D45, D56). Der Client refresht einmal.</summary>
+    public const string TokenRevoked = "auth.token_revoked";
+    /// <summary>Access-Token abgelaufen, der Client refresht.</summary>
+    public const string TokenExpired = "auth.token_expired";
+    public const string InvalidCredentials = "auth.invalid_credentials";
+    /// <summary>Richtiges Passwort, aber gesperrter User.</summary>
+    public const string UserDisabled = "auth.user_disabled";
+    /// <summary>Refresh-Token unbekannt, abgelaufen oder widerrufen (D29): der Client meldet sich neu an.</summary>
+    public const string RefreshRevoked = "auth.refresh_revoked";
+    /// <summary>Wiederholung im Reuse-Intervall nach einem Neustart (D29): ohne Widerruf, der Client meldet sich neu an.</summary>
+    public const string RefreshRetryUnavailable = "auth.refresh_retry_unavailable";
+    public const string PasswordInvalid = "auth.password_invalid";
+    public const string NameInvalid = "user.name_invalid";
+    public const string NameTaken = "user.name_taken";
+    /// <summary><c>/setup</c> ohne oder mit falschem Setup-Token (D18).</summary>
+    public const string SetupTokenInvalid = "setup.token_invalid";
+    /// <summary><c>/setup</c>, nachdem es einen Admin gibt (D18).</summary>
+    public const string SetupCompleted = "setup.completed";
     public const string InternalError = "server.internal_error";
     public const string Unavailable = "server.unavailable";
 

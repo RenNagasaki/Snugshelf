@@ -1,5 +1,6 @@
 using Snugshelf.Core.Data;
 using Snugshelf.Server.Api;
+using Snugshelf.Server.Auth;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Database;
 using Snugshelf.Server.Http;
@@ -8,8 +9,8 @@ using Snugshelf.Server.Keys;
 namespace Snugshelf.Server.Startup;
 
 /// <summary>
-/// Startschritte 1 bis 6, 8 samt Schlüsseln und 14 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
-/// Die DB-Schritte liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 7 und 9 bis 13 kommen mit ihren
+/// Startschritte 1 bis 6, 8 samt Schlüsseln, 13 und 14 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
+/// Die DB-Schritte liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 7 und 9 bis 12 kommen mit ihren
 /// Meilensteinen. Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
 /// </summary>
 public static partial class StartupSequence
@@ -40,6 +41,11 @@ public static partial class StartupSequence
             LogKeysUnusable(logger, e, e.Message);
             return ExitCodes.KeysUnusable;
         }
+
+        // 13) Setup-Token erzeugen bzw. Admin per Env vorbelegen, nur solange es keinen Admin gibt (D18, §11, T10).
+        code = await SetupBootstrap.RunAsync(services, cancellationToken).ConfigureAwait(false);
+        if (code != ExitCodes.Ok)
+            return code;
 
         // 14) Eigenes TLS-Zertifikat laden, falls Http:CertificatePath gesetzt ist (§11, T9). Vor Schritt 15 (Timer
         // certificate-check) und 16 (Port, Kestrel fragt das Zertifikat bei jedem Handshake ab).

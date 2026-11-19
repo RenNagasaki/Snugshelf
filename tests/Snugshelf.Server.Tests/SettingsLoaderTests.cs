@@ -81,12 +81,12 @@ public sealed class SettingsLoaderTests : IDisposable
         var result = Load(new()
         {
             ["Setup:AdminUser"] = "admin",
-            ["Setup:AdminPassword_FILE"] = SecretFile("pa ss\n"),
+            ["Setup:AdminPassword_FILE"] = SecretFile("pass word\n"),
             ["Import:Plex:Token_FILE"] = SecretFile("plex-token\r\n"),
         });
 
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
-        Assert.Equal("pa ss", result.Settings!.Setup.AdminPassword);
+        Assert.Equal("pass word", result.Settings!.Setup.AdminPassword);
         Assert.Equal("plex-token", result.Settings.Import.Plex.Token);
     }
 
@@ -136,6 +136,15 @@ public sealed class SettingsLoaderTests : IDisposable
         foreach (var key in keys)
             Assert.Contains(result.Errors, e => e.StartsWith(key + ":", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Errors, e => e.Contains("ok.example", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Admin_from_settings_needs_a_valid_name_and_a_long_enough_password()
+    {
+        var result = Load(new() { ["Setup:AdminUser"] = "admin", ["Setup:AdminPassword"] = "short" });
+
+        Assert.Contains(result.Errors, e => e.StartsWith("Setup:AdminPassword:", StringComparison.Ordinal));
+        Assert.True(Load(new() { ["Setup:AdminUser"] = "admin", ["Setup:AdminPassword"] = "long enough" }).IsValid);
     }
 
     [Fact]

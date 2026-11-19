@@ -34,6 +34,7 @@ public class SnugshelfFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<ILogEventSink>(Logs);
+            s.AddFastPasswordHashing();
             ConfigureTestServices(s);
         });
     }

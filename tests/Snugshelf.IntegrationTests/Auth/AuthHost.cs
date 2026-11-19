@@ -1,0 +1,148 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Auth;
+using Snugshelf.Server.Http;
+using Snugshelf.Server.Startup;
+
+namespace Snugshelf.IntegrationTests.Auth;
+
+/// <summary>
+/// Echter Host mit echter Anmeldung auf einer frischen DB, mit Fake-Clock (ab jetzt) und großzügiger Policy
+/// <c>auth</c>. <see cref="RestartAsync"/> startet einen neuen Host auf derselben DB und denselben Schlüsseln.
+/// </summary>
+public sealed class AuthHost : IAsyncDisposable
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly TestDatabase _db;
+    private readonly (string Key, string? Value)[] _settings;
+    private readonly Action<IServiceCollection>? _extra;
+
+    private AuthHost(TestDatabase db, (string Key, string? Value)[] settings, Action<IServiceCollection>? extra, FakeTimeProvider clock)
+    {
+        _db = db;
+        _settings = settings;
+        _extra = extra;
+        Clock = clock;
+    }
+
+    public FakeTimeProvider Clock { get; }
+
+    public TestHost Host { get; private set; } = null!;
+
+    public HttpClient Client { get; private set; } = null!;
+
+    public TestDatabase Database => _db;
+
+    public static async Task<AuthHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
+        Action<IServiceCollection>? extra = null, params (string Key, string? Value)[] settings)
+    {
+        var db = await TestDatabase.CreateAsync(kind, postgres, cancellationToken);
+        var host = new AuthHost(db, settings, extra, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        await host.StartHostAsync(cancellationToken);
+        return host;
+    }
+
+    private async Task StartHostAsync(CancellationToken cancellationToken)
+    {
+        Host = await _db.StartHostAsync(s =>
+        {
+            s.AddSingleton<TimeProvider>(Clock);
+            s.Configure<RateLimitOptions>(o => o.Auth.PermitLimit = 1000);
+            _extra?.Invoke(s);
+        }, cancellationToken, _settings);
+        Assert.True(Host.ExitCode == ExitCodes.Ok, Host.Messages);
+        Client = Host.CreateClient();
+    }
+
+    /// <summary>Neuer Host auf derselben DB (Speicher leer: Cache, Reuse-Intervall, Setup-Token).</summary>
+    public async Task RestartAsync(CancellationToken cancellationToken)
+    {
+        Client.Dispose();
+        await Host.DisposeAsync();
+        await StartHostAsync(cancellationToken);
+    }
+
+    public T Service<T>() where T : notnull => Host.Services.GetRequiredService<T>();
+
+    public async Task<SnugshelfDbContext> DbAsync(CancellationToken cancellationToken) =>
+        await Service<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(cancellationToken);
+
+    /// <summary>Legt einen User direkt in der DB an (Anlegen über die API kommt mit T11).</summary>
+    public async Task<User> CreateUserAsync(string name, string password, UserRole role, CancellationToken cancellationToken)
+    {
+        var user = new User
+        {
+            Name = name,
+            NameKey = User.NormalizeName(name),
+            PasswordHash = Service<IPasswordHasher>().Hash(password),
+            Role = role,
+            CreatedAt = Clock.GetUtcNow(),
+        };
+        await using var db = await DbAsync(cancellationToken);
+        db.Users.Add(user);
+        await db.SaveChangesAsync(cancellationToken);
+        return user;
+    }
+
+    public Task<HttpResponseMessage> LoginResponseAsync(string name, string password, Guid? deviceId, CancellationToken cancellationToken) =>
+        Client.PostAsJsonAsync("/api/v1/auth/login", new { username = name, password, deviceId, deviceName = "Test", platform = "test" }, cancellationToken);
+
+    public async Task<AuthTokens> LoginAsync(string name, string password, CancellationToken cancellationToken, Guid? deviceId = null)
+    {
+        using var response = await LoginResponseAsync(name, password, deviceId, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<AuthTokens>(Json, cancellationToken))!;
+    }
+
+    public Task<HttpResponseMessage> RefreshResponseAsync(string refreshToken, CancellationToken cancellationToken) =>
+        Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }, cancellationToken);
+
+    public async Task<AuthTokens> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        using var response = await RefreshResponseAsync(refreshToken, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<AuthTokens>(Json, cancellationToken))!;
+    }
+
+    /// <summary>Ein Request mit Access-Token. <c>/admin/notices</c> verlangt die Rolle admin, <c>logout</c> nur eine Anmeldung.</summary>
+    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string accessToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return await Client.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>Status eines geschützten Admin-Endpunkts mit diesem Token.</summary>
+    public async Task<HttpStatusCode> ProbeAdminAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, "/api/v1/admin/notices", accessToken, cancellationToken);
+        return response.StatusCode;
+    }
+
+    public static async Task<string?> CodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrEmpty(body))
+            return null;
+        using var doc = JsonDocument.Parse(body);
+        return doc.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client.Dispose();
+        await Host.DisposeAsync();
+        _db.Dispose();
+    }
+}

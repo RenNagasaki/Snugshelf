@@ -37,8 +37,8 @@ public enum SecurityAuditKind
 public sealed record SecurityAuditEntry(SecurityAuditKind Kind, JsonObject Detail, Guid? UserId = null, Guid? ActorId = null, string? Ip = null);
 
 /// <summary>
-/// Schreibt ins Sicherheits-Audit. Die Tabelle <c>SecurityAudit</c> kommt mit M0 T10, bis dahin protokolliert der
-/// Host die Einträge nur im Log.
+/// Schreibt ins Sicherheits-Audit (Tabelle <c>SecurityAudit</c>, D51) in einer eigenen Transaktion. Einträge, die zu
+/// einer fachlichen Änderung gehören, schreibt der Aufrufer in deren Transaktion (<c>SecurityAuditService.Add</c>).
 /// </summary>
 public interface ISecurityAudit
 {

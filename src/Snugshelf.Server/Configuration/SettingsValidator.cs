@@ -58,6 +58,13 @@ public static class SettingsValidator
         // Setup (D18): Benutzer und Passwort nur gemeinsam
         if (string.IsNullOrWhiteSpace(s.Setup.AdminUser) != string.IsNullOrEmpty(s.Setup.AdminPassword))
             v.Add("Setup:AdminUser", "Setup:AdminUser and Setup:AdminPassword(_FILE) must be set together.");
+        else if (!string.IsNullOrWhiteSpace(s.Setup.AdminUser))
+        {
+            if (Auth.AccountRules.CheckName(s.Setup.AdminUser) is not null)
+                v.Add("Setup:AdminUser", $"must have 1 to {Core.Entities.User.MaxNameLength} characters without control characters.");
+            if (Auth.AccountRules.CheckPassword(s.Setup.AdminPassword) is not null)
+                v.Add("Setup:AdminPassword", $"must have {Auth.AccountRules.MinPasswordLength} to {Auth.AccountRules.MaxPasswordLength} characters.");
+        }
 
         v.Networks("Admin:AllowedNetworks", s.Admin.AllowedNetworks);
 

@@ -52,6 +52,7 @@ public sealed class TestHost : IAsyncDisposable
         builder.AddSnugshelf();
         var logs = new CapturingSink();
         builder.Services.AddSingleton<ILogEventSink>(logs);
+        builder.Services.AddFastPasswordHashing();
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();

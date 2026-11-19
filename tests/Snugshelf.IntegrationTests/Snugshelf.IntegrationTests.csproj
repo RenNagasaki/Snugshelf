@@ -7,12 +7,14 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Dieselbe Log-Senke wie in Snugshelf.Server.Tests, nicht kopiert. -->
     <Compile Include="../Snugshelf.Server.Tests/CapturingSink.cs" Link="Shared/CapturingSink.cs" />
     <Compile Include="../Snugshelf.Server.Tests/TestAuth.cs" Link="Shared/TestAuth.cs" />
+    <Compile Include="../Snugshelf.Server.Tests/SseReader.cs" Link="Shared/SseReader.cs" />
   </ItemGroup>
 
 </Project>

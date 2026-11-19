@@ -1,0 +1,80 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
+using Snugshelf.Server.Http;
+
+namespace Snugshelf.Server.Auth;
+
+/// <summary>
+/// Schema <c>Bearer</c> (ARCHITECTURE §7): prüft Signatur, <c>kid</c> und Ablauf des Access-Tokens, dann je Request
+/// Generation, Sperre und Device gegen <see cref="IUserAuthStateCache"/> (D45, D56). Ein abgelehntes Token bekommt
+/// 401 als problem+json mit <c>auth.token_revoked</c>, <c>auth.token_expired</c> oder <c>auth.unauthorized</c>.
+/// Ein gültiger Request meldet die Aktivität an den <see cref="ActivityBuffer"/>.
+/// </summary>
+public sealed class AccessTokenHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    AccessTokenService tokens,
+    IUserAuthStateCache cache,
+    ActivityBuffer activity)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    private const string BearerPrefix = "Bearer ";
+    private const string FailureCodeItem = "snugshelf.auth.failure";
+
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        if (!header.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
+            return AuthenticateResult.NoResult();
+        var raw = header[BearerPrefix.Length..].Trim();
+        if (raw.Length == 0)
+            return Fail(ProblemCodes.Unauthorized, "empty token");
+
+        var (status, claims) = await tokens.ValidateAsync(raw).ConfigureAwait(false);
+        switch (status)
+        {
+            case AccessTokenStatus.Expired:
+                return Fail(ProblemCodes.TokenExpired, "token expired");
+            case AccessTokenStatus.UnknownKey:
+                return Fail(ProblemCodes.TokenRevoked, "unknown signing key");
+            case AccessTokenStatus.Invalid:
+                return Fail(ProblemCodes.Unauthorized, "invalid token");
+        }
+
+        if (!await cache.IsValidAsync(claims!, Context.RequestAborted).ConfigureAwait(false))
+            return Fail(ProblemCodes.TokenRevoked, "token revoked");
+
+        activity.Touch(claims!.UserId, claims.DeviceId);
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(SnugshelfClaims.Subject, claims.UserId.ToString()),
+                new Claim(SnugshelfClaims.Role, claims.Role),
+                new Claim(SnugshelfClaims.Device, claims.DeviceId.ToString()),
+                new Claim(AccessTokenService.GenerationClaim, claims.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ],
+            SnugshelfAuth.Scheme, SnugshelfClaims.Subject, SnugshelfClaims.Role);
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SnugshelfAuth.Scheme));
+    }
+
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        var code = Context.Items[FailureCodeItem] as string;
+        Response.Headers.WWWAuthenticate = code is null ? SnugshelfAuth.Scheme : $"{SnugshelfAuth.Scheme} error=\"invalid_token\"";
+        await ApiProblem.WriteAsync(Context, StatusCodes.Status401Unauthorized, code ?? ProblemCodes.Unauthorized,
+            code switch
+            {
+                ProblemCodes.TokenRevoked => "The access token was revoked. Refresh it.",
+                ProblemCodes.TokenExpired => "The access token expired. Refresh it.",
+                _ => "Not signed in.",
+            }).ConfigureAwait(false);
+    }
+
+    private AuthenticateResult Fail(string code, string reason)
+    {
+        Context.Items[FailureCodeItem] = code;
+        return AuthenticateResult.Fail(reason);
+    }
+}

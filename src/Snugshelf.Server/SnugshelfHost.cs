@@ -110,6 +110,7 @@ public static class SnugshelfHost
 
         var api = app.MapGroup(ApiPrefix).RequireRateLimiting(RateLimitPolicies.Api);
         api.MapSystemEndpoints();
+        api.MapAuthEndpoints();
         api.MapEventStreamEndpoints();
         api.MapAdminNoticeEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);

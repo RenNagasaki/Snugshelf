@@ -16,6 +16,18 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<AdminNotice> AdminNotices => Set<AdminNotice>();
 
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Device> Devices => Set<Device>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<SecurityAudit> SecurityAudits => Set<SecurityAudit>();
+
+    public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
@@ -67,7 +79,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
         }
     }
 
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>
+    /// <summary>Kürzt auf Mikrosekunden wie beim Speichern, für Schreibwege an <c>SaveChanges</c> vorbei (<c>ExecuteUpdate</c>).</summary>
+    public static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>
         value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
 }
 

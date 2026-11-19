@@ -1,8 +1,10 @@
 using System.Security.Claims;
-using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Options;
+using Snugshelf.Core.Security;
+using Snugshelf.Data.Security;
+using Snugshelf.Server.Startup;
+using Snugshelf.Server.Timers;
 
 namespace Snugshelf.Server.Auth;
 
@@ -14,11 +16,20 @@ public static class SnugshelfClaims
     public const string AdminRole = "admin";
     public const string UserRole = "user";
 
+    /// <summary>DeviceId (D56), nur in echten Access-Tokens.</summary>
+    public const string Device = "did";
+
     /// <summary>User-ID aus <c>sub</c>, <c>null</c> ohne Anmeldung oder bei ungültigem Wert.</summary>
     public static Guid? UserId(ClaimsPrincipal user)
     {
         ArgumentNullException.ThrowIfNull(user);
         return user.Identity?.IsAuthenticated == true && Guid.TryParse(user.FindFirstValue(Subject), out var id) ? id : null;
+    }
+
+    public static Guid? DeviceId(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.Identity?.IsAuthenticated == true && Guid.TryParse(user.FindFirstValue(Device), out var id) ? id : null;
     }
 
     public static bool IsAdmin(ClaimsPrincipal user)
@@ -29,9 +40,9 @@ public static class SnugshelfClaims
 }
 
 /// <summary>
-/// Authentifizierung und Autorisierung des Hosts. Bis T10 gibt es kein Access-Token: Der Platzhalter
-/// <see cref="PendingBearerHandler"/> meldet niemanden an, jede geschützte Route antwortet 401. Die Tests ersetzen
-/// das Standard-Schema durch einen eigenen Handler, T10 durch die echte JWT-Prüfung.
+/// Authentifizierung und Autorisierung des Hosts (M0 T10): Access-Token im Header <c>Authorization: Bearer</c>,
+/// geprüft von <see cref="AccessTokenHandler"/> samt Cache (D45). Die Tests ersetzen das Standard-Schema durch einen
+/// eigenen Handler (<c>TestAuthHandler</c>), wo sie keine echte Anmeldung brauchen.
 /// </summary>
 public static class SnugshelfAuth
 {
@@ -42,7 +53,7 @@ public static class SnugshelfAuth
 
     public static IServiceCollection AddSnugshelfAuth(this IServiceCollection services)
     {
-        services.AddAuthentication(Scheme).AddScheme<AuthenticationSchemeOptions, PendingBearerHandler>(Scheme, null);
+        services.AddAuthentication(Scheme).AddScheme<AuthenticationSchemeOptions, AccessTokenHandler>(Scheme, null);
         services.AddSingleton<IAuthorizationHandler, AdminNetworkHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, SnugshelfAuthorizationResultHandler>();
         services.AddAuthorizationBuilder()
@@ -50,19 +61,23 @@ public static class SnugshelfAuth
                 .RequireClaim(SnugshelfClaims.Role, SnugshelfClaims.AdminRole)
                 .AddRequirements(new AdminNetworkRequirement()));
         services.AddSingleton<IFailedAttemptThrottle, FailedAttemptThrottle>();
+
+        services.AddOptions<PasswordHashOptions>();
+        services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
+        services.AddSingleton<AccessTokenService>();
+        services.AddSingleton<UserAuthStateCacheHooks>();
+        services.AddSingleton<IUserAuthStateCache, UserAuthStateCache>();
+        services.AddSingleton<RefreshReuseCache>();
+        services.AddSingleton<AuthRevocation>();
+        services.AddSingleton<AuthService>();
+        services.AddSingleton<SetupTokenStore>();
+        services.AddSingleton<SetupService>();
+        services.AddSingleton<ActivityBuffer>();
+        services.AddSingleton<IScheduledTimer>(sp => sp.GetRequiredService<ActivityBuffer>());
+        services.AddSingleton<IShutdownStep>(sp => sp.GetRequiredService<ActivityBuffer>());
+        // Sicherheits-Audit in der DB (D51). Nur beim Aufruf auflösen, der OpenAPI-Export baut ohne DB.
+        services.AddSingleton<SecurityAuditService>();
+        services.AddSingleton<ISecurityAudit>(sp => sp.GetRequiredService<SecurityAuditService>());
         return services;
-    }
-}
-
-/// <summary>Platzhalter bis T10: Jeder Request ist anonym. Die Abfrage antwortet mit <c>WWW-Authenticate: Bearer</c>.</summary>
-public sealed class PendingBearerHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(AuthenticateResult.NoResult());
-
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
-    {
-        Response.Headers.WWWAuthenticate = SnugshelfAuth.Scheme;
-        return base.HandleChallengeAsync(properties);
     }
 }

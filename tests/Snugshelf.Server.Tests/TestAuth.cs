@@ -10,7 +10,8 @@ using Snugshelf.Server.Auth;
 namespace Snugshelf.Server.Tests;
 
 /// <summary>
-/// Test-Anmeldung bis zur echten Prüfung in T10 (M0_TASKS T7): <c>Authorization: Bearer test-&lt;rolle&gt;:&lt;userId&gt;</c>.
+/// Test-Anmeldung ohne echtes Access-Token (seit T7, die echte Prüfung kommt seit T10 aus <c>AccessTokenHandler</c>):
+/// <c>Authorization: Bearer test-&lt;rolle&gt;:&lt;userId&gt;</c>.
 /// Ohne oder mit fremdem Header bleibt der Request anonym, dann antwortet der Host wie in Produktion mit 401.
 /// </summary>
 public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
@@ -44,6 +45,14 @@ public static class TestAuth
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, null);
         return services;
     }
+
+    /// <summary>Argon2id mit kleinsten Parametern: Die Tests prüfen den Ablauf, nicht die Härte.</summary>
+    public static IServiceCollection AddFastPasswordHashing(this IServiceCollection services) =>
+        services.Configure<PasswordHashOptions>(o =>
+        {
+            o.MemoryKib = 64;
+            o.Iterations = 1;
+        });
 
     public static AuthenticationHeaderValue Admin(Guid userId) => new("Bearer", $"test-{SnugshelfClaims.AdminRole}:{userId}");
 

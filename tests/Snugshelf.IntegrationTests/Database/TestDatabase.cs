@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
 using Snugshelf.Data.Postgres;
@@ -64,6 +65,10 @@ public sealed class TestDatabase : IDisposable
     /// <summary>Ein Host auf dieser DB mit den Startschritten. Mehrere Hosts teilen Ordner und DB (zweite Instanz).</summary>
     public Task<TestHost> StartHostAsync(CancellationToken cancellationToken, params (string Key, string? Value)[] extra) =>
         TestHost.StartAsync(Root, Settings(extra), cancellationToken);
+
+    /// <summary>Wie <see cref="StartHostAsync"/>, mit eigenen Diensten (Fake-Clock, Test-Hooks).</summary>
+    public Task<TestHost> StartHostAsync(Action<IServiceCollection> configureServices, CancellationToken cancellationToken, params (string Key, string? Value)[] extra) =>
+        TestHost.StartAsync(Root, Settings(extra), cancellationToken, configureServices);
 
     /// <summary>Wie <see cref="StartHostAsync"/>, mit Test-Anmeldung (<c>TestAuthHandler</c>).</summary>
     public Task<TestHost> StartHostWithTestAuthAsync(CancellationToken cancellationToken) =>

@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Security;
@@ -254,7 +255,8 @@ public sealed class KeyStoreTests : IDisposable
     {
         var store = await LoadedStoreAsync();
         var audit = new RecordingAudit();
-        var timer = new KeyRotationTimer(store, audit);
+        using var services = new ServiceCollection().AddSingleton<ISecurityAudit>(audit).BuildServiceProvider();
+        var timer = new KeyRotationTimer(store, services);
 
         await timer.RunAsync(Ct);
         Assert.Empty(audit.Entries);

@@ -1,0 +1,62 @@
+namespace Snugshelf.Core.Entities;
+
+/// <summary>
+/// Ein Konto (DATA_MODEL „Benutzerbezogen“). Felder der späteren Meilensteine (Altersfreigabe, Limits, Spurwahl)
+/// kommen mit ihnen. <see cref="TokenGeneration"/> erhöht nur der zentrale Dienst im Host (ARCHITECTURE §7, D41, D45).
+/// </summary>
+public sealed class User : Entity, IVersioned
+{
+    public const int MaxNameLength = 64;
+
+    /// <summary>Anzeige- und Anmeldename, wie eingegeben (getrimmt).</summary>
+    public required string Name { get; set; }
+
+    /// <summary>
+    /// <see cref="Name"/> ohne Groß- und Kleinschreibung (<see cref="NormalizeName"/>), eindeutig. Eigene Spalte statt
+    /// einer Collation, damit beide Provider gleich vergleichen.
+    /// </summary>
+    public required string NameKey { get; set; }
+
+    public string? Email { get; set; }
+
+    /// <summary>Argon2id im PHC-Format (§11). Leer bei Systemusern, die sich nie anmelden.</summary>
+    public string PasswordHash { get; set; } = string.Empty;
+
+    public UserRole Role { get; set; }
+
+    public string Locale { get; set; } = "en";
+
+    public bool IsGuest { get; set; }
+
+    /// <summary>Systemuser wie <c>deleted</c> (D37): nie anmeldbar, nie in <c>/users</c>.</summary>
+    public bool IsSystem { get; set; }
+
+    public bool Disabled { get; set; }
+
+    public DateTimeOffset? DisabledAt { get; set; }
+
+    public DateTimeOffset? LastLoginAt { get; set; }
+
+    /// <summary>Über den Schreibpuffer, höchstens einmal je Stunde (M0 T10).</summary>
+    public DateTimeOffset? LastActivityAt { get; set; }
+
+    /// <summary>Steckt als <c>gen</c> in jedem Access-Token. Steigt sie, gilt kein altes Token mehr (D45).</summary>
+    public long TokenGeneration { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public long Version { get; set; }
+
+    /// <summary>Vergleichsform eines Namens: getrimmt, Unicode-Form C, Großbuchstaben (invariant).</summary>
+    public static string NormalizeName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.Trim().Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
+    }
+}
+
+public enum UserRole
+{
+    User,
+    Admin,
+}

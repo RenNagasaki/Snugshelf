@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Snugshelf.Core.Security;
-using Snugshelf.Server.Audit;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Timers;
 
@@ -35,8 +34,6 @@ public static class KeyServices
         services.AddSingleton<IKeyRotation>(sp => sp.GetRequiredService<KeyStore>());
         services.AddSingleton<IPseudonymizer>(sp => sp.GetRequiredService<KeyStore>());
         services.AddSingleton<IScheduledTimer, KeyRotationTimer>();
-        // Bis T10 nur ins Log.
-        services.AddSingleton<ISecurityAudit, LoggingSecurityAudit>();
         return services;
     }
 }

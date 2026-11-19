@@ -25,7 +25,10 @@ public sealed class AdminNotice : Entity, IVersioned
 
     public DateTimeOffset? AcknowledgedAt { get; set; }
 
-    /// <summary>User, der bestätigt hat. Wird beim Löschen des Users <c>null</c> (ARCHITECTURE §7, FK ab T10).</summary>
+    /// <summary>
+    /// User, der bestätigt hat. Das Löschen des Users setzt ihn auf <c>null</c> (ARCHITECTURE §7, T11). Bewusst ohne FK:
+    /// Unter SQLite hätte das Nachrüsten die Tabelle außerhalb einer Transaktion neu gebaut.
+    /// </summary>
     public Guid? AcknowledgedBy { get; set; }
 
     public long Version { get; set; }
