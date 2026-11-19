@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # postgresql-client für ALLE unterstützten Postgres-Majors (D25) aus dem PGDG-Repo: Backup und Restore wählen den
 # Client passend zum Server (DATABASE). Nur Ubuntu noble.
-# Bis zur GA von PG 19 liegt postgresql-client-19 nur in der Komponente „19“ von noble-pgdg (Spike c). Nach der GA
-# PGDG_COMPONENTS auf "main" setzen (WORKLOG).
+# Seit der GA von PG 19 (19.11.2026) liegt postgresql-client-19 in „main“, die Vorab-Komponente „19“ braucht es nicht mehr.
 set -euo pipefail
 source "$(dirname "$0")/lib/apt-repo.sh"
 
 PG_CLIENT_MAJORS="${PG_CLIENT_MAJORS:-18 19}"
-PGDG_COMPONENTS="${PGDG_COMPONENTS:-main 19}"
+PGDG_COMPONENTS="${PGDG_COMPONENTS:-main}"
 
 apt_require_noble install-postgresql-client
 apt_begin

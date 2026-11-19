@@ -35,7 +35,7 @@ T1 läuft neben T2 bis T5. Spike a muss vor T6 fertig sein, Spike b vor dem Dock
 `git init -b main`, `LICENSE.md` (AGPL-3.0), `.gitignore`, Remote `origin`. Offen davon nur noch der Stand-Satz in `CLAUDE.md`, sobald Code entsteht.
 
 ### T1: Spikes (Ergebnis ersetzt jeweils den Satz „klärt ein Spike“ im Dokument) ✅ bis auf zwei Reste (2026-11-18)
-**Ergebnis:** a, b und d gemessen bzw. belegt (DATABASE, DEPLOYMENT). Reste: c) PG 19 ist noch RC 2, `allow_failure` bleibt bis zur GA. d) Die Erkennung über zwei `pg_backend_pid()` trägt nicht, verlässlich ist `ProcessID` ≠ `pg_backend_pid()`, entschieden: jeder Pooler wird abgewiesen (D59). e) aus dem Runner-Manifest gelesen, der Probe-Job in T5 misst `buildx`, `binfmt` und die Service-Aliase.
+**Ergebnis:** a, b und d gemessen bzw. belegt (DATABASE, DEPLOYMENT). Reste: c) PG 19.0 ist GA (19.11.2026), `postgresql-client-19` kommt seit 2026-11-20 aus PGDG `main`; `postgres:19` fehlt auf Docker Hub noch, `allow_failure` bleibt bis dahin. d) Die Erkennung über zwei `pg_backend_pid()` trägt nicht, verlässlich ist `ProcessID` ≠ `pg_backend_pid()`, entschieden: jeder Pooler wird abgewiesen (D59). e) aus dem Runner-Manifest gelesen, der Probe-Job in T5 misst `buildx`, `binfmt` und die Service-Aliase.
 
 - a) Npgsql auf ICU-Collations (postgres:18): Wie werden `Contains`, `StartsWith`, `EndsWith` und `IndexOf` übersetzt, und läuft das auf nicht-deterministischen Collations? Dazu Entwurf des Tests, der verbotene Übersetzungen findet. → [features/DATABASE.md](features/DATABASE.md)
 - b) jellyfin-ffmpeg: Paketquelle und Paketname für noble amd64 und arm64 → [DEPLOYMENT.md](DEPLOYMENT.md), Grundlage für `tools/install-jellyfin-ffmpeg.sh`
