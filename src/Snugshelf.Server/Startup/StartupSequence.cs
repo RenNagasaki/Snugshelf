@@ -2,11 +2,12 @@ using Snugshelf.Core.Data;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Database;
+using Snugshelf.Server.Keys;
 
 namespace Snugshelf.Server.Startup;
 
 /// <summary>
-/// Startschritte 1 bis 6 und 8 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
+/// Startschritte 1 bis 6 und 8 samt Schlüsseln (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
 /// Die DB-Schritte liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 7 und 9 ff. kommen mit ihren
 /// Meilensteinen. Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
 /// </summary>
@@ -26,6 +27,18 @@ public static partial class StartupSequence
         if (code != ExitCodes.Ok)
             return code;
         services.GetRequiredService<InstanceLockHolder>().Set(services.GetRequiredService<IInstanceLock>());
+
+        // Nach 8): Schlüssel laden bzw. beim ersten Start anlegen (T8). Erst unter dem Start-Lock, damit nie zwei
+        // Instanzen zugleich neue Schlüssel schreiben.
+        try
+        {
+            await services.GetRequiredService<KeyStore>().LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (KeyStoreException e)
+        {
+            LogKeysUnusable(logger, e, e.Message);
+            return ExitCodes.KeysUnusable;
+        }
         return ExitCodes.Ok;
     }
 
@@ -68,6 +81,9 @@ public static partial class StartupSequence
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
     private static partial void LogFolderError(ILogger logger, string error);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
+    private static partial void LogKeysUnusable(ILogger logger, Exception exception, string error);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Snugshelf {Version} starting (time zone {TimeZone}, port {Port})")]
     private static partial void LogStarting(ILogger logger, string version, string timeZone, int port);

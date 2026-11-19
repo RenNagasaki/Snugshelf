@@ -12,6 +12,7 @@ using Snugshelf.Server.Database;
 using Snugshelf.Server.Events;
 using Snugshelf.Server.Health;
 using Snugshelf.Server.Http;
+using Snugshelf.Server.Keys;
 using Snugshelf.Server.Logging;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
@@ -46,6 +47,7 @@ public static class SnugshelfHost
         services.AddSnugshelfHealth();
         services.AddSnugshelfDatabase();
 
+        services.AddSnugshelfKeys();
         services.AddSnugshelfAuth();
         services.AddSnugshelfEvents();
         services.AddSingleton<AdminNoticeService>();

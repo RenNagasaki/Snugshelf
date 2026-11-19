@@ -21,6 +21,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="SourceUrl" Value="$(SnugshelfSourceUrl)" />
     <InternalsVisibleTo Include="Snugshelf.Server.Tests" />
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

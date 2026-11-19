@@ -77,7 +77,8 @@ Baut und testet Server und Web. Postgres kommt aus `SNUGSHELF_TEST_PG`, sonst ü
 `AdminNotice` mit Dedupe über (Code, Scope), `GET /admin/notices`, `ack`. `IEventBus` (in-process), `/events` mit Header-Auth (Prüfung zunächst gegen einen Test-Auth-Handler, die echte kommt in T10), Heartbeat alle 15 s, Boot-ID in der Event-ID, `resync`, `IEventVisibility` mit den Typen `notice`, `server-updated` und `resync`. Timer-Infrastruktur mit Cronos in `Server:TimeZone`.
 **Fertig:** `/events` ohne Header → 401. Je Event-Typ ein Empfänger-Test. Unbekannte `Last-Event-ID` → `resync`. Test für die Zeitumstellung in beide Richtungen.
 
-### T8: Schlüsselverwaltung (Infrastruktur)
+### T8: Schlüsselverwaltung (Infrastruktur) ✅ (2026-11-19, lokal `verify.js` grün, Pipeline steht aus)
+**Stand:** `KeyStore` in `src/Snugshelf.Server/Keys/` mit Data Protection (`FileSystemXmlRepository` in `/config/keys`), `signing.protected` (JWT- und HMAC-Ring mit `kid`) und `pseudonym.protected`, `AtomicFile` (temporäre Datei, `fsync`, `rename`, Reste beim Laden entfernt), Lock `keys`, Timer `key-rotation` (stündliche Prüfung, Rotation nach 90 Tagen, 48 h Überlappung) mit `KeysRotated`/`source=timer` über `ISecurityAudit` (bis T10 `LoggingSecurityAudit`). `IKeyRotation` kennt schon `Immediate` für T12. Abweichungen vom Entwurf: Laden nach Startschritt 8 (unter dem Start-Lock), neuer Exit-Code 74 für unlesbare Schlüssel.
 Data Protection in `/config/keys`, JWT- und HMAC-Schlüssel mit `kid`, Pseudonym-Schlüssel (D37, rotiert nie), atomares Schreiben, Lock `keys`, Timer `key-rotation` mit 48 h Überlappung und Audit `KeysRotated` (`source=timer`, die Audit-Tabelle kommt in T10, bis dahin hinter einer Schnittstelle).
 **Fertig:** Rotation und Überlappung mit Fake-Clock getestet. Ein Neustart behält die Schlüssel. Die Dateien sind nie halb geschrieben (Abbruch-Test).
 

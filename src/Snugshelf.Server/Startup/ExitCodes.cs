@@ -16,6 +16,8 @@ public static class ExitCodes
     public const int MigrationFailed = 70;
     /// <summary>Ein Ordner aus Startschritt 2 ist nicht schreibbar.</summary>
     public const int CannotCreate = 73;
+    /// <summary>Schlüssel in <c>/config/keys</c> unlesbar oder nicht schreibbar (M0 T8).</summary>
+    public const int KeysUnusable = 74;
     /// <summary>Start-Lock von einer anderen Instanz belegt oder im Betrieb verloren (D26).</summary>
     public const int InstanceLocked = 75;
     /// <summary>Ungültige Konfiguration (Schritt 1) oder unpassende Datenbank (Schritte 4, 6, 8: Version, Pooler, Provider, <c>pg_trgm</c>).</summary>
