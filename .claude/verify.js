@@ -9,7 +9,9 @@
 //
 // Schritte (M0 T4, T5): .NET-Build ohne Warnung (schreibt docs/api/openapi.json neu), dann Web (npm ci bei
 // Bedarf, api:check gegen die frische openapi.json, lint, typecheck, test, build nach Server/wwwroot),
-// dann alle .NET-Tests inkl. Architektur- und Integrationstests.
+// dann alle .NET-Tests inkl. Architektur- und Integrationstests, zuletzt die Playwright-E2E (T14) gegen zwei
+// lokal gestartete Server (web/e2e/serve.mjs). Die E2E braucht einmal `cd web && npx playwright install chromium`,
+// auf macOS zusätzlich Google Chrome für den Lauf über die LAN-Adresse (playwright.config.ts).
 //
 // Postgres für die Integrationstests (D58): SNUGSHELF_TEST_PG (Connection-String, z. B. CI-Service
 // oder lokale Instanz), sonst startet Testcontainers postgres:18. Docker braucht es seit T6 immer:
@@ -83,5 +85,8 @@ step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 
 // --- .NET-Tests -------------------------------------------------------------
 step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build"]);
+
+// --- E2E (Debug-Build und wwwroot von oben) ----------------------------------
+step("web: e2e (Playwright; Browser fehlt: cd web && npx playwright install chromium)", "npx", ["playwright", "test"], web);
 
 console.log("\nverify: GRÜN");

@@ -1,9 +1,167 @@
 {
   "app": {
     "name": "Snugshelf",
-    "loading": "Loading …"
+    "loading": "Loading …",
+    "adminOnly": "This page is for admins only."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "account": "Account",
+    "users": "Users",
+    "notices": "Notices",
+    "about": "About",
+    "logout": "Sign out"
+  },
+  "banner": {
+    "insecure": "This connection is not a secure context (no HTTPS). Snugshelf works, but without PWA and copy buttons, and every tab keeps its own event connection. For regular use, set up HTTPS through a reverse proxy."
   },
   "home": {
-    "welcome": "Welcome to Snugshelf."
+    "welcome": "Welcome, {{name}}",
+    "empty": "No libraries set up yet."
+  },
+  "fields": {
+    "username": "User name",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "repeatPassword": "Repeat password",
+    "passwordMismatch": "The passwords do not match.",
+    "passwordRule": "At least 8 characters.",
+    "code": "Code"
+  },
+  "roles": {
+    "admin": "Admin",
+    "user": "User"
+  },
+  "actions": {
+    "cancel": "Cancel"
+  },
+  "copy": {
+    "copied": "Copied to the clipboard.",
+    "manual": "Selected – press Ctrl+C (Mac: ⌘+C) to copy."
+  },
+  "login": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "enterCode": "Enter a code (invitation or password reset)",
+    "revoked": "Your sign-in has ended. Please sign in again."
+  },
+  "setup": {
+    "title": "First-time setup",
+    "intro": "There is no admin yet. The setup token is in the server log and in /config/setup-token.",
+    "token": "Setup token",
+    "adminName": "Admin name",
+    "submit": "Create admin"
+  },
+  "code": {
+    "title": "Enter a code",
+    "kind": "What is the code for?",
+    "invite": "Accept an invitation",
+    "reset": "Reset the password",
+    "next": "Continue",
+    "back": "Back to sign-in"
+  },
+  "invite": {
+    "title": "Accept invitation",
+    "submit": "Create account"
+  },
+  "reset": {
+    "title": "Reset password",
+    "submit": "Set password",
+    "done": "The password is set. All previous sign-ins have ended, please sign in again."
+  },
+  "account": {
+    "title": "Account",
+    "role": "Role",
+    "password": "Change password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. Other devices have to sign in again.",
+    "logoutAll": "Sign out on all devices",
+    "logoutAllText": "Ends every sign-in of this account, including this one.",
+    "logoutAllConfirm": "Yes, sign out everywhere"
+  },
+  "about": {
+    "title": "About Snugshelf",
+    "version": "Version",
+    "license": "License",
+    "source": "Source code",
+    "agpl": "Snugshelf is free software under the GNU Affero General Public License 3.0. You can get, change and share the source code of this version at the link above.",
+    "programs": "Bundled programs",
+    "program": "Program",
+    "notices": "Third-party licenses",
+    "noNotices": "This build has no license list (development build)."
+  },
+  "admin": {
+    "users": {
+      "title": "Users",
+      "invite": "Invite",
+      "guest": "Guest",
+      "createInvite": "Create invitation",
+      "inviteResult": "New invitation",
+      "resetResult": "New reset code",
+      "onlyOnce": "Code and link are shown only now. Valid until {{date}}.",
+      "link": "Link",
+      "copyCode": "Copy code",
+      "copyInviteLink": "Copy invitation link",
+      "copyResetLink": "Copy reset link",
+      "status": "Status",
+      "active": "active",
+      "disabled": "disabled",
+      "lastLogin": "Last sign-in",
+      "actions": "Actions",
+      "you": "you",
+      "resetCode": "Reset code",
+      "resetCodeFor": "Reset code for {{name}}",
+      "enable": "Enable",
+      "disable": "Disable",
+      "makeAdmin": "Make admin",
+      "makeUser": "Make user",
+      "delete": "Delete",
+      "purgeHistory": "Delete watch history instead of anonymizing it",
+      "confirmDelete": "Delete {{name}} for good"
+    },
+    "notices": {
+      "title": "Admin notices",
+      "showAcknowledged": "Show acknowledged",
+      "none": "No open notices.",
+      "ack": "Acknowledge",
+      "acknowledged": "Acknowledged on {{date}}",
+      "count_one": "{{count}} time",
+      "count_other": "{{count}} times",
+      "severity": {
+        "info": "Info",
+        "warning": "Warning",
+        "error": "Error"
+      }
+    }
+  },
+  "errors": {
+    "generic": "That did not work (HTTP {{status}}).",
+    "network": "The server cannot be reached.",
+    "auth": {
+      "invalid_credentials": "User name or password is wrong.",
+      "user_disabled": "This account is disabled.",
+      "too_many_attempts": "Too many failed attempts. Please try again later.",
+      "password_invalid": "The password must be 8 to 1024 characters long.",
+      "code_invalid": "The code is unknown, expired or already used.",
+      "admin_network_denied": "Admin functions are not allowed from this network.",
+      "forbidden": "You lack the permission for this.",
+      "unauthorized": "Not signed in.",
+      "token_revoked": "The sign-in is no longer valid."
+    },
+    "user": {
+      "name_invalid": "The name must be 1 to 64 characters long without control characters.",
+      "name_taken": "This name is taken.",
+      "not_found": "This user does not exist.",
+      "last_admin": "The last active admin cannot be disabled, deleted or demoted.",
+      "self_lockout": "You cannot disable or delete yourself."
+    },
+    "setup": {
+      "token_invalid": "The setup token is wrong.",
+      "completed": "First-time setup is already done."
+    },
+    "request": {
+      "rate_limited": "Too many requests. Please wait a moment."
+    }
   }
 }

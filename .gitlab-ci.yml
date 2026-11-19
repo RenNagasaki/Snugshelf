@@ -188,7 +188,7 @@ license:check:
     - ./tools/check-licenses.sh THIRD-PARTY-NOTICES.md
   artifacts:
     when: always
-    paths: [THIRD-PARTY-NOTICES.md]
+    paths: [THIRD-PARTY-NOTICES.md, third-party-programs.json]
 
 # Beide Provider: Modell ohne Migration (has-pending-model-changes) und gleiche Migrationen (DATABASE.md, T6).
 migrations:check:
@@ -225,6 +225,7 @@ build:image:
       build() {
         docker buildx build --platform linux/amd64,linux/arm64 \
           --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$CI_COMMIT_SHA" \
+          --build-arg SOURCE_URL="${SNUGSHELF_SOURCE_URL:-}" \
           --label org.opencontainers.image.source="$CI_PROJECT_URL" \
           --cache-from type=registry,ref="$IMAGE:buildcache" "$@" .
       }
@@ -241,7 +242,7 @@ build:image:
 # Fertig-Kriterien T5 und T6, je Plattform (arm64 über binfmt): Das Image startet mit SQLite und mit Postgres, läuft als
 # UID 1000, `snugshelf healthcheck` meldet gesund. Eine zweite Instanz auf derselben DB startet nicht (Exit 75), ohne
 # Connection-String bricht der Start ab (Exit 78), ein nicht schreibbares /config mit chown-Hinweis (Exit 73).
-# Die Pooler- und Versionsfälle prüfen die Integrationstests. Die Playwright-E2E-Stufe (e2e) kommt mit T14 dazu.
+# Die Pooler- und Versionsfälle prüfen die Integrationstests. Den Ablauf in der WebUI prüft e2e (T14).
 smoke:image:
   stage: verify
   extends: .docker
@@ -291,6 +292,50 @@ smoke:image:
     - docker rm -f -v "$SNUG" "$SNUGPG" "$PGC" || true
     - docker network rm "$NET" || true
 
+# Playwright gegen das geprüfte Image (M0 T14, ARCHITECTURE §8): zwei Container mit SQLite, einer mit BaseUrl-Präfix
+# (über 127.0.0.1, Secure Context), einer ohne (über die Pod-IP per http://, kein Secure Context, D36). Der Runner-
+# Container (mcr.microsoft.com/playwright, Version aus dem Lockfile) läuft mit --network host im dind, das teilt den
+# Netz-Namespace des Pods: Beide Adressen erreichen die veröffentlichten Ports. Ohne docker build (buildx bräuchte
+# einen Context), die Tests kommen per docker cp in den Container.
+e2e:
+  stage: verify
+  extends: .docker
+  needs: [build:image]
+  variables:
+    APP_PREFIX: e2e-prefix-$CI_JOB_ID
+    APP_LAN: e2e-lan-$CI_JOB_ID
+    RUNNER: e2e-runner-$CI_JOB_ID
+    E2E_SETUP_TOKEN: e2e-setup-token-$CI_JOB_ID
+    APP_ENV: SNUGSHELF__Database__Provider=sqlite
+  script:
+    - |
+      wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
+      docker run -d --name "$APP_PREFIX" -p 18421:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
+      docker run -d --name "$APP_LAN" -p 18422:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
+      wait_healthy "$APP_PREFIX"
+      wait_healthy "$APP_LAN"
+      POD_IP="$(hostname -i | awk '{print $1}')"
+      PW="$(grep -A1 '"node_modules/@playwright/test"' web/package-lock.json | sed -n 's/.*"version": "\(.*\)".*/\1/p')"
+      echo "pod $POD_IP, playwright $PW"
+      docker run -d --name "$RUNNER" --network host --ipc host -w /e2e/web \
+        -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" \
+        -e E2E_PREFIX_URL=http://127.0.0.1:18421/snug/ -e "E2E_LAN_URL=http://$POD_IP:18422/" \
+        "mcr.microsoft.com/playwright:v$PW-noble" sleep infinity
+      tar -C web --exclude=node_modules --exclude=e2e-results -cf - . | docker exec -i "$RUNNER" sh -c 'mkdir -p /e2e/web && tar -C /e2e/web -xf -'
+      docker exec "$RUNNER" npm ci --no-audit --no-fund --ignore-scripts
+      set +e; docker exec "$RUNNER" npx playwright test; code=$?; set -e
+      docker cp "$RUNNER:/e2e/web/e2e-results" web/e2e-results || true
+      exit $code
+  after_script:
+    - docker logs "$APP_PREFIX" > web/e2e-prefix.log 2>&1 || true
+    - docker logs "$APP_LAN" > web/e2e-lan.log 2>&1 || true
+    - docker rm -f -v "$APP_PREFIX" "$APP_LAN" "$RUNNER" || true
+  artifacts:
+    when: always
+    paths: [web/e2e-results, web/e2e-prefix.log, web/e2e-lan.log]
+    reports:
+      junit: web/e2e-results/junit.xml
+
 scan:trivy:
   stage: verify
   needs: [build:image]
@@ -317,7 +362,7 @@ scan:trivy:
 publish:edge:
   stage: publish
   extends: .docker
-  needs: [smoke:image, scan:trivy]
+  needs: [smoke:image, e2e, scan:trivy]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   interruptible: false

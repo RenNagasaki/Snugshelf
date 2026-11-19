@@ -14,7 +14,7 @@
         "tags": [
           "System"
         ],
-        "summary": "Server version, minimum client version, license and source code link.",
+        "summary": "Server version, minimum client version, license, source code link and whether first-time setup is open.",
         "operationId": "getSystemInfo",
         "responses": {
           "200": {
@@ -23,6 +23,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/licenses": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Third-party notices and the bundled programs with their source versions (AGPL §13, GPL for jellyfin-ffmpeg).",
+        "description": "notices is null when the server was built without them (development build).",
+        "operationId": "getThirdPartyLicenses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThirdPartyLicensesResponse"
                 }
               }
             }
@@ -489,6 +511,37 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The signed-in user.",
+        "operationId": "getOwnUser",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1282,6 +1335,29 @@
           }
         }
       },
+      "BundledProgram": {
+        "required": [
+          "name",
+          "version",
+          "license",
+          "sourceUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "required": [
           "currentPassword",
@@ -1645,7 +1721,8 @@
           "version",
           "minClientVersion",
           "license",
-          "sourceUrl"
+          "sourceUrl",
+          "setupRequired"
         ],
         "type": "object",
         "properties": {
@@ -1660,6 +1737,30 @@
           },
           "sourceUrl": {
             "type": "string"
+          },
+          "setupRequired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ThirdPartyLicensesResponse": {
+        "required": [
+          "notices",
+          "programs"
+        ],
+        "type": "object",
+        "properties": {
+          "notices": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundledProgram"
+            }
           }
         }
       },

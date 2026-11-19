@@ -26,6 +26,11 @@ public static class UserEndpoints
         ArgumentNullException.ThrowIfNull(api);
 
         var me = api.MapGroup("/users/me").WithTags("Account");
+        me.MapGet("", GetMeAsync)
+            .WithName("getOwnUser")
+            .WithSummary("The signed-in user.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapPut("/password", ChangePasswordAsync)
             .WithName("changeOwnPassword")
             .WithSummary("Change the own password. The answer carries a new token pair for this device, all other devices sign in again.")
@@ -89,6 +94,11 @@ public static class UserEndpoints
             context.Connection.RemoteIpAddress, cancellationToken);
         return AuthEndpoints.ToResult(context, result);
     }
+
+    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetMeAsync(ClaimsPrincipal user, UserAdminService users, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId && await users.GetAsync(userId, cancellationToken) is { } view
+            ? TypedResults.Ok(view)
+            : NotSignedIn();
 
     private static async Task<Ok<IReadOnlyList<UserView>>> ListAsync(UserAdminService users, CancellationToken cancellationToken) =>
         TypedResults.Ok(await users.ListAsync(cancellationToken));

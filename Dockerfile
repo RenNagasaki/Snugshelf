@@ -28,8 +28,15 @@ COPY src/ src/
 COPY --from=web /src/src/Snugshelf.Server/wwwroot src/Snugshelf.Server/wwwroot
 ARG VERSION=0.0.0-local
 ARG SOURCE_REVISION=
+# Quellcode-Link für „Über“ und /system/info (AGPL §13). Leer = Standard aus Snugshelf.Server.csproj. Nur gesetzt
+# übergeben, denn eine leere globale Eigenschaft ließe sich im csproj nicht mehr überschreiben).
+ARG SOURCE_URL=
 RUN dotnet publish src/Snugshelf.Server/Snugshelf.Server.csproj -c Release --no-restore -o /app \
-      /p:UseAppHost=false /p:Version=$VERSION /p:SourceRevisionId=$SOURCE_REVISION
+      /p:UseAppHost=false /p:Version=$VERSION /p:SourceRevisionId=$SOURCE_REVISION ${SOURCE_URL:+/p:SnugshelfSourceUrl=$SOURCE_URL}
+# Lizenztexte für „Über“ (GET /api/v1/system/licenses): THIRD-PARTY-NOTICES.md und third-party-programs.json erzeugt
+# license:check (tools/check-licenses.sh) in den Build-Kontext. Lokal ohne die Dateien fehlen sie nur (Muster in []
+# passen auf null Dateien, LICENSE.md ist immer da).
+COPY LICENSE.md THIRD-PARTY-NOTICES.m[d] third-party-programs.jso[n] /app/
 
 # 3) Runtime (aspnet:10.0 = Ubuntu 24.04 „noble“)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

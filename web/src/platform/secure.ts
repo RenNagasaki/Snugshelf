@@ -32,6 +32,20 @@ export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T
   return fn();
 }
 
+/**
+ * Hält ein Web Lock, solange fn läuft (Führung über alle Tabs, z. B. der eine SSE-Stream je Browser, §7).
+ * Wartende Tabs stehen in der Schlange des Browsers und übernehmen, sobald der Halter schließt.
+ * Gibt false zurück, wenn es keine Web Locks gibt; dann entscheidet der Aufrufer selbst (je sichtbarem Tab).
+ * Ein Abbruch über signal beendet das Warten; ein laufendes fn beendet der Aufrufer über dasselbe Signal.
+ */
+export function holdLock(name: string, signal: AbortSignal, fn: () => Promise<void>): boolean {
+  if (!hasLocks()) return false;
+  navigator.locks.request(name, { signal }, fn).catch((error: unknown) => {
+    if (!signal.aborted) console.error('snugshelf: web lock failed', error);
+  });
+  return true;
+}
+
 /** true, wenn Web Locks verfügbar sind (z. B. ein SSE-Stream je Browser statt je Tab). */
 export function hasLocks(): boolean {
   return hasSecureContext() && 'locks' in navigator;

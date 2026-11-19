@@ -44,7 +44,7 @@ Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build �
 | `build:image` | build | binfmt arm64, `buildx` (docker-container, `network=host`), `linux/amd64,linux/arm64`, Registry-Cache `:buildcache`, Push als `:<short-sha>`. Zwei Aufrufe nacheinander: erst Bau mit Cache-Export (`--output type=cacheonly`), dann Push aus dem Builder-Cache ohne Provenance-Attestation (`--provenance=false`) mit bis zu 3 Versuchen. Grund: Im gemeinsamen Aufruf ließ buildkit am 2026-11-18 zweimal das amd64-Manifest aus, die Registry wies das Attestation-Manifest mit `MANIFEST_BLOB_UNKNOWN` ab (Pipelines #488, #489, Registry-Log). Version: Tag ohne `v`, sonst `<VersionPrefix>-edge.<Pipeline-IID>` |
 | `smoke:image` | verify | je Plattform: Start mit SQLite und mit `postgres:18` (Docker-Netz im dind), `snugshelf healthcheck`, `database.lock`, UID/GID 1000, ffmpeg und `pg_dump`. Eine zweite Instanz auf derselben DB endet mit Exit 75, ohne Connection-String mit 78, ein root-eigenes `/config` mit 73 und `chown`-Hinweis. Lokal nachgestellt am 2026-11-18 (arm64, `snugshelf:local`), dazu `db upgrade` bei laufendem Server → 75. Container- und Netzwerknamen tragen die Job-ID, `after_script` entfernt beide: Die Docker-Daten des dind liegen als hostPath auf <redacted> und überleben den Job (am 2026-11-18 scheiterte der arm64-Lauf an `snugnet` aus dem amd64-Lauf) |
 | `scan:trivy` | verify | `aquasec/trivy:0.76.2`, beide Plattformen ausdrücklich, Bericht HIGH/CRITICAL, blockiert Releases bei behebbaren CRITICAL |
-| `e2e` | verify | ab T14 (Playwright gegen den Container, mit BaseUrl-Präfix und axe) |
+| `e2e` | verify | Playwright (`web/e2e/`) gegen zwei Container des Images mit SQLite: mit BaseUrl-Präfix über `127.0.0.1` und ohne über die Pod-IP per `http://` (kein Secure Context, D36), dazu axe. Runner `mcr.microsoft.com/playwright` in der Version aus `web/package-lock.json`, mit `--network host` im dind. `publish:edge` wartet darauf |
 | `publish:edge` | publish | nur auf dem Standardbranch: dasselbe Manifest bekommt `:edge` (`buildx imagetools create`), kein Neubau |
 | `publish:release` | publish | mit dem ersten Release-Tag, siehe „Veröffentlichung“ |
 
@@ -59,7 +59,8 @@ Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build �
 - **Tags:** `:1.2.3`, `:1.2`, `:1`, `:latest` nur bei Release-Tags. `:edge` vom Hauptbranch.
 - **Multi-Arch:** ein Manifest für `linux/amd64` und `linux/arm64`.
 - **Signatur und SBOM:** `cosign sign` per Digest auf GHCR (keyless über `id_tokens: {SIGSTORE_ID_TOKEN: {aud: sigstore}}` oder mit Projektschlüssel) für jedes Release-Image, SBOM je Plattform per `trivy image --platform <p> --format cyclonedx` als Release-Artefakt und als Attestation am Image.
-- **GPL-Pflichten für jellyfin-ffmpeg:** „Über“-Seite und `THIRD-PARTY-NOTICES` verlinken die genaue Quell-Version (Tag) des gebündelten Pakets.
+- **GPL-Pflichten für jellyfin-ffmpeg:** „Über“-Seite und `THIRD-PARTY-NOTICES` verlinken die genaue Quell-Version (Tag) des gebündelten Pakets. `license:check` schreibt dazu `third-party-programs.json`, `build:image` übernimmt beide Dateien als Artefakt in den Build-Kontext, das Dockerfile legt sie nach `/app` (lokale Builds ohne die Dateien haben keine Lizenzliste), `GET /api/v1/system/licenses` liefert sie aus.
+- **`sourceUrl` (AGPL §13):** Standard ist der Wert in `Snugshelf.Server.csproj` (derzeit der interne GitLab-Host). Ist die CI-Variable `SNUGSHELF_SOURCE_URL` gesetzt (z. B. auf den GitHub-Mirror), reicht `build:image` sie als Build-Arg `SOURCE_URL` durch.
 - **Release-Notes:** aus den Commits seit dem letzten Tag, mit einem eigenen Abschnitt für Breaking Changes und nötige Migrationen.
 
 ## Betrieb allgemein: docker-compose

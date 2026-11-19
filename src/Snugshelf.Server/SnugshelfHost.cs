@@ -63,6 +63,7 @@ public static class SnugshelfHost
         services.AddHostedService<TimerScheduler>();
 
         services.AddSingleton<ISystemInfo, SystemInfo>();
+        services.AddSingleton<IThirdPartyLicenses>(_ => new ThirdPartyLicenses(AppContext.BaseDirectory));
         // Enums als camelCase-Text, in der API wie im Event-Stream.
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
         services.AddProblemDetails(o => o.CustomizeProblemDetails = ProblemCodes.Apply);

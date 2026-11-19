@@ -1,9 +1,167 @@
 {
   "app": {
     "name": "Snugshelf",
-    "loading": "Wird geladen …"
+    "loading": "Wird geladen …",
+    "adminOnly": "Diese Seite ist nur für Admins."
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "account": "Konto",
+    "users": "User",
+    "notices": "Hinweise",
+    "about": "Über",
+    "logout": "Abmelden"
+  },
+  "banner": {
+    "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."
   },
   "home": {
-    "welcome": "Willkommen bei Snugshelf."
+    "welcome": "Willkommen, {{name}}",
+    "empty": "Noch keine Bibliotheken eingerichtet."
+  },
+  "fields": {
+    "username": "Benutzername",
+    "password": "Passwort",
+    "currentPassword": "Bisheriges Passwort",
+    "newPassword": "Neues Passwort",
+    "repeatPassword": "Passwort wiederholen",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "passwordRule": "Mindestens 8 Zeichen.",
+    "code": "Code"
+  },
+  "roles": {
+    "admin": "Admin",
+    "user": "User"
+  },
+  "actions": {
+    "cancel": "Abbrechen"
+  },
+  "copy": {
+    "copied": "In die Zwischenablage kopiert.",
+    "manual": "Markiert – mit Strg+C (Mac: ⌘+C) kopieren."
+  },
+  "login": {
+    "title": "Anmelden",
+    "submit": "Anmelden",
+    "enterCode": "Code eingeben (Einladung oder Passwort zurücksetzen)",
+    "revoked": "Deine Anmeldung wurde beendet. Bitte melde dich neu an."
+  },
+  "setup": {
+    "title": "Ersteinrichtung",
+    "intro": "Es gibt noch keinen Admin. Das Setup-Token steht im Server-Log und in /config/setup-token.",
+    "token": "Setup-Token",
+    "adminName": "Name des Admins",
+    "submit": "Admin anlegen"
+  },
+  "code": {
+    "title": "Code eingeben",
+    "kind": "Wofür ist der Code?",
+    "invite": "Einladung annehmen",
+    "reset": "Passwort zurücksetzen",
+    "next": "Weiter",
+    "back": "Zurück zur Anmeldung"
+  },
+  "invite": {
+    "title": "Einladung annehmen",
+    "submit": "Konto anlegen"
+  },
+  "reset": {
+    "title": "Passwort zurücksetzen",
+    "submit": "Passwort setzen",
+    "done": "Das Passwort ist gesetzt. Alle bisherigen Anmeldungen sind beendet, bitte neu anmelden."
+  },
+  "account": {
+    "title": "Konto",
+    "role": "Rolle",
+    "password": "Passwort ändern",
+    "changePassword": "Passwort ändern",
+    "passwordChanged": "Passwort geändert. Andere Geräte müssen sich neu anmelden.",
+    "logoutAll": "Abmelden auf allen Geräten",
+    "logoutAllText": "Beendet alle Anmeldungen dieses Kontos, auch hier.",
+    "logoutAllConfirm": "Ja, überall abmelden"
+  },
+  "about": {
+    "title": "Über Snugshelf",
+    "version": "Version",
+    "license": "Lizenz",
+    "source": "Quellcode",
+    "agpl": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Du kannst den Quellcode dieser Version unter dem Link oben beziehen, ändern und weitergeben.",
+    "programs": "Mitgelieferte Programme",
+    "program": "Programm",
+    "notices": "Lizenzen der Drittsoftware",
+    "noNotices": "Dieser Build enthält keine Lizenzliste (Entwicklungs-Build)."
+  },
+  "admin": {
+    "users": {
+      "title": "User",
+      "invite": "Einladen",
+      "guest": "Gast",
+      "createInvite": "Einladung erstellen",
+      "inviteResult": "Neue Einladung",
+      "resetResult": "Neuer Reset-Code",
+      "onlyOnce": "Code und Link werden nur jetzt angezeigt. Gültig bis {{date}}.",
+      "link": "Link",
+      "copyCode": "Code kopieren",
+      "copyInviteLink": "Einladungslink kopieren",
+      "copyResetLink": "Reset-Link kopieren",
+      "status": "Status",
+      "active": "aktiv",
+      "disabled": "gesperrt",
+      "lastLogin": "Letzte Anmeldung",
+      "actions": "Aktionen",
+      "you": "du",
+      "resetCode": "Reset-Code",
+      "resetCodeFor": "Reset-Code für {{name}}",
+      "enable": "Entsperren",
+      "disable": "Sperren",
+      "makeAdmin": "Zum Admin machen",
+      "makeUser": "Zum User machen",
+      "delete": "Löschen",
+      "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
+      "confirmDelete": "{{name}} endgültig löschen"
+    },
+    "notices": {
+      "title": "Admin-Hinweise",
+      "showAcknowledged": "Bestätigte anzeigen",
+      "none": "Keine offenen Hinweise.",
+      "ack": "Bestätigen",
+      "acknowledged": "Bestätigt am {{date}}",
+      "count_one": "{{count}}-mal",
+      "count_other": "{{count}}-mal",
+      "severity": {
+        "info": "Info",
+        "warning": "Warnung",
+        "error": "Fehler"
+      }
+    }
+  },
+  "errors": {
+    "generic": "Das hat nicht geklappt (HTTP {{status}}).",
+    "network": "Der Server ist nicht erreichbar.",
+    "auth": {
+      "invalid_credentials": "Benutzername oder Passwort ist falsch.",
+      "user_disabled": "Dieses Konto ist gesperrt.",
+      "too_many_attempts": "Zu viele Fehlversuche. Bitte später erneut versuchen.",
+      "password_invalid": "Das Passwort muss 8 bis 1024 Zeichen lang sein.",
+      "code_invalid": "Der Code ist unbekannt, abgelaufen oder schon eingelöst.",
+      "admin_network_denied": "Admin-Funktionen sind aus diesem Netz nicht erlaubt.",
+      "forbidden": "Dafür fehlt die Berechtigung.",
+      "unauthorized": "Nicht angemeldet.",
+      "token_revoked": "Die Anmeldung ist nicht mehr gültig."
+    },
+    "user": {
+      "name_invalid": "Der Name muss 1 bis 64 Zeichen lang sein und darf keine Steuerzeichen enthalten.",
+      "name_taken": "Dieser Name ist schon vergeben.",
+      "not_found": "Diesen User gibt es nicht.",
+      "last_admin": "Der letzte aktive Admin lässt sich nicht sperren, löschen oder herabstufen.",
+      "self_lockout": "Du kannst dich nicht selbst sperren oder löschen."
+    },
+    "setup": {
+      "token_invalid": "Das Setup-Token ist falsch.",
+      "completed": "Die Ersteinrichtung ist schon abgeschlossen."
+    },
+    "request": {
+      "rate_limited": "Zu viele Anfragen. Bitte kurz warten."
+    }
   }
 }

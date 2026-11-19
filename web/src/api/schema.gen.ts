@@ -11,8 +11,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Server version, minimum client version, license and source code link. */
+        /** Server version, minimum client version, license, source code link and whether first-time setup is open. */
         get: operations["getSystemInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Third-party notices and the bundled programs with their source versions (AGPL §13, GPL for jellyfin-ffmpeg).
+         * @description notices is null when the server was built without them (development build).
+         */
+        get: operations["getThirdPartyLicenses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -197,6 +217,23 @@ export interface paths {
         put?: never;
         /** Acknowledge a notice. It reopens when it occurs again. */
         post: operations["acknowledgeAdminNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user. */
+        get: operations["getOwnUser"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -392,6 +429,12 @@ export interface components {
             deviceId: string;
             role: string;
         };
+        BundledProgram: {
+            name: string;
+            version: string;
+            license: string;
+            sourceUrl: string;
+        };
         ChangePasswordRequest: {
             currentPassword: null | string;
             newPassword: null | string;
@@ -477,6 +520,11 @@ export interface components {
             minClientVersion: string;
             license: string;
             sourceUrl: string;
+            setupRequired: boolean;
+        };
+        ThirdPartyLicensesResponse: {
+            notices: null | string;
+            programs: components["schemas"]["BundledProgram"][];
         };
         UserPatchRequest: {
             role: null | string;
@@ -522,6 +570,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemInfoResponse"];
+                };
+            };
+        };
+    };
+    getThirdPartyLicenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThirdPartyLicensesResponse"];
                 };
             };
         };
@@ -922,6 +990,35 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getOwnUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

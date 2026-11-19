@@ -2,24 +2,58 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
+import { createApiClient } from './api/client';
+import { ServicesProvider, type AppServices } from './app/context';
+import { takeCodeFromLocation } from './auth/fragment';
+import { AuthSession } from './auth/session';
+import { IndexedDbStore, MemoryStore } from './auth/storage';
 import { readRuntimeConfig } from './config/runtimeConfig';
+import { EventHub, EventTypes } from './events/eventHub';
 import { initI18n } from './i18n';
 import { createAppRouter } from './router';
+import './styles.css';
 
 const config = readRuntimeConfig();
+// Einladungs-/Reset-Link: Code aus dem Fragment in den Speicher, Adresse ohne Code (§7).
+takeCodeFromLocation(window.location, window.history, config.baseUrl);
+
+const channel = (name: string) => (typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(name));
+const session = new AuthSession({
+  baseUrl: config.baseUrl,
+  store: typeof indexedDB === 'undefined' ? new MemoryStore() : new IndexedDbStore(),
+  channel: channel('snugshelf-auth'),
+});
+const api = createApiClient({ baseUrl: config.baseUrl, fetch: session.fetch });
+const events = new EventHub({ url: `${config.baseUrl}/api/v1/events`, session, channel: channel('snugshelf-events') });
+const services: AppServices = { baseUrl: config.baseUrl, session, api, events };
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+events.subscribe((event) => {
+  if (event.type === EventTypes.serverUpdated) window.location.reload();
+  if (event.type === EventTypes.resync) void queryClient.invalidateQueries();
+});
+
+// Abgemeldet: nichts aus dem Cache eines anderen Users zeigen.
+session.subscribe(() => {
+  if (session.getState().status === 'signedOut') queryClient.clear();
+});
+
 const router = createAppRouter(config.baseUrl);
-const queryClient = new QueryClient();
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) throw new Error('#root fehlt in index.html');
 
 void initI18n().then((i18n) => {
   document.documentElement.lang = i18n.language;
+  void session.init();
+  events.start();
   createRoot(rootElement).render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
+      <ServicesProvider services={services}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </ServicesProvider>
     </StrictMode>,
   );
 });

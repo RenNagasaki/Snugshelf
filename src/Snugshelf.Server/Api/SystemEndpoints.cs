@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Server.Auth;
 
 namespace Snugshelf.Server.Api;
 
@@ -10,10 +11,18 @@ public static class SystemEndpoints
         var system = api.MapGroup("/system").WithTags("System");
         system.MapGet("/info", GetInfo)
             .WithName("getSystemInfo")
-            .WithSummary("Server version, minimum client version, license and source code link.")
+            .WithSummary("Server version, minimum client version, license, source code link and whether first-time setup is open.")
+            .AllowAnonymous();
+        system.MapGet("/licenses", GetLicenses)
+            .WithName("getThirdPartyLicenses")
+            .WithSummary("Third-party notices and the bundled programs with their source versions (AGPL §13, GPL for jellyfin-ffmpeg).")
+            .WithDescription("notices is null when the server was built without them (development build).")
             .AllowAnonymous();
         return api;
     }
 
-    private static Ok<SystemInfoResponse> GetInfo(ISystemInfo info) => TypedResults.Ok(info.Get());
+    private static Ok<SystemInfoResponse> GetInfo(ISystemInfo info, SetupTokenStore setup) =>
+        TypedResults.Ok(info.Get() with { SetupRequired = setup.IsOpen });
+
+    private static Ok<ThirdPartyLicensesResponse> GetLicenses(IThirdPartyLicenses licenses) => TypedResults.Ok(licenses.Get());
 }

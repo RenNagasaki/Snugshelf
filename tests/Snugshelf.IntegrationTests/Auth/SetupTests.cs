@@ -7,9 +7,11 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Security;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Api;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Startup;
+using Snugshelf.Server.Users;
 
 namespace Snugshelf.IntegrationTests.Auth;
 
@@ -25,6 +27,9 @@ public sealed class SetupTests(PostgresFixture postgres)
     private static Task<HttpResponseMessage> SetupAsync(AuthHost host, string? token, string name = "admin", string password = Password) =>
         host.Client.PostAsJsonAsync("/api/v1/setup", new { setupToken = token, username = name, password }, Ct);
 
+    private static async Task<bool> SetupRequiredAsync(AuthHost host) =>
+        (await host.Client.GetFromJsonAsync<SystemInfoResponse>("/api/v1/system/info", AuthHost.Json, Ct))!.SetupRequired;
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Setup_needs_the_token_and_closes_for_good_after_the_first_admin(DatabaseKind kind)
@@ -36,6 +41,8 @@ public sealed class SetupTests(PostgresFixture postgres)
         Assert.Contains(token, host.Host.Messages, StringComparison.Ordinal);
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+
+        Assert.True(await SetupRequiredAsync(host));
 
         using (var without = await SetupAsync(host, null))
         {
@@ -52,6 +59,7 @@ public sealed class SetupTests(PostgresFixture postgres)
         using (var ok = await SetupAsync(host, token))
             Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
         Assert.False(File.Exists(path));
+        Assert.False(await SetupRequiredAsync(host));
         using (var again = await SetupAsync(host, token, "second"))
         {
             Assert.Equal(HttpStatusCode.Forbidden, again.StatusCode);
@@ -60,6 +68,13 @@ public sealed class SetupTests(PostgresFixture postgres)
 
         var tokens = await host.LoginAsync("admin", Password, Ct);
         Assert.Equal("admin", tokens.Role);
+        using (var me = await host.SendAsync(HttpMethod.Get, "/api/v1/users/me", tokens.AccessToken, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+            var view = await me.Content.ReadFromJsonAsync<UserView>(AuthHost.Json, Ct);
+            Assert.Equal("admin", view?.Name);
+            Assert.Equal(tokens.UserId, view?.Id);
+        }
         await using (var db = await host.DbAsync(Ct))
             Assert.Equal(1, await db.SecurityAudits.CountAsync(a => a.Kind == SecurityAuditKind.SetupCompleted, Ct));
 

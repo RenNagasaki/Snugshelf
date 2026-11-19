@@ -7,7 +7,8 @@ namespace Snugshelf.Server.Api;
 /// <param name="MinClientVersion">Älteste App-Version, die mit diesem Server arbeitet.</param>
 /// <param name="License">SPDX-Kennung der Lizenz.</param>
 /// <param name="SourceUrl">Quellcode dieser Version (AGPL §13).</param>
-public sealed record SystemInfoResponse(string Version, string MinClientVersion, string License, string SourceUrl);
+/// <param name="SetupRequired">Es gibt noch keinen Admin, <c>POST /setup</c> ist mit dem Setup-Token offen (D18).</param>
+public sealed record SystemInfoResponse(string Version, string MinClientVersion, string License, string SourceUrl, bool SetupRequired);
 
 public interface ISystemInfo
 {
@@ -32,7 +33,7 @@ public sealed class SystemInfo : ISystemInfo
         var version = informational.Split('+', 2)[0];
         var sourceUrl = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == "SourceUrl")?.Value ?? string.Empty;
-        _info = new SystemInfoResponse(version, MinClientVersion, License, sourceUrl);
+        _info = new SystemInfoResponse(version, MinClientVersion, License, sourceUrl, SetupRequired: false);
     }
 
     public SystemInfoResponse Get() => _info;
