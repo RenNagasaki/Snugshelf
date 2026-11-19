@@ -500,7 +500,11 @@ public sealed class UserAdminTests(PostgresFixture postgres)
         Assert.All(deletions, d => Assert.Equal(root.Id, d.ActorId));
         Assert.Contains(deletions, d => JsonNode.Parse(d.Detail)!["subject"]!.GetValue<string>() == bobPseudonym
             && JsonNode.Parse(d.Detail)!["purgeHistory"]!.GetValue<bool>());
-        Assert.DoesNotContain("bob", string.Join(' ', await db.SecurityAudits.Select(a => a.Detail).ToListAsync(Ct)), StringComparison.OrdinalIgnoreCase);
+        // Pseudonyme sind zufälliges Base64url und enthalten gelegentlich "bob" (Pipeline #504), deshalb vor der Suche entfernen.
+        var auditText = string.Join(' ', await db.SecurityAudits.Select(a => a.Detail).ToListAsync(Ct))
+            .Replace(bobPseudonym, string.Empty, StringComparison.Ordinal)
+            .Replace(adminPseudonym, string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("bob", auditText, StringComparison.OrdinalIgnoreCase);
 
         // Die Einladung des gelöschten Admins bleibt gültig.
         using var accept = await host.Client.PostAsJsonAsync("/api/v1/auth/invite", new { code = invitation.Code, username = "carol", password = Password }, Ct);
