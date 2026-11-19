@@ -2,7 +2,7 @@
 
 Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme und Serien. App-fähig (API-first), Lösch-Regeln mit Ausnahmen, eingebauter Import der Wiedergabe-Historie, Build per GitLab-CI, Auslieferung als Docker-Image.
 
-**Stand 2026-11-19: M0 T1 bis T7 erledigt** (Spikes, Gerüst, `verify.js`, Host, Dockerfile, Pipeline, DB-Schicht mit beiden Providern, Admin-Hinweise, SSE, Timer; T7 lokal grün, Pipeline steht aus). Noch ohne Auth (T10) und Job-System (M1), nächster Schritt T8 (`docs/M0_TASKS.md`). Remote `origin` = `https://gitlab.example.org/private/snugshelf.git`, `LICENSE.md` AGPL-3.0.
+**Stand 2026-11-19: M0 T1 bis T7 erledigt** (Spikes, Gerüst, `verify.js`, Host, Dockerfile, Pipeline, DB-Schicht mit beiden Providern, Admin-Hinweise, SSE, Timer; Pipeline #492 auf 45104f8 grün). Noch ohne Auth (T10) und Job-System (M1), nächster Schritt T8 (`docs/M0_TASKS.md`). Remote `origin` = `https://gitlab.example.org/private/snugshelf.git`, `LICENSE.md` AGPL-3.0.
 
 ## Bauen und prüfen
 - **Ein Prüfkommando:** `node .claude/verify.js` (.NET-Build ohne Warnung, dann web: api:check, lint, typecheck, test, build nach `src/Snugshelf.Server/wwwroot`, dann `tools/check-migrations.sh`, dann alle .NET-Tests). Exit 3 = kein Docker (lokal `colima start`). Docker braucht es seit T6 immer (PgBouncer und `postgres:17` per Testcontainers), Postgres für die übrigen Tests aus `SNUGSHELF_TEST_PG`, sonst Testcontainers `postgres:18`.
