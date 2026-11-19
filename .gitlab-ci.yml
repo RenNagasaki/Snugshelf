@@ -145,8 +145,12 @@ test:server:pg18:
 
 # D25. Spike c (2026-11-18): PG 19 ist noch RC 2, GA geplant für den 19.11.2026, auf Docker Hub gibt es nur
 # `postgres:19rc2`. Nach der GA auf postgres:19 umstellen und allow_failure streichen (WORKLOG).
+# Vorerst nur von Hand (2026-11-19): Mit diesem Service startet <redacted> reproduzierbar neu, sobald dind das erste
+# Testcontainer-Netz anlegt (Pipeline #522, Jobs 1309 und 1331; pg18 mit denselben Testcontainern läuft). Ursache offen,
+# erst nach dem Mitschnitt der seriellen Konsole wieder automatisch (WORKLOG).
 test:server:pg19:
   extends: .test-server
+  when: manual
   allow_failure: true
   services:
     - name: postgres:19rc2
