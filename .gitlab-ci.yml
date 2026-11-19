@@ -275,14 +275,26 @@ smoke:image:
       docker exec "$SNUG" /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
       docker exec "$SNUG" sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
       expect_exit 75 "D26" --volumes-from "$SNUG" -e "$LITE" "$IMAGE_TAG"
-      # Postgres (Standard)
+      # /setup ohne Token → 403 (Ausstiegskriterium M0). Das Image hat kein curl, busybox teilt das Netz des Containers.
+      set +e; docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- --header 'Content-Type: application/json' \
+        --post-data '{"username":"smoke","password":"smoke password 1"}' http://127.0.0.1:8420/api/v1/setup > setup.log 2>&1; set -e
+      cat setup.log; grep -q " 403" setup.log
+      # Postgres (Standard), mit Admin aus der Umgebung für den Notzugang
       docker network create "$NET"
       docker run -d --name "$PGC" --network "$NET" --network-alias pg -e POSTGRES_PASSWORD=smoke postgres:18
       for i in $(seq 60); do docker exec "$PGC" pg_isready -U postgres && break; sleep 2; done
-      docker run -d --name "$SNUGPG" --network "$NET" --platform "$PLATFORM" -e "$PG" "$IMAGE_TAG"
+      docker run -d --name "$SNUGPG" --network "$NET" --platform "$PLATFORM" -e "$PG" \
+        -e SNUGSHELF__Setup__AdminUser=admin -e "SNUGSHELF__Setup__AdminPassword=smoke admin password" "$IMAGE_TAG"
       wait_healthy "$SNUGPG"
       test "$(docker exec "$SNUGPG" cat /config/database.lock)" = postgres
       expect_exit 75 "D26" --network "$NET" -e "$PG" "$IMAGE_TAG"
+      # Notzugang bei laufendem Server (M0-Sicherheitstest T11): Code (26 Zeichen + 6 Bindestriche), keine Migration, Code nicht im Log.
+      docker exec "$SNUGPG" snugshelf admin reset-password admin > reset.log 2>&1
+      code="$(tail -n 1 reset.log | tr -d '\r')"
+      test "${#code}" = 32
+      # Nicht "! grep": unter set -e bricht ein verneinter Befehl nie ab.
+      if grep -q "Applying" reset.log; then echo "admin reset-password migrated"; exit 1; fi
+      if docker logs "$SNUGPG" 2>&1 | grep -qF "$code"; then echo "reset code in the server log"; exit 1; fi
       # Abbrüche vor der DB
       expect_exit 78 "Database:ConnectionString" "$IMAGE_TAG"
       expect_exit 73 "chown -R 1000:1000" -e "$LITE" --tmpfs /config:uid=0,gid=0,mode=0755 "$IMAGE_TAG"

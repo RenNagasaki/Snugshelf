@@ -112,47 +112,48 @@ Einladung (Code nur einmal in der Antwort, D42), Reset-Code, Sperren und Entsper
 Ersteinrichtung (Setup-Token, Admin), Login mit „Code eingeben“, Einladung und Reset einlösen (Code aus dem Fragment), eigenes Passwort, „Abmelden auf allen Geräten“, „Über“ (AGPL §13, `THIRD-PARTY-NOTICES`, Quell-Version von jellyfin-ffmpeg), Admin-Seiten für User und Hinweise. Token-Handling: Access-Token nur im Speicher, Refresh-Token in IndexedDB, `deviceId` in IndexedDB, Refresh unter Web Lock mit Fallback, Ablauf nach `auth.token_revoked`. Ein SSE-Stream je Browser über Web Locks und `BroadcastChannel`, ohne Secure Context je sichtbarem Tab. Banner ohne Secure Context.
 **Fertig:** Playwright-E2E Setup → Login → Einladung → Annahme, dazu je ein Lauf mit BaseUrl-Präfix und über `http://` auf einer Nicht-Loopback-Adresse (inkl. „Einladungslink kopieren“). E2E: Passwortwechsel in Tab A, Tab B bleibt angemeldet.
 
-### T15: Abnahme M0
+### T15: Abnahme M0 ✅ (2026-11-19, lokal `verify.js` grün und Smoke gegen das Image (arm64) grün, Pipeline steht aus)
+**Stand:** Jedes Ausstiegskriterium und jeder Sicherheitstest unten ist einem Test zugeordnet (Klassen in `tests/Snugshelf.IntegrationTests`, wenn nicht anders genannt, alle gegen beide Provider). Am Image prüft `smoke:image` (beide Plattformen): Start mit SQLite und Postgres, zweite Instanz → Exit 75 (beide Provider), UID/GID 1000, `/setup` ohne Token → 403 (neu, per `busybox` im Netz des Containers, das Image hat kein curl) und `docker exec … snugshelf admin reset-password admin` (neu). Lücken, die die Abnahme geschlossen hat: der Notzugang per `docker exec` im Smoke-Test, `admin list` gegen einen anderen Migrationsstand (`Database/StartupTests.Admin_list_against_another_schema_state_fails`, vorher nur der allgemeine CLI-Modus) und der Code von `admin reset-password` nach `AutoMigrate=false` und `db upgrade` (`Without_auto_migrate_start_aborts_until_db_upgrade`).
 Ausstiegskriterien aus der ROADMAP: Start mit Postgres und SQLite, keine zweite Instanz, `/setup` ohne Token → 403, die M0-Sicherheitstests unten grün, UID 1000. Dazu `CLAUDE.md` nachziehen (Stand, Struktur, Verweise) und die Liste hier abhaken.
 
 ## Sicherheitstests aus ARCHITECTURE §10, die zu M0 gehören
 
-Alle anderen Tests aus §10 brauchen Sessions (M3), Bibliotheken (M1), Restore (M1), Import (M3.5), Löschregeln (M4) oder API-Keys und Geräte-Verwaltung (M5).
+Stand T15: alle Punkte grün, hinter ✅ steht der Test. Alle anderen Tests aus §10 brauchen Sessions (M3), Bibliotheken (M1), Restore (M1), Import (M3.5), Löschregeln (M4) oder API-Keys und Geräte-Verwaltung (M5).
 
-- **T9:** Forwarded-Header-Spoofing ohne `Http:TrustedProxies`, Rate-Limits.
-- **T7:** `/events` ohne Header → 401, je Event-Typ ein Empfänger-Test.
-- **T5:** Das Request-Log enthält kein `st`.
+- **T9:** Forwarded-Header-Spoofing ohne `Http:TrustedProxies`, Rate-Limits. ✅ Server.Tests `ForwardedHeaderTests`, `RateLimitTests`
+- **T7:** `/events` ohne Header → 401, je Event-Typ ein Empfänger-Test. ✅ Server.Tests `EventStreamTests`, `EventHubTests.Recipients_per_type`
+- **T5:** Das Request-Log enthält kein `st`. ✅ Server.Tests `HostEndpointTests.Request_log_contains_no_tokens`, `LogMaskingTests`
 - **T10:**
-  - Zwei parallele Refreshes → derselbe Nachfolger, keine `AdminNotice`.
-  - Wiederholung nach 31 s oder ein älteres Token der Familie → die Familie ist widerrufen.
-  - Refresh, `logout-all`, danach das alte Token nach 5 s → 401 `auth.refresh_revoked`.
-  - Neustart innerhalb des Reuse-Intervalls → 401 `auth.refresh_retry_unavailable` ohne Widerruf.
-  - Gesperrter User mit altem Access-Token → sofort 401.
-  - Gelöschter User mit altem Access-Token → 401.
-  - Reuse-Erkennung, danach das alte Access-Token des Devices → 401, auch nach einem Neustart. Ein anderes Device → 200, eine neue Anmeldung desselben Devices → 200.
-  - Logout, danach das alte Token → 401, eine neue Anmeldung in derselben Sekunde → 200.
-  - Sperre während eines Cache-Fehltreffers (Test-Hook) → 401.
-  - Ersteinrichtung komplett: `/setup` 403, Env-Admin überschreibt nichts.
+  - Zwei parallele Refreshes → derselbe Nachfolger, keine `AdminNotice`. ✅ `Auth/RefreshTests`
+  - Wiederholung nach 31 s oder ein älteres Token der Familie → die Familie ist widerrufen. ✅ `RefreshTests`
+  - Refresh, `logout-all`, danach das alte Token nach 5 s → 401 `auth.refresh_revoked`. ✅ `RefreshTests`
+  - Neustart innerhalb des Reuse-Intervalls → 401 `auth.refresh_retry_unavailable` ohne Widerruf. ✅ `RefreshTests`
+  - Gesperrter User mit altem Access-Token → sofort 401. ✅ `Auth/AccessTokenTests`
+  - Gelöschter User mit altem Access-Token → 401. ✅ `AccessTokenTests`
+  - Reuse-Erkennung, danach das alte Access-Token des Devices → 401, auch nach einem Neustart. Ein anderes Device → 200, eine neue Anmeldung desselben Devices → 200. ✅ `RefreshTests`
+  - Logout, danach das alte Token → 401, eine neue Anmeldung in derselben Sekunde → 200. ✅ `AccessTokenTests`
+  - Sperre während eines Cache-Fehltreffers (Test-Hook) → 401. ✅ `AccessTokenTests`
+  - Ersteinrichtung komplett: `/setup` 403, Env-Admin überschreibt nichts. ✅ `Auth/SetupTests`, `smoke:image`
 - **T11:**
-  - Herabgestufter Admin mit altem Token → `/users` 401.
-  - Herabstufen scheitert mit 409 → das alte Token gilt weiter.
-  - Sperren und Entsperren → Login ohne Neustart.
-  - Falscher Reset-Code 20× → progressive Verzögerung. Ein zweiter Code macht den ersten ungültig, ein eingelöster Code gilt kein zweites Mal.
-  - Letzter Admin: alle 409-Fälle, dazu parallele Sperren.
-  - CLI `admin reset-password` bei laufendem Server: Code über `/auth/reset` einlösbar, die Generation steigt, der Code steht nicht im Log.
-  - `deleted`: verweigert bzw. 404, Notzugang → `ResetViaCli` und `AdminNotice`.
-  - Admin sperrt User, beide werden gelöscht → beide Pseudonyme in `Detail`.
-  - User löschen → keine verwaisten Zeilen, `SecurityAudit.UserId = null`.
-  - Admin löschen, der eingeladen hat → Einladung bleibt gültig, `CreatedBy` und `AcknowledgedBy = null`.
-  - E2E `docker exec … snugshelf admin reset-password admin` → Code, keine Migration im Log.
+  - Herabgestufter Admin mit altem Token → `/users` 401. ✅ `Users/UserAdminTests`
+  - Herabstufen scheitert mit 409 → das alte Token gilt weiter. ✅ `UserAdminTests`
+  - Sperren und Entsperren → Login ohne Neustart. ✅ `UserAdminTests`
+  - Falscher Reset-Code 20× → progressive Verzögerung. Ein zweiter Code macht den ersten ungültig, ein eingelöster Code gilt kein zweites Mal. ✅ `UserAdminTests`, Server.Tests `FailedAttemptThrottleTests`
+  - Letzter Admin: alle 409-Fälle, dazu parallele Sperren. ✅ `UserAdminTests`
+  - CLI `admin reset-password` bei laufendem Server: Code über `/auth/reset` einlösbar, die Generation steigt, der Code steht nicht im Log. ✅ `UserAdminTests`
+  - `deleted`: verweigert bzw. 404, Notzugang → `ResetViaCli` und `AdminNotice`. ✅ `UserAdminTests`
+  - Admin sperrt User, beide werden gelöscht → beide Pseudonyme in `Detail`. ✅ `UserAdminTests.Deleting_follows_the_table_and_pseudonymizes_the_audit`
+  - User löschen → keine verwaisten Zeilen, `SecurityAudit.UserId = null`. ✅ ebenda, `UserDeletionTableTests`
+  - Admin löschen, der eingeladen hat → Einladung bleibt gültig, `CreatedBy` und `AcknowledgedBy = null`. ✅ ebenda
+  - E2E `docker exec … snugshelf admin reset-password admin` → Code, keine Migration im Log. ✅ `smoke:image`
 - **T6/T11:**
-  - `admin list` gegen einen anderen Migrationsstand → Exit ≠ 0.
-  - `AutoMigrate=false` mit neuem Image → Abbruch, `db upgrade`, Start, danach liefert `admin reset-password` einen Code.
+  - `admin list` gegen einen anderen Migrationsstand → Exit ≠ 0. ✅ `Database/StartupTests`
+  - `AutoMigrate=false` mit neuem Image → Abbruch, `db upgrade`, Start, danach liefert `admin reset-password` einen Code. ✅ `StartupTests`
 - **T12:**
-  - `POST /admin/keys/rotate` → alte Tokens 401, mit `revokeLogins` auch der Refresh.
-  - CLI `keys rotate --now` bei laufendem Server → Abbruch.
-- **T13:** Signatur, Generation, Bildfenster (Teil von D17 ohne `PlaybackSession`).
-- **T14 (E2E):** Passwortwechsel mit zwei Tabs.
+  - `POST /admin/keys/rotate` → alte Tokens 401, mit `revokeLogins` auch der Refresh. ✅ `Keys/KeyRotationTests`
+  - CLI `keys rotate --now` bei laufendem Server → Abbruch. ✅ `KeyRotationTests`
+- **T13:** Signatur, Generation, Bildfenster (Teil von D17 ohne `PlaybackSession`). ✅ Core.Tests `MediaUrlSignerTests`, Server.Tests `MediaUrlKeyRotationTests`
+- **T14 (E2E):** Passwortwechsel mit zwei Tabs. ✅ `web/e2e/onboarding.spec.ts`
 - **Später ergänzt:**
   - `admin reset-password` neben 10 simulierten Streams ohne `SQLITE_BUSY` (M3).
   - Device nach 91 Tagen von `housekeeping` gelöscht (M1).

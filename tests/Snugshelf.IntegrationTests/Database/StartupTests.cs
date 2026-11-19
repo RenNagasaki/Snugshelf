@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Auth;
 using Snugshelf.Server.Cli;
 using Snugshelf.Server.Database;
 using Snugshelf.Server.Startup;
@@ -101,8 +102,32 @@ public sealed class StartupTests(PostgresFixture postgres)
         Assert.Equal(kind.Name(), new ProviderLockFile(Path.Combine(db.Root, "config")).Read());
 
         Assert.Equal(ExitCodes.Ok, (await CliAsync(db, DatabaseStartupMode.Command)).Code);
-        await using var after = await StartAsync(db, noAutoMigrate);
+        await using var after = await StartAsync(db, noAutoMigrate, ("Setup:AdminUser", "root"), ("Setup:AdminPassword", "correct horse"));
         Assert.Equal(ExitCodes.Ok, after.ExitCode);
+
+        // Neues Image mit AutoMigrate=false (M0-Sicherheitstest T6/T11): Nach db upgrade und Start liefert der Notzugang einen Code.
+        var (resetCode, resetOutput, resetError) = await AdminCliAsync(db, "reset-password", "root");
+        Assert.True(resetCode == ExitCodes.Ok, resetError);
+        var code = resetOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[^1];
+        Assert.Equal(AccessCodes.Length + 6, code.Length);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Admin_list_against_another_schema_state_fails(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+
+        // Leere DB = anderer Migrationsstand als das Image (D50): admin list bricht ab, ohne zu migrieren.
+        var (code, _, error) = await AdminCliAsync(db, "list");
+        Assert.Equal(ExitCodes.SchemaMismatch, code);
+        Assert.Contains("pending migration", error, StringComparison.Ordinal);
+        await using (var context = db.CreateContexts().CreateDbContext())
+            Assert.Empty(await context.Database.GetAppliedMigrationsAsync(Ct));
+
+        Assert.Equal(ExitCodes.Ok, (await CliAsync(db, DatabaseStartupMode.Upgrade)).Code);
+        var (listCode, _, listError) = await AdminCliAsync(db, "list");
+        Assert.True(listCode == ExitCodes.Ok, listError);
     }
 
     [Theory]
@@ -148,14 +173,26 @@ public sealed class StartupTests(PostgresFixture postgres)
 
     private static async Task<(int Code, string Output, string Error)> CliAsync(TestDatabase db, DatabaseStartupMode mode)
     {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await CliDatabase.RunAsync(CliConfiguration(db), mode, takeLock: true, output, error, Ct);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    private static async Task<(int Code, string Output, string Error)> AdminCliAsync(TestDatabase db, params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await AdminCommand.RunAsync(args, CliConfiguration(db), output, error, Ct);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    private static IConfiguration CliConfiguration(TestDatabase db)
+    {
         var settings = db.Settings(
             ("Paths:Config", Path.Combine(db.Root, "config")),
             ("Paths:Cache", Path.Combine(db.Root, "cache")),
             ("Paths:Transcode", Path.Combine(db.Root, "transcode")));
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        var code = await CliDatabase.RunAsync(configuration, mode, takeLock: true, output, error, Ct);
-        return (code, output.ToString(), error.ToString());
+        return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
     }
 }
