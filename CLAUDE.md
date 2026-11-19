@@ -2,7 +2,7 @@
 
 Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme und Serien. App-fähig (API-first), Lösch-Regeln mit Ausnahmen, eingebauter Import der Wiedergabe-Historie, Build per GitLab-CI, Auslieferung als Docker-Image.
 
-**Stand 2026-11-19: M0 abgeschlossen (T1 bis T15)**, Abnahme T15 mit Zuordnung jedes Ausstiegskriteriums und Sicherheitstests zu einem Test in `docs/M0_TASKS.md`. T14 und T15 lokal grün, Pipeline steht noch aus (Push durch den Autor). Nächster Schritt: M1 (Bibliotheken, Scan, Job-System, `docs/ROADMAP.md`). Remote `origin` = `https://example.org.example.org/private/snugshelf.git`, `LICENSE.md` AGPL-3.0.
+**Stand 2026-11-19: M0 abgeschlossen (T1 bis T15)**, Abnahme T15 mit Zuordnung jedes Ausstiegskriteriums und Sicherheitstests zu einem Test in `docs/M0_TASKS.md`. Auf `main` mit Pipeline #528 komplett grün (inkl. `e2e`), `test:server:pg19` vorerst nur von Hand (Absturz von <redacted>, DEPLOYMENT). Nächster Schritt: M1 (Bibliotheken, Scan, Job-System, `docs/ROADMAP.md`). Remote `origin` = `https://example.org.example.org/private/snugshelf.git`, `LICENSE.md` AGPL-3.0.
 
 ## Bauen und prüfen
 - **Ein Prüfkommando:** `node .claude/verify.js` (.NET-Build ohne Warnung, dann web: api:check, lint, typecheck, test, build nach `src/Snugshelf.Server/wwwroot`, dann `tools/check-migrations.sh`, dann alle .NET-Tests, zuletzt Playwright-E2E). E2E braucht einmal `cd web && npx playwright install chromium`, auf macOS dazu Google Chrome (Lauf `lan`). Exit 3 = kein Docker (lokal `colima start`). Docker braucht es seit T6 immer (PgBouncer und `postgres:17` per Testcontainers), Postgres für die übrigen Tests aus `SNUGSHELF_TEST_PG`, sonst Testcontainers `postgres:18`.
