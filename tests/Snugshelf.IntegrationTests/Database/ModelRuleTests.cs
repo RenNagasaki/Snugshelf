@@ -6,7 +6,7 @@ using Snugshelf.IntegrationTests.Postgres;
 
 namespace Snugshelf.IntegrationTests.Database;
 
-/// <summary>Modell-Regeln aus DATABASE.md auf beiden Providern: UTC, GUIDv7, Version als Concurrency Token.</summary>
+/// <summary>Modell-Regeln aus DATABASE.md auf beiden Providern: UTC auf Mikrosekunden, GUIDv7, Version als Concurrency Token.</summary>
 public sealed class ModelRuleTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -42,6 +42,27 @@ public sealed class ModelRuleTests(PostgresFixture postgres)
         Assert.All(rows, r => Assert.Equal(TimeSpan.Zero, r.CreatedAt.Offset));
         Assert.Equal(early, rows[0].CreatedAt);
         Assert.Single(await read.DatabaseInfo.Where(i => i.CreatedAt > early).ToListAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Times_are_cut_to_microseconds_in_memory_and_in_the_database(DatabaseKind kind)
+    {
+        var (db, contexts) = await MigratedAsync(kind, postgres);
+        using var _ = db;
+        var precise = new DateTimeOffset(2026, 11, 19, 7, 19, 11, TimeSpan.Zero).AddTicks(8_793_378);
+        var row = new DatabaseInfo { Provider = "x", CreatedAt = precise };
+
+        await using (var write = contexts.CreateDbContext())
+        {
+            write.DatabaseInfo.Add(row);
+            await write.SaveChangesAsync(Ct);
+        }
+        Assert.Equal(precise.AddTicks(-8), row.CreatedAt);
+
+        await using var read = contexts.CreateDbContext();
+        var stored = await read.DatabaseInfo.SingleAsync(i => i.Id == row.Id, Ct);
+        Assert.Equal(row.CreatedAt, stored.CreatedAt);
     }
 
     [Theory]

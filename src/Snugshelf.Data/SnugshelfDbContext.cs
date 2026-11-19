@@ -6,7 +6,8 @@ namespace Snugshelf.Data;
 
 /// <summary>
 /// Gemeinsames Modell beider Provider (DATABASE.md). Modell-Regeln: GUIDv7-Schlüssel (<see cref="Entity"/>),
-/// <see cref="DateTimeOffset"/> nur in UTC, <see cref="IVersioned.Version"/> als Concurrency Token, das beim Speichern
+/// <see cref="DateTimeOffset"/> nur in UTC und auf Mikrosekunden gekürzt (Postgres speichert nicht feiner, sonst
+/// weicht der Wert im Speicher vom gelesenen ab), <see cref="IVersioned.Version"/> als Concurrency Token, das beim Speichern
 /// steigt. Keine Datenbank-Enums, keine Array-Spalten. Danach passt der Provider das Modell an.
 /// </summary>
 public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> options, IDatabaseProvider provider) : DbContext(options)
@@ -40,24 +41,34 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        BumpVersions();
+        PrepareForSave();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        BumpVersions();
+        PrepareForSave();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    private void BumpVersions()
+    private void PrepareForSave()
     {
-        foreach (var entry in ChangeTracker.Entries<IVersioned>())
+        foreach (var entry in ChangeTracker.Entries())
         {
-            if (entry.State == EntityState.Modified)
-                entry.Entity.Version++;
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+                continue;
+            if (entry.State == EntityState.Modified && entry.Entity is IVersioned versioned)
+                versioned.Version++;
+            foreach (var property in entry.Properties)
+            {
+                if (property.CurrentValue is DateTimeOffset value && value.Ticks % TimeSpan.TicksPerMicrosecond != 0)
+                    property.CurrentValue = TruncateToMicroseconds(value);
+            }
         }
     }
+
+    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>
+        value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
 }
 
 /// <summary>Speichert jeden Zeitpunkt in UTC (Npgsql verlangt für <c>timestamptz</c> ohnehin Offset 0).</summary>
