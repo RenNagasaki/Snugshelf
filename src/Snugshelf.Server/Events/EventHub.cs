@@ -85,11 +85,16 @@ public sealed partial class EventHub : IDisposable
     }
 
     /// <summary>Schließt alle Streams eines Users (Sperre oder neue Token-Generation, D17, verdrahtet ab T10).</summary>
-    public int CloseUser(Guid userId)
+    public int CloseUser(Guid userId) => Close(c => c.Subscriber.UserId == userId);
+
+    /// <summary>Schließt alle Streams (neue Generation aller User, <c>keys/rotate</c> mit <c>revokeLogins</c>, D33).</summary>
+    public int CloseAll() => Close(_ => true);
+
+    private int Close(Func<EventConnection, bool> predicate)
     {
         lock (_lock)
         {
-            var closed = _connections.Where(c => c.Subscriber.UserId == userId).ToList();
+            var closed = _connections.Where(predicate).ToList();
             foreach (var connection in closed)
                 connection.Complete();
             return closed.Count;

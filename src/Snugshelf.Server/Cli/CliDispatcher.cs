@@ -10,9 +10,6 @@ namespace Snugshelf.Server.Cli;
 /// </summary>
 public static class CliDispatcher
 {
-    /// <summary>Unterbefehle, die erst spätere Schritte bringen (keys: T12).</summary>
-    private static readonly string[] NotYetAvailable = ["keys"];
-
     /// <summary>Ein erstes Argument ohne führenden Bindestrich ist ein Unterbefehl, sonst startet der Server.</summary>
     public static bool IsCommand(IReadOnlyList<string> args)
     {
@@ -45,16 +42,16 @@ public static class CliDispatcher
             return await AdminCommand.RunAsync([.. args.Skip(1)], configuration, output, error, cancellationToken).ConfigureAwait(false);
         }
 
+        if (command == "keys")
+        {
+            var configuration = new ConfigurationBuilder().AddSnugshelfSources().Build();
+            return await KeysCommand.RunAsync([.. args.Skip(1)], configuration, output, error, cancellationToken).ConfigureAwait(false);
+        }
+
         if (command is "help")
         {
             await output.WriteLineAsync(Usage).ConfigureAwait(false);
             return ExitCodes.Ok;
-        }
-
-        if (NotYetAvailable.Contains(command, StringComparer.Ordinal))
-        {
-            await error.WriteLineAsync($"snugshelf {command}: not available in this version yet.").ConfigureAwait(false);
-            return ExitCodes.Usage;
         }
 
         await error.WriteLineAsync($"snugshelf: unknown command '{command}'.").ConfigureAwait(false);
@@ -74,6 +71,9 @@ public static class CliDispatcher
           admin reset-password <user>
                         Emergency access: print a one-time reset code (valid 1 h), also while the server runs.
           admin list    List the admins.
+          keys rotate --now [--keep-logins]
+                        Replace the signing keys immediately while the server is stopped (ends all sign-ins
+                        unless --keep-logins).
           help          Show this text.
         """;
 }

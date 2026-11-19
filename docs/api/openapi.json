@@ -1097,6 +1097,78 @@
           }
         }
       }
+    },
+    "/api/v1/admin/keys/rotate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Rotate the signing keys immediately (D33): all access tokens and signed image URLs stop working at once. With revokeLogins=true (default) every sign-in and API key of every user ends as well, the caller's included.",
+        "description": "403 auth.invalid_credentials: the password is wrong. Without revokeLogins clients refresh after auth.token_revoked.",
+        "operationId": "rotateKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateKeysRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeysRotatedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1339,6 +1411,30 @@
           }
         }
       },
+      "KeysRotatedView": {
+        "required": [
+          "rotatedAt",
+          "revokedLogins",
+          "accessTokenKid",
+          "mediaUrlKid"
+        ],
+        "type": "object",
+        "properties": {
+          "rotatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedLogins": {
+            "type": "boolean"
+          },
+          "accessTokenKid": {
+            "type": "string"
+          },
+          "mediaUrlKid": {
+            "type": "string"
+          }
+        }
+      },
       "LoginRequest": {
         "required": [
           "username",
@@ -1479,6 +1575,27 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "RotateKeysRequest": {
+        "required": [
+          "password",
+          "revokeLogins"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revokeLogins": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }

@@ -220,16 +220,11 @@ public sealed partial class AuthService(
         if (user is null || user.IsSystem || user.Disabled || device is null || device.UserId != userId)
             return AuthResult.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
 
-        var throttleKey = FailedAttemptKeys.UserAndAddress(user.Name, address);
-        if (throttle.RetryAfter(throttleKey) is { } wait)
+        var check = throttle.VerifyPassword(hasher, user, currentPassword, address);
+        if (check.RetryAfter is { } wait)
             return AuthResult.Throttled(wait);
-        if (!hasher.Verify(currentPassword, user.PasswordHash))
-        {
-            throttle.RecordFailure(throttleKey);
-            // 403 statt 401: Das Access-Token ist gültig, der Client soll nicht refreshen.
+        if (!check.Valid)
             return AuthResult.Fail(StatusCodes.Status403Forbidden, ProblemCodes.InvalidCredentials, "The current password is wrong.");
-        }
-        throttle.RecordSuccess(throttleKey);
 
         var now = time.GetUtcNow();
         user.PasswordHash = hasher.Hash(newPassword!);

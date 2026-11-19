@@ -335,6 +335,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the signing keys immediately (D33): all access tokens and signed image URLs stop working at once. With revokeLogins=true (default) every sign-in and API key of every user ends as well, the caller's included.
+         * @description 403 auth.invalid_credentials: the password is wrong. Without revokeLogins clients refresh after auth.token_revoked.
+         */
+        post: operations["rotateKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -401,6 +421,13 @@ export interface components {
             maxAge: null | number | string;
             libraryIds: null | string[];
         };
+        KeysRotatedView: {
+            /** Format: date-time */
+            rotatedAt: string;
+            revokedLogins: boolean;
+            accessTokenKid: string;
+            mediaUrlKid: string;
+        };
         LoginRequest: {
             username: null | string;
             password: null | string;
@@ -431,6 +458,10 @@ export interface components {
         ResetRequest: {
             code: null | string;
             password: null | string;
+        };
+        RotateKeysRequest: {
+            password: null | string;
+            revokeLogins: null | boolean;
         };
         SetupRequest: {
             setupToken: null | string;
@@ -1374,6 +1405,66 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    rotateKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RotateKeysRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysRotatedView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

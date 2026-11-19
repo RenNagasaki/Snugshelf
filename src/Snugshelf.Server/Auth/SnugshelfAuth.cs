@@ -74,6 +74,7 @@ public static class SnugshelfAuth
         services.AddSingleton<SetupService>();
         services.AddSingleton<AccountCodeService>();
         services.AddSingleton<Users.UserAdminService>();
+        services.AddSingleton<Keys.KeyRotationService>();
         foreach (var step in Data.Users.CoreUserDeletionSteps.All)
             services.AddSingleton(step);
         services.AddSingleton<ActivityBuffer>();

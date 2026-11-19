@@ -69,10 +69,19 @@ public sealed class AuthHost : IAsyncDisposable
     /// <summary>Neuer Host auf derselben DB (Speicher leer: Cache, Reuse-Intervall, Setup-Token).</summary>
     public async Task RestartAsync(CancellationToken cancellationToken)
     {
+        await StopAsync();
+        await StartAgainAsync(cancellationToken);
+    }
+
+    /// <summary>Stoppt den Host (Start-Lock frei), z. B. für ein CLI für den gestoppten Server. Danach <see cref="StartAgainAsync"/>.</summary>
+    public async Task StopAsync()
+    {
         Client.Dispose();
         await Host.DisposeAsync();
-        await StartHostAsync(cancellationToken);
     }
+
+    /// <summary>Neuer Host auf derselben DB nach <see cref="StopAsync"/>.</summary>
+    public Task StartAgainAsync(CancellationToken cancellationToken) => StartHostAsync(cancellationToken);
 
     public T Service<T>() where T : notnull => Host.Services.GetRequiredService<T>();
 

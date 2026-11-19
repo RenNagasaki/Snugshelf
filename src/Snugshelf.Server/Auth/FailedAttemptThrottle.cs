@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using Snugshelf.Core.Entities;
 using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Auth;
@@ -20,6 +21,34 @@ public interface IFailedAttemptThrottle
 
     /// <summary>Ein gelungener Versuch setzt den Schlüssel zurück.</summary>
     void RecordSuccess(string key);
+}
+
+/// <summary>Ergebnis von <see cref="PasswordChecks.VerifyPassword"/>: <see cref="RetryAfter"/> gesetzt = gedrosselt (429).</summary>
+public readonly record struct PasswordCheck(bool Valid, TimeSpan? RetryAfter);
+
+/// <summary>Gedrosselte Passwortprüfung eines angemeldeten Users (eigener Passwortwechsel, <c>keys/rotate</c>).</summary>
+public static class PasswordChecks
+{
+    /// <summary>
+    /// Fragt die Drosselung je (User, IP) vor der Prüfung, zählt einen Fehlversuch bzw. setzt den Zähler nach einem
+    /// Erfolg zurück. Ein falsches Passwort beantwortet der Aufrufer mit 403, nicht 401: Das Access-Token ist gültig.
+    /// </summary>
+    public static PasswordCheck VerifyPassword(this IFailedAttemptThrottle throttle, IPasswordHasher hasher, User user, string password, IPAddress? address)
+    {
+        ArgumentNullException.ThrowIfNull(throttle);
+        ArgumentNullException.ThrowIfNull(hasher);
+        ArgumentNullException.ThrowIfNull(user);
+        var key = FailedAttemptKeys.UserAndAddress(user.Name, address);
+        if (throttle.RetryAfter(key) is { } wait)
+            return new PasswordCheck(false, wait);
+        if (!hasher.Verify(password, user.PasswordHash))
+        {
+            throttle.RecordFailure(key);
+            return new PasswordCheck(false, null);
+        }
+        throttle.RecordSuccess(key);
+        return new PasswordCheck(true, null);
+    }
 }
 
 /// <summary>Schlüssel für <see cref="IFailedAttemptThrottle"/>.</summary>

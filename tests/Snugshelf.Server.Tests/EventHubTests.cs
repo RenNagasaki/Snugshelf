@@ -154,6 +154,18 @@ public sealed class EventHubTests : IDisposable
     }
 
     [Fact]
+    public void Close_all_completes_every_stream()
+    {
+        using var user = _hub.Connect(User, null);
+        using var admin = _hub.Connect(Admin, null);
+
+        Assert.Equal(2, _hub.CloseAll());
+
+        Assert.True(user.Reader.Completion.IsCompleted);
+        Assert.True(admin.Reader.Completion.IsCompleted);
+    }
+
+    [Fact]
     public void Disposed_connection_is_removed()
     {
         var connection = _hub.Connect(User, null);

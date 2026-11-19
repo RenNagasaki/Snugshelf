@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Events;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Notices;
@@ -74,7 +73,7 @@ public static class AdminCommand
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // Eigener Prozess: kein SSE-Event, der Hinweis erscheint beim nächsten Laden von /admin/notices.
-        using (var notices = new AdminNoticeService(contexts, NoEvents.Instance, time))
+        using (var notices = new AdminNoticeService(contexts, CliEventBus.Instance, time))
         {
             await notices.RaiseAsync(AdminNoticeSeverity.Warning, ResetViaCliNoticeCode, user.Id.ToString(),
                 $"An emergency password reset code for user {user.Id} was created on the command line.", cancellationToken).ConfigureAwait(false);
@@ -98,24 +97,6 @@ public static class AdminCommand
         foreach (var admin in admins.OrderBy(a => a.NameKey, StringComparer.Ordinal))
             await output.WriteLineAsync($"{admin.Name}\t{admin.Id}\t{(admin.Disabled ? "disabled" : "active")}").ConfigureAwait(false);
         return ExitCodes.Ok;
-    }
-
-    private sealed class NoEvents : IEventBus
-    {
-        public static readonly NoEvents Instance = new();
-
-        public void Publish(IDomainEvent domainEvent)
-        {
-        }
-
-        public IDisposable Subscribe<TEvent>(Action<TEvent> handler) where TEvent : IDomainEvent => new Unsubscribe();
-
-        private sealed class Unsubscribe : IDisposable
-        {
-            public void Dispose()
-            {
-            }
-        }
     }
 
     private const string Usage =

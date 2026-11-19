@@ -104,6 +104,37 @@ public sealed class AuthRevocation(
         return true;
     }
 
+    /// <summary>
+    /// Massen-Änderung (D33 <c>revokeLogins</c>): erhöht die Generation aller User per <c>ExecuteUpdate</c>. Das
+    /// schreibt sofort, der Aufrufer hält deshalb eine Transaktion offen, in der auch das Audit landet. Nach dem Commit
+    /// <see cref="AllUsersChange.Committed"/>: leert den ganzen Cache (§7) und schließt alle Event-Streams.
+    /// M3 beendet hier in derselben Transaktion alle offenen Sessions (D41).
+    /// </summary>
+    public async Task<AllUsersChange> RaiseAllGenerationsAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
+    {
+        var count = await RaiseAllGenerationsInDatabaseAsync(db, cancellationToken).ConfigureAwait(false);
+        return new AllUsersChange(this, count);
+    }
+
+    /// <summary>
+    /// Nur der DB-Teil von <see cref="RaiseAllGenerationsAsync"/>, für das CLI <c>keys rotate --now</c> bei gestopptem
+    /// Server (kein Cache im Speicher, D45). <c>Version</c> steigt mit, wie beim Speichern über den Kontext.
+    /// </summary>
+    public static Task<int> RaiseAllGenerationsInDatabaseAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.Users.ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.TokenGeneration, u => u.TokenGeneration + 1)
+            .SetProperty(u => u.Version, u => u.Version + 1), cancellationToken);
+    }
+
+    internal void ApplyAll()
+    {
+        reuse.Clear();
+        cache.Clear();
+        events.CloseAll();
+    }
+
     internal void Apply(AuthChange change)
     {
         if (change.DeviceId is { } deviceId)
@@ -121,4 +152,10 @@ public sealed class AuthRevocation(
 public sealed record AuthChange(AuthRevocation Owner, Guid UserId, Guid? DeviceId, bool GenerationRaised)
 {
     public void Committed() => Owner.Apply(this);
+}
+
+/// <summary>Vorgemerkte Massen-Änderung, <see cref="Committed"/> genau nach dem Commit aufrufen.</summary>
+public sealed record AllUsersChange(AuthRevocation Owner, int Users)
+{
+    public void Committed() => Owner.ApplyAll();
 }
