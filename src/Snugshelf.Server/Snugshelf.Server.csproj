@@ -3,7 +3,7 @@
   <PropertyGroup>
     <AssemblyName>Snugshelf.Server</AssemblyName>
     <!-- Quellcode-Link für /system/info und die „Über“-Seite (AGPL §13). Ein Fork setzt hier seinen eigenen. -->
-    <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://gitlab.example.org/private/snugshelf</SnugshelfSourceUrl>
+    <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://example.org.example.org/private/snugshelf</SnugshelfSourceUrl>
   </PropertyGroup>
 
   <!-- OpenAPI-Export (M0 T5): Jeder Debug-Build schreibt docs/api/openapi.json neu, die CI prüft per

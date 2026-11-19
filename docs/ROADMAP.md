@@ -6,7 +6,7 @@
 
 ## M0: Fundament
 Zerlegt in umsetzbare Schritte mit Fertig-Kriterien: [M0_TASKS.md](M0_TASKS.md) (Zuschnitt D58).
-- [x] Ordner `plex-clon` → `snugshelf` umbenennen, Repo (`git init -b main`, Remote `gitlab.example.org/private/snugshelf`), `LICENSE.md` (AGPL-3.0 aus Nachbarrepo kopieren, D14), `.gitignore`, `CLAUDE.md`
+- [x] Ordner `plex-clon` → `snugshelf` umbenennen, Repo (`git init -b main`, Remote `example.org.example.org/private/snugshelf`), `LICENSE.md` (AGPL-3.0 aus Nachbarrepo kopieren, D14), `.gitignore`, `CLAUDE.md`
 - [ ] Solution-Gerüst laut [ARCHITECTURE.md](ARCHITECTURE.md) §3, Test-Projekte, `Directory.Build.props` (Nullable, TreatWarningsAsErrors)
 - [ ] `web/`-Gerüst: Vite + React + TS (relative Assets, `Http:BaseUrl` zur Laufzeit), i18next (de/en), Routing, API-Client-Generierung, `web/src/platform/secure.ts` samt ESLint-Regel gegen Secure-Context-APIs außerhalb (D36)
 - [ ] `.claude/verify.js` baut und testet Server und Web
