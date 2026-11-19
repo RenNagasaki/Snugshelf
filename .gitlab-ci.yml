@@ -279,6 +279,8 @@ smoke:image:
       set +e; docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- --header 'Content-Type: application/json' \
         --post-data '{"username":"smoke","password":"smoke password 1"}' http://127.0.0.1:8420/api/v1/setup > setup.log 2>&1; set -e
       cat setup.log; grep -q " 403" setup.log
+      # WebUI aus /app/wwwroot (Content-Root = WORKDIR /app), sonst 404 auf / (Pipeline #505)
+      docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- http://127.0.0.1:8420/ | grep -q 'id="snugshelf-config"'
       # Postgres (Standard), mit Admin aus der Umgebung für den Notzugang
       docker network create "$NET"
       docker run -d --name "$PGC" --network "$NET" --network-alias pg -e POSTGRES_PASSWORD=smoke postgres:18
