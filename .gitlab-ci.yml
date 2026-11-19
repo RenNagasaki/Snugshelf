@@ -321,19 +321,21 @@ e2e:
     RUNNER: e2e-runner-$CI_JOB_ID
     E2E_SETUP_TOKEN: e2e-setup-token-$CI_JOB_ID
     APP_ENV: SNUGSHELF__Database__Provider=sqlite
+    # amd64 ist die Hauptplattform (arm64 prüft smoke:image mit). Der Runner ist amd64, also ohne Emulation.
+    APP_PLATFORM: linux/amd64
   script:
     - |
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
-      docker run -d --name "$APP_PREFIX" -p 18421:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
-      docker run -d --name "$APP_LAN" -p 18422:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
+      # Plattform ausdrücklich: Die Docker-Daten des dind überleben den Job, nach smoke:image [linux/arm64] zeigt der Tag
+      # sonst auf die arm64-Variante, die unter QEMU läuft (Pipeline #508/#517: POST /setup > 5 s, Abbruch).
+      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 18421:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
+      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 18422:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
+      test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
       wait_healthy "$APP_PREFIX"
       wait_healthy "$APP_LAN"
       POD_IP="$(hostname -i | awk '{print $1}')"
       PW="$(grep -A1 '"node_modules/@playwright/test"' web/package-lock.json | sed -n 's/.*"version": "\(.*\)".*/\1/p')"
       echo "pod $POD_IP, playwright $PW"
-      # Diagnose (Pipeline #508, POST /setup hing im Argon2-Hash): CPU des Knotens
-      grep -m1 "model name" /proc/cpuinfo || true
-      grep -m1 "^flags" /proc/cpuinfo | grep -o -w -E "avx2|sse4_2|avx512f" | tr '\n' ' ' || true; echo
       docker run -d --name "$RUNNER" --network host --ipc host -w /e2e/web \
         -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" \
         -e E2E_PREFIX_URL=http://127.0.0.1:18421/snug/ -e "E2E_LAN_URL=http://$POD_IP:18422/" \

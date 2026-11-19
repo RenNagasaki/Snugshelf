@@ -21,7 +21,7 @@ Quelle: [`Dockerfile`](../Dockerfile) (M0 T5), Build-Kontext gefiltert über `.d
 - docker-compose, VAAPI/QSV: `devices: ["/dev/dri:/dev/dri"]` und `group_add: ["<GID von render>"]`
 - Kubernetes: `runtimeClassName: nvidia` + `nvidia.com/gpu: 1` bzw. ein Device-Plugin für `/dev/dri`
 
-**Plattformen:** `linux/amd64` und `linux/arm64` (per `docker buildx`). NVENC gibt es nur auf amd64.
+**Plattformen:** `linux/amd64` und `linux/arm64` (per `docker buildx`). **amd64 ist die Hauptplattform** (Vorgabe des Autors, 2026-11-19): Wo die CI nur eine Plattform prüft (`e2e`), ist es amd64, arm64 muss bauen und `smoke:image` bestehen. NVENC gibt es nur auf amd64.
 
 **jellyfin-ffmpeg (Spike b, M0, geprüft 2026-11-18 an den Paketlisten des Repos):**
 - Quelle: `https://repo.jellyfin.org/ubuntu`, Suite `noble`, Komponente `main` ([Release](https://repo.jellyfin.org/ubuntu/dists/noble/Release), Architekturen amd64, armhf, arm64). Schlüssel `https://repo.jellyfin.org/jellyfin_team.gpg.key`, per `gpg --dearmor` nach `/etc/apt/keyrings/jellyfin.gpg`, Quelle im deb822-Format in `/etc/apt/sources.list.d/jellyfin.sources` mit `Signed-By:` darauf (so wie das offizielle [install-debuntu.sh](https://repo.jellyfin.org/install-debuntu.sh)).
