@@ -1,4 +1,6 @@
-import { networkInterfaces } from 'node:os';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -6,6 +8,8 @@ import { defineConfig, devices } from '@playwright/test';
  * und einmal über http:// auf einer Nicht-Loopback-Adresse (kein Secure Context, D36).
  * Lokal startet Playwright zwei Server (e2e/serve.mjs). Die CI setzt E2E_PREFIX_URL und E2E_LAN_URL auf
  * Container des geprüften Images, dann startet hier kein Server.
+ * Die Admin-Abläufe (admin.spec.ts, M1) laufen je Lauf nach der Ersteinrichtung (Projekte `<lauf>-admin` mit
+ * `dependencies`), weil sie den Admin aus onboarding.spec.ts brauchen.
  */
 function lanAddress(): string {
   for (const list of Object.values(networkInterfaces())) {
@@ -24,9 +28,26 @@ const lanChannel = process.env.E2E_LAN_CHANNEL ?? (process.platform === 'darwin'
 const prefixPort = process.env.E2E_PREFIX_PORT ?? '18421';
 const lanPort = process.env.E2E_LAN_PORT ?? '18422';
 
+// Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv aus e2e/fixtures/media. Lokal kopiert die Konfiguration sie
+// einmal in einen Temp-Ordner und setzt E2E_MEDIA_PATH, das erben die Server (serve.mjs) und die Worker (die die
+// Konfiguration erneut laden, mit gesetzter Variable aber nichts mehr anlegen). Beide Läufe teilen ihn (getrennte DBs).
+// Die CI kopiert die Fixture per docker cp nach /media in die App-Container und setzt E2E_MEDIA_PATH=/media.
+if (process.env.E2E_MEDIA_PATH === undefined) {
+  const media = mkdtempSync(join(tmpdir(), 'snugshelf-e2e-media-'));
+  cpSync(join(import.meta.dirname, 'e2e/fixtures/media'), media, { recursive: true });
+  process.env.E2E_MEDIA_PATH = media;
+  process.on('exit', () => {
+    rmSync(media, { recursive: true, force: true });
+  });
+}
+
 const external = process.env.E2E_PREFIX_URL !== undefined && process.env.E2E_LAN_URL !== undefined;
 const prefixUrl = process.env.E2E_PREFIX_URL ?? `http://127.0.0.1:${prefixPort}/snug/`;
 const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
+
+const adminSpec = /admin\.spec\.ts$/;
+const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
+const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 
 export default defineConfig({
   testDir: 'e2e',
@@ -39,8 +60,10 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', use: { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] } },
-    { name: 'lan', use: { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) } },
+    { name: 'prefix', testIgnore: adminSpec, use: prefixUse },
+    { name: 'lan', testIgnore: adminSpec, use: lanUse },
+    { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
+    { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
   ],
   webServer: external
     ? []

@@ -1,4 +1,56 @@
 {
+  "nav": {
+    "jobs": "Jobs"
+  },
+  "jobs": {
+    "kinds": {
+      "scan": "Scan",
+      "metadata-refresh": "Metadata refresh",
+      "cleanup-run": "Cleanup run",
+      "import-run": "Import",
+      "import-rematch": "Import re-match",
+      "rebuild-playcounts": "Rebuild play counts",
+      "cleanup-import-orphans": "Clean up orphaned import data",
+      "backup": "Backup",
+      "db-maintenance": "Database maintenance",
+      "trash-purge": "Empty trash",
+      "import-purge": "Purge import source",
+      "item-purge": "Purge item",
+      "library-delete": "Delete library",
+      "housekeeping": "Housekeeping"
+    }
+  },
+  "admin": {
+    "jobs": {
+      "title": "Jobs",
+      "startKind": "Job to start",
+      "start": "Start job",
+      "started": "{{kind}} queued.",
+      "filter": "Show",
+      "allStates": "All states",
+      "states": {
+        "queued": "Queued",
+        "waitingForApproval": "Waiting for approval",
+        "running": "Running",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "interrupted": "Interrupted"
+      },
+      "none": "No jobs.",
+      "kind": "Job",
+      "target": "Target",
+      "state": "State",
+      "created": "Created",
+      "finished": "Finished",
+      "progressOf": "Progress of {{kind}}",
+      "targets": {
+        "Library": "Library",
+        "Item": "Item",
+        "ImportSource": "Import source",
+        "TrashEntry": "Trash entry"
+      }
+    }
+  },
   "errors": {
     "backup": {
       "failed": "The backup failed."

@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
+import tmdbLogo from '../assets/tmdb-logo.svg';
+import '../ui/admin.css';
 import { useSystemInfo } from './auth';
 
 /** „Über“ (ARCHITECTURE §8, AGPL §13): Version, Lizenz, Quellcode, Drittsoftware samt Quell-Version von jellyfin-ffmpeg. */
@@ -32,6 +34,12 @@ export function AboutPage() {
         </dl>
       )}
       <p>{t('about.agpl')}</p>
+      {/* TMDB-API-Bedingungen: Quellenangabe mit Logo, lokal ausgeliefert (CSP, kein Abruf von tmdb.org). */}
+      <h3>{t('about.metadataSources')}</h3>
+      <p className="tmdb">
+        <img src={tmdbLogo} alt={t('about.tmdbLogo')} width={137} height={18} />
+        <span>{t('about.tmdbNotice')}</span>
+      </p>
       <h3>{t('about.programs')}</h3>
       {licenses.data && licenses.data.programs.length > 0 ? (
         <table>

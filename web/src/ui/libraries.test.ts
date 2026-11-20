@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { countryName, countryOptions, draftFrom, parseFolders, toggleAccess, toLibraryInput, type LibraryView } from './libraries';
+
+function library(extra: Partial<LibraryView> = {}): LibraryView {
+  return {
+    id: 'lib-1',
+    name: 'Serien',
+    type: 'shows',
+    ratingCountry: 'AT',
+    scanSchedule: null,
+    arrInstanceId: null,
+    historyBaselineAt: null,
+    folders: [{ id: 'f1', path: '/media/serien', initialScanCompletedAt: null }],
+    deletingAt: null,
+    deleteJobId: null,
+    settings: { Language: 'de-DE', EpisodeOrdering: 'file' } as unknown as LibraryView['settings'],
+    ...extra,
+  };
+}
+
+describe('Bibliotheks-Formular', () => {
+  it('Ordner: eine Zeile je Pfad, ohne Leerzeilen und Doppelte', () => {
+    expect(parseFolders(' /a \n\n/b\r\n/a\n')).toEqual(['/a', '/b']);
+  });
+
+  it('ohne Änderung sendet es weder Land noch Einstellungen (Re-Review M-1)', () => {
+    const original = library();
+    const input = toLibraryInput(draftFrom(original), original);
+    expect(input.ratingCountry).toBeNull();
+    expect(input.settings).toBeNull();
+    expect(input.folders).toEqual(['/media/serien']);
+  });
+
+  it('ein geändertes Land wird gesendet, in Großbuchstaben', () => {
+    const original = library();
+    expect(toLibraryInput({ ...draftFrom(original), ratingCountry: 'de' }, original).ratingCountry).toBe('DE');
+  });
+
+  it('neue Bibliothek: Standardland US bleibt beim Server (null), leere Felder werden null', () => {
+    const input = toLibraryInput({ ...draftFrom(), name: ' Filme ', folders: '/media/filme' });
+    expect(input).toEqual({
+      name: 'Filme',
+      type: 'movies',
+      folders: ['/media/filme'],
+      ratingCountry: null,
+      scanSchedule: null,
+      arrInstanceId: null,
+      settings: null,
+    });
+  });
+
+  it('Einstellungen behalten fremde Schlüssel, Leeren entfernt den Schlüssel', () => {
+    const original = library();
+    const changed = toLibraryInput({ ...draftFrom(original), episodeOrdering: '', fileNumbering: 'tvdb.dvd' }, original);
+    expect(changed.settings).toEqual({ Language: 'de-DE', FileNumbering: 'tvdb.dvd' });
+  });
+
+  it('Filme tragen keine Serien-Einstellungen', () => {
+    const input = toLibraryInput({ ...draftFrom(), type: 'movies', episodeOrdering: 'file', folders: '/m' });
+    expect(input.settings).toBeNull();
+  });
+});
+
+describe('Land der Altersfreigabe (D66 Punkt 10)', () => {
+  it('leere Liste: keine Auswahl', () => {
+    expect(countryOptions([], 'US')).toEqual([]);
+  });
+
+  it('fehlt der aktuelle Wert, steht er markiert in der Auswahl', () => {
+    expect(countryOptions(['US', 'DE'], 'AT')).toEqual([
+      { code: 'AT', supported: false },
+      { code: 'DE', supported: true },
+      { code: 'US', supported: true },
+    ]);
+    expect(countryOptions(['US', 'DE'], 'DE').every((o) => o.supported)).toBe(true);
+  });
+
+  it('Anzeigename per Intl.DisplayNames', () => {
+    expect(countryName('DE', 'de')).toBe('Deutschland');
+    expect(countryName('US', 'en')).toBe('United States');
+  });
+});
+
+describe('Zugriff pro User', () => {
+  it('setzt oder entfernt eine Bibliothek auf dem frischen Stand, ohne Bibliotheken im Löschen', () => {
+    const deleting = new Set(['gone']);
+    expect(toggleAccess(['b', 'gone'], 'a', true, deleting)).toEqual(['a', 'b']);
+    expect(toggleAccess(['a', 'b'], 'a', false, deleting)).toEqual(['b']);
+    expect(toggleAccess(['a'], 'a', true, deleting)).toEqual(['a']);
+  });
+});

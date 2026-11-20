@@ -1,4 +1,49 @@
 {
+  "nav": {
+    "unmatched": "Ungematcht"
+  },
+  "admin": {
+    "unmatched": {
+      "title": "Ungematchte Einträge",
+      "library": "Bibliothek",
+      "noLibraries": "Noch keine Bibliotheken.",
+      "matched": "{{title}} zugeordnet, die Metadaten werden aktualisiert.",
+      "refreshJob": "Metadaten aktualisieren",
+      "none": "Alle Einträge dieser Bibliothek sind zugeordnet.",
+      "itemTitle": "Titel",
+      "kind": "Art",
+      "actions": "Aktionen",
+      "kinds": {
+        "movie": "Film",
+        "show": "Serie",
+        "season": "Staffel",
+        "episode": "Folge"
+      },
+      "fix": "Zuordnung korrigieren",
+      "fixFor": "Zuordnung für {{title}} korrigieren",
+      "fixTitle": "Zuordnung korrigieren: {{title}}",
+      "query": "Suche",
+      "year": "Jahr",
+      "search": "Bei TMDB suchen",
+      "noProviderHint": "Ohne TMDB-Key (Einstellung Metadata:TmdbApiKey) gibt es keine Suche. Stattdessen eine ID eingeben.",
+      "noCandidates": "Keine Treffer.",
+      "candidates": "Treffer",
+      "choose": "Übernehmen",
+      "chooseFor": "{{title}} übernehmen",
+      "byId": "Zuordnung per ID",
+      "provider": "Anbieter",
+      "providers": {
+        "tmdb": "TMDB",
+        "imdb": "IMDb",
+        "tvdb": "TheTVDB"
+      },
+      "externalId": "ID",
+      "applyId": "ID übernehmen",
+      "idHint": "TMDB und TheTVDB nutzen Ziffern, IMDb-IDs beginnen mit tt (z. B. tt0133093).",
+      "enterId": "Stattdessen eine ID eingeben",
+      "more": "Mehr laden"
+    }
+  },
   "errors": {
     "item": {
       "not_found": "Diesen Eintrag gibt es nicht.",

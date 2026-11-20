@@ -1,4 +1,49 @@
 {
+  "nav": {
+    "unmatched": "Unmatched"
+  },
+  "admin": {
+    "unmatched": {
+      "title": "Unmatched items",
+      "library": "Library",
+      "noLibraries": "No libraries yet.",
+      "matched": "{{title}} matched, the metadata is being refreshed.",
+      "refreshJob": "Metadata refresh",
+      "none": "All items of this library are matched.",
+      "itemTitle": "Title",
+      "kind": "Kind",
+      "actions": "Actions",
+      "kinds": {
+        "movie": "Movie",
+        "show": "Show",
+        "season": "Season",
+        "episode": "Episode"
+      },
+      "fix": "Fix match",
+      "fixFor": "Fix match for {{title}}",
+      "fixTitle": "Fix match: {{title}}",
+      "query": "Search",
+      "year": "Year",
+      "search": "Search TMDB",
+      "noProviderHint": "Without a TMDB key (setting Metadata:TmdbApiKey) there is no search. Enter an ID instead.",
+      "noCandidates": "No results.",
+      "candidates": "Search results",
+      "choose": "Choose",
+      "chooseFor": "Choose {{title}}",
+      "byId": "Match by ID",
+      "provider": "Provider",
+      "providers": {
+        "tmdb": "TMDB",
+        "imdb": "IMDb",
+        "tvdb": "TheTVDB"
+      },
+      "externalId": "ID",
+      "applyId": "Apply ID",
+      "idHint": "TMDB and TheTVDB use digits, IMDb IDs start with tt (e.g. tt0133093).",
+      "enterId": "Enter an ID instead",
+      "more": "Load more"
+    }
+  },
   "errors": {
     "item": {
       "not_found": "This item does not exist.",

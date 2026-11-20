@@ -1,9 +1,8 @@
 {
-  "nav": {
-    "users": "Users"
-  },
   "admin": {
     "users": {
+      "inviteLibraries": "Libraries",
+      "noLibraries": "No libraries yet.",
       "title": "Users",
       "invite": "Invite",
       "guest": "Guest",
@@ -31,6 +30,9 @@
       "purgeHistory": "Delete watch history instead of anonymizing it",
       "confirmDelete": "Delete {{name}} for good"
     }
+  },
+  "nav": {
+    "users": "Users"
   },
   "errors": {
     "user": {

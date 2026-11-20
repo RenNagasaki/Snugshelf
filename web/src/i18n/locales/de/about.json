@@ -1,8 +1,8 @@
 {
-  "nav": {
-    "about": "Über"
-  },
   "about": {
+    "metadataSources": "Quellen der Metadaten",
+    "tmdbLogo": "The Movie Database (TMDB)",
+    "tmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB. (Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.)",
     "title": "Über Snugshelf",
     "version": "Version",
     "license": "Lizenz",
@@ -12,5 +12,8 @@
     "program": "Programm",
     "notices": "Lizenzen der Drittsoftware",
     "noNotices": "Dieser Build enthält keine Lizenzliste (Entwicklungs-Build)."
+  },
+  "nav": {
+    "about": "Über"
   }
 }

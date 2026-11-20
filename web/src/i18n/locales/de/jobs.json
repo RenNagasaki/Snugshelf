@@ -1,4 +1,56 @@
 {
+  "nav": {
+    "jobs": "Aufgaben"
+  },
+  "jobs": {
+    "kinds": {
+      "scan": "Scan",
+      "metadata-refresh": "Metadaten aktualisieren",
+      "cleanup-run": "Löschlauf",
+      "import-run": "Import",
+      "import-rematch": "Import neu abgleichen",
+      "rebuild-playcounts": "Wiedergabezähler neu aufbauen",
+      "cleanup-import-orphans": "Verwaiste Import-Daten aufräumen",
+      "backup": "Backup",
+      "db-maintenance": "Datenbank-Pflege",
+      "trash-purge": "Papierkorb leeren",
+      "import-purge": "Import-Quelle endgültig löschen",
+      "item-purge": "Eintrag endgültig löschen",
+      "library-delete": "Bibliothek löschen",
+      "housekeeping": "Aufräumen"
+    }
+  },
+  "admin": {
+    "jobs": {
+      "title": "Aufgaben",
+      "startKind": "Aufgabe zum Starten",
+      "start": "Aufgabe starten",
+      "started": "{{kind}} eingereiht.",
+      "filter": "Anzeigen",
+      "allStates": "Alle Zustände",
+      "states": {
+        "queued": "Wartet",
+        "waitingForApproval": "Wartet auf Freigabe",
+        "running": "Läuft",
+        "succeeded": "Erfolgreich",
+        "failed": "Gescheitert",
+        "interrupted": "Unterbrochen"
+      },
+      "none": "Keine Aufgaben.",
+      "kind": "Aufgabe",
+      "target": "Ziel",
+      "state": "Zustand",
+      "created": "Angelegt",
+      "finished": "Beendet",
+      "progressOf": "Fortschritt von {{kind}}",
+      "targets": {
+        "Library": "Bibliothek",
+        "Item": "Eintrag",
+        "ImportSource": "Import-Quelle",
+        "TrashEntry": "Papierkorb-Eintrag"
+      }
+    }
+  },
   "errors": {
     "backup": {
       "failed": "Das Backup ist gescheitert."

@@ -1,9 +1,29 @@
-import type { NavEntry } from './root';
+import { createRoute, Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { RequireAuth } from '../app/guards';
+import { AdminLibrariesPage } from '../pages/libraries';
+import { rootRoute, type NavEntry } from './root';
 
-/**
- * Bereich `libraries`: Admin-Seite „Bibliotheken“ (anlegen, Ordner, Zugriff, Land), Plan `m1-web-admin`. Seiten in `pages/libraries.tsx`, Texte in `locales/<sprache>/libraries.json`.
- * Routen hier mit `getParentRoute: () => rootRoute` (aus `./root`) anlegen und in `routes` eintragen.
- */
-export const routes = [] as const;
+/** Bereich `libraries` (Admin: Bibliotheken anlegen und bearbeiten, Scan, Löschen, Zugriff pro User; Texte `locales/<sprache>/libraries.json`). */
+const librariesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/libraries',
+  component: () => (
+    <RequireAuth admin>
+      <AdminLibrariesPage />
+    </RequireAuth>
+  ),
+});
 
-export const nav: readonly NavEntry[] = [];
+export const routes = [librariesRoute] as const;
+
+export const nav: readonly NavEntry[] = [
+  {
+    order: 40,
+    visible: 'admin',
+    Link: function LibrariesLink() {
+      const { t } = useTranslation();
+      return <Link to="/admin/libraries">{t('nav.libraries')}</Link>;
+    },
+  },
+];

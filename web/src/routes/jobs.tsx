@@ -1,9 +1,29 @@
-import type { NavEntry } from './root';
+import { createRoute, Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { RequireAuth } from '../app/guards';
+import { AdminJobsPage } from '../pages/jobs';
+import { rootRoute, type NavEntry } from './root';
 
-/**
- * Bereich `jobs`: Admin-Seite „Aufgaben“ mit SSE-Fortschritt, Plan `m1-web-admin`. Seiten in `pages/jobs.tsx`, Texte in `locales/<sprache>/jobs.json`.
- * Routen hier mit `getParentRoute: () => rootRoute` (aus `./root`) anlegen und in `routes` eintragen.
- */
-export const routes = [] as const;
+/** Bereich `jobs` (Admin: Aufgaben mit SSE-Fortschritt, Starten von Hand; Texte `locales/<sprache>/jobs.json`). */
+const jobsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/jobs',
+  component: () => (
+    <RequireAuth admin>
+      <AdminJobsPage />
+    </RequireAuth>
+  ),
+});
 
-export const nav: readonly NavEntry[] = [];
+export const routes = [jobsRoute] as const;
+
+export const nav: readonly NavEntry[] = [
+  {
+    order: 50,
+    visible: 'admin',
+    Link: function JobsLink() {
+      const { t } = useTranslation();
+      return <Link to="/admin/jobs">{t('nav.jobs')}</Link>;
+    },
+  },
+];

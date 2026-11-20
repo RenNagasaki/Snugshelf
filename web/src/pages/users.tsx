@@ -6,6 +6,7 @@ import { codeLink } from '../auth/fragment';
 import { useAuth, useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { CopyField, ErrorText } from '../ui/forms';
+import { useLibraries } from '../ui/libraries';
 
 function useCodeLink(kind: 'invite' | 'reset', code: string): string {
   const { baseUrl } = useServices();
@@ -33,6 +34,12 @@ export function AdminUsersPage() {
   const users = useQuery({ queryKey: ['users'], queryFn: async () => unwrap(await api.GET('/api/v1/users')) });
   const [role, setRole] = useState<'user' | 'admin'>('user');
   const [isGuest, setIsGuest] = useState(false);
+  // Bibliotheksauswahl beim Einladen (ROADMAP M1): nur für die Rolle User, Admins sehen alles.
+  const libraries = useLibraries();
+  const [libraryIds, setLibraryIds] = useState<readonly string[]>([]);
+  const toggleLibrary = (id: string, checked: boolean) => {
+    setLibraryIds((ids) => (checked ? [...ids, id] : ids.filter((i) => i !== id)));
+  };
   const [invitation, setInvitation] = useState<InvitationCreated | null>(null);
   const [reset, setReset] = useState<ResetCodeCreated | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -54,7 +61,9 @@ export function AdminUsersPage() {
     event.preventDefault();
     setReset(null);
     run.mutate(async () => {
-      setInvitation(unwrap(await api.POST('/api/v1/users/invite', { body: { role, isGuest, maxAge: null, libraryIds: null } })));
+      const body = { role, isGuest, maxAge: null, libraryIds: role === 'user' ? [...libraryIds] : null };
+      setInvitation(unwrap(await api.POST('/api/v1/users/invite', { body })));
+      setLibraryIds([]);
     });
   };
   const path = (user: UserView) => ({ params: { path: { id: user.id } } });
@@ -100,6 +109,18 @@ export function AdminUsersPage() {
           <input type="checkbox" checked={isGuest} onChange={(e) => { setIsGuest(e.target.checked); }} />
           {t('admin.users.guest')}
         </label>
+        {role === 'user' && (
+          <fieldset>
+            <legend>{t('admin.users.inviteLibraries')}</legend>
+            {libraries.data?.filter((l) => l.deletingAt === null).map((l) => (
+              <label key={l.id} className="choice">
+                <input type="checkbox" checked={libraryIds.includes(l.id)} onChange={(e) => { toggleLibrary(l.id, e.target.checked); }} />
+                {l.name}
+              </label>
+            ))}
+            {libraries.data?.every((l) => l.deletingAt !== null) === true && <p className="hint">{t('admin.users.noLibraries')}</p>}
+          </fieldset>
+        )}
         <button type="submit" disabled={run.isPending}>
           {t('admin.users.createInvite')}
         </button>
