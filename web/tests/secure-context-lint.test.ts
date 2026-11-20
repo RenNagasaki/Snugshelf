@@ -23,7 +23,9 @@ afterAll(() => {
   rmSync(`${cwd}/${probe}`, { force: true });
 });
 
-describe('Lint-Regel für Secure-Context-APIs', () => {
+// Der erste lintFiles-Aufruf baut das TypeScript-Programm der typgestützten Konfiguration auf
+// (allein ~3 s, unter Last mehrerer verify-Läufe über 5 s), deshalb ein eigenes Timeout.
+describe('Lint-Regel für Secure-Context-APIs', { timeout: 30_000 }, () => {
   it('scheitert außerhalb von secure.ts', async () => {
     writeFileSync(
       `${cwd}/${probe}`,
