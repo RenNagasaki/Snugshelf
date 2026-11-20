@@ -28,6 +28,28 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
 
+    public DbSet<Library> Libraries => Set<Library>();
+
+    public DbSet<LibraryFolder> LibraryFolders => Set<LibraryFolder>();
+
+    public DbSet<UserLibraryAccess> UserLibraryAccess => Set<UserLibraryAccess>();
+
+    public DbSet<Item> Items => Set<Item>();
+
+    public DbSet<ExternalId> ExternalIds => Set<ExternalId>();
+
+    public DbSet<ItemImage> ItemImages => Set<ItemImage>();
+
+    public DbSet<MediaVersion> MediaVersions => Set<MediaVersion>();
+
+    public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+
+    public DbSet<MediaStream> MediaStreams => Set<MediaStream>();
+
+    public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<ArrInstance> ArrInstances => Set<ArrInstance>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

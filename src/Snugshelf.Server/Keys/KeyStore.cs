@@ -24,7 +24,7 @@ public sealed partial class KeyStore : ISigningKeys, IKeyRotation, IPseudonymize
     public static readonly TimeSpan Overlap = TimeSpan.FromHours(48);
 
     /// <summary>Lock-Schlüssel für <see cref="IJobLock"/>, auch für <c>backup</c> beim Lesen von <c>/config/keys</c> (M1).</summary>
-    public const string LockKey = "keys";
+    public const string LockKey = Snugshelf.Core.Data.JobLockKeys.Keys;
 
     private const UnixFileMode OwnerOnlyDirectory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 

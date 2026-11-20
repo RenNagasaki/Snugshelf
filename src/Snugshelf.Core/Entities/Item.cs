@@ -1,0 +1,121 @@
+namespace Snugshelf.Core.Entities;
+
+/// <summary>
+/// Ein Eintrag der Hierarchie <c>Library → Item → MediaVersion → MediaFile → MediaStream</c> (DATA_MODEL). Generisch:
+/// Was ein Item ist, sagt <see cref="Kind"/>, Typspezifisches steht in <see cref="ExtraJson"/>. Items werden nie hart
+/// gelöscht, außer über <c>IItemPurger</c> (D53), entfernte tragen <see cref="RemovedAt"/>.
+/// </summary>
+public sealed class Item : Entity, IVersioned
+{
+    public const int MaxTitleLength = 500;
+
+    public Guid LibraryId { get; set; }
+
+    /// <summary>Show → Season → Episode. FK <c>RESTRICT</c>, Eltern löscht nur der Purger nach den Kindern.</summary>
+    public Guid? ParentId { get; set; }
+
+    public ItemKind Kind { get; set; }
+
+    public required string Title { get; set; }
+
+    public required string SortTitle { get; set; }
+
+    public string? OriginalTitle { get; set; }
+
+    public int? Year { get; set; }
+
+    /// <summary>Folge in der Staffel bzw. Staffelnummer.</summary>
+    public int? IndexNumber { get; set; }
+
+    /// <summary>Staffel einer Episode.</summary>
+    public int? ParentIndexNumber { get; set; }
+
+    public DateTimeOffset AddedAt { get; set; }
+
+    public AddedAtSource AddedAtSource { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public DateOnly? ReleaseDate { get; set; }
+
+    public string? Summary { get; set; }
+
+    /// <summary>0 bis 100.</summary>
+    public int? Rating { get; set; }
+
+    /// <summary>Rohwert der Quelle („FSK 12“, „PG-13“).</summary>
+    public string? ContentRating { get; set; }
+
+    /// <summary>Normalisiert 0/6/12/16/18 (Glossar „Altersfreigabe“).</summary>
+    public int? AgeRating { get; set; }
+
+    /// <summary>Eigene oder geerbte Stufe, vom Scan materialisiert, damit der Filter nicht die Eltern lesen muss.</summary>
+    public int? EffectiveAgeRating { get; set; }
+
+    public TimeSpan? Runtime { get; set; }
+
+    /// <summary>JSON-Liste der festen Felder (UI „Manuell festgelegt“), Refresh überschreibt sie nicht.</summary>
+    public string LockedFields { get; set; } = "[]";
+
+    /// <summary>JSON-Objekt, z. B. <c>EpisodeOrdering</c> einer Serie (D48).</summary>
+    public string ExtraJson { get; set; } = "{}";
+
+    public DateTimeOffset? RemovedAt { get; set; }
+
+    public DateTimeOffset? ReactivatedAt { get; set; }
+
+    public long Version { get; set; }
+}
+
+/// <summary>Phase 1: Filme und Serien. Spätere Typen hängen Werte an (als Text gespeichert, keine Migration nötig).</summary>
+public enum ItemKind
+{
+    Movie,
+    Show,
+    Season,
+    Episode,
+}
+
+/// <summary>Herkunft von <see cref="Item.AddedAt"/> (D19, ARCHITECTURE §5 „Rangfolge statt Minimum“).</summary>
+public enum AddedAtSource
+{
+    Import,
+    Arr,
+    Nfo,
+    MTime,
+    Scan,
+}
+
+/// <summary>Externe ID eines Items (<c>tmdb</c>, <c>tvdb</c>, <c>imdb</c> …), eine je Anbieter. Suche über (Provider, Value).</summary>
+public sealed class ExternalId
+{
+    public const int MaxProviderLength = 32;
+    public const int MaxValueLength = 200;
+
+    public Guid ItemId { get; set; }
+
+    public required string Provider { get; set; }
+
+    public required string Value { get; set; }
+}
+
+/// <summary>Bild eines Items in <c>/cache/images</c> (ARCHITECTURE §5). Größen erzeugt der Server beim Abruf.</summary>
+public sealed class ItemImage : Entity
+{
+    public Guid ItemId { get; set; }
+
+    public ImageKind Kind { get; set; }
+
+    /// <summary>Relativ zu <c>/cache/images</c>.</summary>
+    public required string Path { get; set; }
+
+    public string? BlurHash { get; set; }
+}
+
+public enum ImageKind
+{
+    Poster,
+    Backdrop,
+    Logo,
+    Thumb,
+}

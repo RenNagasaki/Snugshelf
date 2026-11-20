@@ -193,6 +193,7 @@ public sealed class EventVisibilityTests
 
     [Theory]
     [InlineData(ClientEventTypes.Notice, true, false)]
+    [InlineData(ClientEventTypes.Job, true, false)]
     [InlineData(ClientEventTypes.ServerUpdated, true, true)]
     [InlineData(ClientEventTypes.Resync, true, true)]
     [InlineData("item-changed", false, false)]

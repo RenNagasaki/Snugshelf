@@ -1,0 +1,159 @@
+using System.Text.Json;
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Core.Jobs;
+
+/// <summary>Alle Job-Arten (DATA_MODEL „Job“, vollständig). Neue kommen hierher und nach DATA_MODEL.</summary>
+public static class JobKinds
+{
+    public const string Scan = "scan";
+    public const string MetadataRefresh = "metadata-refresh";
+    public const string CleanupRun = "cleanup-run";
+    public const string ImportRun = "import-run";
+    public const string ImportRematch = "import-rematch";
+    public const string RebuildPlayCounts = "rebuild-playcounts";
+    public const string CleanupImportOrphans = "cleanup-import-orphans";
+    public const string Backup = "backup";
+    public const string DbMaintenance = "db-maintenance";
+    public const string TrashPurge = "trash-purge";
+    public const string ImportPurge = "import-purge";
+    public const string ItemPurge = "item-purge";
+    public const string LibraryDelete = "library-delete";
+    public const string Housekeeping = "housekeeping";
+
+    public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
+        DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping,
+    };
+
+    /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL).</summary>
+    public static IReadOnlySet<string> StartableByAdmin { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        RebuildPlayCounts, CleanupImportOrphans, Backup, DbMaintenance,
+    };
+
+    /// <summary>
+    /// Je Ziel höchstens ein aktiver Job (<c>Queued</c>, <c>WaitingForApproval</c>, <c>Running</c>), partieller Unique-Index.
+    /// Ein zweiter Auftrag bekommt die <c>jobId</c> des vorhandenen.
+    /// </summary>
+    public static IReadOnlySet<string> OnePerTarget { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        LibraryDelete, ItemPurge,
+    };
+
+    /// <summary>
+    /// Je Ziel höchstens ein <c>Queued</c>-Job, ein weiterer Auftrag wird in ihn zusammengeführt (D62, Review Welle 1 BLK-2).
+    /// Ein laufender Job desselben Ziels blockiert nicht: Was während eines Scans ankommt, läuft danach.
+    /// </summary>
+    public static IReadOnlyDictionary<string, Func<string, string, string>> MergeWhileQueued { get; } =
+        new Dictionary<string, Func<string, string, string>>(StringComparer.Ordinal)
+        {
+            [Scan] = ScanJobParameters.MergeJson,
+        };
+}
+
+/// <summary>Werte für <see cref="Job.TargetType"/>.</summary>
+public static class JobTargetTypes
+{
+    public const string Library = "Library";
+    public const string Item = "Item";
+    public const string ImportSource = "ImportSource";
+    public const string TrashEntry = "TrashEntry";
+}
+
+/// <summary>Auftrag an den Scheduler.</summary>
+public sealed record JobRequest(string Kind, string? TargetType = null, Guid? TargetId = null, string Parameters = "{}")
+{
+    public static JobRequest Create<TParameters>(string kind, string? targetType, Guid? targetId, TParameters parameters) =>
+        new(kind, targetType, targetId, JsonSerializer.Serialize(parameters, JobJson.Options));
+}
+
+/// <summary>Ergebnis von <see cref="IJobScheduler.EnqueueAsync"/>: <see cref="Created"/> ist <c>false</c>, wenn schon ein aktiver Job desselben Ziels lief.</summary>
+public sealed record JobEnqueueResult(Guid JobId, bool Created);
+
+/// <summary>
+/// Stellt Jobs ein (D54). Persistiert sofort (<c>Queued</c> übersteht einen Neustart), ausgeführt in der Reihenfolge der
+/// Anlage. Wer lange läuft oder Dateien löscht, antwortet mit <c>202 { jobId }</c>.
+/// </summary>
+public interface IJobScheduler
+{
+    Task<JobEnqueueResult> EnqueueAsync(JobRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Führt eine Job-Art aus, je <see cref="Kind"/> genau ein Handler (DI). Holt seine Locks selbst über
+/// <c>IJobLock.AcquireAllAsync</c> mit Schlüsseln aus <see cref="Data.JobLockKeys"/>. Wirft er, endet der Job mit
+/// <c>Failed</c> (Meldung aus <see cref="JobFailedException"/> oder generisch), ein Abbruch beim Herunterfahren mit <c>Interrupted</c>.
+/// </summary>
+public interface IJobHandler
+{
+    string Kind { get; }
+
+    Task RunAsync(IJobContext context, CancellationToken cancellationToken);
+}
+
+/// <summary>Was ein laufender Job sieht.</summary>
+public interface IJobContext
+{
+    Guid JobId { get; }
+
+    string? TargetType { get; }
+
+    Guid? TargetId { get; }
+
+    /// <summary>Roh-JSON aus <see cref="Job.Parameters"/>.</summary>
+    string Parameters { get; }
+
+    TParameters ReadParameters<TParameters>();
+
+    /// <summary>0 bis 1. Gedrosselt in DB und SSE, der letzte Wert kommt immer an.</summary>
+    void ReportProgress(double progress);
+}
+
+/// <summary>Fachlicher Abbruch: Job endet mit <c>Failed</c> und <see cref="Code"/> in <see cref="Job.Error"/>.</summary>
+public sealed class JobFailedException(string code, string? message = null) : Exception(message ?? code)
+{
+    public string Code { get; } = code;
+}
+
+/// <summary>Einheitliche JSON-Form der <see cref="Job.Parameters"/> (camelCase).</summary>
+public static class JobJson
+{
+    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web);
+}
+
+/// <summary>
+/// Parameter von <c>scan</c> (Ziel = Bibliothek). Ohne <see cref="Folders"/> ein Voll-Scan, sonst ein Teil-Scan dieser
+/// Pfade (Webhook, <c>DeleteViaArr</c>, Watcher). Pfade sind Snugshelf-Pfade, schon über <c>IPathMapper</c> abgebildet.
+/// </summary>
+public sealed record ScanJobParameters(IReadOnlyList<string>? Folders = null, string Trigger = ScanTriggers.Manual)
+{
+    /// <summary>Zwei Aufträge zu einem: ein Voll-Scan (ohne Ordner) gewinnt samt Auslöser, sonst die Vereinigung der Ordner.</summary>
+    public static ScanJobParameters Merge(ScanJobParameters queued, ScanJobParameters incoming)
+    {
+        ArgumentNullException.ThrowIfNull(queued);
+        ArgumentNullException.ThrowIfNull(incoming);
+        if (queued.Folders is null)
+            return queued;
+        if (incoming.Folders is null)
+            return incoming;
+        return queued with { Folders = [.. queued.Folders.Union(incoming.Folders, StringComparer.Ordinal)] };
+    }
+
+    public static string MergeJson(string queued, string incoming) => JsonSerializer.Serialize(
+        Merge(Read(queued), Read(incoming)), JobJson.Options);
+
+    private static ScanJobParameters Read(string json) =>
+        JsonSerializer.Deserialize<ScanJobParameters>(json, JobJson.Options) ?? new ScanJobParameters();
+}
+
+public static class ScanTriggers
+{
+    public const string Manual = "manual";
+    public const string Schedule = "schedule";
+    public const string Watcher = "watcher";
+    public const string Webhook = "webhook";
+    public const string Cleanup = "cleanup";
+    public const string CancelDelete = "cancel-delete";
+}

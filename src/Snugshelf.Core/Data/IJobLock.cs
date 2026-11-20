@@ -1,8 +1,9 @@
 namespace Snugshelf.Core.Data;
 
 /// <summary>
-/// Aufgaben nur einmal laufen lassen (DATABASE.md, D54): ein Lock je Schlüssel (z. B. <c>scan:{libraryId}</c>,
-/// <c>keys</c>, <c>trash</c>). In-process, weil D26 nur eine Instanz zulässt, für beide Provider gleich.
+/// Aufgaben nur einmal laufen lassen (DATABASE.md, D54): ein Lock je Schlüssel aus dem Lock-Katalog
+/// <see cref="JobLockKeys"/>. Mehrere nur in globaler Reihenfolge, am einfachsten über <c>AcquireAllAsync</c>.
+/// In-process, weil D26 nur eine Instanz zulässt, für beide Provider gleich.
 /// </summary>
 public interface IJobLock
 {

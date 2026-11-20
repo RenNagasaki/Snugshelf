@@ -1,0 +1,151 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Data.Configurations;
+
+// Bibliotheken und Item-Hierarchie (M1 Welle 0, DATA_MODEL). FKs laut DATA_MODEL „FKs auf Item“ und „FKs auf Library,
+// LibraryFolder, MediaVersion“: CASCADE nur für Bestandteile, RESTRICT für alles mit fachlicher Entscheidung (räumt nur
+// IItemPurger mit seinen Teilnehmern ab). Enums als Text.
+
+internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
+{
+    public void Configure(EntityTypeBuilder<Library> builder)
+    {
+        builder.ToTable("Library");
+        builder.Property(l => l.Name).HasMaxLength(Library.MaxNameLength);
+        builder.Property(l => l.Type).HasMaxLength(32);
+        builder.Property(l => l.RatingCountry).HasMaxLength(2);
+        builder.Property(l => l.Settings).HasMaxLength(8000);
+        builder.Property(l => l.ScanSchedule).HasMaxLength(100);
+        builder.HasMany(l => l.Folders).WithOne().HasForeignKey(f => f.LibraryId).OnDelete(DeleteBehavior.Cascade);
+        // Instanz entfernt → Bibliothek ohne *arr (Lösch-Regeln mit DeleteViaArr gehen dann in den DryRun, M4).
+        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(l => l.ArrInstanceId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class LibraryFolderConfiguration : IEntityTypeConfiguration<LibraryFolder>
+{
+    public void Configure(EntityTypeBuilder<LibraryFolder> builder)
+    {
+        builder.ToTable("LibraryFolder");
+        builder.Property(f => f.Path).HasMaxLength(LibraryFolder.MaxPathLength);
+        builder.HasIndex(f => f.Path).IsUnique();
+    }
+}
+
+internal sealed class UserLibraryAccessConfiguration : IEntityTypeConfiguration<UserLibraryAccess>
+{
+    public void Configure(EntityTypeBuilder<UserLibraryAccess> builder)
+    {
+        builder.ToTable("UserLibraryAccess");
+        builder.HasKey(a => new { a.UserId, a.LibraryId });
+        builder.HasIndex(a => a.LibraryId);
+        builder.HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Library>().WithMany().HasForeignKey(a => a.LibraryId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
+{
+    public void Configure(EntityTypeBuilder<Item> builder)
+    {
+        builder.ToTable("Item");
+        builder.Property(i => i.Kind).HasConversion<string>().HasMaxLength(32);
+        builder.Property(i => i.Title).HasMaxLength(Item.MaxTitleLength);
+        builder.Property(i => i.SortTitle).HasMaxLength(Item.MaxTitleLength);
+        builder.Property(i => i.OriginalTitle).HasMaxLength(Item.MaxTitleLength);
+        builder.Property(i => i.AddedAtSource).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.Summary).HasMaxLength(20000);
+        builder.Property(i => i.ContentRating).HasMaxLength(64);
+        builder.Property(i => i.LockedFields).HasMaxLength(4000);
+        builder.Property(i => i.ExtraJson).HasMaxLength(20000);
+        builder.HasOne<Library>().WithMany().HasForeignKey(i => i.LibraryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ParentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(i => new { i.LibraryId, i.Kind, i.SortTitle });
+        builder.HasIndex(i => new { i.ParentId, i.IndexNumber });
+    }
+}
+
+internal sealed class ExternalIdConfiguration : IEntityTypeConfiguration<ExternalId>
+{
+    public void Configure(EntityTypeBuilder<ExternalId> builder)
+    {
+        builder.ToTable("ExternalId");
+        builder.HasKey(e => new { e.ItemId, e.Provider });
+        builder.Property(e => e.Provider).HasMaxLength(ExternalId.MaxProviderLength);
+        builder.Property(e => e.Value).HasMaxLength(ExternalId.MaxValueLength);
+        builder.HasIndex(e => new { e.Provider, e.Value });
+        builder.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ItemImageConfiguration : IEntityTypeConfiguration<ItemImage>
+{
+    public void Configure(EntityTypeBuilder<ItemImage> builder)
+    {
+        builder.ToTable("ItemImage");
+        builder.Property(i => i.Kind).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.Path).HasMaxLength(1024);
+        builder.Property(i => i.BlurHash).HasMaxLength(128);
+        builder.HasIndex(i => new { i.ItemId, i.Kind });
+        builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ItemId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class MediaVersionConfiguration : IEntityTypeConfiguration<MediaVersion>
+{
+    public void Configure(EntityTypeBuilder<MediaVersion> builder)
+    {
+        builder.ToTable("MediaVersion");
+        builder.Property(v => v.Name).HasMaxLength(200);
+        builder.Property(v => v.Container).HasMaxLength(64);
+        builder.Property(v => v.VideoRange).HasMaxLength(32);
+        builder.HasIndex(v => v.ItemId);
+        builder.HasOne<Item>().WithMany().HasForeignKey(v => v.ItemId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(v => v.Files).WithOne().HasForeignKey(f => f.MediaVersionId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFile>
+{
+    public void Configure(EntityTypeBuilder<MediaFile> builder)
+    {
+        builder.ToTable("MediaFile");
+        builder.Property(f => f.Path).HasMaxLength(MediaFile.MaxPathLength);
+        builder.Property(f => f.Hash).HasMaxLength(128);
+        builder.HasIndex(f => f.Path).IsUnique();
+        builder.HasIndex(f => f.LibraryFolderId);
+        // Ordner entfernt: Dateien bleiben mit MissingSince stehen (ARCHITECTURE §5), deshalb SET NULL statt CASCADE.
+        builder.HasOne<LibraryFolder>().WithMany().HasForeignKey(f => f.LibraryFolderId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasMany(f => f.Streams).WithOne().HasForeignKey(s => s.MediaFileId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class MediaStreamConfiguration : IEntityTypeConfiguration<MediaStream>
+{
+    public void Configure(EntityTypeBuilder<MediaStream> builder)
+    {
+        builder.ToTable("MediaStream");
+        builder.Property(s => s.Type).HasConversion<string>().HasMaxLength(16);
+        builder.Property(s => s.Codec).HasMaxLength(64);
+        builder.Property(s => s.Language).HasMaxLength(35);
+        builder.Property(s => s.Title).HasMaxLength(500);
+        builder.Property(s => s.ExternalPath).HasMaxLength(MediaFile.MaxPathLength);
+        builder.HasIndex(s => new { s.MediaFileId, s.Index });
+    }
+}
+
+internal sealed class ArrInstanceConfiguration : IEntityTypeConfiguration<ArrInstance>
+{
+    public void Configure(EntityTypeBuilder<ArrInstance> builder)
+    {
+        builder.ToTable("ArrInstance");
+        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(16);
+        builder.Property(a => a.Name).HasMaxLength(200);
+        builder.Property(a => a.BaseUrl).HasMaxLength(2048);
+        builder.Property(a => a.ApiKeyEncrypted).HasMaxLength(4000);
+        builder.Property(a => a.PathMappings).HasMaxLength(8000);
+        builder.Property(a => a.WebhookSecretHash).HasMaxLength(512);
+    }
+}

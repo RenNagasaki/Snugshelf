@@ -1,0 +1,264 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
+using Snugshelf.Data;
+using Snugshelf.Data.Items;
+using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Timers;
+
+namespace Snugshelf.Server.Libraries;
+
+/// <summary>Eine Bibliothek, wie <c>/libraries</c> sie zeigt. <c>DeletingAt</c> und <c>DeleteJobId</c> sehen nur Admins (GAP-8, D62).</summary>
+public sealed record LibraryView(
+    Guid Id,
+    string Name,
+    string Type,
+    string RatingCountry,
+    string? ScanSchedule,
+    Guid? ArrInstanceId,
+    DateTimeOffset? HistoryBaselineAt,
+    IReadOnlyList<LibraryFolderView> Folders,
+    DateTimeOffset? DeletingAt,
+    Guid? DeleteJobId);
+
+public sealed record LibraryFolderView(Guid Id, string Path, DateTimeOffset? InitialScanCompletedAt);
+
+/// <summary>Eingabe für Anlegen und Ändern. Beim Ändern ist <see cref="Type"/> fest, <see cref="Folders"/> die vollständige neue Liste.</summary>
+public sealed record LibraryInput(
+    string? Name,
+    string? Type,
+    IReadOnlyList<string>? Folders,
+    string? RatingCountry,
+    string? ScanSchedule,
+    Guid? ArrInstanceId);
+
+public sealed record LibraryResult(LibraryView? Library, int Status, string? Code = null, string? Message = null)
+{
+    public static LibraryResult Fail(int status, string code, string message) => new(null, status, code, message);
+}
+
+/// <summary>
+/// Bibliotheken anlegen, ändern und lesen (M1 Welle 0, ARCHITECTURE §7 „Libraries“). Löschen (<c>library-delete</c>),
+/// Scan und typspezifische Einstellungen kommen mit Welle 1. Sichtbarkeit: Admins alle, User nur mit
+/// <see cref="UserLibraryAccess"/> und ohne <c>DeletingAt</c> (D53).
+/// </summary>
+public sealed partial class LibraryService(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IEnumerable<ILibraryTypeHandler> typeHandlers,
+    IEnumerable<IItemPurgeParticipant> purgeParticipants,
+    IJobLock locks,
+    SettingsLoadResult settings,
+    TimeProvider time)
+{
+    public const string NotFoundCode = "library.not_found";
+    public const string DeletingCode = "library.deleting";
+    public const string NameInvalidCode = "library.name_invalid";
+    public const string TypeUnknownCode = "library.type_unknown";
+    public const string FoldersRequiredCode = "library.folders_required";
+    public const string FolderInvalidCode = "library.folder_invalid";
+    public const string FolderNotFoundCode = "library.folder_not_found";
+    public const string FolderOverlapCode = "library.folder_overlap";
+    public const string RatingCountryInvalidCode = "library.rating_country_invalid";
+    public const string ScanScheduleInvalidCode = "library.scan_schedule_invalid";
+    public const string ArrInstanceNotFoundCode = "library.arr_instance_not_found";
+    public const string BusyCode = "library.busy";
+
+    public async Task<IReadOnlyList<LibraryView>> ListAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var query = db.Libraries.AsNoTracking().Include(l => l.Folders).AsQueryable();
+        if (!isAdmin)
+            query = query.Where(l => l.DeletingAt == null && db.UserLibraryAccess.Any(a => a.UserId == userId && a.LibraryId == l.Id));
+        var libraries = await query.OrderBy(l => l.Name).ThenBy(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var deleteJobs = isAdmin ? await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false) : new Dictionary<Guid, Guid>();
+        return [.. libraries.Select(l => View(l, isAdmin, deleteJobs))];
+    }
+
+    public async Task<LibraryView?> GetAsync(Guid id, Guid userId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var library = await db.Libraries.AsNoTracking().Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
+        if (library is null)
+            return null;
+        if (!isAdmin && (library.DeletingAt is not null
+            || !await db.UserLibraryAccess.AnyAsync(a => a.UserId == userId && a.LibraryId == id, cancellationToken).ConfigureAwait(false)))
+            return null;
+        var deleteJobs = isAdmin ? await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false) : new Dictionary<Guid, Guid>();
+        return View(library, isAdmin, deleteJobs);
+    }
+
+    public async Task<LibraryResult> CreateAsync(LibraryInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var type = input.Type?.Trim() ?? string.Empty;
+        if (!typeHandlers.Any(h => h.LibraryType == type))
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, $"Unknown library type '{type}'.");
+        var library = new Library { Name = string.Empty, Type = type, CreatedAt = time.GetUtcNow() };
+
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (await ApplyAsync(db, library, input, isNew: true, cancellationToken).ConfigureAwait(false) is { } error)
+            return error;
+        db.Libraries.Add(library);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status201Created);
+    }
+
+    /// <summary>
+    /// Ändert eine Bibliothek. Entfernte Ordner: ihre Dateien bekommen <c>MissingSince</c> = jetzt (ohne Massenverlust-Schutz,
+    /// ARCHITECTURE §5), die Teilnehmer laufen mit Anlass <see cref="PurgeReason.FolderRemove"/> in derselben Transaktion.
+    /// Dafür unter <c>scan:{id}</c> und <c>trash</c> (D60), läuft gerade ein Scan → 409 <c>library.busy</c>.
+    /// </summary>
+    public async Task<LibraryResult> UpdateAsync(Guid id, LibraryInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        await using var scan = await locks.TryAcquireAsync(JobLockKeys.Scan(id), cancellationToken).ConfigureAwait(false);
+        if (scan is null)
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A scan of this library is running.");
+        await using var trash = await locks.AcquireAsync(JobLockKeys.Trash, cancellationToken).ConfigureAwait(false);
+
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var library = await db.Libraries.Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
+        if (library is null)
+            return LibraryResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.");
+        if (library.DeletingAt is not null)
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is being deleted.");
+        if (input.Type is { } type && type.Trim() != library.Type)
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, "The type of a library cannot change.");
+
+        var before = library.Folders.ToList();
+        if (await ApplyAsync(db, library, input, isNew: false, cancellationToken).ConfigureAwait(false) is { } error)
+            return error;
+
+        var removed = before.Where(f => !library.Folders.Contains(f)).ToList();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (removed.Count > 0)
+        {
+            var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
+            var removedIds = removed.Select(f => f.Id).ToList();
+            await db.MediaFiles.Where(f => f.LibraryFolderId != null && removedIds.Contains(f.LibraryFolderId.Value) && f.MissingSince == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(f => f.MissingSince, now), cancellationToken).ConfigureAwait(false);
+            foreach (var folder in removed)
+            {
+                var batch = new PurgeBatch(PurgeReason.FolderRemove, library.Id, [], folder.Id, IsFinal: true);
+                foreach (var participant in purgeParticipants)
+                    await participant.ApplyAsync(db, batch, cancellationToken).ConfigureAwait(false);
+            }
+            db.LibraryFolders.RemoveRange(removed);
+        }
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        var deleteJobs = await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false);
+        return new LibraryResult(View(library, isAdmin: true, deleteJobs), StatusCodes.Status200OK);
+    }
+
+    private async Task<LibraryResult?> ApplyAsync(SnugshelfDbContext db, Library library, LibraryInput input, bool isNew, CancellationToken cancellationToken)
+    {
+        var name = input.Name?.Trim() ?? string.Empty;
+        if (name.Length is 0 or > Library.MaxNameLength)
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, NameInvalidCode, $"The name needs 1 to {Library.MaxNameLength} characters.");
+
+        var country = (input.RatingCountry ?? (isNew ? "US" : library.RatingCountry)).Trim().ToUpperInvariant();
+        if (!CountryPattern().IsMatch(country))
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, RatingCountryInvalidCode, "The rating country is an ISO 3166-1 alpha-2 code.");
+
+        var schedule = string.IsNullOrWhiteSpace(input.ScanSchedule) ? null : input.ScanSchedule.Trim();
+        if (schedule is not null)
+        {
+            try
+            {
+                CronSchedule.Parse(schedule, settings.TimeZone ?? TimeZoneInfo.Utc);
+            }
+            catch (Cronos.CronFormatException)
+            {
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
+            }
+        }
+
+        if (input.ArrInstanceId is { } arrId && !await db.ArrInstances.AnyAsync(a => a.Id == arrId, cancellationToken).ConfigureAwait(false))
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ArrInstanceNotFoundCode, "Unknown *arr instance.");
+
+        if (input.Folders is not { Count: > 0 })
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, FoldersRequiredCode, "A library needs at least one folder.");
+        var paths = new List<string>();
+        foreach (var raw in input.Folders)
+        {
+            if (LibraryPaths.Normalize(raw) is not { } path)
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderInvalidCode, $"'{raw}' is not an absolute path.");
+            if (!Directory.Exists(path))
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderNotFoundCode, $"Folder '{path}' does not exist or is not readable.");
+            if (paths.FirstOrDefault(p => LibraryPaths.Overlaps(p, path)) is { } clash)
+                return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folders '{clash}' and '{path}' overlap.");
+            paths.Add(path);
+        }
+        var others = await db.LibraryFolders.AsNoTracking().Where(f => f.LibraryId != library.Id).Select(f => f.Path)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var path in paths)
+        {
+            if (others.FirstOrDefault(o => LibraryPaths.Overlaps(o, path)) is { } clash)
+                return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folder '{path}' overlaps '{clash}' of another library.");
+        }
+
+        library.Name = name;
+        library.RatingCountry = country;
+        library.ScanSchedule = schedule;
+        library.ArrInstanceId = input.ArrInstanceId;
+        foreach (var gone in library.Folders.Where(f => !paths.Contains(f.Path, StringComparer.Ordinal)).ToList())
+            library.Folders.Remove(gone);
+        foreach (var path in paths.Where(p => library.Folders.All(f => f.Path != p)))
+            library.Folders.Add(new LibraryFolder { LibraryId = library.Id, Path = path });
+        return null;
+    }
+
+    private static async Task<Dictionary<Guid, Guid>> DeleteJobsAsync(SnugshelfDbContext db, CancellationToken cancellationToken) =>
+        await db.Jobs.AsNoTracking()
+            .Where(j => j.Kind == JobKinds.LibraryDelete && j.TargetId != null
+                && (j.State == JobState.Queued || j.State == JobState.Running))
+            .ToDictionaryAsync(j => j.TargetId!.Value, j => j.Id, cancellationToken).ConfigureAwait(false);
+
+    private static LibraryView View(Library library, bool isAdmin, IReadOnlyDictionary<Guid, Guid> deleteJobs) => new(
+        library.Id,
+        library.Name,
+        library.Type,
+        library.RatingCountry,
+        library.ScanSchedule,
+        isAdmin ? library.ArrInstanceId : null,
+        library.HistoryBaselineAt,
+        [.. library.Folders.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => new LibraryFolderView(f.Id, f.Path, f.InitialScanCompletedAt))],
+        isAdmin ? library.DeletingAt : null,
+        isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null);
+
+    [GeneratedRegex("^[A-Z]{2}$")]
+    private static partial Regex CountryPattern();
+}
+
+/// <summary>Pfade der Bibliotheksordner: absolut, normalisiert, ohne abschließenden Trenner, Vergleich ordinal.</summary>
+public static class LibraryPaths
+{
+    public static string? Normalize(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || !Path.IsPathFullyQualified(raw.Trim()))
+            return null;
+        var full = Path.GetFullPath(raw.Trim());
+        var root = Path.GetPathRoot(full) ?? string.Empty;
+        return full.Length > root.Length ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
+    }
+
+    /// <summary>Gleich oder einer liegt im anderen.</summary>
+    public static bool Overlaps(string a, string b) => a == b || Contains(a, b) || Contains(b, a);
+
+    /// <summary>Liegt <paramref name="path"/> in <paramref name="folder"/> (oder ist er es)?</summary>
+    public static bool Contains(string folder, string path)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(path);
+        if (path == folder)
+            return true;
+        var prefix = folder.EndsWith(Path.DirectorySeparatorChar) ? folder : folder + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, StringComparison.Ordinal);
+    }
+}

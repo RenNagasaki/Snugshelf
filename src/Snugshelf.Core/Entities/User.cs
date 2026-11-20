@@ -28,6 +28,12 @@ public sealed class User : Entity, IVersioned
 
     public bool IsGuest { get; set; }
 
+    /// <summary>Höchste Altersfreigabe, die der User sieht (0/6/12/16/18), leer = unbegrenzt (M1, DATA_MODEL „Altersfreigabe“).</summary>
+    public int? MaxAge { get; set; }
+
+    /// <summary>Items ohne Freigabe, wirkt nur mit <see cref="MaxAge"/>.</summary>
+    public UnratedPolicy UnratedPolicy { get; set; } = UnratedPolicy.Hide;
+
     /// <summary>Systemuser wie <c>deleted</c> (D37): nie anmeldbar, nie in <c>/users</c>.</summary>
     public bool IsSystem { get; set; }
 
@@ -53,6 +59,12 @@ public sealed class User : Entity, IVersioned
         ArgumentNullException.ThrowIfNull(name);
         return name.Trim().Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
     }
+}
+
+public enum UnratedPolicy
+{
+    Hide,
+    Show,
 }
 
 public enum UserRole

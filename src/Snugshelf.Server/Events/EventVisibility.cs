@@ -19,7 +19,7 @@ public sealed class EventVisibility : IEventVisibility
         ArgumentNullException.ThrowIfNull(clientEvent);
         return clientEvent.EventType switch
         {
-            ClientEventTypes.Notice => subscriber.IsAdmin,
+            ClientEventTypes.Notice or ClientEventTypes.Job => subscriber.IsAdmin,
             ClientEventTypes.ServerUpdated or ClientEventTypes.Resync => true,
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,

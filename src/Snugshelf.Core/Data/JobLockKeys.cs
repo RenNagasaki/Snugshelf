@@ -1,0 +1,103 @@
+namespace Snugshelf.Core.Data;
+
+/// <summary>
+/// Lock-Katalog (M1, GAP-3/T-2, D60): alle Schlüssel für <see cref="IJobLock"/> und ihre globale Reihenfolge. Wer mehrere
+/// Locks hält, holt sie in aufsteigendem Rang, gleiche Ränge aufsteigend nach Schlüssel (ordinal, die IDs in Kleinbuchstaben
+/// mit Bindestrichen, also nach der Textform der GUID). Mehrere Locks deshalb nur über
+/// <see cref="JobLockExtensions.AcquireAllAsync"/>, das selbst sortiert. <c>InProcessJobLock</c> lehnt Schlüssel ab,
+/// die nicht im Katalog stehen.
+/// Ein neuer Schlüssel braucht hier einen Rang und eine Zeile in ARCHITECTURE §9 „Lock-Katalog“.
+/// </summary>
+public static class JobLockKeys
+{
+    /// <summary>Rang 10: läuft <c>backup</c>. Geplante <c>cleanup-run</c>/<c>import-run</c> holen und lösen ihn nur, um zu warten (D57).</summary>
+    public const string Backup = "backup";
+
+    /// <summary>Rang 30: der Lauf-Lock der Lösch-Regeln.</summary>
+    public const string CleanupRun = "cleanup-run";
+
+    /// <summary>Rang 40: höchstens ein <c>import-rematch</c> zugleich (IMPORT „Ablauf“), vor den Quellen.</summary>
+    public const string ImportRematch = "import-rematch";
+
+    /// <summary>Rang 60: Papierkorb (<c>trash-purge</c>, Restore, Löschen von <c>TrashEntry</c>-Zeilen).</summary>
+    public const string Trash = "trash";
+
+    /// <summary>Rang 70: Schlüsseldateien in <c>/config/keys</c> (T8).</summary>
+    public const string Keys = "keys";
+
+    /// <summary>Rang 80: alles, was die Menge der Admins ändert (D38).</summary>
+    public const string AdminSet = "admin-set";
+
+    private const string ScanPrefix = "scan:";
+    private const string ImportSourcePrefix = "import-source:";
+
+    /// <summary>Rang 20: Scan einer Bibliothek, auch von <c>metadata-refresh</c>, <c>item-purge</c> und <c>library-delete</c> gehalten.</summary>
+    public static string Scan(Guid libraryId) => ScanPrefix + libraryId.ToString("D");
+
+    /// <summary>Rang 50: eine Import-Quelle (Lauf, Neuabgleich, <c>IHistorySync</c>, <c>import-purge</c>).</summary>
+    public static string ImportSource(Guid importSourceId) => ImportSourcePrefix + importSourceId.ToString("D");
+
+    /// <summary>Rang eines Schlüssels. Unbekannte Schlüssel sind ein Programmierfehler.</summary>
+    public static int Rank(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return key switch
+        {
+            Backup => 10,
+            CleanupRun => 30,
+            ImportRematch => 40,
+            Trash => 60,
+            Keys => 70,
+            AdminSet => 80,
+            _ when key.StartsWith(ScanPrefix, StringComparison.Ordinal) => 20,
+            _ when key.StartsWith(ImportSourcePrefix, StringComparison.Ordinal) => 50,
+            _ => throw new ArgumentException($"Lock key '{key}' is not in the lock catalog (JobLockKeys).", nameof(key)),
+        };
+    }
+
+    /// <summary>Vergleicht in globaler Reihenfolge: Rang, dann Schlüssel ordinal.</summary>
+    public static int Compare(string a, string b)
+    {
+        var byRank = Rank(a).CompareTo(Rank(b));
+        return byRank != 0 ? byRank : string.CompareOrdinal(a, b);
+    }
+}
+
+public static class JobLockExtensions
+{
+    /// <summary>
+    /// Holt alle Schlüssel in globaler Reihenfolge (Duplikate einmal) und wartet auf jeden. Dispose gibt sie in
+    /// umgekehrter Reihenfolge frei. Bricht das Warten ab, sind die schon geholten wieder frei.
+    /// </summary>
+    public static async Task<IAsyncDisposable> AcquireAllAsync(this IJobLock locks, IEnumerable<string> keys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(locks);
+        ArgumentNullException.ThrowIfNull(keys);
+        var ordered = keys.Distinct(StringComparer.Ordinal).ToList();
+        ordered.Sort(JobLockKeys.Compare);
+        var held = new List<IAsyncDisposable>(ordered.Count);
+        try
+        {
+            foreach (var key in ordered)
+                held.Add(await locks.AcquireAsync(key, cancellationToken).ConfigureAwait(false));
+        }
+        catch
+        {
+            await ReleaseAsync(held).ConfigureAwait(false);
+            throw;
+        }
+        return new Held(held);
+    }
+
+    private static async ValueTask ReleaseAsync(List<IAsyncDisposable> held)
+    {
+        for (var i = held.Count - 1; i >= 0; i--)
+            await held[i].DisposeAsync().ConfigureAwait(false);
+        held.Clear();
+    }
+
+    private sealed class Held(List<IAsyncDisposable> held) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ReleaseAsync(held);
+    }
+}

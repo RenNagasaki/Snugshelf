@@ -1,0 +1,268 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Jobs;
+using Snugshelf.Server.Startup;
+using Snugshelf.Server.Tests;
+
+namespace Snugshelf.IntegrationTests.Jobs;
+
+/// <summary>Job-System (M1 Welle 0, D54, DATA_MODEL „Job“) auf beiden Providern.</summary>
+public sealed class JobSchedulerTests(PostgresFixture postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
+
+    /// <summary>Handler für <c>backup</c> und <c>scan</c>, gesteuert vom Test.</summary>
+    private sealed class Probe
+    {
+        public ConcurrentQueue<Guid> Ran { get; } = new();
+
+        public Func<IJobContext, CancellationToken, Task> Behavior { get; set; } = (_, _) => Task.CompletedTask;
+    }
+
+    private sealed class ProbeHandler(string kind, Probe probe) : IJobHandler
+    {
+        public string Kind => kind;
+
+        public async Task RunAsync(IJobContext context, CancellationToken cancellationToken)
+        {
+            probe.Ran.Enqueue(context.JobId);
+            await probe.Behavior(context, cancellationToken);
+        }
+    }
+
+    private static Action<IServiceCollection> WithProbe(Probe probe) => services =>
+    {
+        services.AddTestAuth();
+        services.AddSingleton<IJobHandler>(new ProbeHandler(JobKinds.Backup, probe));
+        services.AddSingleton<IJobHandler>(new ProbeHandler(JobKinds.Scan, probe));
+    };
+
+    private static async Task<TestHost> StartAsync(TestDatabase db, Action<IServiceCollection> services)
+    {
+        var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, services);
+        Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
+        return host;
+    }
+
+    private static async Task<Job> WaitForStateAsync(TestHost host, Guid id, params JobState[] states)
+    {
+        var contexts = host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
+        var deadline = DateTime.UtcNow + Wait;
+        while (true)
+        {
+            await using var db = await contexts.CreateDbContextAsync(Ct);
+            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == id, Ct);
+            if (states.Contains(job.State))
+                return job;
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail($"Job {id} stayed {job.State}, expected {string.Join("/", states)}");
+            await Task.Delay(20, Ct);
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Enqueued_job_runs_and_succeeds(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var probe = new Probe { Behavior = (c, _) => { c.ReportProgress(0.5); return Task.CompletedTask; } };
+        await using var host = await StartAsync(db, WithProbe(probe));
+
+        var result = await host.Services.GetRequiredService<IJobScheduler>().EnqueueAsync(new JobRequest(JobKinds.Backup), Ct);
+
+        var job = await WaitForStateAsync(host, result.JobId, JobState.Succeeded);
+        Assert.True(result.Created);
+        Assert.Equal(1d, job.Progress);
+        Assert.NotNull(job.StartedAt);
+        Assert.NotNull(job.FinishedAt);
+        Assert.Null(job.Error);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Failing_handler_ends_failed_with_its_code(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var probe = new Probe { Behavior = (_, _) => throw new JobFailedException("item.not_removed") };
+        await using var host = await StartAsync(db, WithProbe(probe));
+        var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+
+        var failed = await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct);
+        var noHandler = await scheduler.EnqueueAsync(new JobRequest(JobKinds.Housekeeping), Ct);
+
+        Assert.Equal("item.not_removed", (await WaitForStateAsync(host, failed.JobId, JobState.Failed)).Error);
+        Assert.Equal(JobErrors.NoHandler, (await WaitForStateAsync(host, noHandler.JobId, JobState.Failed)).Error);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Scan_requests_merge_into_the_waiting_scan_not_the_running_one(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var release = new TaskCompletionSource();
+        var seen = new ConcurrentQueue<ScanJobParameters>();
+        var probe = new Probe { Behavior = async (c, ct) => { seen.Enqueue(c.ReadParameters<ScanJobParameters>()); await release.Task.WaitAsync(ct); } };
+        await using var host = await StartAsync(db, WithProbe(probe));
+        var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+        var library = Guid.CreateVersion7();
+        JobRequest Partial(string folder) => JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, library, new ScanJobParameters([folder], ScanTriggers.Webhook));
+
+        var running = await scheduler.EnqueueAsync(Partial("/m/a"), Ct);
+        await WaitForStateAsync(host, running.JobId, JobState.Running);
+        var waiting = await scheduler.EnqueueAsync(Partial("/m/b"), Ct);
+        var merged = await scheduler.EnqueueAsync(Partial("/m/c"), Ct);
+        var other = await scheduler.EnqueueAsync(Partial("/m/x") with { TargetId = Guid.CreateVersion7() }, Ct);
+
+        Assert.True(waiting.Created);
+        Assert.NotEqual(running.JobId, waiting.JobId);
+        Assert.False(merged.Created);
+        Assert.Equal(waiting.JobId, merged.JobId);
+        Assert.True(other.Created);
+        release.SetResult();
+        await WaitForStateAsync(host, waiting.JobId, JobState.Succeeded);
+        Assert.Contains(seen, p => p.Folders is ["/m/b", "/m/c"]);
+    }
+
+    [Fact]
+    public void Full_scan_wins_when_merging()
+    {
+        var partial = new ScanJobParameters(["/m/a"], ScanTriggers.Webhook);
+        var full = new ScanJobParameters(null, ScanTriggers.Manual);
+
+        Assert.Null(ScanJobParameters.Merge(partial, full).Folders);
+        Assert.Null(ScanJobParameters.Merge(full, partial).Folders);
+        Assert.Equal(["/m/a", "/m/b"], ScanJobParameters.Merge(partial, partial with { Folders = ["/m/b", "/m/a"] }).Folders);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Partial_unique_index_rejects_a_second_active_job_per_target(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await using (var host = await StartAsync(db, WithProbe(new Probe())))
+        {
+        }
+        await using var context = db.CreateContexts().CreateDbContext();
+        var target = Guid.CreateVersion7();
+        Job Scan(JobState state) => new() { Kind = JobKinds.Scan, State = state, TargetType = JobTargetTypes.Library, TargetId = target, CreatedAt = DateTimeOffset.UtcNow };
+        Job Purge(JobState state) => new() { Kind = JobKinds.ItemPurge, State = state, TargetType = JobTargetTypes.Item, TargetId = target, CreatedAt = DateTimeOffset.UtcNow };
+        context.Jobs.AddRange(Scan(JobState.Succeeded), Scan(JobState.Running), Scan(JobState.Queued), Purge(JobState.Failed), Purge(JobState.Running));
+        context.Jobs.Add(new Job { Kind = JobKinds.Backup, State = JobState.Queued, CreatedAt = DateTimeOffset.UtcNow });
+        context.Jobs.Add(new Job { Kind = JobKinds.Backup, State = JobState.Queued, CreatedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync(Ct);
+
+        context.Jobs.Add(Scan(JobState.Queued));
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct));
+        context.ChangeTracker.Clear();
+        context.Jobs.Add(Purge(JobState.Queued));
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Restart_interrupts_running_resumes_queued_in_order_and_never_waiting(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await using (var first = await StartAsync(db, WithProbe(new Probe())))
+        {
+        }
+        Guid running, waiting;
+        var queued = new List<Guid>();
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            var start = DateTimeOffset.UtcNow.AddMinutes(-10);
+            var runningJob = new Job { Kind = JobKinds.Backup, State = JobState.Running, CreatedAt = start, StartedAt = start };
+            var waitingJob = new Job { Kind = JobKinds.CleanupRun, State = JobState.WaitingForApproval, CreatedAt = start };
+            context.Jobs.AddRange(runningJob, waitingJob);
+            for (var i = 0; i < 3; i++)
+            {
+                var job = new Job { Kind = JobKinds.Scan, State = JobState.Queued, TargetType = JobTargetTypes.Library, TargetId = Guid.CreateVersion7(), CreatedAt = start.AddSeconds(i) };
+                context.Jobs.Add(job);
+                queued.Add(job.Id);
+            }
+            await context.SaveChangesAsync(Ct);
+            running = runningJob.Id;
+            waiting = waitingJob.Id;
+        }
+
+        var probe = new Probe();
+        await using var host = await StartAsync(db, WithProbe(probe));
+
+        var interrupted = await WaitForStateAsync(host, running, JobState.Interrupted);
+        Assert.Equal(JobErrors.Restarted, interrupted.Error);
+        foreach (var id in queued)
+            await WaitForStateAsync(host, id, JobState.Succeeded);
+        // Eingelesen wird nach CreatedAt, gestartet bis zu MaxParallel zugleich: die Reihenfolge im Handler ist offen.
+        Assert.Equal(queued.Order(), probe.Ran.Order());
+        Assert.Equal(JobState.WaitingForApproval, (await WaitForStateAsync(host, waiting, JobState.WaitingForApproval)).State);
+        Assert.DoesNotContain(running, probe.Ran);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Shutdown_interrupts_a_running_job(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var probe = new Probe { Behavior = (_, ct) => Task.Delay(Timeout.Infinite, ct) };
+        Guid id;
+        await using (var host = await StartAsync(db, WithProbe(probe)))
+        {
+            id = (await host.Services.GetRequiredService<IJobScheduler>().EnqueueAsync(new JobRequest(JobKinds.Backup), Ct)).JobId;
+            await WaitForStateAsync(host, id, JobState.Running);
+        }
+
+        await using var context = db.CreateContexts().CreateDbContext();
+        var job = await context.Jobs.SingleAsync(j => j.Id == id, Ct);
+        Assert.Equal(JobState.Interrupted, job.State);
+        Assert.Equal(JobErrors.Shutdown, job.Error);
+    }
+
+    [Fact]
+    public async Task Jobs_api_is_admin_only_and_starts_only_allowed_kinds()
+    {
+        using var db = await TestDatabase.CreateAsync(DatabaseKind.Sqlite, postgres, Ct);
+        await using var host = await StartAsync(db, WithProbe(new Probe()));
+        using var client = host.CreateClient();
+        var admin = Guid.CreateVersion7();
+
+        using (var asUser = new HttpRequestMessage(HttpMethod.Get, "/api/v1/jobs"))
+        {
+            asUser.Headers.Authorization = TestAuth.User(Guid.CreateVersion7());
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(asUser, Ct)).StatusCode);
+        }
+
+        async Task<HttpResponseMessage> PostAsync(string kind)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/jobs") { Content = JsonContent.Create(new { kind }) };
+            request.Headers.Authorization = TestAuth.Admin(admin);
+            return await client.SendAsync(request, Ct);
+        }
+
+        var accepted = await PostAsync(JobKinds.Backup);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var jobId = (await accepted.Content.ReadFromJsonAsync<JobAccepted>(Ct))!.JobId;
+        Assert.Contains("jobs.kind_not_allowed", await (await PostAsync(JobKinds.Scan)).Content.ReadAsStringAsync(Ct));
+        var unavailable = await PostAsync(JobKinds.DbMaintenance);
+        Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
+        Assert.Contains("jobs.kind_unavailable", await unavailable.Content.ReadAsStringAsync(Ct));
+
+        await WaitForStateAsync(host, jobId, JobState.Succeeded);
+        using var list = new HttpRequestMessage(HttpMethod.Get, "/api/v1/jobs?kind=backup");
+        list.Headers.Authorization = TestAuth.Admin(admin);
+        var jobs = await (await client.SendAsync(list, Ct)).Content.ReadAsStringAsync(Ct);
+        Assert.Contains(jobId.ToString(), jobs);
+        Assert.DoesNotContain("parameters", jobs, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed record JobAccepted(Guid JobId);
+}

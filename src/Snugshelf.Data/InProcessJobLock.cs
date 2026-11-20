@@ -27,7 +27,8 @@ public sealed class InProcessJobLock : IJobLock
 
     private SemaphoreSlim Get(string key)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        // Nur Schlüssel aus dem Katalog (D60): wirft sonst, damit kein Lock ohne Rang an der Reihenfolge vorbeiläuft.
+        _ = JobLockKeys.Rank(key);
         return _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
     }
 

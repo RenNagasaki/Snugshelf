@@ -25,7 +25,7 @@ public sealed record CodeResult(Guid? UserId, int Status = StatusCodes.Status200
 /// je IP (<see cref="FailedAttemptKeys.Address"/>), vor der Prüfung gefragt. Unbekannt, abgelaufen und eingelöst sind
 /// derselbe Fehler. Ein Code gilt einmal: zwei gleichzeitige Einlösungen scheitern an der Version der Zeile.
 /// </summary>
-public sealed class AccountCodeService(
+public sealed partial class AccountCodeService(
     IServiceProvider services,
     IPasswordHasher hasher,
     AuthRevocation revocation,
@@ -99,7 +99,6 @@ public sealed class AccountCodeService(
         if (await db.Users.AnyAsync(u => u.NameKey == nameKey, cancellationToken).ConfigureAwait(false))
             return CodeResult.Fail(StatusCodes.Status409Conflict, ProblemCodes.NameTaken, "The user name is taken.");
 
-        // MaxAge und die Bibliotheken übernimmt die Annahme, sobald es die Felder gibt (M1).
         var user = new User
         {
             Name = userName!.Trim(),
@@ -107,9 +106,11 @@ public sealed class AccountCodeService(
             PasswordHash = hasher.Hash(password!),
             Role = invitation.Role,
             IsGuest = invitation.IsGuest,
+            MaxAge = invitation.MaxAge,
             CreatedAt = now,
         };
         db.Users.Add(user);
+        await GrantInvitedLibrariesAsync(db, invitation, user.Id, cancellationToken).ConfigureAwait(false);
         invitation.UsedAt = now;
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.InviteRedeemed,
             new JsonObject { ["invitationId"] = invitation.Id.ToString() }, user.Id, Ip: address?.ToString()), now);
@@ -123,6 +124,25 @@ public sealed class AccountCodeService(
         }
         return new CodeResult(user.Id, StatusCodes.Status201Created);
     }
+
+    /// <summary>Bibliotheken der Einladung (M1). Eine inzwischen gelöschte oder gerade gelöschte übergeht die Annahme mit Log-Eintrag (DATA_MODEL).</summary>
+    private async Task GrantInvitedLibrariesAsync(SnugshelfDbContext db, Invitation invitation, Guid userId, CancellationToken cancellationToken)
+    {
+        var wanted = (System.Text.Json.JsonSerializer.Deserialize<List<string>>(invitation.LibraryIds) ?? [])
+            .Select(v => Guid.TryParse(v, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToList();
+        if (wanted.Count == 0)
+            return;
+        var existing = await db.Libraries.Where(l => wanted.Contains(l.Id) && l.DeletingAt == null).Select(l => l.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var id in existing)
+            db.UserLibraryAccess.Add(new UserLibraryAccess { UserId = userId, LibraryId = id });
+        var skipped = wanted.Count - existing.Count;
+        if (skipped > 0)
+            LogLibrariesSkipped(services.GetRequiredService<ILogger<AccountCodeService>>(), invitation.Id, skipped);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Invitation {InvitationId}: {Count} libraries no longer exist and were skipped")]
+    private static partial void LogLibrariesSkipped(ILogger logger, Guid invitationId, int count);
 
     private Task<SnugshelfDbContext> CreateContextAsync(CancellationToken cancellationToken) =>
         services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(cancellationToken);

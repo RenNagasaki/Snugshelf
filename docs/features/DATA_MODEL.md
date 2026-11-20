@@ -8,7 +8,8 @@ Das Modell ist **generisch und hierarchisch**, damit spätere Typen ohne Schemab
 ```
 DatabaseInfo (Id, Provider, CreatedAt, Version)   Meta-Tabelle, genau eine Zeile (T6): Provider, für den die DB angelegt wurde. Gegenstück zu /config/database.lock (DATABASE.md)
 Library (Id, Name, Type, RatingCountry, Settings JSON (u. a. `EpisodeOrdering` und `FileNumbering` = Paar der Datei-Nummerierung, Standard `tvdb.aired`, bei Serien, D48), ScanSchedule, ArrInstanceId?, HistoryBaselineAt?, DeletingAt?)   `DeletingAt` (D53): Bibliothek wird gelöscht (Job `library-delete`), für User unsichtbar, schreibende Anfragen → 409 `library.deleting`
- ├─ LibraryFolder (Id, LibraryId, Path, InitialScanCompletedAt?)   eigene Tabelle, weil danach gefiltert wird; Erst-Scan (§5)
+ ├─ LibraryFolder (Id, LibraryId, Path, InitialScanCompletedAt?)   eigene Tabelle, weil danach gefiltert wird; Erst-Scan (§5). `Path` absolut, ohne abschließenden Trenner, über alle Bibliotheken eindeutig, Ordner dürfen sich nicht überlappen (409 `library.folder_overlap`, D62)
+ ├─ UserLibraryAccess (UserId, LibraryId)   Zugriff pro User (D10), Schlüssel aus beiden, beide FKs `CASCADE`. Admins sehen alle Bibliotheken ohne Zeile
  └─ Item (Id, LibraryId, ParentId?, Kind, Title, SortTitle, OriginalTitle, Year,
           IndexNumber, ParentIndexNumber, AddedAt, AddedAtSource=Import|Arr|Nfo|MTime|Scan, UpdatedAt, ReleaseDate,
           Summary, Rating (0–100), ContentRating, AgeRating?, EffectiveAgeRating?, Runtime, LockedFields JSON, ExtraJson (bei Serien optional `EpisodeOrdering`, D48),
@@ -17,7 +18,7 @@ Library (Id, Name, Type, RatingCountry, Settings JSON (u. a. `EpisodeOrdering` u
      ├─ Image        (ItemId, Kind=Poster|Backdrop|Logo|Thumb, Path, BlurHash)
      ├─ Person/Credit, Genre, Tag, Collection (n:m)
      └─ MediaVersion (Id, ItemId, Name, Container, Bitrate, Resolution, HDR …, RemovedAt?)   mehrere Versionen, z. B. 1080p + 4K. `RemovedAt`: entfernte Version, bleibt nur als Grabstein für Sessions und Kandidaten, wird nirgends mehr angezeigt oder abgespielt. Mit `RemovedAt` löscht dieselbe Transaktion ihre `MediaFile`- und `MediaStream`-Zeilen, der Grabstein bleibt ohne Dateien, Discover vergleicht nur mit Dateien nicht entfernter Versionen (D53). Eine wiederkehrende Datei legt immer eine neue Version an
-         └─ MediaFile   (Path, Size, MTime, Hash?, MissingSince?)
+         └─ MediaFile   (Path, Size, MTime, Hash?, MissingSince?, LibraryFolderId?)   `LibraryFolderId` → `SET NULL` (D62): Wird ein Ordner entfernt, bleiben seine Dateien mit `MissingSince` stehen
              └─ MediaStream (Index, Type=Video|Audio|Subtitle, Codec, Lang, Channels, Default, Forced, External?)
 ```
 
@@ -77,7 +78,7 @@ ImportSourceItem (Id, ImportSourceId, SourceItemKey, SourceLibraryKey, Kind, Ite
              `ImportAccountMap.ImportSourceId` `CASCADE` (greift nie, Quellen werden nur archiviert, D44), `ImportAccountMap.UserId` `SET NULL` (D37),
              `ImportRun.ImportSourceId` `RESTRICT`. CHECK: `Status = Matched` ⇔ `ItemId` gesetzt.
              **Harte Löschung eines Items (D53)** läuft immer über `IItemPurger` (Core, Implementierung in `Data`). Er löscht rekursiv von den Blättern
-             zur Wurzel und ruft in derselben Transaktion jeden registrierten `IItemPurgeParticipant` auf (Core-Interface, je Fachmodul eine
+             zur Wurzel und ruft in derselben Transaktion jeden registrierten `IItemPurgeParticipant` auf (Interface in `Data/Items`, nicht Core, weil er im Kontext des Purgers arbeitet, D61; je Fachmodul eine
              Implementierung, Anlass `ItemPurge`, `LibraryDelete` oder `FolderRemove`). Der Kern greift so in keine Tabelle eines Fachmoduls:
              `Import` parkt die Import-Events (`ItemId = null`) und setzt die Quell-Items auf `Unmatched` mit `MatchedBy=Auto`, Offset 0 und geleertem `Hash` (D47).
              `Streaming` lehnt ab, solange eine offene Session auf das Item oder ein Kind zeigt (409 `item.in_use`), und löscht dessen beendete Sessions.
@@ -142,10 +143,12 @@ ArrInstance (Id, Kind=Sonarr|Radarr, Name, BaseUrl, ApiKeyEncrypted, PathMapping
 
 ```
 Job (Id, Kind, State=Queued|WaitingForApproval|Running|Succeeded|Failed|Interrupted, TargetType?, TargetId?, Parameters JSON, CreatedAt, Progress, StartedAt?, FinishedAt?, Error?)
+             **M1 Welle 0 (D62):** `Progress` 0 bis 1 (gedrosselt: SSE `job` höchstens je Sekunde, DB alle 5 s und am Ende), `Error` = stabiler Code (`jobs.no_handler`, `jobs.shutdown`, `jobs.restarted` aus Startschritt 10, `jobs.unexpected_error` oder der Code des Handlers). Höchstens 4 Jobs zugleich, fest. `Parameters` erscheinen in keiner API.
              `TargetType`/`TargetId` sind die gefilterte Spalte (z. B. `Library`/Id für `scan` und `library-delete`, `Item`/Id für `item-purge` und `metadata-refresh`), gefiltert wird nie im JSON.
              `Parameters` hält alles, was der Job zum Wiederaufnehmen braucht (Item-Liste von `import-rematch`, Ergebnis einer manuellen Zuordnung, Teil-Scan-Ordner).
-             Partieller Unique-Index `(Kind, TargetType, TargetId)` für `State IN (Queued, WaitingForApproval, Running)` bei `scan`, `library-delete` und `item-purge`:
+             Partieller Unique-Index `(Kind, TargetType, TargetId)` für `State IN (Queued, WaitingForApproval, Running)` bei `library-delete` und `item-purge`:
              Ein zweiter Auftrag desselben Ziels legt keinen Job an und antwortet mit der `jobId` des vorhandenen (bei `library-delete` bleibt es bei 409 `library.deleting`).
+             Bei `scan` gilt der Index nur für `Queued` (D62): Ein Auftrag während eines laufenden Scans legt einen wartenden an, weitere werden in ihn zusammengeführt (Ordner vereinigt, Voll-Scan gewinnt).
              `WaitingForApproval`: angehaltener `cleanup-run` (`CleanupRun.PausedReason`). Der Scheduler nimmt diesen Zustand nie auf, nur `POST /cleanup/runs/{id}/approve` setzt ihn auf `Queued`. `Queued`-Jobs liest der Scheduler nach einem Neustart wieder ein (ARCHITECTURE §9 Startreihenfolge).
              `metadata-refresh` und `import-rematch` in `Interrupted` stellt der Start mit denselben `Parameters` neu ein. Hat sie der Nachlauf eines Restores unterbrochen (`Error = db.restored`),
              verwirft er sie, ein ausstehender Wechsel der Episodenordnung wird dann per `AdminNotice` gemeldet

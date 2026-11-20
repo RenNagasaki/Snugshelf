@@ -39,6 +39,7 @@ public static class CoreUserDeletionSteps
         new PasswordResetCodesStep(),
         new InvitationsStep(),
         new AdminNoticesStep(),
+        new LibraryAccessStep(),
         new SecurityAuditStep(),
     ];
 
@@ -82,6 +83,18 @@ public static class CoreUserDeletionSteps
             foreach (var invitation in await db.Invitations.Where(i => i.CreatedBy == context.UserId).ToListAsync(cancellationToken).ConfigureAwait(false))
                 invitation.CreatedBy = null;
         }
+    }
+
+    /// <summary><c>UserLibraryAccess</c> löschen (Tabelle ARCHITECTURE §7).</summary>
+    private sealed class LibraryAccessStep : IUserDeletionStep
+    {
+        public IReadOnlyList<string> Tables { get; } = ["UserLibraryAccess"];
+
+        public int Order => 40;
+
+        public async Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken) =>
+            db.UserLibraryAccess.RemoveRange(await db.UserLibraryAccess.Where(a => a.UserId == context.UserId)
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary><c>AcknowledgedBy</c> hat keinen FK (DATA_MODEL), deshalb setzt der Schritt ihn selbst auf <c>null</c>.</summary>

@@ -179,7 +179,7 @@ public sealed class SetupService(
     TimeProvider time)
 {
     /// <summary>Lock-Schlüssel für alles, was die Menge der aktiven Admins ändert (D38).</summary>
-    public const string AdminSetLock = "admin-set";
+    public const string AdminSetLock = Snugshelf.Core.Data.JobLockKeys.AdminSet;
 
     public static Task<bool> AdminExistsAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
     {

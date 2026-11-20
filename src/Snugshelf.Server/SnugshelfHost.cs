@@ -17,6 +17,13 @@ using Snugshelf.Server.Logging;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
 using Snugshelf.Server.Web;
+using Snugshelf.Integrations;
+using Snugshelf.LibraryTypes.Video;
+using Snugshelf.Metadata;
+using Snugshelf.Scanning;
+using Snugshelf.Server.Backup;
+using Snugshelf.Server.Jobs;
+using Snugshelf.Server.Libraries;
 
 namespace Snugshelf.Server;
 
@@ -61,6 +68,15 @@ public static class SnugshelfHost
         services.AddSingleton<IAdminNotices>(sp => sp.GetRequiredService<AdminNoticeService>());
         // Startschritt 15 (Timer): Hosted Services starten nach den Startschritten, vor dem Port.
         services.AddHostedService<TimerScheduler>();
+        services.AddSnugshelfJobs();
+        services.AddSingleton<LibraryService>();
+        services.AddSingleton<LibraryAccessService>();
+        // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
+        services.AddSnugshelfVideoLibraries();
+        services.AddSnugshelfScanning();
+        services.AddSnugshelfMetadata();
+        services.AddSnugshelfIntegrations();
+        services.AddSnugshelfBackup();
 
         services.AddSingleton<ISystemInfo, SystemInfo>();
         services.AddSingleton<IThirdPartyLicenses>(_ => new ThirdPartyLicenses(AppContext.BaseDirectory));
@@ -116,6 +132,14 @@ public static class SnugshelfHost
         api.MapAdminNoticeEndpoints();
         api.MapUserEndpoints();
         api.MapAdminKeyEndpoints();
+        api.MapJobEndpoints();
+        api.MapLibraryEndpoints();
+        api.MapLibraryAccessEndpoints();
+        // Andockstellen der Welle-1-Pläne (M1), jede in eigener Datei.
+        api.MapLibraryScanEndpoints();
+        api.MapLibraryDeleteEndpoints();
+        api.MapItemEndpoints();
+        api.MapArrEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

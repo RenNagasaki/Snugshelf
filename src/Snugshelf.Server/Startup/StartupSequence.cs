@@ -42,6 +42,11 @@ public static partial class StartupSequence
             return ExitCodes.KeysUnusable;
         }
 
+        // 10) Jobs, die beim letzten Ende noch liefen, auf Interrupted (M1). 9) (Restore-Nachlauf) kommt mit dem Plan backup davor.
+        await Jobs.JobStartup.InterruptRunningAsync(
+            services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Snugshelf.Data.SnugshelfDbContext>>(),
+            services.GetRequiredService<TimeProvider>(), cancellationToken).ConfigureAwait(false);
+
         // 13) Setup-Token erzeugen bzw. Admin per Env vorbelegen, nur solange es keinen Admin gibt (D18, §11, T10).
         code = await SetupBootstrap.RunAsync(services, cancellationToken).ConfigureAwait(false);
         if (code != ExitCodes.Ok)
@@ -58,6 +63,9 @@ public static partial class StartupSequence
             LogCertificateUnusable(logger, e, e.Message);
             return ExitCodes.CertificateUnusable;
         }
+
+        // 15) Job-Scheduler und Timer starten mit dem Host, der Scheduler wartet auf dieses Signal.
+        services.GetRequiredService<StartupCompletion>().MarkCompleted();
         return ExitCodes.Ok;
     }
 

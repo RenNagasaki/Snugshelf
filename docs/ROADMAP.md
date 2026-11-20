@@ -28,7 +28,9 @@ Zerlegt in umsetzbare Schritte mit Fertig-Kriterien: [M0_TASKS.md](M0_TASKS.md) 
 **Bei der Umsetzung klären** (Re-Review 1752): im M0-Durchgang entschieden. S-1 → ARCHITECTURE §9 (D54), S-4 → D57, E-9 → D56 (Device beim Login).
 
 ## M1: Bibliotheken und Scan (Filme, Serien)
-- [ ] Bibliotheken anlegen (Typ, mehrere Ordner als `LibraryFolder`, Land für Altersfreigaben `RatingCountry`), Zugriff pro User
+Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, Lock-Katalog, Bibliotheks-API), Welle 1 parallel im Plan-Register (`m1-scan`, `m1-metadata`, `m1-backup`, `m1-arr`), Welle 2 danach: Altersfreigabe mit `VisibleItemsFor`, WebUI (Bibliotheken, Aufgaben-Seite), `housekeeping` und nächtliche Kette, Benchmarks der Ausstiegskriterien.
+- [x] Bibliotheken anlegen (Typ, mehrere Ordner als `LibraryFolder`, Land für Altersfreigaben `RatingCountry`), Zugriff pro User
+- [ ] WebUI: Admin-Seite „Bibliotheken“ (anlegen, Ordner, Zugriff pro User) und Bibliotheksauswahl beim Einladen
 - [ ] Altersfreigabe: `AgeRating`, `EffectiveAgeRating`, `MaxAge`, `UnratedPolicy`, zentraler Filter `VisibleItemsFor(user)` mit Architekturtest
 - [ ] Job-System + Admin-Seite „Aufgaben" mit SSE-Fortschritt, Abgrenzung Job/Timer (D54, `Job` mit Ziel und `Parameters`, `Queued` übersteht einen Neustart, `WaitingForApproval` nie, `housekeeping` als Job mit allen Aufbewahrungsfristen, nächtliche Kette `Jobs:NightlyCron`, D57), Job-Events über die SSE-Basis aus M0 (D58)
 - [ ] Backup-Job + `snugshelf db restore` (beide Provider, DB + Schlüssel, Manifest mit Schema-Stand, lehnt neueres Schema ab (D50), Restore-Marke `InProgress|Ready` in der DB und Nachlauf beim ersten Start: widerruft Anmeldungen, `DatabaseRestored` (D52), `pre-restore`-Archiv und CLI `db backup` (D55), optional mit Passphrase über Argon2id + AES-GCM mit Archiv-Header, Client je Postgres-Major), Backup vor jeder Migration, CI-Restore-Test
@@ -40,7 +42,7 @@ Zerlegt in umsetzbare Schritte mit Fertig-Kriterien: [M0_TASKS.md](M0_TASKS.md) 
 
 **Ausstiegskriterien:** Testbibliothek mit 2.000 Dateien in < 5 min gescannt. Parser-Tabelle mit ≥ 300 realen Namen grün. Benchmark auf SQLite (Referenz-Hardware mit NVMe, Vollscan 50.000 Dateien + 10 simulierte Streams mit Fortschrittsmeldungen) ohne `SQLITE_BUSY`-Fehler. Im selben Benchmark gemessen: Speicher des `VisibleItemsFor`-Caches von `/images` (50.000 Items × N User) und Latenz einer Home-Seite mit ~100 Postern, dazu der Refresh-Pfad (Lesen über `RefreshToken(Hash)`, Widerruf über `FamilyId`) mit 1 Mio. `RefreshToken`-Zeilen (D57). Restore-Test grün.
 
-**Bei der Umsetzung klären** (Re-Review 1752, ohne Text in den Feature-Docs):
+**Bei der Umsetzung klären** (Re-Review 1752, ohne Text in den Feature-Docs). In Welle 0 entschieden: GAP-3/T-2 → D60, GAP-4 → D61, GAP-6 und GAP-8 → D62, P-3/S-7 und T-3 → ARCHITECTURE §1/§7. Offen für Welle 1: GAP-7, A-1, A-2, S-2, S-3, E-7 (Plan `backup` bzw. `metadata`), S-6 (Plan `metadata`).
 - GAP-3 und T-2: Lock-Katalog mit Schlüsseln (`scan:{libraryId}`, `cleanup-run`, `import-source:{id}`, `trash`, `keys`, `admin-set` …) und globaler Reihenfolge; Quellen mit `ImportSourceLibrary` ohne Quell-Items, `trash` bei `library-delete`/Ordner-Entfernung, Teil-Scan nach `DeleteViaArr` einstellen statt abwarten, Haltedauer über alle Batches
 - GAP-6: Startschritt 12 (`EXECUTING` fortsetzen) als `cleanup-run` unter dem Lauf-Lock statt außerhalb eines Jobs
 - GAP-4: Signatur von `IItemPurgeParticipant` für Item-Mengen, Bibliothek und Ordner, Rückgabe der Zähler, Zeitpunkt der `TrashEntry`-Löschung bei `LibraryDelete`

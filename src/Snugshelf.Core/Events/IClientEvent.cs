@@ -19,6 +19,9 @@ public static class ClientEventTypes
     /// <summary>Admin-Hinweis neu, wiederholt oder bestätigt. Nur Admins.</summary>
     public const string Notice = "notice";
 
+    /// <summary>Job angelegt, Zustand oder Fortschritt geändert (Aufgaben-Seite, D58). Nur Admins.</summary>
+    public const string Job = "job";
+
     /// <summary>Die Server-Version hat sich seit der letzten Event-ID des Clients geändert. Alle angemeldeten User.</summary>
     public const string ServerUpdated = "server-updated";
 
