@@ -50,6 +50,7 @@ public static class JobKinds
         new Dictionary<string, Func<string, string, string>>(StringComparer.Ordinal)
         {
             [Scan] = ScanJobParameters.MergeJson,
+            [MetadataRefresh] = Metadata.MetadataRefreshJobParameters.MergeJson,
         };
 }
 
@@ -91,6 +92,17 @@ public interface IJobHandler
     string Kind { get; }
 
     Task RunAsync(IJobContext context, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Wiederaufnahme beim Start für Module ohne Bezug auf den Host (<c>Data</c>, Fachmodule): wie
+/// <c>Server.Jobs.IJobStartupRecovery</c>, das ein Modul nicht implementieren kann (Layering). Der Scheduler ruft beide
+/// Arten vor dem Einlesen der <c>Queued</c>-Jobs (Startschritt 15), z. B. <c>library-delete</c> für Bibliotheken mit
+/// <c>DeletingAt</c> und unterbrochene <c>metadata-refresh</c> (D53, D54).
+/// </summary>
+public interface IModuleJobRecovery
+{
+    Task RecoverAsync(IJobScheduler scheduler, CancellationToken cancellationToken);
 }
 
 /// <summary>Was ein laufender Job sieht.</summary>

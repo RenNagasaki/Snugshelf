@@ -125,6 +125,67 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("ArrInstance", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.Collection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("TmdbId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey");
+
+                    b.HasIndex("TmdbId")
+                        .IsUnique();
+
+                    b.ToTable("Collection", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.Credit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex("ItemId", "Order");
+
+                    b.ToTable("Credit", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.DatabaseInfo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -208,6 +269,29 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasIndex("Provider", "Value");
 
                     b.ToTable("ExternalId", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.Genre", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique();
+
+                    b.ToTable("Genre", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Invitation", b =>
@@ -364,6 +448,36 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("Item", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemCollection", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ItemId", "CollectionId");
+
+                    b.HasIndex("CollectionId");
+
+                    b.ToTable("ItemCollection", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemGenre", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GenreId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ItemId", "GenreId");
+
+                    b.HasIndex("GenreId");
+
+                    b.ToTable("ItemGenre", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ItemImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -391,6 +505,21 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasIndex("ItemId", "Kind");
 
                     b.ToTable("ItemImage", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemTag", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ItemId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("ItemTag", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Job", b =>
@@ -695,6 +824,35 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("PasswordResetCode", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.Person", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TmdbId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey");
+
+                    b.HasIndex("TmdbId")
+                        .IsUnique();
+
+                    b.ToTable("Person", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -786,6 +944,29 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("SecurityAudit", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique();
+
+                    b.ToTable("Tag", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.User", b =>
@@ -899,6 +1080,21 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("UserLibraryAccess", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.Credit", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.Device", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.User", null)
@@ -939,11 +1135,56 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemCollection", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Collection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemGenre", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Genre", null)
+                        .WithMany()
+                        .HasForeignKey("GenreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ItemImage", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemTag", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

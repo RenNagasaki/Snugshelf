@@ -1,0 +1,101 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Security;
+using Snugshelf.Data;
+
+namespace Snugshelf.Metadata.Images;
+
+/// <summary>Eine auszuliefernde Bilddatei samt Cache-Angaben.</summary>
+public sealed record ImageFile(string Path, string ContentType, string ETag, DateTimeOffset ExpiresAt);
+
+public sealed record ImageResult(ImageFile? File, int Status, string? Code = null, string? Message = null)
+{
+    public static ImageResult Fail(int status, string code, string message) => new(null, status, code, message);
+}
+
+public sealed record SignedImage(Guid Id, string Url);
+
+/// <summary>
+/// <c>GET /images/{id}</c> mit Bild-Token <c>st</c> statt Header (D17) und <c>POST /images/sign</c>. Prüft das Token gegen
+/// die aktuelle <c>TokenGeneration</c> des Users und bei jedem Abruf die Sichtbarkeit: Admins alles, User nur Bibliotheken
+/// mit Zugriff, ohne <c>DeletingAt</c> und ohne entfernte Items. Altersfreigabe und der Cache von <c>VisibleItemsFor</c>
+/// kommen mit Welle 2.
+/// </summary>
+public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, ImageStore store)
+{
+    public const string TokenInvalidCode = "media.token_invalid";
+    public const string TokenExpiredCode = "media.token_expired";
+    public const string NotFoundCode = "image.not_found";
+    public const string FormatInvalidCode = "image.format_invalid";
+    public const string WidthInvalidCode = "image.width_invalid";
+
+    public async Task<ImageResult> GetAsync(Guid imageId, string? token, int? width, string? format, CancellationToken cancellationToken)
+    {
+        if (width is <= 0 or > 10000)
+            return ImageResult.Fail(StatusCodes.Status400BadRequest, WidthInvalidCode, "w is one of 160, 320, 640, 1280, 1920 (other values round up).");
+        // AVIF kann ImageSharp nicht schreiben: Wer avif verlangt, bekommt WebP (Content-Type sagt es).
+        ImageOutputFormat? output = format?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "webp" or "avif" => ImageOutputFormat.Webp,
+            "jpeg" or "jpg" => ImageOutputFormat.Jpeg,
+            _ => null,
+        };
+        if (output is not { } chosen)
+            return ImageResult.Fail(StatusCodes.Status400BadRequest, FormatInvalidCode, "format is webp, jpeg or avif.");
+        if (signer.ReadImageToken(token) is not { } info)
+            return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
+
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.AsNoTracking().Where(u => u.Id == info.UserId)
+            .Select(u => new { u.TokenGeneration, u.Disabled, u.Role }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (user is null || user.Disabled)
+            return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
+        switch (signer.VerifyImage(token, imageId, user.TokenGeneration))
+        {
+            case MediaTokenStatus.Valid:
+                break;
+            case MediaTokenStatus.Expired:
+                return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenExpiredCode, "The image token has expired, fetch fresh URLs.");
+            default:
+                return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
+        }
+
+        var path = await VisibleImagesQuery(db, info.UserId, user.Role == UserRole.Admin)
+            .Where(i => i.Id == imageId).Select(i => i.Path).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (path is null)
+            return ImageResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Image not found.");
+        var normalized = ImageStore.NormalizeWidth(width);
+        var file = await store.GetSizedAsync(path, normalized, chosen, cancellationToken).ConfigureAwait(false);
+        if (file is null)
+            return ImageResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Image not found.");
+        var contentType = chosen == ImageOutputFormat.Jpeg ? "image/jpeg" : "image/webp";
+        var etag = $"\"{imageId:N}-{System.IO.Path.GetFileName(path)}-{normalized}-{chosen.ToString().ToLowerInvariant()}\"";
+        return new ImageResult(new ImageFile(file, contentType, etag, info.ExpiresAt), StatusCodes.Status200OK);
+    }
+
+    /// <summary>Frische URLs für sichtbare Bilder (Apps mit Offline-Cache). Unbekannte und unsichtbare IDs fehlen in der Antwort.</summary>
+    public async Task<IReadOnlyList<SignedImage>> SignAsync(Guid userId, bool isAdmin, IReadOnlyList<Guid> imageIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(imageIds);
+        var ids = imageIds.Distinct().Take(500).ToList();
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var generation = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => (long?)u.TokenGeneration)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (generation is null)
+            return [];
+        var visible = await VisibleImagesQuery(db, userId, isAdmin).Where(i => ids.Contains(i.Id)).Select(i => i.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. visible.Select(id => new SignedImage(id, $"api/v1/images/{id}?st={Uri.EscapeDataString(signer.SignImage(userId, generation.Value, id))}"))];
+    }
+
+    private static IQueryable<ItemImage> VisibleImagesQuery(SnugshelfDbContext db, Guid userId, bool isAdmin)
+    {
+        var images = db.ItemImages.AsNoTracking();
+        return isAdmin
+            ? images
+            : images.Where(i => db.Items.Any(item => item.Id == i.ItemId && item.RemovedAt == null
+                && db.Libraries.Any(l => l.Id == item.LibraryId && l.DeletingAt == null)
+                && db.UserLibraryAccess.Any(a => a.UserId == userId && a.LibraryId == item.LibraryId)));
+    }
+}

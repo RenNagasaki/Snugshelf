@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
@@ -6,14 +7,20 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Security;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Timers;
 
 namespace Snugshelf.Server.Libraries;
 
-/// <summary>Eine Bibliothek, wie <c>/libraries</c> sie zeigt. <c>DeletingAt</c> und <c>DeleteJobId</c> sehen nur Admins (GAP-8, D62).</summary>
+/// <summary>
+/// Eine Bibliothek, wie <c>/libraries</c> sie zeigt. <c>DeletingAt</c> und <c>DeleteJobId</c> sehen nur Admins (GAP-8, D62).
+/// <c>Settings</c>: typspezifische Einstellungen (D48, z. B. <c>EpisodeOrdering</c>, <c>FileNumbering</c>, <c>Language</c>).
+/// </summary>
 public sealed record LibraryView(
     Guid Id,
     string Name,
@@ -24,18 +31,29 @@ public sealed record LibraryView(
     DateTimeOffset? HistoryBaselineAt,
     IReadOnlyList<LibraryFolderView> Folders,
     DateTimeOffset? DeletingAt,
-    Guid? DeleteJobId);
+    Guid? DeleteJobId,
+    JsonObject Settings);
 
 public sealed record LibraryFolderView(Guid Id, string Path, DateTimeOffset? InitialScanCompletedAt);
 
-/// <summary>Eingabe für Anlegen und Ändern. Beim Ändern ist <see cref="Type"/> fest, <see cref="Folders"/> die vollständige neue Liste.</summary>
+/// <summary>
+/// Eingabe für Anlegen und Ändern. Beim Ändern ist <see cref="Type"/> fest, <see cref="Folders"/> die vollständige neue Liste.
+/// <see cref="Settings"/> ersetzt die typspezifischen Einstellungen ganz, <c>null</c> lässt sie beim Ändern unverändert.
+/// </summary>
 public sealed record LibraryInput(
     string? Name,
     string? Type,
     IReadOnlyList<string>? Folders,
     string? RatingCountry,
     string? ScanSchedule,
-    Guid? ArrInstanceId);
+    Guid? ArrInstanceId,
+    JsonObject? Settings = null);
+
+/// <summary>Ergebnis von <see cref="LibraryService.DeleteAsync"/>: <c>202 { jobId }</c> oder ein Fehler.</summary>
+public sealed record LibraryDeleteResult(Guid? JobId, int Status, string? Code = null, string? Message = null)
+{
+    public static LibraryDeleteResult Fail(int status, string code, string message) => new(null, status, code, message);
+}
 
 public sealed record LibraryResult(LibraryView? Library, int Status, string? Code = null, string? Message = null)
 {
@@ -51,6 +69,9 @@ public sealed partial class LibraryService(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IEnumerable<ILibraryTypeHandler> typeHandlers,
     IEnumerable<IItemPurgeParticipant> purgeParticipants,
+    IEnumerable<ISettingsValidator> settingsValidators,
+    IItemPurger purger,
+    IJobScheduler scheduler,
     IJobLock locks,
     SettingsLoadResult settings,
     TimeProvider time)
@@ -67,6 +88,8 @@ public sealed partial class LibraryService(
     public const string ScanScheduleInvalidCode = "library.scan_schedule_invalid";
     public const string ArrInstanceNotFoundCode = "library.arr_instance_not_found";
     public const string BusyCode = "library.busy";
+    public const string NotDeletingCode = "library.not_deleting";
+    public const string SettingsInvalidCode = "library.settings_invalid";
 
     public async Task<IReadOnlyList<LibraryView>> ListAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken)
     {
@@ -131,6 +154,7 @@ public sealed partial class LibraryService(
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, "The type of a library cannot change.");
 
         var before = library.Folders.ToList();
+        var settingsBefore = ParseSettings(library.Settings);
         if (await ApplyAsync(db, library, input, isNew: false, cancellationToken).ConfigureAwait(false) is { } error)
             return error;
 
@@ -152,8 +176,117 @@ public sealed partial class LibraryService(
         }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        // D48: Ob die neue Einstellung die Identität betrifft, sagt nur der Typ-Handler. RefreshThenRematch → erst die neue
+        // Zuordnung per metadata-refresh, danach das Event. Rematch (FileNumbering) braucht den Import (M3.5), bis dahin nichts.
+        if (input.Settings is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
+            && handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings)) == IdentityImpact.RefreshThenRematch)
+        {
+            await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library.Id,
+                new MetadataRefreshJobParameters(OrderingChanged: true)), cancellationToken).ConfigureAwait(false);
+        }
         var deleteJobs = await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false);
         return new LibraryResult(View(library, isAdmin: true, deleteJobs), StatusCodes.Status200OK);
+    }
+
+    /// <summary>
+    /// <c>DELETE /libraries/{id}</c> (D53): prüft synchron (offene Sessions → 409 <c>item.in_use</c>), setzt
+    /// <c>DeletingAt</c> und schreibt <c>LibraryDeleted</c> in derselben Transaktion, stellt dann <c>library-delete</c> ein.
+    /// Steht <c>DeletingAt</c> schon (gescheiterter Job, Restore), setzt ein erneutes <c>DELETE</c> nur fort.
+    /// Läuft schon ein <c>library-delete</c> → 409 <c>library.deleting</c>.
+    /// </summary>
+    public async Task<LibraryDeleteResult> DeleteAsync(Guid id, Guid actorId, CancellationToken cancellationToken)
+    {
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var library = await db.Libraries.SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
+            if (library is null)
+                return LibraryDeleteResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.");
+            if (await ActiveDeleteJobAsync(db, id, cancellationToken).ConfigureAwait(false))
+                return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.");
+            if (await purger.CheckLibraryAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
+                return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, refusal.Code, refusal.Message);
+            if (library.DeletingAt is null)
+            {
+                var now = time.GetUtcNow();
+                library.DeletingAt = now;
+                var items = await db.Items.CountAsync(i => i.LibraryId == id, cancellationToken).ConfigureAwait(false);
+                SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.LibraryDeleted,
+                    new JsonObject { ["libraryId"] = id.ToString(), ["name"] = library.Name, ["items"] = items }, ActorId: actorId), now);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.");
+                }
+            }
+        }
+        var job = await scheduler.EnqueueAsync(new JobRequest(JobKinds.LibraryDelete, JobTargetTypes.Library, id), cancellationToken).ConfigureAwait(false);
+        return new LibraryDeleteResult(job.JobId, StatusCodes.Status202Accepted);
+    }
+
+    /// <summary>
+    /// <c>POST /libraries/{id}/cancel-delete</c> (D53): hebt <c>DeletingAt</c> auf, solange kein <c>library-delete</c>
+    /// <c>Queued</c> oder <c>Running</c> ist, schreibt <c>LibraryDeleteCancelled</c> und stellt einen Scan ein. Was frühere
+    /// Batches gelöscht haben, findet der Scan als neue Items wieder, ohne Historie.
+    /// </summary>
+    public async Task<LibraryResult> CancelDeleteAsync(Guid id, Guid actorId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var library = await db.Libraries.Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
+        if (library is null)
+            return LibraryResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.");
+        if (library.DeletingAt is null)
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, NotDeletingCode, "The library is not being deleted.");
+        if (await ActiveDeleteJobAsync(db, id, cancellationToken).ConfigureAwait(false))
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "A library-delete job is queued or running.");
+        library.DeletingAt = null;
+        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.LibraryDeleteCancelled,
+            new JsonObject { ["libraryId"] = id.ToString(), ["name"] = library.Name }, ActorId: actorId), time.GetUtcNow());
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library changed in the meantime.");
+        }
+        await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,
+            new ScanJobParameters(Trigger: ScanTriggers.CancelDelete)), cancellationToken).ConfigureAwait(false);
+        return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status200OK);
+    }
+
+    private static Task<bool> ActiveDeleteJobAsync(SnugshelfDbContext db, Guid id, CancellationToken cancellationToken) =>
+        db.Jobs.AnyAsync(j => j.Kind == JobKinds.LibraryDelete && j.TargetId == id
+            && (j.State == JobState.Queued || j.State == JobState.Running), cancellationToken);
+
+    /// <summary>
+    /// Schlüssel in <c>Library.Settings</c> stehen in PascalCase (DATA_MODEL, z. B. <c>EpisodeOrdering</c>), die Handler lesen
+    /// sie so. Clients mit camelCase-Serialisierung schicken <c>episodeOrdering</c>: Der erste Buchstabe wird groß.
+    /// </summary>
+    private static JsonObject CanonicalSettings(JsonObject settings)
+    {
+        var result = new JsonObject();
+        foreach (var (key, value) in settings)
+        {
+            var canonical = key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
+            result[canonical] = value?.DeepClone();
+        }
+        return result;
+    }
+
+    private static JsonObject? ParseSettings(string? json)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(json) ? null : JsonNode.Parse(json) as JsonObject;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     private async Task<LibraryResult?> ApplyAsync(SnugshelfDbContext db, Library library, LibraryInput input, bool isNew, CancellationToken cancellationToken)
@@ -203,6 +336,20 @@ public sealed partial class LibraryService(
                 return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folder '{path}' overlaps '{clash}' of another library.");
         }
 
+        if (input.Settings is { } rawSettings)
+        {
+            var typeSettings = CanonicalSettings(rawSettings);
+            foreach (var validator in settingsValidators)
+            {
+                if (validator.ValidateLibrarySettings(library.Type, typeSettings) is { } invalid)
+                    return LibraryResult.Fail(StatusCodes.Status400BadRequest, invalid.Code, invalid.Message);
+            }
+            var json = typeSettings.ToJsonString();
+            if (json.Length > 8000)
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, SettingsInvalidCode, "The settings are too large.");
+            library.Settings = json;
+        }
+
         library.Name = name;
         library.RatingCountry = country;
         library.ScanSchedule = schedule;
@@ -230,7 +377,8 @@ public sealed partial class LibraryService(
         library.HistoryBaselineAt,
         [.. library.Folders.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => new LibraryFolderView(f.Id, f.Path, f.InitialScanCompletedAt))],
         isAdmin ? library.DeletingAt : null,
-        isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null);
+        isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null,
+        ParseSettings(library.Settings) ?? []);
 
     [GeneratedRegex("^[A-Z]{2}$")]
     private static partial Regex CountryPattern();
