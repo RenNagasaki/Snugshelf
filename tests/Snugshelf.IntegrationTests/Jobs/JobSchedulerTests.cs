@@ -98,7 +98,8 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         var scheduler = host.Services.GetRequiredService<IJobScheduler>();
 
         var failed = await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct);
-        var noHandler = await scheduler.EnqueueAsync(new JobRequest(JobKinds.Housekeeping), Ct);
+        // trash-purge hat bis M4 keinen Handler.
+        var noHandler = await scheduler.EnqueueAsync(new JobRequest(JobKinds.TrashPurge), Ct);
 
         Assert.Equal("item.not_removed", (await WaitForStateAsync(host, failed.JobId, JobState.Failed)).Error);
         Assert.Equal(JobErrors.NoHandler, (await WaitForStateAsync(host, noHandler.JobId, JobState.Failed)).Error);
@@ -282,7 +283,8 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         var jobId = (await accepted.Content.ReadFromJsonAsync<JobAccepted>(Ct))!.JobId;
         Assert.Contains("jobs.kind_not_allowed", await (await PostAsync(JobKinds.Scan)).Content.ReadAsStringAsync(Ct));
-        var unavailable = await PostAsync(JobKinds.DbMaintenance);
+        // cleanup-import-orphans hat bis M3.5 keinen Handler.
+        var unavailable = await PostAsync(JobKinds.CleanupImportOrphans);
         Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
         Assert.Contains("jobs.kind_unavailable", await unavailable.Content.ReadAsStringAsync(Ct));
 

@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Snugshelf.Core.Data;
 using Snugshelf.Data.Backup;
+using Snugshelf.Data.Maintenance;
 using Snugshelf.Data.Postgres.Backup;
+using Snugshelf.Data.Postgres.Maintenance;
 
 namespace Snugshelf.Data.Postgres;
 
@@ -111,6 +113,8 @@ public sealed class PostgresProvider(string connectionString, IPostgresClient? c
     public IInstanceLock CreateInstanceLock() => new PostgresInstanceLock(Unpooled(ConnectionString, "snugshelf-instance-lock"));
 
     public IDatabaseBackup CreateBackup() => new PostgresBackup(this, client ?? new LocalPostgresClient());
+
+    public IDatabaseMaintenance CreateMaintenance() => new PostgresMaintenance(this);
 
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {
