@@ -202,6 +202,37 @@ public sealed class MetadataTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Match_candidates_come_from_the_tmdb_search_and_fail_without_provider()
+    {
+        var web = new FakeWeb().Json("/3/search/movie", """
+            {"results":[{"id":603,"title":"The Matrix","original_title":"The Matrix","release_date":"1999-03-30","overview":"Neo.","poster_path":"/p.jpg"},
+                        {"id":604,"title":"The Matrix Reloaded","release_date":"2003-05-15"},{"id":1,"release_date":"2000-01-01"}]}
+            """);
+        await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web));
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Matrix");
+
+        var candidates = await host.ReadAsync<List<MatchCandidate>>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates?query=matrix"));
+
+        // Treffer ohne Titel fallen weg, Bild-URLs gibt es nicht (D64).
+        Assert.Equal([new MatchCandidate("tmdb", "603", "The Matrix", "The Matrix", 1999, "Neo."), new MatchCandidate("tmdb", "604", "The Matrix Reloaded", null, 2003, null)], candidates);
+        Assert.Equal(ItemErrors.FieldInvalid, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates?year=1700")));
+        Assert.Equal(HttpStatusCode.NotFound, (await host.SendAsync(HttpMethod.Get, $"/items/{Guid.CreateVersion7()}/match/candidates")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates", userId: await host.AddUserAsync())).StatusCode);
+        web.Down = true;
+        var down = await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, down.StatusCode);
+        Assert.Equal("metadata.provider_unavailable", await ItemHost.CodeAsync(down));
+
+        await using var noKey = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        var shows = await noKey.CreateLibraryAsync("Shows", ItemHost.Shows, noKey.Folder("shows"));
+        var show = await noKey.AddItemAsync(shows.Id, ItemKind.Show, "Show");
+        var season = await noKey.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", parentId: show.Id, index: 1);
+        Assert.Equal("metadata.provider_unavailable", await ItemHost.CodeAsync(await noKey.SendAsync(HttpMethod.Get, $"/items/{show.Id}/match/candidates")));
+        Assert.Equal(ItemErrors.MatchInvalid, await ItemHost.CodeAsync(await noKey.SendAsync(HttpMethod.Get, $"/items/{season.Id}/match/candidates")));
+    }
+
+    [Fact]
     public async Task Scanned_items_are_matched_by_search_and_the_rest_is_unmatched()
     {
         var web = new FakeWeb().Json("/3/search/movie", """{"results":[{"id":11,"title":"Known","release_date":"2000-01-01"}]}""")

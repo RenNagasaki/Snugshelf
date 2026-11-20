@@ -324,6 +324,7 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
                 row.State = final;
                 row.Error = Truncate(error);
             }
+            row.Result = context.Result;
             row.Progress = progress;
             row.FinishedAt = finishedAt;
             await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
@@ -370,6 +371,8 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
 
         public double? Progress { get; private set; }
 
+        public string? Result { get; private set; }
+
         public TParameters ReadParameters<TParameters>() =>
             JsonSerializer.Deserialize<TParameters>(job.Parameters, JobJson.Options)
             ?? throw new JobFailedException(JobErrors.InvalidParameters);
@@ -393,6 +396,13 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
             }
             if (publish)
                 scheduler._events.Publish(new JobChanged(JobView.From(job) with { Progress = value }));
+        }
+
+        public void SetResult(IReadOnlyDictionary<string, long> counters)
+        {
+            var json = JobResults.Write(counters);
+            lock (_gate)
+                Result = json;
         }
 
         public Task FlushAsync()

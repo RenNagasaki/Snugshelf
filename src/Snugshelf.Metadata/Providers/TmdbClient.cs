@@ -11,6 +11,9 @@ namespace Snugshelf.Metadata.Providers;
 public sealed class TmdbUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>Eine Folge einer TMDB-Staffel in der Ordnung <c>tmdb.aired</c>.</summary>
+/// <summary>Ein Treffer der TMDB-Suche für den Fix-Match (D64).</summary>
+public sealed record TmdbCandidate(string Id, string Title, string? OriginalTitle, int? Year, string? Overview);
+
 public sealed record TmdbEpisode(int Season, int Episode, string Id, MetadataRecord Record);
 
 /// <summary>
@@ -47,10 +50,7 @@ public sealed class TmdbClient
     public async Task<string?> SearchAsync(bool isShow, string title, int? year, string language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(title);
-        var query = $"search/{(isShow ? "tv" : "movie")}?query={Uri.EscapeDataString(title)}&language={language}&include_adult=false";
-        if (year is { } y)
-            query += isShow ? $"&first_air_date_year={y}" : $"&year={y}";
-        var json = await GetAsync(query, cancellationToken).ConfigureAwait(false);
+        var json = await GetAsync(SearchPath(isShow, title, year, language), cancellationToken).ConfigureAwait(false);
         var wanted = Normalize(title);
         var matches = (json?["results"] as JsonArray ?? []).OfType<JsonObject>()
             .Where(r => Normalize(Str(r, isShow ? "name" : "title")) == wanted || Normalize(Str(r, isShow ? "original_name" : "original_title")) == wanted)
@@ -59,6 +59,33 @@ public sealed class TmdbClient
         if (matches.Count == 0 || (year is null && matches.Count > 1))
             return null;
         return matches[0]["id"]?.ToString();
+    }
+
+    /// <summary>
+    /// Kandidaten für den Fix-Match (D64): die ersten <paramref name="limit"/> Treffer der TMDB-Suche in deren Reihenfolge,
+    /// ohne Bild-URLs (der Browser lädt keine fremden Bilder, CSP).
+    /// </summary>
+    public async Task<IReadOnlyList<TmdbCandidate>> SearchCandidatesAsync(bool isShow, string query, int? year, string language, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var json = await GetAsync(SearchPath(isShow, query, year, language), cancellationToken).ConfigureAwait(false);
+        return [.. (json?["results"] as JsonArray ?? []).OfType<JsonObject>()
+            .Where(r => r["id"] is JsonValue && Str(r, isShow ? "name" : "title") is not null)
+            .Take(limit)
+            .Select(r => new TmdbCandidate(
+                r["id"]!.ToString(),
+                Str(r, isShow ? "name" : "title")!,
+                Str(r, isShow ? "original_name" : "original_title"),
+                DateYear(Str(r, isShow ? "first_air_date" : "release_date")),
+                Str(r, "overview")))];
+    }
+
+    private static string SearchPath(bool isShow, string text, int? year, string language)
+    {
+        var path = $"search/{(isShow ? "tv" : "movie")}?query={Uri.EscapeDataString(text)}&language={language}&include_adult=false";
+        if (year is { } y)
+            path += isShow ? $"&first_air_date_year={y}" : $"&year={y}";
+        return path;
     }
 
     /// <summary>TMDB-ID über eine IMDb- oder TVDB-ID (<c>/find</c>).</summary>

@@ -1,12 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
@@ -86,7 +88,12 @@ public sealed class LibraryTests(PostgresFixture postgres)
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var host = await db.StartHostWithTestAuthAsync(Ct);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
-        return new Running(db, host);
+        var running = new Running(db, host);
+        // Der handelnde Admin steht im Sicherheits-Audit (FK auf User), also als echte Zeile.
+        await using var context = await running.ContextAsync();
+        context.Users.Add(new User { Id = running.AdminId, Name = "admin", NameKey = "admin", Role = UserRole.Admin, CreatedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync(Ct);
+        return running;
     }
 
     private static async Task<string> CodeAsync(HttpResponseMessage response) =>
@@ -114,6 +121,18 @@ public sealed class LibraryTests(PostgresFixture postgres)
         Assert.Equal(2, (await (await running.SendAsync(HttpMethod.Get, "/libraries")).Content.ReadFromJsonAsync<List<LibraryView>>(Json, Ct))!.Count);
         Assert.Equal("library.not_found", await CodeAsync(await running.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { Guid.CreateVersion7() } })));
         Assert.Equal(HttpStatusCode.NotFound, (await running.SendAsync(HttpMethod.Get, $"/users/{SystemUsers.DeletedId}/libraries")).StatusCode);
+
+        // Jede Änderung steht im Sicherheits-Audit (D51, D66), eine unveränderte Liste nicht.
+        Assert.Equal(HttpStatusCode.OK, (await running.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { kids.Id } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await running.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { movies.Id } })).StatusCode);
+        await using var context = await running.ContextAsync();
+        var audits = await context.SecurityAudits.AsNoTracking().Where(a => a.Kind == SecurityAuditKind.LibraryAccessChanged)
+            .OrderBy(a => a.Id).ToListAsync(Ct);
+        Assert.Equal(2, audits.Count);
+        Assert.All(audits, a => Assert.Equal((user, running.AdminId), (a.UserId!.Value, a.ActorId!.Value)));
+        var last = JsonNode.Parse(audits[1].Detail)!;
+        Assert.Equal(movies.Id.ToString(), last["added"]![0]!.GetValue<string>());
+        Assert.Equal(kids.Id.ToString(), last["removed"]![0]!.GetValue<string>());
     }
 
     [Fact]

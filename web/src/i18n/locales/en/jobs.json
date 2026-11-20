@@ -4,7 +4,11 @@
       "failed": "The backup failed."
     },
     "db": {
+      "maintenance_failed": "Database maintenance failed.",
       "restored": "Stopped because the database was restored."
+    },
+    "housekeeping": {
+      "step_failed": "A cleanup step failed, the remaining steps ran."
     },
     "jobs": {
       "invalid_parameters": "The job parameters are not valid.",
@@ -15,6 +19,9 @@
       "restarted": "The job was interrupted by a server restart.",
       "shutdown": "The job was stopped when the server shut down.",
       "unexpected_error": "The job failed with an unexpected error."
+    },
+    "nightly": {
+      "housekeeping_skipped": "Nightly cleanup was skipped because the backup failed."
     }
   }
 }

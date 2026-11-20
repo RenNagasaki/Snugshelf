@@ -2113,7 +2113,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Replace the libraries a user may see.",
+        "summary": "Replace the libraries a user may see. A change is written to the security audit (LibraryAccessChanged).",
         "description": "400 library.not_found: an id is unknown or the library is being deleted.",
         "operationId": "setUserLibraries",
         "parameters": [
@@ -2849,6 +2849,111 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/{id}/match/candidates": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).",
+        "description": "400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).",
+        "operationId": "listMatchCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MatchCandidate"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4446,7 +4551,8 @@
           "createdAt",
           "startedAt",
           "finishedAt",
-          "error"
+          "error",
+          "result"
         ],
         "type": "object",
         "properties": {
@@ -4505,6 +4611,20 @@
               "null",
               "string"
             ]
+          },
+          "result": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
           }
         }
       },
@@ -4773,6 +4893,49 @@
             ]
           },
           "appVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MatchCandidate": {
+        "required": [
+          "provider",
+          "id",
+          "title",
+          "originalTitle",
+          "year",
+          "overview"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "originalTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "overview": {
             "type": [
               "null",
               "string"

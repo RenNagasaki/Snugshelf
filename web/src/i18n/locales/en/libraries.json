@@ -34,6 +34,7 @@
       "folder_not_found": "A folder does not exist or is not readable.",
       "folder_overlap": "Folders overlap, also with folders of other libraries.",
       "rating_country_invalid": "The rating country must be an ISO 3166-1 two-letter country code.",
+      "rating_country_unsupported": "No age rating table exists for this country yet.",
       "scan_schedule_invalid": "The scan schedule is not a valid cron expression with five fields.",
       "arr_instance_not_found": "This *arr instance does not exist.",
       "busy": "A scan of this library is running.",

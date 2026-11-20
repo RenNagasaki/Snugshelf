@@ -1,9 +1,13 @@
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Jobs;
 
 namespace Snugshelf.Server.Jobs;
 
-/// <summary>Ein Job, wie ihn <c>/jobs</c> und das SSE-Event <c>job</c> zeigen. <c>Parameters</c> bleiben intern.</summary>
+/// <summary>
+/// Ein Job, wie ihn <c>/jobs</c> und das SSE-Event <c>job</c> zeigen. <c>Parameters</c> bleiben intern, <see cref="Result"/>
+/// sind die Zähler des Laufs (D65), erst mit dem Endzustand gefüllt.
+/// </summary>
 public sealed record JobView(
     Guid Id,
     string Kind,
@@ -14,12 +18,13 @@ public sealed record JobView(
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
-    string? Error)
+    string? Error,
+    IReadOnlyDictionary<string, long>? Result)
 {
     public static JobView From(Job job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return new(job.Id, job.Kind, job.State, job.TargetType, job.TargetId, job.Progress, job.CreatedAt, job.StartedAt, job.FinishedAt, job.Error);
+        return new(job.Id, job.Kind, job.State, job.TargetType, job.TargetId, job.Progress, job.CreatedAt, job.StartedAt, job.FinishedAt, job.Error, JobResults.Read(job.Result));
     }
 }
 

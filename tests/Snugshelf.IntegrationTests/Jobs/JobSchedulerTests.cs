@@ -106,6 +106,36 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Result_counters_are_stored_with_the_final_state_also_on_failure(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var fail = false;
+        var probe = new Probe
+        {
+            Behavior = (c, _) =>
+            {
+                c.SetResult(new Dictionary<string, long> { ["first"] = 1 });
+                c.SetResult(new Dictionary<string, long> { ["zeta"] = 3, ["admin-notices"] = 12 });
+                return fail ? throw new JobFailedException("housekeeping.step_failed") : Task.CompletedTask;
+            },
+        };
+        await using var host = await StartAsync(db, WithProbe(probe));
+        var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+
+        var succeeded = await WaitForStateAsync(host, (await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct)).JobId, JobState.Succeeded);
+        fail = true;
+        var failed = await WaitForStateAsync(host, (await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct)).JobId, JobState.Failed);
+
+        // Der letzte Aufruf gilt, Schlüssel sortiert (D65).
+        Assert.Equal("{\"admin-notices\":12,\"zeta\":3}", succeeded.Result);
+        Assert.Equal(succeeded.Result, failed.Result);
+        Assert.Equal(new Dictionary<string, long> { ["admin-notices"] = 12, ["zeta"] = 3 }, JobView.From(failed).Result);
+        Assert.Throws<ArgumentException>(() => JobResults.Write(new Dictionary<string, long> { [""] = 1 }));
+        Assert.Throws<ArgumentException>(() => JobResults.Write(Enumerable.Range(0, JobResults.MaxEntries + 1).ToDictionary(i => $"k{i}", i => (long)i)));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Scan_requests_merge_into_the_waiting_scan_not_the_running_one(DatabaseKind kind)
     {
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);

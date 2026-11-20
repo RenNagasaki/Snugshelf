@@ -24,6 +24,7 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.Property(j => j.TargetType).HasMaxLength(32);
         builder.Property(j => j.Parameters).HasMaxLength(100_000);
         builder.Property(j => j.Error).HasMaxLength(Job.MaxErrorLength);
+        builder.Property(j => j.Result).HasMaxLength(Job.MaxResultLength);
         builder.HasIndex(j => new { j.State, j.CreatedAt });
         builder.HasIndex(j => new { j.Kind, j.TargetType, j.TargetId }).IsUnique().HasFilter(ActivePerTargetFilter)
             .HasDatabaseName("IX_Job_ActivePerTarget");

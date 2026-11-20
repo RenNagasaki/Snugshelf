@@ -8,6 +8,8 @@ public sealed class Job : Entity
 {
     public const int MaxErrorLength = 4000;
 
+    public const int MaxResultLength = 20_000;
+
     /// <summary>Wert aus <see cref="Jobs.JobKinds"/>.</summary>
     public required string Kind { get; set; }
 
@@ -32,6 +34,12 @@ public sealed class Job : Entity
 
     /// <summary>Stabiler Code oder Meldung (z. B. <c>db.restored</c>, <c>item.not_removed</c>).</summary>
     public string? Error { get; set; }
+
+    /// <summary>
+    /// JSON-Objekt mit Zählern des Laufs (<c>{"admin-notices": 12}</c>), leer solange der Handler keine meldet
+    /// (<see cref="Jobs.IJobContext.SetResult"/>, D65). Geschrieben mit dem Endzustand, auch bei <c>Failed</c>.
+    /// </summary>
+    public string? Result { get; set; }
 }
 
 /// <summary>Zustände (DATA_MODEL). <see cref="WaitingForApproval"/> nimmt der Scheduler nie auf.</summary>

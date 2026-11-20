@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -22,7 +23,7 @@ public static class LibraryAccessEndpoints
             .WithSummary("Libraries a user may see. Admins see all libraries regardless of this list.");
         access.MapPut("/", SetAsync)
             .WithName("setUserLibraries")
-            .WithSummary("Replace the libraries a user may see.")
+            .WithSummary("Replace the libraries a user may see. A change is written to the security audit (LibraryAccessChanged).")
             .WithDescription("400 library.not_found: an id is unknown or the library is being deleted.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
         return api;
@@ -33,9 +34,10 @@ public static class LibraryAccessEndpoints
         await access.GetAsync(id, cancellationToken) is { } view ? TypedResults.Ok(view) : UserNotFound();
 
     private static async Task<Results<Ok<LibraryAccessView>, ProblemHttpResult>> SetAsync(
-        Guid id, LibraryAccessRequest request, LibraryAccessService access, CancellationToken cancellationToken)
+        Guid id, LibraryAccessRequest request, ClaimsPrincipal user, HttpContext context, LibraryAccessService access, CancellationToken cancellationToken)
     {
-        var (view, known) = await access.SetAsync(id, request.LibraryIds ?? [], cancellationToken);
+        var actorId = SnugshelfClaims.UserId(user) ?? Guid.Empty;
+        var (view, known) = await access.SetAsync(actorId, id, request.LibraryIds ?? [], context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
         if (!known)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, LibraryService.NotFoundCode, "Unknown library.");
         return view is null ? UserNotFound() : TypedResults.Ok(view);

@@ -550,6 +550,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<double?>("Progress")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("Result")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 

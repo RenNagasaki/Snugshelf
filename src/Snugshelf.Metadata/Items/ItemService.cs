@@ -12,6 +12,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Items;
@@ -79,6 +80,9 @@ public sealed record ItemPatch(
 /// <summary>Fix-Match: die richtige externe ID (<c>tmdb</c>, <c>imdb</c> oder <c>tvdb</c>).</summary>
 public sealed record ItemMatchInput(string? Provider, string? Value);
 
+/// <summary>Ein Kandidat für den Fix-Match (D64). Übernommen wird er per <c>POST /items/{id}/match</c> mit <see cref="Provider"/> und <see cref="Id"/>.</summary>
+public sealed record MatchCandidate(string Provider, string Id, string Title, string? OriginalTitle, int? Year, string? Overview);
+
 public sealed record ItemResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
 {
     public static ItemResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
@@ -97,8 +101,11 @@ public sealed partial class ItemService(
     IMediaUrlSigner signer,
     IEnumerable<ILibraryTypeHandler> typeHandlers,
     IEnumerable<ISettingsValidator> validators,
+    ITmdbClientProvider tmdb,
     TimeProvider time)
 {
+    public const int MaxCandidates = 20;
+    public const int MaxCandidateQueryLength = 200;
     public const int DefaultLimit = 100;
     public const int MaxLimit = 500;
     public const string LibraryDeletingCode = "library.deleting";
@@ -330,6 +337,44 @@ public sealed partial class ItemService(
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Item, id, new MetadataRefreshJobParameters()), cancellationToken)
             .ConfigureAwait(false);
         return new ItemResult<JobEnqueueResult>(job, StatusCodes.Status202Accepted);
+    }
+
+    /// <summary>
+    /// <c>GET /items/{id}/match/candidates</c> (D64): TMDB-Suche für Filme und Serien, ohne Suchtext mit Titel und Jahr des
+    /// Items, in der Sprache der Bibliothek. Ohne TMDB-Key oder bei Ausfall 503 <c>metadata.provider_unavailable</c>.
+    /// </summary>
+    public async Task<ItemResult<IReadOnlyList<MatchCandidate>>> MatchCandidatesAsync(Guid id, string? query, int? year, CancellationToken cancellationToken)
+    {
+        if (query is { Length: > MaxCandidateQueryLength } || year is < 1800 or > 2200)
+            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid,
+                $"query has at most {MaxCandidateQueryLength} characters, year is 1800 to 2200.");
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var item = await db.Items.AsNoTracking().Where(i => i.Id == id)
+            .Select(i => new { i.Kind, i.Title, i.Year, Settings = db.Libraries.Where(l => l.Id == i.LibraryId).Select(l => l.Settings).Single() })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (item is null)
+            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
+        if (item.Kind is not (ItemKind.Movie or ItemKind.Show))
+            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid,
+                "Candidates exist for movies and shows only.");
+        if (tmdb.Client is not { } client)
+            return ProviderUnavailable("No TMDB key is configured (Metadata:TmdbApiKey).");
+        var text = string.IsNullOrWhiteSpace(query) ? item.Title : query.Trim();
+        var wantedYear = string.IsNullOrWhiteSpace(query) ? year ?? item.Year : year;
+        try
+        {
+            var found = await client.SearchCandidatesAsync(item.Kind == ItemKind.Show, text, wantedYear,
+                LibrarySettingKeys.LanguageOf(LibrarySettingKeys.Parse(item.Settings)), MaxCandidates, cancellationToken).ConfigureAwait(false);
+            return new ItemResult<IReadOnlyList<MatchCandidate>>(
+                [.. found.Select(c => new MatchCandidate("tmdb", c.Id, c.Title, c.OriginalTitle, c.Year, c.Overview))], StatusCodes.Status200OK);
+        }
+        catch (TmdbUnavailableException)
+        {
+            return ProviderUnavailable("TMDB is not reachable.");
+        }
+
+        static ItemResult<IReadOnlyList<MatchCandidate>> ProviderUnavailable(string message) =>
+            ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice, message);
     }
 
     /// <summary><c>DELETE /items/{id}?purge=true</c> (D53): synchron prüfen, dann Job <c>item-purge</c>.</summary>

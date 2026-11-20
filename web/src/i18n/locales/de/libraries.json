@@ -34,6 +34,7 @@
       "folder_not_found": "Ein Ordner existiert nicht oder ist nicht lesbar.",
       "folder_overlap": "Ordner überschneiden sich, auch mit Ordnern anderer Bibliotheken.",
       "rating_country_invalid": "Das Land für die Altersfreigabe muss ein Ländercode nach ISO 3166-1 (zwei Buchstaben) sein.",
+      "rating_country_unsupported": "Für dieses Land gibt es noch keine Tabelle der Altersfreigaben.",
       "scan_schedule_invalid": "Der Scan-Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
       "arr_instance_not_found": "Diese *arr-Instanz gibt es nicht.",
       "busy": "In dieser Bibliothek läuft gerade ein Scan.",

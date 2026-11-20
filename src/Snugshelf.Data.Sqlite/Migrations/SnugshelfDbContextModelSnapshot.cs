@@ -543,6 +543,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<double?>("Progress")
                         .HasColumnType("REAL");
 
+                    b.Property<string>("Result")
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("StartedAt")
                         .HasColumnType("INTEGER");
 

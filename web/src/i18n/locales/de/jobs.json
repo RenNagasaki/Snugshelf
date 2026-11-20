@@ -4,7 +4,11 @@
       "failed": "Das Backup ist gescheitert."
     },
     "db": {
+      "maintenance_failed": "Die Datenbank-Pflege ist gescheitert.",
       "restored": "Abgebrochen, weil die Datenbank wiederhergestellt wurde."
+    },
+    "housekeeping": {
+      "step_failed": "Ein Aufräum-Schritt ist gescheitert, die übrigen Schritte liefen."
     },
     "jobs": {
       "invalid_parameters": "Die Parameter des Auftrags sind ungültig.",
@@ -15,6 +19,9 @@
       "restarted": "Der Auftrag wurde durch einen Neustart des Servers unterbrochen.",
       "shutdown": "Der Auftrag wurde beim Herunterfahren des Servers abgebrochen.",
       "unexpected_error": "Der Auftrag ist an einem unerwarteten Fehler gescheitert."
+    },
+    "nightly": {
+      "housekeeping_skipped": "Das nächtliche Aufräumen wurde ausgesetzt, weil das Backup gescheitert ist."
     }
   }
 }

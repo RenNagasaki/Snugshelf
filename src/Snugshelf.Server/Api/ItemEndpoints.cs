@@ -59,6 +59,13 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        items.MapGet("/{id:guid}/match/candidates", MatchCandidatesAsync)
+            .WithName("listMatchCandidates")
+            .WithSummary("Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
+            .WithDescription("400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         items.MapDelete("/{id:guid}", PurgeAsync)
             .WithName("purgeItem")
             .WithSummary("Hard delete a removed item with all descendants as job item-purge (D53), only with purge=true. 202 { jobId }.")
@@ -138,6 +145,13 @@ public static class ItemEndpoints
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> MatchAsync(
         Guid id, ItemMatchInput input, ItemService service, CancellationToken cancellationToken) =>
         Accepted(await service.MatchAsync(id, input, cancellationToken));
+
+    private static async Task<Results<Ok<IReadOnlyList<MatchCandidate>>, ProblemHttpResult>> MatchCandidatesAsync(
+        Guid id, string? query, int? year, ItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.MatchCandidatesAsync(id, query, year, cancellationToken);
+        return result.Value is { } candidates ? TypedResults.Ok(candidates) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> PurgeAsync(
         Guid id, bool? purge, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>

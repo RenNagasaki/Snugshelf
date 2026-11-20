@@ -13,6 +13,10 @@ Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Qu
 - **OpenAPI:** Jeder Debug-Build schreibt `docs/api/openapi.json` (`Microsoft.Extensions.ApiDescription.Server`, läuft `Program` als `GetDocument.Insider` ohne Startschritte). Nach API-Änderungen `cd web && npm run api:generate` (sonst rot bei `api:check`), beide Dateien einchecken. Laufzeit-Dokument unter `/api/v1/openapi.json`.
 - `dotnet run` nutzt das Profil `snugshelf` (Port 8420, Ordner unter `.local/`, gitignored).
 
+## Jobs und Zugriff (M1 Welle 0b)
+- `JobScheduler.JobContext.SetResult` hält die Zähler im Speicher, `RunAsync` schreibt sie mit dem Endzustand nach `Job.Result` (`JobResults.Write`: sortiert, höchstens 100 Schlüssel). `JobView.Result` liest sie per `JobResults.Read`.
+- `LibraryAccessService.SetAsync` schreibt bei jeder Änderung `LibraryAccessChanged` in derselben `SaveChanges` (Actor = FK auf `User`, Tests brauchen eine echte Admin-Zeile, wie `ItemHost`).
+
 ## Erweiterungspunkte (M1 Welle 2.0, D63)
 - `StartupSequence.RunModuleStepsAsync` ruft die `IStartupStep`s nach Schritt 10 und vor 13 (Plätze 11, 12, im Platz nach `Name`). `RestoreFollowUp` ruft die `IRestoreFollowUpStep`s nach Anmeldungen und Jobs, vor `DeleteMarkerAsync`, und ihre `IAfterCommit`s nach dem Commit. `housekeeping` (Plan `m1-nightly`) ruft die `IHousekeepingStep`s je Aufruf in eigener Transaktion. Reihenfolge, Transaktion und Audit bleiben im Host, Pläne ändern diese Methoden nicht.
 - Sichtbarkeit: `EventVisibility` bekommt `IItemVisibilityCache` per DI, `GET /events` füllt die Sicht eines Users beim Verbinden vor. `AuthRevocation.Apply/ApplyAll` verwirft sie mit dem Auth-Cache. `IRatingCountryCatalog` registriert der Host als `NoRatingCountries` vor den Modulen, ein Modul überschreibt es mit einer späteren Registrierung.

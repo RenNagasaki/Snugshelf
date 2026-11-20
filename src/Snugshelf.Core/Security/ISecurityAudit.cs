@@ -30,6 +30,12 @@ public enum SecurityAuditKind
     LibraryDeleted,
     LibraryDeleteCancelled,
 
+    /// <summary>Bibliotheken eines Users ersetzt (<c>PUT /users/{id}/libraries</c>), <c>Detail.added</c>/<c>removed</c> mit IDs.</summary>
+    LibraryAccessChanged,
+
+    /// <summary><c>MaxAge</c> oder <c>UnratedPolicy</c> eines Users geändert, <c>Detail</c> mit altem und neuem Wert (Plan <c>m1-age</c>).</summary>
+    UserRestrictionsChanged,
+
     /// <summary>Webhook-Secret einer *arr-Instanz ausgegeben (Anlegen oder Neusetzen), <c>Detail.renewed</c> unterscheidet.</summary>
     ArrWebhookSecretIssued,
 }

@@ -558,7 +558,7 @@ export interface paths {
         /** Libraries a user may see. Admins see all libraries regardless of this list. */
         get: operations["getUserLibraries"];
         /**
-         * Replace the libraries a user may see.
+         * Replace the libraries a user may see. A change is written to the security audit (LibraryAccessChanged).
          * @description 400 library.not_found: an id is unknown or the library is being deleted.
          */
         put: operations["setUserLibraries"];
@@ -682,6 +682,26 @@ export interface paths {
          * @description 400 item.match_invalid. 409 library.deleting.
          */
         post: operations["matchItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/match/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).
+         * @description 400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).
+         */
+        get: operations["listMatchCandidates"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1053,6 +1073,9 @@ export interface components {
             /** Format: date-time */
             finishedAt: null | string;
             error: null | string;
+            result: null | {
+                [key: string]: number | string;
+            };
         };
         JsonElement: unknown;
         JsonObject: Record<string, never>;
@@ -1112,6 +1135,15 @@ export interface components {
             deviceName: null | string;
             platform: null | string;
             appVersion: null | string;
+        };
+        MatchCandidate: {
+            provider: string;
+            id: string;
+            title: string;
+            originalTitle: null | string;
+            /** Format: int32 */
+            year: null | number | string;
+            overview: null | string;
         };
         PathMapping: {
             from: string;
@@ -3439,6 +3471,76 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listMatchCandidates: {
+        parameters: {
+            query?: {
+                query?: string;
+                year?: number | string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchCandidate"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

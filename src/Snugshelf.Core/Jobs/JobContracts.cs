@@ -121,6 +121,34 @@ public interface IJobContext
 
     /// <summary>0 bis 1. Gedrosselt in DB und SSE, der letzte Wert kommt immer an.</summary>
     void ReportProgress(double progress);
+
+    /// <summary>
+    /// Zähler des Laufs für <see cref="Job.Result"/> (D65): Schlüssel kebab-case oder <c>&lt;modul&gt;.&lt;zähler&gt;</c>,
+    /// höchstens <see cref="JobResults.MaxEntries"/>. Der letzte Aufruf gilt, geschrieben wird mit dem Endzustand
+    /// (auch bei <c>Failed</c> und <c>Interrupted</c>). Ins Log schreibt der Handler selbst.
+    /// </summary>
+    void SetResult(IReadOnlyDictionary<string, long> counters);
+}
+
+/// <summary>Grenzen und JSON-Form von <see cref="Job.Result"/> (D65).</summary>
+public static class JobResults
+{
+    public const int MaxEntries = 100;
+
+    public const int MaxKeyLength = 100;
+
+    public static string Write(IReadOnlyDictionary<string, long> counters)
+    {
+        ArgumentNullException.ThrowIfNull(counters);
+        if (counters.Count > MaxEntries)
+            throw new ArgumentException($"At most {MaxEntries} counters.", nameof(counters));
+        if (counters.Keys.FirstOrDefault(k => string.IsNullOrWhiteSpace(k) || k.Length > MaxKeyLength) is { } bad)
+            throw new ArgumentException($"Counter key '{bad}' is empty or longer than {MaxKeyLength}.", nameof(counters));
+        return JsonSerializer.Serialize(new SortedDictionary<string, long>(counters.ToDictionary(), StringComparer.Ordinal), JobJson.Options);
+    }
+
+    public static IReadOnlyDictionary<string, long>? Read(string? json) =>
+        json is null ? null : JsonSerializer.Deserialize<Dictionary<string, long>>(json, JobJson.Options);
 }
 
 /// <summary>Fachlicher Abbruch: Job endet mit <c>Failed</c> und <see cref="Code"/> in <see cref="Job.Error"/>.</summary>

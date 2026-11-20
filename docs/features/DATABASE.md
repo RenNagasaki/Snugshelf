@@ -53,11 +53,11 @@ Die Auswahl passiert **genau einmal**: `DatabaseProviders.Create(DatabaseSetting
 
 ### Fähigkeiten mit eigener Implementierung je Datenbank
 
-| Interface (in Core) | Postgres | SQLite |
+| Interface | Postgres | SQLite |
 |---|---|---|
 | `ISearchIndex` (Volltext + Tippfehler) | `tsvector` + `pg_trgm` (Ähnlichkeitssuche) | FTS5-Tabelle, Trigram-Tokenizer |
 | `IDatabaseBackup` | `pg_dump` (Custom-Format) als Job | `VACUUM INTO` als Job |
-| `IDatabaseMaintenance` | `VACUUM ANALYZE` (geplant) | `PRAGMA optimize`, `wal_checkpoint(TRUNCATE)` |
+| `IDatabaseMaintenance` (`Snugshelf.Data/Maintenance`, Fabrik `IDatabaseProvider.CreateMaintenance()` wie `CreateBackup()`, D66) | `VACUUM (ANALYZE)` außerhalb einer Transaktion | `PRAGMA optimize`, dann `wal_checkpoint(PASSIVE)`, `TRUNCATE` nur, wenn `PASSIVE` alles geschrieben hat (`TRUNCATE` wartet auf Leser und blockiert Schreiber) |
 | `IJobLock` (Aufgaben nur einmal laufen lassen) | in-process `SemaphoreSlim` je Schlüssel, weil D26 nur eine Instanz zulässt (keine Advisory Locks, die am Verbindungspool hingen) | gleich wie Postgres |
 | `IInstanceLock` (Start-Lock D26) | siehe „Start-Lock“ unten | exklusiv gelockte Datei `snugshelf.db.instance-lock` neben der DB |
 | Groß-/Kleinschreibung beim Sortieren/Filtern | ICU-Collation (nicht-deterministisch). `LIKE` darauf geht erst ab PG 18, deshalb D25. **Spike a (M0, gemessen 2026-11-18, Npgsql 10.0.3 gegen postgres:18.7 und 19rc2, ICU `und-u-ks-level2`, `deterministic: false`):** `Contains`/`StartsWith`/`EndsWith` mit Konstante → `LIKE '%x%'`/`'x%'`/`'%x'`, mit Parameter → `LIKE @p_contains` usw. (Muster im Code maskiert), mit Spalte als Muster → `strpos(a, b) > 0` bzw. `left(a, length(b)) = b` / `right(…)`, `IndexOf` → `strpos(a, b) - 1`. Alle Formen laufen auf der Collation und ignorieren Groß-/Kleinschreibung (PG 18: „Allow LIKE with nondeterministic collations“ und Positionssuche, [Release Notes 18](https://www.postgresql.org/docs/18/release-18.html)). `EF.Functions.ILike` scheitert mit `0A000` (feature_not_supported). Belegt durch `tests/Snugshelf.IntegrationTests/Postgres/CollationTranslationTests.cs`, dort auch der Entwurf des Wächters `ForbiddenSqlGuard` (`DbCommandInterceptor`, lehnt `ILIKE`, `SIMILAR TO` und die Regex-Operatoren ab), der in T6 in die Fixture beider Provider wandert. `ILIKE`, `SIMILAR TO` und Regex sind auf diesen Spalten verboten (nicht unterstützt), Suche läuft über `ISearchIndex` | `NOCASE` + eigene Sortier-Spalte `SortTitle` (normalisiert im Code) |
