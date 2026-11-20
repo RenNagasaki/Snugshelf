@@ -10,6 +10,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -86,6 +87,14 @@ public sealed class ArrTests(PostgresFixture postgres)
             return (await response.Content.ReadFromJsonAsync<LibraryView>(Json, Ct))!;
         }
 
+        /// <summary>Der Test-Admin als Zeile, damit das Audit (FK <c>ActorId</c>) auf ihn zeigen kann.</summary>
+        public async Task AddAdminAsync()
+        {
+            await using var context = await host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct);
+            context.Users.Add(new User { Id = AdminId, Name = "admin", NameKey = User.NormalizeName("admin"), Role = UserRole.Admin, CreatedAt = DateTimeOffset.UtcNow });
+            await context.SaveChangesAsync(Ct);
+        }
+
         public async Task<List<Job>> ScanJobsAsync()
         {
             var contexts = host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
@@ -114,7 +123,9 @@ public sealed class ArrTests(PostgresFixture postgres)
             configure?.Invoke(services);
         }, Ct);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
-        return new Running(db, host, arr);
+        var running = new Running(db, host, arr);
+        await running.AddAdminAsync();
+        return running;
     }
 
     private static async Task<string> CodeAsync(HttpResponseMessage response) =>
@@ -285,6 +296,15 @@ public sealed class ArrTests(PostgresFixture postgres)
         // Ein neues Secret ersetzt das alte.
         var renewed = (await (await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{sonarr.Instance.Id}/webhook-secret")).Content.ReadFromJsonAsync<ArrWebhookSecret>(Json, Ct))!;
         Assert.NotEqual(sonarr.WebhookSecret, renewed.WebhookSecret);
+
+        // Anlegen und Neusetzen landen im Sicherheits-Audit, das Secret selbst nie.
+        await using var context = await running.Host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct);
+        var audits = await context.SecurityAudits.AsNoTracking().Where(a => a.Kind == SecurityAuditKind.ArrWebhookSecretIssued).ToListAsync(Ct);
+        Assert.Equal(2, audits.Count);
+        Assert.All(audits, a => Assert.Equal(running.AdminId, a.ActorId));
+        Assert.All(audits, a => Assert.Contains(sonarr.Instance.Id.ToString(), a.Detail, StringComparison.Ordinal));
+        Assert.All(audits, a => Assert.DoesNotContain(renewed.WebhookSecret, a.Detail, StringComparison.Ordinal));
+        Assert.Single(audits, a => a.Detail.Contains("\"renewed\":true", StringComparison.Ordinal));
     }
 
     [Fact]

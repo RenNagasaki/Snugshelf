@@ -67,7 +67,11 @@ public static class CliDispatcher
 
         Commands:
           healthcheck   Ask the running server on this machine for /health/live (exit 0 = healthy).
-          db upgrade    Apply pending database migrations while the server is stopped.
+          db upgrade [--no-backup]
+                        Apply pending database migrations while the server is stopped (takes a backup first).
+          db backup     Write a backup archive (database and /config/keys) while the server is stopped.
+          db restore <archive> [--keep-logins] [--no-safety-backup] [--passphrase-file <file>]
+                        Restore an archive while the server is stopped (saves the current state first).
           admin reset-password <user>
                         Emergency access: print a one-time reset code (valid 1 h), also while the server runs.
           admin list    List the admins.

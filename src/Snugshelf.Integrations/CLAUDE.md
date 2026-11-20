@@ -8,7 +8,7 @@ Sonarr/Radarr-Anbindung (D20). Überblick in `docs/ARCHITECTURE.md` §5 „Umset
 - `ArrPathMapper` (`IPathMapper`) und `ArrPaths` (lokale Pfade: absolut, `/`-getrennt, ohne `.`/`..`). Bibliotheksordner prüft der Aufrufer mit `ArrPaths.IsUnder`, nie per `StartsWith`.
 - `ArrDateAdded` (`IArrDateAdded`): Radarr ein Aufruf `GET /movie`, Sonarr `GET /series` + `GET /episodefile?seriesId=` je Serie mit Dateien unter einem Bibliotheksordner (ohne `seriesId` antwortet Sonarr 400). Fehler der Instanz → leeres Ergebnis, kein Wurf.
 - `ArrWebhookReceiver` + `ArrScanDebouncer` (Hosted Service, Optionen `ArrWebhookOptions`): Payload → Teil-Scan-Ordner → ein `scan` je Bibliothek über `IJobScheduler` (Welle-0-Vertrag, nicht der Scanner).
-- `ArrSecrets`: API-Key per Data Protection (Zweck nie ändern), Webhook-Secret als SHA-256.
+- `ArrSecrets`: API-Key per Data Protection (Zweck nie ändern), Webhook-Secret als SHA-256. Anlegen und Neusetzen des Secrets schreiben `SecurityAuditKind.ArrWebhookSecretIssued` in derselben Transaktion (`Detail.renewed`), deshalb nehmen `CreateAsync`/`RenewWebhookSecretAsync` Handelnden und IP. Tests: der Test-Admin muss als User-Zeile existieren (FK `ActorId`, `ArrTests.Running.AddAdminAsync`).
 
 ## Regeln und Stolpersteine
 - Das Projekt hat `FrameworkReference Microsoft.AspNetCore.App` (Data Protection, `IHttpClientFactory`, Hosting, `StatusCodes`), keine Zusatzpakete.

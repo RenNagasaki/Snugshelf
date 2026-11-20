@@ -5,7 +5,7 @@ Fachlich: `docs/features/DATABASE.md` „Backup und Restore“ (dort auch „Ums
 ## Aufbau
 - **Provider-Teil** in `Snugshelf.Data/Backup/IDatabaseBackup` (über `IDatabaseProvider.CreateBackup()`): Dump, `StageRestoreAsync` (Marke `InProgress` + Einspielen), Marke lesen/`Ready`/löschen. Raw SQL und Werkzeuge nur in `Data.Postgres/Backup` und `Data.Sqlite/Backup`. Die Marke `snugshelf_restore_pending` liegt außerhalb des EF-Modells.
 - **Host-Teil** hier: `BackupArchive` (Format, Verschlüsselung), `BackupService` (ein Archiv, gemeinsam für Job, `db backup`, Backup vor der Migration und `pre-restore`, Rotation), `BackupJobHandler` (Job `backup`, Lock `backup`, Hinweis `backup.failed`), `RestoreService` (`db restore`), `RestoreFollowUp` (Startschritt 9), `BackupExitCodes` (71, 76, 1; `Startup/ExitCodes` gehört nicht zum Plan), DI in `BackupServices`.
-- Startschritt 7 und das Backup vor der Migration stecken in `Database/DatabaseStartup` (Delegat `backupBeforeMigration`, gesetzt von `StartupSequence` und `Cli/CliDatabase`). `DatabaseProviders.CreateStartup` setzt ihn nicht, der Host nutzt es deshalb nicht mehr.
+- Startschritt 7 und das Backup vor der Migration stecken in `Database/DatabaseStartup` (Delegat `backupBeforeMigration`, gesetzt von `StartupSequence` und `Cli/CliDatabase`).
 
 ## Regeln und Fallen
 - Locks: `backup` (Rang 10) im Job, `keys` (70) nur beim Kopieren von `/config/keys`. In der CLI sind beide nur prozessintern (`InProcessJobLock`).

@@ -107,7 +107,7 @@ public static class AuthEndpoints
     private static async Task<Results<NoContent, ProblemHttpResult>> LogoutAsync(ClaimsPrincipal user, AuthService auth, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId || SnugshelfClaims.DeviceId(user) is not { } deviceId)
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         await auth.LogoutAsync(userId, deviceId, cancellationToken);
         return TypedResults.NoContent();
     }
@@ -117,7 +117,7 @@ public static class AuthEndpoints
     {
         if (SnugshelfClaims.UserId(user) is not { } userId
             || !await auth.LogoutAllAsync(userId, context.Connection.RemoteIpAddress, cancellationToken))
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         return TypedResults.NoContent();
     }
 

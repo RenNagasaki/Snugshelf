@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -84,9 +85,11 @@ public static class ArrEndpoints
             : ApiProblem.Create(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
 
     private static async Task<Results<Created<ArrInstanceCreated>, ProblemHttpResult>> CreateAsync(
-        ArrInstanceInput input, ArrInstanceService instances, CancellationToken cancellationToken)
+        ArrInstanceInput input, ClaimsPrincipal user, HttpContext context, ArrInstanceService instances, CancellationToken cancellationToken)
     {
-        var result = await instances.CreateAsync(input, cancellationToken);
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return ApiProblem.NotSignedIn();
+        var result = await instances.CreateAsync(input, actorId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
         return result.Value is { } created
             ? TypedResults.Created($"integrations/arr/{created.Instance.Id}", created)
             : ApiProblem.Create(result.Status, result.Code!, result.Message!);
@@ -111,9 +114,12 @@ public static class ArrEndpoints
         return result.Value is { } test ? TypedResults.Ok(test) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
-    private static async Task<Results<Ok<ArrWebhookSecret>, ProblemHttpResult>> RenewSecretAsync(Guid id, ArrInstanceService instances, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<ArrWebhookSecret>, ProblemHttpResult>> RenewSecretAsync(
+        Guid id, ClaimsPrincipal user, HttpContext context, ArrInstanceService instances, CancellationToken cancellationToken)
     {
-        var result = await instances.RenewWebhookSecretAsync(id, cancellationToken);
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return ApiProblem.NotSignedIn();
+        var result = await instances.RenewWebhookSecretAsync(id, actorId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
         return result.Value is { } secret ? TypedResults.Ok(secret) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 

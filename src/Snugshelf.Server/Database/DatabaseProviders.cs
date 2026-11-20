@@ -46,16 +46,4 @@ public static class DatabaseProviders
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpoints.ReadyTag]);
         return services;
     }
-
-    /// <summary>Startschritte 4 bis 8 für den Host: dieselbe Logik wie die CLI, Meldungen ins Log.</summary>
-    public static DatabaseStartup CreateStartup(IServiceProvider services, ILogger logger)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        return new DatabaseStartup(
-            services.GetRequiredService<IDatabaseProvider>(),
-            services.GetRequiredService<IInstanceLock>(),
-            services.GetRequiredService<DatabaseMigrator>(),
-            services.GetRequiredService<ProviderLockFile>(),
-            new LoggerStartupReporter(logger));
-    }
 }

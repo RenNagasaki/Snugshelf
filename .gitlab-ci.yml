@@ -280,6 +280,9 @@ smoke:image:
       test "$(docker exec "$SNUG" cat /config/database.lock)" = sqlite
       docker exec "$SNUG" /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
       docker exec "$SNUG" sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
+      # SkiaSharp (Bilder-Cache, M1): Native-Lib der Plattform liegt im Image und findet alle Abhängigkeiten.
+      docker exec "$SNUG" sh -c 'case "$(uname -m)" in x86_64) a=x64;; aarch64) a=arm64;; *) exit 1;; esac; ldd /app/runtimes/linux-$a/native/libSkiaSharp.so' > skia.log 2>&1
+      cat skia.log; if grep -q "not found" skia.log; then echo "libSkiaSharp dependency missing"; exit 1; fi
       expect_exit 75 "D26" --volumes-from "$SNUG" -e "$LITE" "$IMAGE_TAG"
       # /setup ohne Token → 403 (Ausstiegskriterium M0). Das Image hat kein curl, busybox teilt das Netz des Containers.
       set +e; docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- --header 'Content-Type: application/json' \

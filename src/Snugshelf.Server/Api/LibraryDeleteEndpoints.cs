@@ -38,7 +38,7 @@ public static class LibraryDeleteEndpoints
         Guid id, ClaimsPrincipal user, LibraryService libraries, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         var result = await libraries.DeleteAsync(id, actorId, cancellationToken);
         return result.JobId is { } jobId
             ? TypedResults.Accepted($"jobs/{jobId}", new JobAccepted(jobId))
@@ -49,7 +49,7 @@ public static class LibraryDeleteEndpoints
         Guid id, ClaimsPrincipal user, LibraryService libraries, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         var result = await libraries.CancelDeleteAsync(id, actorId, cancellationToken);
         return result.Library is { } library ? TypedResults.Ok(library) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }

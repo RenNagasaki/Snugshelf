@@ -89,7 +89,7 @@ public static class UserEndpoints
         ChangePasswordRequest request, ClaimsPrincipal user, HttpContext context, AuthService auth, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId || SnugshelfClaims.DeviceId(user) is not { } deviceId)
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         var result = await auth.ChangePasswordAsync(userId, deviceId, request.CurrentPassword, request.NewPassword,
             context.Connection.RemoteIpAddress, cancellationToken);
         return AuthEndpoints.ToResult(context, result);
@@ -98,7 +98,7 @@ public static class UserEndpoints
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetMeAsync(ClaimsPrincipal user, UserAdminService users, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId && await users.GetAsync(userId, cancellationToken) is { } view
             ? TypedResults.Ok(view)
-            : NotSignedIn();
+            : ApiProblem.NotSignedIn();
 
     private static async Task<Ok<IReadOnlyList<UserView>>> ListAsync(UserAdminService users, CancellationToken cancellationToken) =>
         TypedResults.Ok(await users.ListAsync(cancellationToken));
@@ -112,7 +112,7 @@ public static class UserEndpoints
         InviteRequest request, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return NotSignedIn();
+            return ApiProblem.NotSignedIn();
         if (ParseRole(request.Role ?? SnugshelfClaims.UserRole) is not { } role)
             return InvalidRole();
         var result = await users.InviteAsync(actorId, role, request.IsGuest, request.MaxAge, request.LibraryIds, Ip(context), cancellationToken);
@@ -124,7 +124,7 @@ public static class UserEndpoints
         Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return NotSignedIn();
+            return ApiProblem.NotSignedIn();
         var result = await users.CreateResetCodeAsync(actorId, id, Ip(context), cancellationToken);
         NoStore(context);
         return result.Value is { } created ? TypedResults.Created((string?)null, created) : Problem(result);
@@ -157,7 +157,7 @@ public static class UserEndpoints
         Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken, bool purgeHistory = false)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return NotSignedIn();
+            return ApiProblem.NotSignedIn();
         var result = await users.DeleteAsync(actorId, id, purgeHistory, Ip(context), cancellationToken);
         return result.Code is null ? TypedResults.NoContent() : Problem(result);
     }
@@ -165,7 +165,7 @@ public static class UserEndpoints
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> RunAsync(ClaimsPrincipal user, Func<Guid, Task<UserResult<UserView>>> action)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return NotSignedIn();
+            return ApiProblem.NotSignedIn();
         var result = await action(actorId);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
@@ -183,8 +183,6 @@ public static class UserEndpoints
     private static void NoStore(HttpContext context) => context.Response.Headers.CacheControl = "no-store";
 
     private static ProblemHttpResult Problem<T>(UserResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Title!);
-
-    private static ProblemHttpResult NotSignedIn() => ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
 
     private static ProblemHttpResult InvalidRole() => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "role must be 'admin' or 'user'.");
 }

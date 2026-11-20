@@ -162,6 +162,68 @@
     },
     "request": {
       "rate_limited": "Zu viele Anfragen. Bitte kurz warten."
+    },
+    "arr": {
+      "not_found": "Diese *arr-Instanz gibt es nicht.",
+      "name_invalid": "Der Name ist ungültig.",
+      "kind_invalid": "Die Art muss Sonarr oder Radarr sein.",
+      "url_invalid": "Die URL ist ungültig.",
+      "api_key_required": "Ein API-Key ist nötig.",
+      "path_mapping_invalid": "Eine Pfadzuordnung ist ungültig.",
+      "instance_in_use": "Bibliotheken nutzen diese Instanz noch. Erst die Bibliotheken lösen.",
+      "unreachable": "Die *arr-Instanz ist nicht erreichbar.",
+      "unauthorized": "Die *arr-Instanz lehnt den API-Key ab.",
+      "bad_response": "Die *arr-Instanz hat unerwartet geantwortet.",
+      "kind_mismatch": "Die Instanz ist von einer anderen Art als angegeben.",
+      "api_key_unreadable": "Der gespeicherte API-Key ist nicht mehr lesbar. Bitte neu eingeben.",
+      "webhook_payload_invalid": "Der Webhook-Inhalt ist ungültig.",
+      "webhook_unauthorized": "Das Webhook-Secret ist falsch."
+    },
+    "scan": {
+      "folder_outside_library": "Der Ordner liegt in keinem Ordner dieser Bibliothek.",
+      "folder_unavailable": "Ein Ordner der Bibliothek fehlt oder ist nicht eingebunden.",
+      "invalid_target": "Das Ziel des Scans ist ungültig.",
+      "mass_loss": "Scan angehalten: Zu viele Dateien fehlen. Bitte prüfen, ob alle Ordner eingebunden sind."
+    },
+    "item": {
+      "not_found": "Diesen Eintrag gibt es nicht.",
+      "not_removed": "Nur entfernte Einträge lassen sich endgültig löschen.",
+      "purge_required": "Einträge werden nur endgültig gelöscht, und nur wenn sie entfernt sind.",
+      "ordering_unavailable": "Diese Episodenordnung ist nicht verfügbar.",
+      "setting_invalid": "Eine Einstellung ist ungültig.",
+      "field_invalid": "Ein Feld ist ungültig.",
+      "match_invalid": "Die Zuordnung braucht einen Anbieter (tmdb, imdb, tvdb) mit gültiger ID.",
+      "conflict": "Der Eintrag wurde inzwischen geändert. Bitte neu laden.",
+      "cursor_invalid": "Die Seitenposition ist ungültig. Bitte neu laden."
+    },
+    "image": {
+      "not_found": "Dieses Bild gibt es nicht.",
+      "format_invalid": "Das Format muss webp, jpeg oder avif sein.",
+      "width_invalid": "Die Breite ist ungültig."
+    },
+    "media": {
+      "token_invalid": "Der Medien-Link ist ungültig.",
+      "token_expired": "Der Medien-Link ist abgelaufen."
+    },
+    "metadata": {
+      "refresh_failed": "Die Metadaten ließen sich nicht aktualisieren.",
+      "provider_unavailable": "Ein Metadaten-Anbieter ist nicht erreichbar.",
+      "ordering_failed": "Die Episodenordnung ließ sich nicht laden."
+    },
+    "library": {
+      "deleting": "Diese Bibliothek wird gerade gelöscht.",
+      "delete_failed": "Das Löschen der Bibliothek ist gescheitert. Erneut löschen oder zurückholen.",
+      "delete_resumed": "Das Löschen der Bibliothek wurde fortgesetzt.",
+      "type_unknown": "Der Bibliothekstyp ist unbekannt."
+    },
+    "backup": {
+      "failed": "Das Backup ist gescheitert."
+    },
+    "db": {
+      "restored": "Abgebrochen, weil die Datenbank wiederhergestellt wurde."
+    },
+    "jobs": {
+      "invalid_parameters": "Die Parameter des Auftrags sind ungültig."
     }
   }
 }

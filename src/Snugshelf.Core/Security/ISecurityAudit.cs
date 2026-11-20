@@ -29,6 +29,9 @@ public enum SecurityAuditKind
     ItemPurged,
     LibraryDeleted,
     LibraryDeleteCancelled,
+
+    /// <summary>Webhook-Secret einer *arr-Instanz ausgegeben (Anlegen oder Neusetzen), <c>Detail.renewed</c> unterscheidet.</summary>
+    ArrWebhookSecretIssued,
 }
 
 /// <summary>

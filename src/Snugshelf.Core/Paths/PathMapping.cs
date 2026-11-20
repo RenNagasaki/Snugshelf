@@ -9,7 +9,12 @@ public sealed record PathMapping(string From, string To);
 /// </summary>
 public interface IPathMapper
 {
-    /// <summary>Fremder Pfad → Snugshelf-Pfad, <c>null</c>, wenn kein Mapping passt und der Pfad auch so unter keinem Bibliotheksordner liegt.</summary>
+    /// <summary>
+    /// Fremder Pfad → Snugshelf-Pfad. Passt kein Mapping, kommt der Pfad unverändert zurück (Snugshelf und Fremdsystem
+    /// sehen dieselben Mounts). <c>null</c> nur bei einem unbrauchbaren Pfad (leer, nicht absolut, <c>..</c>-Segmente).
+    /// Ob das Ergebnis unter einem Bibliotheksordner liegt, prüft der Aufrufer, die Methode kennt die Ordner nicht
+    /// (Review Welle 1 GAP-6).
+    /// </summary>
     string? ToLocal(string foreignPath, IReadOnlyList<PathMapping> mappings);
 
     /// <summary>Snugshelf-Pfad → fremder Pfad, <c>null</c> ohne passendes Mapping.</summary>

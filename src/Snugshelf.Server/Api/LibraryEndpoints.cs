@@ -49,7 +49,7 @@ public static class LibraryEndpoints
         ClaimsPrincipal user, LibraryService libraries, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
-            return Unauthorized();
+            return ApiProblem.NotSignedIn();
         return TypedResults.Ok(await libraries.ListAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken));
     }
 
@@ -57,7 +57,7 @@ public static class LibraryEndpoints
         Guid id, ClaimsPrincipal user, LibraryService libraries, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
-            return Unauthorized();
+            return ApiProblem.NotSignedIn();
         return await libraries.GetAsync(id, userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is { } library
             ? TypedResults.Ok(library)
             : ApiProblem.Create(StatusCodes.Status404NotFound, LibraryService.NotFoundCode, "Library not found.");
@@ -78,7 +78,4 @@ public static class LibraryEndpoints
         var result = await libraries.UpdateAsync(id, input, cancellationToken);
         return result.Library is { } library ? TypedResults.Ok(library) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
-
-    private static ProblemHttpResult Unauthorized() =>
-        ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
 }

@@ -162,6 +162,68 @@
     },
     "request": {
       "rate_limited": "Too many requests. Please wait a moment."
+    },
+    "arr": {
+      "not_found": "This *arr instance does not exist.",
+      "name_invalid": "The name is not valid.",
+      "kind_invalid": "The kind must be Sonarr or Radarr.",
+      "url_invalid": "The URL is not valid.",
+      "api_key_required": "An API key is required.",
+      "path_mapping_invalid": "A path mapping is not valid.",
+      "instance_in_use": "Libraries still use this instance. Unlink the libraries first.",
+      "unreachable": "The *arr instance cannot be reached.",
+      "unauthorized": "The *arr instance rejects the API key.",
+      "bad_response": "The *arr instance sent an unexpected answer.",
+      "kind_mismatch": "The instance is of a different kind than given.",
+      "api_key_unreadable": "The stored API key can no longer be read. Please enter it again.",
+      "webhook_payload_invalid": "The webhook payload is not valid.",
+      "webhook_unauthorized": "The webhook secret is wrong."
+    },
+    "scan": {
+      "folder_outside_library": "The folder is not inside a folder of this library.",
+      "folder_unavailable": "A folder of the library is missing or not mounted.",
+      "invalid_target": "The scan target is not valid.",
+      "mass_loss": "Scan stopped: too many files are missing. Check that all folders are mounted."
+    },
+    "item": {
+      "not_found": "This item does not exist.",
+      "not_removed": "Only removed items can be purged.",
+      "purge_required": "Items are only purged, and only once they are removed.",
+      "ordering_unavailable": "This episode ordering is not available.",
+      "setting_invalid": "A setting is not valid.",
+      "field_invalid": "A field is not valid.",
+      "match_invalid": "The match needs a provider (tmdb, imdb, tvdb) with a valid ID.",
+      "conflict": "The item was changed in the meantime. Please reload.",
+      "cursor_invalid": "The page position is not valid. Please reload."
+    },
+    "image": {
+      "not_found": "This image does not exist.",
+      "format_invalid": "The format must be webp, jpeg or avif.",
+      "width_invalid": "The width is not valid."
+    },
+    "media": {
+      "token_invalid": "The media link is not valid.",
+      "token_expired": "The media link has expired."
+    },
+    "metadata": {
+      "refresh_failed": "The metadata could not be refreshed.",
+      "provider_unavailable": "A metadata provider cannot be reached.",
+      "ordering_failed": "The episode ordering could not be loaded."
+    },
+    "library": {
+      "deleting": "This library is being deleted.",
+      "delete_failed": "Deleting the library failed. Delete again or cancel the deletion.",
+      "delete_resumed": "Deleting the library was resumed.",
+      "type_unknown": "The library type is unknown."
+    },
+    "backup": {
+      "failed": "The backup failed."
+    },
+    "db": {
+      "restored": "Stopped because the database was restored."
+    },
+    "jobs": {
+      "invalid_parameters": "The job parameters are not valid."
     }
   }
 }

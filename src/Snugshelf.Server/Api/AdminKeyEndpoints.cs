@@ -33,7 +33,7 @@ public static class AdminKeyEndpoints
         RotateKeysRequest request, ClaimsPrincipal user, HttpContext context, KeyRotationService rotation, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         var result = await rotation.RotateNowAsync(actorId, request.Password, request.RevokeLogins ?? true,
             context.Connection.RemoteIpAddress, cancellationToken);
         if (result.Value is { } view)

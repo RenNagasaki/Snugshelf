@@ -37,7 +37,7 @@ public static class AdminNoticeEndpoints
         Guid id, ClaimsPrincipal user, AdminNoticeService notices, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
-            return ApiProblem.Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+            return ApiProblem.NotSignedIn();
         var notice = await notices.AcknowledgeAsync(id, userId, cancellationToken);
         return notice is null
             ? ApiProblem.Create(StatusCodes.Status404NotFound, NotFoundCode, "Notice not found.")

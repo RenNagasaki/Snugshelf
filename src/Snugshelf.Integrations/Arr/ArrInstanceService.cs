@@ -1,9 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Data.Security;
 
 namespace Snugshelf.Integrations.Arr;
 
@@ -94,7 +97,7 @@ public sealed class ArrInstanceService(
         return instance is null ? null : View(instance, await LibraryLinksAsync(db, cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task<ArrResult<ArrInstanceCreated>> CreateAsync(ArrInstanceInput input, CancellationToken cancellationToken)
+    public async Task<ArrResult<ArrInstanceCreated>> CreateAsync(ArrInstanceInput input, Guid actorId, string? ip, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Kind is not { } kind || !Enum.IsDefined(kind))
@@ -116,6 +119,7 @@ public sealed class ArrInstanceService(
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         db.ArrInstances.Add(instance);
+        AuditSecretIssued(db, instance.Id, renewed: false, actorId, ip);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         var view = View(instance, new Dictionary<Guid, List<Guid>>());
         return new ArrResult<ArrInstanceCreated>(new ArrInstanceCreated(view, secret), StatusCodes.Status201Created);
@@ -157,8 +161,8 @@ public sealed class ArrInstanceService(
         return new ArrResult<ArrInstanceView>(view, StatusCodes.Status200OK);
     }
 
-    /// <summary>Neues Webhook-Secret, das alte gilt sofort nicht mehr.</summary>
-    public async Task<ArrResult<ArrWebhookSecret>> RenewWebhookSecretAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>Neues Webhook-Secret, das alte gilt sofort nicht mehr. Audit in derselben Transaktion (CLAUDE.md T10).</summary>
+    public async Task<ArrResult<ArrWebhookSecret>> RenewWebhookSecretAsync(Guid id, Guid actorId, string? ip, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var instance = await db.ArrInstances.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
@@ -166,9 +170,15 @@ public sealed class ArrInstanceService(
             return ArrResult<ArrWebhookSecret>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
         var secret = ArrSecrets.NewWebhookSecret();
         instance.WebhookSecretHash = ArrSecrets.HashWebhookSecret(secret);
+        AuditSecretIssued(db, instance.Id, renewed: true, actorId, ip);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new ArrResult<ArrWebhookSecret>(new ArrWebhookSecret(secret), StatusCodes.Status200OK);
     }
+
+    /// <summary>Ein ausgegebenes Webhook-Secret gewährt Zugang zu <c>/hooks/arr/{id}</c>, deshalb ein Audit-Eintrag.</summary>
+    private void AuditSecretIssued(SnugshelfDbContext db, Guid instanceId, bool renewed, Guid actorId, string? ip) =>
+        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.ArrWebhookSecretIssued,
+            new JsonObject { ["arrInstanceId"] = instanceId.ToString(), ["renewed"] = renewed }, ActorId: actorId, Ip: ip), time.GetUtcNow());
 
     /// <summary>Verbindungstest: Status (Name, Version, passt die Art?) und Root-Folder samt abgebildetem lokalen Pfad.</summary>
     public async Task<ArrResult<ArrTestResult>> TestAsync(Guid id, CancellationToken cancellationToken)
