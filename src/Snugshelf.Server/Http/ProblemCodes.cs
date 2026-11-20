@@ -92,11 +92,11 @@ public static class ApiProblem
             detail: detail,
             extensions: new Dictionary<string, object?> { [ProblemCodes.Extension] = code });
 
-    /// <summary><c>Retry-After</c> in ganzen Sekunden, mindestens 1 (429 aus Rate-Limit und Drosselung).</summary>
     /// <summary>401 für Endpunkte, die den angemeldeten User brauchen, aber keine <c>sub</c>-Claim finden.</summary>
     public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult NotSignedIn() =>
         Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
 
+    /// <summary><c>Retry-After</c> in ganzen Sekunden, mindestens 1 (429 aus Rate-Limit und Drosselung).</summary>
     public static void SetRetryAfter(HttpResponse response, TimeSpan wait)
     {
         ArgumentNullException.ThrowIfNull(response);
