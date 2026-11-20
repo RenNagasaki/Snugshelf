@@ -1,0 +1,101 @@
+namespace Snugshelf.Core.Entities;
+
+// Metadaten eines Items (M1 Welle 1, DATA_MODEL „Person/Credit, Genre, Tag, Collection (n:m)“). Die Zuordnungen sind
+// Bestandteile des Items (FK CASCADE, D53), die Stammzeilen (Genre, Tag, Person, Collection) teilen sich alle Items und
+// werden über NameKey gefunden. Verwaiste Stammzeilen räumt housekeeping ab (Welle 2), sie stören nicht.
+
+/// <summary>Ein Genre („Drama“). <see cref="NameKey"/> = Name in Kleinbuchstaben, eindeutig.</summary>
+public sealed class Genre : Entity
+{
+    public const int MaxNameLength = 100;
+
+    public required string Name { get; set; }
+
+    public required string NameKey { get; set; }
+}
+
+/// <summary>Zuordnung Item ↔ Genre.</summary>
+public sealed class ItemGenre
+{
+    public Guid ItemId { get; set; }
+
+    public Guid GenreId { get; set; }
+}
+
+/// <summary>Ein Schlagwort (NFO <c>&lt;tag&gt;</c>, TMDB-Keywords). <see cref="NameKey"/> wie bei <see cref="Genre"/>.</summary>
+public sealed class Tag : Entity
+{
+    public const int MaxNameLength = 100;
+
+    public required string Name { get; set; }
+
+    public required string NameKey { get; set; }
+}
+
+/// <summary>Zuordnung Item ↔ Tag.</summary>
+public sealed class ItemTag
+{
+    public Guid ItemId { get; set; }
+
+    public Guid TagId { get; set; }
+}
+
+/// <summary>
+/// Eine Person (Schauspieler, Regie …). Mit <see cref="TmdbId"/> eindeutig über die ID, sonst über <see cref="NameKey"/>
+/// (Personen aus NFO ohne ID).
+/// </summary>
+public sealed class Person : Entity
+{
+    public const int MaxNameLength = 200;
+
+    public required string Name { get; set; }
+
+    public required string NameKey { get; set; }
+
+    public string? TmdbId { get; set; }
+}
+
+/// <summary>Mitwirkung einer Person an einem Item. Je Item sortiert nach <see cref="Order"/>.</summary>
+public sealed class Credit : Entity
+{
+    public const int MaxRoleLength = 300;
+
+    public Guid ItemId { get; set; }
+
+    public Guid PersonId { get; set; }
+
+    public CreditKind Kind { get; set; }
+
+    /// <summary>Rolle eines Schauspielers bzw. Aufgabe („Director“).</summary>
+    public string? Role { get; set; }
+
+    public int Order { get; set; }
+}
+
+public enum CreditKind
+{
+    Actor,
+    Director,
+    Writer,
+    Producer,
+}
+
+/// <summary>Eine Sammlung („Der Herr der Ringe – Filmreihe“, NFO <c>&lt;set&gt;</c>, TMDB <c>belongs_to_collection</c>).</summary>
+public sealed class Collection : Entity
+{
+    public const int MaxNameLength = 300;
+
+    public required string Name { get; set; }
+
+    public required string NameKey { get; set; }
+
+    public string? TmdbId { get; set; }
+}
+
+/// <summary>Zuordnung Item ↔ Sammlung.</summary>
+public sealed class ItemCollection
+{
+    public Guid ItemId { get; set; }
+
+    public Guid CollectionId { get; set; }
+}

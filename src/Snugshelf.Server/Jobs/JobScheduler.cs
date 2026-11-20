@@ -155,6 +155,8 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
         _ = _handlers.Value;
         foreach (var recovery in _services.GetServices<IJobStartupRecovery>())
             await recovery.RecoverAsync(this, stoppingToken).ConfigureAwait(false);
+        foreach (var recovery in _services.GetServices<IModuleJobRecovery>())
+            await recovery.RecoverAsync(this, stoppingToken).ConfigureAwait(false);
 
         await _enqueueLock.WaitAsync(stoppingToken).ConfigureAwait(false);
         try

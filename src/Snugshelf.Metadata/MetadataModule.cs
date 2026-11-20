@@ -1,12 +1,52 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Playback;
+using Snugshelf.Core.Security;
+using Snugshelf.Data.Items;
+using Snugshelf.Metadata.Http;
+using Snugshelf.Metadata.Images;
+using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata;
 
 /// <summary>
-/// DI des Moduls <c>Metadata</c> (M1 Welle 1, Plan <c>metadata</c>): Provider, Bilder-Cache, Job-Handler
-/// <c>metadata-refresh</c>, Abonnent von <c>ItemsScanned</c>. Der Host ruft das schon auf.
+/// DI des Moduls <c>Metadata</c> (M1 Welle 1, Plan <c>m1-metadata</c>): Provider (NFO, TMDB), Bilder-Cache mit SSRF-Schutz,
+/// Job <c>metadata-refresh</c> samt Wiederaufnahme, Abonnent von <c>ItemsScanned</c>, Items-API. Dazu die harte Löschung
+/// (<see cref="ItemPurgeServices"/> aus <c>Data/Items</c>), weil der Host nur die Modul-Methoden aufruft. Der Host ruft das schon auf.
 /// </summary>
 public static class MetadataModule
 {
-    public static IServiceCollection AddSnugshelfMetadata(this IServiceCollection services) => services;
+    public static IServiceCollection AddSnugshelfMetadata(this IServiceCollection services)
+    {
+        services.AddSnugshelfItemPurge();
+
+        services.AddSingleton<ImageStore>();
+        services.AddSingleton<IImageFiles>(sp => sp.GetRequiredService<ImageStore>());
+        services.AddSingleton<ImageService>();
+        services.AddSingleton<SafeDownloader>();
+        services.AddSingleton<ITmdbClientProvider, TmdbClientProvider>();
+        services.AddSingleton<MetadataRefresher>();
+        services.AddSingleton<IJobHandler, MetadataRefreshJobHandler>();
+        services.AddSingleton<IModuleJobRecovery, MetadataRefreshRecovery>();
+        services.AddHostedService<ItemsScannedSubscriber>();
+        services.AddSingleton<ISettingsValidator, MetadataSettingsValidator>();
+        services.AddSingleton<ItemService>();
+
+        // Signierte Bild-URLs (D17, T13). Sessions gibt es erst mit M3, bis dahin ist jede Session unbekannt.
+        services.TryAddSingleton<IMediaUrlSigner>(sp => new MediaUrlSigner(
+            sp.GetRequiredService<ISigningKeys>(),
+            sp.GetService<ISessionLiveness>() ?? NoSessions.Instance,
+            sp.GetRequiredService<TimeProvider>()));
+        return services;
+    }
+
+    private sealed class NoSessions : ISessionLiveness
+    {
+        public static NoSessions Instance { get; } = new();
+
+        public ValueTask<SessionLiveness> CheckAsync(Guid sessionId, CancellationToken cancellationToken) => ValueTask.FromResult(SessionLiveness.Unknown);
+    }
 }

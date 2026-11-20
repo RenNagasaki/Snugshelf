@@ -50,6 +50,22 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ArrInstance> ArrInstances => Set<ArrInstance>();
 
+    public DbSet<Genre> Genres => Set<Genre>();
+
+    public DbSet<ItemGenre> ItemGenres => Set<ItemGenre>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<ItemTag> ItemTags => Set<ItemTag>();
+
+    public DbSet<Person> People => Set<Person>();
+
+    public DbSet<Credit> Credits => Set<Credit>();
+
+    public DbSet<Collection> Collections => Set<Collection>();
+
+    public DbSet<ItemCollection> ItemCollections => Set<ItemCollection>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

@@ -16,7 +16,7 @@ Library (Id, Name, Type, RatingCountry, Settings JSON (u. a. `EpisodeOrdering` u
           RemovedAt?, ReactivatedAt?)
      ├─ ExternalId   (ItemId, Provider, Value)              tmdb/tvdb/imdb …
      ├─ Image        (ItemId, Kind=Poster|Backdrop|Logo|Thumb, Path, BlurHash)
-     ├─ Person/Credit, Genre, Tag, Collection (n:m)
+     ├─ Person/Credit, Genre, Tag, Collection (n:m)   M1 Welle 1: `Genre`/`Tag` (Name, NameKey eindeutig) mit `ItemGenre`/`ItemTag`, `Person` (Name, NameKey, TmdbId? eindeutig) mit `Credit` (ItemId, PersonId, Kind=Actor|Director|Writer|Producer, Role, Order), `Collection` (Name, NameKey, TmdbId? eindeutig) mit `ItemCollection`. Zuordnungen `CASCADE` am Item, verwaiste Stammzeilen räumt `housekeeping` (Welle 2)
      └─ MediaVersion (Id, ItemId, Name, Container, Bitrate, Resolution, HDR …, RemovedAt?)   mehrere Versionen, z. B. 1080p + 4K. `RemovedAt`: entfernte Version, bleibt nur als Grabstein für Sessions und Kandidaten, wird nirgends mehr angezeigt oder abgespielt. Mit `RemovedAt` löscht dieselbe Transaktion ihre `MediaFile`- und `MediaStream`-Zeilen, der Grabstein bleibt ohne Dateien, Discover vergleicht nur mit Dateien nicht entfernter Versionen (D53). Eine wiederkehrende Datei legt immer eine neue Version an
          └─ MediaFile   (Path, Size, MTime, Hash?, MissingSince?, LibraryFolderId?)   `LibraryFolderId` → `SET NULL` (D62): Wird ein Ordner entfernt, bleiben seine Dateien mit `MissingSince` stehen
              └─ MediaStream (Index, Type=Video|Audio|Subtitle, Codec, Lang, Channels, Default, Forced, External?)
@@ -101,6 +101,7 @@ ImportSourceItem (Id, ImportSourceId, SourceItemKey, SourceLibraryKey, Kind, Ite
              In beiden Fällen entscheidet der Admin, solange kein `library-delete` der Bibliothek `Queued` oder `Running` ist (sonst 409 `library.deleting`):
              Ein erneutes `DELETE /libraries/{id}` stellt den Job neu ein. `POST /libraries/{id}/cancel-delete` (Admin) hebt `DeletingAt` auf und stellt einen `scan` ein,
              Sicherheits-Audit `LibraryDeleteCancelled`. Was frühere Batches schon gelöscht haben, findet der Scan als neue Items wieder, ohne Historie.
+             **Batches (A-1, M1 Welle 1):** 500 Items je Batch, Items ohne Kinder zuerst (so fallen Kinder immer vor den Eltern), der letzte Batch ohne Items löscht die Bibliothek. Gemessen mit 50.500 Items samt Versionen, Dateien, Spuren und externen IDs: SQLite 2,4 s, Postgres 2,1 s, längster Batch 62 ms (`LibraryDeleteBenchmark`). Die Bilddateien eines Batches löscht der Purger nach dessen Commit.
              **Locks:** `item-purge` und `library-delete` holen **vor** der Transaktion bzw. dem ersten Batch, in dieser Reihenfolge: den Scan-Lock der Bibliothek,
              den Lauf-Lock der Lösch-Regeln, dann die `IJobLock`s aller Quellen mit Quell-Items am Item bzw. an Items der Bibliothek, aufsteigend nach
              `ImportSourceId` (wie IMPORT §Ablauf). Gelöscht wird bei `ItemPurge` nur per `WHERE RemovedAt IS NOT NULL`. Trifft das null Zeilen (z. B. weil ein

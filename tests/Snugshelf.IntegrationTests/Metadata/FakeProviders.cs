@@ -1,0 +1,74 @@
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using Snugshelf.Metadata.Http;
+using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Refresh;
+
+namespace Snugshelf.IntegrationTests.Metadata;
+
+/// <summary>Antwortet je Pfad mit festem Inhalt (TMDB-API und Bild-Server im Test). Unbekannte Pfade → 404.</summary>
+internal sealed class FakeWeb : HttpMessageHandler
+{
+    private readonly Dictionary<string, (HttpStatusCode Status, byte[] Body)> _routes = new(StringComparer.Ordinal);
+
+    public int Calls { get; private set; }
+
+    /// <summary>Alle Antworten 503 (TMDB nicht erreichbar).</summary>
+    public bool Down { get; set; }
+
+    public FakeWeb Json(string path, string body) => Set(path, HttpStatusCode.OK, System.Text.Encoding.UTF8.GetBytes(body));
+
+    public FakeWeb Bytes(string path, byte[] body) => Set(path, HttpStatusCode.OK, body);
+
+    private FakeWeb Set(string path, HttpStatusCode status, byte[] body)
+    {
+        lock (_routes)
+            _routes[path] = (status, body);
+        return this;
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        (HttpStatusCode Status, byte[] Body) route;
+        lock (_routes)
+        {
+            Calls++;
+            if (Down)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            if (!_routes.TryGetValue(request.RequestUri!.AbsolutePath, out route))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+        return Task.FromResult(new HttpResponseMessage(route.Status) { Content = new ByteArrayContent(route.Body) });
+    }
+
+    public static byte[] Png(int width, int height, SKColor color)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(color);
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+}
+
+/// <summary>Backoff ohne Warten.</summary>
+internal sealed class NoDelayTime : TimeProvider
+{
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+        base.CreateTimer(callback, state, dueTime == Timeout.InfiniteTimeSpan ? dueTime : TimeSpan.Zero, period);
+}
+
+internal sealed class FakeTmdbProvider(TmdbClient? client) : ITmdbClientProvider
+{
+    public TmdbClient? Client => client;
+}
+
+internal static class FakeProviders
+{
+    /// <summary>TMDB und Bild-Downloads gehen an <paramref name="web"/>, ohne Netz.</summary>
+    public static void Use(IServiceCollection services, FakeWeb web, bool withTmdb = true)
+    {
+        services.AddSingleton<ITmdbClientProvider>(new FakeTmdbProvider(withTmdb ? new TmdbClient(new HttpClient(web), "test-key", new NoDelayTime()) : null));
+        services.AddSingleton(new SafeDownloader(web, DownloadLimits.Default));
+    }
+}

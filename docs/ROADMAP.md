@@ -36,7 +36,7 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - [ ] Backup-Job + `snugshelf db restore` (beide Provider, DB + Schlüssel, Manifest mit Schema-Stand, lehnt neueres Schema ab (D50), Restore-Marke `InProgress|Ready` in der DB und Nachlauf beim ersten Start: widerruft Anmeldungen, `DatabaseRestored` (D52), `pre-restore`-Archiv und CLI `db backup` (D55), optional mit Passphrase über Argon2id + AES-GCM mit Archiv-Header, Client je Postgres-Major), Backup vor jeder Migration, CI-Restore-Test
 - [ ] Scanner: Discover, Namens-Parser Film/Serie (Testtabelle!), ffprobe-Analyse, externe Untertitel, `AddedAt`-Rangfolge mit `AddedAtSource` (D19), Erst-Scan je Ordner (`InitialScanCompletedAt`), *arr-`dateAdded` per Massenabruf je Scan (kein Aufruf pro Datei, im Benchmark messen), Belege für alte MTimes aus realen Entpacker-Ausgaben (SABnzbd/NZBGet) in der Testtabelle
 - [ ] Missing-Handling (`MissingSince`, `RemovedAt`, Reaktivierung mit `ReactivatedAt`) + Massenverlust-Schutz
-- [ ] Metadaten: TMDB-Provider (optional), NFO-Provider, Bilder-Cache + feste Größen + SSRF-Schutz, Fix-Match, feste Felder (`LockedFields`), Domain-Event `ItemIdentityChanged` bei jedem Setzen oder Ändern externer IDs (Abonnent `Import` folgt in M3.5), `EpisodeOrdering` je Bibliothek und Serie und `FileNumbering` (Standard `tvdb.aired`) je Bibliothek samt UI und Neuzuordnung per `metadata-refresh` vor dem Event (D48), `IItemPurger` mit `IItemPurgeParticipant` je Fachmodul (D53). Die Teilnehmer wachsen mit ihren Modulen (`Streaming` M3, `Import` M3.5, `Cleanup` M4), je Teilnehmer ein Test „harte Löschung ohne FK-Fehler“ für beide Anlässe. `DELETE /items/{id}?purge=true` als Job `item-purge`, `DELETE /libraries/{id}` als Job `library-delete` mit `Library.DeletingAt`, Locks und Sicherheits-Audit `ItemPurged`/`LibraryDeleted` (D53)
+- [x] Metadaten: TMDB-Provider (optional), NFO-Provider, Bilder-Cache + feste Größen + SSRF-Schutz, Fix-Match, feste Felder (`LockedFields`), Domain-Event `ItemIdentityChanged` bei jedem Setzen oder Ändern externer IDs (Abonnent `Import` folgt in M3.5), `EpisodeOrdering` je Bibliothek und Serie und `FileNumbering` (Standard `tvdb.aired`) je Bibliothek samt UI und Neuzuordnung per `metadata-refresh` vor dem Event (D48), `IItemPurger` mit `IItemPurgeParticipant` je Fachmodul (D53). Die Teilnehmer wachsen mit ihren Modulen (`Streaming` M3, `Import` M3.5, `Cleanup` M4), je Teilnehmer ein Test „harte Löschung ohne FK-Fehler“ für beide Anlässe. `DELETE /items/{id}?purge=true` als Job `item-purge`, `DELETE /libraries/{id}` als Job `library-delete` mit `Library.DeletingAt`, Locks und Sicherheits-Audit `ItemPurged`/`LibraryDeleted` (D53)
 - [ ] *arr-Instanzen (D20): Anlegen, Verbindungstest, Pfad-Mapping (`IPathMapper`), Zuordnung zur Bibliothek, Webhook-Secret
 - [ ] Webhook `POST /api/v1/hooks/arr/{instanceId}` (Teil-Scan, 30 s entprellt)
 
@@ -48,14 +48,14 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - GAP-4: Signatur von `IItemPurgeParticipant` für Item-Mengen, Bibliothek und Ordner, Rückgabe der Zähler, Zeitpunkt der `TrashEntry`-Löschung bei `LibraryDelete`
 - GAP-7: Betreiber-Anleitung „CLI bei gestopptem Server“ für compose (`run --rm --no-deps`) und Kubernetes (`replicas: 0`, einmaliger Pod), Neustart-Schleife nach `InProgress`
 - GAP-8 (Rest): Was Admins in `GET /libraries` bei `DeletingAt` sehen (`deletingAt`, `jobId`)
-- A-1: Ausstiegskriterium `library-delete` einer Bibliothek mit 50.000 Items und 1 Mio. `PlayEvent`s, Batch-Größe festlegen
+- A-1: Ausstiegskriterium `library-delete` einer Bibliothek mit 50.000 Items und 1 Mio. `PlayEvent`s, Batch-Größe festlegen. **Welle 1:** Batch 500, 50.500 Items in 2,4 s (SQLite) bzw. 2,1 s (Postgres), Test `LibraryDeleteBenchmark` (`SNUGSHELF_BENCHMARK=1`). Die 1 Mio. `PlayEvent`s folgen mit M2.
 - A-2: Leeren des Schemas bei Postgres mit einer Rolle, die nur ihre Tabellen besitzt (Spike, nur eigene Objekte leeren oder Rolle in DEPLOYMENT nennen)
 - S-2: Bei Postgres Leeren und Anlegen der Marke `InProgress` in einer Transaktion
 - S-3: Test „viertes `pre-restore`-Archiv“ als „mit Start zwischen den Restores“ formulieren
 - E-7: `dataAsOf` im Manifest, wenn das Backup eine `Ready`-Marke vorfindet
 - P-3 und S-7: Routen-Tabelle §7 um `cleanup.trash_target_exists`, `library.deleting` für `scan`/`PUT` und `item.ordering_unavailable` für `PUT /libraries/{id}` ergänzen, Glossar „Harte Löschung“ um `library-delete`
 - T-3: Glossar „entfernt“ um `MediaVersion.RemovedAt` (Grabstein ohne Dateien) ergänzen
-- S-6: `FileNumbering` je Serie überschreibbar? Wechsel nur für Serien, deren wirksame Ordnung die Datei-Nummerierung ist
+- S-6: `FileNumbering` je Serie überschreibbar? Wechsel nur für Serien, deren wirksame Ordnung die Datei-Nummerierung ist. **Entschieden (Welle 1, D48):** nein, nur je Bibliothek.
 
 ## M2: WebUI Browse
 - [ ] Home-Hubs, Bibliotheksraster (virtualisiert, Filter/Sortierung), Detailseiten Film/Serie/Staffel
