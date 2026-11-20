@@ -1,24 +1,28 @@
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Paths;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.Integrations;
 
 /// <summary>
-/// DI des Moduls <c>Integrations</c> (M1 Welle 1, Plan <c>arr</c>): *arr-Client, <c>IPathMapper</c>, <c>IArrDateAdded</c>.
-/// Bis dahin liefert <see cref="NoArrDateAdded"/> nichts, damit der Scanner ohne *arr läuft.
+/// DI des Moduls <c>Integrations</c> (M1 Welle 1, Plan <c>m1-arr</c>): *arr-Instanzen, API-Client, <see cref="IPathMapper"/>,
+/// <see cref="IArrDateAdded"/> und die Entprellung der Webhook-Teil-Scans. Die Endpunkte liegen in <c>Server/Api/ArrEndpoints</c>.
 /// </summary>
 public static class IntegrationsModule
 {
     public static IServiceCollection AddSnugshelfIntegrations(this IServiceCollection services)
     {
-        services.AddSingleton<IArrDateAdded, NoArrDateAdded>();
+        services.AddOptions<ArrWebhookOptions>();
+        services.AddHttpClient(ArrApi.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(100));
+        services.AddSingleton<IPathMapper, ArrPathMapper>();
+        services.AddSingleton<ArrSecrets>();
+        services.AddSingleton<ArrApi>();
+        services.AddSingleton<ArrInstanceService>();
+        services.AddSingleton<IArrDateAdded, ArrDateAdded>();
+        services.AddSingleton<ArrScanDebouncer>();
+        services.AddHostedService(sp => sp.GetRequiredService<ArrScanDebouncer>());
+        services.AddSingleton<ArrWebhookReceiver>();
         return services;
     }
-}
-
-/// <summary>Platzhalter bis zum Plan <c>arr</c>: keine Instanz, keine Daten.</summary>
-public sealed class NoArrDateAdded : IArrDateAdded
-{
-    public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(Guid arrInstanceId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal));
 }
