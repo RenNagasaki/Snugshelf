@@ -4,7 +4,7 @@ namespace Snugshelf.Data.Lifecycle;
 public sealed record HousekeepingContext(DateTimeOffset Now);
 
 /// <summary>
-/// Ergebnis eines Aufrufs. <see cref="Deleted"/> zählt die Zeilen (Log, <c>Job</c> hat kein Ergebnisfeld), <see cref="More"/> = es bleibt
+/// Ergebnis eines Aufrufs. <see cref="Deleted"/> zählt die Zeilen (Log und <c>Job.Result</c>, D65), <see cref="More"/> = es bleibt
 /// noch etwas, der Host ruft den Schritt in einer neuen Transaktion erneut (Batches, damit keine Transaktion lange
 /// sperrt). <see cref="AfterCommit"/> läuft nach dem Commit dieses Aufrufs.
 /// </summary>

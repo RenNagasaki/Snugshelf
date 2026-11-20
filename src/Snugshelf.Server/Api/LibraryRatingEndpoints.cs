@@ -10,7 +10,7 @@ public sealed record RatingCountriesView(IReadOnlyList<RatingCountryView> Countr
 
 /// <summary>
 /// <c>GET /libraries/rating-countries</c>: Auswahl für <c>RatingCountry</c> einer Bibliothek (Admin-Seite „Bibliotheken“).
-/// Die Liste kommt aus <see cref="IRatingCountryCatalog"/>, bis Plan <c>m1-age</c> leer. Nur Admins.
+/// Die Liste kommt aus <see cref="IRatingCountryCatalog"/> (Tabellen des Metadaten-Moduls). Nur Admins.
 /// </summary>
 public static class LibraryRatingEndpoints
 {
@@ -29,7 +29,10 @@ public static class LibraryRatingEndpoints
     }
 }
 
-/// <summary>Bis Plan <c>m1-age</c>: keine Freigabe-Tabelle.</summary>
+/// <summary>
+/// Rückfall ohne Freigabe-Tabelle: der Host registriert ihn vor den Modulen, das Metadaten-Modul überschreibt ihn mit
+/// <c>AgeRatingTables</c>. Ohne das Modul (z. B. in Tests) ist die Liste leer.
+/// </summary>
 public sealed class NoRatingCountries : IRatingCountryCatalog
 {
     public static NoRatingCountries Instance { get; } = new();

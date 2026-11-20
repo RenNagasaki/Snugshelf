@@ -68,7 +68,8 @@
     "metadata": {
       "refresh_failed": "Die Metadaten ließen sich nicht aktualisieren.",
       "provider_unavailable": "Ein Metadaten-Anbieter ist nicht erreichbar.",
-      "ordering_failed": "Die Episodenordnung ließ sich nicht laden."
+      "ordering_failed": "Die Episodenordnung ließ sich nicht laden.",
+      "rating_unmapped": "Einträge dieser Bibliothek haben eine Freigabe ohne Altersstufe für das gewählte Land. User mit Altersgrenze sehen sie als ohne Freigabe."
     }
   }
 }

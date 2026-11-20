@@ -68,7 +68,8 @@
     "metadata": {
       "refresh_failed": "The metadata could not be refreshed.",
       "provider_unavailable": "A metadata provider cannot be reached.",
-      "ordering_failed": "The episode ordering could not be loaded."
+      "ordering_failed": "The episode ordering could not be loaded.",
+      "rating_unmapped": "Items of this library have a content rating without an age rating for the chosen country. Users with an age limit see them as unrated."
     }
   }
 }

@@ -25,6 +25,8 @@ export function AdminNoticesPage() {
     mutationFn: async (id: string) => unwrap(await api.POST('/api/v1/admin/notices/{id}/ack', { params: { path: { id } } })),
     onSettled: () => queries.invalidateQueries({ queryKey: ['notices'] }),
   });
+  // Text je Code (errors.<code>), die Meldung des Servers mit Zahlen und Namen bleibt als Detail darunter.
+  const noticeText = (code: string, message: string) => t(`errors.${code}`, { defaultValue: message });
   return (
     <section>
       <h2>{t('admin.notices.title')}</h2>
@@ -38,8 +40,9 @@ export function AdminNoticesPage() {
         {notices.data?.map((notice) => (
           <li key={notice.id} className={`severity-${notice.severity}`}>
             <p>
-              <strong>{t(`admin.notices.severity.${notice.severity}`)}</strong> {notice.message}
+              <strong>{t(`admin.notices.severity.${notice.severity}`)}</strong> {noticeText(notice.code, notice.message)}
             </p>
+            {i18n.exists(`errors.${notice.code}`) && <p className="hint">{notice.message}</p>}
             <p className="hint">
               {notice.code} · {t('admin.notices.count', { count: Number(notice.count) })} · {formatDate(notice.lastSeenAt, i18n.language)}
             </p>
