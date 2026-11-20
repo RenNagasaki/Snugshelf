@@ -1,0 +1,26 @@
+{
+  "series": {
+    "id": 11,
+    "title": "Northern Lights",
+    "path": "/tv/Northern Lights (2019)",
+    "tvdbId": 350001,
+    "type": "standard",
+    "year": 2019
+  },
+  "renamedEpisodeFiles": [
+    {
+      "id": 101,
+      "relativePath": "Season 1/Northern Lights - S01E01 - Pilot.mkv",
+      "path": "/tv/Northern Lights (2019)/Season 1/Northern Lights - S01E01 - Pilot.mkv",
+      "quality": "WEBDL-1080p",
+      "qualityVersion": 1,
+      "size": 1906172839,
+      "dateAdded": "2023-04-02T18:40:12Z",
+      "previousRelativePath": "Season 01/Northern Lights (2019) - S01E01 - Pilot [WEBDL-1080p].mkv",
+      "previousPath": "/tv/Northern Lights (2019)/Season 01/Northern Lights (2019) - S01E01 - Pilot [WEBDL-1080p].mkv"
+    }
+  ],
+  "eventType": "Rename",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}

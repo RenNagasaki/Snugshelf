@@ -1,0 +1,41 @@
+{
+  "movie": {
+    "id": 21,
+    "title": "Quiet Orbit",
+    "year": 2021,
+    "filePath": "/movies/Quiet Orbit (2021)/Quiet Orbit (2021) [Bluray-1080p].mkv",
+    "releaseDate": "2021-11-02",
+    "folderPath": "/movies/Quiet Orbit (2021)",
+    "tmdbId": 700001,
+    "imdbId": "tt7000001",
+    "overview": "",
+    "genres": ["Science Fiction"],
+    "images": [],
+    "tags": [],
+    "originalLanguage": { "id": 1, "name": "English" }
+  },
+  "remoteMovie": { "tmdbId": 700001, "imdbId": "tt7000001", "title": "Quiet Orbit", "year": 2021 },
+  "movieFile": {
+    "id": 201,
+    "relativePath": "Quiet Orbit (2021) [Bluray-1080p].mkv",
+    "path": "/movies/Quiet Orbit (2021)/Quiet Orbit (2021) [Bluray-1080p].mkv",
+    "quality": "Bluray-1080p",
+    "qualityVersion": 1,
+    "releaseGroup": "GRP",
+    "sceneName": "Quiet.Orbit.2021.1080p.BluRay.x264-GRP",
+    "indexerFlags": "0",
+    "size": 8123456789,
+    "dateAdded": "2022-02-12T03:44:10Z",
+    "languages": [{ "id": 1, "name": "English" }],
+    "sourcePath": "/downloads/complete/movies/Quiet.Orbit.2021.1080p.BluRay.x264-GRP/quiet.orbit.mkv"
+  },
+  "isUpgrade": false,
+  "downloadClient": "SABnzbd",
+  "downloadClientType": "SABnzbd",
+  "downloadId": "SABnzbd_nzo_def456",
+  "customFormatInfo": { "customFormats": [], "customFormatScore": 0 },
+  "release": { "releaseTitle": "Quiet.Orbit.2021.1080p.BluRay.x264-GRP", "indexer": "Example", "size": 8123456789 },
+  "eventType": "Download",
+  "instanceName": "Radarr",
+  "applicationUrl": ""
+}
