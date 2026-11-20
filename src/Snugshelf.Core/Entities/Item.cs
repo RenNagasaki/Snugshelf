@@ -32,6 +32,12 @@ public sealed class Item : Entity, IVersioned
 
     public DateTimeOffset AddedAt { get; set; }
 
+    /// <summary>
+    /// Anlage der Zeile (Uhr des Scans, <c>TimeProvider</c>), anders als <see cref="AddedAt"/> nie aus *arr oder MTime.
+    /// Grundlage des Zusammenführens nach D67 (Bedingung an die Quelle, <see cref="ReactivatedAt"/>).
+    /// </summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
     public AddedAtSource AddedAtSource { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

@@ -77,14 +77,20 @@ if (needsInstall) step("web: npm ci", "npm", ["ci", "--no-audit", "--no-fund"], 
 step("web: api:check (sonst: cd web && npm run api:generate)", "npm", ["run", "api:check"], web);
 step("web: lint", "npm", ["run", "lint"], web);
 step("web: typecheck", "npm", ["run", "typecheck"], web);
-step("web: test", "npm", ["test"], web);
+// Parallelität begrenzt (2026-11-21, Leistungsnot auf dem MacBook mit 18 Kernen): ungebremst liefen alle
+// Testmodule zugleich, jedes mit einem Thread je Kern, dazu Testcontainers. Anheben per Umgebungsvariable.
+// MTP statt VSTest, deshalb nicht RunConfiguration.MaxCpuCount.
+const testModules = process.env.SNUGSHELF_TEST_MODULES || "2";
+const testThreads = process.env.SNUGSHELF_TEST_THREADS || "4";
+step("web: test", "npm", ["test", "--", `--maxWorkers=${testThreads}`], web);
 step("web: build", "npm", ["run", "build"], web);
 
 // --- Migrationen: Modell ohne Migration, beide Provider gleich (wie CI-Job migrations:check) ----------
 step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 
 // --- .NET-Tests -------------------------------------------------------------
-step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build"]);
+step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build",
+  "--max-parallel-test-modules", testModules, "--max-threads", testThreads]);
 
 // --- E2E (Debug-Build und wwwroot von oben) ----------------------------------
 // Zwei freie Ports je Lauf (Welle 2.0): verify.js läuft in mehreren Worktrees zugleich, feste Ports kollidierten.

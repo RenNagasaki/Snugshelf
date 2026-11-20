@@ -102,7 +102,7 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
         var item = new Item
         {
             LibraryId = libraryId, ParentId = parentId, Kind = kind, Title = title, SortTitle = title, IndexNumber = index,
-            AddedAt = now, UpdatedAt = now, RemovedAt = removedAt,
+            AddedAt = now, CreatedAt = now, UpdatedAt = now, RemovedAt = removedAt,
         };
         await using var context = await ContextAsync();
         context.Items.Add(item);

@@ -366,6 +366,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("EffectiveAgeRating")
                         .HasColumnType("integer");
 

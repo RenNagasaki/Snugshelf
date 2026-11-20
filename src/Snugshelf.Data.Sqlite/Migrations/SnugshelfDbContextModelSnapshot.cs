@@ -359,6 +359,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("EffectiveAgeRating")
                         .HasColumnType("INTEGER");
 

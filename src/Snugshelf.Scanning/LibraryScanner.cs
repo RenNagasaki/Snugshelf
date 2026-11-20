@@ -399,6 +399,7 @@ public sealed partial class LibraryScanner(
                 ParentIndexNumber = parsed.ParentIndexNumber,
                 AddedAt = addedAt,
                 AddedAtSource = source,
+                CreatedAt = now,
                 UpdatedAt = now,
                 // Neue Kinder erben die wirksame Stufe (DATA_MODEL „Altersfreigabe“), die eigene setzt erst der Match.
                 EffectiveAgeRating = parent?.EffectiveAgeRating,

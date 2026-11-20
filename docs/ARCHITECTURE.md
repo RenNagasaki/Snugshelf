@@ -51,7 +51,7 @@ Ein selbst gehosteter Medienserver mit WebUI. Bibliotheken haben **genau einen T
 | Harte Löschung / Aufräumen | Harte Löschung (`purge`) = DB-Zeilen endgültig entfernen (Item: `IItemPurger`, Bibliothek: Job `library-delete` über dieselben Teilnehmer, Quelle: `?purge=true`, Papierkorb: `trash-purge`). Aufräumen = Wartungsjobs ohne fachliche Entscheidung (`cleanup-import-orphans`, `housekeeping`). Das Modul `Cleanup` sind die Lösch-Regeln. „Bereinigung“ gibt es nicht |
 | Angehaltener Lauf | Lösch-Lauf, der auf Freigabe wartet (`CleanupRun.PausedReason` = `Limits` oder `Restore`, Job in `WaitingForApproval`), in der UI „wartet auf Freigabe“. „Pausiert“ gibt es nur bei der Wiedergabe |
 | `pre-restore`-Archiv | Sicherung des Stands vor einem `db restore` (D55). Felder `PreRestoreArchive` (Restore-Marke) und `Detail.preRestoreArchive` (Sicherheits-Audit). Die CLI-Option zum Abschalten heißt `--no-safety-backup` |
-| Reaktivieren | eines Items = `RemovedAt` aufgehoben (`ReactivatedAt`). Einer Quelle = `ArchivedAt` aufgehoben (D46). Wo beides nahe beieinandersteht, immer mit Objekt |
+| Reaktivieren | eines Items = `RemovedAt` aufgehoben (`ReactivatedAt`), über den Pfad bzw. Anker (Scan) oder durch Zusammenführen über eine sichere externe ID beim Match (D67, auch für ein nur fehlendes Item, dann ohne `ReactivatedAt`). Einer Quelle = `ArchivedAt` aufgehoben (D46). Wo beides nahe beieinandersteht, immer mit Objekt |
 
 ## 2. Technologie-Stack (entschieden, D4 bis D8)
 

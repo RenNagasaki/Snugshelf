@@ -45,3 +45,6 @@ src/Snugshelf.Server/wwwroot/
 # Playwright (web/e2e)
 web/e2e-results/
 web/playwright-report/
+
+# Benchmark-Ausgaben (tools/bench.sh, Plan m1-bench)
+bench-results/

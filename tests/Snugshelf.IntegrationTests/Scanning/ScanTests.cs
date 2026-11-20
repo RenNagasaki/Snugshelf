@@ -44,6 +44,8 @@ public sealed class ScanTests(PostgresFixture postgres)
         var movies = await db.Items.Where(i => i.LibraryId == library.Id).OrderBy(i => i.Title).ToListAsync(Ct);
         Assert.Equal([("Heat", 1995), ("Inception", 2010)], movies.Select(m => (m.Title, m.Year!.Value)));
         Assert.All(movies, m => Assert.Equal((ItemKind.Movie, MTime2019, AddedAtSource.MTime), (m.Kind, m.AddedAt, m.AddedAtSource)));
+        // CreatedAt ist die Uhr des Scans, nie MTime oder *arr (D67).
+        Assert.All(movies, m => Assert.Equal(h.Time.GetUtcNow(), m.CreatedAt));
         Assert.Equal(TimeSpan.FromMinutes(42), movies[1].Runtime);
 
         var versions = (await db.MediaVersions.Where(v => v.ItemId == movies[1].Id).ToListAsync(Ct)).OrderBy(v => v.Name ?? string.Empty, StringComparer.Ordinal).ToList();
