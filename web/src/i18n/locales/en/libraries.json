@@ -1,4 +1,62 @@
 {
+  "nav": {
+    "libraries": "Libraries"
+  },
+  "admin": {
+    "libraries": {
+      "title": "Libraries",
+      "add": "Add library",
+      "create": "New library",
+      "editTitle": "Edit {{name}}",
+      "name": "Name",
+      "type": "Type",
+      "types": {
+        "movies": "Movies",
+        "shows": "Shows"
+      },
+      "folders": "Folders",
+      "foldersHint": "One absolute path per line, as the server sees it (e.g. /media/movies).",
+      "ratingCountry": "Age rating country",
+      "ratingCountryNoTables": "No age rating tables are available yet, so the country cannot be changed.",
+      "ratingCountryUnsupported": "no age rating table",
+      "scanSchedule": "Scan schedule (cron, optional)",
+      "scanScheduleHint": "Five fields in the server time zone, empty = no scheduled scan. Changes in the folders are picked up anyway.",
+      "arrInstance": "Sonarr/Radarr instance",
+      "arrNone": "None",
+      "episodeOrdering": "Episode ordering",
+      "orderingDefault": "Default (TMDB, aired order)",
+      "orderings": {
+        "tmdb": {
+          "aired": "TMDB, aired order"
+        },
+        "file": "As numbered in the files"
+      },
+      "fileNumbering": "Numbering of the files (optional)",
+      "fileNumberingHint": "Provider and order the file names follow, e.g. tvdb.aired (Sonarr default).",
+      "save": "Save library",
+      "notScanned": "not scanned yet",
+      "deletingSince": "Being deleted since {{date}}",
+      "deleteJob": "Deletion",
+      "active": "Active",
+      "scanJob": "Scan of {{name}}",
+      "cancelDelete": "Restore library",
+      "edit": "Edit",
+      "editFor": "Edit {{name}}",
+      "scan": "Scan",
+      "scanFor": "Scan {{name}}",
+      "confirmDelete": "Delete {{name}} from Snugshelf (files stay)",
+      "delete": "Delete",
+      "deleteFor": "Delete {{name}}",
+      "access": "Access per user",
+      "accessHint": "Which libraries a user may see. Admins see all libraries.",
+      "adminSeesAll": "Admin, sees all libraries",
+      "mayView": "{{user}} may see {{library}}",
+      "saved": "Library {{name}} saved.",
+      "none": "No libraries yet.",
+      "status": "Status",
+      "actions": "Actions"
+    }
+  },
   "errors": {
     "arr": {
       "not_found": "This *arr instance does not exist.",

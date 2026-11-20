@@ -5,6 +5,7 @@ import { runEventStream, type ServerEvent } from './sse';
 
 /** Event-Typen aus ClientEventTypes (Server). */
 export const EventTypes = {
+  job: 'job',
   notice: 'notice',
   serverUpdated: 'server-updated',
   resync: 'resync',

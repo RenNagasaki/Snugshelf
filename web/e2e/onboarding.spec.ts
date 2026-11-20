@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { admin, expectNoAxeViolations, setupToken, signIn } from './helpers';
 
 /**
  * M0 T14, Fertig-Kriterien: Setup → Login → Einladung → Annahme, je Projekt (mit BaseUrl-Präfix, über http://
@@ -8,23 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
  */
 test.describe.configure({ mode: 'serial' });
 
-const setupToken = process.env.E2E_SETUP_TOKEN ?? 'e2e-setup-token-0123456789';
-const admin = { name: 'admin', password: 'admin password 1' };
 const alice = { name: 'alice', password: 'alice password 1', changed: 'alice password 2' };
 let inviteLink = '';
-
-async function signIn(page: Page, name: string, password: string) {
-  await page.goto('login');
-  await page.getByLabel('User name').fill(name);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: `Welcome, ${name}` })).toBeVisible();
-}
-
-async function expectNoAxeViolations(page: Page) {
-  const result = await new AxeBuilder({ page }).analyze();
-  expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
-}
 
 test('Ersteinrichtung, Abmelden und Anmelden', async ({ page, baseURL }) => {
   await page.goto('');

@@ -352,13 +352,15 @@ e2e:
       docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 18421:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
       docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 18422:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
+      # Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv, gehören im Container root, Lesen (644/755) reicht dem Scan.
+      for app in "$APP_PREFIX" "$APP_LAN"; do docker cp web/e2e/fixtures/media/. "$app":/media; done
       wait_healthy "$APP_PREFIX"
       wait_healthy "$APP_LAN"
       POD_IP="$(hostname -i | awk '{print $1}')"
       PW="$(grep -A1 '"node_modules/@playwright/test"' web/package-lock.json | sed -n 's/.*"version": "\(.*\)".*/\1/p')"
       echo "pod $POD_IP, playwright $PW"
       docker run -d --name "$RUNNER" --network host --ipc host -w /e2e/web \
-        -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" \
+        -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" -e E2E_MEDIA_PATH=/media \
         -e E2E_PREFIX_URL=http://127.0.0.1:18421/snug/ -e "E2E_LAN_URL=http://$POD_IP:18422/" \
         "mcr.microsoft.com/playwright:v$PW-noble" sleep infinity
       tar -C web --exclude=node_modules --exclude=e2e-results -cf - . | docker exec -i "$RUNNER" sh -c 'mkdir -p /e2e/web && tar -C /e2e/web -xf -'

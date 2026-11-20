@@ -1,9 +1,8 @@
 {
-  "nav": {
-    "users": "User"
-  },
   "admin": {
     "users": {
+      "inviteLibraries": "Bibliotheken",
+      "noLibraries": "Noch keine Bibliotheken.",
       "title": "User",
       "invite": "Einladen",
       "guest": "Gast",
@@ -31,6 +30,9 @@
       "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
       "confirmDelete": "{{name}} endgültig löschen"
     }
+  },
+  "nav": {
+    "users": "User"
   },
   "errors": {
     "user": {

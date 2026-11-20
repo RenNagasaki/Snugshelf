@@ -1,4 +1,62 @@
 {
+  "nav": {
+    "libraries": "Bibliotheken"
+  },
+  "admin": {
+    "libraries": {
+      "title": "Bibliotheken",
+      "add": "Bibliothek hinzufügen",
+      "create": "Neue Bibliothek",
+      "editTitle": "{{name}} bearbeiten",
+      "name": "Name",
+      "type": "Typ",
+      "types": {
+        "movies": "Filme",
+        "shows": "Serien"
+      },
+      "folders": "Ordner",
+      "foldersHint": "Ein absoluter Pfad je Zeile, wie der Server ihn sieht (z. B. /media/filme).",
+      "ratingCountry": "Land der Altersfreigabe",
+      "ratingCountryNoTables": "Es gibt noch keine Tabellen der Altersfreigaben, das Land lässt sich deshalb nicht ändern.",
+      "ratingCountryUnsupported": "ohne Tabelle der Altersfreigaben",
+      "scanSchedule": "Scan-Zeitplan (Cron, optional)",
+      "scanScheduleHint": "Fünf Felder in der Zeitzone des Servers, leer = kein geplanter Scan. Änderungen in den Ordnern werden ohnehin erkannt.",
+      "arrInstance": "Sonarr-/Radarr-Instanz",
+      "arrNone": "Keine",
+      "episodeOrdering": "Episodenordnung",
+      "orderingDefault": "Standard (TMDB, Ausstrahlung)",
+      "orderings": {
+        "tmdb": {
+          "aired": "TMDB, Ausstrahlung"
+        },
+        "file": "Wie in den Dateien nummeriert"
+      },
+      "fileNumbering": "Nummerierung der Dateien (optional)",
+      "fileNumberingHint": "Anbieter und Ordnung, nach der die Dateinamen nummeriert sind, z. B. tvdb.aired (Standard von Sonarr).",
+      "save": "Bibliothek speichern",
+      "notScanned": "noch nicht gescannt",
+      "deletingSince": "Wird seit {{date}} gelöscht",
+      "deleteJob": "Löschen",
+      "active": "Aktiv",
+      "scanJob": "Scan von {{name}}",
+      "cancelDelete": "Bibliothek zurückholen",
+      "edit": "Bearbeiten",
+      "editFor": "{{name}} bearbeiten",
+      "scan": "Scannen",
+      "scanFor": "{{name}} scannen",
+      "confirmDelete": "{{name}} aus Snugshelf löschen (Dateien bleiben)",
+      "delete": "Löschen",
+      "deleteFor": "{{name}} löschen",
+      "access": "Zugriff pro User",
+      "accessHint": "Welche Bibliotheken ein User sehen darf. Admins sehen alle Bibliotheken.",
+      "adminSeesAll": "Admin, sieht alle Bibliotheken",
+      "mayView": "{{user}} darf {{library}} sehen",
+      "saved": "Bibliothek {{name}} gespeichert.",
+      "none": "Noch keine Bibliotheken.",
+      "status": "Status",
+      "actions": "Aktionen"
+    }
+  },
   "errors": {
     "arr": {
       "not_found": "Diese *arr-Instanz gibt es nicht.",
