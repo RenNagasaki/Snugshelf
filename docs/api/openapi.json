@@ -1037,8 +1037,8 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Change the role. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.",
-        "description": "409 user.last_admin (D38).",
+        "summary": "Change role and age limit. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.",
+        "description": "maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. 400 request.bad_request: maxAge together with clearMaxAge, or an invalid value. 409 user.last_admin (D38).",
         "operationId": "updateUser",
         "parameters": [
           {
@@ -5217,12 +5217,30 @@
         }
       },
       "UserPatchRequest": {
-        "required": [
-          "role"
-        ],
         "type": "object",
         "properties": {
           "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxAge": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "clearMaxAge": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unratedPolicy": {
             "type": [
               "null",
               "string"
@@ -5240,7 +5258,9 @@
           "disabledAt",
           "createdAt",
           "lastLoginAt",
-          "lastActivityAt"
+          "lastActivityAt",
+          "maxAge",
+          "unratedPolicy"
         ],
         "type": "object",
         "properties": {
@@ -5284,6 +5304,18 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "maxAge": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unratedPolicy": {
+            "type": "string"
           }
         }
       }

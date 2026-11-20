@@ -15,9 +15,9 @@ namespace Snugshelf.Data.Items;
 public static class VisibleItems
 {
     /// <summary>
-    /// Nicht entfernt, Bibliothek nicht im Löschen, Bibliothekszugriff (Admins: alle Bibliotheken). Die Altersfreigabe
-    /// (<see cref="ItemViewer.MaxAge"/>, <see cref="ItemViewer.UnratedPolicy"/> gegen <see cref="Item.EffectiveAgeRating"/>)
-    /// setzt Plan <c>m1-age</c> hier und in <see cref="ItemViewer.CanSee"/> um, beide gleich.
+    /// Nicht entfernt, Bibliothek nicht im Löschen, Bibliothekszugriff (Admins: alle Bibliotheken), Altersfreigabe
+    /// (<see cref="ItemViewer.MaxAge"/>, <see cref="ItemViewer.UnratedPolicy"/> gegen <see cref="Item.EffectiveAgeRating"/>,
+    /// Admins ohne Grenze). Dieselbe Regel wie <see cref="ItemViewer.CanSee"/>, beide gleich halten.
     /// </summary>
     public static IQueryable<Item> VisibleItemsFor(this SnugshelfDbContext db, ItemViewer viewer)
     {
@@ -27,6 +27,11 @@ public static class VisibleItems
         if (viewer.IsAdmin)
             return visible;
         var libraries = viewer.LibraryIds.ToList();
-        return visible.Where(i => libraries.Contains(i.LibraryId));
+        visible = visible.Where(i => libraries.Contains(i.LibraryId));
+        if (viewer.MaxAge is not { } max)
+            return visible;
+        return viewer.UnratedPolicy == UnratedPolicy.Show
+            ? visible.Where(i => i.EffectiveAgeRating == null || i.EffectiveAgeRating <= max)
+            : visible.Where(i => i.EffectiveAgeRating != null && i.EffectiveAgeRating <= max);
     }
 }

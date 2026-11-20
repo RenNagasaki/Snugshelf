@@ -59,6 +59,66 @@ public sealed class UserAdminTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Patch_sets_clears_and_keeps_max_age_with_audit(DatabaseKind kind)
+    {
+        var (host, root, rootTokens) = await AdminAsync(kind);
+        await using var _ = host;
+        var kid = await host.CreateUserAsync("kid", Password, UserRole.User, Ct);
+
+        async Task<UserView> PatchAsync(object body)
+        {
+            using var response = await host.SendJsonAsync(HttpMethod.Patch, $"/api/v1/users/{kid.Id}", rootTokens.AccessToken, body, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await ReadAsync<UserView>(response);
+        }
+
+        async Task BadRequestAsync(object body)
+        {
+            using var response = await host.SendJsonAsync(HttpMethod.Patch, $"/api/v1/users/{kid.Id}", rootTokens.AccessToken, body, Ct);
+            await AssertProblemAsync(response, HttpStatusCode.BadRequest, ProblemCodes.BadRequest);
+        }
+
+        // Standard: keine Grenze, Unbewertetes verbergen.
+        var initial = await PatchAsync(new { });
+        Assert.Equal(((int?)null, "hide"), (initial.MaxAge, initial.UnratedPolicy));
+        // maxAge setzt, fehlt maxAge bleibt sie, clearMaxAge entfernt sie (D66 Punkt 5).
+        Assert.Equal(12, (await PatchAsync(new { maxAge = 12 })).MaxAge);
+        var kept = await PatchAsync(new { unratedPolicy = "show" });
+        Assert.Equal(((int?)12, "show"), (kept.MaxAge, kept.UnratedPolicy));
+        Assert.Equal(12, (await PatchAsync(new { role = "user" })).MaxAge);
+        Assert.Null((await PatchAsync(new { clearMaxAge = true })).MaxAge);
+
+        await BadRequestAsync(new { maxAge = 12, clearMaxAge = true });
+        await BadRequestAsync(new { maxAge = 13 });
+        await BadRequestAsync(new { unratedPolicy = "maybe" });
+        using (var invite = await host.SendJsonAsync(HttpMethod.Post, "/api/v1/users/invite", rootTokens.AccessToken, new { maxAge = 13 }, Ct))
+            await AssertProblemAsync(invite, HttpStatusCode.BadRequest, ProblemCodes.BadRequest);
+
+        await using (var db = await host.DbAsync(Ct))
+        {
+            var audits = await db.SecurityAudits.AsNoTracking().Where(a => a.Kind == SecurityAuditKind.UserRestrictionsChanged && a.UserId == kid.Id)
+                .OrderBy(a => a.At).ThenBy(a => a.Id).ToListAsync(Ct);
+            Assert.Equal(3, audits.Count);
+            Assert.All(audits, a => Assert.Equal(root.Id, a.ActorId));
+            var set = JsonNode.Parse(audits[0].Detail)!["maxAge"]!;
+            Assert.Equal(((int?)null, 12), (set["from"]?.GetValue<int>(), set["to"]!.GetValue<int>()));
+            var policy = JsonNode.Parse(audits[1].Detail)!["unratedPolicy"]!;
+            Assert.Equal(("hide", "show"), (policy["from"]!.GetValue<string>(), policy["to"]!.GetValue<string>()));
+            Assert.Null(JsonNode.Parse(audits[2].Detail)!["maxAge"]!["to"]);
+            Assert.Null((await db.Users.AsNoTracking().SingleAsync(u => u.Id == kid.Id, Ct)).MaxAge);
+        }
+
+        // Bei Admins gespeichert, ohne Wirkung (Sichtbarkeit: AgeRatingTests).
+        using (var response = await host.SendJsonAsync(HttpMethod.Patch, $"/api/v1/users/{root.Id}", rootTokens.AccessToken, new { maxAge = 6 }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var view = await ReadAsync<UserView>(response);
+            Assert.Equal(("admin", (int?)6), (view.Role, view.MaxAge));
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Demoted_admin_with_old_token_gets_401_on_users(DatabaseKind kind)
     {
         var (host, _, rootTokens) = await AdminAsync(kind);

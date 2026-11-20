@@ -10,8 +10,12 @@ namespace Snugshelf.Server.Api;
 /// <summary>Neue Einladung. <c>role</c> ist <c>admin</c> oder <c>user</c> (Standard).</summary>
 public sealed record InviteRequest(string? Role, bool IsGuest, int? MaxAge, IReadOnlyList<Guid>? LibraryIds);
 
-/// <summary>Änderung eines Users durch einen Admin. In M0 nur die Rolle.</summary>
-public sealed record UserPatchRequest(string? Role);
+/// <summary>
+/// Änderung eines Users durch einen Admin, fehlende Felder bleiben. <c>role</c>: <c>admin</c> oder <c>user</c>. <c>maxAge</c>
+/// (0/6/12/16/18) setzt die Altersgrenze, <c>clearMaxAge: true</c> entfernt sie (beides zusammen → 400),
+/// <c>unratedPolicy</c>: <c>show</c> oder <c>hide</c> (D66 Punkt 5).
+/// </summary>
+public sealed record UserPatchRequest(string? Role = null, int? MaxAge = null, bool? ClearMaxAge = null, string? UnratedPolicy = null);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
@@ -71,8 +75,10 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         users.MapPatch("/{id:guid}", PatchAsync)
             .WithName("updateUser")
-            .WithSummary("Change the role. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
-            .WithDescription("409 user.last_admin (D38).")
+            .WithSummary("Change role and age limit. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
+            .WithDescription("maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about "
+                + "items without age rating while a limit is set. Both are stored for admins but have no effect. 400 request.bad_request: "
+                + "maxAge together with clearMaxAge, or an invalid value. 409 user.last_admin (D38).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -141,16 +147,21 @@ public static class UserEndpoints
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> PatchAsync(
         Guid id, UserPatchRequest request, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
     {
-        if (request.Role is null)
+        if (request.Role is null && request.MaxAge is null && request.ClearMaxAge is not true && request.UnratedPolicy is null)
         {
             // Nichts zu ändern: den aktuellen Stand zurückgeben.
             return await users.GetAsync(id, cancellationToken) is { } view
                 ? TypedResults.Ok(view)
                 : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.UserNotFound, "User not found.");
         }
-        if (ParseRole(request.Role) is not { } role)
+        UserRole? role = null;
+        if (request.Role is not null && (role = ParseRole(request.Role)) is null)
             return InvalidRole();
-        return await RunAsync(user, actorId => users.ChangeRoleAsync(actorId, id, role, Ip(context), cancellationToken));
+        UnratedPolicy? unrated = null;
+        if (request.UnratedPolicy is not null && (unrated = ParsePolicy(request.UnratedPolicy)) is null)
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "unratedPolicy must be 'show' or 'hide'.");
+        var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated);
+        return await RunAsync(user, actorId => users.UpdateAsync(actorId, id, update, Ip(context), cancellationToken));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
@@ -176,6 +187,9 @@ public static class UserEndpoints
         SnugshelfClaims.UserRole => UserRole.User,
         _ => null,
     };
+
+    private static UnratedPolicy? ParsePolicy(string policy) =>
+        Enum.GetValues<UnratedPolicy>().Select(p => (UnratedPolicy?)p).FirstOrDefault(p => UserAdminService.PolicyName(p!.Value) == policy);
 
     private static string? Ip(HttpContext context) => context.Connection.RemoteIpAddress?.ToString();
 

@@ -5,6 +5,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
@@ -18,7 +19,9 @@ namespace Snugshelf.Metadata.Refresh;
 /// nie dieselben Items zugleich schreiben. Je Item der obersten Ebene eine Transaktion. Danach
 /// <c>ItemIdentityChanged</c> für alle Items mit geänderten externen IDs. War TMDB nicht erreichbar, bleiben die lokalen
 /// Daten, eine <c>AdminNotice</c> meldet es (bei einem Wechsel der Episodenordnung <c>metadata.ordering_failed</c>:
-/// die alte Zuordnung bleibt, kein Event).
+/// die alte Zuordnung bleibt, kein Event). Nach dem Commit jedes Items verwirft er dessen geänderte
+/// <c>EffectiveAgeRating</c> im Sichtbarkeits-Cache. Ein Lauf über die ganze Bibliothek (auch nach einem Wechsel von
+/// <c>RatingCountry</c>, D66 Punkt 4) meldet Rohwerte ohne Treffer als <c>metadata.rating_unmapped</c> mit der Zahl der Items.
 /// </summary>
 public sealed partial class MetadataRefreshJobHandler(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -27,6 +30,7 @@ public sealed partial class MetadataRefreshJobHandler(
     IImageFiles images,
     IEventBus events,
     IAdminNotices notices,
+    IItemVisibilityCache visibility,
     ILogger<MetadataRefreshJobHandler> logger) : IJobHandler
 {
     public const string LibraryNotFoundCode = "library.not_found";
@@ -34,6 +38,7 @@ public sealed partial class MetadataRefreshJobHandler(
     public const string FailedCode = "metadata.refresh_failed";
     public const string ProviderUnavailableNotice = "metadata.provider_unavailable";
     public const string OrderingFailedNotice = "metadata.ordering_failed";
+    public const string RatingUnmappedNotice = "metadata.rating_unmapped";
 
     public string Kind => JobKinds.MetadataRefresh;
 
@@ -77,6 +82,7 @@ public sealed partial class MetadataRefreshJobHandler(
         var changed = new List<Guid>();
         var providerFailed = false;
         var failures = 0;
+        var unmapped = 0;
         for (var index = 0; index < tops.Count; index++)
         {
             for (var attempt = 1; ; attempt++)
@@ -86,7 +92,10 @@ public sealed partial class MetadataRefreshJobHandler(
                     var outcome = await RefreshOneAsync(library, tops[index], cancellationToken).ConfigureAwait(false);
                     changed.AddRange(outcome.IdentityChanged);
                     providerFailed |= outcome.ProviderFailed;
+                    unmapped += outcome.UnmappedRatings;
                     images.Delete(outcome.ObsoleteImages);
+                    if (outcome.VisibilityChanged.Count > 0)
+                        visibility.InvalidateItems(outcome.VisibilityChanged);
                     break;
                 }
                 catch (DbUpdateException e) when (attempt < 2)
@@ -114,6 +123,13 @@ public sealed partial class MetadataRefreshJobHandler(
                     : $"TMDB was not reachable while refreshing library {library.Name}, local metadata was kept.",
                 CancellationToken.None).ConfigureAwait(false);
         }
+        if (unmapped > 0 && requested is null)
+        {
+            await notices.RaiseAsync(AdminNoticeSeverity.Warning, RatingUnmappedNotice, libraryId.ToString(),
+                $"{unmapped} items of library {library.Name} have a content rating without an age rating for {library.RatingCountry}. "
+                + "Users with an age limit see them as unrated.",
+                CancellationToken.None).ConfigureAwait(false);
+        }
         if (tops.Count > 0 && failures == tops.Count)
             throw new JobFailedException(FailedCode, "No item could be refreshed.");
     }
@@ -124,7 +140,7 @@ public sealed partial class MetadataRefreshJobHandler(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var item = await db.Items.SingleOrDefaultAsync(i => i.Id == itemId, cancellationToken).ConfigureAwait(false);
         if (item is null)
-            return new RefreshOutcome([], false, []);
+            return RefreshOutcome.Empty;
         var outcome = await refresher.RefreshAsync(db, library, item, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

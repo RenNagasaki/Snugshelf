@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -288,13 +289,51 @@ public sealed class LibraryTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Rating_countries_are_empty_until_age_ratings_and_admin_only()
+    public async Task Rating_countries_come_from_the_age_rating_tables_and_admin_only()
     {
         await using var running = await StartAsync(DatabaseKind.Sqlite);
         var response = await running.SendAsync(HttpMethod.Get, "/libraries/rating-countries");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("countries").GetRawText());
+        Assert.Equal("""[{"code":"DE"},{"code":"GB"},{"code":"US"}]""", JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("countries").GetRawText());
         Assert.Equal(HttpStatusCode.Forbidden, (await running.SendAsync(HttpMethod.Get, "/libraries/rating-countries", userId: Guid.CreateVersion7())).StatusCode);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Rating_country_needs_a_table_only_when_sent_and_changed(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+        var folder = running.Folder("movies");
+        Assert.Equal(LibraryService.RatingCountryUnsupportedCode,
+            await CodeAsync(await running.SendAsync(HttpMethod.Post, "/libraries", new { name = "x", type = "movies", folders = new[] { folder }, ratingCountry = "FR" })));
+        // Ohne Land: Standard US, der eine Tabelle hat.
+        var library = await running.CreateAsync("Movies", folder);
+        Assert.Equal("US", library.RatingCountry);
+
+        async Task<HttpResponseMessage> PutAsync(object body) => await running.SendAsync(HttpMethod.Put, $"/libraries/{library.Id}", body);
+        Assert.Equal(LibraryService.RatingCountryUnsupportedCode, await CodeAsync(await PutAsync(new { name = "Movies", folders = new[] { folder }, ratingCountry = "IT" })));
+        Assert.Equal(LibraryService.RatingCountryInvalidCode, await CodeAsync(await PutAsync(new { name = "Movies", folders = new[] { folder }, ratingCountry = "DEU" })));
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(new { name = "Movies", folders = new[] { folder }, ratingCountry = "gb" })).StatusCode);
+        // Der Wechsel stellt einen metadata-refresh ein (D66 Punkt 4), der scan:{id} hält: abwarten.
+        await using (var context = await running.ContextAsync())
+        {
+            var job = await context.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.MetadataRefresh && j.TargetId == library.Id, Ct);
+            Assert.DoesNotContain("\"orderingChanged\":true", job.Parameters, StringComparison.Ordinal);
+        }
+        for (var wait = 0; wait < 300; wait++)
+        {
+            await using var context = await running.ContextAsync();
+            if (!await context.Jobs.AnyAsync(j => j.State == JobState.Queued || j.State == JobState.Running, Ct))
+                break;
+            await Task.Delay(50, Ct);
+        }
+
+        // Ein schon gespeichertes Land ohne Tabelle (Altbestand) bleibt bearbeitbar, auch wenn es mitgesendet wird.
+        await using (var context = await running.ContextAsync())
+            await context.Libraries.Where(l => l.Id == library.Id).ExecuteUpdateAsync(s => s.SetProperty(l => l.RatingCountry, "FR"), Ct);
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(new { name = "Renamed", folders = new[] { folder } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(new { name = "Renamed", folders = new[] { folder }, ratingCountry = "FR" })).StatusCode);
+        Assert.Equal(LibraryService.RatingCountryUnsupportedCode, await CodeAsync(await PutAsync(new { name = "Renamed", folders = new[] { folder }, ratingCountry = "IT" })));
     }
 
     [Theory]

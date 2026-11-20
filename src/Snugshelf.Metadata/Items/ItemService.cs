@@ -12,6 +12,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Refresh;
 
@@ -102,6 +103,8 @@ public sealed partial class ItemService(
     IEnumerable<ILibraryTypeHandler> typeHandlers,
     IEnumerable<ISettingsValidator> validators,
     ITmdbClientProvider tmdb,
+    AgeRatingTables ageRatings,
+    IItemVisibilityCache visibility,
     TimeProvider time)
 {
     public const int MaxCandidates = 20;
@@ -258,6 +261,7 @@ public sealed partial class ItemService(
             item.ContentRating = contentRating.Trim().Length == 0 ? null : contentRating.Trim();
             Lock(LockedFields.ContentRating);
         }
+        List<Guid> visibilityChanged = patch.ContentRating is null ? [] : await ApplyAgeRatingAsync(db, item, library, cancellationToken).ConfigureAwait(false);
         if (patch.Genres is { } genres)
         {
             await MetadataLinks.SetGenresAsync(db, item.Id, genres, cancellationToken).ConfigureAwait(false);
@@ -278,6 +282,8 @@ public sealed partial class ItemService(
         {
             return ItemResult<ItemView>.Fail(StatusCodes.Status409Conflict, ConflictCode, "The item was changed in the meantime.");
         }
+        if (visibilityChanged.Count > 0)
+            visibility.InvalidateItems(visibilityChanged);
 
         // D48: Die Ordnung je Serie betrifft die Identität, erst der Refresh ordnet die Episoden neu zu, dann das Event.
         if (newExtra is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
@@ -467,6 +473,38 @@ public sealed partial class ItemService(
             [.. LockedFields.Read(i.LockedFields)],
             LibrarySettingKeys.ReadString(Parse(i.ExtraJson), LibrarySettingKeys.EpisodeOrdering),
             i.Version))];
+    }
+
+    /// <summary>
+    /// Neues <c>ContentRating</c>: <c>AgeRating</c> über die Tabelle (Präfix-Land, sonst <c>RatingCountry</c>) und die
+    /// wirksame Stufe des Items samt Nachkommen (Staffeln, Episoden), im Kontext. Zurück die Items mit neuer wirksamer Stufe.
+    /// </summary>
+    private async Task<List<Guid>> ApplyAgeRatingAsync(SnugshelfDbContext db, Item item, Library library, CancellationToken cancellationToken)
+    {
+        var parentEffective = item.ParentId is { } parentId
+            ? await db.Items.AsNoTracking().Where(i => i.Id == parentId).Select(i => i.EffectiveAgeRating).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+        item.AgeRating = ageRatings.Evaluate(item.ContentRating, library.RatingCountry).Age;
+        var changed = new List<Guid>();
+        void SetEffective(Item target, int? inherited)
+        {
+            var effective = AgeRatingInheritance.Effective(target.AgeRating, inherited);
+            if (effective == target.EffectiveAgeRating)
+                return;
+            target.EffectiveAgeRating = effective;
+            changed.Add(target.Id);
+        }
+        SetEffective(item, parentEffective);
+        var level = new Dictionary<Guid, Item> { [item.Id] = item };
+        for (var depth = 0; depth < 4 && level.Count > 0; depth++)
+        {
+            var parentIds = level.Keys.ToList();
+            var children = await db.Items.Where(i => i.ParentId != null && parentIds.Contains(i.ParentId.Value)).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var child in children)
+                SetEffective(child, level[child.ParentId!.Value].EffectiveAgeRating);
+            level = children.ToDictionary(c => c.Id);
+        }
+        return changed;
     }
 
     /// <summary>Relativ zu <c>Http:BaseUrl</c>, der Client hängt <c>w</c> und <c>format</c> an.</summary>

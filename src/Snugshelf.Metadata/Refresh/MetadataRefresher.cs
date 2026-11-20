@@ -4,14 +4,24 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
+using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Providers;
 
 namespace Snugshelf.Metadata.Refresh;
 
-/// <summary>Ergebnis des Refreshs eines Items der obersten Ebene.</summary>
-public sealed record RefreshOutcome(IReadOnlyList<Guid> IdentityChanged, bool ProviderFailed, IReadOnlyList<string> ObsoleteImages);
+/// <summary>
+/// Ergebnis des Refreshs eines Items der obersten Ebene. <see cref="VisibilityChanged"/>: Items mit neuer
+/// <c>EffectiveAgeRating</c> (nach dem Commit an den Sichtbarkeits-Cache). <see cref="UnmappedRatings"/>: Items mit Rohwert
+/// ohne Treffer in der Tabelle.
+/// </summary>
+public sealed record RefreshOutcome(
+    IReadOnlyList<Guid> IdentityChanged, bool ProviderFailed, IReadOnlyList<string> ObsoleteImages,
+    IReadOnlyList<Guid> VisibilityChanged, int UnmappedRatings)
+{
+    public static RefreshOutcome Empty { get; } = new([], false, [], [], 0);
+}
 
 /// <summary>Liefert den TMDB-Client, wenn ein Schlüssel konfiguriert ist (<c>Metadata:TmdbApiKey</c>), sonst <c>null</c>.</summary>
 public interface ITmdbClientProvider
@@ -24,12 +34,15 @@ public interface ITmdbClientProvider
 /// Kette: lokale Dateien (NFO, Bilder) → TMDB → NFO-URLs. Was eine frühere Quelle hat, gewinnt. Feste Felder
 /// (<see cref="LockedFields"/>) bleiben, bei festen externen IDs (Fix-Match) sucht der Refresh nicht neu. Schreibt nur in
 /// den Kontext des Aufrufers, gespeichert wird dort. Ist TMDB nicht erreichbar, bleiben die lokalen Daten
-/// (<see cref="RefreshOutcome.ProviderFailed"/>).
+/// (<see cref="RefreshOutcome.ProviderFailed"/>). Altersfreigabe: <c>AgeRating</c> aus <c>ContentRating</c> über
+/// <see cref="AgeRatingTables"/> (auch bei festem <c>ContentRating</c> neu bewertet), <c>EffectiveAgeRating</c> samt
+/// Staffeln und Episoden einer Serie.
 /// </summary>
 public sealed partial class MetadataRefresher(
     ITmdbClientProvider tmdb,
     SafeDownloader downloader,
     ImageStore images,
+    AgeRatingTables ageRatings,
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
 {
@@ -45,7 +58,7 @@ public sealed partial class MetadataRefresher(
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
-        return new RefreshOutcome(run.Changed, run.ProviderFailed, run.Obsolete);
+        return new RefreshOutcome(run.Changed, run.ProviderFailed, run.Obsolete, run.VisibilityChanged, run.UnmappedRatings);
     }
 
     private sealed class Run(SnugshelfDbContext db, Library library, JsonObject? settings, DateTimeOffset now)
@@ -66,6 +79,10 @@ public sealed partial class MetadataRefresher(
 
         public List<string> Obsolete { get; } = [];
 
+        public List<Guid> VisibilityChanged { get; } = [];
+
+        public int UnmappedRatings { get; set; }
+
         public Dictionary<string, Person> People { get; } = new(StringComparer.Ordinal);
     }
 
@@ -79,7 +96,7 @@ public sealed partial class MetadataRefresher(
         var remote = await RemoteAsync(run, isShow: false, item, record, wanted, locked, cancellationToken).ConfigureAwait(false);
         if (remote is not null)
             record.FillFrom(remote);
-        await ApplyAsync(run, item, record, ids, wanted, locked, cancellationToken).ConfigureAwait(false);
+        await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task RefreshShowAsync(Run run, Item show, CancellationToken cancellationToken)
@@ -103,7 +120,7 @@ public sealed partial class MetadataRefresher(
         var remote = await RemoteAsync(run, isShow: true, show, record, wanted, locked, cancellationToken).ConfigureAwait(false);
         if (remote is not null)
             record.FillFrom(remote);
-        await ApplyAsync(run, show, record, ids, wanted, locked, cancellationToken).ConfigureAwait(false);
+        await ApplyAsync(run, show, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
 
         var ordering = EpisodeOrderings.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson));
         var showTmdb = wanted.GetValueOrDefault("tmdb");
@@ -136,7 +153,7 @@ public sealed partial class MetadataRefresher(
             seasonRecord.Title ??= season.Title;
             var seasonLocked = LockedFields.Read(season.LockedFields);
             var seasonIdsBefore = await IdsAsync(db, season.Id, cancellationToken).ConfigureAwait(false);
-            await ApplyAsync(run, season, seasonRecord, seasonIdsBefore, seasonIdsBefore, seasonLocked, cancellationToken).ConfigureAwait(false);
+            await ApplyAsync(run, season, seasonRecord, seasonIdsBefore, seasonIdsBefore, seasonLocked, show.EffectiveAgeRating, cancellationToken).ConfigureAwait(false);
 
             foreach (var episode in children)
             {
@@ -161,7 +178,7 @@ public sealed partial class MetadataRefresher(
                         episodeWanted["tmdb"] = kept;
                     }
                 }
-                await ApplyAsync(run, episode, episodeRecord, before, episodeWanted, episodeLocked, cancellationToken).ConfigureAwait(false);
+                await ApplyAsync(run, episode, episodeRecord, before, episodeWanted, episodeLocked, season.EffectiveAgeRating, cancellationToken).ConfigureAwait(false);
             }
         }
     }
@@ -224,7 +241,7 @@ public sealed partial class MetadataRefresher(
 
     private async Task ApplyAsync(
         Run run, Item item, MetadataRecord record, IReadOnlyDictionary<string, string> before, Dictionary<string, string> wanted,
-        IReadOnlySet<string> locked, CancellationToken cancellationToken)
+        IReadOnlySet<string> locked, int? parentEffective, CancellationToken cancellationToken)
     {
         var db = run.Db;
         bool Free(string field) => !locked.Contains(field);
@@ -250,6 +267,7 @@ public sealed partial class MetadataRefresher(
             item.Rating = Math.Clamp(rating, 0, 100);
         if (Free(LockedFields.ContentRating) && Clip(record.ContentRating, 64) is { } contentRating)
             item.ContentRating = contentRating;
+        ApplyAgeRating(run, item, parentEffective);
         if (record.Runtime is { } runtime)
             item.Runtime = runtime;
         item.UpdatedAt = run.Now;
@@ -266,6 +284,24 @@ public sealed partial class MetadataRefresher(
         if (await MetadataLinks.SetExternalIdsAsync(db, item.Id, before, wanted, cancellationToken).ConfigureAwait(false))
             run.Changed.Add(item.Id);
         await ApplyImagesAsync(run, item, record.Images, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Neu bewertet mit der Tabelle des Präfix-Landes bzw. der Bibliothek (D66 Punkt 11), auch ein festes
+    /// <c>ContentRating</c>. Ohne neuen Rohwert (TMDB ohne Freigabe des Landes, Ausfall) bleibt der alte samt Präfix.
+    /// </summary>
+    private void ApplyAgeRating(Run run, Item item, int? parentEffective)
+    {
+        var rating = ageRatings.Evaluate(item.ContentRating, run.Library.RatingCountry);
+        if (rating.Unmapped)
+            run.UnmappedRatings++;
+        item.AgeRating = rating.Age;
+        var effective = AgeRatingInheritance.Effective(item.AgeRating, parentEffective);
+        if (effective != item.EffectiveAgeRating)
+        {
+            item.EffectiveAgeRating = effective;
+            run.VisibilityChanged.Add(item.Id);
+        }
     }
 
     /// <summary>Je Art der erste Kandidat, der sich laden lässt. Dieselbe Quelle wird nicht neu geladen.</summary>

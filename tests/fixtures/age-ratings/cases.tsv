@@ -1,0 +1,52 @@
+# Rohwerte aus beiden Quellen → Stufe (Plan m1-age, Tabellen in src/Snugshelf.Metadata/AgeRatings/AgeRatingTables.cs).
+# Spalten: Land der Bibliothek, Rohwert (wie in Item.ContentRating), Stufe („-“ = bekannt ohne Stufe, „?“ = kein Treffer), Quelle.
+# TMDB: GetAsync schreibt „<Land>:<certification>“, Werte aus GET /3/certification/movie/list und /tv/list (geprüft 2026-11-20).
+# NFO: <mpaa> aus Kodi und tinyMediaManager („Rated PG-13“, „DE:FSK 12“, „UK:15“) und ältere ohne Präfix („FSK 16“).
+DE	DE:0	0	tmdb
+DE	DE:6	6	tmdb
+DE	DE:12	12	tmdb
+DE	DE:16	16	tmdb
+DE	DE:18	18	tmdb
+US	US:G	0	tmdb
+US	US:PG	6	tmdb
+US	US:PG-13	12	tmdb
+US	US:R	18	tmdb
+US	US:NC-17	18	tmdb
+US	US:NR	-	tmdb
+US	US:TV-Y	0	tmdb
+US	US:TV-Y7	6	tmdb
+US	US:TV-G	0	tmdb
+US	US:TV-PG	6	tmdb
+US	US:TV-14	12	tmdb
+US	US:TV-MA	18	tmdb
+GB	GB:U	0	tmdb
+GB	GB:PG	6	tmdb
+GB	GB:12A	12	tmdb
+GB	GB:12	12	tmdb
+GB	GB:15	16	tmdb
+GB	GB:18	18	tmdb
+GB	GB:R18	18	tmdb
+DE	US:PG-13	12	tmdb (alter Rohwert nach Wechsel US → DE, D66 Punkt 11)
+US	DE:16	16	tmdb (alter Rohwert nach Wechsel DE → US)
+DE	FR:12	?	tmdb (Land ohne Tabelle)
+US	Rated PG-13	12	nfo
+US	Rated R	18	nfo
+US	PG-13	12	nfo
+US	PG13	12	nfo
+US	TV-MA	18	nfo
+US	Not Rated	-	nfo
+US	Unrated	-	nfo
+US	US:Rated PG	6	nfo
+DE	DE:FSK 12	12	nfo
+DE	DE:FSK 0	0	nfo
+DE	de:FSK12	12	nfo
+DE	FSK 16	16	nfo
+DE	FSK ab 18	18	nfo
+DE	Germany:FSK 6	6	nfo
+US	DE:FSK 12	12	nfo (Präfix schlägt das Land der Bibliothek)
+GB	UK:15	16	nfo
+GB	UK:12A	12	nfo
+US	UK:18	18	nfo
+DE	Rated PG-13	?	nfo (ohne Präfix gilt die DE-Tabelle)
+US	FSK 12	?	nfo
+US	XYZ	?	nfo
