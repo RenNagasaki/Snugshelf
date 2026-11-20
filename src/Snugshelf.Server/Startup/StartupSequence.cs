@@ -1,6 +1,7 @@
 using Snugshelf.Core.Data;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Auth;
+using Snugshelf.Server.Backup;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Database;
 using Snugshelf.Server.Http;
@@ -9,9 +10,9 @@ using Snugshelf.Server.Keys;
 namespace Snugshelf.Server.Startup;
 
 /// <summary>
-/// Startschritte 1 bis 6, 8 samt Schlüsseln, 13 und 14 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
-/// Die DB-Schritte liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 7 und 9 bis 12 kommen mit ihren
-/// Meilensteinen. Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
+/// Startschritte 1 bis 10, 13 und 14 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
+/// Die DB-Schritte 4 bis 8 liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 9 in
+/// <see cref="RestoreFollowUp"/>, 11 und 12 kommen mit ihren Meilensteinen. Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
 /// </summary>
 public static partial class StartupSequence
 {
@@ -21,11 +22,19 @@ public static partial class StartupSequence
         if (code != ExitCodes.Ok)
             return code;
 
-        // 4) bis 6) und 8): Datenbank. Den Start-Lock hält der Host danach bis zum Ende, InstanceLockMonitor prüft ihn.
+        // 4) bis 8): Datenbank, vor einer Migration ein Backup. Den Start-Lock hält der Host danach bis zum Ende,
+        // InstanceLockMonitor prüft ihn.
         var settings = services.GetRequiredService<Snugshelf.Core.Configuration.SnugshelfSettings>();
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Snugshelf.Startup");
         var mode = settings.Database.AutoMigrate ? DatabaseStartupMode.Server : DatabaseStartupMode.ServerWithoutAutoMigrate;
-        code = await DatabaseProviders.CreateStartup(services, logger).RunAsync(mode, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var startup = new DatabaseStartup(
+            services.GetRequiredService<Snugshelf.Data.IDatabaseProvider>(),
+            services.GetRequiredService<IInstanceLock>(),
+            services.GetRequiredService<Snugshelf.Data.DatabaseMigrator>(),
+            services.GetRequiredService<ProviderLockFile>(),
+            new LoggerStartupReporter(logger),
+            async ct => (await services.GetRequiredService<BackupService>().CreateAsync(BackupArchiveKind.Backup, ct).ConfigureAwait(false)).Path);
+        code = await startup.RunAsync(mode, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (code != ExitCodes.Ok)
             return code;
         services.GetRequiredService<InstanceLockHolder>().Set(services.GetRequiredService<IInstanceLock>());
@@ -42,7 +51,10 @@ public static partial class StartupSequence
             return ExitCodes.KeysUnusable;
         }
 
-        // 10) Jobs, die beim letzten Ende noch liefen, auf Interrupted (M1). 9) (Restore-Nachlauf) kommt mit dem Plan backup davor.
+        // 9) Nachlauf einer Restore-Marke Ready (D52), in einer Transaktion, vor allen weiteren Schritten.
+        await services.GetRequiredService<RestoreFollowUp>().RunAsync(cancellationToken).ConfigureAwait(false);
+
+        // 10) Jobs, die beim letzten Ende noch liefen, auf Interrupted (M1).
         await Jobs.JobStartup.InterruptRunningAsync(
             services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Snugshelf.Data.SnugshelfDbContext>>(),
             services.GetRequiredService<TimeProvider>(), cancellationToken).ConfigureAwait(false);

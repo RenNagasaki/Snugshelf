@@ -26,7 +26,6 @@ public sealed class CliTests
     [InlineData("admin")]
     [InlineData("keys")]
     [InlineData("db")]
-    [InlineData("db backup")]
     [InlineData("db restore")]
     [InlineData("db migrate")]
     [InlineData("bogus")]

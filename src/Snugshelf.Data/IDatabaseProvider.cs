@@ -34,6 +34,9 @@ public interface IDatabaseProvider
     /// <summary>Start-Lock (D26) für diese Datenbank. Jeder Aufruf liefert einen neuen, noch nicht gehaltenen Lock.</summary>
     IInstanceLock CreateInstanceLock();
 
+    /// <summary>Backup und Restore dieser DB samt Restore-Marke (M1, DATABASE.md „Backup und Restore“).</summary>
+    Backup.IDatabaseBackup CreateBackup();
+
     /// <summary>Für <c>/health/ready</c>: Verbindung möglich?</summary>
     Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken);
 }

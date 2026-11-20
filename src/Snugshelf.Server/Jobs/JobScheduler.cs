@@ -72,8 +72,9 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
         {
             if (!JobKinds.All.Contains(handler.Kind))
                 throw new InvalidOperationException($"Job handler for unknown kind '{handler.Kind}', add it to JobKinds.");
-            if (!byKind.TryAdd(handler.Kind, handler))
-                throw new InvalidOperationException($"Job kind '{handler.Kind}' has two handlers.");
+            // Der zuletzt registrierte gewinnt, wie bei DI-Einzeldiensten: Tests ersetzen so den Handler eines Moduls
+            // (Plan m1-backup, der echte backup-Handler kam nach den Probe-Handlern der Scheduler-Tests).
+            byKind[handler.Kind] = handler;
         }
         return byKind;
     }

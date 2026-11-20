@@ -1,11 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Snugshelf.Core.Data;
+using Snugshelf.Data.Backup;
+using Snugshelf.Data.Postgres.Backup;
 
 namespace Snugshelf.Data.Postgres;
 
 /// <summary>Postgres, der Standard (DATABASE.md). Unterstützt sind die Majors aus <see cref="SupportedMajors"/> (D25).</summary>
-public sealed class PostgresProvider(string connectionString) : IDatabaseProvider
+/// <param name="connectionString">Npgsql-Connection-String.</param>
+/// <param name="client"><c>pg_dump</c>/<c>pg_restore</c> je Major, Standard die Clients des Images (<see cref="LocalPostgresClient"/>).</param>
+public sealed class PostgresProvider(string connectionString, IPostgresClient? client = null) : IDatabaseProvider
 {
     /// <summary>D25: die zwei jüngsten Majors. Neuere werden abgewiesen (kein passendes <c>pg_dump</c> im Image).</summary>
     public static readonly IReadOnlyList<int> SupportedMajors = [18, 19];
@@ -105,6 +109,8 @@ public sealed class PostgresProvider(string connectionString) : IDatabaseProvide
     }
 
     public IInstanceLock CreateInstanceLock() => new PostgresInstanceLock(Unpooled(ConnectionString, "snugshelf-instance-lock"));
+
+    public IDatabaseBackup CreateBackup() => new PostgresBackup(this, client ?? new LocalPostgresClient());
 
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {

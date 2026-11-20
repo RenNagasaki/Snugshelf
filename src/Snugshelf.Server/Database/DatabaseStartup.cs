@@ -1,5 +1,7 @@
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
+using Snugshelf.Data.Backup;
+using Snugshelf.Server.Backup;
 using Snugshelf.Server.Startup;
 
 namespace Snugshelf.Server.Database;
@@ -13,11 +15,17 @@ public enum DatabaseStartupMode
     /// <summary>Serverstart mit <c>Database:AutoMigrate=false</c>.</summary>
     ServerWithoutAutoMigrate,
 
-    /// <summary><c>snugshelf db upgrade</c> bei gestopptem Server: migriert immer (D50, ohne Backup bis M1, D58).</summary>
+    /// <summary><c>snugshelf db upgrade</c> bei gestopptem Server: migriert immer, vorher Backup wie der Start (D50).</summary>
     Upgrade,
 
     /// <summary>Übrige DB-Befehle der CLI (D50): nur prüfen, bei abweichendem Schema Abbruch.</summary>
     Command,
+
+    /// <summary>
+    /// <c>snugshelf db restore</c>: nur die Schritte 4 bis 6. Keine Prüfung der Restore-Marke (Schritt 7) und des
+    /// Schemas (Schritt 8), der Restore stellt das Schema des Archivs her und prüft selbst (D50, D52).
+    /// </summary>
+    Restore,
 }
 
 /// <summary>Meldungen der Startschritte. Host: Log, CLI: stdout/stderr.</summary>
@@ -33,15 +41,19 @@ public interface IStartupReporter
 /// <summary>
 /// Startschritte 4, 5, 6 und 8 (ARCHITECTURE §9, DATABASE.md) für Host und CLI: 4) DB verbinden, Version, Pooler,
 /// Netz-FS, 5) Start-Lock (D26), 6) Provider gegen <c>/config/database.lock</c>, 8) Migration bzw. Prüfung, dabei
-/// <c>pg_trgm</c>, bei neuer DB danach <c>database.lock</c> und Meta-Zeile. Schritt 7 (Restore-Marke) kommt mit M1.
+/// <c>pg_trgm</c>, bei neuer DB danach <c>database.lock</c> und Meta-Zeile. 7) Restore-Marke <c>InProgress</c> → Abbruch
+/// (D52). Vor einer Migration einer DB mit Schema läuft <paramref name="backupBeforeMigration"/> (M1, GAP-5), ohne ihn
+/// (z. B. <c>db upgrade --no-backup</c>) wird ohne Backup migriert.
 /// Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code. Den Lock hält danach der Aufrufer (Host: bis zum Ende).
 /// </summary>
+/// <param name="backupBeforeMigration">Erzeugt das Archiv und gibt seinen Pfad zurück, wirft bei Fehlern.</param>
 public sealed class DatabaseStartup(
     IDatabaseProvider provider,
     IInstanceLock instanceLock,
     DatabaseMigrator migrator,
     ProviderLockFile lockFile,
-    IStartupReporter reporter)
+    IStartupReporter reporter,
+    Func<CancellationToken, Task<string>>? backupBeforeMigration = null)
 {
     /// <param name="takeLock">
     /// Befehle für den gestoppten Server holen den Start-Lock selbst (D41). Befehle neben dem laufenden Server
@@ -81,6 +93,28 @@ public sealed class DatabaseStartup(
                 + "Switching the database needs the migration tool ('snugshelf db migrate', not available yet). "
                 + "Snugshelf does not create an empty second database. Set Database:Provider back to the recorded one.");
             return ExitCodes.Config;
+        }
+
+        if (mode == DatabaseStartupMode.Restore)
+            return ExitCodes.Ok;
+
+        // 7) Restore-Marke InProgress: ein Restore ist nicht fertig geworden (D52).
+        RestoreMarker? marker;
+        try
+        {
+            marker = await provider.CreateBackup().ReadMarkerAsync(cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Jeder Fehler beim Lesen der Marke ist ein Abbruch mit Meldung.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            reporter.Error($"Cannot read the restore marker: {e.Message}");
+            return ExitCodes.DatabaseUnavailable;
+        }
+        if (marker is { State: RestoreMarkerState.InProgress })
+        {
+            reporter.Error(RestoreInProgressMessage(marker));
+            return BackupExitCodes.RestoreInProgress;
         }
 
         // 8) Migration bzw. Prüfung.
@@ -125,7 +159,24 @@ public sealed class DatabaseStartup(
             if (prepareErrors.Count > 0)
                 return ExitCodes.Config;
 
-            // Ab M1 läuft hier vorher das Backup (D58).
+            // Vorher ein Backup (DATABASE „Migrationen“), nicht bei einer DB ohne Schema (erster Start, GAP-5).
+            if (!state.IsNew && backupBeforeMigration is not null)
+            {
+                try
+                {
+                    var archive = await backupBeforeMigration(cancellationToken).ConfigureAwait(false);
+                    reporter.Info($"Backup before the migration: {archive}");
+                }
+#pragma warning disable CA1031 // Jeder Fehler des Backups bricht vor der Migration ab, die Meldung nennt ihn.
+                catch (Exception e) when (e is not OperationCanceledException)
+#pragma warning restore CA1031
+                {
+                    reporter.Error($"The backup before the database migration failed, nothing was migrated: {e.Message} "
+                        + "Check Backup:Path and the free space there. To migrate without a backup, stop the server and run "
+                        + "'snugshelf db upgrade --no-backup'.");
+                    return BackupExitCodes.BackupFailed;
+                }
+            }
             reporter.Info($"Applying {state.Pending.Count} database migration(s): {string.Join(", ", state.Pending)}");
             try
             {
@@ -157,6 +208,18 @@ public sealed class DatabaseStartup(
             lockFile.Write(kind);
         }
         return ExitCodes.Ok;
+    }
+
+    /// <summary>Meldung bei Marke <c>InProgress</c>: nennt das <c>pre-restore</c>-Archiv bzw. warum es keins gibt (D52).</summary>
+    public static string RestoreInProgressMessage(RestoreMarker marker)
+    {
+        ArgumentNullException.ThrowIfNull(marker);
+        return $"A database restore started at {marker.CreatedAt:u} did not finish (restore marker InProgress). The server and all "
+            + "database commands except 'snugshelf db restore' refuse to run. Run 'snugshelf db restore <archive>' again with the "
+            + "same archive to finish it. "
+            + (marker.PreRestoreArchive is { } archive
+                ? $"The state before the restore is in the pre-restore archive {archive}."
+                : "There is no pre-restore archive (the target database was empty, or --no-safety-backup was used).");
     }
 }
 
