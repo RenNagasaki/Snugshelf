@@ -1,0 +1,15 @@
+# CLAUDE.md: WebUI `web/`
+
+Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Querschnitt stehen dort.
+
+## Bausteine
+- **WebUI (T14, ARCHITECTURE §8 „Umsetzung (M0 T14)“):** Anmeldung nur über `auth/session.ts` (`AuthSession.fetch` hängt das Token an und refresht; Refresh-Token nie im Speicher halten, immer aus IndexedDB lesen). Events über `events/eventHub.ts` (`useServerEvent`), nie eigene Streams. Neue Seite: Route in `router.tsx`, geschützt per `RequireAuth` (`admin` für Admin-Seiten), Texte in beiden Locales, Fehler über `ErrorText` (übersetzt `errors.<code>`). Keine Inline-Styles (CSP), keine `window.confirm`/`alert`. E2E: `web/e2e/` mit Rollen/Labels der englischen Texte, Server lokal über `e2e/serve.mjs` (SQLite, fester Setup-Token), CI per `E2E_PREFIX_URL`/`E2E_LAN_URL`.
+- **web/**: Node 24 (`engines`), TypeScript **6.0** (typescript-eslint trägt 7 noch nicht), ESLint `strictTypeChecked`. Secure-Context-APIs nur in `src/platform/secure.ts` (Regel in `eslint.secure-context.js`, Gegenprobe `tests/secure-context-lint.test.ts`). `Http:BaseUrl` kommt aus `<script type="application/json" id="snugshelf-config">` in `index.html` (`src/config/runtimeConfig.ts`). Texte in `src/i18n/locales/{de,en}.json`, ein Test verlangt gleiche Schlüssel.
+- **web/src/api:** `schema.gen.ts` (erzeugt, eingecheckt, nicht von Hand ändern), `client.ts` (`openapi-fetch`). `openapi-typescript` hängt per `overrides` an der TS-6-Version des Projekts.
+
+## Bereiche (M1 Welle 2.0, ROADMAP › „Paralleles Arbeiten“)
+- **Bereich** = eine Routen-Datei `src/routes/<bereich>.tsx` (exportiert `routes` und `nav`), Seiten in `src/pages/<bereich>.tsx`, Texte in `src/i18n/locales/<sprache>/<bereich>.json`. Ein Plan schreibt nur in die Dateien seines Bereichs. Bereiche heute: `about`, `account`, `auth`, `common` (nur Texte: App, Navigation, Felder, allgemeine Fehler), `jobs`, `libraries`, `metadata`, `notices`, `users`.
+- `src/router.tsx` sammelt nur (neuer Bereich = Welle 0). Navigation: `nav`-Einträge mit `order` (Lücken lassen, 10er), `visible` (`always`/`signedIn`/`admin`) und einer `Link`-Komponente, das Layout steht in `src/routes/root.tsx` und bekommt die Liste über den Router-Kontext.
+- Locales: `src/i18n/resources.ts` lädt alle Dateien per `import.meta.glob` und führt sie tief zusammen (`errors.<gruppe>` aus mehreren Dateien), ein Schlüssel in zwei Dateien wirft. Eine neue Bereichsdatei braucht keine Änderung dort, aber in jeder Sprache dieselbe Datei mit denselben Schlüsseln (Test `src/i18n/i18n.test.ts`). Fehlertexte `errors.<code>` stehen im Bereich, dem der Code gehört (`library.*`, `scan.*`, `arr.*` → `libraries`, `item.*`, `image.*`, `media.*`, `metadata.*` → `metadata`, `jobs.*`, `backup.*`, `db.*` → `jobs`, `request.*`, `server.*` → `common`).
+- Gemeinsame Helfer für mehrere Bereiche in `src/ui/` (z. B. `format.ts`), nicht in einer Seite eines anderen Bereichs.
+- E2E: `verify.js` wählt je Lauf zwei freie Ports (`E2E_PREFIX_PORT`, `E2E_LAN_PORT`), `e2e/serve.mjs` nimmt je Lauf einen eigenen Temp-Ordner. `npx playwright test` ohne die Variablen nimmt 18421/18422.

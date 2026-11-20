@@ -20,9 +20,13 @@ function lanAddress(): string {
 // Freigabe gibt es nur für installierte Apps). Lokal auf dem Mac läuft der LAN-Lauf deshalb mit Google Chrome.
 const lanChannel = process.env.E2E_LAN_CHANNEL ?? (process.platform === 'darwin' ? 'chrome' : undefined);
 
+// Ports der lokalen Server: verify.js wählt je Lauf zwei freie (mehrere Worktrees zugleich), sonst die Standardwerte.
+const prefixPort = process.env.E2E_PREFIX_PORT ?? '18421';
+const lanPort = process.env.E2E_LAN_PORT ?? '18422';
+
 const external = process.env.E2E_PREFIX_URL !== undefined && process.env.E2E_LAN_URL !== undefined;
-const prefixUrl = process.env.E2E_PREFIX_URL ?? 'http://127.0.0.1:18421/snug/';
-const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:18422/`;
+const prefixUrl = process.env.E2E_PREFIX_URL ?? `http://127.0.0.1:${prefixPort}/snug/`;
+const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -41,7 +45,12 @@ export default defineConfig({
   webServer: external
     ? []
     : [
-        { command: 'node e2e/serve.mjs prefix 18421 /snug', url: 'http://127.0.0.1:18421/health/live', timeout: 120_000, reuseExistingServer: false },
-        { command: 'node e2e/serve.mjs lan 18422', url: 'http://127.0.0.1:18422/health/live', timeout: 120_000, reuseExistingServer: false },
+        {
+          command: `node e2e/serve.mjs prefix ${prefixPort} /snug`,
+          url: `http://127.0.0.1:${prefixPort}/health/live`,
+          timeout: 120_000,
+          reuseExistingServer: false,
+        },
+        { command: `node e2e/serve.mjs lan ${lanPort}`, url: `http://127.0.0.1:${lanPort}/health/live`, timeout: 120_000, reuseExistingServer: false },
       ],
 });

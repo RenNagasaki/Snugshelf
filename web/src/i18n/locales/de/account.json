@@ -1,0 +1,19 @@
+{
+  "nav": {
+    "account": "Konto"
+  },
+  "home": {
+    "welcome": "Willkommen, {{name}}",
+    "empty": "Noch keine Bibliotheken eingerichtet."
+  },
+  "account": {
+    "title": "Konto",
+    "role": "Rolle",
+    "password": "Passwort ändern",
+    "changePassword": "Passwort ändern",
+    "passwordChanged": "Passwort geändert. Andere Geräte müssen sich neu anmelden.",
+    "logoutAll": "Abmelden auf allen Geräten",
+    "logoutAllText": "Beendet alle Anmeldungen dieses Kontos, auch hier.",
+    "logoutAllConfirm": "Ja, überall abmelden"
+  }
+}

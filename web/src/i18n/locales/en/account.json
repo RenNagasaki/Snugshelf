@@ -1,0 +1,19 @@
+{
+  "nav": {
+    "account": "Account"
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "empty": "No libraries set up yet."
+  },
+  "account": {
+    "title": "Account",
+    "role": "Role",
+    "password": "Change password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. Other devices have to sign in again.",
+    "logoutAll": "Sign out on all devices",
+    "logoutAllText": "Ends every sign-in of this account, including this one.",
+    "logoutAllConfirm": "Yes, sign out everywhere"
+  }
+}

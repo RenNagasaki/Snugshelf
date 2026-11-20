@@ -1,0 +1,20 @@
+{
+  "errors": {
+    "backup": {
+      "failed": "The backup failed."
+    },
+    "db": {
+      "restored": "Stopped because the database was restored."
+    },
+    "jobs": {
+      "invalid_parameters": "The job parameters are not valid.",
+      "not_found": "This job does not exist.",
+      "kind_not_allowed": "This kind of job cannot be started by hand.",
+      "kind_unavailable": "This server version cannot run this kind of job yet.",
+      "no_handler": "There is no handler for this job.",
+      "restarted": "The job was interrupted by a server restart.",
+      "shutdown": "The job was stopped when the server shut down.",
+      "unexpected_error": "The job failed with an unexpected error."
+    }
+  }
+}

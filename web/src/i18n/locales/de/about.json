@@ -1,0 +1,16 @@
+{
+  "nav": {
+    "about": "Über"
+  },
+  "about": {
+    "title": "Über Snugshelf",
+    "version": "Version",
+    "license": "Lizenz",
+    "source": "Quellcode",
+    "agpl": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Du kannst den Quellcode dieser Version unter dem Link oben beziehen, ändern und weitergeben.",
+    "programs": "Mitgelieferte Programme",
+    "program": "Programm",
+    "notices": "Lizenzen der Drittsoftware",
+    "noNotices": "Dieser Build enthält keine Lizenzliste (Entwicklungs-Build)."
+  }
+}

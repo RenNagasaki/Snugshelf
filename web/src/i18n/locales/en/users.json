@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "users": "Users"
+  },
+  "admin": {
+    "users": {
+      "title": "Users",
+      "invite": "Invite",
+      "guest": "Guest",
+      "createInvite": "Create invitation",
+      "inviteResult": "New invitation",
+      "resetResult": "New reset code",
+      "onlyOnce": "Code and link are shown only now. Valid until {{date}}.",
+      "link": "Link",
+      "copyCode": "Copy code",
+      "copyInviteLink": "Copy invitation link",
+      "copyResetLink": "Copy reset link",
+      "status": "Status",
+      "active": "active",
+      "disabled": "disabled",
+      "lastLogin": "Last sign-in",
+      "actions": "Actions",
+      "you": "you",
+      "resetCode": "Reset code",
+      "resetCodeFor": "Reset code for {{name}}",
+      "enable": "Enable",
+      "disable": "Disable",
+      "makeAdmin": "Make admin",
+      "makeUser": "Make user",
+      "delete": "Delete",
+      "purgeHistory": "Delete watch history instead of anonymizing it",
+      "confirmDelete": "Delete {{name}} for good"
+    }
+  },
+  "errors": {
+    "user": {
+      "name_invalid": "The name must be 1 to 64 characters long without control characters.",
+      "name_taken": "This name is taken.",
+      "not_found": "This user does not exist.",
+      "last_admin": "The last active admin cannot be disabled, deleted or demoted.",
+      "self_lockout": "You cannot disable or delete yourself."
+    }
+  }
+}

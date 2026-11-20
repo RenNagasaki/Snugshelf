@@ -1,0 +1,29 @@
+{
+  "errors": {
+    "item": {
+      "not_found": "This item does not exist.",
+      "not_removed": "Only removed items can be purged.",
+      "purge_required": "Items are only purged, and only once they are removed.",
+      "ordering_unavailable": "This episode ordering is not available.",
+      "setting_invalid": "A setting is not valid.",
+      "field_invalid": "A field is not valid.",
+      "match_invalid": "The match needs a provider (tmdb, imdb, tvdb) with a valid ID.",
+      "conflict": "The item was changed in the meantime. Please reload.",
+      "cursor_invalid": "The page position is not valid. Please reload."
+    },
+    "image": {
+      "not_found": "This image does not exist.",
+      "format_invalid": "The format must be webp, jpeg or avif.",
+      "width_invalid": "The width is not valid."
+    },
+    "media": {
+      "token_invalid": "The media link is not valid.",
+      "token_expired": "The media link has expired."
+    },
+    "metadata": {
+      "refresh_failed": "The metadata could not be refreshed.",
+      "provider_unavailable": "A metadata provider cannot be reached.",
+      "ordering_failed": "The episode ordering could not be loaded."
+    }
+  }
+}

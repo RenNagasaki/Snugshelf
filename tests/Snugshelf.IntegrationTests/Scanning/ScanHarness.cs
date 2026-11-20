@@ -54,6 +54,7 @@ internal sealed class ScanHarness : IAsyncDisposable
 
     private readonly TestDatabase _db;
     private readonly IDisposable _subscription;
+    private readonly IDisposable _removedSubscription;
 
     private ScanHarness(TestDatabase db, TestHost host, FakeTimeProvider time, FakeProbe probe, FakeArrDates arr)
     {
@@ -63,6 +64,7 @@ internal sealed class ScanHarness : IAsyncDisposable
         Probe = probe;
         Arr = arr;
         _subscription = host.Services.GetRequiredService<IEventBus>().Subscribe<ItemsScanned>(Scanned.Enqueue);
+        _removedSubscription = host.Services.GetRequiredService<IEventBus>().Subscribe<ItemsRemoved>(Removed.Enqueue);
     }
 
     public TestHost Host { get; }
@@ -74,6 +76,8 @@ internal sealed class ScanHarness : IAsyncDisposable
     public FakeArrDates Arr { get; }
 
     public ConcurrentQueue<ItemsScanned> Scanned { get; } = new();
+
+    public ConcurrentQueue<ItemsRemoved> Removed { get; } = new();
 
     public string Media => Path.Combine(_db.Root, "media");
 
@@ -134,6 +138,7 @@ internal sealed class ScanHarness : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _subscription.Dispose();
+        _removedSubscription.Dispose();
         await Host.DisposeAsync();
         _db.Dispose();
     }

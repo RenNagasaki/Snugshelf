@@ -416,6 +416,47 @@
         }
       }
     },
+    "/api/v1/libraries/rating-countries": {
+      "get": {
+        "tags": [
+          "Libraries"
+        ],
+        "summary": "Countries with an age rating table, for a library's RatingCountry.",
+        "operationId": "listRatingCountries",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingCountriesView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{id}/scan": {
       "post": {
         "tags": [
@@ -4789,6 +4830,31 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RatingCountriesView": {
+        "required": [
+          "countries"
+        ],
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingCountryView"
+            }
+          }
+        }
+      },
+      "RatingCountryView": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
           }
         }
       },

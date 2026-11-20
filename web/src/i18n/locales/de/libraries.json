@@ -1,0 +1,44 @@
+{
+  "errors": {
+    "arr": {
+      "not_found": "Diese *arr-Instanz gibt es nicht.",
+      "name_invalid": "Der Name ist ungültig.",
+      "kind_invalid": "Die Art muss Sonarr oder Radarr sein.",
+      "url_invalid": "Die URL ist ungültig.",
+      "api_key_required": "Ein API-Key ist nötig.",
+      "path_mapping_invalid": "Eine Pfadzuordnung ist ungültig.",
+      "instance_in_use": "Bibliotheken nutzen diese Instanz noch. Erst die Bibliotheken lösen.",
+      "unreachable": "Die *arr-Instanz ist nicht erreichbar.",
+      "unauthorized": "Die *arr-Instanz lehnt den API-Key ab.",
+      "bad_response": "Die *arr-Instanz hat unerwartet geantwortet.",
+      "kind_mismatch": "Die Instanz ist von einer anderen Art als angegeben.",
+      "api_key_unreadable": "Der gespeicherte API-Key ist nicht mehr lesbar. Bitte neu eingeben.",
+      "webhook_payload_invalid": "Der Webhook-Inhalt ist ungültig.",
+      "webhook_unauthorized": "Das Webhook-Secret ist falsch."
+    },
+    "scan": {
+      "folder_outside_library": "Der Ordner liegt in keinem Ordner dieser Bibliothek.",
+      "folder_unavailable": "Ein Ordner der Bibliothek fehlt oder ist nicht eingebunden.",
+      "invalid_target": "Das Ziel des Scans ist ungültig.",
+      "mass_loss": "Scan angehalten: Zu viele Dateien fehlen. Bitte prüfen, ob alle Ordner eingebunden sind."
+    },
+    "library": {
+      "deleting": "Diese Bibliothek wird gerade gelöscht.",
+      "delete_failed": "Das Löschen der Bibliothek ist gescheitert. Erneut löschen oder zurückholen.",
+      "delete_resumed": "Das Löschen der Bibliothek wurde fortgesetzt.",
+      "type_unknown": "Der Bibliothekstyp ist unbekannt.",
+      "not_found": "Diese Bibliothek gibt es nicht.",
+      "name_invalid": "Der Name muss 1 bis 200 Zeichen lang sein.",
+      "folders_required": "Eine Bibliothek braucht mindestens einen Ordner.",
+      "folder_invalid": "Ein Ordner ist kein absoluter Pfad.",
+      "folder_not_found": "Ein Ordner existiert nicht oder ist nicht lesbar.",
+      "folder_overlap": "Ordner überschneiden sich, auch mit Ordnern anderer Bibliotheken.",
+      "rating_country_invalid": "Das Land für die Altersfreigabe muss ein Ländercode nach ISO 3166-1 (zwei Buchstaben) sein.",
+      "scan_schedule_invalid": "Der Scan-Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
+      "arr_instance_not_found": "Diese *arr-Instanz gibt es nicht.",
+      "busy": "In dieser Bibliothek läuft gerade ein Scan.",
+      "not_deleting": "Diese Bibliothek wird nicht gelöscht.",
+      "settings_invalid": "Die Einstellungen sind zu groß oder ungültig."
+    }
+  }
+}

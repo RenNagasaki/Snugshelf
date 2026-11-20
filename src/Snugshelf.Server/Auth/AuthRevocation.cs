@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -16,6 +17,7 @@ namespace Snugshelf.Server.Auth;
 /// </summary>
 public sealed class AuthRevocation(
     IUserAuthStateCache cache,
+    IItemVisibilityCache visibility,
     RefreshReuseCache reuse,
     EventHub events,
     IServiceProvider services,
@@ -132,6 +134,7 @@ public sealed class AuthRevocation(
     {
         reuse.Clear();
         cache.Clear();
+        visibility.InvalidateAll();
         events.CloseAll();
     }
 
@@ -142,6 +145,8 @@ public sealed class AuthRevocation(
         if (change.GenerationRaised)
             reuse.RemoveUser(change.UserId);
         cache.Invalidate(change.UserId);
+        // Rolle, Sperre, Löschen: auch die Sicht auf Items (VisibleItemsFor) ist neu zu lesen.
+        visibility.InvalidateUser(change.UserId);
         // D17: Bei neuer Generation (dazu zählt auch die Sperre) schließt der Server offene Event-Streams.
         if (change.GenerationRaised)
             events.CloseUser(change.UserId);

@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
+using Snugshelf.Data.Items;
 using Snugshelf.Data.Notices;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Auth;
@@ -71,6 +73,9 @@ public static class SnugshelfHost
         services.AddSnugshelfJobs();
         services.AddSingleton<LibraryService>();
         services.AddSingleton<LibraryAccessService>();
+        // Sichtbarkeit von Items (VisibleItemsFor, ARCHITECTURE §7/§11), Länder mit Freigabe-Tabelle bis m1-age leer.
+        services.AddSingleton<IItemVisibilityCache, ItemVisibilityCache>();
+        services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
         services.AddSnugshelfVideoLibraries();
         services.AddSnugshelfScanning();
@@ -135,6 +140,7 @@ public static class SnugshelfHost
         api.MapJobEndpoints();
         api.MapLibraryEndpoints();
         api.MapLibraryAccessEndpoints();
+        api.MapLibraryRatingEndpoints();
         // Andockstellen der Welle-1-Pläne (M1), jede in eigener Datei.
         api.MapLibraryScanEndpoints();
         api.MapLibraryDeleteEndpoints();

@@ -1,0 +1,29 @@
+{
+  "errors": {
+    "item": {
+      "not_found": "Diesen Eintrag gibt es nicht.",
+      "not_removed": "Nur entfernte Einträge lassen sich endgültig löschen.",
+      "purge_required": "Einträge werden nur endgültig gelöscht, und nur wenn sie entfernt sind.",
+      "ordering_unavailable": "Diese Episodenordnung ist nicht verfügbar.",
+      "setting_invalid": "Eine Einstellung ist ungültig.",
+      "field_invalid": "Ein Feld ist ungültig.",
+      "match_invalid": "Die Zuordnung braucht einen Anbieter (tmdb, imdb, tvdb) mit gültiger ID.",
+      "conflict": "Der Eintrag wurde inzwischen geändert. Bitte neu laden.",
+      "cursor_invalid": "Die Seitenposition ist ungültig. Bitte neu laden."
+    },
+    "image": {
+      "not_found": "Dieses Bild gibt es nicht.",
+      "format_invalid": "Das Format muss webp, jpeg oder avif sein.",
+      "width_invalid": "Die Breite ist ungültig."
+    },
+    "media": {
+      "token_invalid": "Der Medien-Link ist ungültig.",
+      "token_expired": "Der Medien-Link ist abgelaufen."
+    },
+    "metadata": {
+      "refresh_failed": "Die Metadaten ließen sich nicht aktualisieren.",
+      "provider_unavailable": "Ein Metadaten-Anbieter ist nicht erreichbar.",
+      "ordering_failed": "Die Episodenordnung ließ sich nicht laden."
+    }
+  }
+}

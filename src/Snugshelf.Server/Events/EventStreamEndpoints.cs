@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items;
 
 namespace Snugshelf.Server.Events;
 
@@ -34,7 +35,8 @@ public static class EventStreamEndpoints
         EventHub hub,
         IOptions<EventStreamOptions> options,
         IOptions<JsonOptions> json,
-        IHostApplicationLifetime lifetime)
+        IHostApplicationLifetime lifetime,
+        IItemVisibilityCache items)
     {
         var subscriber = EventSubscriber.From(context.User);
         if (subscriber is null)
@@ -42,6 +44,9 @@ public static class EventStreamEndpoints
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
+        // Sicht des Users vorab in den Cache, damit die Prüfung von Item-Events (synchron) nicht die DB fragt.
+        if (!subscriber.IsAdmin)
+            await items.GetViewerAsync(subscriber.UserId, context.RequestAborted);
 
         var response = context.Response;
         response.ContentType = ContentType;

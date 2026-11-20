@@ -1,4 +1,5 @@
 using Snugshelf.Core.Data;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Backup;
@@ -12,7 +13,7 @@ namespace Snugshelf.Server.Startup;
 /// <summary>
 /// Startschritte 1 bis 10, 13 und 14 (ARCHITECTURE §9, D54) auf dem gebauten Host, vor dem Öffnen des Ports (Schritt 16).
 /// Die DB-Schritte 4 bis 8 liegen in <see cref="DatabaseStartup"/> (auch für die CLI), Schritt 9 in
-/// <see cref="RestoreFollowUp"/>, 11 und 12 kommen mit ihren Meilensteinen. Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
+/// <see cref="RestoreFollowUp"/>, 11 und 12 sind reservierte Plätze für <see cref="IStartupStep"/>s der Fachmodule (D63). Gibt <see cref="ExitCodes.Ok"/> oder den Abbruch-Code.
 /// </summary>
 public static partial class StartupSequence
 {
@@ -59,6 +60,9 @@ public static partial class StartupSequence
             services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Snugshelf.Data.SnugshelfDbContext>>(),
             services.GetRequiredService<TimeProvider>(), cancellationToken).ConfigureAwait(false);
 
+        // 11) Sessions (M3) und 12) cleanup-run (M4): Schritte der Fachmodule auf reservierten Plätzen (D63).
+        await RunModuleStepsAsync(services.GetServices<IStartupStep>(), logger, cancellationToken).ConfigureAwait(false);
+
         // 13) Setup-Token erzeugen bzw. Admin per Env vorbelegen, nur solange es keinen Admin gibt (D18, §11, T10).
         code = await SetupBootstrap.RunAsync(services, cancellationToken).ConfigureAwait(false);
         if (code != ExitCodes.Ok)
@@ -79,6 +83,23 @@ public static partial class StartupSequence
         // 15) Job-Scheduler und Timer starten mit dem Host, der Scheduler wartet auf dieses Signal.
         services.GetRequiredService<StartupCompletion>().MarkCompleted();
         return ExitCodes.Ok;
+    }
+
+    /// <summary>
+    /// Startschritte der Fachmodule nach <see cref="IStartupStep.Slot"/>, im selben Platz nach <see cref="IStartupStep.Name"/>.
+    /// Ein Platz außerhalb von <see cref="StartupSlots"/> ist ein Programmierfehler und bricht den Start ab.
+    /// </summary>
+    public static async Task RunModuleStepsAsync(IEnumerable<IStartupStep> steps, ILogger logger, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        var ordered = steps.OrderBy(s => s.Slot).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
+        if (ordered.FirstOrDefault(s => !StartupSlots.All.Contains(s.Slot)) is { } unknown)
+            throw new InvalidOperationException($"Startup step '{unknown.Name}' uses slot {unknown.Slot}, which is not reserved (StartupSlots).");
+        foreach (var step in ordered)
+        {
+            LogModuleStep(logger, step.Slot, step.Name);
+            await step.RunAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Schritte 1 bis 3, ohne Datenbank.</summary>
@@ -126,6 +147,9 @@ public static partial class StartupSequence
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
     private static partial void LogCertificateUnusable(ILogger logger, Exception exception, string error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Startup step {Slot}: {Name}")]
+    private static partial void LogModuleStep(ILogger logger, int slot, string name);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Snugshelf {Version} starting (time zone {TimeZone}, port {Port})")]
     private static partial void LogStarting(ILogger logger, string version, string timeZone, int port);

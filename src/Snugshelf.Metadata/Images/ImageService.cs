@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Data.Items;
 
 namespace Snugshelf.Metadata.Images;
 
@@ -18,11 +20,10 @@ public sealed record SignedImage(Guid Id, string Url);
 
 /// <summary>
 /// <c>GET /images/{id}</c> mit Bild-Token <c>st</c> statt Header (D17) und <c>POST /images/sign</c>. Prüft das Token gegen
-/// die aktuelle <c>TokenGeneration</c> des Users und bei jedem Abruf die Sichtbarkeit: Admins alles, User nur Bibliotheken
-/// mit Zugriff, ohne <c>DeletingAt</c> und ohne entfernte Items. Altersfreigabe und der Cache von <c>VisibleItemsFor</c>
-/// kommen mit Welle 2.
+/// die aktuelle <c>TokenGeneration</c> des Users und bei jedem Abruf die Sichtbarkeit: Admins alles (auch Bilder entfernter
+/// Items), User über <c>VisibleItemsFor</c> mit der Sicht aus <see cref="IItemVisibilityCache"/>.
 /// </summary>
-public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, ImageStore store)
+public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, ImageStore store, IItemVisibilityCache visibility)
 {
     public const string TokenInvalidCode = "media.token_invalid";
     public const string TokenExpiredCode = "media.token_expired";
@@ -61,7 +62,10 @@ public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts,
                 return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
         }
 
-        var path = await VisibleImagesQuery(db, info.UserId, user.Role == UserRole.Admin)
+        var viewer = user.Role == UserRole.Admin ? ItemViewer.Admin(info.UserId) : await visibility.GetViewerAsync(info.UserId, cancellationToken).ConfigureAwait(false);
+        if (viewer is null)
+            return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
+        var path = await VisibleImagesQuery(db, viewer)
             .Where(i => i.Id == imageId).Select(i => i.Path).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (path is null)
             return ImageResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Image not found.");
@@ -84,18 +88,20 @@ public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts,
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (generation is null)
             return [];
-        var visible = await VisibleImagesQuery(db, userId, isAdmin).Where(i => ids.Contains(i.Id)).Select(i => i.Id)
+        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        if (viewer is null)
+            return [];
+        var visible = await VisibleImagesQuery(db, viewer).Where(i => ids.Contains(i.Id)).Select(i => i.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return [.. visible.Select(id => new SignedImage(id, $"api/v1/images/{id}?st={Uri.EscapeDataString(signer.SignImage(userId, generation.Value, id))}"))];
     }
 
-    private static IQueryable<ItemImage> VisibleImagesQuery(SnugshelfDbContext db, Guid userId, bool isAdmin)
+    private static IQueryable<ItemImage> VisibleImagesQuery(SnugshelfDbContext db, ItemViewer viewer)
     {
         var images = db.ItemImages.AsNoTracking();
-        return isAdmin
-            ? images
-            : images.Where(i => db.Items.Any(item => item.Id == i.ItemId && item.RemovedAt == null
-                && db.Libraries.Any(l => l.Id == item.LibraryId && l.DeletingAt == null)
-                && db.UserLibraryAccess.Any(a => a.UserId == userId && a.LibraryId == item.LibraryId)));
+        if (viewer.IsAdmin)
+            return images;
+        var items = db.VisibleItemsFor(viewer);
+        return images.Where(i => items.Any(item => item.Id == i.ItemId));
     }
 }

@@ -10,7 +10,7 @@
 // Schritte (M0 T4, T5): .NET-Build ohne Warnung (schreibt docs/api/openapi.json neu), dann Web (npm ci bei
 // Bedarf, api:check gegen die frische openapi.json, lint, typecheck, test, build nach Server/wwwroot),
 // dann alle .NET-Tests inkl. Architektur- und Integrationstests, zuletzt die Playwright-E2E (T14) gegen zwei
-// lokal gestartete Server (web/e2e/serve.mjs). Die E2E braucht einmal `cd web && npx playwright install chromium`,
+// lokal gestartete Server (web/e2e/serve.mjs) auf zwei freien Ports je Lauf. Die E2E braucht einmal `cd web && npx playwright install chromium`,
 // auf macOS zusätzlich Google Chrome für den Lauf über die LAN-Adresse (playwright.config.ts).
 //
 // Postgres für die Integrationstests (D58): SNUGSHELF_TEST_PG (Connection-String, z. B. CI-Service
@@ -28,10 +28,10 @@ const win = process.platform === "win32";
 
 // Ein Aufruf. Die Ausgabe geht unverändert durch, damit der erste echte
 // Fehler im Klartext sichtbar bleibt statt in einem Puffer zu verschwinden.
-function run(cmd, args, cwd = root, quiet = false) {
+function run(cmd, args, cwd = root, quiet = false, env = process.env) {
   // Windows löst npm/npx nur über ihre .cmd-Wrapper auf.
   const bin = win && /^(npm|npx)$/.test(cmd) ? `${cmd}.cmd` : cmd;
-  const r = spawnSync(bin, args, { stdio: quiet ? "ignore" : "inherit", cwd, shell: win && bin.endsWith(".cmd") });
+  const r = spawnSync(bin, args, { stdio: quiet ? "ignore" : "inherit", cwd, env, shell: win && bin.endsWith(".cmd") });
   if (r.error) {
     if (!quiet) console.error(`verify: '${cmd}' nicht ausführbar — ${r.error.message}`);
     return 127;
@@ -40,9 +40,9 @@ function run(cmd, args, cwd = root, quiet = false) {
 }
 
 // Ein Schritt, der grün sein MUSS: beim ersten roten ist Schluss.
-function step(label, cmd, args, cwd = root) {
+function step(label, cmd, args, cwd = root, env = process.env) {
   console.log(`\n== verify: ${label}`);
-  const code = run(cmd, args, cwd);
+  const code = run(cmd, args, cwd, false, env);
   if (code !== 0) {
     console.error(`\nverify: ROT bei '${label}' (exit ${code})`);
     process.exit(code);
@@ -87,6 +87,25 @@ step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build"]);
 
 // --- E2E (Debug-Build und wwwroot von oben) ----------------------------------
-step("web: e2e (Playwright; Browser fehlt: cd web && npx playwright install chromium)", "npx", ["playwright", "test"], web);
+// Zwei freie Ports je Lauf (Welle 2.0): verify.js läuft in mehreren Worktrees zugleich, feste Ports kollidierten.
+// Das Betriebssystem vergibt sie (Port 0), playwright.config.ts liest sie aus E2E_PREFIX_PORT/E2E_LAN_PORT.
+function freePorts(count) {
+  const probe =
+    "const net=require('net');const s=[];let n=" + count + ";" +
+    "for(let i=0;i<n;i++){const v=net.createServer();v.listen(0,'0.0.0.0',()=>{s.push(v);" +
+    "if(s.length===n){console.log(s.map(x=>x.address().port).join(' '));s.forEach(x=>x.close());}});}";
+  const r = spawnSync(process.execPath, ["-e", probe], { encoding: "utf8" });
+  const ports = (r.stdout || "").trim().split(" ").filter(Boolean);
+  if (r.status !== 0 || ports.length !== count) fail(1, `keine freien Ports für die E2E (${r.stderr || r.stdout})`);
+  return ports;
+}
+const [prefixPort, lanPort] = freePorts(2);
+step(
+  `web: e2e auf Port ${prefixPort}/${lanPort} (Playwright; Browser fehlt: cd web && npx playwright install chromium)`,
+  "npx",
+  ["playwright", "test"],
+  web,
+  { ...process.env, E2E_PREFIX_PORT: prefixPort, E2E_LAN_PORT: lanPort },
+);
 
 console.log("\nverify: GRÜN");

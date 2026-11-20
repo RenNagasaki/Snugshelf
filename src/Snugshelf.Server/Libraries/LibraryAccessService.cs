@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Data;
 
 namespace Snugshelf.Server.Libraries;
@@ -7,7 +8,7 @@ namespace Snugshelf.Server.Libraries;
 public sealed record LibraryAccessView(IReadOnlyList<Guid> LibraryIds);
 
 /// <summary>Zugriff pro User (D10, M1): welche Bibliotheken ein User sieht. Admins sehen alle, unabhängig von den Zeilen.</summary>
-public sealed class LibraryAccessService(IDbContextFactory<SnugshelfDbContext> contexts)
+public sealed class LibraryAccessService(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility)
 {
     public async Task<LibraryAccessView?> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -33,6 +34,7 @@ public sealed class LibraryAccessService(IDbContextFactory<SnugshelfDbContext> c
         foreach (var id in wanted.Where(id => current.All(a => a.LibraryId != id)))
             db.UserLibraryAccess.Add(new UserLibraryAccess { UserId = userId, LibraryId = id });
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        visibility.InvalidateUser(userId);
         return (new LibraryAccessView(await LibraryIdsAsync(db, userId, cancellationToken).ConfigureAwait(false)), true);
     }
 

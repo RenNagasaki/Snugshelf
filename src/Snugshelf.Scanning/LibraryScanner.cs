@@ -124,6 +124,7 @@ public sealed partial class LibraryScanner(
         private readonly List<(MediaFile File, DiscoveredFile Found)> _present = [];
         private readonly List<MediaFile> _missing = [];
         private readonly HashSet<Guid> _touched = [];
+        private readonly HashSet<Guid> _removed = [];
         private int _reappeared;
         private int _skipped;
         private int _presentBefore;
@@ -550,6 +551,7 @@ public sealed partial class LibraryScanner(
                 if (item.RemovedAt is null && remove)
                 {
                     item.RemovedAt = now;
+                    _removed.Add(item.Id);
                     removed++;
                 }
                 else if (item.RemovedAt is not null && active)
@@ -610,6 +612,11 @@ public sealed partial class LibraryScanner(
         private async Task CommitAsync(CancellationToken cancellationToken)
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (_removed.Count > 0)
+            {
+                owner.Events.Publish(new ItemsRemoved(library.Id, [.. _removed]));
+                _removed.Clear();
+            }
             if (_touched.Count == 0)
                 return;
             owner.Events.Publish(new ItemsScanned(library.Id, [.. _touched]));

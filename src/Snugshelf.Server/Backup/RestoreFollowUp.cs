@@ -5,6 +5,7 @@ using Snugshelf.Core.Notices;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Backup;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Jobs;
@@ -15,14 +16,17 @@ namespace Snugshelf.Server.Backup;
 /// Startschritt 9, Nachlauf einer Restore-Marke <c>Ready</c> (ARCHITECTURE §9, D52): in einer Transaktion alle
 /// <c>TokenGeneration</c>s erhöhen (außer <c>--keep-logins</c>), Sicherheits-Audit <c>DatabaseRestored</c>, alle Jobs in
 /// <c>Queued</c> und <c>Running</c> auf <c>Interrupted</c> mit <c>db.restored</c>, Marke löschen. Nach dem Commit den
-/// Cache leeren und die <c>AdminNotice</c> anlegen. Offene Sessions schließen (M3) und Löschläufe anhalten (M4) kommen
-/// mit ihren Meilensteinen an diese Stelle. Läuft vor Schritt 10, also auch vor dem Scheduler (Schritt 15).
+/// Cache leeren und die <c>AdminNotice</c> anlegen. Fachliche Teile (Sessions schließen M3, Löschläufe anhalten M4)
+/// tragen Module als <see cref="IRestoreFollowUpStep"/> bei (D63): im selben Kontext und derselben Transaktion, nach den
+/// eigenen Teilen, vor dem Löschen der Marke, ihr Zähler im Audit unter <c>steps</c>. Läuft vor Schritt 10, also auch
+/// vor dem Scheduler (Schritt 15).
 /// </summary>
 public sealed partial class RestoreFollowUp(
     IDatabaseProvider provider,
     IDbContextFactory<SnugshelfDbContext> contexts,
     AuthRevocation revocation,
     IAdminNotices notices,
+    IEnumerable<IRestoreFollowUpStep> steps,
     TimeProvider time,
     ILogger<RestoreFollowUp> logger)
 {
@@ -40,6 +44,7 @@ public sealed partial class RestoreFollowUp(
         AllUsersChange? revoked = null;
         int interrupted;
         List<string> deleting;
+        var afterCommit = new List<IAfterCommit>();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -55,6 +60,16 @@ public sealed partial class RestoreFollowUp(
             deleting = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt != null)
                 .OrderBy(l => l.Name).Select(l => l.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+            var stepCounts = new JsonObject();
+            var context = new RestoreFollowUpContext(marker.ArchivedAt, marker.KeepLogins, now);
+            foreach (var step in steps.OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal))
+            {
+                var result = await step.RunAsync(db, context, cancellationToken).ConfigureAwait(false);
+                stepCounts[step.Name] = result.Affected;
+                if (result.AfterCommit is { } effect)
+                    afterCommit.Add(effect);
+            }
+
             SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.DatabaseRestored, new JsonObject
             {
                 ["archivedAt"] = marker.ArchivedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
@@ -62,6 +77,7 @@ public sealed partial class RestoreFollowUp(
                 ["preRestoreArchive"] = marker.PreRestoreArchive,
                 ["revokedUsers"] = revoked?.Users ?? 0,
                 ["interruptedJobs"] = interrupted,
+                ["steps"] = stepCounts,
             }), now);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -70,6 +86,8 @@ public sealed partial class RestoreFollowUp(
         }
 
         revoked?.Committed();
+        foreach (var effect in afterCommit)
+            effect.Committed();
         await notices.RaiseAsync(AdminNoticeSeverity.Warning, BackupErrors.Restored, string.Empty,
             NoticeMessage(marker, deleting), cancellationToken).ConfigureAwait(false);
         LogDone(logger, marker.ArchivedAt, marker.KeepLogins, interrupted);

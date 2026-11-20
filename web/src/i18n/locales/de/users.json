@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "users": "User"
+  },
+  "admin": {
+    "users": {
+      "title": "User",
+      "invite": "Einladen",
+      "guest": "Gast",
+      "createInvite": "Einladung erstellen",
+      "inviteResult": "Neue Einladung",
+      "resetResult": "Neuer Reset-Code",
+      "onlyOnce": "Code und Link werden nur jetzt angezeigt. Gültig bis {{date}}.",
+      "link": "Link",
+      "copyCode": "Code kopieren",
+      "copyInviteLink": "Einladungslink kopieren",
+      "copyResetLink": "Reset-Link kopieren",
+      "status": "Status",
+      "active": "aktiv",
+      "disabled": "gesperrt",
+      "lastLogin": "Letzte Anmeldung",
+      "actions": "Aktionen",
+      "you": "du",
+      "resetCode": "Reset-Code",
+      "resetCodeFor": "Reset-Code für {{name}}",
+      "enable": "Entsperren",
+      "disable": "Sperren",
+      "makeAdmin": "Zum Admin machen",
+      "makeUser": "Zum User machen",
+      "delete": "Löschen",
+      "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
+      "confirmDelete": "{{name}} endgültig löschen"
+    }
+  },
+  "errors": {
+    "user": {
+      "name_invalid": "Der Name muss 1 bis 64 Zeichen lang sein und darf keine Steuerzeichen enthalten.",
+      "name_taken": "Dieser Name ist schon vergeben.",
+      "not_found": "Diesen User gibt es nicht.",
+      "last_admin": "Der letzte aktive Admin lässt sich nicht sperren, löschen oder herabstufen.",
+      "self_lockout": "Du kannst dich nicht selbst sperren oder löschen."
+    }
+  }
+}

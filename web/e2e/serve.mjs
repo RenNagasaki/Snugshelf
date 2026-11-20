@@ -1,8 +1,8 @@
 // Startet den Server für die lokale E2E-Stufe (playwright.config.ts, webServer): Debug-Build aus
-// `dotnet build`, WebUI aus `npm run build` (wwwroot), SQLite in einem frischen Ordner je Lauf.
+// `dotnet build`, WebUI aus `npm run build` (wwwroot), SQLite in einem frischen Ordner je Lauf (mkdtemp).
 // Aufruf: node e2e/serve.mjs <name> <port> [baseUrl]. In der CI laufen die Tests stattdessen gegen das Image.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -14,8 +14,8 @@ const dll = join(server, 'bin/Debug/net10.0/Snugshelf.Server.dll');
 if (!existsSync(dll)) throw new Error(`${dll} fehlt: erst 'dotnet build Snugshelf.slnx'`);
 if (!existsSync(join(server, 'wwwroot/index.html'))) throw new Error('wwwroot fehlt: erst "npm run build" in web/');
 
-const root = join(tmpdir(), 'snugshelf-e2e', name);
-rmSync(root, { recursive: true, force: true });
+// Eigener Ordner je Lauf, damit parallele Läufe in mehreren Worktrees sich nicht die SQLite-Datei teilen.
+const root = mkdtempSync(join(tmpdir(), `snugshelf-e2e-${name}-`));
 for (const dir of ['config', 'cache', 'transcode']) mkdirSync(join(root, dir), { recursive: true });
 
 const child = spawn('dotnet', [dll], {
@@ -35,4 +35,7 @@ const child = spawn('dotnet', [dll], {
   },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
-child.on('exit', (code) => process.exit(code ?? 1));
+child.on('exit', (code) => {
+  rmSync(root, { recursive: true, force: true });
+  process.exit(code ?? 1);
+});

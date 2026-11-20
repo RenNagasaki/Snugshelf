@@ -1,12 +1,14 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import de from './locales/de.json';
-import en from './locales/en.json';
+import { messagesFor } from './resources';
 
 export const supportedLanguages = ['de', 'en'] as const;
 export type SupportedLanguage = (typeof supportedLanguages)[number];
 
-export const resources = { de: { translation: de }, en: { translation: en } } as const;
+export const resources = {
+  de: { translation: messagesFor('de') },
+  en: { translation: messagesFor('en') },
+} as const;
 
 /** Erste unterstützte Sprache aus der Browser-Liste, sonst Englisch. */
 export function pickLanguage(preferred: readonly string[]): SupportedLanguage {

@@ -1,0 +1,53 @@
+{
+  "app": {
+    "name": "Snugshelf",
+    "loading": "Wird geladen …",
+    "adminOnly": "Diese Seite ist nur für Admins."
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "logout": "Abmelden"
+  },
+  "banner": {
+    "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."
+  },
+  "fields": {
+    "username": "Benutzername",
+    "password": "Passwort",
+    "currentPassword": "Bisheriges Passwort",
+    "newPassword": "Neues Passwort",
+    "repeatPassword": "Passwort wiederholen",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "passwordRule": "Mindestens 8 Zeichen.",
+    "code": "Code"
+  },
+  "roles": {
+    "admin": "Admin",
+    "user": "User"
+  },
+  "actions": {
+    "cancel": "Abbrechen"
+  },
+  "copy": {
+    "copied": "In die Zwischenablage kopiert.",
+    "manual": "Markiert – mit Strg+C (Mac: ⌘+C) kopieren."
+  },
+  "errors": {
+    "generic": "Das hat nicht geklappt (HTTP {{status}}).",
+    "network": "Der Server ist nicht erreichbar.",
+    "request": {
+      "rate_limited": "Zu viele Anfragen. Bitte kurz warten.",
+      "invalid": "Die Anfrage ist ungültig.",
+      "not_found": "Nicht gefunden.",
+      "method_not_allowed": "Diese Aktion ist hier nicht erlaubt.",
+      "not_acceptable": "Der Server kann dieses Antwortformat nicht liefern.",
+      "conflict": "Das widerspricht dem aktuellen Stand. Bitte neu laden.",
+      "too_large": "Die Anfrage ist zu groß.",
+      "unsupported_media_type": "Das Format der Anfrage wird nicht unterstützt."
+    },
+    "server": {
+      "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",
+      "unavailable": "Der Server ist gerade nicht verfügbar. Bitte später erneut versuchen."
+    }
+  }
+}

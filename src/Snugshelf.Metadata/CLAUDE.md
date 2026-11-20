@@ -11,7 +11,7 @@ Vor Arbeit hier lesen: ARCHITECTURE §5 „Umsetzung (M1 Welle 1)“, D48, D53, 
 - **Items-API** (`Items/ItemService`, Routen in `Server/Api/ItemEndpoints.cs`): in M1 nur Admins. Schreibend auf Items einer Bibliothek mit `DeletingAt` → 409 `library.deleting`.
 - **Einstellungen:** `LibrarySettingKeys` (`EpisodeOrdering`, `FileNumbering`, `Language`), Ordnungen `tmdb.aired`/`file` (`EpisodeOrderings`), Prüfung `MetadataSettingsValidator` (`ISettingsValidator`). `LibraryService` schreibt Schlüssel in PascalCase. Ob ein Wechsel die Identität betrifft, sagt nur der Typ-Handler (D48).
 
-## Fehlercodes für die WebUI (Welle 2, noch ohne Texte in den Locales)
+## Fehlercodes für die WebUI (Texte vorhanden, `web/src/i18n/locales/<sprache>/metadata.json` bzw. `libraries.json`)
 `item.not_found`, `item.not_removed`, `item.purge_required`, `item.ordering_unavailable`, `item.setting_invalid`, `item.field_invalid`, `item.match_invalid`, `item.conflict`, `item.cursor_invalid`, `library.not_deleting`, `library.settings_invalid`, `library.delete_failed` (Hinweis), `library.delete_resumed` (Hinweis), `metadata.provider_unavailable`/`metadata.ordering_failed` (Hinweise), `image.not_found`, `image.format_invalid`, `image.width_invalid`, `media.token_invalid`, `media.token_expired`.
 
 ## Offen

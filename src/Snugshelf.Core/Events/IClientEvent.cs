@@ -13,6 +13,19 @@ public interface IClientEvent : IDomainEvent
     object Data { get; }
 }
 
+/// <summary>
+/// Ein Client-Event über ein Item (M2: Item geändert/hinzugefügt, M4: Kandidaten). <c>EventVisibility</c> prüft es je
+/// Empfänger über <c>IItemVisibilityCache</c> mit denselben Regeln wie <c>VisibleItemsFor</c>, ohne DB-Abfrage je Event.
+/// </summary>
+public interface IItemClientEvent : IClientEvent
+{
+    Guid LibraryId { get; }
+
+    Guid ItemId { get; }
+
+    int? EffectiveAgeRating { get; }
+}
+
 /// <summary>Alle Event-Typen, die Clients sehen können. Ein neuer Typ braucht eine Regel in <c>EventVisibility</c>.</summary>
 public static class ClientEventTypes
 {

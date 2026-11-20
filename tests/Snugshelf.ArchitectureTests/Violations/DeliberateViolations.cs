@@ -28,3 +28,8 @@ public static class DeliberateProviderDependency
 {
     public static string Describe(NpgsqlConnection connection) => connection.ConnectionString;
 }
+
+public static class DeliberateItemQuery
+{
+    public static IQueryable<Snugshelf.Core.Entities.Item> AllItems(Snugshelf.Data.SnugshelfDbContext db) => db.Items;
+}

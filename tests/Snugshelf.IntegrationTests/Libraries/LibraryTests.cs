@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
+using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Auth;
@@ -216,6 +218,64 @@ public sealed class LibraryTests(PostgresFixture postgres)
         await using var context = await running.ContextAsync();
         Assert.Equal(12, (await context.Users.SingleAsync(u => u.Id == redeemed.UserId, Ct)).MaxAge);
         Assert.Equal([library.Id], await context.UserLibraryAccess.Where(a => a.UserId == redeemed.UserId).Select(a => a.LibraryId).ToListAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Visible_items_follow_library_access_removal_and_deletion(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+        var movies = await running.CreateAsync("Movies", running.Folder("movies"));
+        var kids = await running.CreateAsync("Kids", running.Folder("kids"));
+        var user = await running.AddUserAsync();
+        var now = DateTimeOffset.UtcNow;
+        Item NewItem(Guid library, string title, DateTimeOffset? removedAt = null) =>
+            new() { LibraryId = library, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = now, UpdatedAt = now, RemovedAt = removedAt };
+        var film = NewItem(movies.Id, "Film");
+        var gone = NewItem(movies.Id, "Gone", now);
+        var cartoon = NewItem(kids.Id, "Cartoon");
+        await using (var context = await running.ContextAsync())
+        {
+            context.Items.AddRange(film, gone, cartoon);
+            context.UserLibraryAccess.Add(new UserLibraryAccess { UserId = user, LibraryId = movies.Id });
+            await context.SaveChangesAsync(Ct);
+        }
+        var cache = running.Host.Services.GetRequiredService<IItemVisibilityCache>();
+
+        async Task<List<string>> VisibleAsync(ItemViewer viewer)
+        {
+            await using var context = await running.ContextAsync();
+            return await context.VisibleItemsFor(viewer).OrderBy(i => i.Title).Select(i => i.Title).ToListAsync(Ct);
+        }
+
+        var viewer = (await cache.GetViewerAsync(user, Ct))!;
+        Assert.Equal(["Film"], await VisibleAsync(viewer));
+        Assert.Equal(["Cartoon", "Film"], await VisibleAsync(ItemViewer.Admin(running.AdminId)));
+        Assert.True(await cache.CanSeeItemAsync(user, film.Id, Ct));
+        Assert.False(await cache.CanSeeItemAsync(user, gone.Id, Ct));
+        Assert.False(await cache.CanSeeItemAsync(user, cartoon.Id, Ct));
+        Assert.Null(await cache.GetViewerAsync(Guid.CreateVersion7(), Ct));
+
+        // Zugriff per API: Der Cache verwirft die Sicht nach dem Commit, auch die synchrone Abfrage liest neu.
+        Assert.Equal(HttpStatusCode.OK, (await running.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { movies.Id, kids.Id } })).StatusCode);
+        Assert.Equal(["Cartoon", "Film"], await VisibleAsync(cache.GetViewer(user)!));
+        Assert.True(cache.GetViewer(user)!.CanSee(kids.Id, null));
+
+        // Bibliothek im Löschen: ihre Items sieht niemand mehr, auch kein Admin.
+        await using (var context = await running.ContextAsync())
+            await context.Libraries.Where(l => l.Id == kids.Id).ExecuteUpdateAsync(u => u.SetProperty(l => l.DeletingAt, now), Ct);
+        Assert.Equal(["Film"], await VisibleAsync(cache.GetViewer(user)!));
+        Assert.Equal(["Film"], await VisibleAsync(ItemViewer.Admin(running.AdminId)));
+    }
+
+    [Fact]
+    public async Task Rating_countries_are_empty_until_age_ratings_and_admin_only()
+    {
+        await using var running = await StartAsync(DatabaseKind.Sqlite);
+        var response = await running.SendAsync(HttpMethod.Get, "/libraries/rating-countries");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("[]", JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("countries").GetRawText());
+        Assert.Equal(HttpStatusCode.Forbidden, (await running.SendAsync(HttpMethod.Get, "/libraries/rating-countries", userId: Guid.CreateVersion7())).StatusCode);
     }
 
     [Theory]

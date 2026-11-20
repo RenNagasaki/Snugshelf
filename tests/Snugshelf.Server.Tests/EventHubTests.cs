@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Events;
@@ -19,7 +20,7 @@ public sealed class EventHubTests : IDisposable
     public EventHubTests() => _hub = CreateHub("1.0.0+abc", bufferCapacity: 3, connectionCapacity: 4);
 
     private EventHub CreateHub(string version, int bufferCapacity, int connectionCapacity) =>
-        new(_bus, new EventVisibility(), new SystemInfo(), NullLogger<EventHub>.Instance, version, bufferCapacity, connectionCapacity);
+        new(_bus, new EventVisibility(new FakeItemVisibilityCache()), new SystemInfo(), NullLogger<EventHub>.Instance, version, bufferCapacity, connectionCapacity);
 
     private static AdminNoticeChanged Notice(string code) => new(new AdminNoticeView(
         Guid.CreateVersion7(), AdminNoticeSeverity.Info, code, string.Empty, "m", 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, null));
@@ -184,10 +185,20 @@ public sealed class EventVisibilityTests
 {
     private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
     private static readonly EventSubscriber User = new(Guid.CreateVersion7(), IsAdmin: false);
-    private readonly EventVisibility _visibility = new();
+    private readonly FakeItemVisibilityCache _items = new();
+    private readonly EventVisibility _visibility;
+
+    public EventVisibilityTests() => _visibility = new EventVisibility(_items);
 
     private sealed record Probe(string EventType) : IClientEvent
     {
+        public object Data => new();
+    }
+
+    private sealed record ItemProbe(Guid LibraryId, Guid ItemId, int? EffectiveAgeRating) : IItemClientEvent
+    {
+        public string EventType => "item-probe";
+
         public object Data => new();
     }
 
@@ -210,6 +221,42 @@ public sealed class EventVisibilityTests
 
         Assert.All(types, t => Assert.True(_visibility.CanSee(Admin, new Probe(t)), $"no rule for '{t}'"));
     }
+
+    [Fact]
+    public void Item_events_follow_the_library_access_from_the_cache()
+    {
+        var library = Guid.CreateVersion7();
+        var other = Guid.CreateVersion7();
+        _items.Viewers[User.UserId] = new ItemViewer(User.UserId, false, new HashSet<Guid> { library }, null, UnratedPolicy.Hide);
+
+        Assert.True(_visibility.CanSeeItem(User, new ItemProbe(library, Guid.CreateVersion7(), null)));
+        Assert.False(_visibility.CanSeeItem(User, new ItemProbe(other, Guid.CreateVersion7(), null)));
+        Assert.True(_visibility.CanSeeItem(Admin, new ItemProbe(other, Guid.CreateVersion7(), null)));
+        // Unbekannter User (gelöscht, keine Sicht): niemand.
+        Assert.False(_visibility.CanSeeItem(new EventSubscriber(Guid.CreateVersion7(), IsAdmin: false), new ItemProbe(library, Guid.CreateVersion7(), null)));
+        // Ohne Regel im switch geht auch ein Item-Event an niemanden.
+        Assert.False(_visibility.CanSee(User, new ItemProbe(library, Guid.CreateVersion7(), null)));
+    }
+}
+
+/// <summary>Sicht je User von Hand gesetzt, ohne DB.</summary>
+internal sealed class FakeItemVisibilityCache : IItemVisibilityCache
+{
+    public Dictionary<Guid, ItemViewer> Viewers { get; } = [];
+
+    public ValueTask<ItemViewer?> GetViewerAsync(Guid userId, CancellationToken cancellationToken) => ValueTask.FromResult(GetViewer(userId));
+
+    public ItemViewer? GetViewer(Guid userId) => Viewers.GetValueOrDefault(userId);
+
+    public ValueTask<bool> CanSeeItemAsync(Guid userId, Guid itemId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+    public void InvalidateUser(Guid userId) => Viewers.Remove(userId);
+
+    public void InvalidateItems(IReadOnlyCollection<Guid> itemIds)
+    {
+    }
+
+    public void InvalidateAll() => Viewers.Clear();
 }
 
 public sealed class InProcessEventBusTests

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Startup;
 
 namespace Snugshelf.Server.Tests;
@@ -132,5 +133,40 @@ public sealed class StartupStepTests : IDisposable
             calls.Add($"{name}:{(readiness.IsReady ? "ready" : "notready")}");
             return fail ? throw new InvalidOperationException("boom") : Task.CompletedTask;
         }
+    }
+
+    private sealed class ModuleStep(int slot, string name, List<string> log) : IStartupStep
+    {
+        public int Slot => slot;
+
+        public string Name => name;
+
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            log.Add($"{slot}:{name}");
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task Module_steps_run_by_slot_then_name()
+    {
+        var log = new List<string>();
+        IStartupStep[] steps = [new ModuleStep(StartupSlots.CleanupRuns, "a", log), new ModuleStep(StartupSlots.Sessions, "b", log), new ModuleStep(StartupSlots.Sessions, "a", log)];
+
+        await StartupSequence.RunModuleStepsAsync(steps, NullLogger.Instance, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["11:a", "11:b", "12:a"], log);
+    }
+
+    [Fact]
+    public async Task A_step_outside_the_reserved_slots_stops_the_start_before_any_step_runs()
+    {
+        var log = new List<string>();
+        IStartupStep[] steps = [new ModuleStep(StartupSlots.Sessions, "ok", log), new ModuleStep(13, "setup", log)];
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            StartupSequence.RunModuleStepsAsync(steps, NullLogger.Instance, TestContext.Current.CancellationToken));
+        Assert.Empty(log);
     }
 }

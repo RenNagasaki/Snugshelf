@@ -1,0 +1,20 @@
+{
+  "errors": {
+    "backup": {
+      "failed": "Das Backup ist gescheitert."
+    },
+    "db": {
+      "restored": "Abgebrochen, weil die Datenbank wiederhergestellt wurde."
+    },
+    "jobs": {
+      "invalid_parameters": "Die Parameter des Auftrags sind ungültig.",
+      "not_found": "Diesen Auftrag gibt es nicht.",
+      "kind_not_allowed": "Diese Art von Auftrag lässt sich nicht von Hand starten.",
+      "kind_unavailable": "Diese Version des Servers kann diese Art von Auftrag noch nicht ausführen.",
+      "no_handler": "Für diesen Auftrag gibt es keine Verarbeitung.",
+      "restarted": "Der Auftrag wurde durch einen Neustart des Servers unterbrochen.",
+      "shutdown": "Der Auftrag wurde beim Herunterfahren des Servers abgebrochen.",
+      "unexpected_error": "Der Auftrag ist an einem unerwarteten Fehler gescheitert."
+    }
+  }
+}

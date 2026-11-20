@@ -111,6 +111,8 @@ public sealed class ScanTests(PostgresFixture postgres)
         {
             var removed = await db.Items.Where(i => i.LibraryId == library.Id && i.RemovedAt != null).ToListAsync(Ct);
             Assert.Equal([(ItemKind.Season, removedAt), (ItemKind.Episode, removedAt)], removed.OrderBy(i => i.Kind).Select(i => (i.Kind, i.RemovedAt!.Value)));
+            // Nach dem Commit gemeldet (Sichtbarkeits-Cache).
+            Assert.Equal(removed.Select(i => i.Id).Order(), h.Removed.SelectMany(e => e.ItemIds).Order());
         }
 
         // Wieder da: Episode und Staffel reaktiviert, Event nennt sie.

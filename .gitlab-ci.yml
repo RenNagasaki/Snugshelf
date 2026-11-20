@@ -142,8 +142,10 @@ probe:runner:
 test:server:pg18:
   extends: .test-server
   services:
+    # Jede Test-DB hat einen eigenen Npgsql-Pool (wie Testcontainers lokal, ROADMAP › „Prüfkommando parallel“).
     - name: postgres:18
       alias: postgres
+      command: ["-c", "max_connections=500"]
 
 # D25. Spike c: PG 19.0 ist seit dem 19.11.2026 GA, auf Docker Hub gibt es am 2026-11-20 aber nur `postgres:19rc2`.
 # Sobald `postgres:19` erscheint, umstellen und allow_failure streichen (WORKLOG).

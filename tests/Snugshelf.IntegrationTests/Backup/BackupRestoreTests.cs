@@ -10,6 +10,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Backup;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Backup;
@@ -131,9 +132,22 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(new { State = RestoreMarkerState.Ready, KeepLogins = false, Archive = (string?)Path.GetFileName(preRestore) },
             new { marker!.State, marker.KeepLogins, Archive = marker.PreRestoreArchive });
 
-        await using (var host = await StartOkAsync(db))
+        // Erweiterungspunkte (D63): ein Nachlauf-Schritt im Kontext und in der Transaktion des Nachlaufs, ein Startschritt.
+        var step = new RecordingFollowUpStep();
+        var startup = new RecordingStartupStep();
+        await using (var host = await StartOkWithAsync(db, s =>
         {
+            s.AddSingleton<IRestoreFollowUpStep>(step);
+            s.AddSingleton<IStartupStep>(startup);
+        }))
+        {
+            Assert.Equal(1, step.Runs);
+            Assert.False(step.KeepLogins);
+            Assert.True(step.SawTransaction);
+            Assert.True(step.Committed);
+            Assert.Equal(1, startup.Runs);
             await using var context = await ContextAsync(db);
+            Assert.Contains("\"steps\":{\"recorded\":7}", (await context.SecurityAudits.SingleAsync(a => a.Kind == SecurityAuditKind.DatabaseRestored, Ct)).Detail, StringComparison.Ordinal);
             Assert.False(await context.Users.AnyAsync(u => u.Name == "later", Ct));
             // Nur die beiden aus dem Archiv (eine spätere Wiederaufnahme von library-delete, D53, zählt nicht mit).
             var jobs = await context.Jobs.AsNoTracking()
@@ -378,6 +392,44 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
             }
             Assert.True(DateTime.UtcNow < deadline, "backup job did not finish");
             await Task.Delay(100, Ct);
+        }
+    }
+
+    private sealed class RecordingFollowUpStep : IRestoreFollowUpStep
+    {
+        public string Name => "recorded";
+
+        public int Order => 10;
+
+        public int Runs { get; private set; }
+
+        public bool KeepLogins { get; private set; }
+
+        public bool SawTransaction { get; private set; }
+
+        public bool Committed { get; private set; }
+
+        public Task<RestoreFollowUpStepResult> RunAsync(SnugshelfDbContext db, RestoreFollowUpContext context, CancellationToken cancellationToken)
+        {
+            Runs++;
+            KeepLogins = context.KeepLogins;
+            SawTransaction = db.Database.CurrentTransaction is not null;
+            return Task.FromResult(new RestoreFollowUpStepResult(7, new AfterCommit(() => Committed = true)));
+        }
+    }
+
+    private sealed class RecordingStartupStep : IStartupStep
+    {
+        public int Slot => StartupSlots.Sessions;
+
+        public string Name => "recorded";
+
+        public int Runs { get; private set; }
+
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            Runs++;
+            return Task.CompletedTask;
         }
     }
 }

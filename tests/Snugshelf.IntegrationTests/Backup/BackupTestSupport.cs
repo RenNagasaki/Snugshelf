@@ -80,6 +80,18 @@ public static class BackupTestSupport
     public static async Task<TestHost> StartAsync(TestDatabase db, params (string Key, string? Value)[] extra) =>
         await TestHost.StartAsync(db.Root, db.Settings(extra), Ct, s => s.AddSingleton<IDatabaseProvider>(Provider(db)));
 
+    /// <summary>Wie <see cref="StartOkAsync"/>, mit eigenen Diensten (z. B. Schritte der Erweiterungspunkte, D63).</summary>
+    public static async Task<TestHost> StartOkWithAsync(TestDatabase db, Action<IServiceCollection> configure)
+    {
+        var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, s =>
+        {
+            s.AddSingleton<IDatabaseProvider>(Provider(db));
+            configure(s);
+        });
+        Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
+        return host;
+    }
+
     public static async Task<TestHost> StartOkAsync(TestDatabase db, params (string Key, string? Value)[] extra)
     {
         var host = await StartAsync(db, extra);

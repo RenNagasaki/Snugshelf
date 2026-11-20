@@ -1,4 +1,5 @@
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items;
 
 namespace Snugshelf.Server.Events;
 
@@ -11,7 +12,12 @@ public interface IEventVisibility
     bool CanSee(EventSubscriber subscriber, IClientEvent clientEvent);
 }
 
-public sealed class EventVisibility : IEventVisibility
+/// <summary>
+/// Item-Events (<see cref="IItemClientEvent"/>, ab M2) prüft <see cref="CanSeeItem"/> über den Sichtbarkeits-Cache mit
+/// denselben Regeln wie <c>VisibleItemsFor</c>. Ein neuer Item-Typ bekommt seine Regel als
+/// <c>ClientEventTypes.X =&gt; clientEvent is IItemClientEvent item &amp;&amp; CanSeeItem(subscriber, item)</c>.
+/// </summary>
+public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibility
 {
     public bool CanSee(EventSubscriber subscriber, IClientEvent clientEvent)
     {
@@ -24,5 +30,14 @@ public sealed class EventVisibility : IEventVisibility
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,
         };
+    }
+
+    /// <summary>Admins immer, sonst nach der Sicht des Users im Cache (unbekannter User: niemand).</summary>
+    public bool CanSeeItem(EventSubscriber subscriber, IItemClientEvent clientEvent)
+    {
+        ArgumentNullException.ThrowIfNull(subscriber);
+        ArgumentNullException.ThrowIfNull(clientEvent);
+        return subscriber.IsAdmin
+            || (items.GetViewer(subscriber.UserId) is { } viewer && viewer.CanSee(clientEvent.LibraryId, clientEvent.EffectiveAgeRating));
     }
 }

@@ -24,6 +24,17 @@ public class GuardSelfTests
     }
 
     [Fact]
+    public void Item_query_scanner_finds_a_deliberate_direct_reader()
+    {
+        var hits = ItemQueryScanner.Scan(
+            typeof(Violations.DeliberateItemQuery).Assembly.Location,
+            t => t.Namespace == ViolationsNamespace);
+
+        Assert.Contains(typeof(Violations.DeliberateItemQuery).FullName!, hits);
+        Assert.DoesNotContain(typeof(Violations.DeliberateItemQuery).FullName!, ItemVisibilityTests.AllowedDirectReaders.Keys);
+    }
+
+    [Fact]
     public void Provider_rule_finds_deliberate_npgsql_dependency()
     {
         var types = Types.InAssembly(typeof(Violations.DeliberateProviderDependency).Assembly)

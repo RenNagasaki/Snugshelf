@@ -1,0 +1,45 @@
+namespace Snugshelf.ArchitectureTests;
+
+/// <summary>
+/// ARCHITECTURE §10/§11: Was ein User von Items sieht, läuft über <c>VisibleItemsFor</c> (<c>Data/Items/VisibleItems</c>).
+/// Direkt auf <c>db.Items</c> lesen nur die Klassen dieser Liste (dieselbe Liste in DATA_MODEL „Altersfreigabe“). Eine neue
+/// Klasse kommt nur dazu, wenn sie fachlich alles sehen muss (Job, harte Löschung, Scan, Refresh, Admin-Sicht), und nie
+/// eine, die einem User antwortet.
+/// </summary>
+public class ItemVisibilityTests
+{
+    /// <summary>Erlaubte Direktleser, Grund je Zeile.</summary>
+    public static readonly IReadOnlyDictionary<string, string> AllowedDirectReaders = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Snugshelf.Data.Items.VisibleItems"] = "der Filter selbst",
+        ["Snugshelf.Data.SnugshelfDbContext"] = "Modell",
+        ["Snugshelf.Data.Items.ItemPurger"] = "harte Löschung (D53), Job",
+        ["Snugshelf.Scanning.LibraryScanner"] = "Scan, Job",
+        ["Snugshelf.Metadata.Refresh.MetadataRefresher"] = "Refresh und Match, Job",
+        ["Snugshelf.Metadata.Refresh.MetadataRefreshJobHandler"] = "Refresh, Job",
+        ["Snugshelf.Metadata.Items.ItemService"] = "Admin-Sicht von /items (M1 nur Admins). Die User-Sicht ab M2 nimmt VisibleItemsFor",
+        ["Snugshelf.Server.Libraries.LibraryService"] = "Admin: Bibliotheken verwalten (Zähler beim Entfernen)",
+    };
+
+    public static TheoryData<string> Projects()
+    {
+        var data = new TheoryData<string>();
+        foreach (var project in Layering.AllProjects)
+        {
+            data.Add(project);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Projects))]
+    public void Items_are_read_directly_only_by_allowed_types(string project)
+    {
+        var hits = ItemQueryScanner.Scan(ArchitectureRules.AssemblyPath(project));
+
+        var forbidden = hits.Except(AllowedDirectReaders.Keys, StringComparer.Ordinal).ToList();
+
+        Assert.Empty(forbidden);
+    }
+}
