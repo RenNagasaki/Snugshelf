@@ -37,7 +37,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         else
         {
             Source = "testcontainers";
-            _container = new PostgreSqlBuilder(ContainerImage).Build();
+            // Jede Test-DB hat einen eigenen Npgsql-Pool, der Standard von 100 Verbindungen reicht dem vollen Lauf
+            // nicht ("53300: too many clients"). Ergänzt die Standard-Befehle von Testcontainers (fsync=off usw.).
+            _container = new PostgreSqlBuilder(ContainerImage).WithCommand("-c", "max_connections=500").Build();
             await _container.StartAsync();
             _adminConnectionString = _container.GetConnectionString();
         }

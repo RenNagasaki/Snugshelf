@@ -128,6 +128,8 @@ probe:runner:
     - export SNUGSHELF_TEST_PG="Host=$PG_HOST;Username=postgres;Password=test"
     # dasselbe jellyfin-ffmpeg wie im Runtime-Image (nicht Distro-ffmpeg), sonst weichen HLS-fMP4-Flags und Tonemapping ab
     - ./tools/install-jellyfin-ffmpeg.sh
+    # pg_dump/pg_restore 18 und 19 wie im Runtime-Image: Backup-/Restore-Tests wählen den Client nach dem Server (M1)
+    - ./tools/install-postgresql-client.sh
   script:
     - dotnet restore Snugshelf.slnx --locked-mode
     - dotnet build Snugshelf.slnx --no-restore -c Debug
