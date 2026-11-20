@@ -4,7 +4,7 @@ using Snugshelf.Core.Libraries;
 
 namespace Snugshelf.LibraryTypes.Video;
 
-/// <summary>Typ-Handler für Filme und Serien (ARCHITECTURE §3). Parser und Hierarchie ergänzt der Plan <c>m1-scan</c>.</summary>
+/// <summary>Typ-Handler für Filme und Serien (ARCHITECTURE §3): Identitätsfrage (D48) und Namens-Parser (§5 „Parse“).</summary>
 public static class VideoLibrariesModule
 {
     public static IServiceCollection AddSnugshelfVideoLibraries(this IServiceCollection services)
@@ -23,6 +23,8 @@ public sealed class MoviesHandler : ILibraryTypeHandler
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) => IdentityImpact.None;
 
     public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) => IdentityImpact.None;
+
+    public ParsedMediaPath? ParsePath(string relativePath) => MoviePathParser.Parse(relativePath);
 }
 
 /// <summary>Serien (D48): <c>EpisodeOrdering</c> braucht einen Refresh, <c>FileNumbering</c> nur einen Neuabgleich.</summary>
@@ -30,6 +32,12 @@ public sealed class ShowsHandler : ILibraryTypeHandler
 {
     public const string EpisodeOrdering = "EpisodeOrdering";
     public const string FileNumbering = "FileNumbering";
+
+    /// <summary>Folgenummer-Ende einer Doppelfolge (<c>S01E01-E02</c>) in <c>Item.ExtraJson</c>.</summary>
+    public const string IndexNumberEnd = "IndexNumberEnd";
+
+    /// <summary>1, wenn die Folgenummer eine Absolutnummer ist (Anime ohne Staffelangabe).</summary>
+    public const string AbsoluteNumbering = "AbsoluteNumbering";
 
     public string LibraryType => LibraryTypeNames.Shows;
 
@@ -42,6 +50,8 @@ public sealed class ShowsHandler : ILibraryTypeHandler
 
     public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) =>
         Changed(oldExtra, newExtra, EpisodeOrdering) ? IdentityImpact.RefreshThenRematch : IdentityImpact.None;
+
+    public ParsedMediaPath? ParsePath(string relativePath) => ShowPathParser.Parse(relativePath);
 
     private static bool Changed(JsonObject? before, JsonObject? after, string key) =>
         !JsonNode.DeepEquals(before?[key], after?[key]);

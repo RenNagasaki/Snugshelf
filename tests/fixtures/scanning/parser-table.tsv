@@ -1,0 +1,673 @@
+# Parser-Tabelle (ROADMAP M1, Ausstiegskriterium mindestens 300 Namen). Spalten: Typ, Pfad relativ zum Bibliotheksordner,
+# Titel (Film bzw. Serie, <none> = nicht einzuordnen), Jahr, Staffel, Folge, Folge-Ende, Folgentitel, Version, IDs (anbieter=wert,...).
+# Namensformen: Plex/Jellyfin-Konvention, Radarr/Sonarr-Standardformate, Release-Namen wie SABnzbd/NZBGet sie als
+# Job-Ordner und Datei entpacken (auch verschleierte Dateinamen im Job-Ordner), Anime-Gruppen-Releases.
+movies	The Matrix (1999)/The Matrix (1999).mkv	The Matrix	1999						
+movies	The Matrix (1999)/The Matrix (1999) - 4K.mkv	The Matrix	1999					4K	
+movies	The Matrix (1999)/The Matrix (1999) Bluray-1080p.mkv	The Matrix	1999					Bluray-1080p	
+movies	The Matrix (1999) {tmdb-603}/The Matrix (1999) {tmdb-603} - Bluray-1080p.mkv	The Matrix	1999					Bluray-1080p	tmdb=603
+movies	The Matrix (1999) [tmdbid-603]/The Matrix (1999) [tmdbid-603].mp4	The Matrix	1999						tmdb=603
+movies	The.Matrix.1999.1080p.BluRay.x264-SPARKS/the.matrix.1999.1080p.bluray.x264-sparks.mkv	The Matrix	1999						
+movies	The Matrix (1999).mp4	The Matrix	1999						
+movies	The.Matrix.1999.2160p.WEB-DL.DDP5.1.H.265-SPARKS/a1b2c3d4e5f6.mkv	The Matrix	1999						
+movies	The Matrix (1999)/The Matrix (1999).de.srt	<none>							
+movies	The Matrix (1999)/The Matrix (1999)-trailer.mkv	<none>							
+movies	The.Matrix.1999.1080p.BluRay.x264-SPARKS/Sample/the.matrix.1999.1080p.bluray.x264-sparks-sample.mkv	<none>							
+movies	The Matrix (1999)/Featurettes/Making of.mkv	<none>							
+movies	The Matrix (1999)/movie.nfo	<none>							
+movies	Inception (2010)/Inception (2010).mkv	Inception	2010						
+movies	Inception (2010)/Inception (2010) - 1080p.mkv	Inception	2010					1080p	
+movies	Inception (2010)/Inception (2010) WEBDL-1080p.mkv	Inception	2010					WEBDL-1080p	
+movies	Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205} - WEBDL-1080p.mkv	Inception	2010					WEBDL-1080p	tmdb=27205
+movies	Inception.2010.1080p.BluRay.x264-DETAiLS/inception.2010.1080p.bluray.x264-details.mkv	Inception	2010						
+movies	Inception.2010.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS/Inception.2010.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS.mkv	Inception	2010						
+movies	Blade Runner 2049 (2017)/Blade Runner 2049 (2017).mkv	Blade Runner 2049	2017						
+movies	Blade Runner 2049 (2017)/Blade Runner 2049 (2017) - Directors Cut.mkv	Blade Runner 2049	2017					Directors Cut	
+movies	Blade Runner 2049 (2017)/Blade Runner 2049 (2017) Remux-2160p.mkv	Blade Runner 2049	2017					Remux-2160p	
+movies	Blade Runner 2049 (2017) {tmdb-335984}/Blade Runner 2049 (2017) {tmdb-335984} - Remux-2160p.mkv	Blade Runner 2049	2017					Remux-2160p	tmdb=335984
+movies	Blade Runner 2049 (2017) [tmdbid-335984]/Blade Runner 2049 (2017) [tmdbid-335984].mp4	Blade Runner 2049	2017						tmdb=335984
+movies	Blade.Runner.2049.2017.1080p.BluRay.x264-GECKOS/blade.runner.2049.2017.1080p.bluray.x264-geckos.mkv	Blade Runner 2049	2017						
+movies	1917 (2019)/1917 (2019).mkv	1917	2019						
+movies	1917 (2019)/1917 (2019) - Extended Edition.mkv	1917	2019					Extended Edition	
+movies	1917 (2019)/1917 (2019) HDTV-720p.mkv	1917	2019					HDTV-720p	
+movies	1917 (2019) {tmdb-530915}/1917 (2019) {tmdb-530915} - HDTV-720p.mkv	1917	2019					HDTV-720p	tmdb=530915
+movies	1917.2019.1080p.BluRay.x264-AMIABLE/1917.2019.1080p.bluray.x264-amiable.mkv	1917	2019						
+movies	1917.2019.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE/1917.2019.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE.mkv	1917	2019						
+movies	1917 (2019).mp4	1917	2019						
+movies	2001 - A Space Odyssey (1968)/2001 - A Space Odyssey (1968).mkv	2001 - A Space Odyssey	1968						
+movies	2001 - A Space Odyssey (1968)/2001 - A Space Odyssey (1968) - Remastered.mkv	2001 - A Space Odyssey	1968					Remastered	
+movies	2001 - A Space Odyssey (1968)/2001 - A Space Odyssey (1968) Bluray-2160p.mkv	2001 - A Space Odyssey	1968					Bluray-2160p	
+movies	2001 - A Space Odyssey (1968) {tmdb-62}/2001 - A Space Odyssey (1968) {tmdb-62} - Bluray-2160p.mkv	2001 - A Space Odyssey	1968					Bluray-2160p	tmdb=62
+movies	2001 - A Space Odyssey (1968) [tmdbid-62]/2001 - A Space Odyssey (1968) [tmdbid-62].mp4	2001 - A Space Odyssey	1968						tmdb=62
+movies	2001.A.Space.Odyssey.1968.1080p.BluRay.x264-FGT/2001.a.space.odyssey.1968.1080p.bluray.x264-fgt.mkv	2001 A Space Odyssey	1968						
+movies	2001.A.Space.Odyssey.1968.2160p.WEB-DL.DDP5.1.H.265-FGT/a1b2c3d4e5f6.mkv	2001 A Space Odyssey	1968						
+movies	Mad Max - Fury Road (2015)/Mad Max - Fury Road (2015).mkv	Mad Max - Fury Road	2015						
+movies	Mad Max - Fury Road (2015)/Mad Max - Fury Road (2015) - 4K.mkv	Mad Max - Fury Road	2015					4K	
+movies	Mad Max - Fury Road (2015)/Mad Max - Fury Road (2015) WEBRip-1080p.mkv	Mad Max - Fury Road	2015					WEBRip-1080p	
+movies	Mad Max - Fury Road (2015) {tmdb-76341}/Mad Max - Fury Road (2015) {tmdb-76341} - WEBRip-1080p.mkv	Mad Max - Fury Road	2015					WEBRip-1080p	tmdb=76341
+movies	Mad.Max.Fury.Road.2015.1080p.BluRay.x264-TERMiNAL/mad.max.fury.road.2015.1080p.bluray.x264-terminal.mkv	Mad Max Fury Road	2015						
+movies	Mad.Max.Fury.Road.2015.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL/Mad.Max.Fury.Road.2015.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL.mkv	Mad Max Fury Road	2015						
+movies	Mad Max - Fury Road (2015)/Mad Max - Fury Road (2015).de.srt	<none>							
+movies	Mad Max - Fury Road (2015)/Mad Max - Fury Road (2015)-trailer.mkv	<none>							
+movies	Mad.Max.Fury.Road.2015.1080p.BluRay.x264-TERMiNAL/Sample/mad.max.fury.road.2015.1080p.bluray.x264-terminal-sample.mkv	<none>							
+movies	Mad Max - Fury Road (2015)/Featurettes/Making of.mkv	<none>							
+movies	Mad Max - Fury Road (2015)/movie.nfo	<none>							
+movies	Spider-Man - Into the Spider-Verse (2018)/Spider-Man - Into the Spider-Verse (2018).mkv	Spider-Man - Into the Spider-Verse	2018						
+movies	Spider-Man - Into the Spider-Verse (2018)/Spider-Man - Into the Spider-Verse (2018) - 1080p.mkv	Spider-Man - Into the Spider-Verse	2018					1080p	
+movies	Spider-Man - Into the Spider-Verse (2018)/Spider-Man - Into the Spider-Verse (2018) DVD.mkv	Spider-Man - Into the Spider-Verse	2018					DVD	
+movies	Spider-Man - Into the Spider-Verse (2018) {tmdb-324857}/Spider-Man - Into the Spider-Verse (2018) {tmdb-324857} - DVD.mkv	Spider-Man - Into the Spider-Verse	2018					DVD	tmdb=324857
+movies	Spider-Man - Into the Spider-Verse (2018) [tmdbid-324857]/Spider-Man - Into the Spider-Verse (2018) [tmdbid-324857].mp4	Spider-Man - Into the Spider-Verse	2018						tmdb=324857
+movies	SpiderMan.Into.the.SpiderVerse.2018.1080p.BluRay.x264-NTb/spiderman.into.the.spiderverse.2018.1080p.bluray.x264-ntb.mkv	SpiderMan Into the SpiderVerse	2018						
+movies	Spider-Man - Into the Spider-Verse (2018).mp4	Spider-Man - Into the Spider-Verse	2018						
+movies	The Lord of the Rings - The Fellowship of the Ring (2001)/The Lord of the Rings - The Fellowship of the Ring (2001).mkv	The Lord of the Rings - The Fellowship of the Ring	2001						
+movies	The Lord of the Rings - The Fellowship of the Ring (2001)/The Lord of the Rings - The Fellowship of the Ring (2001) - Directors Cut.mkv	The Lord of the Rings - The Fellowship of the Ring	2001					Directors Cut	
+movies	The Lord of the Rings - The Fellowship of the Ring (2001)/The Lord of the Rings - The Fellowship of the Ring (2001) Bluray-1080p.mkv	The Lord of the Rings - The Fellowship of the Ring	2001					Bluray-1080p	
+movies	The Lord of the Rings - The Fellowship of the Ring (2001) {tmdb-120}/The Lord of the Rings - The Fellowship of the Ring (2001) {tmdb-120} - Bluray-1080p.mkv	The Lord of the Rings - The Fellowship of the Ring	2001					Bluray-1080p	tmdb=120
+movies	The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.1080p.BluRay.x264-FLUX/the.lord.of.the.rings.the.fellowship.of.the.ring.2001.1080p.bluray.x264-flux.mkv	The Lord of the Rings The Fellowship of the Ring	2001						
+movies	The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX/The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX.mkv	The Lord of the Rings The Fellowship of the Ring	2001						
+movies	Amelie (2001)/Amelie (2001).mkv	Amelie	2001						
+movies	Amelie (2001)/Amelie (2001) - Extended Edition.mkv	Amelie	2001					Extended Edition	
+movies	Amelie (2001)/Amelie (2001) WEBDL-1080p.mkv	Amelie	2001					WEBDL-1080p	
+movies	Amelie (2001) {tmdb-194}/Amelie (2001) {tmdb-194} - WEBDL-1080p.mkv	Amelie	2001					WEBDL-1080p	tmdb=194
+movies	Amelie (2001) [tmdbid-194]/Amelie (2001) [tmdbid-194].mp4	Amelie	2001						tmdb=194
+movies	Amelie.2001.1080p.BluRay.x264-EVO/amelie.2001.1080p.bluray.x264-evo.mkv	Amelie	2001						
+movies	Amelie.2001.2160p.WEB-DL.DDP5.1.H.265-EVO/a1b2c3d4e5f6.mkv	Amelie	2001						
+movies	Das Boot (1981)/Das Boot (1981).mkv	Das Boot	1981						
+movies	Das Boot (1981)/Das Boot (1981) - Remastered.mkv	Das Boot	1981					Remastered	
+movies	Das Boot (1981)/Das Boot (1981) Remux-2160p.mkv	Das Boot	1981					Remux-2160p	
+movies	Das Boot (1981) {tmdb-387}/Das Boot (1981) {tmdb-387} - Remux-2160p.mkv	Das Boot	1981					Remux-2160p	tmdb=387
+movies	Das.Boot.1981.1080p.BluRay.x264-ROVERS/das.boot.1981.1080p.bluray.x264-rovers.mkv	Das Boot	1981						
+movies	Das.Boot.1981.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS/Das.Boot.1981.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS.mkv	Das Boot	1981						
+movies	Das Boot (1981).mp4	Das Boot	1981						
+movies	Parasite (2019)/Parasite (2019).mkv	Parasite	2019						
+movies	Parasite (2019)/Parasite (2019) - 4K.mkv	Parasite	2019					4K	
+movies	Parasite (2019)/Parasite (2019) HDTV-720p.mkv	Parasite	2019					HDTV-720p	
+movies	Parasite (2019) {tmdb-496243}/Parasite (2019) {tmdb-496243} - HDTV-720p.mkv	Parasite	2019					HDTV-720p	tmdb=496243
+movies	Parasite (2019) [tmdbid-496243]/Parasite (2019) [tmdbid-496243].mp4	Parasite	2019						tmdb=496243
+movies	Parasite.2019.1080p.BluRay.x264-SPARKS/parasite.2019.1080p.bluray.x264-sparks.mkv	Parasite	2019						
+movies	Parasite (2019)/Parasite (2019).de.srt	<none>							
+movies	Parasite (2019)/Parasite (2019)-trailer.mkv	<none>							
+movies	Parasite.2019.1080p.BluRay.x264-SPARKS/Sample/parasite.2019.1080p.bluray.x264-sparks-sample.mkv	<none>							
+movies	Parasite (2019)/Featurettes/Making of.mkv	<none>							
+movies	Parasite (2019)/movie.nfo	<none>							
+movies	Interstellar (2014)/Interstellar (2014).mkv	Interstellar	2014						
+movies	Interstellar (2014)/Interstellar (2014) - 1080p.mkv	Interstellar	2014					1080p	
+movies	Interstellar (2014)/Interstellar (2014) Bluray-2160p.mkv	Interstellar	2014					Bluray-2160p	
+movies	Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336} - Bluray-2160p.mkv	Interstellar	2014					Bluray-2160p	tmdb=157336
+movies	Interstellar.2014.1080p.BluRay.x264-DETAiLS/interstellar.2014.1080p.bluray.x264-details.mkv	Interstellar	2014						
+movies	Interstellar.2014.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS/Interstellar.2014.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS.mkv	Interstellar	2014						
+movies	Arrival (2016)/Arrival (2016).mkv	Arrival	2016						
+movies	Arrival (2016)/Arrival (2016) - Directors Cut.mkv	Arrival	2016					Directors Cut	
+movies	Arrival (2016)/Arrival (2016) WEBRip-1080p.mkv	Arrival	2016					WEBRip-1080p	
+movies	Arrival (2016) {tmdb-329865}/Arrival (2016) {tmdb-329865} - WEBRip-1080p.mkv	Arrival	2016					WEBRip-1080p	tmdb=329865
+movies	Arrival (2016) [tmdbid-329865]/Arrival (2016) [tmdbid-329865].mp4	Arrival	2016						tmdb=329865
+movies	Arrival.2016.1080p.BluRay.x264-GECKOS/arrival.2016.1080p.bluray.x264-geckos.mkv	Arrival	2016						
+movies	Arrival (2016).mp4	Arrival	2016						
+movies	Arrival.2016.2160p.WEB-DL.DDP5.1.H.265-GECKOS/a1b2c3d4e5f6.mkv	Arrival	2016						
+movies	Dune (2021)/Dune (2021).mkv	Dune	2021						
+movies	Dune (2021)/Dune (2021) - Extended Edition.mkv	Dune	2021					Extended Edition	
+movies	Dune (2021)/Dune (2021) DVD.mkv	Dune	2021					DVD	
+movies	Dune (2021) {tmdb-438631}/Dune (2021) {tmdb-438631} - DVD.mkv	Dune	2021					DVD	tmdb=438631
+movies	Dune.2021.1080p.BluRay.x264-AMIABLE/dune.2021.1080p.bluray.x264-amiable.mkv	Dune	2021						
+movies	Dune.2021.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE/Dune.2021.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE.mkv	Dune	2021						
+movies	Dune (1984)/Dune (1984).mkv	Dune	1984						
+movies	Dune (1984)/Dune (1984) - Remastered.mkv	Dune	1984					Remastered	
+movies	Dune (1984)/Dune (1984) Bluray-1080p.mkv	Dune	1984					Bluray-1080p	
+movies	Dune (1984) {tmdb-841}/Dune (1984) {tmdb-841} - Bluray-1080p.mkv	Dune	1984					Bluray-1080p	tmdb=841
+movies	Dune (1984) [tmdbid-841]/Dune (1984) [tmdbid-841].mp4	Dune	1984						tmdb=841
+movies	Dune.1984.1080p.BluRay.x264-FGT/dune.1984.1080p.bluray.x264-fgt.mkv	Dune	1984						
+movies	Heat (1995)/Heat (1995).mkv	Heat	1995						
+movies	Heat (1995)/Heat (1995) - 4K.mkv	Heat	1995					4K	
+movies	Heat (1995)/Heat (1995) WEBDL-1080p.mkv	Heat	1995					WEBDL-1080p	
+movies	Heat (1995) {tmdb-949}/Heat (1995) {tmdb-949} - WEBDL-1080p.mkv	Heat	1995					WEBDL-1080p	tmdb=949
+movies	Heat.1995.1080p.BluRay.x264-TERMiNAL/heat.1995.1080p.bluray.x264-terminal.mkv	Heat	1995						
+movies	Heat.1995.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL/Heat.1995.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL.mkv	Heat	1995						
+movies	Heat (1995).mp4	Heat	1995						
+movies	Heat (1995)/Heat (1995).de.srt	<none>							
+movies	Heat (1995)/Heat (1995)-trailer.mkv	<none>							
+movies	Heat.1995.1080p.BluRay.x264-TERMiNAL/Sample/heat.1995.1080p.bluray.x264-terminal-sample.mkv	<none>							
+movies	Heat (1995)/Featurettes/Making of.mkv	<none>							
+movies	Heat (1995)/movie.nfo	<none>							
+movies	Alien (1979)/Alien (1979).mkv	Alien	1979						
+movies	Alien (1979)/Alien (1979) - 1080p.mkv	Alien	1979					1080p	
+movies	Alien (1979)/Alien (1979) Remux-2160p.mkv	Alien	1979					Remux-2160p	
+movies	Alien (1979) {tmdb-348}/Alien (1979) {tmdb-348} - Remux-2160p.mkv	Alien	1979					Remux-2160p	tmdb=348
+movies	Alien (1979) [tmdbid-348]/Alien (1979) [tmdbid-348].mp4	Alien	1979						tmdb=348
+movies	Alien.1979.1080p.BluRay.x264-NTb/alien.1979.1080p.bluray.x264-ntb.mkv	Alien	1979						
+movies	Alien.1979.2160p.WEB-DL.DDP5.1.H.265-NTb/a1b2c3d4e5f6.mkv	Alien	1979						
+movies	Aliens (1986)/Aliens (1986).mkv	Aliens	1986						
+movies	Aliens (1986)/Aliens (1986) - Directors Cut.mkv	Aliens	1986					Directors Cut	
+movies	Aliens (1986)/Aliens (1986) HDTV-720p.mkv	Aliens	1986					HDTV-720p	
+movies	Aliens (1986) {tmdb-679}/Aliens (1986) {tmdb-679} - HDTV-720p.mkv	Aliens	1986					HDTV-720p	tmdb=679
+movies	Aliens.1986.1080p.BluRay.x264-FLUX/aliens.1986.1080p.bluray.x264-flux.mkv	Aliens	1986						
+movies	Aliens.1986.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX/Aliens.1986.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX.mkv	Aliens	1986						
+movies	The Shawshank Redemption (1994)/The Shawshank Redemption (1994).mkv	The Shawshank Redemption	1994						
+movies	The Shawshank Redemption (1994)/The Shawshank Redemption (1994) - Extended Edition.mkv	The Shawshank Redemption	1994					Extended Edition	
+movies	The Shawshank Redemption (1994)/The Shawshank Redemption (1994) Bluray-2160p.mkv	The Shawshank Redemption	1994					Bluray-2160p	
+movies	The Shawshank Redemption (1994) {tmdb-278}/The Shawshank Redemption (1994) {tmdb-278} - Bluray-2160p.mkv	The Shawshank Redemption	1994					Bluray-2160p	tmdb=278
+movies	The Shawshank Redemption (1994) [tmdbid-278]/The Shawshank Redemption (1994) [tmdbid-278].mp4	The Shawshank Redemption	1994						tmdb=278
+movies	The.Shawshank.Redemption.1994.1080p.BluRay.x264-EVO/the.shawshank.redemption.1994.1080p.bluray.x264-evo.mkv	The Shawshank Redemption	1994						
+movies	The Shawshank Redemption (1994).mp4	The Shawshank Redemption	1994						
+movies	Pulp Fiction (1994)/Pulp Fiction (1994).mkv	Pulp Fiction	1994						
+movies	Pulp Fiction (1994)/Pulp Fiction (1994) - Remastered.mkv	Pulp Fiction	1994					Remastered	
+movies	Pulp Fiction (1994)/Pulp Fiction (1994) WEBRip-1080p.mkv	Pulp Fiction	1994					WEBRip-1080p	
+movies	Pulp Fiction (1994) {tmdb-680}/Pulp Fiction (1994) {tmdb-680} - WEBRip-1080p.mkv	Pulp Fiction	1994					WEBRip-1080p	tmdb=680
+movies	Pulp.Fiction.1994.1080p.BluRay.x264-ROVERS/pulp.fiction.1994.1080p.bluray.x264-rovers.mkv	Pulp Fiction	1994						
+movies	Pulp.Fiction.1994.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS/Pulp.Fiction.1994.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS.mkv	Pulp Fiction	1994						
+movies	Lola rennt (1998)/Lola rennt (1998).mkv	Lola rennt	1998						
+movies	Lola rennt (1998)/Lola rennt (1998) - 4K.mkv	Lola rennt	1998					4K	
+movies	Lola rennt (1998)/Lola rennt (1998) DVD.mkv	Lola rennt	1998					DVD	
+movies	Lola rennt (1998) {tmdb-104}/Lola rennt (1998) {tmdb-104} - DVD.mkv	Lola rennt	1998					DVD	tmdb=104
+movies	Lola rennt (1998) [tmdbid-104]/Lola rennt (1998) [tmdbid-104].mp4	Lola rennt	1998						tmdb=104
+movies	Lola.rennt.1998.1080p.BluRay.x264-SPARKS/lola.rennt.1998.1080p.bluray.x264-sparks.mkv	Lola rennt	1998						
+movies	Lola.rennt.1998.2160p.WEB-DL.DDP5.1.H.265-SPARKS/a1b2c3d4e5f6.mkv	Lola rennt	1998						
+movies	Lola rennt (1998)/Lola rennt (1998).de.srt	<none>							
+movies	Lola rennt (1998)/Lola rennt (1998)-trailer.mkv	<none>							
+movies	Lola.rennt.1998.1080p.BluRay.x264-SPARKS/Sample/lola.rennt.1998.1080p.bluray.x264-sparks-sample.mkv	<none>							
+movies	Lola rennt (1998)/Featurettes/Making of.mkv	<none>							
+movies	Lola rennt (1998)/movie.nfo	<none>							
+movies	Der Untergang (2004)/Der Untergang (2004).mkv	Der Untergang	2004						
+movies	Der Untergang (2004)/Der Untergang (2004) - 1080p.mkv	Der Untergang	2004					1080p	
+movies	Der Untergang (2004)/Der Untergang (2004) Bluray-1080p.mkv	Der Untergang	2004					Bluray-1080p	
+movies	Der Untergang (2004) {tmdb-613}/Der Untergang (2004) {tmdb-613} - Bluray-1080p.mkv	Der Untergang	2004					Bluray-1080p	tmdb=613
+movies	Der.Untergang.2004.1080p.BluRay.x264-DETAiLS/der.untergang.2004.1080p.bluray.x264-details.mkv	Der Untergang	2004						
+movies	Der.Untergang.2004.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS/Der.Untergang.2004.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS.mkv	Der Untergang	2004						
+movies	Der Untergang (2004).mp4	Der Untergang	2004						
+movies	Toni Erdmann (2016)/Toni Erdmann (2016).mkv	Toni Erdmann	2016						
+movies	Toni Erdmann (2016)/Toni Erdmann (2016) - Directors Cut.mkv	Toni Erdmann	2016					Directors Cut	
+movies	Toni Erdmann (2016)/Toni Erdmann (2016) WEBDL-1080p.mkv	Toni Erdmann	2016					WEBDL-1080p	
+movies	Toni Erdmann (2016) {tmdb-371645}/Toni Erdmann (2016) {tmdb-371645} - WEBDL-1080p.mkv	Toni Erdmann	2016					WEBDL-1080p	tmdb=371645
+movies	Toni Erdmann (2016) [tmdbid-371645]/Toni Erdmann (2016) [tmdbid-371645].mp4	Toni Erdmann	2016						tmdb=371645
+movies	Toni.Erdmann.2016.1080p.BluRay.x264-GECKOS/toni.erdmann.2016.1080p.bluray.x264-geckos.mkv	Toni Erdmann	2016						
+movies	Oceans Eleven (2001)/Oceans Eleven (2001).mkv	Oceans Eleven	2001						
+movies	Oceans Eleven (2001)/Oceans Eleven (2001) - Extended Edition.mkv	Oceans Eleven	2001					Extended Edition	
+movies	Oceans Eleven (2001)/Oceans Eleven (2001) Remux-2160p.mkv	Oceans Eleven	2001					Remux-2160p	
+movies	Oceans Eleven (2001) {tmdb-161}/Oceans Eleven (2001) {tmdb-161} - Remux-2160p.mkv	Oceans Eleven	2001					Remux-2160p	tmdb=161
+movies	Oceans.Eleven.2001.1080p.BluRay.x264-AMIABLE/oceans.eleven.2001.1080p.bluray.x264-amiable.mkv	Oceans Eleven	2001						
+movies	Oceans.Eleven.2001.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE/Oceans.Eleven.2001.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE.mkv	Oceans Eleven	2001						
+movies	Mission Impossible - Fallout (2018)/Mission Impossible - Fallout (2018).mkv	Mission Impossible - Fallout	2018						
+movies	Mission Impossible - Fallout (2018)/Mission Impossible - Fallout (2018) - Remastered.mkv	Mission Impossible - Fallout	2018					Remastered	
+movies	Mission Impossible - Fallout (2018)/Mission Impossible - Fallout (2018) HDTV-720p.mkv	Mission Impossible - Fallout	2018					HDTV-720p	
+movies	Mission Impossible - Fallout (2018) {tmdb-353081}/Mission Impossible - Fallout (2018) {tmdb-353081} - HDTV-720p.mkv	Mission Impossible - Fallout	2018					HDTV-720p	tmdb=353081
+movies	Mission Impossible - Fallout (2018) [tmdbid-353081]/Mission Impossible - Fallout (2018) [tmdbid-353081].mp4	Mission Impossible - Fallout	2018						tmdb=353081
+movies	Mission.Impossible.Fallout.2018.1080p.BluRay.x264-FGT/mission.impossible.fallout.2018.1080p.bluray.x264-fgt.mkv	Mission Impossible Fallout	2018						
+movies	Mission Impossible - Fallout (2018).mp4	Mission Impossible - Fallout	2018						
+movies	Mission.Impossible.Fallout.2018.2160p.WEB-DL.DDP5.1.H.265-FGT/a1b2c3d4e5f6.mkv	Mission Impossible Fallout	2018						
+movies	The Grand Budapest Hotel (2014)/The Grand Budapest Hotel (2014).mkv	The Grand Budapest Hotel	2014						
+movies	The Grand Budapest Hotel (2014)/The Grand Budapest Hotel (2014) - 4K.mkv	The Grand Budapest Hotel	2014					4K	
+movies	The Grand Budapest Hotel (2014)/The Grand Budapest Hotel (2014) Bluray-2160p.mkv	The Grand Budapest Hotel	2014					Bluray-2160p	
+movies	The Grand Budapest Hotel (2014) {tmdb-120467}/The Grand Budapest Hotel (2014) {tmdb-120467} - Bluray-2160p.mkv	The Grand Budapest Hotel	2014					Bluray-2160p	tmdb=120467
+movies	The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264-TERMiNAL/the.grand.budapest.hotel.2014.1080p.bluray.x264-terminal.mkv	The Grand Budapest Hotel	2014						
+movies	The.Grand.Budapest.Hotel.2014.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL/The.Grand.Budapest.Hotel.2014.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL.mkv	The Grand Budapest Hotel	2014						
+movies	The Grand Budapest Hotel (2014)/The Grand Budapest Hotel (2014).de.srt	<none>							
+movies	The Grand Budapest Hotel (2014)/The Grand Budapest Hotel (2014)-trailer.mkv	<none>							
+movies	The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264-TERMiNAL/Sample/the.grand.budapest.hotel.2014.1080p.bluray.x264-terminal-sample.mkv	<none>							
+movies	The Grand Budapest Hotel (2014)/Featurettes/Making of.mkv	<none>							
+movies	The Grand Budapest Hotel (2014)/movie.nfo	<none>							
+movies	Everything Everywhere All at Once (2022)/Everything Everywhere All at Once (2022).mkv	Everything Everywhere All at Once	2022						
+movies	Everything Everywhere All at Once (2022)/Everything Everywhere All at Once (2022) - 1080p.mkv	Everything Everywhere All at Once	2022					1080p	
+movies	Everything Everywhere All at Once (2022)/Everything Everywhere All at Once (2022) WEBRip-1080p.mkv	Everything Everywhere All at Once	2022					WEBRip-1080p	
+movies	Everything Everywhere All at Once (2022) {tmdb-545611}/Everything Everywhere All at Once (2022) {tmdb-545611} - WEBRip-1080p.mkv	Everything Everywhere All at Once	2022					WEBRip-1080p	tmdb=545611
+movies	Everything Everywhere All at Once (2022) [tmdbid-545611]/Everything Everywhere All at Once (2022) [tmdbid-545611].mp4	Everything Everywhere All at Once	2022						tmdb=545611
+movies	Everything.Everywhere.All.at.Once.2022.1080p.BluRay.x264-NTb/everything.everywhere.all.at.once.2022.1080p.bluray.x264-ntb.mkv	Everything Everywhere All at Once	2022						
+movies	No Country for Old Men (2007)/No Country for Old Men (2007).mkv	No Country for Old Men	2007						
+movies	No Country for Old Men (2007)/No Country for Old Men (2007) - Directors Cut.mkv	No Country for Old Men	2007					Directors Cut	
+movies	No Country for Old Men (2007)/No Country for Old Men (2007) DVD.mkv	No Country for Old Men	2007					DVD	
+movies	No Country for Old Men (2007) {tmdb-6977}/No Country for Old Men (2007) {tmdb-6977} - DVD.mkv	No Country for Old Men	2007					DVD	tmdb=6977
+movies	No.Country.for.Old.Men.2007.1080p.BluRay.x264-FLUX/no.country.for.old.men.2007.1080p.bluray.x264-flux.mkv	No Country for Old Men	2007						
+movies	No.Country.for.Old.Men.2007.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX/No.Country.for.Old.Men.2007.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX.mkv	No Country for Old Men	2007						
+movies	No Country for Old Men (2007).mp4	No Country for Old Men	2007						
+movies	Up (2009)/Up (2009).mkv	Up	2009						
+movies	Up (2009)/Up (2009) - Extended Edition.mkv	Up	2009					Extended Edition	
+movies	Up (2009)/Up (2009) Bluray-1080p.mkv	Up	2009					Bluray-1080p	
+movies	Up (2009) {tmdb-14160}/Up (2009) {tmdb-14160} - Bluray-1080p.mkv	Up	2009					Bluray-1080p	tmdb=14160
+movies	Up (2009) [tmdbid-14160]/Up (2009) [tmdbid-14160].mp4	Up	2009						tmdb=14160
+movies	Up.2009.1080p.BluRay.x264-EVO/up.2009.1080p.bluray.x264-evo.mkv	Up	2009						
+movies	Up.2009.2160p.WEB-DL.DDP5.1.H.265-EVO/a1b2c3d4e5f6.mkv	Up	2009						
+movies	Her (2013)/Her (2013).mkv	Her	2013						
+movies	Her (2013)/Her (2013) - Remastered.mkv	Her	2013					Remastered	
+movies	Her (2013)/Her (2013) WEBDL-1080p.mkv	Her	2013					WEBDL-1080p	
+movies	Her (2013) {tmdb-152601}/Her (2013) {tmdb-152601} - WEBDL-1080p.mkv	Her	2013					WEBDL-1080p	tmdb=152601
+movies	Her.2013.1080p.BluRay.x264-ROVERS/her.2013.1080p.bluray.x264-rovers.mkv	Her	2013						
+movies	Her.2013.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS/Her.2013.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS.mkv	Her	2013						
+movies	Se7en (1995)/Se7en (1995).mkv	Se7en	1995						
+movies	Se7en (1995)/Se7en (1995) - 4K.mkv	Se7en	1995					4K	
+movies	Se7en (1995)/Se7en (1995) Remux-2160p.mkv	Se7en	1995					Remux-2160p	
+movies	Se7en (1995) {tmdb-807}/Se7en (1995) {tmdb-807} - Remux-2160p.mkv	Se7en	1995					Remux-2160p	tmdb=807
+movies	Se7en (1995) [tmdbid-807]/Se7en (1995) [tmdbid-807].mp4	Se7en	1995						tmdb=807
+movies	Se7en.1995.1080p.BluRay.x264-SPARKS/se7en.1995.1080p.bluray.x264-sparks.mkv	Se7en	1995						
+movies	Se7en (1995).mp4	Se7en	1995						
+movies	Se7en (1995)/Se7en (1995).de.srt	<none>							
+movies	Se7en (1995)/Se7en (1995)-trailer.mkv	<none>							
+movies	Se7en.1995.1080p.BluRay.x264-SPARKS/Sample/se7en.1995.1080p.bluray.x264-sparks-sample.mkv	<none>							
+movies	Se7en (1995)/Featurettes/Making of.mkv	<none>							
+movies	Se7en (1995)/movie.nfo	<none>							
+movies	WALL-E (2008)/WALL-E (2008).mkv	WALL-E	2008						
+movies	WALL-E (2008)/WALL-E (2008) - 1080p.mkv	WALL-E	2008					1080p	
+movies	WALL-E (2008)/WALL-E (2008) HDTV-720p.mkv	WALL-E	2008					HDTV-720p	
+movies	WALL-E (2008) {tmdb-10681}/WALL-E (2008) {tmdb-10681} - HDTV-720p.mkv	WALL-E	2008					HDTV-720p	tmdb=10681
+movies	WALLE.2008.1080p.BluRay.x264-DETAiLS/walle.2008.1080p.bluray.x264-details.mkv	WALLE	2008						
+movies	WALLE.2008.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS/WALLE.2008.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS.mkv	WALLE	2008						
+movies	Back to the Future Part II (1989)/Back to the Future Part II (1989).mkv	Back to the Future Part II	1989						
+movies	Back to the Future Part II (1989)/Back to the Future Part II (1989) - Directors Cut.mkv	Back to the Future Part II	1989					Directors Cut	
+movies	Back to the Future Part II (1989)/Back to the Future Part II (1989) Bluray-2160p.mkv	Back to the Future Part II	1989					Bluray-2160p	
+movies	Back to the Future Part II (1989) {tmdb-165}/Back to the Future Part II (1989) {tmdb-165} - Bluray-2160p.mkv	Back to the Future Part II	1989					Bluray-2160p	tmdb=165
+movies	Back to the Future Part II (1989) [tmdbid-165]/Back to the Future Part II (1989) [tmdbid-165].mp4	Back to the Future Part II	1989						tmdb=165
+movies	Back.to.the.Future.Part.II.1989.1080p.BluRay.x264-GECKOS/back.to.the.future.part.ii.1989.1080p.bluray.x264-geckos.mkv	Back to the Future Part II	1989						
+movies	Back.to.the.Future.Part.II.1989.2160p.WEB-DL.DDP5.1.H.265-GECKOS/a1b2c3d4e5f6.mkv	Back to the Future Part II	1989						
+movies	Star Wars (1977)/Star Wars (1977).mkv	Star Wars	1977						
+movies	Star Wars (1977)/Star Wars (1977) - Extended Edition.mkv	Star Wars	1977					Extended Edition	
+movies	Star Wars (1977)/Star Wars (1977) WEBRip-1080p.mkv	Star Wars	1977					WEBRip-1080p	
+movies	Star Wars (1977) {tmdb-11}/Star Wars (1977) {tmdb-11} - WEBRip-1080p.mkv	Star Wars	1977					WEBRip-1080p	tmdb=11
+movies	Star.Wars.1977.1080p.BluRay.x264-AMIABLE/star.wars.1977.1080p.bluray.x264-amiable.mkv	Star Wars	1977						
+movies	Star.Wars.1977.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE/Star.Wars.1977.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE.mkv	Star Wars	1977						
+movies	Star Wars (1977).mp4	Star Wars	1977						
+movies	Joker (2019)/Joker (2019).mkv	Joker	2019						
+movies	Joker (2019)/Joker (2019) - Remastered.mkv	Joker	2019					Remastered	
+movies	Joker (2019)/Joker (2019) DVD.mkv	Joker	2019					DVD	
+movies	Joker (2019) {tmdb-475557}/Joker (2019) {tmdb-475557} - DVD.mkv	Joker	2019					DVD	tmdb=475557
+movies	Joker (2019) [tmdbid-475557]/Joker (2019) [tmdbid-475557].mp4	Joker	2019						tmdb=475557
+movies	Joker.2019.1080p.BluRay.x264-FGT/joker.2019.1080p.bluray.x264-fgt.mkv	Joker	2019						
+movies	Top Gun - Maverick (2022)/Top Gun - Maverick (2022).mkv	Top Gun - Maverick	2022						
+movies	Top Gun - Maverick (2022)/Top Gun - Maverick (2022) - 4K.mkv	Top Gun - Maverick	2022					4K	
+movies	Top Gun - Maverick (2022)/Top Gun - Maverick (2022) Bluray-1080p.mkv	Top Gun - Maverick	2022					Bluray-1080p	
+movies	Top Gun - Maverick (2022) {tmdb-361743}/Top Gun - Maverick (2022) {tmdb-361743} - Bluray-1080p.mkv	Top Gun - Maverick	2022					Bluray-1080p	tmdb=361743
+movies	Top.Gun.Maverick.2022.1080p.BluRay.x264-TERMiNAL/top.gun.maverick.2022.1080p.bluray.x264-terminal.mkv	Top Gun Maverick	2022						
+movies	Top.Gun.Maverick.2022.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL/Top.Gun.Maverick.2022.German.DL.2160p.UHD.BluRay.HDR.x265-TERMiNAL.mkv	Top Gun Maverick	2022						
+movies	Top Gun - Maverick (2022)/Top Gun - Maverick (2022).de.srt	<none>							
+movies	Top Gun - Maverick (2022)/Top Gun - Maverick (2022)-trailer.mkv	<none>							
+movies	Top.Gun.Maverick.2022.1080p.BluRay.x264-TERMiNAL/Sample/top.gun.maverick.2022.1080p.bluray.x264-terminal-sample.mkv	<none>							
+movies	Top Gun - Maverick (2022)/Featurettes/Making of.mkv	<none>							
+movies	Top Gun - Maverick (2022)/movie.nfo	<none>							
+movies	The Thing (1982)/The Thing (1982).mkv	The Thing	1982						
+movies	The Thing (1982)/The Thing (1982) - 1080p.mkv	The Thing	1982					1080p	
+movies	The Thing (1982)/The Thing (1982) WEBDL-1080p.mkv	The Thing	1982					WEBDL-1080p	
+movies	The Thing (1982) {tmdb-1091}/The Thing (1982) {tmdb-1091} - WEBDL-1080p.mkv	The Thing	1982					WEBDL-1080p	tmdb=1091
+movies	The Thing (1982) [tmdbid-1091]/The Thing (1982) [tmdbid-1091].mp4	The Thing	1982						tmdb=1091
+movies	The.Thing.1982.1080p.BluRay.x264-NTb/the.thing.1982.1080p.bluray.x264-ntb.mkv	The Thing	1982						
+movies	The Thing (1982).mp4	The Thing	1982						
+movies	The.Thing.1982.2160p.WEB-DL.DDP5.1.H.265-NTb/a1b2c3d4e5f6.mkv	The Thing	1982						
+movies	Godzilla Minus One (2023)/Godzilla Minus One (2023).mkv	Godzilla Minus One	2023						
+movies	Godzilla Minus One (2023)/Godzilla Minus One (2023) - Directors Cut.mkv	Godzilla Minus One	2023					Directors Cut	
+movies	Godzilla Minus One (2023)/Godzilla Minus One (2023) Remux-2160p.mkv	Godzilla Minus One	2023					Remux-2160p	
+movies	Godzilla Minus One (2023) {tmdb-940721}/Godzilla Minus One (2023) {tmdb-940721} - Remux-2160p.mkv	Godzilla Minus One	2023					Remux-2160p	tmdb=940721
+movies	Godzilla.Minus.One.2023.1080p.BluRay.x264-FLUX/godzilla.minus.one.2023.1080p.bluray.x264-flux.mkv	Godzilla Minus One	2023						
+movies	Godzilla.Minus.One.2023.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX/Godzilla.Minus.One.2023.German.DL.2160p.UHD.BluRay.HDR.x265-FLUX.mkv	Godzilla Minus One	2023						
+movies	Oppenheimer (2023)/Oppenheimer (2023).mkv	Oppenheimer	2023						
+movies	Oppenheimer (2023)/Oppenheimer (2023) - Extended Edition.mkv	Oppenheimer	2023					Extended Edition	
+movies	Oppenheimer (2023)/Oppenheimer (2023) HDTV-720p.mkv	Oppenheimer	2023					HDTV-720p	
+movies	Oppenheimer (2023) {tmdb-872585}/Oppenheimer (2023) {tmdb-872585} - HDTV-720p.mkv	Oppenheimer	2023					HDTV-720p	tmdb=872585
+movies	Oppenheimer (2023) [tmdbid-872585]/Oppenheimer (2023) [tmdbid-872585].mp4	Oppenheimer	2023						tmdb=872585
+movies	Oppenheimer.2023.1080p.BluRay.x264-EVO/oppenheimer.2023.1080p.bluray.x264-evo.mkv	Oppenheimer	2023						
+movies	Barbie (2023)/Barbie (2023).mkv	Barbie	2023						
+movies	Barbie (2023)/Barbie (2023) - Remastered.mkv	Barbie	2023					Remastered	
+movies	Barbie (2023)/Barbie (2023) Bluray-2160p.mkv	Barbie	2023					Bluray-2160p	
+movies	Barbie (2023) {tmdb-346698}/Barbie (2023) {tmdb-346698} - Bluray-2160p.mkv	Barbie	2023					Bluray-2160p	tmdb=346698
+movies	Barbie.2023.1080p.BluRay.x264-ROVERS/barbie.2023.1080p.bluray.x264-rovers.mkv	Barbie	2023						
+movies	Barbie.2023.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS/Barbie.2023.German.DL.2160p.UHD.BluRay.HDR.x265-ROVERS.mkv	Barbie	2023						
+movies	Barbie (2023).mp4	Barbie	2023						
+movies	Fargo (1996)/Fargo (1996).mkv	Fargo	1996						
+movies	Fargo (1996)/Fargo (1996) - 4K.mkv	Fargo	1996					4K	
+movies	Fargo (1996)/Fargo (1996) WEBRip-1080p.mkv	Fargo	1996					WEBRip-1080p	
+movies	Fargo (1996) {tmdb-275}/Fargo (1996) {tmdb-275} - WEBRip-1080p.mkv	Fargo	1996					WEBRip-1080p	tmdb=275
+movies	Fargo (1996) [tmdbid-275]/Fargo (1996) [tmdbid-275].mp4	Fargo	1996						tmdb=275
+movies	Fargo.1996.1080p.BluRay.x264-SPARKS/fargo.1996.1080p.bluray.x264-sparks.mkv	Fargo	1996						
+movies	Fargo.1996.2160p.WEB-DL.DDP5.1.H.265-SPARKS/a1b2c3d4e5f6.mkv	Fargo	1996						
+movies	Fargo (1996)/Fargo (1996).de.srt	<none>							
+movies	Fargo (1996)/Fargo (1996)-trailer.mkv	<none>							
+movies	Fargo.1996.1080p.BluRay.x264-SPARKS/Sample/fargo.1996.1080p.bluray.x264-sparks-sample.mkv	<none>							
+movies	Fargo (1996)/Featurettes/Making of.mkv	<none>							
+movies	Fargo (1996)/movie.nfo	<none>							
+movies	Leon - The Professional (1994)/Leon - The Professional (1994).mkv	Leon - The Professional	1994						
+movies	Leon - The Professional (1994)/Leon - The Professional (1994) - 1080p.mkv	Leon - The Professional	1994					1080p	
+movies	Leon - The Professional (1994)/Leon - The Professional (1994) DVD.mkv	Leon - The Professional	1994					DVD	
+movies	Leon - The Professional (1994) {tmdb-101}/Leon - The Professional (1994) {tmdb-101} - DVD.mkv	Leon - The Professional	1994					DVD	tmdb=101
+movies	Leon.The.Professional.1994.1080p.BluRay.x264-DETAiLS/leon.the.professional.1994.1080p.bluray.x264-details.mkv	Leon The Professional	1994						
+movies	Leon.The.Professional.1994.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS/Leon.The.Professional.1994.German.DL.2160p.UHD.BluRay.HDR.x265-DETAiLS.mkv	Leon The Professional	1994						
+movies	Die Hard (1988)/Die Hard (1988).mkv	Die Hard	1988						
+movies	Die Hard (1988)/Die Hard (1988) - Directors Cut.mkv	Die Hard	1988					Directors Cut	
+movies	Die Hard (1988)/Die Hard (1988) Bluray-1080p.mkv	Die Hard	1988					Bluray-1080p	
+movies	Die Hard (1988) {tmdb-562}/Die Hard (1988) {tmdb-562} - Bluray-1080p.mkv	Die Hard	1988					Bluray-1080p	tmdb=562
+movies	Die Hard (1988) [tmdbid-562]/Die Hard (1988) [tmdbid-562].mp4	Die Hard	1988						tmdb=562
+movies	Die.Hard.1988.1080p.BluRay.x264-GECKOS/die.hard.1988.1080p.bluray.x264-geckos.mkv	Die Hard	1988						
+movies	Die Hard (1988).mp4	Die Hard	1988						
+movies	Run Lola Run (1998)/Run Lola Run (1998).mkv	Run Lola Run	1998						
+movies	Run Lola Run (1998)/Run Lola Run (1998) - Extended Edition.mkv	Run Lola Run	1998					Extended Edition	
+movies	Run Lola Run (1998)/Run Lola Run (1998) WEBDL-1080p.mkv	Run Lola Run	1998					WEBDL-1080p	
+movies	Run Lola Run (1998) {tmdb-104}/Run Lola Run (1998) {tmdb-104} - WEBDL-1080p.mkv	Run Lola Run	1998					WEBDL-1080p	tmdb=104
+movies	Run.Lola.Run.1998.1080p.BluRay.x264-AMIABLE/run.lola.run.1998.1080p.bluray.x264-amiable.mkv	Run Lola Run	1998						
+movies	Run.Lola.Run.1998.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE/Run.Lola.Run.1998.German.DL.2160p.UHD.BluRay.HDR.x265-AMIABLE.mkv	Run Lola Run	1998						
+shows	Breaking Bad (2008)/Season 01/Breaking Bad - S01E01 - Pilot WEBDL-1080p.mkv	Breaking Bad	2008	1	1		Pilot		
+shows	Breaking Bad (2008)/Season 1/Breaking Bad - s01e01 - Pilot.mkv	Breaking Bad	2008	1	1		Pilot		
+shows	Breaking Bad (2008)/Season 1/Breaking.Bad.S01E01.1080p.WEB.h264-SPARKS.mkv	Breaking Bad	2008	1	1		Episode 1		
+shows	Breaking Bad (2008)/Staffel 1/Breaking.Bad.S01E01.German.DL.720p.WEB.h264-SPARKS/breaking.bad.s01e01.german.dl.720p.web.h264-sparks.mkv	Breaking Bad	2008	1	1		Episode 1		
+shows	Breaking Bad (2008)/Season 05/Breaking Bad - S05E14 - Ozymandias Bluray-1080p.mkv	Breaking Bad	2008	5	14		Ozymandias		
+shows	Breaking Bad (2008)/Season 5/Breaking Bad - s05e14 - Ozymandias.mkv	Breaking Bad	2008	5	14		Ozymandias		
+shows	Breaking Bad (2008)/Season 5/Breaking.Bad.S05E14.1080p.WEB.h264-SPARKS.mkv	Breaking Bad	2008	5	14		Episode 14		
+shows	Breaking Bad (2008)/Staffel 5/Breaking.Bad.S05E14.German.DL.720p.WEB.h264-SPARKS/breaking.bad.s05e14.german.dl.720p.web.h264-sparks.mkv	Breaking Bad	2008	5	14		Episode 14		
+shows	Breaking Bad (2008) {tvdb-81189}/Season 01/Breaking Bad (2008) - S01E01-E02 - Pilot.mkv	Breaking Bad	2008	1	1	2	Pilot		tvdb=81189
+shows	Breaking Bad (2008)/Season 1/Breaking Bad - S01E01E02.mkv	Breaking Bad	2008	1	1	2	Episode 1		
+shows	Breaking Bad (2008)/Season 1/Breaking Bad - 1x01 - Pilot.avi	Breaking Bad	2008	1	1		Pilot		
+shows	Breaking.Bad.S01E01.720p.HDTV.x264-SPARKS.mkv	Breaking Bad		1	1		Episode 1		
+shows	Breaking Bad (2008)/Season 1/Breaking Bad - S01E01.en.forced.srt	<none>							
+shows	Breaking Bad (2008)/Season 1/Breaking Bad - S01E01-sample.mkv	<none>							
+shows	Breaking Bad (2008)/tvshow.nfo	<none>							
+shows	Breaking Bad (2008)/Extras/Behind the scenes.mkv	<none>							
+shows	The Office (US)/Season 02/The Office (US) - S02E01 - The Dundies Bluray-1080p.mkv	The Office (US)		2	1		The Dundies		
+shows	The Office (US)/Season 2/The Office (US) - s02e01 - The Dundies.mkv	The Office (US)		2	1		The Dundies		
+shows	The Office (US)/Season 2/The.Office.US.S02E01.1080p.WEB.h264-DETAiLS.mkv	The Office (US)		2	1		Episode 1		
+shows	The Office (US)/Staffel 2/The.Office.US.S02E01.German.DL.720p.WEB.h264-DETAiLS/the.office.us.s02e01.german.dl.720p.web.h264-details.mkv	The Office (US)		2	1		Episode 1		
+shows	The Office (US)/Season 03/The Office (US) - S03E23 - The Job HDTV-720p.mkv	The Office (US)		3	23		The Job		
+shows	The Office (US)/Season 3/The Office (US) - s03e23 - The Job.mkv	The Office (US)		3	23		The Job		
+shows	The Office (US)/Season 3/The.Office.US.S03E23.1080p.WEB.h264-DETAiLS.mkv	The Office (US)		3	23		Episode 23		
+shows	The Office (US)/Staffel 3/The.Office.US.S03E23.German.DL.720p.WEB.h264-DETAiLS/the.office.us.s03e23.german.dl.720p.web.h264-details.mkv	The Office (US)		3	23		Episode 23		
+shows	The Office (US) {tvdb-73244}/Season 02/The Office (US) (2005) - S02E01-E02 - The Dundies.mkv	The Office (US)		2	1	2	The Dundies		tvdb=73244
+shows	The Office (US)/Season 2/The Office (US) - S02E01E02.mkv	The Office (US)		2	1	2	Episode 1		
+shows	The Office (US)/Season 2/The Office (US) - 2x01 - The Dundies.avi	The Office (US)		2	1		The Dundies		
+shows	The.Office.US.S02E01.720p.HDTV.x264-DETAiLS.mkv	The Office US		2	1		Episode 1		
+shows	Dark (2017)/Season 01/Dark - S01E01 - Secrets SDTV.mkv	Dark	2017	1	1		Secrets		
+shows	Dark (2017)/Season 1/Dark - s01e01 - Secrets.mkv	Dark	2017	1	1		Secrets		
+shows	Dark (2017)/Season 1/Dark.S01E01.1080p.WEB.h264-GECKOS.mkv	Dark	2017	1	1		Episode 1		
+shows	Dark (2017)/Staffel 1/Dark.S01E01.German.DL.720p.WEB.h264-GECKOS/dark.s01e01.german.dl.720p.web.h264-geckos.mkv	Dark	2017	1	1		Episode 1		
+shows	Dark (2017)/Season 03/Dark - S03E08 - The Paradise WEBRip-720p.mkv	Dark	2017	3	8		The Paradise		
+shows	Dark (2017)/Season 3/Dark - s03e08 - The Paradise.mkv	Dark	2017	3	8		The Paradise		
+shows	Dark (2017)/Season 3/Dark.S03E08.1080p.WEB.h264-GECKOS.mkv	Dark	2017	3	8		Episode 8		
+shows	Dark (2017)/Staffel 3/Dark.S03E08.German.DL.720p.WEB.h264-GECKOS/dark.s03e08.german.dl.720p.web.h264-geckos.mkv	Dark	2017	3	8		Episode 8		
+shows	Dark (2017) {tvdb-334824}/Season 01/Dark (2017) - S01E01-E02 - Secrets.mkv	Dark	2017	1	1	2	Secrets		tvdb=334824
+shows	Dark (2017)/Season 1/Dark - S01E01E02.mkv	Dark	2017	1	1	2	Episode 1		
+shows	Dark (2017)/Season 1/Dark - 1x01 - Secrets.avi	Dark	2017	1	1		Secrets		
+shows	Dark.S01E01.720p.HDTV.x264-GECKOS.mkv	Dark		1	1		Episode 1		
+shows	Game of Thrones (2011)/Season 01/Game of Thrones - S01E09 - Baelor HDTV-720p.mkv	Game of Thrones	2011	1	9		Baelor		
+shows	Game of Thrones (2011)/Season 1/Game of Thrones - s01e09 - Baelor.mkv	Game of Thrones	2011	1	9		Baelor		
+shows	Game of Thrones (2011)/Season 1/Game.of.Thrones.S01E09.1080p.WEB.h264-AMIABLE.mkv	Game of Thrones	2011	1	9		Episode 9		
+shows	Game of Thrones (2011)/Staffel 1/Game.of.Thrones.S01E09.German.DL.720p.WEB.h264-AMIABLE/game.of.thrones.s01e09.german.dl.720p.web.h264-amiable.mkv	Game of Thrones	2011	1	9		Episode 9		
+shows	Game of Thrones (2011)/Season 08/Game of Thrones - S08E06 - The Iron Throne SDTV.mkv	Game of Thrones	2011	8	6		The Iron Throne		
+shows	Game of Thrones (2011)/Season 8/Game of Thrones - s08e06 - The Iron Throne.mkv	Game of Thrones	2011	8	6		The Iron Throne		
+shows	Game of Thrones (2011)/Season 8/Game.of.Thrones.S08E06.1080p.WEB.h264-AMIABLE.mkv	Game of Thrones	2011	8	6		Episode 6		
+shows	Game of Thrones (2011)/Staffel 8/Game.of.Thrones.S08E06.German.DL.720p.WEB.h264-AMIABLE/game.of.thrones.s08e06.german.dl.720p.web.h264-amiable.mkv	Game of Thrones	2011	8	6		Episode 6		
+shows	Game of Thrones (2011) {tvdb-121361}/Season 01/Game of Thrones (2011) - S01E09-E10 - Baelor.mkv	Game of Thrones	2011	1	9	10	Baelor		tvdb=121361
+shows	Game of Thrones (2011)/Season 1/Game of Thrones - S01E09E10.mkv	Game of Thrones	2011	1	9	10	Episode 9		
+shows	Game of Thrones (2011)/Season 1/Game of Thrones - 1x09 - Baelor.avi	Game of Thrones	2011	1	9		Baelor		
+shows	Game.of.Thrones.S01E09.720p.HDTV.x264-AMIABLE.mkv	Game of Thrones		1	9		Episode 9		
+shows	Game of Thrones (2011)/Season 1/Game of Thrones - S01E09.en.forced.srt	<none>							
+shows	Game of Thrones (2011)/Season 1/Game of Thrones - S01E09-sample.mkv	<none>							
+shows	Game of Thrones (2011)/tvshow.nfo	<none>							
+shows	Game of Thrones (2011)/Extras/Behind the scenes.mkv	<none>							
+shows	Stranger Things (2016)/Season 01/Stranger Things - S01E01 - Chapter One - The Vanishing of Will Byers Bluray-2160p.mkv	Stranger Things	2016	1	1		Chapter One - The Vanishing of Will Byers		
+shows	Stranger Things (2016)/Season 1/Stranger Things - s01e01 - Chapter One - The Vanishing of Will Byers.mkv	Stranger Things	2016	1	1		Chapter One - The Vanishing of Will Byers		
+shows	Stranger Things (2016)/Season 1/Stranger.Things.S01E01.1080p.WEB.h264-FGT.mkv	Stranger Things	2016	1	1		Episode 1		
+shows	Stranger Things (2016)/Staffel 1/Stranger.Things.S01E01.German.DL.720p.WEB.h264-FGT/stranger.things.s01e01.german.dl.720p.web.h264-fgt.mkv	Stranger Things	2016	1	1		Episode 1		
+shows	Stranger Things (2016)/Season 04/Stranger Things - S04E09 - Chapter Nine - The Piggyback WEBDL-1080p.mkv	Stranger Things	2016	4	9		Chapter Nine - The Piggyback		
+shows	Stranger Things (2016)/Season 4/Stranger Things - s04e09 - Chapter Nine - The Piggyback.mkv	Stranger Things	2016	4	9		Chapter Nine - The Piggyback		
+shows	Stranger Things (2016)/Season 4/Stranger.Things.S04E09.1080p.WEB.h264-FGT.mkv	Stranger Things	2016	4	9		Episode 9		
+shows	Stranger Things (2016)/Staffel 4/Stranger.Things.S04E09.German.DL.720p.WEB.h264-FGT/stranger.things.s04e09.german.dl.720p.web.h264-fgt.mkv	Stranger Things	2016	4	9		Episode 9		
+shows	Stranger Things (2016) {tvdb-305288}/Season 01/Stranger Things (2016) - S01E01-E02 - Chapter One - The Vanishing of Will Byers.mkv	Stranger Things	2016	1	1	2	Chapter One - The Vanishing of Will Byers		tvdb=305288
+shows	Stranger Things (2016)/Season 1/Stranger Things - S01E01E02.mkv	Stranger Things	2016	1	1	2	Episode 1		
+shows	Stranger Things (2016)/Season 1/Stranger Things - 1x01 - Chapter One - The Vanishing of Will Byers.avi	Stranger Things	2016	1	1		Chapter One - The Vanishing of Will Byers		
+shows	Stranger.Things.S01E01.720p.HDTV.x264-FGT.mkv	Stranger Things		1	1		Episode 1		
+shows	The Wire (2002)/Season 01/The Wire - S01E01 - The Target HDTV-720p.mkv	The Wire	2002	1	1		The Target		
+shows	The Wire (2002)/Season 1/The Wire - s01e01 - The Target.mkv	The Wire	2002	1	1		The Target		
+shows	The Wire (2002)/Season 1/The.Wire.S01E01.1080p.WEB.h264-TERMiNAL.mkv	The Wire	2002	1	1		Episode 1		
+shows	The Wire (2002)/Staffel 1/The.Wire.S01E01.German.DL.720p.WEB.h264-TERMiNAL/the.wire.s01e01.german.dl.720p.web.h264-terminal.mkv	The Wire	2002	1	1		Episode 1		
+shows	The Wire (2002)/Season 04/The Wire - S04E13 - Final Grades HDTV-720p.mkv	The Wire	2002	4	13		Final Grades		
+shows	The Wire (2002)/Season 4/The Wire - s04e13 - Final Grades.mkv	The Wire	2002	4	13		Final Grades		
+shows	The Wire (2002)/Season 4/The.Wire.S04E13.1080p.WEB.h264-TERMiNAL.mkv	The Wire	2002	4	13		Episode 13		
+shows	The Wire (2002)/Staffel 4/The.Wire.S04E13.German.DL.720p.WEB.h264-TERMiNAL/the.wire.s04e13.german.dl.720p.web.h264-terminal.mkv	The Wire	2002	4	13		Episode 13		
+shows	The Wire (2002) {tvdb-79126}/Season 01/The Wire (2002) - S01E01-E02 - The Target.mkv	The Wire	2002	1	1	2	The Target		tvdb=79126
+shows	The Wire (2002)/Season 1/The Wire - S01E01E02.mkv	The Wire	2002	1	1	2	Episode 1		
+shows	The Wire (2002)/Season 1/The Wire - 1x01 - The Target.avi	The Wire	2002	1	1		The Target		
+shows	The.Wire.S01E01.720p.HDTV.x264-TERMiNAL.mkv	The Wire		1	1		Episode 1		
+shows	Babylon Berlin (2017)/Season 01/Babylon Berlin - S01E01 - Episode 1 WEBDL-1080p.mkv	Babylon Berlin	2017	1	1		Episode 1		
+shows	Babylon Berlin (2017)/Season 1/Babylon Berlin - s01e01 - Episode 1.mkv	Babylon Berlin	2017	1	1		Episode 1		
+shows	Babylon Berlin (2017)/Season 1/Babylon.Berlin.S01E01.1080p.WEB.h264-NTb.mkv	Babylon Berlin	2017	1	1		Episode 1		
+shows	Babylon Berlin (2017)/Staffel 1/Babylon.Berlin.S01E01.German.DL.720p.WEB.h264-NTb/babylon.berlin.s01e01.german.dl.720p.web.h264-ntb.mkv	Babylon Berlin	2017	1	1		Episode 1		
+shows	Babylon Berlin (2017)/Season 03/Babylon Berlin - S03E12 - Episode 12 HDTV-720p.mkv	Babylon Berlin	2017	3	12		Episode 12		
+shows	Babylon Berlin (2017)/Season 3/Babylon Berlin - s03e12 - Episode 12.mkv	Babylon Berlin	2017	3	12		Episode 12		
+shows	Babylon Berlin (2017)/Season 3/Babylon.Berlin.S03E12.1080p.WEB.h264-NTb.mkv	Babylon Berlin	2017	3	12		Episode 12		
+shows	Babylon Berlin (2017)/Staffel 3/Babylon.Berlin.S03E12.German.DL.720p.WEB.h264-NTb/babylon.berlin.s03e12.german.dl.720p.web.h264-ntb.mkv	Babylon Berlin	2017	3	12		Episode 12		
+shows	Babylon Berlin (2017) {tvdb-328457}/Season 01/Babylon Berlin (2017) - S01E01-E02 - Episode 1.mkv	Babylon Berlin	2017	1	1	2	Episode 1		tvdb=328457
+shows	Babylon Berlin (2017)/Season 1/Babylon Berlin - S01E01E02.mkv	Babylon Berlin	2017	1	1	2	Episode 1		
+shows	Babylon Berlin (2017)/Season 1/Babylon Berlin - 1x01 - Episode 1.avi	Babylon Berlin	2017	1	1		Episode 1		
+shows	Babylon.Berlin.S01E01.720p.HDTV.x264-NTb.mkv	Babylon Berlin		1	1		Episode 1		
+shows	Babylon Berlin (2017)/Season 1/Babylon Berlin - S01E01.en.forced.srt	<none>							
+shows	Babylon Berlin (2017)/Season 1/Babylon Berlin - S01E01-sample.mkv	<none>							
+shows	Babylon Berlin (2017)/tvshow.nfo	<none>							
+shows	Babylon Berlin (2017)/Extras/Behind the scenes.mkv	<none>							
+shows	Doctor Who (2005)/Season 00/Doctor Who (2005) - S00E01 - The Christmas Invasion Bluray-1080p.mkv	Doctor Who	2005	0	1		The Christmas Invasion		
+shows	Doctor Who (2005)/Season 0/Doctor Who (2005) - s00e01 - The Christmas Invasion.mkv	Doctor Who	2005	0	1		The Christmas Invasion		
+shows	Doctor Who (2005)/Season 0/Doctor.Who.2005.S00E01.1080p.WEB.h264-FLUX.mkv	Doctor Who	2005	0	1		Episode 1		
+shows	Doctor Who (2005)/Staffel 0/Doctor.Who.2005.S00E01.German.DL.720p.WEB.h264-FLUX/doctor.who.2005.s00e01.german.dl.720p.web.h264-flux.mkv	Doctor Who	2005	0	1		Episode 1		
+shows	Doctor Who (2005)/Season 01/Doctor Who (2005) - S01E13 - The Parting of the Ways Bluray-1080p.mkv	Doctor Who	2005	1	13		The Parting of the Ways		
+shows	Doctor Who (2005)/Season 1/Doctor Who (2005) - s01e13 - The Parting of the Ways.mkv	Doctor Who	2005	1	13		The Parting of the Ways		
+shows	Doctor Who (2005)/Season 1/Doctor.Who.2005.S01E13.1080p.WEB.h264-FLUX.mkv	Doctor Who	2005	1	13		Episode 13		
+shows	Doctor Who (2005)/Staffel 1/Doctor.Who.2005.S01E13.German.DL.720p.WEB.h264-FLUX/doctor.who.2005.s01e13.german.dl.720p.web.h264-flux.mkv	Doctor Who	2005	1	13		Episode 13		
+shows	Doctor Who (2005) {tvdb-78804}/Season 00/Doctor Who (2005) (2005) - S00E01-E02 - The Christmas Invasion.mkv	Doctor Who	2005	0	1	2	The Christmas Invasion		tvdb=78804
+shows	Doctor Who (2005)/Season 0/Doctor Who (2005) - S00E01E02.mkv	Doctor Who	2005	0	1	2	Episode 1		
+shows	Doctor Who (2005)/Season 0/Doctor Who (2005) - 0x01 - The Christmas Invasion.avi	Doctor Who	2005	0	1		The Christmas Invasion		
+shows	Doctor.Who.2005.S00E01.720p.HDTV.x264-FLUX.mkv	Doctor Who	2005	0	1		Episode 1		
+shows	Severance (2022)/Season 01/Severance - S01E01 - Good News About Hell SDTV.mkv	Severance	2022	1	1		Good News About Hell		
+shows	Severance (2022)/Season 1/Severance - s01e01 - Good News About Hell.mkv	Severance	2022	1	1		Good News About Hell		
+shows	Severance (2022)/Season 1/Severance.S01E01.1080p.WEB.h264-EVO.mkv	Severance	2022	1	1		Episode 1		
+shows	Severance (2022)/Staffel 1/Severance.S01E01.German.DL.720p.WEB.h264-EVO/severance.s01e01.german.dl.720p.web.h264-evo.mkv	Severance	2022	1	1		Episode 1		
+shows	Severance (2022)/Season 02/Severance - S02E10 - Cold Harbor HDTV-720p.mkv	Severance	2022	2	10		Cold Harbor		
+shows	Severance (2022)/Season 2/Severance - s02e10 - Cold Harbor.mkv	Severance	2022	2	10		Cold Harbor		
+shows	Severance (2022)/Season 2/Severance.S02E10.1080p.WEB.h264-EVO.mkv	Severance	2022	2	10		Episode 10		
+shows	Severance (2022)/Staffel 2/Severance.S02E10.German.DL.720p.WEB.h264-EVO/severance.s02e10.german.dl.720p.web.h264-evo.mkv	Severance	2022	2	10		Episode 10		
+shows	Severance (2022) {tvdb-371980}/Season 01/Severance (2022) - S01E01-E02 - Good News About Hell.mkv	Severance	2022	1	1	2	Good News About Hell		tvdb=371980
+shows	Severance (2022)/Season 1/Severance - S01E01E02.mkv	Severance	2022	1	1	2	Episode 1		
+shows	Severance (2022)/Season 1/Severance - 1x01 - Good News About Hell.avi	Severance	2022	1	1		Good News About Hell		
+shows	Severance.S01E01.720p.HDTV.x264-EVO.mkv	Severance		1	1		Episode 1		
+shows	The Mandalorian (2019)/Season 01/The Mandalorian - S01E01 - Chapter 1 WEBRip-720p.mkv	The Mandalorian	2019	1	1		Chapter 1		
+shows	The Mandalorian (2019)/Season 1/The Mandalorian - s01e01 - Chapter 1.mkv	The Mandalorian	2019	1	1		Chapter 1		
+shows	The Mandalorian (2019)/Season 1/The.Mandalorian.S01E01.1080p.WEB.h264-ROVERS.mkv	The Mandalorian	2019	1	1		Episode 1		
+shows	The Mandalorian (2019)/Staffel 1/The.Mandalorian.S01E01.German.DL.720p.WEB.h264-ROVERS/the.mandalorian.s01e01.german.dl.720p.web.h264-rovers.mkv	The Mandalorian	2019	1	1		Episode 1		
+shows	The Mandalorian (2019)/Season 02/The Mandalorian - S02E08 - Chapter 16 - The Rescue Bluray-2160p.mkv	The Mandalorian	2019	2	8		Chapter 16 - The Rescue		
+shows	The Mandalorian (2019)/Season 2/The Mandalorian - s02e08 - Chapter 16 - The Rescue.mkv	The Mandalorian	2019	2	8		Chapter 16 - The Rescue		
+shows	The Mandalorian (2019)/Season 2/The.Mandalorian.S02E08.1080p.WEB.h264-ROVERS.mkv	The Mandalorian	2019	2	8		Episode 8		
+shows	The Mandalorian (2019)/Staffel 2/The.Mandalorian.S02E08.German.DL.720p.WEB.h264-ROVERS/the.mandalorian.s02e08.german.dl.720p.web.h264-rovers.mkv	The Mandalorian	2019	2	8		Episode 8		
+shows	The Mandalorian (2019) {tvdb-361753}/Season 01/The Mandalorian (2019) - S01E01-E02 - Chapter 1.mkv	The Mandalorian	2019	1	1	2	Chapter 1		tvdb=361753
+shows	The Mandalorian (2019)/Season 1/The Mandalorian - S01E01E02.mkv	The Mandalorian	2019	1	1	2	Episode 1		
+shows	The Mandalorian (2019)/Season 1/The Mandalorian - 1x01 - Chapter 1.avi	The Mandalorian	2019	1	1		Chapter 1		
+shows	The.Mandalorian.S01E01.720p.HDTV.x264-ROVERS.mkv	The Mandalorian		1	1		Episode 1		
+shows	The Mandalorian (2019)/Season 1/The Mandalorian - S01E01.en.forced.srt	<none>							
+shows	The Mandalorian (2019)/Season 1/The Mandalorian - S01E01-sample.mkv	<none>							
+shows	The Mandalorian (2019)/tvshow.nfo	<none>							
+shows	The Mandalorian (2019)/Extras/Behind the scenes.mkv	<none>							
+shows	Fargo (2014)/Season 01/Fargo - S01E01 - The Crocodiles Dilemma Bluray-2160p.mkv	Fargo	2014	1	1		The Crocodiles Dilemma		
+shows	Fargo (2014)/Season 1/Fargo - s01e01 - The Crocodiles Dilemma.mkv	Fargo	2014	1	1		The Crocodiles Dilemma		
+shows	Fargo (2014)/Season 1/Fargo.S01E01.1080p.WEB.h264-SPARKS.mkv	Fargo	2014	1	1		Episode 1		
+shows	Fargo (2014)/Staffel 1/Fargo.S01E01.German.DL.720p.WEB.h264-SPARKS/fargo.s01e01.german.dl.720p.web.h264-sparks.mkv	Fargo	2014	1	1		Episode 1		
+shows	Fargo (2014)/Season 02/Fargo - S02E10 - Palindrome Bluray-1080p.mkv	Fargo	2014	2	10		Palindrome		
+shows	Fargo (2014)/Season 2/Fargo - s02e10 - Palindrome.mkv	Fargo	2014	2	10		Palindrome		
+shows	Fargo (2014)/Season 2/Fargo.S02E10.1080p.WEB.h264-SPARKS.mkv	Fargo	2014	2	10		Episode 10		
+shows	Fargo (2014)/Staffel 2/Fargo.S02E10.German.DL.720p.WEB.h264-SPARKS/fargo.s02e10.german.dl.720p.web.h264-sparks.mkv	Fargo	2014	2	10		Episode 10		
+shows	Fargo (2014) {tvdb-269613}/Season 01/Fargo (2014) - S01E01-E02 - The Crocodiles Dilemma.mkv	Fargo	2014	1	1	2	The Crocodiles Dilemma		tvdb=269613
+shows	Fargo (2014)/Season 1/Fargo - S01E01E02.mkv	Fargo	2014	1	1	2	Episode 1		
+shows	Fargo (2014)/Season 1/Fargo - 1x01 - The Crocodiles Dilemma.avi	Fargo	2014	1	1		The Crocodiles Dilemma		
+shows	Fargo.S01E01.720p.HDTV.x264-SPARKS.mkv	Fargo		1	1		Episode 1		
+shows	Chernobyl (2019)/Season 01/Chernobyl - S01E01 - 12345 HDTV-720p.mkv	Chernobyl	2019	1	1		12345		
+shows	Chernobyl (2019)/Season 1/Chernobyl - s01e01 - 12345.mkv	Chernobyl	2019	1	1		12345		
+shows	Chernobyl (2019)/Season 1/Chernobyl.S01E01.1080p.WEB.h264-DETAiLS.mkv	Chernobyl	2019	1	1		Episode 1		
+shows	Chernobyl (2019)/Staffel 1/Chernobyl.S01E01.German.DL.720p.WEB.h264-DETAiLS/chernobyl.s01e01.german.dl.720p.web.h264-details.mkv	Chernobyl	2019	1	1		Episode 1		
+shows	Chernobyl (2019)/Season 01/Chernobyl - S01E05 - Vichnaya Pamyat WEBRip-720p.mkv	Chernobyl	2019	1	5		Vichnaya Pamyat		
+shows	Chernobyl (2019)/Season 1/Chernobyl - s01e05 - Vichnaya Pamyat.mkv	Chernobyl	2019	1	5		Vichnaya Pamyat		
+shows	Chernobyl (2019)/Season 1/Chernobyl.S01E05.1080p.WEB.h264-DETAiLS.mkv	Chernobyl	2019	1	5		Episode 5		
+shows	Chernobyl (2019)/Staffel 1/Chernobyl.S01E05.German.DL.720p.WEB.h264-DETAiLS/chernobyl.s01e05.german.dl.720p.web.h264-details.mkv	Chernobyl	2019	1	5		Episode 5		
+shows	Chernobyl (2019) {tvdb-360893}/Season 01/Chernobyl (2019) - S01E01-E02 - 12345.mkv	Chernobyl	2019	1	1	2	12345		tvdb=360893
+shows	Chernobyl (2019)/Season 1/Chernobyl - S01E01E02.mkv	Chernobyl	2019	1	1	2	Episode 1		
+shows	Chernobyl (2019)/Season 1/Chernobyl - 1x01 - 12345.avi	Chernobyl	2019	1	1		12345		
+shows	Chernobyl.S01E01.720p.HDTV.x264-DETAiLS.mkv	Chernobyl		1	1		Episode 1		
+shows	Better Call Saul (2015)/Season 01/Better Call Saul - S01E01 - Uno WEBDL-1080p.mkv	Better Call Saul	2015	1	1		Uno		
+shows	Better Call Saul (2015)/Season 1/Better Call Saul - s01e01 - Uno.mkv	Better Call Saul	2015	1	1		Uno		
+shows	Better Call Saul (2015)/Season 1/Better.Call.Saul.S01E01.1080p.WEB.h264-GECKOS.mkv	Better Call Saul	2015	1	1		Episode 1		
+shows	Better Call Saul (2015)/Staffel 1/Better.Call.Saul.S01E01.German.DL.720p.WEB.h264-GECKOS/better.call.saul.s01e01.german.dl.720p.web.h264-geckos.mkv	Better Call Saul	2015	1	1		Episode 1		
+shows	Better Call Saul (2015)/Season 06/Better Call Saul - S06E13 - Saul Gone WEBDL-1080p.mkv	Better Call Saul	2015	6	13		Saul Gone		
+shows	Better Call Saul (2015)/Season 6/Better Call Saul - s06e13 - Saul Gone.mkv	Better Call Saul	2015	6	13		Saul Gone		
+shows	Better Call Saul (2015)/Season 6/Better.Call.Saul.S06E13.1080p.WEB.h264-GECKOS.mkv	Better Call Saul	2015	6	13		Episode 13		
+shows	Better Call Saul (2015)/Staffel 6/Better.Call.Saul.S06E13.German.DL.720p.WEB.h264-GECKOS/better.call.saul.s06e13.german.dl.720p.web.h264-geckos.mkv	Better Call Saul	2015	6	13		Episode 13		
+shows	Better Call Saul (2015) {tvdb-273181}/Season 01/Better Call Saul (2015) - S01E01-E02 - Uno.mkv	Better Call Saul	2015	1	1	2	Uno		tvdb=273181
+shows	Better Call Saul (2015)/Season 1/Better Call Saul - S01E01E02.mkv	Better Call Saul	2015	1	1	2	Episode 1		
+shows	Better Call Saul (2015)/Season 1/Better Call Saul - 1x01 - Uno.avi	Better Call Saul	2015	1	1		Uno		
+shows	Better.Call.Saul.S01E01.720p.HDTV.x264-GECKOS.mkv	Better Call Saul		1	1		Episode 1		
+shows	Better Call Saul (2015)/Season 1/Better Call Saul - S01E01.en.forced.srt	<none>							
+shows	Better Call Saul (2015)/Season 1/Better Call Saul - S01E01-sample.mkv	<none>							
+shows	Better Call Saul (2015)/tvshow.nfo	<none>							
+shows	Better Call Saul (2015)/Extras/Behind the scenes.mkv	<none>							
+shows	Sherlock (2010)/Season 00/Sherlock - S00E01 - The Abominable Bride Bluray-1080p.mkv	Sherlock	2010	0	1		The Abominable Bride		
+shows	Sherlock (2010)/Season 0/Sherlock - s00e01 - The Abominable Bride.mkv	Sherlock	2010	0	1		The Abominable Bride		
+shows	Sherlock (2010)/Season 0/Sherlock.S00E01.1080p.WEB.h264-AMIABLE.mkv	Sherlock	2010	0	1		Episode 1		
+shows	Sherlock (2010)/Staffel 0/Sherlock.S00E01.German.DL.720p.WEB.h264-AMIABLE/sherlock.s00e01.german.dl.720p.web.h264-amiable.mkv	Sherlock	2010	0	1		Episode 1		
+shows	Sherlock (2010)/Season 04/Sherlock - S04E03 - The Final Problem WEBRip-720p.mkv	Sherlock	2010	4	3		The Final Problem		
+shows	Sherlock (2010)/Season 4/Sherlock - s04e03 - The Final Problem.mkv	Sherlock	2010	4	3		The Final Problem		
+shows	Sherlock (2010)/Season 4/Sherlock.S04E03.1080p.WEB.h264-AMIABLE.mkv	Sherlock	2010	4	3		Episode 3		
+shows	Sherlock (2010)/Staffel 4/Sherlock.S04E03.German.DL.720p.WEB.h264-AMIABLE/sherlock.s04e03.german.dl.720p.web.h264-amiable.mkv	Sherlock	2010	4	3		Episode 3		
+shows	Sherlock (2010) {tvdb-176941}/Season 00/Sherlock (2010) - S00E01-E02 - The Abominable Bride.mkv	Sherlock	2010	0	1	2	The Abominable Bride		tvdb=176941
+shows	Sherlock (2010)/Season 0/Sherlock - S00E01E02.mkv	Sherlock	2010	0	1	2	Episode 1		
+shows	Sherlock (2010)/Season 0/Sherlock - 0x01 - The Abominable Bride.avi	Sherlock	2010	0	1		The Abominable Bride		
+shows	Sherlock.S00E01.720p.HDTV.x264-AMIABLE.mkv	Sherlock		0	1		Episode 1		
+shows	Deutschland 83 (2015)/Season 01/Deutschland 83 - S01E01 - Quantum Jump SDTV.mkv	Deutschland 83	2015	1	1		Quantum Jump		
+shows	Deutschland 83 (2015)/Season 1/Deutschland 83 - s01e01 - Quantum Jump.mkv	Deutschland 83	2015	1	1		Quantum Jump		
+shows	Deutschland 83 (2015)/Season 1/Deutschland.83.S01E01.1080p.WEB.h264-FGT.mkv	Deutschland 83	2015	1	1		Episode 1		
+shows	Deutschland 83 (2015)/Staffel 1/Deutschland.83.S01E01.German.DL.720p.WEB.h264-FGT/deutschland.83.s01e01.german.dl.720p.web.h264-fgt.mkv	Deutschland 83	2015	1	1		Episode 1		
+shows	Deutschland 83 (2015)/Season 01/Deutschland 83 - S01E08 - Brave Guy WEBRip-720p.mkv	Deutschland 83	2015	1	8		Brave Guy		
+shows	Deutschland 83 (2015)/Season 1/Deutschland 83 - s01e08 - Brave Guy.mkv	Deutschland 83	2015	1	8		Brave Guy		
+shows	Deutschland 83 (2015)/Season 1/Deutschland.83.S01E08.1080p.WEB.h264-FGT.mkv	Deutschland 83	2015	1	8		Episode 8		
+shows	Deutschland 83 (2015)/Staffel 1/Deutschland.83.S01E08.German.DL.720p.WEB.h264-FGT/deutschland.83.s01e08.german.dl.720p.web.h264-fgt.mkv	Deutschland 83	2015	1	8		Episode 8		
+shows	Deutschland 83 (2015) {tvdb-295720}/Season 01/Deutschland 83 (2015) - S01E01-E02 - Quantum Jump.mkv	Deutschland 83	2015	1	1	2	Quantum Jump		tvdb=295720
+shows	Deutschland 83 (2015)/Season 1/Deutschland 83 - S01E01E02.mkv	Deutschland 83	2015	1	1	2	Episode 1		
+shows	Deutschland 83 (2015)/Season 1/Deutschland 83 - 1x01 - Quantum Jump.avi	Deutschland 83	2015	1	1		Quantum Jump		
+shows	Deutschland.83.S01E01.720p.HDTV.x264-FGT.mkv	Deutschland 83		1	1		Episode 1		
+shows	How I Met Your Mother (2005)/Season 01/How I Met Your Mother - S01E01 - Pilot WEBRip-720p.mkv	How I Met Your Mother	2005	1	1		Pilot		
+shows	How I Met Your Mother (2005)/Season 1/How I Met Your Mother - s01e01 - Pilot.mkv	How I Met Your Mother	2005	1	1		Pilot		
+shows	How I Met Your Mother (2005)/Season 1/How.I.Met.Your.Mother.S01E01.1080p.WEB.h264-TERMiNAL.mkv	How I Met Your Mother	2005	1	1		Episode 1		
+shows	How I Met Your Mother (2005)/Staffel 1/How.I.Met.Your.Mother.S01E01.German.DL.720p.WEB.h264-TERMiNAL/how.i.met.your.mother.s01e01.german.dl.720p.web.h264-terminal.mkv	How I Met Your Mother	2005	1	1		Episode 1		
+shows	How I Met Your Mother (2005)/Season 09/How I Met Your Mother - S09E23 - Last Forever Bluray-1080p.mkv	How I Met Your Mother	2005	9	23		Last Forever		
+shows	How I Met Your Mother (2005)/Season 9/How I Met Your Mother - s09e23 - Last Forever.mkv	How I Met Your Mother	2005	9	23		Last Forever		
+shows	How I Met Your Mother (2005)/Season 9/How.I.Met.Your.Mother.S09E23.1080p.WEB.h264-TERMiNAL.mkv	How I Met Your Mother	2005	9	23		Episode 23		
+shows	How I Met Your Mother (2005)/Staffel 9/How.I.Met.Your.Mother.S09E23.German.DL.720p.WEB.h264-TERMiNAL/how.i.met.your.mother.s09e23.german.dl.720p.web.h264-terminal.mkv	How I Met Your Mother	2005	9	23		Episode 23		
+shows	How I Met Your Mother (2005) {tvdb-75760}/Season 01/How I Met Your Mother (2005) - S01E01-E02 - Pilot.mkv	How I Met Your Mother	2005	1	1	2	Pilot		tvdb=75760
+shows	How I Met Your Mother (2005)/Season 1/How I Met Your Mother - S01E01E02.mkv	How I Met Your Mother	2005	1	1	2	Episode 1		
+shows	How I Met Your Mother (2005)/Season 1/How I Met Your Mother - 1x01 - Pilot.avi	How I Met Your Mother	2005	1	1		Pilot		
+shows	How.I.Met.Your.Mother.S01E01.720p.HDTV.x264-TERMiNAL.mkv	How I Met Your Mother		1	1		Episode 1		
+shows	How I Met Your Mother (2005)/Season 1/How I Met Your Mother - S01E01.en.forced.srt	<none>							
+shows	How I Met Your Mother (2005)/Season 1/How I Met Your Mother - S01E01-sample.mkv	<none>							
+shows	How I Met Your Mother (2005)/tvshow.nfo	<none>							
+shows	How I Met Your Mother (2005)/Extras/Behind the scenes.mkv	<none>							
+shows	Friends (1994)/Season 01/Friends - S01E01 - The One Where Monica Gets a Roommate Bluray-2160p.mkv	Friends	1994	1	1		The One Where Monica Gets a Roommate		
+shows	Friends (1994)/Season 1/Friends - s01e01 - The One Where Monica Gets a Roommate.mkv	Friends	1994	1	1		The One Where Monica Gets a Roommate		
+shows	Friends (1994)/Season 1/Friends.S01E01.1080p.WEB.h264-NTb.mkv	Friends	1994	1	1		Episode 1		
+shows	Friends (1994)/Staffel 1/Friends.S01E01.German.DL.720p.WEB.h264-NTb/friends.s01e01.german.dl.720p.web.h264-ntb.mkv	Friends	1994	1	1		Episode 1		
+shows	Friends (1994)/Season 10/Friends - S10E17 - The Last One SDTV.mkv	Friends	1994	10	17		The Last One		
+shows	Friends (1994)/Season 10/Friends - s10e17 - The Last One.mkv	Friends	1994	10	17		The Last One		
+shows	Friends (1994)/Season 10/Friends.S10E17.1080p.WEB.h264-NTb.mkv	Friends	1994	10	17		Episode 17		
+shows	Friends (1994)/Staffel 10/Friends.S10E17.German.DL.720p.WEB.h264-NTb/friends.s10e17.german.dl.720p.web.h264-ntb.mkv	Friends	1994	10	17		Episode 17		
+shows	Friends (1994) {tvdb-79168}/Season 01/Friends (1994) - S01E01-E02 - The One Where Monica Gets a Roommate.mkv	Friends	1994	1	1	2	The One Where Monica Gets a Roommate		tvdb=79168
+shows	Friends (1994)/Season 1/Friends - S01E01E02.mkv	Friends	1994	1	1	2	Episode 1		
+shows	Friends (1994)/Season 1/Friends - 1x01 - The One Where Monica Gets a Roommate.avi	Friends	1994	1	1		The One Where Monica Gets a Roommate		
+shows	Friends.S01E01.720p.HDTV.x264-NTb.mkv	Friends		1	1		Episode 1		
+shows	Twin Peaks (1990)/Season 01/Twin Peaks - S01E01 - Pilot HDTV-720p.mkv	Twin Peaks	1990	1	1		Pilot		
+shows	Twin Peaks (1990)/Season 1/Twin Peaks - s01e01 - Pilot.mkv	Twin Peaks	1990	1	1		Pilot		
+shows	Twin Peaks (1990)/Season 1/Twin.Peaks.S01E01.1080p.WEB.h264-FLUX.mkv	Twin Peaks	1990	1	1		Episode 1		
+shows	Twin Peaks (1990)/Staffel 1/Twin.Peaks.S01E01.German.DL.720p.WEB.h264-FLUX/twin.peaks.s01e01.german.dl.720p.web.h264-flux.mkv	Twin Peaks	1990	1	1		Episode 1		
+shows	Twin Peaks (1990)/Season 02/Twin Peaks - S02E22 - Beyond Life and Death SDTV.mkv	Twin Peaks	1990	2	22		Beyond Life and Death		
+shows	Twin Peaks (1990)/Season 2/Twin Peaks - s02e22 - Beyond Life and Death.mkv	Twin Peaks	1990	2	22		Beyond Life and Death		
+shows	Twin Peaks (1990)/Season 2/Twin.Peaks.S02E22.1080p.WEB.h264-FLUX.mkv	Twin Peaks	1990	2	22		Episode 22		
+shows	Twin Peaks (1990)/Staffel 2/Twin.Peaks.S02E22.German.DL.720p.WEB.h264-FLUX/twin.peaks.s02e22.german.dl.720p.web.h264-flux.mkv	Twin Peaks	1990	2	22		Episode 22		
+shows	Twin Peaks (1990) {tvdb-70533}/Season 01/Twin Peaks (1990) - S01E01-E02 - Pilot.mkv	Twin Peaks	1990	1	1	2	Pilot		tvdb=70533
+shows	Twin Peaks (1990)/Season 1/Twin Peaks - S01E01E02.mkv	Twin Peaks	1990	1	1	2	Episode 1		
+shows	Twin Peaks (1990)/Season 1/Twin Peaks - 1x01 - Pilot.avi	Twin Peaks	1990	1	1		Pilot		
+shows	Twin.Peaks.S01E01.720p.HDTV.x264-FLUX.mkv	Twin Peaks		1	1		Episode 1		
+shows	The Expanse (2015)/Season 01/The Expanse - S01E01 - Dulcinea WEBDL-1080p.mkv	The Expanse	2015	1	1		Dulcinea		
+shows	The Expanse (2015)/Season 1/The Expanse - s01e01 - Dulcinea.mkv	The Expanse	2015	1	1		Dulcinea		
+shows	The Expanse (2015)/Season 1/The.Expanse.S01E01.1080p.WEB.h264-EVO.mkv	The Expanse	2015	1	1		Episode 1		
+shows	The Expanse (2015)/Staffel 1/The.Expanse.S01E01.German.DL.720p.WEB.h264-EVO/the.expanse.s01e01.german.dl.720p.web.h264-evo.mkv	The Expanse	2015	1	1		Episode 1		
+shows	The Expanse (2015)/Season 06/The Expanse - S06E06 - Babylons Ashes HDTV-720p.mkv	The Expanse	2015	6	6		Babylons Ashes		
+shows	The Expanse (2015)/Season 6/The Expanse - s06e06 - Babylons Ashes.mkv	The Expanse	2015	6	6		Babylons Ashes		
+shows	The Expanse (2015)/Season 6/The.Expanse.S06E06.1080p.WEB.h264-EVO.mkv	The Expanse	2015	6	6		Episode 6		
+shows	The Expanse (2015)/Staffel 6/The.Expanse.S06E06.German.DL.720p.WEB.h264-EVO/the.expanse.s06e06.german.dl.720p.web.h264-evo.mkv	The Expanse	2015	6	6		Episode 6		
+shows	The Expanse (2015) {tvdb-280619}/Season 01/The Expanse (2015) - S01E01-E02 - Dulcinea.mkv	The Expanse	2015	1	1	2	Dulcinea		tvdb=280619
+shows	The Expanse (2015)/Season 1/The Expanse - S01E01E02.mkv	The Expanse	2015	1	1	2	Episode 1		
+shows	The Expanse (2015)/Season 1/The Expanse - 1x01 - Dulcinea.avi	The Expanse	2015	1	1		Dulcinea		
+shows	The.Expanse.S01E01.720p.HDTV.x264-EVO.mkv	The Expanse		1	1		Episode 1		
+shows	The Expanse (2015)/Season 1/The Expanse - S01E01.en.forced.srt	<none>							
+shows	The Expanse (2015)/Season 1/The Expanse - S01E01-sample.mkv	<none>							
+shows	The Expanse (2015)/tvshow.nfo	<none>							
+shows	The Expanse (2015)/Extras/Behind the scenes.mkv	<none>							
+shows	Andor (2022)/Season 01/Andor - S01E01 - Kassa Bluray-1080p.mkv	Andor	2022	1	1		Kassa		
+shows	Andor (2022)/Season 1/Andor - s01e01 - Kassa.mkv	Andor	2022	1	1		Kassa		
+shows	Andor (2022)/Season 1/Andor.S01E01.1080p.WEB.h264-ROVERS.mkv	Andor	2022	1	1		Episode 1		
+shows	Andor (2022)/Staffel 1/Andor.S01E01.German.DL.720p.WEB.h264-ROVERS/andor.s01e01.german.dl.720p.web.h264-rovers.mkv	Andor	2022	1	1		Episode 1		
+shows	Andor (2022)/Season 02/Andor - S02E12 - Jedha, Kyber, Erso WEBDL-1080p.mkv	Andor	2022	2	12		Jedha, Kyber, Erso		
+shows	Andor (2022)/Season 2/Andor - s02e12 - Jedha, Kyber, Erso.mkv	Andor	2022	2	12		Jedha, Kyber, Erso		
+shows	Andor (2022)/Season 2/Andor.S02E12.1080p.WEB.h264-ROVERS.mkv	Andor	2022	2	12		Episode 12		
+shows	Andor (2022)/Staffel 2/Andor.S02E12.German.DL.720p.WEB.h264-ROVERS/andor.s02e12.german.dl.720p.web.h264-rovers.mkv	Andor	2022	2	12		Episode 12		
+shows	Andor (2022) {tvdb-393189}/Season 01/Andor (2022) - S01E01-E02 - Kassa.mkv	Andor	2022	1	1	2	Kassa		tvdb=393189
+shows	Andor (2022)/Season 1/Andor - S01E01E02.mkv	Andor	2022	1	1	2	Episode 1		
+shows	Andor (2022)/Season 1/Andor - 1x01 - Kassa.avi	Andor	2022	1	1		Kassa		
+shows	Andor.S01E01.720p.HDTV.x264-ROVERS.mkv	Andor		1	1		Episode 1		
+shows	Shogun (2024)/Season 01/Shogun - S01E01 - Anjin SDTV.mkv	Shogun	2024	1	1		Anjin		
+shows	Shogun (2024)/Season 1/Shogun - s01e01 - Anjin.mkv	Shogun	2024	1	1		Anjin		
+shows	Shogun (2024)/Season 1/Shogun.S01E01.1080p.WEB.h264-SPARKS.mkv	Shogun	2024	1	1		Episode 1		
+shows	Shogun (2024)/Staffel 1/Shogun.S01E01.German.DL.720p.WEB.h264-SPARKS/shogun.s01e01.german.dl.720p.web.h264-sparks.mkv	Shogun	2024	1	1		Episode 1		
+shows	Shogun (2024)/Season 01/Shogun - S01E10 - A Dream of a Dream HDTV-720p.mkv	Shogun	2024	1	10		A Dream of a Dream		
+shows	Shogun (2024)/Season 1/Shogun - s01e10 - A Dream of a Dream.mkv	Shogun	2024	1	10		A Dream of a Dream		
+shows	Shogun (2024)/Season 1/Shogun.S01E10.1080p.WEB.h264-SPARKS.mkv	Shogun	2024	1	10		Episode 10		
+shows	Shogun (2024)/Staffel 1/Shogun.S01E10.German.DL.720p.WEB.h264-SPARKS/shogun.s01e10.german.dl.720p.web.h264-sparks.mkv	Shogun	2024	1	10		Episode 10		
+shows	Shogun (2024) {tvdb-392573}/Season 01/Shogun (2024) - S01E01-E02 - Anjin.mkv	Shogun	2024	1	1	2	Anjin		tvdb=392573
+shows	Shogun (2024)/Season 1/Shogun - S01E01E02.mkv	Shogun	2024	1	1	2	Episode 1		
+shows	Shogun (2024)/Season 1/Shogun - 1x01 - Anjin.avi	Shogun	2024	1	1		Anjin		
+shows	Shogun.S01E01.720p.HDTV.x264-SPARKS.mkv	Shogun		1	1		Episode 1		
+shows	Dark Matter (2024)/Season 01/Dark Matter - S01E01 - Are You Happy with Your Life WEBRip-720p.mkv	Dark Matter	2024	1	1		Are You Happy with Your Life		
+shows	Dark Matter (2024)/Season 1/Dark Matter - s01e01 - Are You Happy with Your Life.mkv	Dark Matter	2024	1	1		Are You Happy with Your Life		
+shows	Dark Matter (2024)/Season 1/Dark.Matter.S01E01.1080p.WEB.h264-DETAiLS.mkv	Dark Matter	2024	1	1		Episode 1		
+shows	Dark Matter (2024)/Staffel 1/Dark.Matter.S01E01.German.DL.720p.WEB.h264-DETAiLS/dark.matter.s01e01.german.dl.720p.web.h264-details.mkv	Dark Matter	2024	1	1		Episode 1		
+shows	Dark Matter (2024)/Season 01/Dark Matter - S01E09 - Entanglement HDTV-720p.mkv	Dark Matter	2024	1	9		Entanglement		
+shows	Dark Matter (2024)/Season 1/Dark Matter - s01e09 - Entanglement.mkv	Dark Matter	2024	1	9		Entanglement		
+shows	Dark Matter (2024)/Season 1/Dark.Matter.S01E09.1080p.WEB.h264-DETAiLS.mkv	Dark Matter	2024	1	9		Episode 9		
+shows	Dark Matter (2024)/Staffel 1/Dark.Matter.S01E09.German.DL.720p.WEB.h264-DETAiLS/dark.matter.s01e09.german.dl.720p.web.h264-details.mkv	Dark Matter	2024	1	9		Episode 9		
+shows	Dark Matter (2024) {tvdb-421101}/Season 01/Dark Matter (2024) - S01E01-E02 - Are You Happy with Your Life.mkv	Dark Matter	2024	1	1	2	Are You Happy with Your Life		tvdb=421101
+shows	Dark Matter (2024)/Season 1/Dark Matter - S01E01E02.mkv	Dark Matter	2024	1	1	2	Episode 1		
+shows	Dark Matter (2024)/Season 1/Dark Matter - 1x01 - Are You Happy with Your Life.avi	Dark Matter	2024	1	1		Are You Happy with Your Life		
+shows	Dark.Matter.S01E01.720p.HDTV.x264-DETAiLS.mkv	Dark Matter		1	1		Episode 1		
+shows	Dark Matter (2024)/Season 1/Dark Matter - S01E01.en.forced.srt	<none>							
+shows	Dark Matter (2024)/Season 1/Dark Matter - S01E01-sample.mkv	<none>							
+shows	Dark Matter (2024)/tvshow.nfo	<none>							
+shows	Dark Matter (2024)/Extras/Behind the scenes.mkv	<none>							
+shows	Frieren - Beyond Journeys End (2023)/[SubsPlease] Frieren - Beyond Journeys End - 03 (1080p) [ABCD0EF0].mkv	Frieren - Beyond Journeys End	2023	1	3		Episode 3		
+shows	Frieren - Beyond Journeys End (2023)/Season 01/Frieren - Beyond Journeys End (2023) - S01E03 - 003 - The Journey 0 [Bluray-1080p].mkv	Frieren - Beyond Journeys End	2023	1	3		The Journey 0		
+shows	Frieren - Beyond Journeys End (2023)/Frieren - Beyond Journeys End - 103 - The Journey 0.mkv	Frieren - Beyond Journeys End	2023	1	103		The Journey 0		
+shows	Spy x Family (2022)/[SubsPlease] Spy x Family - 10 (1080p) [ABCD1EF0].mkv	Spy x Family	2022	1	10		Episode 10		
+shows	Spy x Family (2022)/Season 01/Spy x Family (2022) - S01E10 - 010 - The Journey 1 [Bluray-1080p].mkv	Spy x Family	2022	1	10		The Journey 1		
+shows	Spy x Family (2022)/Spy x Family - 110 - The Journey 1.mkv	Spy x Family	2022	1	110		The Journey 1		
+shows	Jujutsu Kaisen (2020)/[SubsPlease] Jujutsu Kaisen - 17 (1080p) [ABCD2EF0].mkv	Jujutsu Kaisen	2020	1	17		Episode 17		
+shows	Jujutsu Kaisen (2020)/Season 01/Jujutsu Kaisen (2020) - S01E17 - 017 - The Journey 2 [Bluray-1080p].mkv	Jujutsu Kaisen	2020	1	17		The Journey 2		
+shows	Jujutsu Kaisen (2020)/Jujutsu Kaisen - 117 - The Journey 2.mkv	Jujutsu Kaisen	2020	1	117		The Journey 2		
+shows	One Piece (1999)/[SubsPlease] One Piece - 24 (1080p) [ABCD3EF0].mkv	One Piece	1999	1	24		Episode 24		
+shows	One Piece (1999)/Season 01/One Piece (1999) - S01E24 - 024 - The Journey 3 [Bluray-1080p].mkv	One Piece	1999	1	24		The Journey 3		
+shows	One Piece (1999)/One Piece - 124 - The Journey 3.mkv	One Piece	1999	1	124		The Journey 3		
+shows	Cowboy Bebop (1998)/[SubsPlease] Cowboy Bebop - 31 (1080p) [ABCD4EF0].mkv	Cowboy Bebop	1998	1	31		Episode 31		
+shows	Cowboy Bebop (1998)/Season 01/Cowboy Bebop (1998) - S01E31 - 031 - The Journey 4 [Bluray-1080p].mkv	Cowboy Bebop	1998	1	31		The Journey 4		
+shows	Cowboy Bebop (1998)/Cowboy Bebop - 131 - The Journey 4.mkv	Cowboy Bebop	1998	1	131		The Journey 4		
+shows	Vinland Saga (2019)/[SubsPlease] Vinland Saga - 38 (1080p) [ABCD5EF0].mkv	Vinland Saga	2019	1	38		Episode 38		
+shows	Vinland Saga (2019)/Season 01/Vinland Saga (2019) - S01E38 - 038 - The Journey 5 [Bluray-1080p].mkv	Vinland Saga	2019	1	38		The Journey 5		
+shows	Vinland Saga (2019)/Vinland Saga - 138 - The Journey 5.mkv	Vinland Saga	2019	1	138		The Journey 5		
+movies	Movies/Action/Avatar (2009).mkv	Avatar	2009						
+movies	Avatar/Avatar.mkv	Avatar							
+movies	Avatar/Avatar - 4K.mkv	Avatar						4K	
+movies	[REC] (2007)/[REC] (2007).mkv	[REC]	2007						
+movies	Marvels.Agents.of.S.H.I.E.L.D.Slingshot.2016.1080p.WEB.x264-GRP/x.mkv	Marvels Agents of S.H.I.E.L.D Slingshot	2016						
+movies	Amelie (2001) {edition-Directors Cut}/Amelie (2001) {edition-Directors Cut}.mkv	Amelie	2001						
+movies	Alien (1979) {imdb-tt0078748}/Alien (1979) {imdb-tt0078748}.mkv	Alien	1979						imdb=tt0078748
+movies	Inception (2010)/Inception (2010) - 1080p.m4v	Inception	2010					1080p	
+movies	Inception (2010)/Inception (2010) - 2160p HDR.mkv	Inception	2010					2160p HDR	
+movies	Inception_2010_1080p_BluRay_x264-GRP.mkv	Inception	2010						
+movies	the.thing.1982.remastered.1080p.bluray.x264-grp.mkv	the thing	1982						
+movies	Inception (2010)/BDMV/STREAM/00001.m2ts	<none>							
+movies	Inception (2010)/.snugshelf-trash/Inception (2010).mkv	<none>							
+shows	Doctor Who (2005)/Season 00/Doctor Who (2005) - S00E01 - The Christmas Invasion.mkv	Doctor Who	2005	0	1		The Christmas Invasion		
+shows	Show/Season 2/Episode 5.mkv	Show		2	5		Episode 5		
+shows	The Simpsons (1989)/Season 35/The Simpsons (1989) - S35E01-02 - Night of the Living Wage.mkv	The Simpsons	1989	35	1	2	Night of the Living Wage		
+shows	Bluey (2018)/Season 3/Bluey (2018) - S03E01 - Stickbird [WEBDL-1080p][AAC 2.0][x264]-NTb.mkv	Bluey	2018	3	1		Stickbird		
+shows	The Last of Us (2023)/Season 01/The.Last.of.Us.S01E03.Long.Long.Time.2160p.HMAX.WEB-DL.x265-GRP.mkv	The Last of Us	2023	1	3		Long Long Time		
+shows	Tatort/Season 2023/Tatort - S2023E05 - Hackl.mkv	Tatort		2023	5		Hackl		
+shows	Some Show/Season 1/random-clip.mkv	<none>							

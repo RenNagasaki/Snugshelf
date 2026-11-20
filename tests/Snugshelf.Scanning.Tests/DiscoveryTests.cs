@@ -1,0 +1,90 @@
+using Snugshelf.Scanning.Discovery;
+
+namespace Snugshelf.Scanning.Tests;
+
+/// <summary>Discover, externe Untertitel und NFO-<c>dateadded</c> (ARCHITECTURE §5 Schritte 1 und 3).</summary>
+public sealed class DiscoveryTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "snugshelf-scan-" + Guid.NewGuid().ToString("N"));
+
+    public DiscoveryTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string Write(string relative, string content = "x")
+    {
+        var path = Path.Combine(_root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    [Fact]
+    public void Walk_skips_dot_folders_and_dot_files_and_reports_size_and_mtime()
+    {
+        var movie = Write("Movie (2010)/Movie (2010).mkv", "12345");
+        var mtime = new DateTime(2019, 3, 14, 21, 7, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(movie, mtime);
+        Write(".snugshelf-trash/Old (2001)/Old (2001).mkv");
+        Write("Movie (2010)/.partial.mkv");
+        Write("Show/.hidden/S01E01.mkv");
+
+        var listing = new FolderListing();
+        FileDiscovery.Walk(_root, listing, TestContext.Current.CancellationToken);
+
+        var file = Assert.Single(listing.Files);
+        Assert.Equal(movie, file.Path);
+        Assert.Equal(5, file.Size);
+        Assert.Equal(new DateTimeOffset(mtime), file.MTime);
+        Assert.Equal(["Movie (2010).mkv"], listing.NamesIn(Path.GetDirectoryName(movie)!));
+    }
+
+    [Fact]
+    public void Walk_throws_for_a_missing_root()
+    {
+        Assert.Throws<DirectoryNotFoundException>(() =>
+            FileDiscovery.Walk(Path.Combine(_root, "unmounted"), new FolderListing(), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void External_subtitles_follow_the_plex_and_jellyfin_naming()
+    {
+        var names = new[]
+        {
+            "Movie (2010).mkv", "Movie (2010).de.srt", "Movie (2010).en.forced.ass", "Movie (2010).en.sdh.srt",
+            "Movie (2010).srt", "Movie (2010).pt-BR.default.vtt", "Movie (2010) - 4K.mkv", "Movie (2010) - 4K.de.srt",
+            "Other.de.srt", "Movie (2010).nfo",
+        };
+        var found = ExternalSubtitles.Find(Path.Combine(_root, "Movie (2010).mkv"), names);
+
+        Assert.Equal(
+            [
+                ("Movie (2010).de.srt", "subrip", "de", (string?)null, false, false),
+                ("Movie (2010).en.forced.ass", "ass", "en", null, true, false),
+                ("Movie (2010).en.sdh.srt", "subrip", "en", "SDH", false, false),
+                ("Movie (2010).pt-BR.default.vtt", "webvtt", "pt-br", null, false, true),
+                ("Movie (2010).srt", "subrip", null, null, false, false),
+            ],
+            found.Select(s => (Path.GetFileName(s.Path), s.Codec, s.Language, s.Title, s.IsForced, s.IsDefault)));
+    }
+
+    [Fact]
+    public void Nfo_date_added_is_read_without_dtd()
+    {
+        var nfo = Write("Movie (2010)/Movie (2010).nfo", "<?xml version=\"1.0\"?><movie><title>Movie</title><dateadded>2021-05-06 07:08:09</dateadded></movie>");
+        Assert.Equal(nfo, NfoDateAdded.Locate(Path.Combine(_root, "Movie (2010)", "Movie (2010).mkv"), ["Movie (2010).mkv", "Movie (2010).nfo"]));
+        Assert.Equal(new DateTimeOffset(2021, 5, 6, 7, 8, 9, TimeSpan.Zero), NfoDateAdded.Read(nfo));
+
+        var evil = Write("evil.nfo", "<?xml version=\"1.0\"?><!DOCTYPE movie [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><movie><dateadded>&x;</dateadded></movie>");
+        Assert.Null(NfoDateAdded.Read(evil));
+        Assert.Null(NfoDateAdded.Read(Write("broken.nfo", "<movie><dateadded>not a date")));
+        Assert.Equal(new DateTimeOffset(2020, 1, 2, 0, 0, 0, TimeSpan.Zero), NfoDateAdded.Parse("2020-01-02"));
+    }
+
+    [Fact]
+    public void Movie_nfo_is_the_fallback_next_to_the_video()
+    {
+        Assert.Equal(Path.Combine(_root, "movie.nfo"), NfoDateAdded.Locate(Path.Combine(_root, "Movie.mkv"), ["Movie.mkv", "movie.nfo"]));
+        Assert.Null(NfoDateAdded.Locate(Path.Combine(_root, "Movie.mkv"), ["Movie.mkv"]));
+    }
+}

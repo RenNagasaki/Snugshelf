@@ -4,4 +4,15 @@
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- BackgroundService für Zeitplan und Watcher (ScanTriggerService), Cronos wie der Timer-Planer des Hosts. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Cronos" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snugshelf.Scanning.Tests" />
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

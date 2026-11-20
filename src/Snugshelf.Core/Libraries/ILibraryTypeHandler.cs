@@ -1,11 +1,12 @@
 using System.Text.Json.Nodes;
+using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Core.Libraries;
 
 /// <summary>
 /// Ein Bibliothekstyp als Plugin (ARCHITECTURE §1, Leitprinzip 2). Der Kern kennt keine typspezifischen Begriffe, er
-/// fragt den Handler. Welle 0 legt Identität und die Identitätsfrage aus D48 fest, Scan-Hierarchie und Parser ergänzt
-/// der Plan <c>m1-scan</c>.
+/// fragt den Handler. Welle 0 legt Identität und die Identitätsfrage aus D48 fest, der Plan <c>m1-scan</c> die
+/// Einordnung einer Datei in die Hierarchie (<see cref="ParsePath"/>).
 /// </summary>
 public interface ILibraryTypeHandler
 {
@@ -20,7 +21,43 @@ public interface ILibraryTypeHandler
 
     /// <summary>Dasselbe für die Einstellungen eines Items in <c>Item.ExtraJson</c> (Ordnung je Serie, D48).</summary>
     IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra);
+
+    /// <summary>
+    /// Ordnet eine Datei in die Hierarchie ein (ARCHITECTURE §5 „Parse“). <paramref name="relativePath"/> ist relativ zum
+    /// Bibliotheksordner, Trenner immer <c>/</c>. <c>null</c>: keine Mediendatei dieses Typs (Untertitel, NFO, Extras,
+    /// Samples) oder nicht einzuordnen. Reine Funktion ohne Dateizugriff, deshalb über die Parser-Tabelle testbar.
+    /// </summary>
+    ParsedMediaPath? ParsePath(string relativePath);
 }
+
+/// <summary>
+/// Ergebnis von <see cref="ILibraryTypeHandler.ParsePath"/>. <see cref="Hierarchy"/> läuft von oben (Film bzw. Serie)
+/// bis zum Item, das die Datei trägt (Film bzw. Episode).
+/// </summary>
+/// <param name="Hierarchy">Von oben nach unten, mindestens ein Eintrag.</param>
+/// <param name="AnchorKey">
+/// Erkennt das oberste Item unter Geschwistern desselben Bibliotheksordners wieder, unabhängig von Titeln, die der
+/// Metadaten-Abgleich später ändert (z. B. der Ordner der Serie). Gleicher Schlüssel = gleiches oberstes Item.
+/// </param>
+/// <param name="VersionName">Name der <c>MediaVersion</c> aus dem Dateinamen (<c>Film (2010) - 4K.mkv</c> → <c>4K</c>).</param>
+public sealed record ParsedMediaPath(IReadOnlyList<ParsedItem> Hierarchy, string AnchorKey, string? VersionName = null);
+
+/// <summary>Eine Ebene der Hierarchie, wie sie der Pfad nennt.</summary>
+/// <param name="Kind">Art des Items.</param>
+/// <param name="Title">Titel aus dem Pfad, der Metadaten-Abgleich ersetzt ihn später.</param>
+/// <param name="Year">Jahr aus dem Pfad.</param>
+/// <param name="IndexNumber">Folge in der Staffel bzw. Staffelnummer.</param>
+/// <param name="ParentIndexNumber">Staffel einer Episode.</param>
+/// <param name="ExternalIds">IDs aus Tags wie <c>{tmdb-12345}</c>, Schlüssel = Anbieter in Kleinbuchstaben. Nur Hinweise für den Match.</param>
+/// <param name="Extra">Typspezifisches für <c>Item.ExtraJson</c> (z. B. <c>IndexNumberEnd</c> einer Doppelfolge).</param>
+public sealed record ParsedItem(
+    ItemKind Kind,
+    string Title,
+    int? Year = null,
+    int? IndexNumber = null,
+    int? ParentIndexNumber = null,
+    IReadOnlyDictionary<string, string>? ExternalIds = null,
+    IReadOnlyDictionary<string, int>? Extra = null);
 
 /// <summary>Folge einer geänderten Einstellung (D48).</summary>
 public enum IdentityImpact

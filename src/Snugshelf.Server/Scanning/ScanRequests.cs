@@ -1,0 +1,53 @@
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Data;
+using Snugshelf.Server.Libraries;
+
+namespace Snugshelf.Server.Scanning;
+
+/// <summary>Body von <c>POST /libraries/{id}/scan</c>. Ohne <see cref="Folders"/> ein Voll-Scan, sonst ein Teil-Scan dieser Ordner.</summary>
+public sealed record ScanStartRequest(IReadOnlyList<string>? Folders = null);
+
+/// <summary>Ergebnis der Prüfung vor dem Einstellen.</summary>
+public sealed record ScanStartResult(Guid? JobId, int Status, string? Code, string? Message);
+
+/// <summary>
+/// Manueller Scan (ARCHITECTURE §7): prüft synchron und stellt den Job <c>scan</c> ein (<c>202 { jobId }</c>). Ein wartender
+/// Scan derselben Bibliothek wird zusammengeführt (D62), dann kommt dessen <c>jobId</c>.
+/// </summary>
+public static class ScanRequests
+{
+    /// <summary>Ein Teil-Scan-Ordner liegt in keinem Bibliotheksordner (Dateizugriff nur unterhalb der Bibliotheksordner).</summary>
+    public const string FolderOutsideLibraryCode = "scan.folder_outside_library";
+
+    public static async Task<ScanStartResult> StartAsync(
+        Guid libraryId, ScanStartRequest? request, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(contexts);
+        ArgumentNullException.ThrowIfNull(scheduler);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var library = await db.Libraries.AsNoTracking().Include(l => l.Folders)
+            .SingleOrDefaultAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false);
+        if (library is null)
+            return new ScanStartResult(null, StatusCodes.Status404NotFound, LibraryService.NotFoundCode, "Library not found.");
+        if (library.DeletingAt is not null)
+            return new ScanStartResult(null, StatusCodes.Status409Conflict, LibraryService.DeletingCode, "The library is being deleted.");
+
+        List<string>? folders = null;
+        if (request?.Folders is { Count: > 0 } requested)
+        {
+            folders = [];
+            foreach (var raw in requested)
+            {
+                if (LibraryPaths.Normalize(raw) is not { } path || !library.Folders.Any(f => LibraryPaths.Contains(f.Path, path)))
+                    return new ScanStartResult(null, StatusCodes.Status400BadRequest, FolderOutsideLibraryCode, $"'{raw}' is not inside a folder of this library.");
+                folders.Add(path);
+            }
+        }
+
+        var result = await scheduler.EnqueueAsync(
+            JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, libraryId, new ScanJobParameters(folders, ScanTriggers.Manual)),
+            cancellationToken).ConfigureAwait(false);
+        return new ScanStartResult(result.JobId, StatusCodes.Status202Accepted, null, null);
+    }
+}

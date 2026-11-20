@@ -4,4 +4,12 @@
     <ProjectReference Include="../../src/Snugshelf.Scanning/Snugshelf.Scanning.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../fixtures/scanning/probe-sample.mkv" Link="fixtures/probe-sample.mkv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,639 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Notices;
+using Snugshelf.Data;
+using Snugshelf.Scanning.Discovery;
+using Snugshelf.Scanning.Probing;
+
+namespace Snugshelf.Scanning;
+
+/// <summary>Zähler eines Scans, im Log und für Tests.</summary>
+public sealed record ScanSummary(int Added, int Changed, int Missing, int Reappeared, int ItemsRemoved, int ItemsReactivated, int Skipped);
+
+/// <summary>Fehlercodes des Jobs <c>scan</c> in <c>Job.Error</c>.</summary>
+public static class ScanErrors
+{
+    /// <summary>Wie <c>LibraryService.NotFoundCode</c>.</summary>
+    public const string LibraryNotFound = "library.not_found";
+
+    /// <summary>Wie <c>LibraryService.DeletingCode</c>: Die Bibliothek wurde gelöscht, während der Scan wartete (Review E-2).</summary>
+    public const string LibraryDeleting = "library.deleting";
+
+    public const string TypeUnknown = "library.type_unknown";
+    public const string InvalidTarget = "scan.invalid_target";
+
+    /// <summary>Massenverlust-Schutz (ARCHITECTURE §5): Der Scan hat nichts geschrieben, ein Admin-Hinweis nennt die Zahlen.</summary>
+    public const string MassLoss = "scan.mass_loss";
+
+    /// <summary>Code des Admin-Hinweises für einen fehlenden (nicht eingehängten) Bibliotheksordner.</summary>
+    public const string FolderUnavailable = "scan.folder_unavailable";
+}
+
+/// <summary>
+/// Ein Scan einer Bibliothek (ARCHITECTURE §5): Discover, Parse über den Typ-Handler, ffprobe, externe Untertitel,
+/// <c>AddedAt</c>-Rangfolge, Missing-Handling mit Frist und Massenverlust-Schutz. Hält <c>scan:{libraryId}</c> den ganzen Lauf.
+/// Erst wird nur gelesen (Platte und DB), dann geprüft, dann in Paketen geschrieben: Bricht der Massenverlust-Schutz ab,
+/// ist nichts geändert. Nach jedem Paket <see cref="ItemsScanned"/> (nach dem Commit).
+/// </summary>
+public sealed partial class LibraryScanner(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IEnumerable<ILibraryTypeHandler> handlers,
+    IMediaProbe probe,
+    IJobLock locks,
+    IEventBus events,
+    IServiceProvider services,
+    TimeProvider time,
+    ILogger<LibraryScanner> logger)
+{
+    /// <summary>Dateien je Schreibpaket. Klein genug, dass SQLite-Leser nicht lange warten.</summary>
+    public const int BatchSize = 100;
+
+    private static readonly int ProbeParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
+    private IServiceProvider Services => services;
+
+    private ILogger Logger => logger;
+
+    private IMediaProbe Probe => probe;
+
+    private IEventBus Events => events;
+
+    public async Task<ScanSummary> RunAsync(Guid libraryId, ScanJobParameters parameters, Action<double> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentNullException.ThrowIfNull(progress);
+        var settings = services.GetRequiredService<SnugshelfSettings>().Library;
+        await using var held = await locks.AcquireAllAsync([JobLockKeys.Scan(libraryId)], cancellationToken).ConfigureAwait(false);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+        // Erst nach dem Lock lesen: library-delete kann davor gelaufen sein (Review E-2).
+        var library = await db.Libraries.Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false)
+            ?? throw new JobFailedException(ScanErrors.LibraryNotFound);
+        if (library.DeletingAt is not null)
+            throw new JobFailedException(ScanErrors.LibraryDeleting);
+        var handler = handlers.FirstOrDefault(h => h.LibraryType == library.Type)
+            ?? throw new JobFailedException(ScanErrors.TypeUnknown);
+
+        var fullScan = parameters.Folders is null;
+        var roots = ScanScope.Resolve(library.Folders, parameters.Folders);
+        var run = new Run(this, db, library, handler, settings, time.GetUtcNow(), fullScan, progress);
+        await run.LoadAsync(cancellationToken).ConfigureAwait(false);
+        run.Discover(roots, cancellationToken);
+        progress(0.05);
+        await run.CheckMassLossAsync(cancellationToken).ConfigureAwait(false);
+        var summary = await run.ApplyAsync(cancellationToken).ConfigureAwait(false);
+        await run.ReportUnavailableAsync(cancellationToken).ConfigureAwait(false);
+        LogFinished(logger, library.Id, fullScan ? "full" : "partial", summary.Added, summary.Changed, summary.Missing, summary.Reappeared,
+            summary.ItemsRemoved, summary.ItemsReactivated, summary.Skipped);
+        return summary;
+    }
+
+    /// <summary>Zustand eines Laufs. Alle Items, Versionen und Dateien der Bibliothek werden einmal geladen und im Speicher abgeglichen.</summary>
+    private sealed class Run(
+        LibraryScanner owner,
+        SnugshelfDbContext db,
+        Library library,
+        ILibraryTypeHandler handler,
+        LibrarySettings settings,
+        DateTimeOffset now,
+        bool fullScan,
+        Action<double> progress)
+    {
+        private readonly Dictionary<Guid, Item> _items = [];
+        private readonly Dictionary<Guid, MediaVersion> _versions = [];
+        private readonly Dictionary<string, MediaFile> _filesByPath = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, List<string>> _externalByFile = [];
+        private readonly Dictionary<string, Guid> _anchors = new(StringComparer.Ordinal);
+        private readonly Dictionary<(Guid Parent, ItemKind Kind, int Index), Guid> _children = [];
+        private readonly Dictionary<Guid, LibraryFolder> _folders = library.Folders.ToDictionary(f => f.Id);
+        private readonly FolderListing _listing = new();
+        private readonly List<ScanRoot> _scanned = [];
+        private readonly List<LibraryFolder> _unavailable = [];
+        private readonly List<(DiscoveredFile File, ScanRoot Root, ParsedMediaPath Parsed)> _new = [];
+        private readonly List<(MediaFile File, DiscoveredFile Found)> _changed = [];
+        private readonly List<(MediaFile File, DiscoveredFile Found)> _present = [];
+        private readonly List<MediaFile> _missing = [];
+        private readonly HashSet<Guid> _touched = [];
+        private int _reappeared;
+        private int _skipped;
+        private int _presentBefore;
+        private IReadOnlyDictionary<string, DateTimeOffset>? _arrDates;
+
+        public async Task LoadAsync(CancellationToken cancellationToken)
+        {
+            var libraryId = library.Id;
+            foreach (var item in await db.Items.Where(i => i.LibraryId == libraryId).ToListAsync(cancellationToken).ConfigureAwait(false))
+                _items[item.Id] = item;
+            var versions = await db.MediaVersions.Where(v => db.Items.Any(i => i.Id == v.ItemId && i.LibraryId == libraryId))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var version in versions)
+                _versions[version.Id] = version;
+            var files = await db.MediaFiles
+                .Where(f => db.MediaVersions.Any(v => v.Id == f.MediaVersionId && db.Items.Any(i => i.Id == v.ItemId && i.LibraryId == libraryId)))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var file in files)
+                _filesByPath[file.Path] = file;
+            _presentBefore = files.Count(f => f.MissingSince is null);
+            var external = await db.MediaStreams.AsNoTracking()
+                .Where(s => s.ExternalPath != null && db.MediaFiles.Any(f => f.Id == s.MediaFileId
+                    && db.MediaVersions.Any(v => v.Id == f.MediaVersionId && db.Items.Any(i => i.Id == v.ItemId && i.LibraryId == libraryId))))
+                .Select(s => new { s.MediaFileId, s.ExternalPath })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var stream in external)
+            {
+                if (!_externalByFile.TryGetValue(stream.MediaFileId, out var paths))
+                    _externalByFile[stream.MediaFileId] = paths = [];
+                paths.Add(stream.ExternalPath!);
+            }
+
+            foreach (var item in _items.Values.OrderBy(i => i.RemovedAt is null ? 0 : 1))
+            {
+                if (item.ParentId is { } parent && item.IndexNumber is { } index)
+                    _children.TryAdd((parent, item.Kind, index), item.Id);
+            }
+            // Anker der obersten Items aus den bekannten Dateien (Ordner der Serie bzw. des Films), auch entfernte:
+            // Eine neue Datei im Ordner eines entfernten Films reaktiviert ihn (Reaktivierung über den Pfad).
+            foreach (var file in _filesByPath.Values)
+            {
+                if (file.LibraryFolderId is not { } folderId || !_folders.TryGetValue(folderId, out var folder)
+                    || !_versions.TryGetValue(file.MediaVersionId, out var version) || !_items.TryGetValue(version.ItemId, out var leaf))
+                    continue;
+                if (handler.ParsePath(Relative(folder, file.Path)) is { } parsed)
+                    _anchors.TryAdd(AnchorKey(folder, parsed), Top(leaf).Id);
+            }
+        }
+
+        public void Discover(IReadOnlyList<ScanRoot> roots, CancellationToken cancellationToken)
+        {
+            foreach (var root in roots)
+            {
+                try
+                {
+                    FileDiscovery.Walk(root.Path, _listing, cancellationToken);
+                    _scanned.Add(root);
+                }
+                catch (DirectoryNotFoundException) when (root.IsWholeFolder)
+                {
+                    // Nicht eingehängt oder gelöscht: nichts als fehlend werten, Hinweis an den Admin (ARCHITECTURE §5 „Grund für die Frist“).
+                    _unavailable.Add(root.Folder);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // Teil-Scan eines Ordners, den es nicht mehr gibt (*arr hat ihn gelöscht): seine Dateien fehlen.
+                    _scanned.Add(root);
+                }
+            }
+
+            var found = new Dictionary<string, (DiscoveredFile File, ScanRoot Root)>(StringComparer.Ordinal);
+            foreach (var file in _listing.Files)
+            {
+                if (_scanned.FirstOrDefault(r => ScanScope.Contains(r.Path, file.Path)) is { } root)
+                    found[file.Path] = (file, root);
+            }
+
+            foreach (var (path, (file, root)) in found)
+            {
+                if (_filesByPath.TryGetValue(path, out var known))
+                {
+                    if (known.MissingSince is not null || known.LibraryFolderId != root.Folder.Id)
+                    {
+                        _reappeared += known.MissingSince is not null ? 1 : 0;
+                        known.MissingSince = null;
+                        known.LibraryFolderId = root.Folder.Id;
+                        Touch(known);
+                    }
+                    if (known.Size != file.Size || known.MTime != SnugshelfDbContext.TruncateToMicroseconds(file.MTime))
+                        _changed.Add((known, file));
+                    else
+                        _present.Add((known, file));
+                    continue;
+                }
+                // Was der Handler nicht einordnet (Untertitel, NFO, Bilder, Extras), ist keine Mediendatei.
+                if (!ExternalSubtitles.IsSubtitle(path) && handler.ParsePath(Relative(root.Folder, path)) is { } parsed)
+                    _new.Add((file, root, parsed));
+            }
+
+            foreach (var known in _filesByPath.Values)
+            {
+                if (known.MissingSince is not null || found.ContainsKey(known.Path) || known.LibraryFolderId is null)
+                    continue;
+                if (!_scanned.Any(r => ScanScope.Contains(r.Path, known.Path)) || _listing.Unreadable.Any(u => ScanScope.Contains(u, known.Path)))
+                    continue;
+                _missing.Add(known);
+            }
+            _new.Sort((a, b) => string.CompareOrdinal(a.File.Path, b.File.Path));
+        }
+
+        /// <summary>
+        /// Massenverlust-Schutz (ARCHITECTURE §5): fehlen mehr als <c>MassLossPercent</c> % und mehr als <c>MassLossFiles</c>
+        /// Dateien, endet der Scan ohne jede Änderung (auch <c>InitialScanCompletedAt</c> bleibt leer) mit Admin-Hinweis.
+        /// </summary>
+        public async Task CheckMassLossAsync(CancellationToken cancellationToken)
+        {
+            var present = _presentBefore;
+            var missing = _missing.Count;
+            if (missing <= settings.MassLossFiles || missing * 100L <= (long)settings.MassLossPercent * Math.Max(present, 1))
+                return;
+            var notices = owner.Services.GetRequiredService<IAdminNotices>();
+            var message = string.Create(CultureInfo.InvariantCulture,
+                $"Scan of library '{library.Name}' stopped: {missing} of {present} files are missing (limit {settings.MassLossPercent} % and {settings.MassLossFiles} files). Check that all folders are mounted, then scan again.");
+            await notices.RaiseAsync(AdminNoticeSeverity.Warning, ScanErrors.MassLoss, "library:" + library.Id.ToString("D"), message, cancellationToken).ConfigureAwait(false);
+            LogMassLoss(owner.Logger, library.Id, missing, present);
+            throw new JobFailedException(ScanErrors.MassLoss, message);
+        }
+
+        public async Task<ScanSummary> ApplyAsync(CancellationToken cancellationToken)
+        {
+            if (library.ArrInstanceId is { } arrId && (_new.Count > 0 || fullScan) && owner.Services.GetService<IArrDateAdded>() is { } arr)
+            {
+                try
+                {
+                    _arrDates = await arr.GetByPathAsync(arrId, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // *arr nicht erreichbar: ohne dateAdded weiter, der nächste Voll-Scan wendet die Rangfolge neu an.
+                    LogArrFailed(owner.Logger, e, library.Id);
+                }
+            }
+
+            var work = _new.Count + _changed.Count;
+            var done = 0;
+            foreach (var chunk in _new.Chunk(BatchSize))
+            {
+                var probes = await ProbeAllAsync(chunk.Select(c => c.File.Path), cancellationToken).ConfigureAwait(false);
+                var taken = await TakenElsewhereAsync(chunk.Select(c => c.File.Path).ToList(), cancellationToken).ConfigureAwait(false);
+                foreach (var (file, root, parsed) in chunk)
+                {
+                    if (taken.Contains(file.Path))
+                    {
+                        LogPathTaken(owner.Logger, file.Path);
+                        continue;
+                    }
+                    Add(file, root, parsed, probes[file.Path]);
+                }
+                await CommitAsync(cancellationToken).ConfigureAwait(false);
+                done += chunk.Length;
+                progress(0.05 + (0.9 * done / Math.Max(work, 1)));
+            }
+
+            foreach (var chunk in _changed.Chunk(BatchSize))
+            {
+                var probes = await ProbeAllAsync(chunk.Select(c => c.File.Path), cancellationToken).ConfigureAwait(false);
+                foreach (var (file, found) in chunk)
+                    await UpdateAsync(file, found, probes[file.Path], cancellationToken).ConfigureAwait(false);
+                await CommitAsync(cancellationToken).ConfigureAwait(false);
+                done += chunk.Length;
+                progress(0.05 + (0.9 * done / Math.Max(work, 1)));
+            }
+
+            foreach (var (file, _) in _present)
+            {
+                await SyncSubtitlesAsync(file, null, cancellationToken).ConfigureAwait(false);
+                if (fullScan)
+                    ReapplyAddedAt(file);
+            }
+            foreach (var file in _missing)
+                file.MissingSince = now;
+            var (removed, reactivated) = ApplyRemovals();
+            if (fullScan)
+            {
+                foreach (var root in _scanned.Where(r => r.IsWholeFolder && r.Folder.InitialScanCompletedAt is null))
+                {
+                    if (!_listing.Unreadable.Any(u => ScanScope.Contains(root.Path, u)))
+                        root.Folder.InitialScanCompletedAt = now;
+                }
+            }
+            await CommitAsync(cancellationToken).ConfigureAwait(false);
+            progress(1);
+            return new ScanSummary(_new.Count - _skipped, _changed.Count, _missing.Count, _reappeared, removed, reactivated, _skipped);
+        }
+
+        public async Task ReportUnavailableAsync(CancellationToken cancellationToken)
+        {
+            if (_unavailable.Count == 0)
+                return;
+            var notices = owner.Services.GetRequiredService<IAdminNotices>();
+            foreach (var folder in _unavailable)
+            {
+                LogFolderUnavailable(owner.Logger, library.Id, folder.Path);
+                await notices.RaiseAsync(AdminNoticeSeverity.Warning, ScanErrors.FolderUnavailable, "library-folder:" + folder.Id.ToString("D"),
+                    $"Folder '{folder.Path}' of library '{library.Name}' is missing or not mounted. Its files were not marked as missing.",
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private void Add(DiscoveredFile file, ScanRoot root, ParsedMediaPath parsed, ProbeResult? probed)
+        {
+            var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
+            var (addedAt, source) = AddedAtRules.Resolve(now, ArrDate(file.Path), NfoDate(file.Path, siblings),
+                SnugshelfDbContext.TruncateToMicroseconds(file.MTime), root.Folder.InitialScanCompletedAt is null);
+
+            // Hierarchie: oberstes Item über den Anker, darunter über (Eltern, Art, Nummer).
+            var anchorKey = AnchorKey(root.Folder, parsed);
+            Item? parent = null;
+            for (var level = 0; level < parsed.Hierarchy.Count; level++)
+            {
+                var wanted = parsed.Hierarchy[level];
+                Guid? existing = level == 0
+                    ? (_anchors.TryGetValue(anchorKey, out var top) ? top : (Guid?)null)
+                    : (wanted.IndexNumber is { } number && _children.TryGetValue((parent!.Id, wanted.Kind, number), out var child) ? child : null);
+                if (existing is { } id && _items.TryGetValue(id, out var found))
+                {
+                    parent = found;
+                    continue;
+                }
+                var item = Create(wanted, parent, addedAt, source);
+                if (level == 0)
+                    _anchors[anchorKey] = item.Id;
+                else if (wanted.IndexNumber is { } index)
+                    _children[(parent!.Id, wanted.Kind, index)] = item.Id;
+                parent = item;
+            }
+            var leaf = parent!;
+
+            var version = new MediaVersion { ItemId = leaf.Id, Name = parsed.VersionName };
+            Apply(version, probed);
+            var mediaFile = new MediaFile
+            {
+                MediaVersionId = version.Id,
+                LibraryFolderId = root.Folder.Id,
+                Path = file.Path,
+                Size = file.Size,
+                MTime = file.MTime,
+            };
+            AddStreams(mediaFile, probed, ExternalSubtitles.Find(file.Path, siblings));
+            version.Files.Add(mediaFile);
+            db.MediaVersions.Add(version);
+            _versions[version.Id] = version;
+            _filesByPath[mediaFile.Path] = mediaFile;
+            if (leaf.Runtime is null && probed?.Runtime is { } runtime)
+                leaf.Runtime = runtime;
+            leaf.UpdatedAt = now;
+            Touch(mediaFile);
+        }
+
+        private Item Create(ParsedItem parsed, Item? parent, DateTimeOffset addedAt, AddedAtSource source)
+        {
+            var title = parsed.Title.Length > Item.MaxTitleLength ? parsed.Title[..Item.MaxTitleLength] : parsed.Title;
+            var item = new Item
+            {
+                LibraryId = library.Id,
+                ParentId = parent?.Id,
+                Kind = parsed.Kind,
+                Title = title,
+                SortTitle = title,
+                Year = parsed.Year,
+                IndexNumber = parsed.IndexNumber,
+                ParentIndexNumber = parsed.ParentIndexNumber,
+                AddedAt = addedAt,
+                AddedAtSource = source,
+                UpdatedAt = now,
+                // Neue Kinder erben die wirksame Stufe (DATA_MODEL „Altersfreigabe“), die eigene setzt erst der Match.
+                EffectiveAgeRating = parent?.EffectiveAgeRating,
+                ExtraJson = parsed.Extra is { Count: > 0 } extra ? JsonSerializer.Serialize(extra) : "{}",
+            };
+            db.Items.Add(item);
+            _items[item.Id] = item;
+            _touched.Add(item.Id);
+            return item;
+        }
+
+        private async Task UpdateAsync(MediaFile file, DiscoveredFile found, ProbeResult? probed, CancellationToken cancellationToken)
+        {
+            file.Size = found.Size;
+            file.MTime = found.MTime;
+            var version = _versions[file.MediaVersionId];
+            Apply(version, probed);
+            var old = await db.MediaStreams.Where(s => s.MediaFileId == file.Id && s.ExternalPath == null).ToListAsync(cancellationToken).ConfigureAwait(false);
+            db.MediaStreams.RemoveRange(old);
+            if (probed is not null)
+            {
+                foreach (var stream in probed.Streams)
+                    db.MediaStreams.Add(Stream(file.Id, stream));
+            }
+            var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
+            await SyncSubtitlesAsync(file, siblings, cancellationToken).ConfigureAwait(false);
+            if (_items.TryGetValue(version.ItemId, out var leaf))
+                leaf.UpdatedAt = now;
+            Touch(file);
+        }
+
+        /// <summary>Externe Untertitel neu abgleichen, wenn sich die Menge geändert hat (auch bei unveränderter Videodatei).</summary>
+        private async Task SyncSubtitlesAsync(MediaFile file, IReadOnlyList<string>? siblings, CancellationToken cancellationToken)
+        {
+            siblings ??= _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
+            var current = ExternalSubtitles.Find(file.Path, siblings);
+            var known = _externalByFile.TryGetValue(file.Id, out var paths) ? paths : [];
+            if (current.Select(s => s.Path).Order(StringComparer.Ordinal).SequenceEqual(known.Order(StringComparer.Ordinal), StringComparer.Ordinal))
+                return;
+            var old = await db.MediaStreams.Where(s => s.MediaFileId == file.Id && s.ExternalPath != null).ToListAsync(cancellationToken).ConfigureAwait(false);
+            db.MediaStreams.RemoveRange(old);
+            var index = ExternalIndexBase;
+            foreach (var subtitle in current)
+                db.MediaStreams.Add(External(file.Id, subtitle, index++));
+            _externalByFile[file.Id] = [.. current.Select(s => s.Path)];
+            if (_versions.TryGetValue(file.MediaVersionId, out var version) && _items.TryGetValue(version.ItemId, out var leaf))
+                leaf.UpdatedAt = now;
+        }
+
+        /// <summary>Externe Untertitel bekommen Indizes ab hier, damit sie nie mit Spuren im Container kollidieren.</summary>
+        private const int ExternalIndexBase = 1000;
+
+        private void AddStreams(MediaFile file, ProbeResult? probed, IReadOnlyList<ExternalSubtitle> subtitles)
+        {
+            if (probed is not null)
+            {
+                foreach (var stream in probed.Streams)
+                    file.Streams.Add(Stream(file.Id, stream));
+            }
+            var index = ExternalIndexBase;
+            foreach (var subtitle in subtitles)
+                file.Streams.Add(External(file.Id, subtitle, index++));
+            if (subtitles.Count > 0)
+                _externalByFile[file.Id] = [.. subtitles.Select(s => s.Path)];
+        }
+
+        private static MediaStream Stream(Guid fileId, ProbedStream stream) => new()
+        {
+            MediaFileId = fileId,
+            Index = stream.Index,
+            Type = stream.Type,
+            Codec = stream.Codec,
+            Language = stream.Language,
+            Title = stream.Title,
+            Channels = stream.Channels,
+            IsDefault = stream.IsDefault,
+            IsForced = stream.IsForced,
+        };
+
+        private static MediaStream External(Guid fileId, ExternalSubtitle subtitle, int index) => new()
+        {
+            MediaFileId = fileId,
+            Index = index,
+            Type = MediaStreamType.Subtitle,
+            Codec = subtitle.Codec,
+            Language = subtitle.Language,
+            Title = subtitle.Title,
+            IsDefault = subtitle.IsDefault,
+            IsForced = subtitle.IsForced,
+            ExternalPath = subtitle.Path,
+        };
+
+        private static void Apply(MediaVersion version, ProbeResult? probed)
+        {
+            if (probed is null)
+                return;
+            version.Container = probed.Container;
+            version.Bitrate = probed.Bitrate;
+            version.Width = probed.Width;
+            version.Height = probed.Height;
+            version.VideoRange = probed.VideoRange;
+            version.Runtime = probed.Runtime;
+        }
+
+        /// <summary>Jeder Voll-Scan wendet die Rangfolge neu an (Review E-8): *arr verknüpft oder NFO dazugekommen.</summary>
+        private void ReapplyAddedAt(MediaFile file)
+        {
+            if (!_versions.TryGetValue(file.MediaVersionId, out var version) || !_items.TryGetValue(version.ItemId, out var leaf))
+                return;
+            if (leaf.AddedAtSource is not (AddedAtSource.MTime or AddedAtSource.Scan))
+                return;
+            var arr = ArrDate(file.Path);
+            var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
+            var nfo = arr is null ? NfoDate(file.Path, siblings) : null;
+            if (AddedAtRules.Reapply(leaf.AddedAtSource, now, arr, nfo) is { } better)
+                (leaf.AddedAt, leaf.AddedAtSource) = better;
+        }
+
+        /// <summary>
+        /// Frist und Reaktivierung (ARCHITECTURE §5 „Fehlende Dateien“): Ein Item mit Dateien wird entfernt, wenn alle länger
+        /// als <c>MissingGraceDays</c> fehlen, und reaktiviert, sobald wieder eine da ist. Eltern folgen ihren Kindern.
+        /// Läuft über die ganze Bibliothek, auch beim Teil-Scan.
+        /// </summary>
+        private (int Removed, int Reactivated) ApplyRemovals()
+        {
+            var cutoff = now - TimeSpan.FromDays(settings.MissingGraceDays);
+            var filesByItem = _filesByPath.Values
+                .Where(f => _versions.TryGetValue(f.MediaVersionId, out var v) && v.RemovedAt is null)
+                .GroupBy(f => _versions[f.MediaVersionId].ItemId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+            var childrenByParent = _items.Values.Where(i => i.ParentId is not null).GroupBy(i => i.ParentId!.Value).ToDictionary(g => g.Key, g => g.ToList());
+            int removed = 0, reactivated = 0;
+            foreach (var item in _items.Values.OrderByDescending(Depth))
+            {
+                bool remove, active;
+                if (filesByItem.TryGetValue(item.Id, out var files))
+                {
+                    remove = files.All(f => f.MissingSince is { } since && since <= cutoff);
+                    active = files.Any(f => f.MissingSince is null);
+                }
+                else if (childrenByParent.TryGetValue(item.Id, out var children))
+                {
+                    remove = children.All(c => c.RemovedAt is not null);
+                    active = children.Any(c => c.RemovedAt is null);
+                }
+                else
+                {
+                    continue;
+                }
+                if (item.RemovedAt is null && remove)
+                {
+                    item.RemovedAt = now;
+                    removed++;
+                }
+                else if (item.RemovedAt is not null && active)
+                {
+                    item.RemovedAt = null;
+                    item.ReactivatedAt = now;
+                    _touched.Add(item.Id);
+                    reactivated++;
+                }
+            }
+            return (removed, reactivated);
+        }
+
+        private int Depth(Item item)
+        {
+            var depth = 0;
+            for (var current = item; current.ParentId is { } parent && _items.TryGetValue(parent, out var next); current = next)
+                depth++;
+            return depth;
+        }
+
+        private Item Top(Item item)
+        {
+            var current = item;
+            while (current.ParentId is { } parent && _items.TryGetValue(parent, out var next))
+                current = next;
+            return current;
+        }
+
+        private void Touch(MediaFile file)
+        {
+            if (_versions.TryGetValue(file.MediaVersionId, out var version))
+                _touched.Add(version.ItemId);
+        }
+
+        private DateTimeOffset? ArrDate(string path) => _arrDates is not null && _arrDates.TryGetValue(path, out var date) ? date : null;
+
+        private static DateTimeOffset? NfoDate(string path, IReadOnlyList<string> siblings) =>
+            NfoDateAdded.Locate(path, siblings) is { } nfo ? NfoDateAdded.Read(nfo) : null;
+
+        private async Task<Dictionary<string, ProbeResult?>> ProbeAllAsync(IEnumerable<string> paths, CancellationToken cancellationToken)
+        {
+            var results = new System.Collections.Concurrent.ConcurrentDictionary<string, ProbeResult?>(StringComparer.Ordinal);
+            await Parallel.ForEachAsync(paths, new ParallelOptions { MaxDegreeOfParallelism = ProbeParallelism, CancellationToken = cancellationToken },
+                async (path, ct) => results[path] = await owner.Probe.ProbeAsync(path, ct).ConfigureAwait(false)).ConfigureAwait(false);
+            return new Dictionary<string, ProbeResult?>(results, StringComparer.Ordinal);
+        }
+
+        /// <summary>Pfade, die schon eine Datei einer anderen Bibliothek tragen (z. B. Ordner umgehängt): <c>MediaFile.Path</c> ist eindeutig.</summary>
+        private async Task<HashSet<string>> TakenElsewhereAsync(List<string> paths, CancellationToken cancellationToken)
+        {
+            var taken = await db.MediaFiles.AsNoTracking().Where(f => paths.Contains(f.Path)).Select(f => f.Path)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            _skipped += taken.Count;
+            return new HashSet<string>(taken, StringComparer.Ordinal);
+        }
+
+        private async Task CommitAsync(CancellationToken cancellationToken)
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (_touched.Count == 0)
+                return;
+            owner.Events.Publish(new ItemsScanned(library.Id, [.. _touched]));
+            _touched.Clear();
+        }
+
+        private static string Relative(LibraryFolder folder, string path) =>
+            Path.GetRelativePath(folder.Path, path).Replace(Path.DirectorySeparatorChar, '/');
+
+        private static string AnchorKey(LibraryFolder folder, ParsedMediaPath parsed) => folder.Id.ToString("N") + "\n" + parsed.AnchorKey;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan of library {LibraryId} ({Mode}) finished: {Added} added, {Changed} changed, {Missing} missing, {Reappeared} reappeared, {Removed} items removed, {Reactivated} items reactivated, {Skipped} skipped")]
+    private static partial void LogFinished(ILogger logger, Guid libraryId, string mode, int added, int changed, int missing, int reappeared, int removed, int reactivated, int skipped);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scan of library {LibraryId} stopped by the mass-loss guard: {Missing} of {Present} files missing")]
+    private static partial void LogMassLoss(ILogger logger, Guid libraryId, int missing, int present);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Folder {Path} of library {LibraryId} is missing or not mounted, skipped")]
+    private static partial void LogFolderUnavailable(ILogger logger, Guid libraryId, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "dateAdded from the *arr instance of library {LibraryId} is unavailable, scanning without it")]
+    private static partial void LogArrFailed(ILogger logger, Exception exception, Guid libraryId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "File {Path} already belongs to another library, skipped")]
+    private static partial void LogPathTaken(ILogger logger, string path);
+}
