@@ -147,7 +147,13 @@
       "admin_network_denied": "Admin functions are not allowed from this network.",
       "forbidden": "You lack the permission for this.",
       "unauthorized": "Not signed in.",
-      "token_revoked": "The sign-in is no longer valid."
+      "token_revoked": "The sign-in is no longer valid.",
+      "refresh_reuse": "A replaced sign-in was used again. All sign-ins of the device were revoked.",
+      "refresh_revoked": "The sign-in has expired or was revoked. Please sign in again.",
+      "refresh_retry_unavailable": "The sign-in could not be renewed after a server restart. Please sign in again.",
+      "token_expired": "The sign-in has expired.",
+      "clock_jump": "The server clock jumped back.",
+      "reset_via_cli": "An emergency password reset code was created on the command line."
     },
     "user": {
       "name_invalid": "The name must be 1 to 64 characters long without control characters.",
@@ -161,7 +167,14 @@
       "completed": "First-time setup is already done."
     },
     "request": {
-      "rate_limited": "Too many requests. Please wait a moment."
+      "rate_limited": "Too many requests. Please wait a moment.",
+      "invalid": "The request is not valid.",
+      "not_found": "Not found.",
+      "method_not_allowed": "This action is not allowed here.",
+      "not_acceptable": "The server cannot deliver this response format.",
+      "conflict": "This conflicts with the current state. Please reload.",
+      "too_large": "The request is too large.",
+      "unsupported_media_type": "The request format is not supported."
     },
     "arr": {
       "not_found": "This *arr instance does not exist.",
@@ -214,7 +227,19 @@
       "deleting": "This library is being deleted.",
       "delete_failed": "Deleting the library failed. Delete again or cancel the deletion.",
       "delete_resumed": "Deleting the library was resumed.",
-      "type_unknown": "The library type is unknown."
+      "type_unknown": "The library type is unknown.",
+      "not_found": "This library does not exist.",
+      "name_invalid": "The name must be 1 to 200 characters long.",
+      "folders_required": "A library needs at least one folder.",
+      "folder_invalid": "A folder is not an absolute path.",
+      "folder_not_found": "A folder does not exist or is not readable.",
+      "folder_overlap": "Folders overlap, also with folders of other libraries.",
+      "rating_country_invalid": "The rating country must be an ISO 3166-1 two-letter country code.",
+      "scan_schedule_invalid": "The scan schedule is not a valid cron expression with five fields.",
+      "arr_instance_not_found": "This *arr instance does not exist.",
+      "busy": "A scan of this library is running.",
+      "not_deleting": "This library is not being deleted.",
+      "settings_invalid": "The settings are too large or not valid."
     },
     "backup": {
       "failed": "The backup failed."
@@ -223,7 +248,21 @@
       "restored": "Stopped because the database was restored."
     },
     "jobs": {
-      "invalid_parameters": "The job parameters are not valid."
+      "invalid_parameters": "The job parameters are not valid.",
+      "not_found": "This job does not exist.",
+      "kind_not_allowed": "This kind of job cannot be started by hand.",
+      "kind_unavailable": "This server version cannot run this kind of job yet.",
+      "no_handler": "There is no handler for this job.",
+      "restarted": "The job was interrupted by a server restart.",
+      "shutdown": "The job was stopped when the server shut down.",
+      "unexpected_error": "The job failed with an unexpected error."
+    },
+    "server": {
+      "internal_error": "An error occurred on the server.",
+      "unavailable": "The server is not available right now. Please try again later."
+    },
+    "notice": {
+      "not_found": "This notice does not exist."
     }
   }
 }

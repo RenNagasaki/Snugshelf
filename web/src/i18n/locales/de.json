@@ -147,7 +147,13 @@
       "admin_network_denied": "Admin-Funktionen sind aus diesem Netz nicht erlaubt.",
       "forbidden": "Dafür fehlt die Berechtigung.",
       "unauthorized": "Nicht angemeldet.",
-      "token_revoked": "Die Anmeldung ist nicht mehr gültig."
+      "token_revoked": "Die Anmeldung ist nicht mehr gültig.",
+      "refresh_reuse": "Eine ersetzte Anmeldung wurde erneut verwendet. Alle Anmeldungen des Geräts wurden widerrufen.",
+      "refresh_revoked": "Die Anmeldung ist abgelaufen oder widerrufen. Bitte neu anmelden.",
+      "refresh_retry_unavailable": "Die Anmeldung ließ sich nach einem Neustart des Servers nicht verlängern. Bitte neu anmelden.",
+      "token_expired": "Die Anmeldung ist abgelaufen.",
+      "clock_jump": "Die Uhr des Servers ist zurückgesprungen.",
+      "reset_via_cli": "Über die Kommandozeile wurde ein Notfall-Code zum Zurücksetzen des Passworts erstellt."
     },
     "user": {
       "name_invalid": "Der Name muss 1 bis 64 Zeichen lang sein und darf keine Steuerzeichen enthalten.",
@@ -161,7 +167,14 @@
       "completed": "Die Ersteinrichtung ist schon abgeschlossen."
     },
     "request": {
-      "rate_limited": "Zu viele Anfragen. Bitte kurz warten."
+      "rate_limited": "Zu viele Anfragen. Bitte kurz warten.",
+      "invalid": "Die Anfrage ist ungültig.",
+      "not_found": "Nicht gefunden.",
+      "method_not_allowed": "Diese Aktion ist hier nicht erlaubt.",
+      "not_acceptable": "Der Server kann dieses Antwortformat nicht liefern.",
+      "conflict": "Das widerspricht dem aktuellen Stand. Bitte neu laden.",
+      "too_large": "Die Anfrage ist zu groß.",
+      "unsupported_media_type": "Das Format der Anfrage wird nicht unterstützt."
     },
     "arr": {
       "not_found": "Diese *arr-Instanz gibt es nicht.",
@@ -214,7 +227,19 @@
       "deleting": "Diese Bibliothek wird gerade gelöscht.",
       "delete_failed": "Das Löschen der Bibliothek ist gescheitert. Erneut löschen oder zurückholen.",
       "delete_resumed": "Das Löschen der Bibliothek wurde fortgesetzt.",
-      "type_unknown": "Der Bibliothekstyp ist unbekannt."
+      "type_unknown": "Der Bibliothekstyp ist unbekannt.",
+      "not_found": "Diese Bibliothek gibt es nicht.",
+      "name_invalid": "Der Name muss 1 bis 200 Zeichen lang sein.",
+      "folders_required": "Eine Bibliothek braucht mindestens einen Ordner.",
+      "folder_invalid": "Ein Ordner ist kein absoluter Pfad.",
+      "folder_not_found": "Ein Ordner existiert nicht oder ist nicht lesbar.",
+      "folder_overlap": "Ordner überschneiden sich, auch mit Ordnern anderer Bibliotheken.",
+      "rating_country_invalid": "Das Land für die Altersfreigabe muss ein Ländercode nach ISO 3166-1 (zwei Buchstaben) sein.",
+      "scan_schedule_invalid": "Der Scan-Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
+      "arr_instance_not_found": "Diese *arr-Instanz gibt es nicht.",
+      "busy": "In dieser Bibliothek läuft gerade ein Scan.",
+      "not_deleting": "Diese Bibliothek wird nicht gelöscht.",
+      "settings_invalid": "Die Einstellungen sind zu groß oder ungültig."
     },
     "backup": {
       "failed": "Das Backup ist gescheitert."
@@ -223,7 +248,21 @@
       "restored": "Abgebrochen, weil die Datenbank wiederhergestellt wurde."
     },
     "jobs": {
-      "invalid_parameters": "Die Parameter des Auftrags sind ungültig."
+      "invalid_parameters": "Die Parameter des Auftrags sind ungültig.",
+      "not_found": "Diesen Auftrag gibt es nicht.",
+      "kind_not_allowed": "Diese Art von Auftrag lässt sich nicht von Hand starten.",
+      "kind_unavailable": "Diese Version des Servers kann diese Art von Auftrag noch nicht ausführen.",
+      "no_handler": "Für diesen Auftrag gibt es keine Verarbeitung.",
+      "restarted": "Der Auftrag wurde durch einen Neustart des Servers unterbrochen.",
+      "shutdown": "Der Auftrag wurde beim Herunterfahren des Servers abgebrochen.",
+      "unexpected_error": "Der Auftrag ist an einem unerwarteten Fehler gescheitert."
+    },
+    "server": {
+      "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",
+      "unavailable": "Der Server ist gerade nicht verfügbar. Bitte später erneut versuchen."
+    },
+    "notice": {
+      "not_found": "Diesen Hinweis gibt es nicht."
     }
   }
 }
