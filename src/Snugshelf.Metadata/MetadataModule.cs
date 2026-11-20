@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
+using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
@@ -25,6 +27,10 @@ public static class MetadataModule
     {
         services.AddSnugshelfItemPurge();
 
+        // Altersfreigabe (Plan m1-age): Tabellen überschreiben die leere Länderliste des Hosts, Item-Teil des Sichtbarkeits-Caches.
+        services.AddSingleton<AgeRatingTables>();
+        services.AddSingleton<IRatingCountryCatalog>(sp => sp.GetRequiredService<AgeRatingTables>());
+        services.TryAddSingleton<ItemVisibilityIndex>();
         services.AddSingleton<ImageStore>();
         services.AddSingleton<IImageFiles>(sp => sp.GetRequiredService<ImageStore>());
         services.AddSingleton<ImageService>();

@@ -73,6 +73,8 @@ public sealed partial class LibraryService(
     IItemPurger purger,
     IJobScheduler scheduler,
     IJobLock locks,
+    IRatingCountryCatalog ratingCountries,
+    IItemVisibilityCache visibility,
     SettingsLoadResult settings,
     TimeProvider time)
 {
@@ -85,6 +87,7 @@ public sealed partial class LibraryService(
     public const string FolderNotFoundCode = "library.folder_not_found";
     public const string FolderOverlapCode = "library.folder_overlap";
     public const string RatingCountryInvalidCode = "library.rating_country_invalid";
+    public const string RatingCountryUnsupportedCode = "library.rating_country_unsupported";
     public const string ScanScheduleInvalidCode = "library.scan_schedule_invalid";
     public const string ArrInstanceNotFoundCode = "library.arr_instance_not_found";
     public const string BusyCode = "library.busy";
@@ -155,6 +158,7 @@ public sealed partial class LibraryService(
 
         var before = library.Folders.ToList();
         var settingsBefore = ParseSettings(library.Settings);
+        var countryBefore = library.RatingCountry;
         if (await ApplyAsync(db, library, input, isNew: false, cancellationToken).ConfigureAwait(false) is { } error)
             return error;
 
@@ -179,11 +183,14 @@ public sealed partial class LibraryService(
 
         // D48: Ob die neue Einstellung die Identität betrifft, sagt nur der Typ-Handler. RefreshThenRematch → erst die neue
         // Zuordnung per metadata-refresh, danach das Event. Rematch (FileNumbering) braucht den Import (M3.5), bis dahin nichts.
-        if (input.Settings is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
-            && handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings)) == IdentityImpact.RefreshThenRematch)
+        // D66 Punkt 4: Ein neues RatingCountry holt per metadata-refresh die Freigaben des neuen Landes und bewertet neu
+        // (keine lokale Neuberechnung). Beides in einem Auftrag, der Scheduler führt wartende zusammen.
+        var orderingChanged = input.Settings is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
+            && handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings)) == IdentityImpact.RefreshThenRematch;
+        if (orderingChanged || library.RatingCountry != countryBefore)
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library.Id,
-                new MetadataRefreshJobParameters(OrderingChanged: true)), cancellationToken).ConfigureAwait(false);
+                new MetadataRefreshJobParameters(OrderingChanged: orderingChanged)), cancellationToken).ConfigureAwait(false);
         }
         var deleteJobs = await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false);
         return new LibraryResult(View(library, isAdmin: true, deleteJobs), StatusCodes.Status200OK);
@@ -221,6 +228,8 @@ public sealed partial class LibraryService(
                 {
                     return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.");
                 }
+                // Nach dem Commit: Die Items der Bibliothek sind ab jetzt für niemanden sichtbar (Item-Teil des Caches).
+                visibility.InvalidateAll();
             }
         }
         var job = await scheduler.EnqueueAsync(new JobRequest(JobKinds.LibraryDelete, JobTargetTypes.Library, id), cancellationToken).ConfigureAwait(false);
@@ -253,6 +262,7 @@ public sealed partial class LibraryService(
         {
             return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library changed in the meantime.");
         }
+        visibility.InvalidateAll();
         await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,
             new ScanJobParameters(Trigger: ScanTriggers.CancelDelete)), cancellationToken).ConfigureAwait(false);
         return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status200OK);
@@ -298,6 +308,10 @@ public sealed partial class LibraryService(
         var country = (input.RatingCountry ?? (isNew ? "US" : library.RatingCountry)).Trim().ToUpperInvariant();
         if (!CountryPattern().IsMatch(country))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, RatingCountryInvalidCode, "The rating country is an ISO 3166-1 alpha-2 code.");
+        // Abgelehnt wird nur ein neues oder geändertes Land ohne Tabelle (D66 Punkt 11): Eine Bibliothek mit gespeichertem
+        // Land ohne Tabelle bleibt bearbeitbar. Der Standard US hat eine Tabelle.
+        if ((isNew || country != library.RatingCountry) && !ratingCountries.Countries.Contains(country, StringComparer.Ordinal))
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, RatingCountryUnsupportedCode, $"There is no age rating table for {country}.");
 
         var schedule = string.IsNullOrWhiteSpace(input.ScanSchedule) ? null : input.ScanSchedule.Trim();
         if (schedule is not null)

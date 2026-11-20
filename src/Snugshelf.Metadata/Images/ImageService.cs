@@ -21,9 +21,11 @@ public sealed record SignedImage(Guid Id, string Url);
 /// <summary>
 /// <c>GET /images/{id}</c> mit Bild-Token <c>st</c> statt Header (D17) und <c>POST /images/sign</c>. Prüft das Token gegen
 /// die aktuelle <c>TokenGeneration</c> des Users und bei jedem Abruf die Sichtbarkeit: Admins alles (auch Bilder entfernter
-/// Items), User über <c>VisibleItemsFor</c> mit der Sicht aus <see cref="IItemVisibilityCache"/>.
+/// Items), User über den Sichtbarkeits-Cache im Speicher (Sicht je User aus <see cref="IItemVisibilityCache"/>, Eintrag je
+/// Item aus <see cref="ItemVisibilityIndex"/>, D66 Punkt 7), ohne Unterabfrage auf die Items.
 /// </summary>
-public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, ImageStore store, IItemVisibilityCache visibility)
+public sealed class ImageService(
+    IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, ImageStore store, IItemVisibilityCache visibility, ItemVisibilityIndex items)
 {
     public const string TokenInvalidCode = "media.token_invalid";
     public const string TokenExpiredCode = "media.token_expired";
@@ -65,10 +67,11 @@ public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts,
         var viewer = user.Role == UserRole.Admin ? ItemViewer.Admin(info.UserId) : await visibility.GetViewerAsync(info.UserId, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
-        var path = await VisibleImagesQuery(db, viewer)
-            .Where(i => i.Id == imageId).Select(i => i.Path).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (path is null)
+        var image = await db.ItemImages.AsNoTracking().Where(i => i.Id == imageId).Select(i => new { i.ItemId, i.Path })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (image is null || !await VisibleAsync(viewer, image.ItemId, cancellationToken).ConfigureAwait(false))
             return ImageResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Image not found.");
+        var path = image.Path;
         var normalized = ImageStore.NormalizeWidth(width);
         var file = await store.GetSizedAsync(path, normalized, chosen, cancellationToken).ConfigureAwait(false);
         if (file is null)
@@ -91,17 +94,18 @@ public sealed class ImageService(IDbContextFactory<SnugshelfDbContext> contexts,
         var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return [];
-        var visible = await VisibleImagesQuery(db, viewer).Where(i => ids.Contains(i.Id)).Select(i => i.Id)
+        var found = await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.ItemId })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var visible = found.Select(i => i.Id).ToList();
+        if (!viewer.IsAdmin)
+        {
+            var entries = await items.GetManyAsync([.. found.Select(i => i.ItemId)], cancellationToken).ConfigureAwait(false);
+            visible = [.. found.Where(i => entries[i.ItemId].VisibleTo(viewer)).Select(i => i.Id)];
+        }
         return [.. visible.Select(id => new SignedImage(id, $"api/v1/images/{id}?st={Uri.EscapeDataString(signer.SignImage(userId, generation.Value, id))}"))];
     }
 
-    private static IQueryable<ItemImage> VisibleImagesQuery(SnugshelfDbContext db, ItemViewer viewer)
-    {
-        var images = db.ItemImages.AsNoTracking();
-        if (viewer.IsAdmin)
-            return images;
-        var items = db.VisibleItemsFor(viewer);
-        return images.Where(i => items.Any(item => item.Id == i.ItemId));
-    }
+    /// <summary>Admins sehen alles (auch Bilder entfernter Items), User nach dem Eintrag des Items im Cache.</summary>
+    private async ValueTask<bool> VisibleAsync(ItemViewer viewer, Guid itemId, CancellationToken cancellationToken) =>
+        viewer.IsAdmin || (await items.GetAsync(itemId, cancellationToken).ConfigureAwait(false)).VisibleTo(viewer);
 }

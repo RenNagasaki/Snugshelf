@@ -45,8 +45,10 @@ test('Bibliothek anlegen und scannen, Fortschritt live auf der Aufgaben-Seite', 
   const form = page.getByRole('form', { name: 'New library' });
   await form.getByLabel('Name').fill(library);
   await form.getByLabel('Folders').fill(mediaPath);
-  // Bis m1-age gibt es keine Tabellen der Altersfreigaben: nur Anzeige des Standards (D66 Punkt 10).
-  await expect(form.getByText('United States (US)')).toBeVisible();
+  // Seit m1-age liefert rating-countries Tabellen: Auswahl mit dem Standard US (D66 Punkt 10).
+  const country = form.getByLabel('Age rating country');
+  await expect(country).toHaveValue('US');
+  await expect(country.getByRole('option', { name: 'United States (US)' })).toHaveCount(1);
   await expectNoAxeViolations(page);
   await form.getByRole('button', { name: 'Save library' }).click();
   await expect(page.getByText(`Library ${library} saved.`)).toBeVisible();

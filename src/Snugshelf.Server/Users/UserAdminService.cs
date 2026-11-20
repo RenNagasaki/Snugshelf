@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -13,7 +14,10 @@ using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Users;
 
-/// <summary>Ein User, wie ihn <c>/users</c> zeigt. Systemuser erscheinen nie.</summary>
+/// <summary>
+/// Ein User, wie ihn <c>/users</c> zeigt. Systemuser erscheinen nie. <see cref="MaxAge"/> leer = keine Grenze,
+/// <see cref="UnratedPolicy"/> (<c>hide</c>, <c>show</c>) wirkt nur mit <see cref="MaxAge"/>, beides ohne Wirkung bei Admins (D66 Punkt 5).
+/// </summary>
 public sealed record UserView(
     Guid Id,
     string Name,
@@ -23,15 +27,23 @@ public sealed record UserView(
     DateTimeOffset? DisabledAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset? LastLoginAt,
-    DateTimeOffset? LastActivityAt)
+    DateTimeOffset? LastActivityAt,
+    int? MaxAge,
+    string UnratedPolicy)
 {
     public static UserView From(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
         return new(user.Id, user.Name, AccessTokenService.RoleName(user.Role), user.IsGuest, user.Disabled, user.DisabledAt,
-            user.CreatedAt, user.LastLoginAt, user.LastActivityAt);
+            user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy));
     }
 }
+
+/// <summary>
+/// Änderung durch einen Admin (<c>PATCH /users/{id}</c>), <c>null</c> = unverändert. <see cref="ClearMaxAge"/> entfernt die
+/// Altersgrenze, zusammen mit <see cref="MaxAge"/> → 400 (D66 Punkt 5).
+/// </summary>
+public sealed record UserUpdate(UserRole? Role, int? MaxAge, bool ClearMaxAge, UnratedPolicy? UnratedPolicy);
 
 /// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
 public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
@@ -59,9 +71,12 @@ public sealed class UserAdminService(
     AuthRevocation revocation,
     IEnumerable<IUserDeletionStep> deletionSteps,
     IJobLock locks,
+    IItemVisibilityCache visibility,
     TimeProvider time)
 {
     private static readonly string[] NoLibraries = [];
+
+    private const string MaxAgeInvalid = "maxAge must be one of 0, 6, 12, 16, 18.";
 
     public async Task<IReadOnlyList<UserView>> ListAsync(CancellationToken cancellationToken)
     {
@@ -81,8 +96,8 @@ public sealed class UserAdminService(
     public async Task<UserResult<InvitationCreated>> InviteAsync(
         Guid actorId, UserRole role, bool isGuest, int? maxAge, IReadOnlyList<Guid>? libraryIds, string? ip, CancellationToken cancellationToken)
     {
-        if (maxAge is < 0 or > 99)
-            return UserResult<InvitationCreated>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "maxAge must be between 0 and 99.");
+        if (maxAge is { } age && !AgeRatingStages.IsValid(age))
+            return UserResult<InvitationCreated>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid);
         var now = time.GetUtcNow();
         var code = AccessCodes.Generate();
         var invitation = new Invitation
@@ -136,13 +151,54 @@ public sealed class UserAdminService(
 
     /// <summary>Rollenwechsel. Herabstufen des letzten aktiven Admins → 409 <c>user.last_admin</c>.</summary>
     public Task<UserResult<UserView>> ChangeRoleAsync(Guid actorId, Guid userId, UserRole role, string? ip, CancellationToken cancellationToken) =>
-        ChangeAdminSetAsync(actorId, userId, removesAdmin: role != UserRole.Admin, selfForbidden: false, (db, user) =>
-            user.Role == role
-                ? null
-                : revocation.ChangeRole(db, user, role, new SecurityAuditEntry(SecurityAuditKind.RoleChanged,
+        UpdateAsync(actorId, userId, new UserUpdate(role, null, false, null), ip, cancellationToken);
+
+    /// <summary>
+    /// <c>PATCH /users/{id}</c>: Rolle (wie <see cref="ChangeRoleAsync"/>) und Altersfreigabe in einer Transaktion. Eine
+    /// geänderte Altersfreigabe schreibt <c>UserRestrictionsChanged</c> mit altem und neuem Wert in derselben Transaktion,
+    /// nach dem Commit verwirft der Sichtbarkeits-Cache die Sicht des Users. Bei Admins gespeichert, ohne Wirkung.
+    /// </summary>
+    public Task<UserResult<UserView>> UpdateAsync(Guid actorId, Guid userId, UserUpdate update, string? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        if (update.MaxAge is not null && update.ClearMaxAge)
+            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send either maxAge or clearMaxAge."));
+        if (update.MaxAge is { } age && !AgeRatingStages.IsValid(age))
+            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid));
+        return ChangeAdminSetAsync(actorId, userId, removesAdmin: update.Role is { } target && target != UserRole.Admin, selfForbidden: false, (db, user) =>
+        {
+            Action? committed = null;
+            if (update.Role is { } role && user.Role != role)
+            {
+                committed += revocation.ChangeRole(db, user, role, new SecurityAuditEntry(SecurityAuditKind.RoleChanged,
                     new JsonObject { ["from"] = AccessTokenService.RoleName(user.Role), ["to"] = AccessTokenService.RoleName(role) },
-                    user.Id, actorId, ip)),
-            cancellationToken);
+                    user.Id, actorId, ip)).Committed;
+            }
+            if (ApplyRestrictions(db, user, update, actorId, ip))
+                committed += () => visibility.InvalidateUser(user.Id);
+            return Task.FromResult(committed);
+        }, cancellationToken);
+    }
+
+    private bool ApplyRestrictions(SnugshelfDbContext db, User user, UserUpdate update, Guid actorId, string? ip)
+    {
+        var maxAge = update.ClearMaxAge ? null : update.MaxAge ?? user.MaxAge;
+        var unrated = update.UnratedPolicy ?? user.UnratedPolicy;
+        if (maxAge == user.MaxAge && unrated == user.UnratedPolicy)
+            return false;
+        var detail = new JsonObject();
+        if (maxAge != user.MaxAge)
+            detail["maxAge"] = new JsonObject { ["from"] = user.MaxAge, ["to"] = maxAge };
+        if (unrated != user.UnratedPolicy)
+            detail["unratedPolicy"] = new JsonObject { ["from"] = PolicyName(user.UnratedPolicy), ["to"] = PolicyName(unrated) };
+        user.MaxAge = maxAge;
+        user.UnratedPolicy = unrated;
+        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.UserRestrictionsChanged, detail, user.Id, actorId, ip), time.GetUtcNow());
+        return true;
+    }
+
+    /// <summary>Wie in der API (camelCase).</summary>
+    public static string PolicyName(UnratedPolicy policy) => policy == UnratedPolicy.Show ? "show" : "hide";
 
     /// <summary>
     /// Löscht den User nach der Löschtabelle (ARCHITECTURE §7, D37): alle <see cref="IUserDeletionStep"/>s, dann der
@@ -172,14 +228,21 @@ public sealed class UserAdminService(
 
     private Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
         Func<SnugshelfDbContext, User, AuthChange?> apply, CancellationToken cancellationToken) =>
-        ChangeAdminSetAsync(actorId, userId, removesAdmin, selfForbidden, (db, user) => Task.FromResult(apply(db, user)), cancellationToken);
+        ChangeAdminSetAsync(actorId, userId, removesAdmin, selfForbidden, (db, user) => Task.FromResult(Committed(apply(db, user))), cancellationToken);
+
+    private Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
+        Func<SnugshelfDbContext, User, Task<AuthChange?>> apply, CancellationToken cancellationToken) =>
+        ChangeAdminSetAsync(actorId, userId, removesAdmin, selfForbidden, async (db, user) => Committed(await apply(db, user).ConfigureAwait(false)), cancellationToken);
+
+    private static Action? Committed(AuthChange? change) => change is null ? null : change.Committed;
 
     /// <summary>
     /// Gemeinsamer Ablauf: Lock <c>admin-set</c>, Handelnden und Ziel frisch lesen, D38 prüfen, Änderung, Commit,
-    /// danach <see cref="AuthChange.Committed"/>. <paramref name="apply"/> gibt <c>null</c> zurück, wenn nichts zu tun ist.
+    /// danach die Folgen im Speicher (<see cref="AuthChange.Committed"/>, Sichtbarkeits-Cache). <paramref name="apply"/>
+    /// gibt <c>null</c> zurück, wenn nichts zu tun ist.
     /// </summary>
     private async Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
-        Func<SnugshelfDbContext, User, Task<AuthChange?>> apply, CancellationToken cancellationToken)
+        Func<SnugshelfDbContext, User, Task<Action?>> apply, CancellationToken cancellationToken)
     {
         await using var adminSet = await locks.AcquireAsync(SetupService.AdminSetLock, cancellationToken).ConfigureAwait(false);
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
@@ -196,11 +259,11 @@ public sealed class UserAdminService(
             && await db.Users.CountAsync(u => u.Role == UserRole.Admin && !u.Disabled && !u.IsSystem, cancellationToken).ConfigureAwait(false) <= 1)
             return UserResult<UserView>.Fail(StatusCodes.Status409Conflict, ProblemCodes.LastAdmin, "This is the last active admin.");
 
-        var change = await apply(db, user).ConfigureAwait(false);
-        if (change is not null)
+        var committed = await apply(db, user).ConfigureAwait(false);
+        if (committed is not null)
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            change.Committed();
+            committed();
         }
         return UserResult<UserView>.Ok(UserView.From(user));
     }

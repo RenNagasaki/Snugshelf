@@ -60,7 +60,7 @@ public sealed class TmdbClientTests
         Assert.Equal("Matrix", record.Title);
         Assert.Equal("The Matrix", record.OriginalTitle);
         Assert.Equal(82, record.Rating);
-        Assert.Equal("16", record.ContentRating);
+        Assert.Equal("DE:16", record.ContentRating);
         Assert.Equal(TimeSpan.FromMinutes(136), record.Runtime);
         Assert.Equal(["Action"], record.Genres);
         Assert.Equal(["dystopia"], record.Tags);

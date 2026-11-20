@@ -13,11 +13,28 @@ public sealed record ItemViewer(Guid UserId, bool IsAdmin, IReadOnlySet<Guid> Li
     public static ItemViewer Admin(Guid userId) => new(userId, true, new HashSet<Guid>(), null, UnratedPolicy.Show);
 
     /// <summary>
-    /// Dieselbe Regel wie <c>VisibleItemsFor</c> für ein einzelnes Item, im Speicher (Events, Cache). Bis Plan
-    /// <c>m1-age</c> nur der Bibliothekszugriff, <paramref name="effectiveAgeRating"/> wirkt danach mit
-    /// <see cref="MaxAge"/> und <see cref="UnratedPolicy"/>.
+    /// Dieselbe Regel wie <c>VisibleItemsFor</c> für ein einzelnes Item, im Speicher (Events, Cache): Bibliothekszugriff,
+    /// dann die Altersfreigabe. Ohne <see cref="MaxAge"/> keine Grenze, sonst <paramref name="effectiveAgeRating"/> ≤
+    /// <see cref="MaxAge"/>, ein Item ohne Stufe nach <see cref="UnratedPolicy"/>. Admins ohne beides.
     /// </summary>
-    public bool CanSee(Guid libraryId, int? effectiveAgeRating) => IsAdmin || LibraryIds.Contains(libraryId);
+    public bool CanSee(Guid libraryId, int? effectiveAgeRating)
+    {
+        if (IsAdmin)
+            return true;
+        if (!LibraryIds.Contains(libraryId))
+            return false;
+        if (MaxAge is not { } max)
+            return true;
+        return effectiveAgeRating is { } age ? age <= max : UnratedPolicy == UnratedPolicy.Show;
+    }
+}
+
+/// <summary>Die Stufen der Altersfreigabe (Glossar „Altersfreigabe“): <c>AgeRating</c>, <c>MaxAge</c>.</summary>
+public static class AgeRatingStages
+{
+    public static IReadOnlyList<int> All { get; } = [0, 6, 12, 16, 18];
+
+    public static bool IsValid(int value) => value is 0 or 6 or 12 or 16 or 18;
 }
 
 /// <summary>
@@ -50,8 +67,8 @@ public interface IItemVisibilityCache
 
 /// <summary>
 /// Länder, für die es eine Tabelle <c>ContentRating</c> → <c>AgeRating</c> gibt (Auswahl <c>RatingCountry</c> einer
-/// Bibliothek, <c>GET /libraries/rating-countries</c>). Bis Plan <c>m1-age</c> leer, der Plan registriert die echte
-/// Umsetzung im Modul.
+/// Bibliothek, <c>GET /libraries/rating-countries</c>). Umsetzung <c>Metadata/AgeRatings/AgeRatingTables</c>, im
+/// Metadaten-Modul registriert (der Host registriert vorher eine leere Liste).
 /// </summary>
 public interface IRatingCountryCatalog
 {

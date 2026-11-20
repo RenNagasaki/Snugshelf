@@ -369,8 +369,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the role. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
-         * @description 409 user.last_admin (D38).
+         * Change role and age limit. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
+         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. 400 request.bad_request: maxAge together with clearMaxAge, or an invalid value. 409 user.last_admin (D38).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -1210,7 +1210,11 @@ export interface components {
             programs: components["schemas"]["BundledProgram"][];
         };
         UserPatchRequest: {
-            role: null | string;
+            role?: null | string;
+            /** Format: int32 */
+            maxAge?: null | number | string;
+            clearMaxAge?: null | boolean;
+            unratedPolicy?: null | string;
         };
         UserView: {
             /** Format: uuid */
@@ -1227,6 +1231,9 @@ export interface components {
             lastLoginAt: null | string;
             /** Format: date-time */
             lastActivityAt: null | string;
+            /** Format: int32 */
+            maxAge: null | number | string;
+            unratedPolicy: string;
         };
     };
     responses: never;

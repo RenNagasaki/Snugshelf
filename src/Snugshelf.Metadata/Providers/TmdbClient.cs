@@ -133,7 +133,11 @@ public sealed class TmdbClient
             record.CollectionName = Str(collection, "name");
             record.CollectionTmdbId = collection["id"]?.ToString();
         }
-        record.ContentRating = isShow ? ShowCertification(json, ratingCountry) : MovieCertification(json, ratingCountry);
+        // Mit Länderpräfix (D66 Punkt 11): Nach einem Wechsel von RatingCountry ohne Freigabe des neuen Landes bleibt der
+        // alte Rohwert stehen und wird weiter über die Tabelle seines Landes bewertet.
+        record.ContentRating = (isShow ? ShowCertification(json, ratingCountry) : MovieCertification(json, ratingCountry)) is { } certification
+            ? $"{ratingCountry}:{certification}"
+            : null;
         AddCredits(json["credits"] as JsonObject, record);
         AddImage(record, ImageKind.Poster, Str(json, "poster_path"));
         AddImage(record, ImageKind.Backdrop, Str(json, "backdrop_path"));
