@@ -37,6 +37,9 @@ public interface IDatabaseProvider
     /// <summary>Backup und Restore dieser DB samt Restore-Marke (M1, DATABASE.md „Backup und Restore“).</summary>
     Backup.IDatabaseBackup CreateBackup();
 
+    /// <summary>Pflege dieser DB für den Job <c>db-maintenance</c> (D66 Punkt 8, DATABASE.md „Fähigkeiten“).</summary>
+    Maintenance.IDatabaseMaintenance CreateMaintenance();
+
     /// <summary>Für <c>/health/ready</c>: Verbindung möglich?</summary>
     Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken);
 }

@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Snugshelf.Core.Data;
 using Snugshelf.Data.Backup;
+using Snugshelf.Data.Maintenance;
 using Snugshelf.Data.Sqlite.Backup;
+using Snugshelf.Data.Sqlite.Maintenance;
 
 namespace Snugshelf.Data.Sqlite;
 
@@ -70,6 +72,8 @@ public sealed class SqliteProvider(string databasePath, string mountsFile = Netw
     public IInstanceLock CreateInstanceLock() => new SqliteInstanceLock(DatabasePath + InstanceLockSuffix);
 
     public IDatabaseBackup CreateBackup() => new SqliteBackup(this);
+
+    public IDatabaseMaintenance CreateMaintenance() => new SqliteMaintenance(this);
 
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {

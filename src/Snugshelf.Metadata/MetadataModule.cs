@@ -5,6 +5,8 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
@@ -26,6 +28,7 @@ public static class MetadataModule
         services.AddSingleton<ImageStore>();
         services.AddSingleton<IImageFiles>(sp => sp.GetRequiredService<ImageStore>());
         services.AddSingleton<ImageService>();
+        services.AddSingleton<IHousekeepingStep, OrphanMetadataStep>();
         services.AddSingleton<SafeDownloader>();
         services.AddSingleton<ITmdbClientProvider, TmdbClientProvider>();
         services.AddSingleton<MetadataRefresher>();
