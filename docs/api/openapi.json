@@ -416,6 +416,105 @@
         }
       }
     },
+    "/api/v1/libraries/{id}/scan": {
+      "post": {
+        "tags": [
+          "Libraries"
+        ],
+        "summary": "Scan a library: without folders a full scan, otherwise a partial scan of these folders. Runs as job scan.",
+        "description": "A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting. Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.",
+        "operationId": "scanLibrary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ScanStartRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/notices": {
       "get": {
         "tags": [
@@ -2558,6 +2657,20 @@
           }
         }
       },
+      "ScanStartRequest": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SetupRequest": {
         "required": [
           "setupToken",
@@ -2730,13 +2843,13 @@
       "name": "Events"
     },
     {
+      "name": "Libraries"
+    },
+    {
       "name": "Admin"
     },
     {
       "name": "Account"
-    },
-    {
-      "name": "Libraries"
     }
   ]
 }

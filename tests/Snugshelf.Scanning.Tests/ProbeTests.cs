@@ -1,0 +1,92 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Snugshelf.Core.Entities;
+using Snugshelf.Scanning.Probing;
+
+namespace Snugshelf.Scanning.Tests;
+
+/// <summary>ffprobe-Analyse (ARCHITECTURE §5 Schritt 3): Abbildung der JSON-Ausgabe und ein echter Lauf auf einer kleinen Datei.</summary>
+public class ProbeTests
+{
+    [Fact]
+    public void Output_maps_versions_and_streams()
+    {
+        const string json = """
+        {
+          "streams": [
+            { "index": 0, "codec_name": "hevc", "codec_type": "video", "width": 3840, "height": 2160, "color_transfer": "smpte2084",
+              "disposition": { "default": 1, "forced": 0, "attached_pic": 0 } },
+            { "index": 1, "codec_name": "eac3", "codec_type": "audio", "channels": 6,
+              "disposition": { "default": 1, "forced": 0 }, "tags": { "language": "ger", "title": "Deutsch DD+" } },
+            { "index": 2, "codec_name": "subrip", "codec_type": "subtitle",
+              "disposition": { "default": 0, "forced": 1 }, "tags": { "LANGUAGE": "und" } },
+            { "index": 3, "codec_name": "mjpeg", "codec_type": "video", "disposition": { "attached_pic": 1 } },
+            { "index": 4, "codec_name": "ttf", "codec_type": "attachment" }
+          ],
+          "format": { "format_name": "matroska,webm", "duration": "5400.250000", "bit_rate": "25000000" }
+        }
+        """;
+        var result = FfprobeOutput.Parse(json, "/media/Movie (2010)/Movie (2010).MKV");
+
+        Assert.NotNull(result);
+        Assert.Equal(("mkv", 25_000_000L, 3840, 2160, "HDR10"), (result.Container, result.Bitrate, result.Width, result.Height, result.VideoRange));
+        Assert.Equal(TimeSpan.FromSeconds(5400.25), result.Runtime);
+        Assert.Equal(
+            [
+                new ProbedStream(0, MediaStreamType.Video, "hevc", null, null, null, true, false),
+                new ProbedStream(1, MediaStreamType.Audio, "eac3", "ger", "Deutsch DD+", 6, true, false),
+                new ProbedStream(2, MediaStreamType.Subtitle, "subrip", null, null, null, false, true),
+            ],
+            result.Streams);
+    }
+
+    [Theory]
+    [InlineData("""{ "codec_type": "video", "color_transfer": "arib-std-b67" }""", "HLG")]
+    [InlineData("""{ "codec_type": "video", "color_transfer": "bt709" }""", "SDR")]
+    [InlineData("""{ "codec_type": "video", "color_transfer": "smpte2084", "side_data_list": [ { "side_data_type": "DOVI configuration record" } ] }""", "DV")]
+    public void Video_range_follows_transfer_and_dolby_vision_side_data(string stream, string expected)
+    {
+        Assert.Equal(expected, FfprobeOutput.Parse($$"""{ "streams": [ {{stream}} ], "format": {} }""", "a.mkv")!.VideoRange);
+    }
+
+    [Fact]
+    public void Broken_output_is_no_result()
+    {
+        Assert.Null(FfprobeOutput.Parse("not json", "a.mkv"));
+        Assert.Null(FfprobeOutput.Parse("[]", "a.mkv"));
+    }
+
+    /// <summary>Echter Lauf. In der CI aus jellyfin-ffmpeg (.test-server), lokal aus dem PATH.</summary>
+    [Fact]
+    public async Task Real_ffprobe_reads_the_sample_file()
+    {
+        if (FfprobeMediaProbe.Locate() is null)
+            Assert.Skip("ffprobe is not installed.");
+        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "probe-sample.mkv");
+
+        var result = await new FfprobeMediaProbe(NullLogger<FfprobeMediaProbe>.Instance).ProbeAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result);
+        Assert.Equal(("mkv", 64, 48, "SDR"), (result.Container, result.Width, result.Height, result.VideoRange));
+        Assert.Equal([MediaStreamType.Video, MediaStreamType.Audio], result.Streams.Select(s => s.Type));
+        var audio = result.Streams[1];
+        Assert.Equal(("aac", "ger", "Deutsch", true), (audio.Codec, audio.Language, audio.Title, audio.IsDefault));
+        Assert.InRange(result.Runtime!.Value.TotalSeconds, 0.5, 2);
+    }
+
+    [Fact]
+    public async Task Unreadable_file_gives_no_result()
+    {
+        if (FfprobeMediaProbe.Locate() is null)
+            Assert.Skip("ffprobe is not installed.");
+        var path = Path.Combine(Path.GetTempPath(), "snugshelf-probe-" + Guid.NewGuid().ToString("N") + ".mkv");
+        await File.WriteAllTextAsync(path, "not a video", TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Null(await new FfprobeMediaProbe(NullLogger<FfprobeMediaProbe>.Instance).ProbeAsync(path, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

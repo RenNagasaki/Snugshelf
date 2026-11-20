@@ -4,4 +4,8 @@
     <ProjectReference Include="../../src/Snugshelf.LibraryTypes.Video/Snugshelf.LibraryTypes.Video.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../fixtures/scanning/parser-table.tsv" Link="fixtures/parser-table.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

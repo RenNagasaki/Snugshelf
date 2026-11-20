@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Text.Json;
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Scanning.Probing;
+
+/// <summary>
+/// Liest die Ausgabe von <c>ffprobe -print_format json -show_format -show_streams</c>. Eigene Klasse ohne Prozess, damit die
+/// Abbildung (HDR, Sprachen, Bild-Anhänge) mit gespeicherten Ausgaben testbar ist.
+/// </summary>
+public static class FfprobeOutput
+{
+    private const int MaxTitleLength = 500;
+    private const int MaxCodecLength = 64;
+    private const int MaxLanguageLength = 35;
+
+    public static ProbeResult? Parse(string json, string path)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(path);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return null;
+            var format = root.TryGetProperty("format", out var f) && f.ValueKind == JsonValueKind.Object ? f : default;
+            var streams = new List<ProbedStream>();
+            int? width = null, height = null;
+            string? range = null;
+            if (root.TryGetProperty("streams", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var stream in list.EnumerateArray())
+                {
+                    if (Map(stream) is not { } mapped)
+                        continue;
+                    streams.Add(mapped);
+                    if (mapped.Type == MediaStreamType.Video && width is null)
+                    {
+                        width = Int(stream, "width");
+                        height = Int(stream, "height");
+                        range = VideoRange(stream);
+                    }
+                }
+            }
+
+            var extension = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+            var duration = format.ValueKind == JsonValueKind.Object ? Double(format, "duration") : null;
+            return new ProbeResult(
+                Container: extension.Length is > 0 and <= MaxCodecLength ? extension : null,
+                Bitrate: format.ValueKind == JsonValueKind.Object ? Long(format, "bit_rate") : null,
+                Width: width,
+                Height: height,
+                VideoRange: range,
+                Runtime: duration is > 0 and < 1e7 ? TimeSpan.FromSeconds(duration.Value) : null,
+                Streams: streams);
+        }
+    }
+
+    private static ProbedStream? Map(JsonElement stream)
+    {
+        var codecType = String(stream, "codec_type");
+        var disposition = stream.TryGetProperty("disposition", out var d) && d.ValueKind == JsonValueKind.Object ? d : default;
+        MediaStreamType type;
+        switch (codecType)
+        {
+            case "video":
+                // Cover-Bilder in MKV/MP4 sind „video“ mit attached_pic, keine Spur.
+                if (Flag(disposition, "attached_pic"))
+                    return null;
+                type = MediaStreamType.Video;
+                break;
+            case "audio":
+                type = MediaStreamType.Audio;
+                break;
+            case "subtitle":
+                type = MediaStreamType.Subtitle;
+                break;
+            default:
+                return null;
+        }
+        var tags = stream.TryGetProperty("tags", out var t) && t.ValueKind == JsonValueKind.Object ? t : default;
+        var language = tags.ValueKind == JsonValueKind.Object ? Tag(tags, "language") : null;
+        if (language is "und" or "unk" or "")
+            language = null;
+        return new ProbedStream(
+            Index: Int(stream, "index") ?? 0,
+            Type: type,
+            Codec: Truncate(String(stream, "codec_name"), MaxCodecLength),
+            Language: Truncate(language, MaxLanguageLength),
+            Title: Truncate(tags.ValueKind == JsonValueKind.Object ? Tag(tags, "title") : null, MaxTitleLength),
+            Channels: type == MediaStreamType.Audio ? Int(stream, "channels") : null,
+            IsDefault: Flag(disposition, "default"),
+            IsForced: Flag(disposition, "forced"));
+    }
+
+    /// <summary><c>SDR</c>, <c>HDR10</c>, <c>HLG</c> oder <c>DV</c> (Dolby Vision über die Side-Data der Spur).</summary>
+    private static string VideoRange(JsonElement stream)
+    {
+        if (stream.TryGetProperty("side_data_list", out var sideData) && sideData.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var entry in sideData.EnumerateArray())
+            {
+                var kind = String(entry, "side_data_type");
+                if (kind is not null && kind.Contains("DOVI", StringComparison.OrdinalIgnoreCase))
+                    return "DV";
+            }
+        }
+        if (String(stream, "codec_name") is "dvhe" or "dvh1")
+            return "DV";
+        return String(stream, "color_transfer") switch
+        {
+            "smpte2084" => "HDR10",
+            "arib-std-b67" => "HLG",
+            _ => "SDR",
+        };
+    }
+
+    private static string? Tag(JsonElement tags, string name)
+    {
+        foreach (var property in tags.EnumerateObject())
+        {
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                return property.Value.GetString();
+        }
+        return null;
+    }
+
+    private static bool Flag(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.GetInt32() == 1;
+
+    private static string? String(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static int? Int(JsonElement element, string name) => element.TryGetProperty(name, out var value) switch
+    {
+        true when value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var i) => i,
+        true when value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) => i,
+        _ => null,
+    };
+
+    private static long? Long(JsonElement element, string name) => element.TryGetProperty(name, out var value) switch
+    {
+        true when value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var l) => l,
+        true when value.ValueKind == JsonValueKind.String && long.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) => l,
+        _ => null,
+    };
+
+    private static double? Double(JsonElement element, string name) => element.TryGetProperty(name, out var value) switch
+    {
+        true when value.ValueKind == JsonValueKind.Number => value.GetDouble(),
+        true when value.ValueKind == JsonValueKind.String && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) => v,
+        _ => null,
+    };
+
+    private static string? Truncate(string? value, int max) => value is { Length: > 0 } && value.Length > max ? value[..max] : value;
+}

@@ -288,6 +288,7 @@
       "snugshelf.scanning": {
         "type": "Project",
         "dependencies": {
+          "Cronos": "[0.13.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
