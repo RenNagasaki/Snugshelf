@@ -166,10 +166,6 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
     {
         Client.Dispose();
         await host.DisposeAsync();
-        // Offene Verbindungen der Test-DB sofort schließen: Viele Postgres-Tests nacheinander sprengen sonst max_connections.
-        // Der Host baut die Verbindungszeichenkette selbst, deshalb alle Pools (offene Verbindungen schließen erst bei Rückgabe).
-        if (db.ConnectionString is not null)
-            Npgsql.NpgsqlConnection.ClearAllPools();
         db.Dispose();
     }
 }

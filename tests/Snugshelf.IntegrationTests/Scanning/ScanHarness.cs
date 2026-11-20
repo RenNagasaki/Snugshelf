@@ -135,9 +135,6 @@ internal sealed class ScanHarness : IAsyncDisposable
     {
         _subscription.Dispose();
         await Host.DisposeAsync();
-        // Jede Test-DB hat eigene Npgsql-Pools, ihre Leerlauf-Verbindungen sonst bis zu 5 min offen (max_connections des Containers).
-        if (_db.Kind == DatabaseKind.Postgres)
-            Npgsql.NpgsqlConnection.ClearAllPools();
         _db.Dispose();
     }
 }

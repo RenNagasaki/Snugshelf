@@ -81,8 +81,19 @@ public sealed class TestDatabase : IDisposable
     public SnugshelfDbContextFactory CreateContexts() =>
         new(CreateProvider(), configure: b => b.AddInterceptors(new ForbiddenSqlGuard()));
 
+    /// <summary>
+    /// Leert den Pool der eigenen DB (sonst bleiben Leerlauf-Verbindungen bis zu 5 min offen). Bei Postgres reicht der
+    /// Pool zu <see cref="ConnectionString"/>: Der Host nutzt genau diese Zeichenkette, seine übrigen Verbindungen sind
+    /// ungepoolt (<c>PostgresProvider.Unpooled</c>). Vorher den Host entsorgen, offene Verbindungen schließen erst bei Rückgabe.
+    /// </summary>
     public void Dispose()
     {
+        if (ConnectionString is not null)
+        {
+            using var connection = new Npgsql.NpgsqlConnection(ConnectionString);
+            Npgsql.NpgsqlConnection.ClearPool(connection);
+        }
+
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(Root))
             Directory.Delete(Root, recursive: true);
