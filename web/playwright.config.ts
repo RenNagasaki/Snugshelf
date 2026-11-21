@@ -45,6 +45,10 @@ const external = process.env.E2E_PREFIX_URL !== undefined && process.env.E2E_LAN
 const prefixUrl = process.env.E2E_PREFIX_URL ?? `http://127.0.0.1:${prefixPort}/snug/`;
 const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 
+// Ergebnisse (Traces, JUnit): verify.js setzt je Lauf ein eigenes Verzeichnis, damit sich zwei Läufe im selben Checkout
+// nicht die Traces löschen. Die CI nimmt den Standard (Artefakte unter web/e2e-results).
+const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
+
 const adminSpec = /admin\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
@@ -55,8 +59,8 @@ export default defineConfig({
   workers: 2,
   retries: 0,
   forbidOnly: process.env.CI !== undefined,
-  reporter: process.env.CI === undefined ? 'list' : [['list'], ['junit', { outputFile: 'e2e-results/junit.xml' }]],
-  outputDir: 'e2e-results/artifacts',
+  reporter: process.env.CI === undefined ? 'list' : [['list'], ['junit', { outputFile: join(results, 'junit.xml') }]],
+  outputDir: join(results, 'artifacts'),
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [

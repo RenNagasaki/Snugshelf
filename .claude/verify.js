@@ -106,12 +106,24 @@ function freePorts(count) {
   return ports;
 }
 const [prefixPort, lanPort] = freePorts(2);
+// Eigenes Ergebnisverzeichnis je Lauf: Zwei Läufe im selben Checkout (auch der Stop-Hook neben einem eigenen) teilten
+// sich web/e2e-results, Playwright leert es beim Start und löschte dem anderen die Traces (ENOENT, E2E rot).
+// Bei Grün weg, bei Rot bleibt es für den Trace, Reste älter als ein Tag räumt der nächste Lauf.
+const results = path.join(web, "e2e-results");
+const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+for (const entry of fs.existsSync(results) ? fs.readdirSync(results) : []) {
+  const dir = path.join(results, entry);
+  if (entry.startsWith("verify-") && fs.statSync(dir).mtimeMs < dayAgo) fs.rmSync(dir, { recursive: true, force: true });
+}
+const runResults = path.join(results, `verify-${process.pid}-${prefixPort}`);
 step(
-  `web: e2e auf Port ${prefixPort}/${lanPort} (Playwright; Browser fehlt: cd web && npx playwright install chromium)`,
+  `web: e2e auf Port ${prefixPort}/${lanPort} (Playwright; Browser fehlt: cd web && npx playwright install chromium; ` +
+    `Ergebnisse in ${path.relative(root, runResults)})`,
   "npx",
   ["playwright", "test"],
   web,
-  { ...process.env, E2E_PREFIX_PORT: prefixPort, E2E_LAN_PORT: lanPort },
+  { ...process.env, E2E_PREFIX_PORT: prefixPort, E2E_LAN_PORT: lanPort, E2E_RESULTS_DIR: runResults },
 );
+fs.rmSync(runResults, { recursive: true, force: true });
 
 console.log("\nverify: GRÜN");
