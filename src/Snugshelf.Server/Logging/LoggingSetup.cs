@@ -21,16 +21,28 @@ public static class LoggingSetup
         return services;
     }
 
+    /// <summary>Kategorie der EF-Core-Logs je ausgeführter SQL-Abfrage („Executed DbCommand“).</summary>
+    public const string SqlCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
+
+    /// <summary>
+    /// Stufen je Kategorie (D70). <c>Microsoft.AspNetCore</c> bleibt auf <c>Warning</c>. Die SQL-Abfragen von EF Core
+    /// loggen erst ab <c>Logging:MinimumLevel=Debug</c>, sonst ab <c>Warning</c>: Auf <c>Information</c> schreibt jede
+    /// Abfrage eine Zeile (ein <c>library-delete</c> von 50.000 Items gut 600 MB), gescheiterte Abfragen loggt EF als <c>Error</c>.
+    /// </summary>
+    internal static LoggerConfiguration ApplyLevels(LoggerConfiguration lc, LogEventLevel level) =>
+        lc.MinimumLevel.Is(level)
+            // „Request starting/finished“ von ASP.NET doppelt das Request-Log und enthält die Query (Masking greift trotzdem).
+            .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
+            .MinimumLevel.Override(SqlCommandCategory, level <= LogEventLevel.Debug ? level : (LogEventLevel)Math.Max((int)level, (int)LogEventLevel.Warning));
+
     internal static void Configure(LoggerConfiguration lc, SettingsLoadResult result, IHostEnvironment environment, IServiceProvider? services)
     {
         var level = LogEventLevel.Information;
         if (result.Settings is { } s && Enum.TryParse<LogEventLevel>(s.Logging.MinimumLevel, ignoreCase: true, out var configured))
             level = configured;
 
-        lc.MinimumLevel.Is(level)
-            // „Request starting/finished“ von ASP.NET doppelt das Request-Log und enthält die Query (Masking greift trotzdem).
-            .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
+        ApplyLevels(lc, level)
             .Enrich.FromLogContext()
             .Enrich.With<MaskingEnricher>();
 
