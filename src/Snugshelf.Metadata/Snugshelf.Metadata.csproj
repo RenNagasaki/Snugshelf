@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Snugshelf.Metadata.Tests" />
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
   </ItemGroup>
 
 </Project>

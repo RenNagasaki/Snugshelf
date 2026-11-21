@@ -204,27 +204,35 @@ public sealed partial class MetadataRefreshJobHandler(
     /// <summary>
     /// Die Items der obersten Ebene zu den genannten (Episode → Serie). Genannte entfernte Items nur mit <paramref name="includeRemoved"/>
     /// (der Job nimmt sie immer mit: Ein Scan meldet ein Item, das in diesem Lauf ganz fehlt, für den Rückweg nach D67).
+    /// Abfrage in Blöcken zu <see cref="IdChunk"/> (B1-a): Zusammengeführte Aufträge nach einem Vollscan tragen alle IDs des
+    /// Scans, EF Core macht unter SQLite aus <c>Contains</c> einen Parameter je ID (Grenze 32.766).
     /// </summary>
     internal static async Task<List<Guid>> TopLevelAsync(SnugshelfDbContext db, Guid libraryId, IReadOnlyList<Guid> ids, bool includeRemoved, CancellationToken cancellationToken)
     {
         var result = new HashSet<Guid>();
-        var pending = ids.Distinct().ToList();
+        var pending = new HashSet<Guid>(ids);
         for (var depth = 0; depth < 8 && pending.Count > 0; depth++)
         {
-            var rows = await db.Items.AsNoTracking().Where(i => pending.Contains(i.Id) && i.LibraryId == libraryId)
-                .Select(i => new { i.Id, i.ParentId, i.RemovedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
-            pending = [];
-            foreach (var row in rows)
+            var parents = new HashSet<Guid>();
+            foreach (var chunk in pending.Chunk(IdChunk))
             {
-                if (row.ParentId is { } parent)
-                    pending.Add(parent);
-                else if (includeRemoved || row.RemovedAt is null)
-                    result.Add(row.Id);
+                var rows = await db.Items.AsNoTracking().Where(i => chunk.Contains(i.Id) && i.LibraryId == libraryId)
+                    .Select(i => new { i.Id, i.ParentId, i.RemovedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var row in rows)
+                {
+                    if (row.ParentId is { } parent)
+                        parents.Add(parent);
+                    else if (includeRemoved || row.RemovedAt is null)
+                        result.Add(row.Id);
+                }
             }
-            pending = [.. pending.Distinct()];
+            pending = parents;
         }
         return [.. result];
     }
+
+    /// <summary>IDs je Abfrage in <see cref="TopLevelAsync"/>, wie <c>ItemVisibilityCache</c>.</summary>
+    internal const int IdChunk = 500;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Refresh of item {ItemId} hit a write conflict, retrying")]
     private static partial void LogRetry(ILogger logger, Exception exception, Guid itemId);
