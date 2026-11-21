@@ -18,6 +18,10 @@
       "item-purge": "Purge item",
       "library-delete": "Delete library",
       "housekeeping": "Housekeeping"
+    },
+    "result": {
+      "reactivate-ambiguous": "Not merged (ambiguous)",
+      "reactivated": "Merged"
     }
   },
   "admin": {

@@ -18,6 +18,10 @@
       "item-purge": "Eintrag endgültig löschen",
       "library-delete": "Bibliothek löschen",
       "housekeeping": "Aufräumen"
+    },
+    "result": {
+      "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
+      "reactivated": "Zusammengeführt"
     }
   },
   "admin": {

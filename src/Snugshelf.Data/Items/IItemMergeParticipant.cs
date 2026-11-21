@@ -31,10 +31,11 @@ public sealed record ItemMerge(
 /// FK (<c>RESTRICT</c>). In M1 gibt es keinen, <c>IEnumerable&lt;IItemMergeParticipant&gt;</c> ist leer.
 /// <para>Ablauf beim Aufrufer (<c>MetadataRefresher</c>, im Job <c>metadata-refresh</c> unter <c>scan:{lib}</c>):
 /// <see cref="LockKeysAsync"/> aller Teilnehmer, die Schlüssel per <c>AcquireAllAsync</c> holen (nur Ränge über
-/// <c>scan:{lib}</c>, z. B. <c>cleanup-run</c> ab M4, <c>import-source:{id}</c> ab M3.5), und zwar vor dem ersten Schreiben
-/// der Transaktion. Dann <see cref="CheckAsync"/> aller, bei einer Ablehnung kein Zusammenführen. Danach
-/// <see cref="ApplyAsync"/> aller, dann verschiebt der Kern Versionen und Kinder und löscht die Quell-Items. Teilnehmer
-/// speichern nicht selbst, das tut der Aufrufer nach allen, im selben Kontext und in derselben Transaktion.</para>
+/// <c>scan:{lib}</c>, z. B. <c>cleanup-run</c> ab M4, <c>import-source:{id}</c> ab M3.5), und zwar vor <c>BeginTransaction</c>
+/// (D67 Punkt 6): Fehlen sie, rollt der Job das Item zurück, holt sie und wiederholt es. Dann <see cref="CheckAsync"/> aller,
+/// bei einer Ablehnung kein Zusammenführen. Danach verschiebt der Kern Versionen und Kinder (im Kontext, noch nicht
+/// gespeichert), dann <see cref="ApplyAsync"/> aller, dann speichert der Aufrufer und löscht die Quell-Items (D67 Punkt 4).
+/// Teilnehmer speichern nicht selbst, im selben Kontext und in derselben Transaktion.</para>
 /// </summary>
 public interface IItemMergeParticipant
 {

@@ -69,7 +69,9 @@
       "refresh_failed": "The metadata could not be refreshed.",
       "provider_unavailable": "A metadata provider cannot be reached.",
       "ordering_failed": "The episode ordering could not be loaded.",
-      "rating_unmapped": "Items of this library have a content rating without an age rating for the chosen country. Users with an age limit see them as unrated."
+      "rating_unmapped": "Items of this library have a content rating without an age rating for the chosen country. Users with an age limit see them as unrated.",
+      "reactivate_ambiguous": "A new item matches a removed or missing item by its id but could not be merged unambiguously. Details are below.",
+      "reactivated": "A new item was merged into a removed or missing item with the same id. The item keeps that id and its history."
     }
   }
 }

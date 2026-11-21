@@ -307,7 +307,8 @@ public sealed partial class ItemService(
 
     /// <summary>
     /// Fix-Match: ersetzt die externen IDs durch die genannte, macht sie fest und meldet <c>ItemIdentityChanged</c> nach dem
-    /// Commit. Danach holt ein Refresh die Metadaten zur neuen ID (ergänzt fehlende IDs, ersetzt keine).
+    /// Commit. Danach holt ein Refresh die Metadaten zur neuen ID (ergänzt fehlende IDs, ersetzt keine) und führt bei
+    /// passender ID mit einem entfernten oder fehlenden Item zusammen (D67). Ist das Item weggeführt, 404 <c>item.not_found</c>.
     /// </summary>
     public async Task<ItemResult<JobEnqueueResult>> MatchAsync(Guid id, ItemMatchInput input, CancellationToken cancellationToken)
     {
@@ -322,10 +323,14 @@ public sealed partial class ItemService(
 
         Guid libraryId;
         bool changed;
-        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        try
         {
+            await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            var item = await db.Items.SingleAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+            // Ein Refresh kann das Item seit WritableAsync zusammengeführt haben (D67 Punkt 8).
+            var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+            if (item is null)
+                return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
             libraryId = item.LibraryId;
             var before = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == id)
                 .ToDictionaryAsync(e => e.Provider, e => e.Value, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
@@ -337,6 +342,14 @@ public sealed partial class ItemService(
             item.UpdatedAt = time.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // Weggeführt zwischen Lesen und Speichern → 404, sonst ein anderer Schreiber → 409 (D67 Punkt 8).
+            await using var check = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            return await check.Items.AnyAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false)
+                ? ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status409Conflict, ConflictCode, "The item was changed in the meantime.")
+                : ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
         }
         if (changed)
             events.Publish(new ItemIdentityChanged(libraryId, [id]));

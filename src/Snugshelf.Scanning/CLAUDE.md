@@ -13,7 +13,8 @@ Ablauf und Entscheidungen: `docs/ARCHITECTURE.md` §5 „Umsetzung (M1 `m1-scan`
 
 ## Regeln und Stolpersteine
 - Items nie über Titel wiederfinden (der Match ändert ihn): oberstes Item über `AnchorKey` (+ Ordner-ID), darunter über (Eltern, Art, Nummer).
-- Der Scan schreibt keine `ExternalId` und kein `ItemIdentityChanged` (gehört `m1-metadata`), nur Hinweise in `ParsedItem.ExternalIds`.
+- Der Scan schreibt keine `ExternalId` und kein `ItemIdentityChanged` (gehört `m1-metadata`), nur Hinweise in `ParsedItem.ExternalIds` (der Refresh liest die Pfad-Tags selbst über `ParsePath`, D67).
+- `TouchWhollyMissing` (M1 Welle 2.2, D67 Punkt 1): Fehlt in einem Lauf die letzte Datei eines obersten Items samt Nachkommen, steht es zusätzlich in `ItemsScanned`, damit sein Refresh den Rückweg des Zusammenführens prüft. Sonst ändert das Zusammenführen am Scanner nichts: Der Anker kommt aus den Dateien, nach dem Zusammenführen trägt das Ziel die neue Datei, der nächste Scan findet es also.
 - `MTime` wird vor dem Vergleich auf µs gekürzt (`SnugshelfDbContext.TruncateToMicroseconds`), sonst gilt jede Datei als geändert.
 - Fehlercodes in `ScanErrors` (`scan.mass_loss`, `scan.folder_unavailable`, `library.*` wie im `LibraryService`), Endpunkt-Code `scan.folder_outside_library` in `Server/Scanning/ScanRequests`.
 - Integrationstests (`tests/Snugshelf.IntegrationTests/Scanning/`): `ScanHarness` startet den echten Host mit Fake-Uhr, `FakeProbe`, `FakeArrDates` und `Library:FileWatcher=false` (sonst stellt der Watcher Teil-Scans in fremde Tests ein).
