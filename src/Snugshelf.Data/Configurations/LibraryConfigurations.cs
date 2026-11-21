@@ -54,6 +54,8 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.Kind).HasConversion<string>().HasMaxLength(32);
         builder.Property(i => i.Title).HasMaxLength(Item.MaxTitleLength);
         builder.Property(i => i.SortTitle).HasMaxLength(Item.MaxTitleLength);
+        builder.Property(i => i.SortKey).HasMaxLength(Item.MaxSortKeyLength);
+        builder.Property(i => i.SearchText).HasMaxLength(Item.MaxSearchTextLength);
         builder.Property(i => i.OriginalTitle).HasMaxLength(Item.MaxTitleLength);
         builder.Property(i => i.AddedAtSource).HasConversion<string>().HasMaxLength(16);
         builder.Property(i => i.Summary).HasMaxLength(20000);
@@ -62,7 +64,9 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.ExtraJson).HasMaxLength(20000);
         builder.HasOne<Library>().WithMany().HasForeignKey(i => i.LibraryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ParentId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(i => new { i.LibraryId, i.Kind, i.SortTitle });
+        // Sortierung `title`, Cursor und A–Z laufen auf SortKey (M2 Welle 0a), Id als letzter Teil des Keysets.
+        builder.HasIndex(i => new { i.LibraryId, i.Kind, i.SortKey, i.Id });
+        builder.HasIndex(i => new { i.LibraryId, i.Kind, i.AddedAt });
         builder.HasIndex(i => new { i.ParentId, i.IndexNumber });
     }
 }

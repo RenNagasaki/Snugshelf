@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 
 namespace Snugshelf.Data;
 
@@ -66,6 +67,10 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ItemCollection> ItemCollections => Set<ItemCollection>();
 
+    public DbSet<PlayEvent> PlayEvents => Set<PlayEvent>();
+
+    public DbSet<UserItemState> UserItemStates => Set<UserItemState>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
@@ -109,6 +114,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
                 continue;
             if (entry.State == EntityState.Modified && entry.Entity is IVersioned versioned)
                 versioned.Version++;
+            if (entry.Entity is Item item)
+                ApplyTextKeys(item);
             foreach (var property in entry.Properties)
             {
                 if (property.CurrentValue is DateTimeOffset value && value.Ticks % TimeSpan.TicksPerMicrosecond != 0)
@@ -116,6 +123,23 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
             }
         }
     }
+
+    /// <summary>
+    /// <see cref="Item.SortKey"/> und <see cref="Item.SearchText"/> aus den Titeln (M2 Welle 0a). Eine Stelle für alle
+    /// Schreibwege über den Kontext; <c>ExecuteUpdate</c> auf Titel gibt es nicht.
+    /// </summary>
+    public static void ApplyTextKeys(Item item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var sortKey = Clip(TextKeys.SortKey(item.SortTitle), Item.MaxSortKeyLength);
+        if (!string.Equals(item.SortKey, sortKey, StringComparison.Ordinal))
+            item.SortKey = sortKey;
+        var searchText = Clip(TextKeys.SearchText(item.Title, item.OriginalTitle, item.SortTitle), Item.MaxSearchTextLength);
+        if (!string.Equals(item.SearchText, searchText, StringComparison.Ordinal))
+            item.SearchText = searchText;
+    }
+
+    private static string Clip(string value, int length) => value.Length <= length ? value : value[..length];
 
     /// <summary>Kürzt auf Mikrosekunden wie beim Speichern, für Schreibwege an <c>SaveChanges</c> vorbei (<c>ExecuteUpdate</c>).</summary>
     public static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>

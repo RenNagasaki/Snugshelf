@@ -7,7 +7,9 @@ using Snugshelf.Core.Data;
 using Snugshelf.Data.Backup;
 using Snugshelf.Data.Maintenance;
 using Snugshelf.Data.Sqlite.Backup;
+using Snugshelf.Data.Search;
 using Snugshelf.Data.Sqlite.Maintenance;
+using Snugshelf.Data.Sqlite.Search;
 
 namespace Snugshelf.Data.Sqlite;
 
@@ -55,7 +57,7 @@ public sealed class SqliteProvider(
 
     public void CustomizeModel(ModelBuilder model)
     {
-        // NOCASE und SortTitle kommen mit den ersten Text-Spalten (M1).
+        // Die FTS5-Tabelle ItemSearch steht nicht im Modell, nur in der Migration AddPlayHistory (Raw SQL).
     }
 
     public async Task<DatabaseServerCheck> CheckServerAsync(CancellationToken cancellationToken)
@@ -90,6 +92,8 @@ public sealed class SqliteProvider(
     public IDatabaseBackup CreateBackup() => new SqliteBackup(this);
 
     public IDatabaseMaintenance CreateMaintenance() => new SqliteMaintenance(this);
+
+    public ISearchIndex CreateSearchIndex() => new SqliteSearchIndex();
 
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {

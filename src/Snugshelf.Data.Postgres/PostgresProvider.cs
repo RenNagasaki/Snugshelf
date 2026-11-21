@@ -5,6 +5,8 @@ using Snugshelf.Data.Backup;
 using Snugshelf.Data.Maintenance;
 using Snugshelf.Data.Postgres.Backup;
 using Snugshelf.Data.Postgres.Maintenance;
+using Snugshelf.Data.Postgres.Search;
+using Snugshelf.Data.Search;
 
 namespace Snugshelf.Data.Postgres;
 
@@ -20,6 +22,12 @@ public sealed class PostgresProvider(string connectionString, IPostgresClient? c
     public const string CaseInsensitiveCollation = "snugshelf_ci";
 
     public const string TrigramExtension = "pg_trgm";
+
+    /// <summary>Byte-Reihenfolge wie SQLite (<c>BINARY</c>), damit Sortierung und Keyset auf <c>SortKey</c> übereinstimmen.</summary>
+    public const string OrdinalCollation = "C";
+
+    /// <summary>Berechnete Spalte des Suchindex (Schatten-Eigenschaft, nur in Postgres).</summary>
+    public const string SearchVectorColumn = "SearchVector";
 
     public DatabaseKind Kind => DatabaseKind.Postgres;
 
@@ -41,6 +49,13 @@ public sealed class PostgresProvider(string connectionString, IPostgresClient? c
         ArgumentNullException.ThrowIfNull(model);
         model.HasPostgresExtension(TrigramExtension);
         model.HasCollation(CaseInsensitiveCollation, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
+        // Suche und Sortierung (M2 Welle 0a): Suchtext als tsvector (GIN) und Trigramme (GIN), SortKey ordinal wie SQLite.
+        var item = model.Entity<Core.Entities.Item>();
+        item.Property(i => i.SortKey).UseCollation(OrdinalCollation);
+        item.Property<NpgsqlTypes.NpgsqlTsVector>(SearchVectorColumn)
+            .HasComputedColumnSql("""to_tsvector('simple', "SearchText")""", stored: true);
+        item.HasIndex(SearchVectorColumn).HasMethod("gin");
+        item.HasIndex(i => i.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops");
     }
 
     public async Task<DatabaseServerCheck> CheckServerAsync(CancellationToken cancellationToken)
@@ -115,6 +130,8 @@ public sealed class PostgresProvider(string connectionString, IPostgresClient? c
     public IDatabaseBackup CreateBackup() => new PostgresBackup(this, client ?? new LocalPostgresClient());
 
     public IDatabaseMaintenance CreateMaintenance() => new PostgresMaintenance(this);
+
+    public ISearchIndex CreateSearchIndex() => new PostgresSearchIndex();
 
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {

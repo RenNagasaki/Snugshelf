@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 using Snugshelf.Data;
 
 #nullable disable
@@ -418,6 +419,22 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<TimeSpan?>("Runtime")
                         .HasColumnType("interval");
 
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)");
+
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasComputedColumnSql("to_tsvector('simple', \"SearchText\")", true);
+
+                    b.Property<string>("SortKey")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .UseCollation("C");
+
                     b.Property<string>("SortTitle")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -444,9 +461,20 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SearchText");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchText"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchText"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("SearchVector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "gin");
+
                     b.HasIndex("ParentId", "IndexNumber");
 
-                    b.HasIndex("LibraryId", "Kind", "SortTitle");
+                    b.HasIndex("LibraryId", "Kind", "AddedAt");
+
+                    b.HasIndex("LibraryId", "Kind", "SortKey", "Id");
 
                     b.ToTable("Item", (string)null);
                 });
@@ -860,6 +888,37 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("Person", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.PlayEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("DurationTicks")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("PlayedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId", "PlayedAt");
+
+                    b.HasIndex("UserId", "ItemId", "PlayedAt");
+
+                    b.ToTable("PlayEvent", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1072,6 +1131,51 @@ namespace Snugshelf.Data.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.UserItemState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Favorite")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastPlayedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastResumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PlayCount")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PositionTicks")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Watched")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("WatchedChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "ItemId");
+
+                    b.HasIndex("ItemId", "Watched");
+
+                    b.HasIndex("UserId", "LastPlayedAt");
+
+                    b.ToTable("UserItemState", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.UserLibraryAccess", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1254,6 +1358,21 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.PlayEvent", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.RefreshToken", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.Device", null)
@@ -1274,6 +1393,21 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.UserItemState", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.UserLibraryAccess", b =>

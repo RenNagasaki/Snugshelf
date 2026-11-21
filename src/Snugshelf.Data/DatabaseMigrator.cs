@@ -25,6 +25,37 @@ public sealed class DatabaseMigrator(IDbContextFactory<SnugshelfDbContext> conte
     {
         await using var context = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
+        await BackfillTextKeysAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Batch-Größe beim Nachtragen von <see cref="Item.SortKey"/> und <see cref="Item.SearchText"/>.</summary>
+    public const int TextKeyBatchSize = 1000;
+
+    /// <summary>
+    /// Trägt <see cref="Item.SortKey"/> und <see cref="Item.SearchText"/> für Items nach, die vor der Migration
+    /// <c>AddPlayHistory</c> entstanden (M2 Welle 0a): Die Faltung läuft im Code (<c>TextKeys</c>), eine Migration kann sie
+    /// nicht. Danach ohne Treffer, also billig bei jedem Start. Items, deren Titel leer gefaltet bleiben, merkt er sich.
+    /// </summary>
+    public async Task<int> BackfillTextKeysAsync(CancellationToken cancellationToken)
+    {
+        var skipped = new HashSet<Guid>();
+        var updated = 0;
+        while (true)
+        {
+            await using var context = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            var skip = skipped.ToList();
+            var items = await context.Items.Where(i => i.SortKey == "" && !skip.Contains(i.Id)).OrderBy(i => i.Id)
+                .Take(TextKeyBatchSize).ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (items.Count == 0)
+                return updated;
+            foreach (var item in items)
+            {
+                SnugshelfDbContext.ApplyTextKeys(item);
+                if (item.SortKey.Length == 0)
+                    skipped.Add(item.Id);
+            }
+            updated += await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Legt die Zeile der Meta-Tabelle an, falls sie fehlt, und liefert den dort festgehaltenen Provider.</summary>

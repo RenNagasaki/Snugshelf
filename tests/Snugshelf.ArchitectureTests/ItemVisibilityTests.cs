@@ -11,6 +11,7 @@ public class ItemVisibilityTests
     /// <summary>Erlaubte Direktleser, Grund je Zeile.</summary>
     public static readonly IReadOnlyDictionary<string, string> AllowedDirectReaders = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Snugshelf.Data.DatabaseMigrator"] = "Nachtrag von SortKey/SearchText nach der Migration (M2 Welle 0a), kein User",
         ["Snugshelf.Data.Items.VisibleItems"] = "der Filter selbst",
         ["Snugshelf.Data.SnugshelfDbContext"] = "Modell",
         ["Snugshelf.Data.Items.ItemPurger"] = "harte Löschung (D53), Job",

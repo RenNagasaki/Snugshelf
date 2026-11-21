@@ -9,6 +9,11 @@ public sealed class Item : Entity, IVersioned
 {
     public const int MaxTitleLength = 500;
 
+    /// <summary>Gefaltet kann ein Titel länger werden (<c>ß</c> → <c>ss</c>, Ligaturen).</summary>
+    public const int MaxSortKeyLength = 1000;
+
+    public const int MaxSearchTextLength = 3000;
+
     public Guid LibraryId { get; set; }
 
     /// <summary>Show → Season → Episode. FK <c>RESTRICT</c>, Eltern löscht nur der Purger nach den Kindern.</summary>
@@ -19,6 +24,15 @@ public sealed class Item : Entity, IVersioned
     public required string Title { get; set; }
 
     public required string SortTitle { get; set; }
+
+    /// <summary>
+    /// <see cref="SortTitle"/> gefaltet (<c>TextKeys.SortKey</c>): Sortierung <c>title</c>, Cursor, A–Z (M2). Setzt nur
+    /// der DbContext beim Speichern, nie ein Modul.
+    /// </summary>
+    public string SortKey { get; set; } = "";
+
+    /// <summary>Gefaltete Titel für den Suchindex (<c>TextKeys.SearchText</c>), gesetzt wie <see cref="SortKey"/>.</summary>
+    public string SearchText { get; set; } = "";
 
     public string? OriginalTitle { get; set; }
 

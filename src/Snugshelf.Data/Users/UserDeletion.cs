@@ -30,7 +30,7 @@ public interface IUserDeletionStep
     Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken);
 }
 
-/// <summary>Die Schritte für die Tabellen, die es in M0 gibt.</summary>
+/// <summary>Die Schritte für die Tabellen des Kerns (M0, ab M2 die Historie aus <c>Data/History</c>).</summary>
 public static class CoreUserDeletionSteps
 {
     public static IReadOnlyList<IUserDeletionStep> All { get; } =
@@ -41,6 +41,7 @@ public static class CoreUserDeletionSteps
         new AdminNoticesStep(),
         new LibraryAccessStep(),
         new SecurityAuditStep(),
+        new History.HistoryUserDeletionStep(),
     ];
 
     /// <summary><c>Device</c> löschen, <c>RefreshToken</c> hängen per FK <c>CASCADE</c> daran (D57).</summary>

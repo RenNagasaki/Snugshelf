@@ -108,10 +108,14 @@ public sealed class LibraryDeleteRecovery(IDbContextFactory<SnugshelfDbContext> 
 
 public static class ItemPurgeServices
 {
-    /// <summary><see cref="IItemPurger"/>, die Jobs <c>item-purge</c> und <c>library-delete</c> und ihre Wiederaufnahme.</summary>
+    /// <summary><see cref="IItemPurger"/>, die Jobs <c>item-purge</c> und <c>library-delete</c>, ihre Wiederaufnahme und die Teilnehmer der Historie.</summary>
     public static IServiceCollection AddSnugshelfItemPurge(this IServiceCollection services)
     {
         services.AddSingleton<IItemPurger, ItemPurger>();
+        // Historie (M2 Welle 0a): Teilnehmer der harten Löschung und des Zusammenführens, Neuaufbau von PlayCount.
+        services.AddSingleton<History.IPlayCountRebuilder, History.PlayCountRebuilder>();
+        services.AddSingleton<IItemPurgeParticipant, History.HistoryPurgeParticipant>();
+        services.AddSingleton<IItemMergeParticipant, History.HistoryMergeParticipant>();
         services.AddSingleton<IJobHandler, ItemPurgeJobHandler>();
         services.AddSingleton<IJobHandler, LibraryDeleteJobHandler>();
         services.AddSingleton<IModuleJobRecovery, LibraryDeleteRecovery>();

@@ -40,6 +40,9 @@ public interface IDatabaseProvider
     /// <summary>Pflege dieser DB für den Job <c>db-maintenance</c> (D66 Punkt 8, DATABASE.md „Fähigkeiten“).</summary>
     Maintenance.IDatabaseMaintenance CreateMaintenance();
 
+    /// <summary>Suchindex dieser DB (M2, <see cref="Search.ISearchIndex"/>), nur lesend.</summary>
+    Search.ISearchIndex CreateSearchIndex();
+
     /// <summary>Für <c>/health/ready</c>: Verbindung möglich?</summary>
     Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken);
 }
