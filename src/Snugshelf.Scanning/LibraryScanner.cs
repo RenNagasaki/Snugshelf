@@ -306,6 +306,7 @@ public sealed partial class LibraryScanner(
             }
             foreach (var file in _missing)
                 file.MissingSince = now;
+            TouchWhollyMissing();
             var (removed, reactivated) = ApplyRemovals();
             if (fullScan)
             {
@@ -564,6 +565,28 @@ public sealed partial class LibraryScanner(
                 }
             }
             return (removed, reactivated);
+        }
+
+        /// <summary>
+        /// Rückweg des Zusammenführens (D67 Punkt 1): Fehlt in diesem Lauf die letzte Datei eines obersten Items (samt
+        /// Nachkommen), meldet <see cref="ItemsScanned"/> es mit, damit dessen Refresh eine Quelle mit derselben ID sucht.
+        /// </summary>
+        private void TouchWhollyMissing()
+        {
+            if (_missing.Count == 0)
+                return;
+            var tops = new HashSet<Guid>();
+            foreach (var file in _missing)
+            {
+                if (_versions.TryGetValue(file.MediaVersionId, out var version) && _items.TryGetValue(version.ItemId, out var leaf))
+                    tops.Add(Top(leaf).Id);
+            }
+            var stillPresent = _filesByPath.Values
+                .Where(f => f.MissingSince is null && _versions.TryGetValue(f.MediaVersionId, out var v) && v.RemovedAt is null && _items.ContainsKey(v.ItemId))
+                .Select(f => Top(_items[_versions[f.MediaVersionId].ItemId]).Id)
+                .ToHashSet();
+            foreach (var top in tops.Where(t => !stillPresent.Contains(t)))
+                _touched.Add(top);
         }
 
         private int Depth(Item item)

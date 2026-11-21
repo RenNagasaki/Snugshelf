@@ -1,9 +1,12 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
+using Snugshelf.Data.Items;
 using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
@@ -14,13 +17,29 @@ namespace Snugshelf.Metadata.Refresh;
 /// <summary>
 /// Ergebnis des Refreshs eines Items der obersten Ebene. <see cref="VisibilityChanged"/>: Items mit neuer
 /// <c>EffectiveAgeRating</c> (nach dem Commit an den Sichtbarkeits-Cache). <see cref="UnmappedRatings"/>: Items mit Rohwert
-/// ohne Treffer in der Tabelle.
+/// ohne Treffer in der Tabelle. Zusammenführen (D67): <see cref="Merged"/> = gelöschte Quell-Items, <see cref="Reactivated"/> =
+/// Ziel samt Nachkommen, <see cref="Notices"/> legt der Job nach dem Commit an. <see cref="LocksRequired"/>: Teilnehmer
+/// brauchen Locks, die noch nicht gehalten sind, der Job rollt zurück, holt sie und wiederholt das Item.
 /// </summary>
 public sealed record RefreshOutcome(
     IReadOnlyList<Guid> IdentityChanged, bool ProviderFailed, IReadOnlyList<string> ObsoleteImages,
     IReadOnlyList<Guid> VisibilityChanged, int UnmappedRatings)
 {
     public static RefreshOutcome Empty { get; } = new([], false, [], [], 0);
+
+    public IReadOnlyList<Guid> Merged { get; init; } = [];
+
+    public IReadOnlyList<Guid> Reactivated { get; init; } = [];
+
+    public IReadOnlyList<RefreshNotice> Notices { get; init; } = [];
+
+    /// <summary>Zähler <c>reactivated</c> für <c>Job.Result</c>.</summary>
+    public int ReactivatedCount { get; init; }
+
+    /// <summary>Zähler <c>reactivate-ambiguous</c> (mehrere Kandidaten, andere ID, außerhalb des Fensters, Ablehnung).</summary>
+    public int AmbiguousCount { get; init; }
+
+    public IReadOnlyList<string> LocksRequired { get; init; } = [];
 }
 
 /// <summary>Liefert den TMDB-Client, wenn ein Schlüssel konfiguriert ist (<c>Metadata:TmdbApiKey</c>), sonst <c>null</c>.</summary>
@@ -36,33 +55,64 @@ public interface ITmdbClientProvider
 /// den Kontext des Aufrufers, gespeichert wird dort. Ist TMDB nicht erreichbar, bleiben die lokalen Daten
 /// (<see cref="RefreshOutcome.ProviderFailed"/>). Altersfreigabe: <c>AgeRating</c> aus <c>ContentRating</c> über
 /// <see cref="AgeRatingTables"/> (auch bei festem <c>ContentRating</c> neu bewertet), <c>EffectiveAgeRating</c> samt
-/// Staffeln und Episoden einer Serie.
+/// Staffeln und Episoden einer Serie. Zusammenführen beim Match (D67) im partial <c>MetadataRefresher.Reactivation.cs</c>.
 /// </summary>
 public sealed partial class MetadataRefresher(
     ITmdbClientProvider tmdb,
     SafeDownloader downloader,
     ImageStore images,
     AgeRatingTables ageRatings,
+    IEnumerable<ILibraryTypeHandler> handlers,
+    IEnumerable<IItemMergeParticipant> participants,
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
 {
     private static readonly string[] IdentityProviders = ["tmdb", "imdb", "tvdb"];
 
-    public async Task<RefreshOutcome> RefreshAsync(SnugshelfDbContext db, Library library, Item item, CancellationToken cancellationToken)
+    public Task<RefreshOutcome> RefreshAsync(SnugshelfDbContext db, Library library, Item item, CancellationToken cancellationToken) =>
+        RefreshAsync(db, library, item, null, cancellationToken);
+
+    public async Task<RefreshOutcome> RefreshAsync(SnugshelfDbContext db, Library library, Item item, RefreshRequest? request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(item);
-        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow());
+        request ??= new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
+        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow(), request);
         if (item.Kind == ItemKind.Show)
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
-        return new RefreshOutcome(run.Changed, run.ProviderFailed, run.Obsolete, run.VisibilityChanged, run.UnmappedRatings);
+        return new RefreshOutcome(run.Changed, run.ProviderFailed, run.Obsolete, run.VisibilityChanged, run.UnmappedRatings)
+        {
+            Merged = run.Merged,
+            Reactivated = run.Reactivated,
+            Notices = run.Notices,
+            ReactivatedCount = run.ReactivatedCount,
+            AmbiguousCount = run.Ambiguous,
+            LocksRequired = run.LocksRequired,
+        };
     }
 
-    private sealed class Run(SnugshelfDbContext db, Library library, JsonObject? settings, DateTimeOffset now)
+    private sealed class Run(SnugshelfDbContext db, Library library, JsonObject? settings, DateTimeOffset now, RefreshRequest request)
     {
+        public RefreshRequest Request => request;
+
+        /// <summary>Gesetzt, sobald zusammengeführt wurde: Der neue Refresh des Ziels führt nicht noch einmal zusammen.</summary>
+        public bool Merging { get; set; }
+
+        public List<Guid> Merged { get; } = [];
+
+        public List<Guid> Reactivated { get; } = [];
+
+        public List<RefreshNotice> Notices { get; } = [];
+
+        public List<string> LocksRequired { get; } = [];
+
+        public int ReactivatedCount { get; set; }
+
+        public int Ambiguous { get; set; }
+
         public SnugshelfDbContext Db => db;
 
         public Library Library => library;
@@ -92,8 +142,11 @@ public sealed partial class MetadataRefresher(
         var record = file is null ? new MetadataRecord() : await LocalFiles.MovieAsync(file, cancellationToken).ConfigureAwait(false);
         var locked = LockedFields.Read(item.LockedFields);
         var ids = await IdsAsync(run.Db, item.Id, cancellationToken).ConfigureAwait(false);
+        var safe = await SafeIdsAsync(run, item, record, cancellationToken).ConfigureAwait(false);
         var wanted = MergeIds(ids, record, locked);
-        var remote = await RemoteAsync(run, isShow: false, item, record, wanted, locked, cancellationToken).ConfigureAwait(false);
+        var remote = await RemoteAsync(run, isShow: false, item, record, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
+        if (await TryMergeAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
+            return;
         if (remote is not null)
             record.FillFrom(remote);
         await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
@@ -116,8 +169,12 @@ public sealed partial class MetadataRefresher(
         var record = showFolder is null ? new MetadataRecord() : await LocalFiles.ShowAsync(showFolder, cancellationToken).ConfigureAwait(false);
         var locked = LockedFields.Read(show.LockedFields);
         var ids = await IdsAsync(db, show.Id, cancellationToken).ConfigureAwait(false);
+        var safe = await SafeIdsAsync(run, show, record, cancellationToken).ConfigureAwait(false);
         var wanted = MergeIds(ids, record, locked);
-        var remote = await RemoteAsync(run, isShow: true, show, record, wanted, locked, cancellationToken).ConfigureAwait(false);
+        var remote = await RemoteAsync(run, isShow: true, show, record, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
+        // Nach dem Zusammenführen refresht der Lauf das Ziel neu, die oben geladenen Kinder sind dann veraltet (D67 Punkt 4).
+        if (await TryMergeAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
+            return;
         if (remote is not null)
             record.FillFrom(remote);
         await ApplyAsync(run, show, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
@@ -194,9 +251,13 @@ public sealed partial class MetadataRefresher(
         return wanted;
     }
 
-    /// <summary>TMDB-Details, vorher die ID über IMDb/TVDB oder eine sichere Suche. Ohne Schlüssel <c>null</c>.</summary>
+    /// <summary>
+    /// TMDB-Details, vorher die ID über IMDb/TVDB oder eine sichere Suche. Ohne Schlüssel <c>null</c>. Findet
+    /// <c>FindAsync</c> die TMDB-ID über eine sichere ID, ist sie ebenfalls sicher (D67 Punkt 2), ein Suchtreffer nie.
+    /// </summary>
     private async Task<MetadataRecord?> RemoteAsync(
-        Run run, bool isShow, Item item, MetadataRecord local, Dictionary<string, string> wanted, IReadOnlySet<string> locked, CancellationToken cancellationToken)
+        Run run, bool isShow, Item item, MetadataRecord local, Dictionary<string, string> wanted, IReadOnlySet<string> locked,
+        Dictionary<string, string> safe, CancellationToken cancellationToken)
     {
         if (tmdb.Client is not { } client)
             return null;
@@ -208,7 +269,11 @@ public sealed partial class MetadataRefresher(
                 foreach (var provider in new[] { "imdb", "tvdb" })
                 {
                     if (found is null && wanted.TryGetValue(provider, out var value))
+                    {
                         found = await client.FindAsync(isShow, provider, value, cancellationToken).ConfigureAwait(false);
+                        if (found is not null && safe.GetValueOrDefault(provider) == value)
+                            safe.TryAdd("tmdb", found);
+                    }
                 }
                 found ??= await client.SearchAsync(isShow, local.Title ?? item.Title, local.Year ?? item.Year, run.Language, cancellationToken).ConfigureAwait(false);
                 if (found is not null)

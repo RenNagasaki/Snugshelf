@@ -22,6 +22,9 @@ namespace Snugshelf.Metadata.Refresh;
 /// die alte Zuordnung bleibt, kein Event). Nach dem Commit jedes Items verwirft er dessen geänderte
 /// <c>EffectiveAgeRating</c> im Sichtbarkeits-Cache. Ein Lauf über die ganze Bibliothek (auch nach einem Wechsel von
 /// <c>RatingCountry</c>, D66 Punkt 4) meldet Rohwerte ohne Treffer als <c>metadata.rating_unmapped</c> mit der Zahl der Items.
+/// Zusammenführen (D67): nach dem Commit Cache für Ziel samt Nachkommen und gelöschte Items verwerfen, Hinweise anlegen,
+/// <c>ItemIdentityChanged</c> mit dem Ziel. Brauchen Teilnehmer weitere Locks, rollt das Item zurück, der Job holt sie
+/// (vor <c>BeginTransaction</c>) und wiederholt es. Zähler <c>reactivated</c>/<c>reactivate-ambiguous</c> in <c>Job.Result</c>.
 /// </summary>
 public sealed partial class MetadataRefreshJobHandler(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -39,6 +42,8 @@ public sealed partial class MetadataRefreshJobHandler(
     public const string ProviderUnavailableNotice = "metadata.provider_unavailable";
     public const string OrderingFailedNotice = "metadata.ordering_failed";
     public const string RatingUnmappedNotice = "metadata.rating_unmapped";
+    public const string ReactivatedResult = "reactivated";
+    public const string AmbiguousResult = "reactivate-ambiguous";
 
     public string Kind => JobKinds.MetadataRefresh;
 
@@ -76,41 +81,45 @@ public sealed partial class MetadataRefreshJobHandler(
             tops = requested is null
                 ? await db.Items.AsNoTracking().Where(i => i.LibraryId == libraryId && i.ParentId == null && i.RemovedAt == null)
                     .OrderBy(i => i.SortTitle).ThenBy(i => i.Id).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false)
-                : await TopLevelAsync(db, libraryId, requested, includeRemoved: context.TargetType == JobTargetTypes.Item, cancellationToken).ConfigureAwait(false);
+                : await TopLevelAsync(db, libraryId, requested, includeRemoved: true, cancellationToken).ConfigureAwait(false);
         }
 
         var changed = new List<Guid>();
         var providerFailed = false;
         var failures = 0;
         var unmapped = 0;
-        for (var index = 0; index < tops.Count; index++)
+        var reactivated = 0;
+        var ambiguous = 0;
+        var explicitItem = context.TargetType == JobTargetTypes.Item;
+        try
         {
-            for (var attempt = 1; ; attempt++)
+            for (var index = 0; index < tops.Count; index++)
             {
-                try
+                if (await RefreshWithRetryAsync(library, tops[index], explicitItem, cancellationToken).ConfigureAwait(false) is not { } outcome)
                 {
-                    var outcome = await RefreshOneAsync(library, tops[index], cancellationToken).ConfigureAwait(false);
+                    failures++;
+                }
+                else
+                {
                     changed.AddRange(outcome.IdentityChanged);
                     providerFailed |= outcome.ProviderFailed;
                     unmapped += outcome.UnmappedRatings;
+                    reactivated += outcome.ReactivatedCount;
+                    ambiguous += outcome.AmbiguousCount;
                     images.Delete(outcome.ObsoleteImages);
-                    if (outcome.VisibilityChanged.Count > 0)
-                        visibility.InvalidateItems(outcome.VisibilityChanged);
-                    break;
+                    var invalidate = outcome.VisibilityChanged.Concat(outcome.Reactivated).Concat(outcome.Merged).Distinct().ToList();
+                    if (invalidate.Count > 0)
+                        visibility.InvalidateItems(invalidate);
+                    foreach (var notice in outcome.Notices)
+                        await notices.RaiseAsync(notice.Severity, notice.Code, notice.Scope, notice.Message, CancellationToken.None).ConfigureAwait(false);
                 }
-                catch (DbUpdateException e) when (attempt < 2)
-                {
-                    // Gleichzeitig angelegte Stammzeilen (Genre, Person …) oder ein PATCH dazwischen: einmal frisch versuchen.
-                    LogRetry(logger, e, tops[index]);
-                }
-                catch (Exception e) when (e is DbUpdateException or IOException or InvalidOperationException)
-                {
-                    failures++;
-                    LogItemFailed(logger, e, tops[index]);
-                    break;
-                }
+                context.ReportProgress((index + 1d) / tops.Count);
             }
-            context.ReportProgress((index + 1d) / tops.Count);
+        }
+        finally
+        {
+            // Auch bei Failed (D67 Punkt 7), der letzte Aufruf gilt.
+            context.SetResult(new Dictionary<string, long>(StringComparer.Ordinal) { [ReactivatedResult] = reactivated, [AmbiguousResult] = ambiguous });
         }
 
         if (changed.Count > 0)
@@ -134,20 +143,68 @@ public sealed partial class MetadataRefreshJobHandler(
             throw new JobFailedException(FailedCode, "No item could be refreshed.");
     }
 
-    private async Task<RefreshOutcome> RefreshOneAsync(Library library, Guid itemId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Ein Item der obersten Ebene, nach dem Commit. <c>null</c>, wenn es scheiterte. Ein Schreibkonflikt wird einmal
+    /// wiederholt. Verlangt das Zusammenführen Locks der Teilnehmer, ist das Item schon zurückgerollt: Locks holen (Rang
+    /// über <c>scan:{lib}</c>, vor <c>BeginTransaction</c>, D67 Punkt 6) und das Item wiederholen.
+    /// </summary>
+    private async Task<RefreshOutcome?> RefreshWithRetryAsync(Library library, Guid itemId, bool explicitItem, CancellationToken cancellationToken)
+    {
+        var held = new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) };
+        var extra = new List<IAsyncDisposable>();
+        try
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    var outcome = await RefreshOneAsync(library, itemId, new RefreshRequest(explicitItem, held), cancellationToken).ConfigureAwait(false);
+                    if (outcome.LocksRequired.Count == 0)
+                        return outcome;
+                    if (outcome.LocksRequired.All(held.Contains))
+                        throw new InvalidOperationException("Merge participants asked for locks that are already held.");
+                    extra.Add(await locks.AcquireAllAsync(outcome.LocksRequired, cancellationToken).ConfigureAwait(false));
+                    held.UnionWith(outcome.LocksRequired);
+                    attempt--;
+                }
+                catch (DbUpdateException e) when (attempt < 2)
+                {
+                    // Gleichzeitig angelegte Stammzeilen (Genre, Person …) oder ein PATCH dazwischen: einmal frisch versuchen.
+                    LogRetry(logger, e, itemId);
+                }
+                catch (Exception e) when (e is DbUpdateException or IOException or InvalidOperationException)
+                {
+                    LogItemFailed(logger, e, itemId);
+                    return null;
+                }
+            }
+        }
+        finally
+        {
+            for (var i = extra.Count - 1; i >= 0; i--)
+                await extra[i].DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<RefreshOutcome> RefreshOneAsync(Library library, Guid itemId, RefreshRequest request, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var item = await db.Items.SingleOrDefaultAsync(i => i.Id == itemId, cancellationToken).ConfigureAwait(false);
         if (item is null)
             return RefreshOutcome.Empty;
-        var outcome = await refresher.RefreshAsync(db, library, item, cancellationToken).ConfigureAwait(false);
+        var outcome = await refresher.RefreshAsync(db, library, item, request, cancellationToken).ConfigureAwait(false);
+        if (outcome.LocksRequired.Count > 0)
+            return outcome;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return outcome;
     }
 
-    /// <summary>Die Items der obersten Ebene zu den genannten (Episode → Serie), ohne entfernte, außer ausdrücklich verlangt.</summary>
+    /// <summary>
+    /// Die Items der obersten Ebene zu den genannten (Episode → Serie). Genannte entfernte Items nur mit <paramref name="includeRemoved"/>
+    /// (der Job nimmt sie immer mit: Ein Scan meldet ein Item, das in diesem Lauf ganz fehlt, für den Rückweg nach D67).
+    /// </summary>
     internal static async Task<List<Guid>> TopLevelAsync(SnugshelfDbContext db, Guid libraryId, IReadOnlyList<Guid> ids, bool includeRemoved, CancellationToken cancellationToken)
     {
         var result = new HashSet<Guid>();

@@ -69,7 +69,9 @@
       "refresh_failed": "Die Metadaten ließen sich nicht aktualisieren.",
       "provider_unavailable": "Ein Metadaten-Anbieter ist nicht erreichbar.",
       "ordering_failed": "Die Episodenordnung ließ sich nicht laden.",
-      "rating_unmapped": "Einträge dieser Bibliothek haben eine Freigabe ohne Altersstufe für das gewählte Land. User mit Altersgrenze sehen sie als ohne Freigabe."
+      "rating_unmapped": "Einträge dieser Bibliothek haben eine Freigabe ohne Altersstufe für das gewählte Land. User mit Altersgrenze sehen sie als ohne Freigabe.",
+      "reactivate_ambiguous": "Ein neuer Eintrag passt über seine ID zu einem entfernten oder fehlenden Eintrag, ließ sich aber nicht eindeutig zusammenführen. Details stehen darunter.",
+      "reactivated": "Ein neuer Eintrag wurde über seine ID mit einem entfernten oder fehlenden Eintrag zusammengeführt. Der Eintrag behält dessen ID und Verlauf."
     }
   }
 }
