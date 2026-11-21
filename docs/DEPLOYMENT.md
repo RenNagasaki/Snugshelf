@@ -141,20 +141,23 @@ Die messbaren Ausstiegskriterien (ab M1) sind xunit-Tests mit dem Trait `Categor
 
 **Kriterium → Test/Beleg (M1)**
 
+Referenzlauf zur Abnahme: 2026-11-21 auf `f7ab27d`, Container mit 4 CPU und 8 GB auf NVMe, alle Werte und Aufbau in ROADMAP M1 „Referenzlauf zur Abnahme M1“.
+
 | Satz der Ausstiegskriterien M1 | Test / Beleg |
 |---|---|
-| Testbibliothek mit 2.000 Dateien in < 5 min gescannt | `ScanTests.Two_thousand_files_are_scanned_in_under_five_minutes` (jedes `verify.js`, beide Provider, Fake-ffprobe), B2 mit echtem ffprobe |
+| Testbibliothek mit 2.000 Dateien in < 5 min gescannt | `ScanTests.Two_thousand_files_are_scanned_in_under_five_minutes` (jedes `verify.js`, beide Provider, Fake-ffprobe), B2 mit echtem ffprobe (Referenz: 10,4 s) |
 | Parser-Tabelle mit ≥ 300 realen Namen grün | `ParserTableTests` über `tests/fixtures/scanning/parser-table.tsv` (beim Lauf zählen: `grep -vc '^#' tests/fixtures/scanning/parser-table.tsv`, Stand 2026-11-21: 669 Zeilen) |
-| Benchmark auf SQLite ohne `SQLITE_BUSY` (Vollscan 50.000 Dateien + 10 Ströme) | B1 |
-| Speicher des `VisibleItemsFor`-Caches von `/images` (50.000 Items) | B3 |
-| Latenz einer Home-Seite mit ~100 Postern | B4 (bis M2) |
-| Refresh-Pfad mit 1 Mio. `RefreshToken`-Zeilen (D57) | B5 |
-| Restore-Test grün | `BackupRestoreTests` und `PostgresRestoreRoleTests` in den CI-Jobs `test:server:pg18`/`pg19` |
-| `library-delete` mit 50.000 Items (A-1) | B6 |
-| *arr-`dateAdded` per Massenabruf je Scan | B7 |
+| Benchmark auf SQLite ohne `SQLITE_BUSY` (Vollscan 50.000 Dateien + 10 Ströme) | B1, Referenz 2026-11-21: Scan 188 s, Refresh 604 s, Ströme p95 3 bzw. 2 ms, kein `SQLITE_BUSY` |
+| Speicher des `VisibleItemsFor`-Caches von `/images` (50.000 Items) | B3, Referenz: 4,7 MB für 50.500 Items (97 Byte je Eintrag), Messwert ohne Grenze |
+| Latenz einer Home-Seite mit ~100 Postern | B4 (bis M2), Referenz: warm 12 bzw. 17 ms, kalt 551 bzw. 575 ms für alle 100 (SQLite/Postgres), Messwert ohne Grenze |
+| Refresh-Pfad mit 1 Mio. `RefreshToken`-Zeilen (D57) | B5, Referenz: `POST /auth/refresh` p95 1 ms (SQLite) bzw. 3 bis 8 ms (Postgres), keine 429 |
+| Restore-Test grün | `BackupRestoreTests` (beide Provider) und `PostgresRestoreRoleTests` in jedem `verify.js` und im CI-Job `test:server:pg18` (jede Pipeline). `test:server:pg19` läuft vorerst nur von Hand (Absturz von <redacted>, gegen `postgres:19rc2`), Postgres 19 ist für die Abnahme M1 also nicht automatisch belegt |
+| `library-delete` mit 50.000 Items (A-1) | B6, Referenz: 50.500 Items in 4,0 s (SQLite) bzw. 3,0 s (Postgres), ohne `PlayEvent`s. Der Teil mit 1 Mio. `PlayEvent`s ist nach M2 verschoben (die Tabelle kommt mit M2 Welle 0, Aufgabe in ROADMAP M2) |
+| *arr-`dateAdded` per Massenabruf je Scan | B7, Referenz: je Scan 1 `IArrDateAdded`-Aufruf (Sonarr 1 + 100 Abrufe, Scan 372 s; Radarr 1 Abruf, 178 s) |
 
 ### Machbarkeitsprüfung beim Autor
 Nur zur Einordnung der Vorab-Werte: Die Referenz für die Kriterien ist die Hardware oben. Beim Autor liegen `/config` und das Postgres-Datenverzeichnis auf <redacted> (NVMe), <redacted> hat fsync um 0,5 s und taugt nicht für SQLite. Für einen Lauf dort `TMPDIR` auf <redacted> setzen.
+- **Referenzlauf M1 (2026-11-21)** auf dem Docker-Host VM 405 (Daten-Disk auf <redacted>): Repo nach `/srv/ci-data/bench/snugshelf-<commit>`, dann `docker run -d --name snugshelf-refbench --label docker-host.keep=true --cpus 4 --memory 8g --memory-swap 8g --network host -v /var/run/docker.sock:/var/run/docker.sock -v <repo>:/work/repo -v /srv/ci-data/bench/tmp:/work/tmp mcr.microsoft.com/dotnet/sdk:10.0 <skript>`. Das Skript setzt `git config --global --add safe.directory '*'` (sonst „commit ?“ in der Kopfzeile), installiert `tools/install-jellyfin-ffmpeg.sh` und ruft `tools/bench.sh` mit `TMPDIR=/work/tmp DOTNET_PROCESSOR_COUNT=4`. `--network host`, damit Testcontainers die Ports der Postgres-Container über `localhost` erreicht. Die Postgres-Container liegen außerhalb der 4-Kerne-Grenze. Dauer 29 min.
 
 ## Machbarkeitsprüfung: Betrieb beim Autor (Skizze für `<redacted>-cluster/k8s/<name>/`)
 
