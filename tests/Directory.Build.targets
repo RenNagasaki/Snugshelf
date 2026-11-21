@@ -1,0 +1,15 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))"
+          Condition="Exists($([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../')))" />
+  <!-- `dotnet test` (Microsoft.Testing.Platform) startet die Module über das signierte `dotnet` statt über den apphost.
+       Der apphost bleibt gebaut (xunit.v3 verlangt ihn), ist aber nur ad hoc signiert und je Build und Worktree neu:
+       Eine Firewall wie LuLu fragt sonst bei jedem Build neu. -->
+  <Target Name="_SnugshelfRunTestsViaDotnet" AfterTargets="ComputeRunArguments">
+    <PropertyGroup>
+      <RunCommand>$(DOTNET_HOST_PATH)</RunCommand>
+      <RunCommand Condition="'$(RunCommand)' == ''">dotnet</RunCommand>
+      <!-- Bisherige Argumente (u. a. das Ignorieren von Exit-Code 8 aus TestingPlatformCommandLineArguments) bleiben erhalten. -->
+      <RunArguments>exec &quot;$(TargetPath)&quot; $(RunArguments)</RunArguments>
+    </PropertyGroup>
+  </Target>
+</Project>
