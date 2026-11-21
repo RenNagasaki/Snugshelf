@@ -1,6 +1,12 @@
 # Snugshelf-Pipeline (DEPLOYMENT, M0 T5). Scan und Smoke-Test laufen VOR dem Publish.
 #
-# Runner-Annahmen (Spike e, gelesen aus dem Runner-Manifest, gemessen von probe:runner):
+# Zwei Docker-Backends, dieselbe Schnittstelle `tcp://docker:2376` + /certs/client (Plan docker-host im <redacted>-cluster):
+# - DinD-Slots (Tags docker,local): ein dind-Sidecar je Job, `docker` = 127.0.0.1, Daemon-Daten je Slot per hostPath.
+# - Geteilter Docker-Host VM 405 (Tag docker-host): `docker` = 192.0.2.1 (host_aliases), ein Daemon für ALLE Jobs
+#   gleichzeitig. Deshalb gilt für jeden Job: Namen, Netze und lokale Image-Tags mit $CI_JOB_ID, nur zufällige Host-Ports,
+#   nie die Pod-IP an Container geben, Builder `shared` nie löschen. Container > 4 h ohne Label docker-host.keep=true
+#   räumt der Reaper der VM weg. Die VM ist amd64, arm64 nur per QEMU.
+# Runner-Annahmen der DinD-Slots (Spike e, gelesen aus dem Runner-Manifest, gemessen von probe:runner):
 # - Kubernetes-Executor, privilegiert. docker:27-dind hängt als GLOBALER Service (Alias `docker`) an jedem Job.
 #   Docker-Jobs deklarieren deshalb KEINEN eigenen dind-Service (zwei Daemons im selben Pod kämen sich auf 2376 in die
 #   Quere). DOCKER_HOST und TLS setzt `.dind` selbst: Die `environment` des Runners kommt nicht im Job an (erster Lauf:
@@ -52,7 +58,8 @@ variables:
       files: [web/package-lock.json]
     paths: [.npm]
 
-# dind-Sidecar des Runners: TLS auf 2376, die Zertifikate legt dind ins gemeinsame emptyDir /certs/client.
+# dind-Sidecar des Runners (TLS auf 2376, Zertifikate im gemeinsamen emptyDir /certs/client) oder Docker-Host (Client-
+# Zertifikat per Secret unter /certs/client). Der Name bleibt `.dind`, die Werte gelten für beide.
 .dind:
   image: docker:27
   variables:
@@ -62,7 +69,7 @@ variables:
     DOCKER_TLS_VERIFY: "1"
   before_script:
     - &wait-dind |
-      # dind braucht ein paar Sekunden für die Zertifikate und den Start des Daemons.
+      # dind braucht ein paar Sekunden für die Zertifikate und den Start des Daemons, der Docker-Host antwortet sofort.
       for i in $(seq 1 60); do
         [ -f /certs/client/ca.pem ] && docker info >/dev/null 2>&1 && break
         echo "waiting for dind ($i/60)"; sleep 2
@@ -74,6 +81,16 @@ variables:
   before_script:
     - *wait-dind
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+# Eigener lokaler Tag je Job und Plattform ($LOCAL_IMAGE), gezogen über den Digest der Plattform: Auf dem geteilten
+# Docker-Host laufen smoke:image [amd64], [arm64] und e2e gleichzeitig, und mit dem klassischen Image-Store (docker:27-
+# dind) zeigt `$IMAGE_TAG` nach jedem `pull --platform` auf eine andere Variante. Ein Digest einer Plattform ist eindeutig.
+.pull-platform: &pull-platform |
+  DIGEST="$(docker buildx imagetools inspect "$IMAGE_TAG" --format '{{range .Manifest.Manifests}}{{if eq (printf "%s/%s" .Platform.OS .Platform.Architecture) "'"$PLATFORM"'"}}{{.Digest}}{{"\n"}}{{end}}{{end}}' | head -n 1)"
+  test -n "$DIGEST" || { echo "no $PLATFORM manifest in $IMAGE_TAG"; exit 1; }
+  docker pull --platform "$PLATFORM" "$IMAGE@$DIGEST"
+  docker tag "$IMAGE@$DIGEST" "$LOCAL_IMAGE"
+  echo "$LOCAL_IMAGE = $IMAGE@$DIGEST ($PLATFORM)"
 
 # --- Probe (T5): misst die Runner-Annahmen. Gemessen am 2026-11-18, Ergebnis in DEPLOYMENT (Spike e).
 # Nur noch von Hand starten, z. B. nach einer Änderung am Runner. Bricht nichts, meldet nur.
@@ -101,7 +118,7 @@ probe:runner:
       [ "$(docker run --rm --platform linux/arm64 alpine:3.22 uname -m)" = aarch64 ] && result arm64-run ok || result arm64-run FEHLT
       echo "== buildkit mit network=host (über einen Context, buildx nimmt TLS nicht aus der Umgebung)"
       docker context create probe-dind >/dev/null
-      docker buildx create --name probe --driver docker-container --driver-opt network=host --use probe-dind >/dev/null && docker buildx inspect --bootstrap | grep -i platforms && result buildkit ok || result buildkit FEHLT
+      docker buildx create --name "probe-$CI_JOB_ID" --driver docker-container --driver-opt network=host --use probe-dind >/dev/null && docker buildx inspect --bootstrap | grep -i platforms && result buildkit ok || result buildkit FEHLT
       echo "== Registry-Auflösung (Pod /etc/hosts vs. dind-Container)"
       getent hosts "$CI_REGISTRY" || true
       docker run --rm --platform linux/amd64 --network host alpine:3.22 getent hosts "$CI_REGISTRY" || true
@@ -112,7 +129,7 @@ probe:runner:
       getent hosts postgres && result "Alias postgres" löst-auf || result "Alias postgres" FEHLT
       getent hosts docker && result "Alias docker (dind)" löst-auf || result "Alias docker (dind)" FEHLT
   after_script:
-    - docker buildx rm probe || true
+    - docker buildx rm "probe-$CI_JOB_ID" || true
 
 # --- test ----------------------------------------------------------------------------------------------------------
 .test-server:
@@ -123,12 +140,13 @@ probe:runner:
   timeout: 25m   # gemessen 1,5 bis 3 min plus ffmpeg- und Client-Installation
   variables:
     POSTGRES_PASSWORD: test
-    # Testcontainers (PgBouncer, postgres:17) über den dind-Sidecar, gleiche Werte wie `.dind`. Mapped Ports
-    # erscheinen unter `docker` = 127.0.0.1 (hostAliases), dind teilt das Pod-Netz. Ryuk aus: Der Pod ist ohnehin weg.
+    # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter
+    # `docker` (dind: 127.0.0.1, Docker-Host: die VM-IP). Ryuk bleibt an: Auf dem geteilten Docker-Host überlebt ein
+    # Container den Job-Pod, Ryuk räumt ihn ab, sobald die Verbindung des Tests abreißt (Testcontainers .NET 4.17,
+    # Docker 29 nimmt API ab 1.40).
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_VERIFY: "1"
     DOCKER_CERT_PATH: "/certs/client"
-    TESTCONTAINERS_RYUK_DISABLED: "true"
   before_script:
     - for i in $(seq 60); do [ -f /certs/client/ca.pem ] && (echo > /dev/tcp/docker/2376) 2>/dev/null && break; echo "waiting for dind ($i/60)"; sleep 2; done
     # Alias `postgres`, sonst localhost (Kubernetes-Executor teilt den Pod), dann warten, bis der Service annimmt.
@@ -226,8 +244,11 @@ build:image:
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
     # buildx nimmt DOCKER_HOST mit TLS nicht aus der Umgebung, sondern nur über einen Context (GitLab-Doku, probe:runner)
-    - docker context create ci-dind
-    - docker buildx create --name snugshelf --driver docker-container --driver-opt network=host --use ci-dind
+    # Builder `shared` (docker-container, network=host): Auf dem Docker-Host läuft er dauerhaft (buildx_buildkit_shared0),
+    # `create` mit demselben Namen übernimmt ihn ohne zweiten Container, auf einem DinD-Slot legt es ihn an. Nie `buildx rm`:
+    # parallele Jobs bauen auf demselben Builder. Die Builder-Liste des Clients ist je Job leer, `use` greift nur selten.
+    - docker context create ci-docker
+    - docker buildx use shared 2>/dev/null || docker buildx create --name shared --driver docker-container --driver-opt network=host --use ci-docker
     - |
       if [ -n "$CI_COMMIT_TAG" ]; then
         VERSION="${CI_COMMIT_TAG#v}"
@@ -253,8 +274,6 @@ build:image:
         [ "$i" = 3 ] && exit 1
         echo "push failed, retry $i/2"; sleep 15
       done
-  after_script:
-    - docker buildx rm snugshelf || true
 
 # --- verify --------------------------------------------------------------------------------------------------------
 # Fertig-Kriterien T5 und T6, je Plattform (arm64 über binfmt): Das Image startet mit SQLite und mit Postgres, läuft als
@@ -269,7 +288,8 @@ smoke:image:
     matrix:
       - PLATFORM: [linux/amd64, linux/arm64]
   variables:
-    # Docker-Daten des dind liegen per hostPath auf <redacted> und überleben den Job: Namen je Job, after_script räumt auf.
+    # Docker-Daten überleben den Job (dind per hostPath, Docker-Host ohnehin): Namen je Job, after_script räumt auf.
+    LOCAL_IMAGE: snugshelf-ci:smoke-$CI_JOB_ID
     SNUG: snug-$CI_JOB_ID
     SNUGPG: snugpg-$CI_JOB_ID
     PGC: pg-$CI_JOB_ID
@@ -278,13 +298,14 @@ smoke:image:
     PG: SNUGSHELF__Database__ConnectionString=Host=pg;Username=postgres;Password=smoke
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64
+    - *pull-platform
     - |
       # Erwarteter Abbruch: Exit-Code und ein Stück der Meldung.
       expect_exit() { want=$1; text=$2; shift 2; set +e; docker run --rm --platform "$PLATFORM" "$@" > abort.log 2>&1; code=$?; set -e
         cat abort.log; test "$code" = "$want" && grep -q "$text" abort.log; }
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
       # SQLite
-      docker run -d --name "$SNUG" --platform "$PLATFORM" -e "$LITE" "$IMAGE_TAG"
+      docker run -d --name "$SNUG" --platform "$PLATFORM" -e "$LITE" "$LOCAL_IMAGE"
       wait_healthy "$SNUG"
       test "$(docker exec "$SNUG" id -u)" = 1000
       test "$(docker exec "$SNUG" id -g)" = 1000
@@ -295,7 +316,7 @@ smoke:image:
       # SkiaSharp (Bilder-Cache, M1): Native-Lib der Plattform liegt im Image und findet alle Abhängigkeiten.
       docker exec "$SNUG" sh -c 'case "$(uname -m)" in x86_64) a=x64;; aarch64) a=arm64;; *) exit 1;; esac; ldd /app/runtimes/linux-$a/native/libSkiaSharp.so' > skia.log 2>&1
       cat skia.log; if grep -q "not found" skia.log; then echo "libSkiaSharp dependency missing"; exit 1; fi
-      expect_exit 75 "D26" --volumes-from "$SNUG" -e "$LITE" "$IMAGE_TAG"
+      expect_exit 75 "D26" --volumes-from "$SNUG" -e "$LITE" "$LOCAL_IMAGE"
       # /setup ohne Token → 403 (Ausstiegskriterium M0). Das Image hat kein curl, busybox teilt das Netz des Containers.
       set +e; docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- --header 'Content-Type: application/json' \
         --post-data '{"username":"smoke","password":"smoke password 1"}' http://127.0.0.1:8420/api/v1/setup > setup.log 2>&1; set -e
@@ -307,10 +328,10 @@ smoke:image:
       docker run -d --name "$PGC" --network "$NET" --network-alias pg -e POSTGRES_PASSWORD=smoke postgres:18
       for i in $(seq 60); do docker exec "$PGC" pg_isready -U postgres && break; sleep 2; done
       docker run -d --name "$SNUGPG" --network "$NET" --platform "$PLATFORM" -e "$PG" \
-        -e SNUGSHELF__Setup__AdminUser=admin -e "SNUGSHELF__Setup__AdminPassword=smoke admin password" "$IMAGE_TAG"
+        -e SNUGSHELF__Setup__AdminUser=admin -e "SNUGSHELF__Setup__AdminPassword=smoke admin password" "$LOCAL_IMAGE"
       wait_healthy "$SNUGPG"
       test "$(docker exec "$SNUGPG" cat /config/database.lock)" = postgres
-      expect_exit 75 "D26" --network "$NET" -e "$PG" "$IMAGE_TAG"
+      expect_exit 75 "D26" --network "$NET" -e "$PG" "$LOCAL_IMAGE"
       # Notzugang bei laufendem Server (M0-Sicherheitstest T11): Code (26 Zeichen + 6 Bindestriche), keine Migration, Code nicht im Log.
       docker exec "$SNUGPG" snugshelf admin reset-password admin > reset.log 2>&1
       code="$(tail -n 1 reset.log | tr -d '\r')"
@@ -319,19 +340,22 @@ smoke:image:
       if grep -q "Applying" reset.log; then echo "admin reset-password migrated"; exit 1; fi
       if docker logs "$SNUGPG" 2>&1 | grep -qF "$code"; then echo "reset code in the server log"; exit 1; fi
       # Abbrüche vor der DB
-      expect_exit 78 "Database:ConnectionString" "$IMAGE_TAG"
-      expect_exit 73 "chown -R 1000:1000" -e "$LITE" --tmpfs /config:uid=0,gid=0,mode=0755 "$IMAGE_TAG"
+      expect_exit 78 "Database:ConnectionString" "$LOCAL_IMAGE"
+      expect_exit 73 "chown -R 1000:1000" -e "$LITE" --tmpfs /config:uid=0,gid=0,mode=0755 "$LOCAL_IMAGE"
   after_script:
     - docker logs "$SNUG" || true
     - docker logs "$SNUGPG" || true
     - docker rm -f -v "$SNUG" "$SNUGPG" "$PGC" || true
     - docker network rm "$NET" || true
+    - docker rmi "$LOCAL_IMAGE" || true
 
 # Playwright gegen das geprüfte Image (M0 T14, ARCHITECTURE §8): zwei Container mit SQLite, einer mit BaseUrl-Präfix
-# (über 127.0.0.1, Secure Context), einer ohne (über die Pod-IP per http://, kein Secure Context, D36). Der Runner-
-# Container (mcr.microsoft.com/playwright, Version aus dem Lockfile) läuft mit --network host im dind, das teilt den
-# Netz-Namespace des Pods: Beide Adressen erreichen die veröffentlichten Ports. Ohne docker build (buildx bräuchte
-# einen Context), die Tests kommen per docker cp in den Container.
+# (über 127.0.0.1, Secure Context), einer ohne (über eine Nicht-Loopback-Adresse per http://, kein Secure Context, D36).
+# Der Runner-Container (mcr.microsoft.com/playwright, Version aus dem Lockfile) läuft mit --network host auf dem Daemon:
+# Beide Adressen erreichen die veröffentlichten Ports. Die Nicht-Loopback-Adresse ist die des Daemons: `docker` aus
+# /etc/hosts (Docker-Host: VM-IP), bei dind zeigt `docker` auf 127.0.0.1, dann die Pod-IP (dind teilt das Pod-Netz).
+# Host-Ports zufällig (`-p 0:8420`, gelesen per `docker port`), parallele Jobs auf dem Docker-Host kämen sich sonst in
+# die Quere. Ohne docker build (buildx bräuchte einen Context), die Tests kommen per docker cp in den Container.
 e2e:
   stage: verify
   extends: .docker
@@ -344,24 +368,30 @@ e2e:
     APP_ENV: SNUGSHELF__Database__Provider=sqlite
     # amd64 ist die Hauptplattform (arm64 prüft smoke:image mit). Der Runner ist amd64, also ohne Emulation.
     APP_PLATFORM: linux/amd64
+    PLATFORM: linux/amd64
+    LOCAL_IMAGE: snugshelf-ci:e2e-$CI_JOB_ID
   script:
+    - *pull-platform
     - |
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
-      # Plattform ausdrücklich: Die Docker-Daten des dind überleben den Job, nach smoke:image [linux/arm64] zeigt der Tag
-      # sonst auf die arm64-Variante, die unter QEMU läuft (Pipeline #508/#517: POST /setup > 5 s, Abbruch).
-      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 18421:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
-      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 18422:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$IMAGE_TAG"
+      # Plattform ausdrücklich und eigener Tag ($LOCAL_IMAGE): nach smoke:image [linux/arm64] zeigte `$IMAGE_TAG` sonst auf
+      # die arm64-Variante, die unter QEMU läuft (Pipeline #508/#517: POST /setup > 5 s, Abbruch).
+      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
+      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
       # Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv, gehören im Container root, Lesen (644/755) reicht dem Scan.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker cp web/e2e/fixtures/media/. "$app":/media; done
       wait_healthy "$APP_PREFIX"
       wait_healthy "$APP_LAN"
-      POD_IP="$(hostname -i | awk '{print $1}')"
+      port_of() { docker port "$1" 8420/tcp | head -n 1 | sed 's/.*://'; }
+      PREFIX_PORT="$(port_of "$APP_PREFIX")"; LAN_PORT="$(port_of "$APP_LAN")"
+      LAN_IP="$( (getent hosts docker 2>/dev/null || grep -w docker /etc/hosts) | awk '{print $1; exit}')"
+      case "$LAN_IP" in ""|127.*) LAN_IP="$(hostname -i | awk '{print $1}')";; esac
       PW="$(grep -A1 '"node_modules/@playwright/test"' web/package-lock.json | sed -n 's/.*"version": "\(.*\)".*/\1/p')"
-      echo "pod $POD_IP, playwright $PW"
+      echo "lan $LAN_IP:$LAN_PORT, prefix 127.0.0.1:$PREFIX_PORT, playwright $PW"
       docker run -d --name "$RUNNER" --network host --ipc host -w /e2e/web \
         -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" -e E2E_MEDIA_PATH=/media \
-        -e E2E_PREFIX_URL=http://127.0.0.1:18421/snug/ -e "E2E_LAN_URL=http://$POD_IP:18422/" \
+        -e "E2E_PREFIX_URL=http://127.0.0.1:$PREFIX_PORT/snug/" -e "E2E_LAN_URL=http://$LAN_IP:$LAN_PORT/" \
         "mcr.microsoft.com/playwright:v$PW-noble" sleep infinity
       tar -C web --exclude=node_modules --exclude=e2e-results -cf - . | docker exec -i "$RUNNER" sh -c 'mkdir -p /e2e/web && tar -C /e2e/web -xf -'
       docker exec "$RUNNER" npm ci --no-audit --no-fund --ignore-scripts
@@ -372,6 +402,7 @@ e2e:
     - docker logs "$APP_PREFIX" > web/e2e-prefix.log 2>&1 || true
     - docker logs "$APP_LAN" > web/e2e-lan.log 2>&1 || true
     - docker rm -f -v "$APP_PREFIX" "$APP_LAN" "$RUNNER" || true
+    - docker rmi "$LOCAL_IMAGE" || true
   artifacts:
     when: always
     paths: [web/e2e-results, web/e2e-prefix.log, web/e2e-lan.log]
