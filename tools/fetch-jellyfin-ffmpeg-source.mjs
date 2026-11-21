@@ -2,7 +2,8 @@
 // alles, was dessen docker-build.sh beim Paketbau herunterlädt (Bibliotheken, Treiber, Patches; landet im .deb unter
 // /usr/lib/jellyfin-ffmpeg/lib). Beide Architekturen des Images, Version aus tools/install-jellyfin-ffmpeg.sh.
 // Ergebnis: <ausgabe>/jellyfin-ffmpeg-<version>-source.tar.xz, daneben .sha256 und version.txt. Im Archiv MANIFEST.tsv
-// (Art, Name, URL, Ref, aufgelöster Commit bzw. sha256, gepinnt ja/nein) und README.md.
+// (Art, Name, URL, Ref, aufgelöster Commit bzw. sha256, gepinnt ja/nein, geholt von) und README.md. Git-Quellen
+// auf unerreichbaren Hosts kommen vom offiziellen Spiegel (`GIT_MIRRORS`), nur mit Tag.
 // Braucht git, curl, tar, xz und python3 (shaderc: utils/git-sync-deps). Ein Ref, der kein Tag ist (Branch oder ohne
 // -b), wird mit dem aktuellen Commit archiviert und als `pinned=no` markiert: der Stand im Paket kann davon abweichen.
 // Aufruf: node tools/fetch-jellyfin-ffmpeg-source.mjs [Ausgabeordner, Standard ffmpeg-source] [--list]
@@ -12,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { cpus } from 'node:os';
 import { createReadStream, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { UPSTREAM_REPO, ffmpegTag, parseBuildSources, readFfmpegVersion } from './licenses/jellyfin-ffmpeg.mjs';
+import { UPSTREAM_REPO, ffmpegTag, gitFetchUrl, parseBuildSources, readFfmpegVersion } from './licenses/jellyfin-ffmpeg.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -47,21 +48,25 @@ rmSync(work, { recursive: true, force: true });
 mkdirSync(join(work, 'deps'), { recursive: true });
 mkdirSync(join(work, 'patches'), { recursive: true });
 
-const manifest = [['kind', 'name', 'url', 'ref', 'resolved', 'pinned']];
+const manifest = [['kind', 'name', 'url', 'ref', 'resolved', 'pinned', 'fetched_from']];
+const mirrored = [];
 const unpinned = [];
 
 const tagFile = join(work, `jellyfin-ffmpeg-${tag}.tar.gz`);
 const tagUrl = `${UPSTREAM_REPO}/archive/refs/tags/${tag}.tar.gz`;
 console.log(`fetch: ${tagUrl}`);
 download(tagUrl, tagFile);
-manifest.push(['tag', 'jellyfin-ffmpeg', tagUrl, tag, `sha256:${await sha256(tagFile)}`, 'yes']);
+manifest.push(['tag', 'jellyfin-ffmpeg', tagUrl, tag, `sha256:${await sha256(tagFile)}`, 'yes', tagUrl]);
 
 const buildScriptPath = run('tar', ['-tzf', tagFile]).split('\n').find((p) => /^[^/]+\/docker-build\.sh$/.test(p));
 if (!buildScriptPath) throw new Error(`docker-build.sh not found in ${tagFile}`);
 const sources = parseBuildSources(run('tar', ['-xzOf', tagFile, buildScriptPath]));
 
 if (listOnly) {
-  for (const s of sources) console.log([s.kind, s.name, s.ref ?? '-', s.url].join('\t'));
+  for (const s of sources) {
+    const from = s.kind === 'git' ? gitFetchUrl(s.url) : s.url;
+    console.log([s.kind, s.name, s.ref ?? '-', s.url, ...(from !== s.url ? [`via ${from}`] : [])].join('\t'));
+  }
   console.log(`${sources.length} sources in ${buildScriptPath}`);
   rmSync(work, { recursive: true, force: true });
   process.exit(0);
@@ -71,24 +76,30 @@ for (const s of sources) {
   console.log(`fetch: ${s.kind} ${s.name} ${s.ref ?? ''}`);
   if (s.kind === 'git') {
     const dir = join(work, 'deps', s.name);
+    const from = gitFetchUrl(s.url);
     const clone = ['clone', '--depth=1', ...(s.ref ? ['-b', s.ref] : []),
-      ...(s.recursive ? ['--recurse-submodules', '--shallow-submodules'] : []), s.url, dir];
+      ...(s.recursive ? ['--recurse-submodules', '--shallow-submodules'] : []), from, dir];
     run('git', clone, { stdio: ['ignore', 'pipe', 'pipe'] });
     const commit = run('git', ['-C', dir, 'rev-parse', 'HEAD']);
     // Ein Tag ist fest, ein Branch (oder gar kein -b) wandert weiter.
-    const isTag = !!s.ref && run('git', ['ls-remote', '--tags', s.url, `refs/tags/${s.ref}`]) !== '';
+    const isTag = !!s.ref && run('git', ['ls-remote', '--tags', from, `refs/tags/${s.ref}`]) !== '';
+    // Ein Branch auf dem Spiegel kann einen anderen Stand haben als upstream: nur Tags spiegeln.
+    if (from !== s.url) {
+      if (!isTag) throw new Error(`${s.name}: mirror ${from} only allowed for tags, got ${s.ref ?? 'default branch'}`);
+      mirrored.push(`${s.name} (${s.url} via ${from})`);
+    }
     if (s.recursive) {
       writeFileSync(join(work, 'deps', `${s.name}.submodules.txt`), `${run('git', ['-C', dir, 'submodule', 'status', '--recursive'])}\n`);
     }
     if (s.syncDeps) {
       run('python3', ['utils/git-sync-deps'], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
     }
-    manifest.push(['git', s.name, s.url, s.ref ?? '(default branch)', commit, isTag ? 'yes' : 'no']);
+    manifest.push(['git', s.name, s.url, s.ref ?? '(default branch)', commit, isTag ? 'yes' : 'no', from]);
     if (!isTag) unpinned.push(`${s.name} (${s.ref ?? 'default branch'} → ${commit})`);
   } else {
     const dest = s.kind === 'patch' ? join(work, 'patches', s.name) : join(work, 'deps', basename(s.file ?? s.name));
     download(s.url, dest);
-    manifest.push([s.kind, s.kind === 'patch' ? `${s.name} (→ ${s.target})` : s.name, s.url, '-', `sha256:${await sha256(dest)}`, 'yes']);
+    manifest.push([s.kind, s.kind === 'patch' ? `${s.name} (→ ${s.target})` : s.name, s.url, '-', `sha256:${await sha256(dest)}`, 'yes', s.url]);
   }
 }
 
@@ -103,7 +114,8 @@ repo.jellyfin.org (GPL-3.0-or-later). This archive holds its source:
 - \`deps/\`: every library, driver and header set \`docker-build.sh\` downloads and builds into the package
   (amd64 and arm64), Git metadata removed. \`*.submodules.txt\` lists submodule commits.
 - \`patches/\`: patches \`docker-build.sh\` applies to those trees, named \`<tree>-<commit>.patch\`.
-- \`MANIFEST.tsv\`: URL, ref and the resolved commit or sha256 of every entry.
+- \`MANIFEST.tsv\`: URL, ref and the resolved commit or sha256 of every entry, and where it was fetched from.${mirrored.length ? `
+  Fetched from the project's official mirror (same tag): ${mirrored.join(', ')}.` : ''}
 
 Entries with \`pinned=no\` are cloned from a branch upstream. They hold the state at the time this archive was
 made${unpinned.length ? `, which may differ from the one built into the package: ${unpinned.join(', ')}` : ''}.

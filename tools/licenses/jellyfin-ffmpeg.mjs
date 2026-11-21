@@ -34,6 +34,20 @@ export function ffmpegSourceUrl(version, env = process.env) {
 const FETCH_WORDS = /\b(wget|curl|git\s+(clone|fetch|submodule)|git-sync-deps)\b/;
 
 /**
+ * Offizielle Spiegel für Git-Quellen, deren Host aus dem <redacted> und der CI nicht erreichbar ist
+ * (code.videolan.org lehnt 80/443 ab, Stand 2026-11-21). Gespiegelt wird nur der Klon; das MANIFEST behält die
+ * URL aus `docker-build.sh` und nennt den Spiegel in `fetched_from`. Nur Git, nur Refs, die dort Tags sind.
+ */
+export const GIT_MIRRORS = new Map([
+  ['https://code.videolan.org/videolan/dav1d.git', 'https://github.com/videolan/dav1d.git'],
+]);
+
+/** URL, von der geklont wird: der Spiegel aus `GIT_MIRRORS`, sonst die URL selbst. */
+export function gitFetchUrl(url) {
+  return GIT_MIRRORS.get(url) ?? url;
+}
+
+/**
  * Liest aus `docker-build.sh` des Tags, was der Paketbau zusätzlich herunterlädt. Erkennt `git clone`,
  * `wget <url> -O <datei>`, `wget -q -O - <url> | git apply` (Patch auf den zuletzt geklonten Baum) und
  * `./utils/git-sync-deps` (shaderc). Variablen (`name="wert"`) werden eingesetzt. Jede andere Zeile mit einem

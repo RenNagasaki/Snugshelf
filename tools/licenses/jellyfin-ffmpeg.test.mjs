@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolve } from 'node:path';
-import { ffmpegSourceUrl, ffmpegTag, parseBuildSources, readFfmpegVersion } from './jellyfin-ffmpeg.mjs';
+import { ffmpegSourceUrl, ffmpegTag, gitFetchUrl, parseBuildSources, readFfmpegVersion } from './jellyfin-ffmpeg.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 
@@ -20,6 +20,11 @@ test('source url defaults to the upstream tag', () => {
 test('SNUGSHELF_FFMPEG_SOURCE_URL replaces it, with {version} and {tag}', () => {
   const env = { SNUGSHELF_FFMPEG_SOURCE_URL: 'https://example.org/releases/{tag}/jellyfin-ffmpeg-{version}-source.tar.xz' };
   assert.equal(ffmpegSourceUrl('8.1.3-2-noble', env), 'https://example.org/releases/v8.1.3-2/jellyfin-ffmpeg-8.1.3-2-noble-source.tar.xz');
+});
+
+test('git clones of code.videolan.org go to the official GitHub mirror, everything else stays', () => {
+  assert.equal(gitFetchUrl('https://code.videolan.org/videolan/dav1d.git'), 'https://github.com/videolan/dav1d.git');
+  assert.equal(gitFetchUrl('https://github.com/intel/libva.git'), 'https://github.com/intel/libva.git');
 });
 
 const sample = `
