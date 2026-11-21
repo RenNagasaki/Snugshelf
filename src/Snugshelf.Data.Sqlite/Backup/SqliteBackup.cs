@@ -129,7 +129,13 @@ public sealed class SqliteBackup(SqliteProvider provider) : IDatabaseBackup
     }
 
     private static string Unpooled(string path) =>
-        new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true, Pooling = false }.ToString();
+        new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            ForeignKeys = true,
+            Pooling = false,
+            DefaultTimeout = SqliteProvider.LockWaitSeconds,
+        }.ToString();
 
     private static async Task<SqliteConnection> OpenAsync(string connectionString, CancellationToken cancellationToken)
     {

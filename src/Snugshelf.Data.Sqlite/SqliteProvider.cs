@@ -12,8 +12,18 @@ using Snugshelf.Data.Sqlite.Maintenance;
 namespace Snugshelf.Data.Sqlite;
 
 /// <summary>SQLite, die Option für Einzelinstallationen (DATABASE.md „SQLite: Schutzmaßnahmen“).</summary>
-public sealed class SqliteProvider(string databasePath, string mountsFile = NetworkFileSystemDetector.ProcMounts) : IDatabaseProvider
+public sealed class SqliteProvider(
+    string databasePath,
+    string mountsFile = NetworkFileSystemDetector.ProcMounts,
+    int lockWaitSeconds = SqliteProvider.LockWaitSeconds) : IDatabaseProvider
 {
+    /// <summary>
+    /// Wie lange ein Befehl höchstens auf die Sperre wartet (D68). Microsoft.Data.Sqlite wiederholt <c>SQLITE_BUSY</c>
+    /// selbst bis zum <c>DefaultTimeout</c> der Verbindung, auch für <c>BEGIN IMMEDIATE</c>; <c>busy_timeout</c> in
+    /// <see cref="PragmaInterceptor.Pragmas"/> ist nur die Wartezeit je Versuch. Gleicher Wert wie der Standard von Npgsql.
+    /// </summary>
+    public const int LockWaitSeconds = 30;
+
     /// <summary>Dateiname des Start-Locks neben der DB. Nicht zu verwechseln mit <c>/config/database.lock</c>.</summary>
     public const string InstanceLockSuffix = ".instance-lock";
 
@@ -21,7 +31,13 @@ public sealed class SqliteProvider(string databasePath, string mountsFile = Netw
 
     public string DatabasePath { get; } = databasePath;
 
-    public string ConnectionString => new SqliteConnectionStringBuilder { DataSource = DatabasePath, ForeignKeys = true, Pooling = true }.ToString();
+    public string ConnectionString => new SqliteConnectionStringBuilder
+    {
+        DataSource = DatabasePath,
+        ForeignKeys = true,
+        Pooling = true,
+        DefaultTimeout = lockWaitSeconds,
+    }.ToString();
 
     public void ConfigureDbContext(DbContextOptionsBuilder options)
     {
