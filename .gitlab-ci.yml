@@ -168,7 +168,17 @@ probe:runner:
       fi
     # Alias `postgres`, sonst localhost (Kubernetes-Executor teilt den Pod), dann warten, bis der Service annimmt.
     - PG_HOST=postgres; getent hosts postgres >/dev/null || PG_HOST=localhost
-    - for i in $(seq 90); do (echo > /dev/tcp/$PG_HOST/5432) 2>/dev/null && break; sleep 1; done
+    # Wie `&wait-dind`: nach 90 Versuchen ausdrücklich abbrechen, sonst scheitern erst die Tests an der Verbindung.
+    - |
+      ready=
+      for i in $(seq 90); do
+        if (echo > /dev/tcp/$PG_HOST/5432) 2>/dev/null; then ready=1; break; fi
+        echo "waiting for postgres ($i/90)"; sleep 1
+      done
+      if [ -z "$ready" ]; then
+        echo "ERROR: Postgres at $PG_HOST:5432 not reachable after 90 attempts (90 s)"
+        exit 1
+      fi
     - export SNUGSHELF_TEST_PG="Host=$PG_HOST;Username=postgres;Password=test"
     # dasselbe jellyfin-ffmpeg wie im Runtime-Image (nicht Distro-ffmpeg), sonst weichen HLS-fMP4-Flags und Tonemapping ab
     - ./tools/install-jellyfin-ffmpeg.sh
@@ -343,7 +353,17 @@ smoke:image:
       # Postgres (Standard), mit Admin aus der Umgebung für den Notzugang
       docker network create "$NET"
       docker run -d --name "$PGC" --network "$NET" --network-alias pg -e POSTGRES_PASSWORD=smoke postgres:18
-      for i in $(seq 60); do docker exec "$PGC" pg_isready -U postgres && break; sleep 2; done
+      # Wie `&wait-dind`: nach 60 Versuchen ausdrücklich abbrechen (unter set -e nur per if, nie `! cmd`).
+      ready=
+      for i in $(seq 60); do
+        if docker exec "$PGC" pg_isready -U postgres; then ready=1; break; fi
+        sleep 2
+      done
+      if [ -z "$ready" ]; then
+        echo "ERROR: Postgres container $PGC not ready after 60 attempts (120 s)"
+        docker logs "$PGC" || true
+        exit 1
+      fi
       docker run -d --name "$SNUGPG" --network "$NET" --platform "$PLATFORM" -e "$PG" \
         -e SNUGSHELF__Setup__AdminUser=admin -e "SNUGSHELF__Setup__AdminPassword=smoke admin password" "$LOCAL_IMAGE"
       wait_healthy "$SNUGPG"
