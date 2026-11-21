@@ -75,6 +75,6 @@ EXPOSE 8420
 # start-period deckt Migration und Backup vor dem Öffnen des Ports ab.
 HEALTHCHECK --start-period=10m --interval=30s --timeout=5s CMD ["snugshelf", "healthcheck"]
 USER 1000:1000
-# Arbeitsordner = Content-Root des Hosts: ohne ihn ist es "/" und die WebUI unter /app/wwwroot liefert 404 (Pipeline #505).
+# Arbeitsordner = Content-Root des Hosts: ohne ihn ist es "/" und die WebUI unter /app/wwwroot liefert 404 (Pipeline vom 2026-11-19).
 WORKDIR /app
 ENTRYPOINT ["dotnet", "/app/Snugshelf.Server.dll"]

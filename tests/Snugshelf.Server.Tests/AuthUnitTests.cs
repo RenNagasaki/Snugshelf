@@ -39,7 +39,7 @@ public sealed class AuthUnitTests
     public void Default_parameters_hash_fast_enough_for_a_login()
     {
         // Die übrigen Tests hashen mit kleinen Parametern. Dieser läuft mit den echten (OWASP), damit die CI auf amd64
-        // eine langsame oder hängende Argon2-Umsetzung findet (e2e in Pipeline #508 hing in POST /setup).
+        // eine langsame oder hängende Argon2-Umsetzung findet (e2e in einer Pipeline vom 2026-11-19 hing in POST /setup).
         var hasher = new Argon2idPasswordHasher(Options.Create(new PasswordHashOptions()));
         hasher.Hash("warm up");
         var watch = System.Diagnostics.Stopwatch.StartNew();

@@ -9,11 +9,10 @@
 // Aufruf: node tools/fetch-jellyfin-ffmpeg-source.mjs [Ausgabeordner, Standard ffmpeg-source] [--list]
 //   --list lädt nur den Tag und zeigt, was geholt würde.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { cpus } from 'node:os';
-import { createReadStream, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { UPSTREAM_REPO, ffmpegTag, gitFetchUrl, parseBuildSources, readFfmpegVersion } from './licenses/jellyfin-ffmpeg.mjs';
+import { UPSTREAM_REPO, ffmpegTag, fileSha256, gitFetchUrl, parseBuildSources, readFfmpegVersion } from './licenses/jellyfin-ffmpeg.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -33,12 +32,7 @@ function run(cmd, cmdArgs, opts = {}) {
 
 const download = (url, file) => run('curl', ['-fsSL', '--retry', '5', '--retry-delay', '5', '--retry-all-errors', '-o', file, url]);
 
-function sha256(file) {
-  return new Promise((ok, fail) => {
-    const h = createHash('sha256');
-    createReadStream(file).on('data', (d) => h.update(d)).on('end', () => ok(h.digest('hex'))).on('error', fail);
-  });
-}
+const sha256 = fileSha256;
 
 const version = readFfmpegVersion(root);
 const tag = ffmpegTag(version);

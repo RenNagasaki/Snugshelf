@@ -1,7 +1,7 @@
 # Architektur: Server und WebUI
 
 > Stand: 2026-11-18, Entwurf. Entscheidungen (D1 bis D59) und offene Fragen: [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
-> Name **Snugshelf** (D5), Namespace `Snugshelf.*`. Snugshelf ist ein **Produkt für beliebige Betreiber** (D16). Hinweise zur <redacted> stehen nur als Machbarkeitsprüfung in [DEPLOYMENT.md](DEPLOYMENT.md).
+> Name **Snugshelf** (D5), Namespace `Snugshelf.*`. Snugshelf ist ein **Produkt für beliebige Betreiber** (D16). Hinweise zu einer Referenzumgebung stehen nur als Machbarkeitsprüfung in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 1. Ziel und Abgrenzung
 

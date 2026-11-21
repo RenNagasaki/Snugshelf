@@ -30,7 +30,7 @@ internal static class ArrFixtures
 /// </summary>
 internal sealed class FakeArrHandler : HttpMessageHandler
 {
-    public const string ApiKey = "0123456789abcdef0123456789abcdef";
+    public const string ApiKey = "0123456789abcdef0123456789abcdef"; // gitleaks:allow (fester Schlüssel des Fakes)
 
     public ConcurrentQueue<string> Requests { get; } = new();
 

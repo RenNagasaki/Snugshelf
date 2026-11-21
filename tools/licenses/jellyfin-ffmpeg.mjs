@@ -1,8 +1,17 @@
 // Gemeinsame Angaben zu jellyfin-ffmpeg für tools/check-licenses.mjs (Link der „Über“-Seite) und
 // tools/fetch-jellyfin-ffmpeg-source.mjs (Quellarchiv, GPLv3 §6). Einzige Stelle der Version bleibt
 // tools/install-jellyfin-ffmpeg.sh, beide lesen sie hierüber.
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+
+/** sha256 einer Datei als Hex, gestreamt (Quellarchiv ~200 MiB). */
+export async function fileSha256(file) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(file), hash);
+  return hash.digest('hex');
+}
 
 export const UPSTREAM_REPO = 'https://github.com/jellyfin/jellyfin-ffmpeg';
 
@@ -34,7 +43,7 @@ export function ffmpegSourceUrl(version, env = process.env) {
 const FETCH_WORDS = /\b(wget|curl|git\s+(clone|fetch|submodule)|git-sync-deps)\b/;
 
 /**
- * Offizielle Spiegel für Git-Quellen, deren Host aus dem <redacted> und der CI nicht erreichbar ist
+ * Offizielle Spiegel für Git-Quellen, deren Host aus dem Netz der Referenz-CI nicht erreichbar ist
  * (code.videolan.org lehnt 80/443 ab, Stand 2026-11-21). Gespiegelt wird nur der Klon; das MANIFEST behält die
  * URL aus `docker-build.sh` und nennt den Spiegel in `fetched_from`. Nur Git, nur Refs, die dort Tags sind.
  */

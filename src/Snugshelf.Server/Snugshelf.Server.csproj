@@ -2,8 +2,9 @@
 
   <PropertyGroup>
     <AssemblyName>Snugshelf.Server</AssemblyName>
-    <!-- Quellcode-Link für /system/info und die „Über“-Seite (AGPL §13). Ein Fork setzt hier seinen eigenen. -->
-    <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://example.org.example.org/private/snugshelf</SnugshelfSourceUrl>
+    <!-- Quellcode-Link für /system/info und die „Über“-Seite (AGPL §13): der öffentliche Mirror. Ein Fork setzt hier
+         seinen eigenen. build:image hängt bei Release-Tags /tree/<tag> an (liest den Wert aus dieser Zeile). -->
+    <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://github.com/RenNagasaki/Snugshelf</SnugshelfSourceUrl>
   </PropertyGroup>
 
   <!-- OpenAPI-Export (M0 T5): Jeder Debug-Build schreibt docs/api/openapi.json neu, die CI prüft per

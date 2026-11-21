@@ -1,8 +1,8 @@
 # Snugshelf-Pipeline (DEPLOYMENT, M0 T5). Scan und Smoke-Test laufen VOR dem Publish.
 #
-# Zwei Docker-Backends, dieselbe Schnittstelle `tcp://docker:2376` + /certs/client (Plan docker-host im <redacted>-cluster):
+# Zwei Docker-Backends, dieselbe Schnittstelle `tcp://docker:2376` + /certs/client (Referenz-Runner, DEPLOYMENT):
 # - DinD-Slots (Tags docker,local): ein dind-Sidecar je Job, `docker` = 127.0.0.1, Daemon-Daten je Slot per hostPath.
-# - Geteilter Docker-Host VM 405 (Tag docker-host): `docker` = 192.0.2.1 (host_aliases), ein Daemon für ALLE Jobs
+# - Geteilter Docker-Host (Tag docker-host): `docker` = seine LAN-Adresse (host_aliases), ein Daemon für ALLE Jobs
 #   gleichzeitig. Deshalb gilt für jeden Job: Namen, Netze und lokale Image-Tags mit $CI_JOB_ID, nur zufällige Host-Ports,
 #   nie die Pod-IP an Container geben, Builder `shared` nie löschen. Container > 4 h ohne Label docker-host.keep=true
 #   räumt der Reaper der VM weg. Die VM ist amd64, arm64 nur per QEMU.
@@ -18,14 +18,19 @@
 # - buildkit (docker-container-Treiber) läuft mit network=host im dind-Daemon, damit es dieselbe /etc/hosts sieht wie
 #   der Pod (Registry-Push an Cloudflare vorbei, DEPLOYMENT). probe:runner prüft auch das.
 
-stages: [test, build, verify, publish]
+stages: [test, build, verify, privacy, mirror, publish]
+
+# Datenschutz-Gate vor dem GitHub-Mirror (Scanner und private Liste aus private/claude, Job `privacy-gate` unten).
+include:
+  - project: private/claude
+    file: tools/ci/privacy-gate.gitlab-ci.yml
 
 workflow:
   rules:
     - if: $CI_COMMIT_TAG
     - if: $CI_COMMIT_BRANCH
 
-# Timeout und Retry gegen verlorene Jobs: GitLab setzte Job 1534 (#587) auf running, der Runner bekam ihn nie (leerer
+# Timeout und Retry gegen verlorene Jobs: GitLab setzte am 2026-11-20 einen Job auf running, der Runner bekam ihn nie (leerer
 # Log, derselbe Runner-Prozess nahm danach andere Jobs) und GitLab merkte es erst nach dem Projekt-Timeout von 1 h.
 # 15 min ist das Mehrfache der gemessenen Dauer (Checks < 1 min, smoke:image arm64 ~2,5 min), längere Jobs setzen mehr.
 # Ein Retry, nur bei Infrastruktur-Gründen, nie bei script_failure.
@@ -70,7 +75,7 @@ variables:
   before_script:
     - &wait-dind |
       # dind braucht ein paar Sekunden für die Zertifikate und den Start des Daemons, der Docker-Host antwortet sofort.
-      # Nach 60 Versuchen ausdrücklich abbrechen, sonst läuft der Job bis zum ersten `docker run` weiter (Job 1604, exit 125).
+      # Nach 60 Versuchen ausdrücklich abbrechen, sonst läuft der Job bis zum ersten `docker run` weiter (2026-11-21, exit 125).
       ready=
       for i in $(seq 1 60); do
         if [ -f /certs/client/ca.pem ] && docker info >/dev/null 2>&1; then ready=1; break; fi
@@ -203,8 +208,8 @@ test:server:pg18:
 
 # D25. Spike c: PG 19.0 ist seit dem 19.11.2026 GA, auf Docker Hub gibt es am 2026-11-20 aber nur `postgres:19rc2`.
 # Sobald `postgres:19` erscheint, umstellen und allow_failure streichen (WORKLOG).
-# Vorerst nur von Hand (2026-11-19): Mit diesem Service startet <redacted> reproduzierbar neu, sobald dind das erste
-# Testcontainer-Netz anlegt (Pipeline #522, Jobs 1309 und 1331; pg18 mit denselben Testcontainern läuft). Ursache offen,
+# Vorerst nur von Hand (2026-11-19): Mit diesem Service startet der Runner-Knoten reproduzierbar neu, sobald dind das erste
+# Testcontainer-Netz anlegt (zwei Läufe am 2026-11-19; pg18 mit denselben Testcontainern läuft). Ursache offen,
 # erst nach dem Mitschnitt der seriellen Konsole wieder automatisch (WORKLOG).
 test:server:pg19:
   extends: .test-server
@@ -249,6 +254,9 @@ license:check:
     - node --test "tools/licenses/*.test.mjs"
     - (cd web && npm ci --no-audit --no-fund --ignore-scripts)
     - ./tools/check-licenses.sh THIRD-PARTY-NOTICES.md
+    # Release-Sperre: Tags erst, wenn sourceUrl und das Quellarchiv von jellyfin-ffmpeg ohne Token mit 200 antworten
+    # (scheitert absichtlich, solange der Mirror privat ist, DEPLOYMENT „Veröffentlichung“).
+    - if [ -n "$CI_COMMIT_TAG" ]; then node tools/check-release-sources.mjs; fi
   artifacts:
     when: always
     paths: [THIRD-PARTY-NOTICES.md, third-party-programs.json]
@@ -278,12 +286,17 @@ build:image:
     - docker context create ci-docker
     - docker buildx use shared 2>/dev/null || docker buildx create --name shared --driver docker-container --driver-opt network=host --use ci-docker
     - |
+      # sourceUrl (AGPL §13): SNUGSHELF_SOURCE_URL oder der Standard aus dem csproj (der GitHub-Mirror), bei Tags auf
+      # den Stand des Tags (/tree/<tag>, den Tag schiebt mirror:github). Leer = Standard aus dem csproj.
       if [ -n "$CI_COMMIT_TAG" ]; then
         VERSION="${CI_COMMIT_TAG#v}"
+        SOURCE_BASE="${SNUGSHELF_SOURCE_URL:-$(sed -n 's:.*<SnugshelfSourceUrl[^>]*>\(.*\)</SnugshelfSourceUrl>.*:\1:p' src/Snugshelf.Server/Snugshelf.Server.csproj)}"
+        SOURCE_URL="${SOURCE_BASE%/}/tree/$CI_COMMIT_TAG"
       else
         VERSION="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)-edge.$CI_PIPELINE_IID"
+        SOURCE_URL="${SNUGSHELF_SOURCE_URL:-}"
       fi
-      echo "VERSION=$VERSION"
+      echo "VERSION=$VERSION SOURCE_URL=${SOURCE_URL:-<csproj>}"
     # Cache-Export und Image-Push nacheinander, nicht in einem Aufruf: Gleichzeitig ließ buildkit am 2026-11-18
     # zweimal das amd64-Manifest aus (kein PUT im Registry-Log), die Registry wies dann das Attestation-Manifest
     # mit MANIFEST_BLOB_UNKNOWN ab (#488, #489). Der zweite Aufruf nimmt alles aus dem Cache des Builders.
@@ -292,7 +305,7 @@ build:image:
       build() {
         docker buildx build --platform linux/amd64,linux/arm64 \
           --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$CI_COMMIT_SHA" \
-          --build-arg SOURCE_URL="${SNUGSHELF_SOURCE_URL:-}" \
+          --build-arg SOURCE_URL="$SOURCE_URL" \
           --label org.opencontainers.image.source="$CI_PROJECT_URL" \
           --cache-from type=registry,ref="$IMAGE:buildcache" "$@" .
       }
@@ -349,7 +362,7 @@ smoke:image:
       set +e; docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- --header 'Content-Type: application/json' \
         --post-data '{"username":"smoke","password":"smoke password 1"}' http://127.0.0.1:8420/api/v1/setup > setup.log 2>&1; set -e
       cat setup.log; grep -q " 403" setup.log
-      # WebUI aus /app/wwwroot (Content-Root = WORKDIR /app), sonst 404 auf / (Pipeline #505)
+      # WebUI aus /app/wwwroot (Content-Root = WORKDIR /app), sonst 404 auf / (Pipeline vom 2026-11-19)
       docker run --rm --network container:"$SNUG" busybox:1.37.0 wget -q -O- http://127.0.0.1:8420/ | grep -q 'id="snugshelf-config"'
       # Postgres (Standard), mit Admin aus der Umgebung für den Notzugang
       docker network create "$NET"
@@ -413,7 +426,7 @@ e2e:
     - |
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
       # Plattform ausdrücklich und eigener Tag ($LOCAL_IMAGE): nach smoke:image [linux/arm64] zeigte `$IMAGE_TAG` sonst auf
-      # die arm64-Variante, die unter QEMU läuft (Pipeline #508/#517: POST /setup > 5 s, Abbruch).
+      # die arm64-Variante, die unter QEMU läuft (zwei Pipelines am 2026-11-19: POST /setup > 5 s, Abbruch).
       docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
       docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
@@ -467,6 +480,66 @@ scan:trivy:
     # blockiert Releases
     - '[ -z "$CI_COMMIT_TAG" ] || for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE_TAG" || exit 1; done'
 
+# --- privacy und mirror --------------------------------------------------------------------------------------------
+# GitHub-Mirror als Snapshot ohne Historie (DEPLOYMENT „Veröffentlichung“): ein Commit ohne Eltern mit dem Baum von
+# main bzw. des Tags, ohne CLAUDE.md-Dateien (tools/ci/github-snapshot.sh). Nie `push --mirror`.
+
+# Geheimnisse im Baum, der gespiegelt wird (git archive = getrackte Dateien, ohne Caches im Checkout).
+gitleaks:
+  stage: test
+  image: alpine:3.22
+  needs: []
+  variables:
+    GITLEAKS_VERSION: "8.21.2"
+  before_script:
+    - apk add --no-cache curl tar git >/dev/null
+    - curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+  script:
+    - mkdir /tmp/tree && git archive HEAD | tar -x -C /tmp/tree
+    - gitleaks dir /tmp/tree --config .gitleaks.toml --redact --verbose --exit-code 1
+
+# Aus private/claude (include oben). Prüft den Snapshot selbst: before_script baut ihn, das Skript der Vorlage prüft
+# dann `--tree HEAD`. Läuft genau dann, wenn gespiegelt wird.
+privacy-gate:
+  needs: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+  variables:
+    PRIVACY_SCAN_MODE: tree
+  before_script:
+    - apk add --no-cache git >/dev/null
+    - sh tools/ci/github-snapshot.sh
+
+# main mit force (jeder Snapshot ist ein neuer Commit ohne Eltern), Tags ohne force: ein vorhandener Tag auf GitHub
+# wird nie still überschrieben. Committer ist, wer die Pipeline ausgelöst hat. Ziel steht fest hier (eine
+# Projektvariable könnte es sonst umleiten), GITHUB_USER/GITHUB_PAT (maskiert, geschützt) nur über den
+# Credential-Helper, nie in der URL oder im Log.
+# Vorerst `when: manual`, bis der erste Snapshot auf GitHub geprüft ist; danach beide `when`/`allow_failure` streichen.
+mirror:github:
+  stage: mirror
+  image: alpine:3.22
+  needs: [gitleaks, privacy-gate]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+  interruptible: false
+  resource_group: github-mirror
+  variables:
+    GIT_DEPTH: "1"
+  before_script:
+    - apk add --no-cache git >/dev/null
+  script:
+    - sh tools/ci/github-snapshot.sh
+    - git config --global credential.helper '!f() { echo "username=${GITHUB_USER}"; echo "password=${GITHUB_PAT}"; }; f'
+    - git remote add github https://github.com/RenNagasaki/Snugshelf.git
+    - if [ -n "$CI_COMMIT_BRANCH" ]; then git push github snapshot:refs/heads/main --force; fi
+    - if [ -n "$CI_COMMIT_TAG" ]; then git tag -f "$CI_COMMIT_TAG" snapshot && git push github "refs/tags/$CI_COMMIT_TAG"; fi
+
 # --- publish -------------------------------------------------------------------------------------------------------
 # Quellarchiv des gebündelten jellyfin-ffmpeg (GPLv3 §6, DEPLOYMENT „GPL-Pflichten“): Tag upstream samt allem, was
 # dessen docker-build.sh nachlädt, als Generic Package `jellyfin-ffmpeg-source/<version>` dieses Projekts. Nur von Hand,
@@ -489,6 +562,24 @@ ffmpeg:source:
           "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/jellyfin-ffmpeg-source/$VERSION/$(basename "$f")"
         echo
       done
+
+# Dasselbe Archiv als Release `jellyfin-ffmpeg-<version>` am GitHub-Mirror (GPLv3 §6): aus dem Generic Package kopiert,
+# nie neu erzeugt (pinned=no-Stände wären sonst andere), sha256 gegen die .sha256 geprüft. Wiederholbar, lädt nur
+# Fehlendes hoch und löscht nie ein Release oder Asset (DEPLOYMENT „Quelle von jellyfin-ffmpeg“). Nach `ffmpeg:source`
+# und nach dem ersten `mirror:github` (der Release-Tag entsteht auf main des Mirrors).
+ffmpeg:source:github:
+  stage: publish
+  image: node:24-alpine
+  needs: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+  interruptible: false
+  resource_group: github-mirror
+  timeout: 30m
+  script:
+    - node tools/publish-ffmpeg-source-github.mjs RenNagasaki/Snugshelf
 
 # Kein Neubau: dasselbe geprüfte Manifest bekommt den Tag :edge (DEPLOYMENT, D23). publish:release (GHCR, cosign,
 # SBOM) kommt mit dem ersten Release.

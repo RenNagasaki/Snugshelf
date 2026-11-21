@@ -2,7 +2,7 @@
 
 > Jeder Meilenstein endet mit grüner Pipeline, lauffähigem Image, Tests und erfüllten **Ausstiegskriterien**. Reihenfolge = Abhängigkeiten. Die Zahlen in den Ausstiegskriterien sind Startwerte und werden im Meilenstein selbst geschärft.
 >
-> **Referenz-Hardware** (Produkt-Referenz, nicht die <redacted>, D16) für alle Leistungs-Kriterien: 4 CPU-Kerne, 8 GB RAM, NVMe-SSD für `/config`, DB und `/transcode`, NVIDIA-GPU ab Turing für NVENC.
+> **Referenz-Hardware** (Produkt-Referenz, nicht eine Referenzumgebung, D16) für alle Leistungs-Kriterien: 4 CPU-Kerne, 8 GB RAM, NVMe-SSD für `/config`, DB und `/transcode`, NVIDIA-GPU ab Turing für NVENC.
 
 ## Paralleles Arbeiten (Wellen)
 Gilt ab M1 Welle 2 für jeden Meilenstein (D62, Lehren aus M1 Welle 1, Stand 2026-11-20). Der Abschnitt hat keine ID und zählt nicht als Meilenstein. Die Wellen je Meilenstein stehen dort unter „Wellen“. Planname = `m<Meilenstein>-<Thema>` (`m35-…` für M3.5).
@@ -50,7 +50,7 @@ Gilt ab M1 Welle 2 für jeden Meilenstein (D62, Lehren aus M1 Welle 1, Stand 202
 
 ## M0: Fundament
 Zerlegt in umsetzbare Schritte mit Fertig-Kriterien: [M0_TASKS.md](M0_TASKS.md) (Zuschnitt D58).
-- [x] Ordner `plex-clon` → `snugshelf` umbenennen, Repo (`git init -b main`, Remote `example.org.example.org/private/snugshelf`), `LICENSE.md` (AGPL-3.0 aus Nachbarrepo kopieren, D14), `.gitignore`, `CLAUDE.md`
+- [x] Ordner `plex-clon` → `snugshelf` umbenennen, Repo (`git init -b main`, Remote auf der eigenen GitLab-Instanz), `LICENSE.md` (AGPL-3.0 aus Nachbarrepo kopieren, D14), `.gitignore`, `CLAUDE.md`
 - [x] Solution-Gerüst laut [ARCHITECTURE.md](ARCHITECTURE.md) §3, Test-Projekte, `Directory.Build.props` (Nullable, TreatWarningsAsErrors)
 - [x] `web/`-Gerüst: Vite + React + TS (relative Assets, `Http:BaseUrl` zur Laufzeit), i18next (de/en), Routing, API-Client-Generierung, `web/src/platform/secure.ts` samt ESLint-Regel gegen Secure-Context-APIs außerhalb (D36)
 - [x] `.claude/verify.js` baut und testet Server und Web
@@ -124,7 +124,7 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
   - B5 (`RefreshTokenBenchmark`, 1 Mio. Zeilen, Seed 40 bis 55 s): `POST /auth/refresh` p50/p95 0/1 ms (SQLite) bzw. 2 bis 3/4 bis 5 ms (Postgres) in beiden Verteilungen, keine 429 (Policy `api` im Test-Host 100.000). Reuse-Widerruf einer Familie mit ~8.500 Zeilen 243 ms (SQLite) bzw. 312 ms (Postgres), mit 300 Zeilen 23 ms. Abmelden eines Devices mit 8.333 Zeilen 246 bzw. 298 ms. „Abmelden auf allen Geräten“ 1 bis 6 ms (erhöht nur die Generation). `housekeeping` mit 100.000 abgelaufenen Zeilen 8 s (SQLite) bzw. 4 s (Postgres) für alle Schritte.
   - B6 (A-1, `LibraryDeleteBenchmark`, jetzt mit Trait): 50.500 Items in 3,0 s (SQLite) bzw. 1,3 bis 2,5 s (Postgres), längster Batch 66 bzw. 52 ms.
   - B7 (SQLite, `ArrBulkBenchmark`, echtes `ArrDateAdded`, 2 s je Abruf): Sonarr 50.000 Dateien, Scan 281 s, genau 1 `IArrDateAdded`-Aufruf mit 1 `GET /series` und 100 `GET /episodefile` (eins je Serie, also ~200 s nur Wartezeit). Radarr 50.000 Dateien, Scan 75 s, 1 Aufruf mit 1 `GET /movie`. Alle Items mit `AddedAtSource=Arr`. Hinweis: Bei Sonarr wächst die Scan-Dauer linear mit der Zahl der Serien × Latenz (1.000 Serien bei 200 ms ≈ 200 s), eine Parallelisierung der Abrufe je Serie wäre eine Option für später.
-  - **Referenzlauf zur Abnahme M1** (2026-11-21, `f7ab27d`, `bench-results/2026-11-21-refbench-4c8g.txt`): Container auf dem Docker-Host des Autors (VM 405, x86_64) mit `--cpus 4 --memory 8g`, `DOTNET_PROCESSOR_COUNT=4`, `TMPDIR` und Docker-Daten auf NVMe (<redacted>, ext4), Release-Build, jellyfin-ffmpeg 8.1.3. Postgres per Testcontainers auf derselben NVMe, aber außerhalb der 4-Kerne-Grenze (eigener Container). Die Kopfzeile nennt 8 CPUs, das ist die VM, der Container ist per cgroup auf 4 begrenzt. 13 Tests grün, 1 übersprungen (B1 Postgres ohne `SNUGSHELF_BENCHMARK_COMPARE`), 29 min.
+  - **Referenzlauf zur Abnahme M1** (2026-11-21, `f7ab27d`, `bench-results/2026-11-21-refbench-4c8g.txt`): Container auf einem Docker-Host (x86_64) mit `--cpus 4 --memory 8g`, `DOTNET_PROCESSOR_COUNT=4`, `TMPDIR` und Docker-Daten auf NVMe (ext4), Release-Build, jellyfin-ffmpeg 8.1.3. Postgres per Testcontainers auf derselben NVMe, aber außerhalb der 4-Kerne-Grenze (eigener Container). Die Kopfzeile nennt 8 CPUs, das ist die VM, der Container ist per cgroup auf 4 begrenzt. 13 Tests grün, 1 übersprungen (B1 Postgres ohne `SNUGSHELF_BENCHMARK_COMPARE`), 29 min.
     - B1 (SQLite): Scan-Job 50.000 Dateien 188 s, 1.878 Schreibvorgänge der 10 Ströme, p95 3 ms, max 60 ms, keiner über 1 s. Refresh (2 Jobs, beide erfolgreich) 604 s, 6.041 Schreibvorgänge, p95 2 ms, max 180 ms, keiner über 1 s. **Kein `SQLITE_BUSY`** (Ströme und Logs).
     - B2 (SQLite, echtes ffprobe): 2.000 Kopien von `probe-sample.mkv` in 10,4 s (Grenze 300 s).
     - B3 (SQLite): Item-Teil des Sichtbarkeits-Caches mit 50.500 Items 4,7 MB, 97 Byte je Eintrag (alle 5 Runden gleich), Füllen 0,3 s, warme `CanSeeItemAsync` 0,8 µs. Keine Grenze, nur Messwert (Abnahme M1).
@@ -231,6 +231,8 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [ ] Prometheus-Metriken
 - [ ] Migrationswerkzeug `snugshelf db migrate --to postgres|sqlite`
 - [ ] Veröffentlichung auf GHCR (D23): Multi-Arch, Kopie per Digest, trivy und SBOM je Plattform, cosign, Release-Notes
+- [x] Quellcode für Dritte (AGPL §13, GPLv3 §6): GitHub-Mirror als Snapshot mit `gitleaks` und Datenschutz-Gate, Quellarchiv jellyfin-ffmpeg als Release am Mirror, Release-Sperre in `license:check` (DEPLOYMENT „Veröffentlichung“)
+- [ ] GitHub-Mirror öffentlich schalten und `SNUGSHELF_FFMPEG_SOURCE_URL` setzen, damit die Release-Sperre durchlässt
 
 **Ausstiegskriterien:** Device-Code-Login E2E grün. `oasdiff` meldet gegen das letzte Release keinen Breaking Change. Ein signiertes Multi-Arch-Release auf GHCR ist mit `cosign verify` prüfbar und trägt eine SBOM-Attestation. Migrationstest SQLite → Postgres grün.
 

@@ -23,7 +23,8 @@ public sealed class HostEndpointTests : IClassFixture<SnugshelfFactory>
         Assert.NotNull(info);
         Assert.Equal("AGPL-3.0-only", info.License);
         Assert.Equal(SystemInfo.MinClientVersion, info.MinClientVersion);
-        Assert.StartsWith("https://", info.SourceUrl, StringComparison.Ordinal);
+        // Standard aus Snugshelf.Server.csproj (öffentlicher Mirror, AGPL §13), Tests bauen ohne SOURCE_URL.
+        Assert.Equal("https://github.com/RenNagasaki/Snugshelf", info.SourceUrl);
         Assert.DoesNotContain('+', info.Version);
         Assert.False(string.IsNullOrWhiteSpace(info.Version));
     }

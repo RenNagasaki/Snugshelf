@@ -560,7 +560,7 @@ public sealed class UserAdminTests(PostgresFixture postgres)
         Assert.All(deletions, d => Assert.Equal(root.Id, d.ActorId));
         Assert.Contains(deletions, d => JsonNode.Parse(d.Detail)!["subject"]!.GetValue<string>() == bobPseudonym
             && JsonNode.Parse(d.Detail)!["purgeHistory"]!.GetValue<bool>());
-        // Pseudonyme sind zufälliges Base64url und enthalten gelegentlich "bob" (Pipeline #504), deshalb vor der Suche entfernen.
+        // Pseudonyme sind zufälliges Base64url und enthalten gelegentlich "bob" (Pipeline vom 2026-11-19), deshalb vor der Suche entfernen.
         var auditText = string.Join(' ', await db.SecurityAudits.Select(a => a.Detail).ToListAsync(Ct))
             .Replace(bobPseudonym, string.Empty, StringComparison.Ordinal)
             .Replace(adminPseudonym, string.Empty, StringComparison.Ordinal);

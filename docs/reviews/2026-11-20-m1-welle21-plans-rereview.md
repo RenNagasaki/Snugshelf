@@ -25,7 +25,7 @@
 
 | ID | Status | Fundstelle / Bemerkung |
 |---|---|---|
-| B-1 Welle 2.0 nicht auf `main` | **teilweise** | Welle 2.0 ist committet (`026a325`, Pipeline #587 grün). Welle 0b ist es nicht: `git status` zeigt 31 geänderte und 4 neue Dateien (Migrationen `AddJobResult`). Die Regel „`git status --porcelain` leer“ steht jetzt in ROADMAP Z. 18 und in allen drei Plänen › „Gemeinsame Regeln“. Weiter als B-1 unten |
+| B-1 Welle 2.0 nicht auf `main` | **teilweise** | Welle 2.0 ist committet (`026a325`, CI-Pipeline vom 2026-11-20 grün). Welle 0b ist es nicht: `git status` zeigt 31 geänderte und 4 neue Dateien (Migrationen `AddJobResult`). Die Regel „`git status --porcelain` leer“ steht jetzt in ROADMAP Z. 18 und in allen drei Plänen › „Gemeinsame Regeln“. Weiter als B-1 unten |
 | B-2 Fix-Match ohne API | erledigt | D64; `ItemEndpoints.cs` Z. 62–68, `ItemService.MatchCandidatesAsync` Z. 346–378, `MatchCandidate` Z. 84. Abweichend vom Vorschlag 503 statt 409, durchgängig in D64, ARCHITECTURE Z. 165, OpenAPI Z. 2869, `m1-web-admin.md` Z. 22 |
 | B-3 Kein Ort für Zähler | erledigt, **bewusst anders entschieden** | D65: `Job.Result` mit Migration, `IJobContext.SetResult` (`JobContracts.cs` Z. 125–130), `JobResults` Z. 134–152, Scheduler `JobScheduler.cs` Z. 327, `JobView.Result` (`JobViews.cs` Z. 22). Rest: Doc-Kommentar `IHousekeepingStep.cs` Z. 7 ist veraltet (N-1 unten) |
 | H-1 Reihenfolge der Kette | erledigt | D66 (1), `m1-nightly.md` Z. 22, DATA_MODEL Z. 166–169, ARCHITECTURE Z. 300 |
