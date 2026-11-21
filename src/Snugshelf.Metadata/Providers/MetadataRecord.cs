@@ -52,6 +52,14 @@ public sealed class MetadataRecord
 
     public int? Episode { get; set; }
 
+    /// <summary>Unabhängige Kopie (Listen neu, Einträge sind unveränderlich), z. B. für den Zwischenspeicher der Netzabrufe.</summary>
+    public MetadataRecord Clone()
+    {
+        var copy = new MetadataRecord();
+        copy.FillFrom(this);
+        return copy;
+    }
+
     public void FillFrom(MetadataRecord other)
     {
         ArgumentNullException.ThrowIfNull(other);

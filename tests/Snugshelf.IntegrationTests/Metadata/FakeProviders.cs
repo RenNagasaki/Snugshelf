@@ -28,18 +28,23 @@ internal sealed class FakeWeb : HttpMessageHandler
         return this;
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>Läuft vor jeder Antwort, z. B. um zu prüfen, ob während des Abrufs eine Schreibsperre gehalten wird.</summary>
+    public Func<HttpRequestMessage, Task>? OnRequest { get; set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (OnRequest is { } hook)
+            await hook(request).ConfigureAwait(false);
         (HttpStatusCode Status, byte[] Body) route;
         lock (_routes)
         {
             Calls++;
             if (Down)
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
             if (!_routes.TryGetValue(request.RequestUri!.AbsolutePath, out route))
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
-        return Task.FromResult(new HttpResponseMessage(route.Status) { Content = new ByteArrayContent(route.Body) });
+        return new HttpResponseMessage(route.Status) { Content = new ByteArrayContent(route.Body) };
     }
 
     public static byte[] Png(int width, int height, SKColor color)

@@ -16,7 +16,8 @@ namespace Snugshelf.Metadata.Refresh;
 
 /// <summary>
 /// Job <c>metadata-refresh</c> (Ziel = Bibliothek oder Item, D48, D62). Hält <c>scan:{lib}</c>, damit Scan und Refresh
-/// nie dieselben Items zugleich schreiben. Je Item der obersten Ebene eine Transaktion. Danach
+/// nie dieselben Items zugleich schreiben. Je Item der obersten Ebene eine Transaktion, Netzabrufe vorher in einem Vorlauf
+/// ohne Transaktion (<see cref="RemoteCalls"/>, R-H1/B1-b). Danach
 /// <c>ItemIdentityChanged</c> für alle Items mit geänderten externen IDs. War TMDB nicht erreichbar, bleiben die lokalen
 /// Daten, eine <c>AdminNotice</c> meldet es (bei einem Wechsel der Episodenordnung <c>metadata.ordering_failed</c>:
 /// die alte Zuordnung bleibt, kein Event). Nach dem Commit jedes Items verwirft er dessen geänderte
@@ -144,27 +145,50 @@ public sealed partial class MetadataRefreshJobHandler(
     }
 
     /// <summary>
-    /// Ein Item der obersten Ebene, nach dem Commit. <c>null</c>, wenn es scheiterte. Ein Schreibkonflikt wird einmal
-    /// wiederholt. Verlangt das Zusammenführen Locks der Teilnehmer, ist das Item schon zurückgerollt: Locks holen (Rang
-    /// über <c>scan:{lib}</c>, vor <c>BeginTransaction</c>, D67 Punkt 6) und das Item wiederholen.
+    /// Ein Item der obersten Ebene, nach dem Commit. <c>null</c>, wenn es scheiterte. Erst ein Vorlauf ohne Transaktion mit
+    /// allen Netzabrufen (<see cref="RemoteCalls"/>, R-H1/B1-b), dann die Transaktion nur um Abgleich und <c>SaveChanges</c>.
+    /// Ein Schreibkonflikt wird einmal wiederholt. Verlangt das Zusammenführen Locks der Teilnehmer, ist das Item schon
+    /// zurückgerollt: Locks holen (Rang über <c>scan:{lib}</c>, vor <c>BeginTransaction</c>, D67 Punkt 6) und das Item
+    /// wiederholen. Fehlt in der Transaktion ein Abruf (Ziel nach dem Zusammenführen, <c>PATCH</c> zwischen den
+    /// Durchläufen), ist das Item ebenfalls zurückgerollt: einmal für das genannte Item nachholen, danach Abrufe in der
+    /// Transaktion zulassen.
     /// </summary>
     private async Task<RefreshOutcome?> RefreshWithRetryAsync(Library library, Guid itemId, bool explicitItem, CancellationToken cancellationToken)
     {
         var held = new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) };
         var extra = new List<IAsyncDisposable>();
+        var remote = new RemoteCalls();
+        Guid? prefetch = itemId;
+        var prefetches = 0;
         try
         {
             for (var attempt = 1; ; attempt++)
             {
                 try
                 {
-                    var outcome = await RefreshOneAsync(library, itemId, new RefreshRequest(explicitItem, held), cancellationToken).ConfigureAwait(false);
+                    var request = new RefreshRequest(explicitItem, held);
+                    if (prefetch is { } top)
+                    {
+                        prefetch = null;
+                        prefetches++;
+                        await PrefetchAsync(library, top, request, remote, cancellationToken).ConfigureAwait(false);
+                    }
+                    var outcome = await RefreshOneAsync(library, itemId, request, remote, cancellationToken).ConfigureAwait(false);
                     if (outcome.LocksRequired.Count == 0)
                         return outcome;
                     if (outcome.LocksRequired.All(held.Contains))
                         throw new InvalidOperationException("Merge participants asked for locks that are already held.");
                     extra.Add(await locks.AcquireAllAsync(outcome.LocksRequired, cancellationToken).ConfigureAwait(false));
                     held.UnionWith(outcome.LocksRequired);
+                    attempt--;
+                }
+                catch (RemoteCallMissedException e)
+                {
+                    LogPrefetchMissed(logger, itemId, e.TopItemId, prefetches < MaxPrefetches);
+                    if (prefetches < MaxPrefetches)
+                        prefetch = e.TopItemId;
+                    else
+                        remote.AllowLive = true;
                     attempt--;
                 }
                 catch (DbUpdateException e) when (attempt < 2)
@@ -186,14 +210,26 @@ public sealed partial class MetadataRefreshJobHandler(
         }
     }
 
-    private async Task<RefreshOutcome> RefreshOneAsync(Library library, Guid itemId, RefreshRequest request, CancellationToken cancellationToken)
+    /// <summary>Vorläufe je Item (das Item selbst, dann einmal nachholen), danach Abrufe in der Transaktion.</summary>
+    internal const int MaxPrefetches = 2;
+
+    /// <summary>Vorlauf ohne Transaktion in einem eigenen, danach verworfenen Kontext: nur lesen und Netzabrufe sammeln.</summary>
+    private async Task PrefetchAsync(Library library, Guid itemId, RefreshRequest request, RemoteCalls remote, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var item = await db.Items.SingleOrDefaultAsync(i => i.Id == itemId, cancellationToken).ConfigureAwait(false);
+        if (item is not null)
+            await refresher.PrefetchAsync(db, library, item, request, remote, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<RefreshOutcome> RefreshOneAsync(Library library, Guid itemId, RefreshRequest request, RemoteCalls remote, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var item = await db.Items.SingleOrDefaultAsync(i => i.Id == itemId, cancellationToken).ConfigureAwait(false);
         if (item is null)
             return RefreshOutcome.Empty;
-        var outcome = await refresher.RefreshAsync(db, library, item, request, cancellationToken).ConfigureAwait(false);
+        var outcome = await refresher.RefreshAsync(db, library, item, request, remote, cancellationToken).ConfigureAwait(false);
         if (outcome.LocksRequired.Count > 0)
             return outcome;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -236,6 +272,9 @@ public sealed partial class MetadataRefreshJobHandler(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Refresh of item {ItemId} hit a write conflict, retrying")]
     private static partial void LogRetry(ILogger logger, Exception exception, Guid itemId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Refresh of item {ItemId} needs a remote call that was not prefetched for {TopItemId}, prefetching again: {Again}")]
+    private static partial void LogPrefetchMissed(ILogger logger, Guid itemId, Guid topItemId, bool again);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh of item {ItemId} failed")]
     private static partial void LogItemFailed(ILogger logger, Exception exception, Guid itemId);

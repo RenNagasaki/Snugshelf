@@ -70,15 +70,21 @@ public sealed partial class MetadataRefresher(
     private static readonly string[] IdentityProviders = ["tmdb", "imdb", "tvdb"];
 
     public Task<RefreshOutcome> RefreshAsync(SnugshelfDbContext db, Library library, Item item, CancellationToken cancellationToken) =>
-        RefreshAsync(db, library, item, null, cancellationToken);
+        RefreshAsync(db, library, item, null, null, cancellationToken);
 
-    public async Task<RefreshOutcome> RefreshAsync(SnugshelfDbContext db, Library library, Item item, RefreshRequest? request, CancellationToken cancellationToken)
+    /// <summary>
+    /// Schreibt in den Kontext des Aufrufers. Mit <paramref name="remote"/> kommen die Netzabrufe aus dessen Zwischenspeicher
+    /// (vorher <see cref="PrefetchAsync"/> ohne Transaktion), ohne gehen sie direkt ans Netz.
+    /// </summary>
+    public async Task<RefreshOutcome> RefreshAsync(
+        SnugshelfDbContext db, Library library, Item item, RefreshRequest? request, RemoteCalls? remote, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(item);
         request ??= new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
-        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow(), request);
+        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow(), request,
+            remote ?? new RemoteCalls { AllowLive = true }, prefetch: false);
         if (item.Kind == ItemKind.Show)
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
@@ -94,9 +100,34 @@ public sealed partial class MetadataRefresher(
         };
     }
 
-    private sealed class Run(SnugshelfDbContext db, Library library, JsonObject? settings, DateTimeOffset now, RefreshRequest request)
+    /// <summary>
+    /// Vorlauf ohne Transaktion (R-H1, B1-b): derselbe Weg wie der Refresh, aber nur lesend. Führt alle Netzabrufe aus und
+    /// legt die Bilder im Cache ab, Ergebnisse in <paramref name="remote"/>. Schreibt nichts in die DB und führt nicht
+    /// zusammen, der Kontext wird danach verworfen.
+    /// </summary>
+    public async Task PrefetchAsync(SnugshelfDbContext db, Library library, Item item, RefreshRequest request, RemoteCalls remote, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(remote);
+        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow(), request, remote, prefetch: true);
+        if (item.Kind == ItemKind.Show)
+            await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
+        else
+            await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed class Run(
+        SnugshelfDbContext db, Library library, JsonObject? settings, DateTimeOffset now, RefreshRequest request, RemoteCalls remote, bool prefetch)
     {
         public RefreshRequest Request => request;
+
+        public RemoteCalls Remote => remote;
+
+        /// <summary>Vorlauf: nur lesen und Netzabrufe sammeln, nichts schreiben, nicht zusammenführen.</summary>
+        public bool Prefetch => prefetch;
 
         /// <summary>Gesetzt, sobald zusammengeführt wurde: Der neue Refresh des Ziels führt nicht noch einmal zusammen.</summary>
         public bool Merging { get; set; }
@@ -138,6 +169,7 @@ public sealed partial class MetadataRefresher(
 
     private async Task RefreshMovieAsync(Run run, Item item, CancellationToken cancellationToken)
     {
+        run.Remote.Top = item.Id;
         var file = (await FilesAsync(run.Db, [item.Id], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
         var record = file is null ? new MetadataRecord() : await LocalFiles.MovieAsync(file, cancellationToken).ConfigureAwait(false);
         var locked = LockedFields.Read(item.LockedFields);
@@ -154,6 +186,7 @@ public sealed partial class MetadataRefresher(
 
     private async Task RefreshShowAsync(Run run, Item show, CancellationToken cancellationToken)
     {
+        run.Remote.Top = show.Id;
         var db = run.Db;
         var seasons = await db.Items.Where(i => i.ParentId == show.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var seasonIds = seasons.Select(s => s.Id).ToList();
@@ -195,7 +228,9 @@ public sealed partial class MetadataRefresher(
             {
                 try
                 {
-                    if (await client.GetSeasonAsync(showTmdb, number, run.Language, cancellationToken).ConfigureAwait(false) is { } remoteSeason)
+                    var language = run.Language;
+                    if (await CallAsync(run, RemoteCalls.CacheKey("season", showTmdb, number, language),
+                            () => client.GetSeasonAsync(showTmdb, number, language, cancellationToken), CopySeason).ConfigureAwait(false) is { } remoteSeason)
                     {
                         seasonRecord.FillFrom(remoteSeason.Season);
                         remoteEpisodes = remoteSeason.Episodes;
@@ -270,18 +305,25 @@ public sealed partial class MetadataRefresher(
                 {
                     if (found is null && wanted.TryGetValue(provider, out var value))
                     {
-                        found = await client.FindAsync(isShow, provider, value, cancellationToken).ConfigureAwait(false);
+                        found = await CallAsync(run, RemoteCalls.CacheKey("find", isShow, provider, value),
+                            () => client.FindAsync(isShow, provider, value, cancellationToken)).ConfigureAwait(false);
                         if (found is not null && safe.GetValueOrDefault(provider) == value)
                             safe.TryAdd("tmdb", found);
                     }
                 }
-                found ??= await client.SearchAsync(isShow, local.Title ?? item.Title, local.Year ?? item.Year, run.Language, cancellationToken).ConfigureAwait(false);
+                var title = local.Title ?? item.Title;
+                var year = local.Year ?? item.Year;
+                var language = run.Language;
+                found ??= await CallAsync(run, RemoteCalls.CacheKey("search", isShow, title, year, language),
+                    () => client.SearchAsync(isShow, title, year, language, cancellationToken)).ConfigureAwait(false);
                 if (found is not null)
                     wanted["tmdb"] = found;
             }
             if (!wanted.TryGetValue("tmdb", out var tmdbId))
                 return null;
-            var remote = await client.GetAsync(isShow, tmdbId, run.Language, run.Library.RatingCountry, cancellationToken).ConfigureAwait(false);
+            var (detailsLanguage, country) = (run.Language, run.Library.RatingCountry);
+            var remote = await CallAsync(run, RemoteCalls.CacheKey("get", isShow, tmdbId, detailsLanguage, country),
+                () => client.GetAsync(isShow, tmdbId, detailsLanguage, country, cancellationToken), r => r?.Clone()).ConfigureAwait(false);
             if (remote is not null && locked.Contains(LockedFields.ExternalIds))
             {
                 // Nach einem Fix-Match ergänzt TMDB nur fehlende IDs, ersetzt aber keine.
@@ -308,6 +350,12 @@ public sealed partial class MetadataRefresher(
         Run run, Item item, MetadataRecord record, IReadOnlyDictionary<string, string> before, Dictionary<string, string> wanted,
         IReadOnlySet<string> locked, int? parentEffective, CancellationToken cancellationToken)
     {
+        if (run.Prefetch)
+        {
+            // Vorlauf: nur die Bilder laden und ablegen, geschrieben wird in der Transaktion.
+            await ApplyImagesAsync(run, item, record.Images, cancellationToken).ConfigureAwait(false);
+            return;
+        }
         var db = run.Db;
         bool Free(string field) => !locked.Contains(field);
         if (Free(LockedFields.Title) && Clip(record.Title, Item.MaxTitleLength) is { } title)
@@ -384,9 +432,12 @@ public sealed partial class MetadataRefresher(
                 var path = ImageStore.RelativePathFor(item.Id, group.Key, source);
                 if (current is not null && current.Path == path && images.Exists(path))
                     break;
-                var data = await LoadAsync(candidate, cancellationToken).ConfigureAwait(false);
-                if (data is null || await images.StoreAsync(item.Id, group.Key, source, data, cancellationToken).ConfigureAwait(false) is not { } stored)
+                var (itemId, kind) = (item.Id, group.Key);
+                if (await CallAsync(run, RemoteCalls.CacheKey("image", itemId, kind, source),
+                        () => LoadAndStoreAsync(itemId, kind, source, candidate, cancellationToken)).ConfigureAwait(false) is not { } stored)
                     continue;
+                if (run.Prefetch)
+                    break;
                 if (current is null)
                 {
                     run.Db.ItemImages.Add(new ItemImage { ItemId = item.Id, Kind = group.Key, Path = stored.Path, BlurHash = stored.BlurHash });
@@ -413,6 +464,19 @@ public sealed partial class MetadataRefresher(
             return info.Exists ? $"file:{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}" : null;
         }
         return null;
+    }
+
+    /// <summary>Ein Netzabruf über den Zwischenspeicher: im Vorlauf ausgeführt und abgelegt, in der Transaktion nur gelesen.</summary>
+    private static Task<T> CallAsync<T>(Run run, string key, Func<Task<T>> fetch, Func<T, T>? copy = null) =>
+        run.Remote.GetAsync(key, run.Prefetch, fetch, copy);
+
+    private static (MetadataRecord Season, IReadOnlyList<TmdbEpisode> Episodes)? CopySeason((MetadataRecord Season, IReadOnlyList<TmdbEpisode> Episodes)? season) =>
+        season is { } s ? (s.Season.Clone(), s.Episodes.Select(e => e with { Record = e.Record.Clone() }).ToList()) : null;
+
+    private async Task<StoredImage?> LoadAndStoreAsync(Guid itemId, ImageKind kind, string source, ImageCandidate candidate, CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(candidate, cancellationToken).ConfigureAwait(false);
+        return data is null ? null : await images.StoreAsync(itemId, kind, source, data, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<byte[]?> LoadAsync(ImageCandidate candidate, CancellationToken cancellationToken)

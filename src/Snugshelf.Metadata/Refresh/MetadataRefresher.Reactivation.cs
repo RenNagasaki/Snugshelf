@@ -95,7 +95,7 @@ public sealed partial class MetadataRefresher
         Run run, Item item, IReadOnlyDictionary<string, string> stored, IReadOnlyDictionary<string, string> wanted, Dictionary<string, string> safe,
         IReadOnlySet<string> locked, CancellationToken cancellationToken)
     {
-        if (run.Merging || item.ParentId is not null || item.Kind is not (ItemKind.Movie or ItemKind.Show))
+        if (run.Prefetch || run.Merging || item.ParentId is not null || item.Kind is not (ItemKind.Movie or ItemKind.Show))
             return false;
         var db = run.Db;
         if (locked.Contains(LockedFields.ExternalIds))

@@ -364,6 +364,100 @@ public sealed class MetadataTests(PostgresFixture postgres)
         }
     }
 
+    /// <summary>
+    /// R-H1/B1-b: TMDB-Abrufe und Bild-Downloads laufen vor der Schreibtransaktion. Während jedes Abrufs schreibt ein
+    /// zweiter Kontext unter SQLite; hielte der Refresh die Sperre, wartete er bis zum Commit.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_holds_no_write_lock_during_remote_calls()
+    {
+        var web = ShowWeb()
+            .Json("/3/tv/1399", """{"id":1399,"name":"Game of Thrones","first_air_date":"2011-04-17","poster_path":"/show.jpg"}""")
+            .Json("/3/tv/1399/season/1", """
+                {"name":"Season 1","poster_path":"/season.jpg","episodes":[{"id":63056,"episode_number":1,"name":"Winter Is Coming","still_path":"/e1.jpg"},
+                 {"id":63057,"episode_number":2,"name":"The Kingsroad","still_path":"/e2.jpg"}]}
+                """);
+        foreach (var image in new[] { "show", "season", "e1", "e2" })
+            web.Bytes($"/t/p/original/{image}.jpg", FakeWeb.Png(40, 60, SKColors.Red));
+        await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web));
+        var (_, show, episodes) = await ShowAsync(host);
+
+        var probes = new ConcurrentQueue<(string Path, bool Written)>();
+        var pending = new ConcurrentQueue<Task>();
+        var n = 0;
+        web.OnRequest = async request =>
+        {
+            var write = Task.Run(async () =>
+            {
+                await using var context = await host.ContextAsync();
+                var name = $"probe-{Interlocked.Increment(ref n)}";
+                context.Tags.Add(new Tag { Name = name, NameKey = name });
+                await context.SaveChangesAsync(CancellationToken.None);
+            }, CancellationToken.None);
+            pending.Enqueue(write);
+            var finished = await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None)) == write;
+            probes.Enqueue((request.RequestUri!.AbsolutePath, finished && write.IsCompletedSuccessfully));
+        };
+
+        await RefreshAsync(host, show.Id);
+        web.OnRequest = null;
+        foreach (var write in pending)
+            await write.ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+        var paths = probes.Select(p => p.Path).ToList();
+        Assert.Contains("/3/tv/1399", paths);
+        Assert.Contains("/3/tv/1399/season/1", paths);
+        Assert.Contains("/t/p/original/e2.jpg", paths);
+        Assert.All(probes, p => Assert.True(p.Written, $"Write blocked during {p.Path}"));
+        var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episodes[1].Id}"));
+        Assert.Equal("The Kingsroad", view.Title);
+        Assert.Equal(ImageKind.Thumb, Assert.Single(view.Images).Kind);
+        Assert.Equal("63057", (await EpisodeTmdbIdsAsync(host, episodes))[episodes[1].Id]);
+    }
+
+    /// <summary>
+    /// Ändert sich das Item zwischen Vorlauf und Transaktion (hier die TMDB-ID während des Abrufs), fehlt der Abruf im
+    /// Zwischenspeicher: einmal nachholen, beim zweiten Mal in der Transaktion abrufen. Es gilt immer der Stand beim Commit.
+    /// </summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Changes_between_prefetch_and_transaction_fetch_again(DatabaseKind kind)
+    {
+        var web = new FakeWeb();
+        foreach (var id in new[] { 603, 604, 605 })
+            web.Json($"/3/movie/{id}", $$"""{"id":{{id}},"title":"Title {{id}}"}""");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Unknown");
+        await using (var context = await host.ContextAsync())
+        {
+            context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" });
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var requested = new ConcurrentQueue<string>();
+        web.OnRequest = async request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            requested.Enqueue(path);
+            // Im ersten Vorlauf und im Nachholen: Die ID ändert sich, während TMDB antwortet.
+            if (path is "/3/movie/603" or "/3/movie/604")
+            {
+                var next = path == "/3/movie/603" ? "604" : "605";
+                await using var context = await host.ContextAsync();
+                await context.ExternalIds.Where(e => e.ItemId == movie.Id && e.Provider == "tmdb")
+                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.Value, next), CancellationToken.None);
+            }
+        };
+
+        await RefreshAsync(host, movie.Id);
+
+        Assert.Equal(["/3/movie/603", "/3/movie/604", "/3/movie/605"], requested);
+        var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));
+        Assert.Equal("Title 605", view.Title);
+        Assert.Equal("605", view.ExternalIds["tmdb"]);
+    }
+
     [Fact]
     public async Task Unreachable_tmdb_keeps_the_old_ordering_and_raises_a_notice()
     {
