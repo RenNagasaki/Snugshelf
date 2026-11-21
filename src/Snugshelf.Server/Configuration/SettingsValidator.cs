@@ -35,6 +35,8 @@ public static class SettingsValidator
         v.Networks("Http:TrustedProxies", s.Http.TrustedProxies);
         v.Networks("Http:LocalNetworks", s.Http.LocalNetworks);
         s.Http.BaseUrl = NormalizeBaseUrl(s.Http.BaseUrl, v);
+        foreach (var (name, policy) in s.Http.RateLimits.ByName())
+            v.Range($"Http:RateLimits:{name}:PermitLimit", policy.PermitLimit, RateLimitSettings.MinPermitLimit, RateLimitSettings.MaxPermitLimit);
 
         // Database
         if (!Providers.Contains(s.Database.Provider, StringComparer.OrdinalIgnoreCase))

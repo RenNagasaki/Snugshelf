@@ -40,9 +40,36 @@ public sealed class HttpSettings
     public string? TrustedProxies { get; set; }
     public string? LocalNetworks { get; set; }
     public string? BaseUrl { get; set; }
+    public RateLimitSettings RateLimits { get; set; } = new();
 
     /// <summary>Eigenes TLS ist an, sobald ein Zertifikat konfiguriert ist (§11).</summary>
     public bool UsesTls => !string.IsNullOrWhiteSpace(CertificatePath);
+}
+
+/// <summary>
+/// Grenzen der Rate-Limit-Policies je festem Fenster von einer Minute (D69, ARCHITECTURE §11). Anheben ist für
+/// viele User hinter einer IP gedacht (NAT, Firmennetz, Neuanmeldung aller nach einem Restore).
+/// </summary>
+public sealed class RateLimitSettings
+{
+    /// <summary>Kleinster und größter erlaubter Wert je Policy.</summary>
+    public const int MinPermitLimit = 1;
+    public const int MaxPermitLimit = 1_000_000;
+
+    public RateLimitPolicySettings Auth { get; set; } = new() { PermitLimit = 10 };
+    public RateLimitPolicySettings Api { get; set; } = new() { PermitLimit = 300 };
+    public RateLimitPolicySettings Media { get; set; } = new() { PermitLimit = 3000 };
+    public RateLimitPolicySettings Hooks { get; set; } = new() { PermitLimit = 60 };
+    public RateLimitPolicySettings Search { get; set; } = new() { PermitLimit = 120 };
+
+    /// <summary>Alle Policies mit dem Namen ihres Abschnitts, für Prüfung und Meldungen.</summary>
+    public IEnumerable<(string Name, RateLimitPolicySettings Policy)> ByName() =>
+        [(nameof(Auth), Auth), (nameof(Api), Api), (nameof(Media), Media), (nameof(Hooks), Hooks), (nameof(Search), Search)];
+}
+
+public sealed class RateLimitPolicySettings
+{
+    public int PermitLimit { get; set; }
 }
 
 public sealed class DatabaseSettings

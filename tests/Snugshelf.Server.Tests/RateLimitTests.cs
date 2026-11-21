@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Snugshelf.Server.Http;
@@ -45,6 +46,37 @@ public sealed class RateLimitTests
         using var doc = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync(Ct));
         Assert.Equal(ProblemCodes.TooManyRequests, doc.RootElement.GetProperty("code").GetString());
         Assert.True(int.Parse(rejected.Headers.GetValues("Retry-After").Single(), System.Globalization.CultureInfo.InvariantCulture) >= 1);
+    }
+
+    [Fact]
+    public async Task Api_limit_follows_the_setting()
+    {
+        // D69: ohne services.Configure, nur über die Einstellung (settings.json bzw. SNUGSHELF__-Env).
+        using var factory = new PublicAccessFactory(new Dictionary<string, string?> { ["Http:RateLimits:Api:PermitLimit"] = "2" });
+        using var client = factory.CreateClientFrom("198.51.100.1");
+
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(client));
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(client));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await GetAsync(client));
+    }
+
+    [Fact]
+    public void Options_take_every_limit_from_the_settings()
+    {
+        var values = new Dictionary<string, string?> { ["Database:Provider"] = "sqlite" };
+        var n = 1;
+        foreach (var name in new[] { "Auth", "Api", "Media", "Hooks", "Search" })
+            values[$"Http:RateLimits:{name}:PermitLimit"] = (n++).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var loaded = Snugshelf.Server.Configuration.SettingsLoader.Load(new ConfigurationBuilder().AddInMemoryCollection(values).Build());
+        Assert.True(loaded.IsValid, string.Join(Environment.NewLine, loaded.Errors));
+        using var services = new ServiceCollection()
+            .AddSingleton(loaded)
+            .AddSnugshelfRateLimiting()
+            .BuildServiceProvider();
+
+        var o = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<RateLimitOptions>>().Value;
+
+        Assert.Equal([1, 2, 3, 4, 5], new[] { o.Auth, o.Api, o.Media, o.Hooks, o.Search }.Select(w => w.PermitLimit));
     }
 
     [Fact]

@@ -47,6 +47,45 @@ public sealed class SettingsLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Rate_limits_default_to_the_table_and_are_settable_per_policy()
+    {
+        var defaults = Load([]).Settings!.Http.RateLimits;
+        Assert.Equal([10, 300, 3000, 60, 120], defaults.ByName().Select(p => p.Policy.PermitLimit));
+
+        // Gleicher Schlüssel wie SNUGSHELF__Http__RateLimits__Api__PermitLimit bzw. "Http": { "RateLimits": … } in settings.json.
+        var result = Load(new() { ["Http:RateLimits:Api:PermitLimit"] = "5000", ["Http:RateLimits:Auth:PermitLimit"] = "50" });
+
+        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal(5000, result.Settings!.Http.RateLimits.Api.PermitLimit);
+        Assert.Equal(50, result.Settings.Http.RateLimits.Auth.PermitLimit);
+        Assert.Equal(3000, result.Settings.Http.RateLimits.Media.PermitLimit);
+    }
+
+    [Theory]
+    [InlineData("Auth", "0")]
+    [InlineData("Api", "-1")]
+    [InlineData("Media", "1000001")]
+    [InlineData("Hooks", "0")]
+    [InlineData("Search", "0")]
+    public void Rate_limit_out_of_range_is_an_error(string policy, string value)
+    {
+        var key = $"Http:RateLimits:{policy}:PermitLimit";
+        var result = Load(new() { [key] = value });
+
+        var error = Assert.Single(result.Errors);
+        Assert.StartsWith(key + ":", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rate_limit_that_is_no_number_is_an_error()
+    {
+        var result = Load(new() { ["Http:RateLimits:Api:PermitLimit"] = "viel" });
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("Http:RateLimits:Api:PermitLimit", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Postgres_without_connection_string_names_both_ways_and_does_not_fall_back()
     {
         var result = Load([], withDatabase: false);

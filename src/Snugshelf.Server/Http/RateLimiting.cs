@@ -1,7 +1,9 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using Snugshelf.Core.Configuration;
 using Snugshelf.Server.Auth;
+using Snugshelf.Server.Configuration;
 
 namespace Snugshelf.Server.Http;
 
@@ -35,29 +37,49 @@ public sealed class RateLimitWindow
 }
 
 /// <summary>
-/// Grenzen der Policies. Keine Einstellung in §9: Die Werte sind so gewählt, dass normale Clients sie nie erreichen.
-/// Tests setzen sie per <c>services.Configure</c> herab.
+/// Grenzen der Policies. Standard und Einstellung: <c>Http:RateLimits:&lt;Policy&gt;:PermitLimit</c> (D69, §9), die
+/// Standardwerte stehen nur in <see cref="RateLimitSettings"/>. Das Fenster bleibt fest bei einer Minute.
+/// Tests setzen die Werte weiterhin per <c>services.Configure</c> (nach der Einstellung, also mit Vorrang).
 /// </summary>
 public sealed class RateLimitOptions
 {
-    public RateLimitWindow Auth { get; set; } = new() { PermitLimit = 10 };
+    private static readonly RateLimitSettings Defaults = new();
 
-    public RateLimitWindow Api { get; set; } = new() { PermitLimit = 300 };
+    public RateLimitWindow Auth { get; set; } = new() { PermitLimit = Defaults.Auth.PermitLimit };
+
+    public RateLimitWindow Api { get; set; } = new() { PermitLimit = Defaults.Api.PermitLimit };
 
     /// <summary>HLS-Segmente, Range-Abrufe und Bilder eines Rasters kommen in Schüben.</summary>
-    public RateLimitWindow Media { get; set; } = new() { PermitLimit = 3000 };
+    public RateLimitWindow Media { get; set; } = new() { PermitLimit = Defaults.Media.PermitLimit };
 
-    public RateLimitWindow Hooks { get; set; } = new() { PermitLimit = 60 };
+    public RateLimitWindow Hooks { get; set; } = new() { PermitLimit = Defaults.Hooks.PermitLimit };
 
     /// <summary>Sofortsuche: ein Request je Tastendruck nach kurzer Pause im Client.</summary>
-    public RateLimitWindow Search { get; set; } = new() { PermitLimit = 120 };
+    public RateLimitWindow Search { get; set; } = new() { PermitLimit = Defaults.Search.PermitLimit };
+
+    /// <summary>Übernimmt die Grenzen aus den Einstellungen.</summary>
+    internal void Apply(RateLimitSettings settings)
+    {
+        Auth.PermitLimit = settings.Auth.PermitLimit;
+        Api.PermitLimit = settings.Api.PermitLimit;
+        Media.PermitLimit = settings.Media.PermitLimit;
+        Hooks.PermitLimit = settings.Hooks.PermitLimit;
+        Search.PermitLimit = settings.Search.PermitLimit;
+    }
 }
 
 public static class SnugshelfRateLimiting
 {
     public static IServiceCollection AddSnugshelfRateLimiting(this IServiceCollection services)
     {
-        services.AddOptions<RateLimitOptions>();
+        // Über SettingsLoadResult, und nur wenn registriert: Der OpenAPI-Export baut die Pipeline ohne gültige
+        // Einstellungen, schlanke Test-Hosts ganz ohne. Dann gelten die Standardwerte.
+        services.AddOptions<RateLimitOptions>()
+            .Configure<IServiceProvider>((o, sp) =>
+            {
+                if (sp.GetService<SettingsLoadResult>()?.Settings is { } settings)
+                    o.Apply(settings.Http.RateLimits);
+            });
         services.AddSingleton<IConfigureOptions<RateLimiterOptions>, ConfigureRateLimiter>();
         services.AddRateLimiter(_ => { });
         return services;
