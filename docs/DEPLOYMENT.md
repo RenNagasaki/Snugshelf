@@ -113,6 +113,49 @@ Das ist der Standardweg für Betreiber. Im Repo liegen zwei Beispiele (seit T6, 
 - **Nicht-Ziel:** Snugshelf schreibt keinen Status in den anderen Server zurück.
 - Wer den alten Server abschaltet, schaltet `ParallelMode` an der Import-Quelle ab. Nach dem endgültigen Umzug die Quelle archivieren (`DELETE`, D44), nicht löschen und neu anlegen. Wieder eingeschaltet wird sie über Reaktivieren (D46). `purge` nur, wenn die übernommene Zuordnung weg soll.
 
+## Benchmarks (Referenz-Hardware)
+
+Die messbaren Ausstiegskriterien (ab M1) sind xunit-Tests mit dem Trait `Category=Benchmark` in `tests/Snugshelf.IntegrationTests/Benchmarks/` (dazu `Purge/LibraryDeleteBenchmark`). Ohne `SNUGSHELF_BENCHMARK=1` sind sie übersprungen, `verify.js` und die CI messen also nichts. **Referenz** ist die Produkt-Referenz aus ROADMAP (4 CPU-Kerne, 8 GB RAM, NVMe-SSD, D16), nicht die <redacted>.
+
+**Voraussetzungen**
+- .NET SDK laut `global.json`, Docker für Postgres (Testcontainers), ~1 GB freier Platz im Temp-Ordner. Der Temp-Ordner muss auf der gemessenen Platte liegen: `TMPDIR=/pfad/auf/nvme`. Dort liegen die SQLite-Datei, die 50.000 Testdateien und der Bilder-Cache.
+- Auf größerer Hardware die Prozesse auf die Referenz begrenzen: `DOTNET_PROCESSOR_COUNT=4`, das ganze Skript in einem Container mit `docker run --cpus 4 --memory 8g …` oder per `systemd-run --scope -p AllowedCPUs=0-3 -p MemoryMax=8G tools/bench.sh`.
+- Postgres über `SNUGSHELF_TEST_PG` (Connection-String eines Users mit `CREATEDB`) auf einer Instanz, deren Datenverzeichnis auf der gemessenen NVMe liegt. Ohne die Variable startet Testcontainers `postgres:18`, die Daten liegen dann im Docker-Speicher (unter colima in der VM): Solche Postgres-Werte sind nur ein Vergleich.
+- ffprobe (jellyfin-ffmpeg unter `/usr/lib/jellyfin-ffmpeg/ffprobe` oder im `PATH`) für Benchmark 2.
+
+**Aufruf:** `tools/bench.sh` baut im Release-Modus und startet `dotnet test --project tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj -c Release --filter-trait "Category=Benchmark" --parallel none` (Microsoft.Testing.Platform, ohne `--` davor). Weitere Argumente gehen an `dotnet test`, z. B. `tools/bench.sh --filter-class '*ImageBenchmark'`. Die Messwerte hängt jeder Test an `bench-results/<datum>-<host>.txt` an (Kopfzeile mit Kernen, `TMPDIR`, Postgres-Quelle und Commit, `bench-results/` ist gitignored). Weitere Variablen: `SNUGSHELF_BENCHMARK_COMPARE=1` misst die reinen SQLite-Kriterien zusätzlich gegen Postgres, `SNUGSHELF_BENCHMARK_MEDIA` (Ordner mit realen Dateien) und `SNUGSHELF_BENCHMARK_MEDIA_TYPE` (`movies` oder `shows`) für Benchmark 2. Dauer auf einem MacBook: knapp eine Stunde, davon B1 knapp 30 min.
+
+**Messungen**
+
+| Nr. | Test | Misst | Grenze (`Assert`) |
+|---|---|---|---|
+| B1 | `ScanWritersBenchmark` | Vollscan 50.000 leere Dateien (100 Serien × 10 Staffeln × 50 Folgen, Fake-ffprobe) als Job über den Scheduler, danach die `metadata-refresh`-Jobs gegen ein Fake-TMDB mit 300 ms je Aufruf und 200 ms je Bild (scheitert der Refresh nach dem Scan, solange Befund B1-a offen ist, misst ein Refresh der ganzen Bibliothek die Phase). Dabei schreiben 10 Ströme je Sekunde eine kurze Transaktion (`Job.Progress`, `User.LastActivityAt`, `Device.LastSeenAt`). Dauer je Phase, Schreibvorgänge, p95/max der Schreib-Latenz, Zahl > 1 s, `SQLITE_BUSY` je Phase (Ströme und Logs) | kein `SQLITE_BUSY`/`SQLITE_LOCKED`, Scan und Refresh erfolgreich |
+| B2 | `RealProbeScanBenchmark` | Scan mit echtem ffprobe: Ordner aus `SNUGSHELF_BENCHMARK_MEDIA`, sonst 2.000 Kopien von `tests/fixtures/scanning/probe-sample.mkv` | 5 min je 2.000 Dateien |
+| B3 | `ImageBenchmark.Item_part_of_the_visibility_cache_with_50000_items` | Speicher des Item-Teils des Sichtbarkeits-Caches (`ItemVisibilityIndex`) mit 50.500 Items (5 Runden: über `GetManyAsync` füllen, leeren, Unterschied nach kompaktierender Sammlung, Median), Dauer einer warmen `CanSeeItemAsync`-Abfrage | Ergebnis je Item stimmt |
+| B4 | `ImageBenchmark.Hundred_posters_…` | Ersatz für die Home-Seite (`GET /home` kommt mit M2): User mit `MaxAge` 12 und Zugriff auf eine von zwei Bibliotheken, `POST /images/sign` für 120 Bilder (100 sichtbar), dann 100 `GET /images/{id}?w=320` mit 6 parallel. Reihen: kalt, warm, Sichtbarkeits-Cache verworfen, Größen-Cache `sizes/` geleert | alle 200 |
+| B5 | `RefreshTokenBenchmark` | 1 Mio. `RefreshToken`-Zeilen in 120 Familien à 8.333 bzw. 10.000 à 100, beide Provider: `POST /auth/refresh` (p50/p95 über 200), Reuse (Widerruf einer großen Familie), Abmelden eines Devices, „Abmelden auf allen Geräten“, `housekeeping` mit 100.000 abgelaufenen Zeilen. Policy `api` im Test-Host auf 100.000 (`RateLimitOptions` hat keine Einstellung, deshalb per `services.Configure`) | keine 429 |
+| B6 | `LibraryDeleteBenchmark` | `library-delete` von 50.500 Items, beide Provider (A-1) | – |
+| B7 | `ArrBulkBenchmark` | Vollscan 50.000 Dateien einer Sonarr- bzw. Radarr-Bibliothek mit dem echten `ArrDateAdded` gegen eine nachgespielte Instanz mit 2 s je Abruf | genau ein `IArrDateAdded`-Aufruf je Scan, darin ein `GET /movie` bzw. ein `GET /series` und ein `GET /episodefile` je Serie |
+
+**Grenzen:** Fake-ffprobe in B1/B7 und leere Dateien messen Discover und DB, nicht die Analyse (dafür B2). Die Ströme in B1 sind synthetisch, der echte Fortschrittspuffer kommt mit M3 (Nachmessung ROADMAP M3). B4 ersetzt die Home-Seite nur über die Poster. Ein rotes Ergebnis ist ein Befund (ROADMAP „Bei der Umsetzung klären“), keine Anpassung von Grenzwerten wie `busy_timeout`.
+
+**Kriterium → Test/Beleg (M1)**
+
+| Satz der Ausstiegskriterien M1 | Test / Beleg |
+|---|---|
+| Testbibliothek mit 2.000 Dateien in < 5 min gescannt | `ScanTests.Two_thousand_files_are_scanned_in_under_five_minutes` (jedes `verify.js`, beide Provider, Fake-ffprobe), B2 mit echtem ffprobe |
+| Parser-Tabelle mit ≥ 300 realen Namen grün | `ParserTableTests` über `tests/fixtures/scanning/parser-table.tsv` (beim Lauf zählen: `grep -vc '^#' tests/fixtures/scanning/parser-table.tsv`, Stand 2026-11-21: 669 Zeilen) |
+| Benchmark auf SQLite ohne `SQLITE_BUSY` (Vollscan 50.000 Dateien + 10 Ströme) | B1 |
+| Speicher des `VisibleItemsFor`-Caches von `/images` (50.000 Items) | B3 |
+| Latenz einer Home-Seite mit ~100 Postern | B4 (bis M2) |
+| Refresh-Pfad mit 1 Mio. `RefreshToken`-Zeilen (D57) | B5 |
+| Restore-Test grün | `BackupRestoreTests` und `PostgresRestoreRoleTests` in den CI-Jobs `test:server:pg18`/`pg19` |
+| `library-delete` mit 50.000 Items (A-1) | B6 |
+| *arr-`dateAdded` per Massenabruf je Scan | B7 |
+
+### Machbarkeitsprüfung beim Autor
+Nur zur Einordnung der Vorab-Werte: Die Referenz für die Kriterien ist die Hardware oben. Beim Autor liegen `/config` und das Postgres-Datenverzeichnis auf <redacted> (NVMe), <redacted> hat fsync um 0,5 s und taugt nicht für SQLite. Für einen Lauf dort `TMPDIR` auf <redacted> setzen.
+
 ## Machbarkeitsprüfung: Betrieb beim Autor (Skizze für `<redacted>-cluster/k8s/<name>/`)
 
 > Nur ein Beispiel-Betreiber (D16). Nichts hier ist eine Produktanforderung. Es zeigt nur, dass die Produktentscheidungen in dieser Umgebung umsetzbar sind. Die Manifeste entstehen im Repo `<redacted>-cluster`, nicht hier.
