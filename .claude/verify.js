@@ -88,6 +88,9 @@ step("web: build", "npm", ["run", "build"], web);
 // --- Migrationen: Modell ohne Migration, beide Provider gleich (wie CI-Job migrations:check) ----------
 step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 
+// --- tools: Lizenz-Helfer (jellyfin-ffmpeg-Version, Quell-Link, docker-build.sh-Parser; wie CI-Job license:check) ---
+step("tools: test", "node", ["--test", "tools/licenses/*.test.mjs"]);
+
 // --- .NET-Tests -------------------------------------------------------------
 step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build",
   "--max-parallel-test-modules", testModules, "--max-threads", testThreads]);

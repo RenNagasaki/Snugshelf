@@ -246,6 +246,7 @@ license:check:
   before_script:
     - ./tools/ci/install-node.sh
   script:
+    - node --test "tools/licenses/*.test.mjs"
     - (cd web && npm ci --no-audit --no-fund --ignore-scripts)
     - ./tools/check-licenses.sh THIRD-PARTY-NOTICES.md
   artifacts:
@@ -467,6 +468,28 @@ scan:trivy:
     - '[ -z "$CI_COMMIT_TAG" ] || for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE_TAG" || exit 1; done'
 
 # --- publish -------------------------------------------------------------------------------------------------------
+# Quellarchiv des gebündelten jellyfin-ffmpeg (GPLv3 §6, DEPLOYMENT „GPL-Pflichten“): Tag upstream samt allem, was
+# dessen docker-build.sh nachlädt, als Generic Package `jellyfin-ffmpeg-source/<version>` dieses Projekts. Nur von Hand,
+# einmal je neuer Version in tools/install-jellyfin-ffmpeg.sh. Lädt einige hundert MB von GitHub, GitLab und freedesktop.
+ffmpeg:source:
+  stage: publish
+  image: node:24-bookworm
+  needs: []
+  when: manual
+  allow_failure: true
+  interruptible: false
+  timeout: 45m
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends xz-utils python3 >/dev/null
+    - node tools/fetch-jellyfin-ffmpeg-source.mjs ffmpeg-source
+    - VERSION="$(cat ffmpeg-source/version.txt)"
+    - |
+      for f in ffmpeg-source/*.tar.xz ffmpeg-source/*.sha256; do
+        curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$f" \
+          "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/jellyfin-ffmpeg-source/$VERSION/$(basename "$f")"
+        echo
+      done
+
 # Kein Neubau: dasselbe geprüfte Manifest bekommt den Tag :edge (DEPLOYMENT, D23). publish:release (GHCR, cosign,
 # SBOM) kommt mit dem ersten Release.
 publish:edge:

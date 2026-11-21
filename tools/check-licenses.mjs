@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { ffmpegSourceUrl, readFfmpegVersion } from './licenses/jellyfin-ffmpeg.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const out = resolve(process.argv[2] ?? join(root, 'THIRD-PARTY-NOTICES.md'));
@@ -77,12 +78,11 @@ try {
     .map(([kind, p]) => `${kind} ${p.name}@${p.version}: '${p.license || 'unknown'}'`);
 
   // --- Mitgelieferte Programme im Image (DEPLOYMENT) ----------------------
-  const ffmpegScript = readFileSync(join(root, 'tools/install-jellyfin-ffmpeg.sh'), 'utf8');
-  const ffmpegVersion = /JELLYFIN_FFMPEG_VERSION:-([^}"]+)/.exec(ffmpegScript)?.[1] ?? 'unknown';
-  const ffmpegTag = `v${ffmpegVersion.replace(/-noble$/, '')}`;
+  // Link: Tag upstream oder SNUGSHELF_FFMPEG_SOURCE_URL (Quellarchiv, tools/fetch-jellyfin-ffmpeg-source.mjs).
+  const ffmpegVersion = readFfmpegVersion(root);
   // Gleiche Zeilen wie die Tabelle „Bundled programs“, als JSON für den Server (Api/ThirdPartyLicenses.cs).
   const programs = [
-    { name: 'jellyfin-ffmpeg (jellyfin-ffmpeg8)', version: ffmpegVersion, license: 'GPL-3.0-or-later', sourceUrl: `https://github.com/jellyfin/jellyfin-ffmpeg/tree/${ffmpegTag}` },
+    { name: 'jellyfin-ffmpeg (jellyfin-ffmpeg8)', version: ffmpegVersion, license: 'GPL-3.0-or-later', sourceUrl: ffmpegSourceUrl(ffmpegVersion) },
     { name: 'PostgreSQL client (postgresql-client-18, -19)', version: '18, 19 (apt.postgresql.org)', license: 'PostgreSQL', sourceUrl: 'https://www.postgresql.org/ftp/source/' },
     { name: '.NET / ASP.NET Core runtime', version: '10.0', license: 'MIT', sourceUrl: 'https://github.com/dotnet/dotnet' },
   ];
