@@ -319,6 +319,63 @@ public sealed class MetadataTests(PostgresFixture postgres)
         return ids.ToDictionary(id => id, id => rows.FirstOrDefault(r => r.ItemId == id)?.Value);
     }
 
+    /// <summary>
+    /// B1-d: Die Dateien aller Folgen kommen in Blöcken (<see cref="MetadataRefreshJobHandler.IdChunk"/>), je Folge zählt die
+    /// erste vorhandene Datei einer aktiven Version, erst danach fehlende, Dateien entfernter Versionen nie.
+    /// </summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Refresh_reads_the_first_present_file_of_every_episode(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var root = host.Folder("shows");
+        var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, root);
+        var seasonFolder = Path.Combine(root, "Bulk Show (2020)", "Season 01");
+        Directory.CreateDirectory(seasonFolder);
+        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Bulk Show");
+        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var count = MetadataRefreshJobHandler.IdChunk + 1;
+        var now = DateTimeOffset.UtcNow;
+        var episodes = new List<Item>();
+        await using (var context = await host.ContextAsync())
+        {
+            async Task AddFileAsync(Guid itemId, string name, string title, DateTimeOffset? missingSince = null, DateTimeOffset? versionRemovedAt = null)
+            {
+                var path = Path.Combine(seasonFolder, name + ".mkv");
+                await File.WriteAllTextAsync(path, "", Ct);
+                await File.WriteAllTextAsync(Path.Combine(seasonFolder, name + ".nfo"), $"<episodedetails><title>{title}</title></episodedetails>", Ct);
+                var version = new MediaVersion { ItemId = itemId, RemovedAt = versionRemovedAt };
+                context.AddRange(version, new MediaFile
+                {
+                    MediaVersionId = version.Id, Path = path, MTime = now, Size = 1, MissingSince = missingSince, LibraryFolderId = library.Folders[0].Id,
+                });
+            }
+
+            for (var n = 1; n <= count; n++)
+            {
+                var episode = new Item
+                {
+                    LibraryId = library.Id, ParentId = season.Id, Kind = ItemKind.Episode, Title = $"Episode {n}", SortTitle = $"Episode {n}",
+                    IndexNumber = n, AddedAt = now, CreatedAt = now, UpdatedAt = now,
+                };
+                context.Items.Add(episode);
+                episodes.Add(episode);
+                await AddFileAsync(episode.Id, $"Bulk Show - S01E{n:000}", $"From file {n}");
+            }
+            // Folge 1: eine fehlende Datei sortiert vor der vorhandenen. Folge 2: eine Datei einer entfernten Version ebenso.
+            await AddFileAsync(episodes[0].Id, "A missing", "Missing", missingSince: now);
+            await AddFileAsync(episodes[1].Id, "A removed", "Removed", versionRemovedAt: now);
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await RefreshAsync(host, show.Id);
+
+        await using var check = await host.ContextAsync();
+        var titles = await check.Items.AsNoTracking().Where(i => i.ParentId == season.Id).ToDictionaryAsync(i => i.IndexNumber!.Value, i => i.Title, Ct);
+        Assert.Equal(count, titles.Count);
+        Assert.All(titles, t => Assert.Equal($"From file {t.Key}", t.Value));
+    }
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Episode_ordering_change_remaps_episodes_before_the_event(DatabaseKind kind)

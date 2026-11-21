@@ -217,8 +217,8 @@ public sealed partial class MetadataRefresher
         var safe = new Dictionary<string, string>(StringComparer.Ordinal);
         var db = run.Db;
         var tree = await TreeIdsAsync(db, other.Id, cancellationToken).ConfigureAwait(false);
-        var present = await db.MediaFiles.AsNoTracking()
-            .Where(f => f.MissingSince == null && db.MediaVersions.Any(v => v.Id == f.MediaVersionId && v.RemovedAt == null && tree.Contains(v.ItemId)))
+        var present = await ActiveVersions(db, tree).SelectMany(v => v.Files)
+            .Where(f => f.MissingSince == null)
             .OrderBy(f => f.Path).Select(f => f.Path).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (present.Count > 0)
         {
@@ -419,8 +419,7 @@ public sealed partial class MetadataRefresher
     private static async Task<TreeFiles> TreeFilesAsync(SnugshelfDbContext db, Guid rootId, CancellationToken cancellationToken)
     {
         var tree = await TreeIdsAsync(db, rootId, cancellationToken).ConfigureAwait(false);
-        var missing = await db.MediaFiles.AsNoTracking()
-            .Where(f => db.MediaVersions.Any(v => v.Id == f.MediaVersionId && v.RemovedAt == null && tree.Contains(v.ItemId)))
+        var missing = await ActiveVersions(db, tree).SelectMany(v => v.Files)
             .Select(f => f.MissingSince).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new TreeFiles(missing.Count > 0, missing.Any(m => m is null), missing.Max());
     }

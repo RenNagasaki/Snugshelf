@@ -170,7 +170,7 @@ public sealed partial class MetadataRefresher(
     private async Task RefreshMovieAsync(Run run, Item item, CancellationToken cancellationToken)
     {
         run.Remote.Top = item.Id;
-        var file = (await FilesAsync(run.Db, [item.Id], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+        var file = (await FirstFilesAsync(run.Db, [item.Id], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(item.Id);
         var record = file is null ? new MetadataRecord() : await LocalFiles.MovieAsync(file, cancellationToken).ConfigureAwait(false);
         var locked = LockedFields.Read(item.LockedFields);
         var ids = await IdsAsync(run.Db, item.Id, cancellationToken).ConfigureAwait(false);
@@ -191,12 +191,7 @@ public sealed partial class MetadataRefresher(
         var seasons = await db.Items.Where(i => i.ParentId == show.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var seasonIds = seasons.Select(s => s.Id).ToList();
         var episodes = await db.Items.Where(i => i.ParentId != null && seasonIds.Contains(i.ParentId.Value)).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var episodeFiles = new Dictionary<Guid, string>();
-        foreach (var episode in episodes)
-        {
-            if ((await FilesAsync(db, [episode.Id], cancellationToken).ConfigureAwait(false)).FirstOrDefault() is { } path)
-                episodeFiles[episode.Id] = path;
-        }
+        var episodeFiles = await FirstFilesAsync(db, [.. episodes.Select(e => e.Id)], cancellationToken).ConfigureAwait(false);
         var showFolder = LocalFiles.ShowFolder(episodeFiles.Values);
 
         var record = showFolder is null ? new MetadataRecord() : await LocalFiles.ShowAsync(showFolder, cancellationToken).ConfigureAwait(false);
@@ -497,11 +492,32 @@ public sealed partial class MetadataRefresher(
         }
     }
 
-    private static async Task<List<string>> FilesAsync(SnugshelfDbContext db, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken) =>
-        await db.MediaFiles.AsNoTracking()
-            .Where(f => db.MediaVersions.Any(v => v.Id == f.MediaVersionId && itemIds.Contains(v.ItemId) && v.RemovedAt == null))
-            .OrderBy(f => f.MissingSince != null).ThenBy(f => f.Path)
-            .Select(f => f.Path).ToListAsync(cancellationToken).ConfigureAwait(false);
+    /// <summary>
+    /// Je Item die erste Datei seiner aktiven Versionen (vorhandene vor fehlenden, dann nach Pfad), eine Abfrage je
+    /// <see cref="MetadataRefreshJobHandler.IdChunk"/> Items. Die Abfrage startet bei <c>MediaVersion</c> (Index
+    /// <c>ItemId</c>) und geht über <c>MediaVersionId</c> zu den Dateien: Ein <c>EXISTS</c> von <c>MediaFile</c> aus
+    /// prüfte unter SQLite je Aufruf alle Dateien der Datenbank, je Folge einmal unter der Schreibsperre (B1-d).
+    /// </summary>
+    private static async Task<Dictionary<Guid, string>> FirstFilesAsync(SnugshelfDbContext db, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        var first = new Dictionary<Guid, string>();
+        foreach (var chunk in itemIds.Chunk(MetadataRefreshJobHandler.IdChunk))
+        {
+            var rows = await ActiveVersions(db, chunk).SelectMany(v => v.Files, (v, f) => new { v.ItemId, f.Path, f.MissingSince })
+                .OrderBy(r => r.MissingSince != null).ThenBy(r => r.Path)
+                .Select(r => new { r.ItemId, r.Path }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var row in rows)
+                first.TryAdd(row.ItemId, row.Path);
+        }
+        return first;
+    }
+
+    /// <summary>
+    /// Aktive Versionen der genannten Items. Dateien immer von hier aus über <c>SelectMany(v =&gt; v.Files)</c> abfragen,
+    /// nicht per <c>EXISTS</c> von <c>MediaFile</c> aus (siehe <see cref="FirstFilesAsync"/>).
+    /// </summary>
+    private static IQueryable<MediaVersion> ActiveVersions(SnugshelfDbContext db, IReadOnlyCollection<Guid> itemIds) =>
+        db.MediaVersions.AsNoTracking().Where(v => itemIds.Contains(v.ItemId) && v.RemovedAt == null);
 
     private static async Task<Dictionary<string, string>> IdsAsync(SnugshelfDbContext db, Guid itemId, CancellationToken cancellationToken) =>
         await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == itemId)
