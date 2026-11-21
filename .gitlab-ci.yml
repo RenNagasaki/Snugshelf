@@ -70,10 +70,17 @@ variables:
   before_script:
     - &wait-dind |
       # dind braucht ein paar Sekunden für die Zertifikate und den Start des Daemons, der Docker-Host antwortet sofort.
+      # Nach 60 Versuchen ausdrücklich abbrechen, sonst läuft der Job bis zum ersten `docker run` weiter (Job 1604, exit 125).
+      ready=
       for i in $(seq 1 60); do
-        [ -f /certs/client/ca.pem ] && docker info >/dev/null 2>&1 && break
+        if [ -f /certs/client/ca.pem ] && docker info >/dev/null 2>&1; then ready=1; break; fi
         echo "waiting for dind ($i/60)"; sleep 2
       done
+      if [ -z "$ready" ]; then
+        echo "ERROR: Docker at $DOCKER_HOST not ready after 60 attempts (120 s), /certs/client/ca.pem present: $([ -f /certs/client/ca.pem ] && echo yes || echo no)"
+        docker info || true
+        exit 1
+      fi
       docker info --format 'dind {{.ServerVersion}} {{.Architecture}}'
 
 .docker:
@@ -148,7 +155,17 @@ probe:runner:
     DOCKER_TLS_VERIFY: "1"
     DOCKER_CERT_PATH: "/certs/client"
   before_script:
-    - for i in $(seq 60); do [ -f /certs/client/ca.pem ] && (echo > /dev/tcp/docker/2376) 2>/dev/null && break; echo "waiting for dind ($i/60)"; sleep 2; done
+    # Wie `&wait-dind`, aber ohne Docker-CLI im SDK-Image: nur Zertifikat und Port. Nach 60 Versuchen ausdrücklich abbrechen.
+    - |
+      ready=
+      for i in $(seq 60); do
+        if [ -f /certs/client/ca.pem ] && (echo > /dev/tcp/docker/2376) 2>/dev/null; then ready=1; break; fi
+        echo "waiting for dind ($i/60)"; sleep 2
+      done
+      if [ -z "$ready" ]; then
+        echo "ERROR: Docker at docker:2376 not reachable after 60 attempts (120 s), /certs/client/ca.pem present: $([ -f /certs/client/ca.pem ] && echo yes || echo no)"
+        exit 1
+      fi
     # Alias `postgres`, sonst localhost (Kubernetes-Executor teilt den Pod), dann warten, bis der Service annimmt.
     - PG_HOST=postgres; getent hosts postgres >/dev/null || PG_HOST=localhost
     - for i in $(seq 90); do (echo > /dev/tcp/$PG_HOST/5432) 2>/dev/null && break; sleep 1; done
