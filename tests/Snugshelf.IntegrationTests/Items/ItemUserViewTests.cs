@@ -130,15 +130,9 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Stubs_and_browse_filters_answer_501()
+    public async Task Unknown_sort_answers_400()
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
-        foreach (var url in new[] { "/home", "/items/facets", "/items?sort=year", "/items?watched=true", "/items?startAt=D" })
-        {
-            var response = await host.SendAsync(HttpMethod.Get, url);
-            Assert.True(response.StatusCode == HttpStatusCode.NotImplemented, url + ": " + response.StatusCode);
-            Assert.Equal("request.not_implemented", await ItemHost.CodeAsync(response));
-        }
         Assert.Equal(HttpStatusCode.BadRequest, (await host.SendAsync(HttpMethod.Get, "/items?sort=size")).StatusCode);
     }
 

@@ -5,9 +5,11 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
+using Snugshelf.Data.Home;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Metadata.AgeRatings;
+using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
@@ -43,6 +45,7 @@ public static class MetadataModule
         services.AddHostedService<ItemsScannedSubscriber>();
         services.AddSingleton<ISettingsValidator, MetadataSettingsValidator>();
         services.AddSingleton<ItemService>();
+        services.AddSingleton<IHomeHub, RecentlyAddedHub>();
 
         // Signierte Bild-URLs (D17, T13). Sessions gibt es erst mit M3, bis dahin ist jede Session unbekannt.
         services.TryAddSingleton<IMediaUrlSigner>(sp => new MediaUrlSigner(

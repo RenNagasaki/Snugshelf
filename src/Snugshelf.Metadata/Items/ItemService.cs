@@ -1,5 +1,3 @@
-using System.Buffers.Text;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
@@ -71,7 +69,8 @@ public sealed record ItemPage(IReadOnlyList<ItemView> Items, string? NextCursor)
 
 /// <summary>
 /// Ein Item in Listen (<c>GET /items</c>, <c>/items/{id}/children</c>, <c>/home</c>, <c>/search</c>, M2 Welle 0b):
-/// Poster (sonst Vorschaubild), bei Staffel und Episode die Serie, der Benutzerstatus.
+/// Poster (sonst Vorschaubild), bei Staffel und Episode die Serie, der Benutzerstatus. <see cref="RuntimeSeconds"/> für
+/// Episodenlisten (Plan <c>m2-browse</c>).
 /// </summary>
 public sealed record ItemCard(
     Guid Id,
@@ -84,11 +83,15 @@ public sealed record ItemCard(
     Guid? ShowId,
     string? ShowTitle,
     ItemImageView? Poster,
-    UserStateView UserState);
+    UserStateView UserState,
+    long? RuntimeSeconds = null);
 
 public sealed record ItemCardPage(IReadOnlyList<ItemCard> Items, string? NextCursor);
 
-/// <summary>Sortierung von <c>GET /items</c>. <see cref="Title"/> läuft auf <c>Item.SortKey</c>, die übrigen setzt <c>m2-browse</c> um.</summary>
+/// <summary>
+/// Sortierung von <c>GET /items</c> (<c>ItemQueries</c>): <see cref="Title"/> auf <c>Item.SortKey</c>, <see cref="UserRating"/>
+/// = eigene Bewertung. Keyset über (Wert, Id), Items ohne Wert in beiden Richtungen zuletzt.
+/// </summary>
 public enum ItemSort
 {
     Title,
@@ -100,10 +103,11 @@ public enum ItemSort
 }
 
 /// <summary>
-/// Filter für <c>GET /items</c> (Signatur seit M2 Welle 0b vollständig, Review <c>2026-11-21-m2-plans</c> B-1).
-/// <see cref="YearFrom"/>, <see cref="YearTo"/>, <see cref="Watched"/>, <see cref="Resolution"/> (<c>sd|hd|uhd</c>),
-/// eine andere Sortierung als <see cref="ItemSort.Title"/>, <see cref="Desc"/> und <see cref="StartAt"/> (Buchstabe der
-/// A–Z-Leiste) setzt <c>m2-browse</c> um, bis dahin 501.
+/// Filter für <c>GET /items</c> und <c>GET /items/facets</c> (Signatur seit M2 Welle 0b, Umsetzung <c>ItemQueries</c>,
+/// Plan <c>m2-browse</c>). <see cref="Watched"/> aus dem eigenen Status (Serie und Staffel: keine ungesehene sichtbare
+/// Episode), <see cref="Resolution"/> <c>sd|hd|uhd</c> aus der höchsten Version (<see cref="ItemResolutions"/>),
+/// <see cref="StartAt"/> Buchstabe der A–Z-Leiste (<c>A</c> bis <c>Z</c>, <c>#</c>) als Keyset-Anfang, nur mit
+/// <see cref="ItemSort.Title"/>.
 /// </summary>
 public sealed record ItemQuery(
     Guid? LibraryId,
@@ -120,14 +124,9 @@ public sealed record ItemQuery(
     string? Resolution = null,
     ItemSort Sort = ItemSort.Title,
     bool Desc = false,
-    string? StartAt = null)
-{
-    /// <summary>Setzt die Anfrage etwas, das erst <c>m2-browse</c> umsetzt?</summary>
-    public bool UsesBrowseFilters => YearFrom is not null || YearTo is not null || Watched is not null || Resolution is not null
-        || Sort != ItemSort.Title || Desc || StartAt is not null;
-}
+    string? StartAt = null);
 
-/// <summary>Anzahl je Wert für die Filter der Rasterseite (<c>GET /items/facets</c>, Umsetzung <c>m2-browse</c>).</summary>
+/// <summary>Anzahl je Wert für die Filter der Rasterseite (<c>GET /items/facets</c>, <c>ItemQueries.FacetsAsync</c>).</summary>
 public sealed record FacetCount(string Value, int Count);
 
 public sealed record ItemFacets(int Total, IReadOnlyList<FacetCount> Genres, IReadOnlyList<FacetCount> Years, IReadOnlyList<FacetCount> Letters);
@@ -189,9 +188,6 @@ public sealed partial class ItemService(
     public const string ConflictCode = "item.conflict";
     public const string CursorInvalidCode = "item.cursor_invalid";
 
-    /// <summary>Filter und Sortierungen, die erst <c>m2-browse</c> umsetzt (M2 Welle 0b, wie <c>ProblemCodes.NotImplemented</c>).</summary>
-    public const string NotImplementedCode = "request.not_implemented";
-
     /// <summary>Sicht des Aufrufers: Admins ohne Grenzen, User aus dem Sichtbarkeits-Cache (unbekannt → <c>null</c>).</summary>
     public async ValueTask<ItemViewer?> ViewerAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken) =>
         isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
@@ -209,8 +205,8 @@ public sealed partial class ItemService(
     {
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
-        if (query.UsesBrowseFilters)
-            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status501NotImplemented, NotImplementedCode, "This filter or sort order is not available yet.");
+        if (ItemQueries.Validate(query) is { } invalid)
+            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var found = await PageAsync(db, viewer, query, unmatchedOnly: false, cancellationToken).ConfigureAwait(false);
         if (found.Page is not { } page)
@@ -219,37 +215,28 @@ public sealed partial class ItemService(
         return new ItemResult<ItemCardPage>(new ItemCardPage(cards, found.Next), StatusCodes.Status200OK);
     }
 
-    private static async Task<(List<Item>? Page, string? Next)> PageAsync(SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
+    /// <summary>Facetten der Rasterseite über dieselben Filter wie <see cref="ListAsync"/> (ohne Cursor, Sortierung, <c>startAt</c>).</summary>
+    public async Task<ItemResult<ItemFacets>> FacetsAsync(ItemViewer viewer, ItemQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(query);
+        if (ItemQueries.Validate(query with { StartAt = null }) is { } invalid)
+            return ItemResult<ItemFacets>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var filtered = ItemQueries.Filter(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query);
+        return new ItemResult<ItemFacets>(await ItemQueries.FacetsAsync(db, filtered, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
+    }
+
+    private static Task<(List<Item>? Page, string? Next)> PageAsync(SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
     {
         var limit = Math.Clamp(query.Limit ?? DefaultLimit, 1, MaxLimit);
-        var items = Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved);
-        if (query.LibraryId is { } libraryId)
-            items = items.Where(i => i.LibraryId == libraryId);
-        if (query.Kind is { } kind)
-            items = items.Where(i => i.Kind == kind);
-        if (query.ParentId is { } parentId)
-            items = items.Where(i => i.ParentId == parentId);
-        if (query.UpdatedSince is { } since)
-            items = items.Where(i => i.UpdatedAt > since);
-        if (!string.IsNullOrWhiteSpace(query.Genre))
-        {
-            var genreKey = MetadataLinks.Key(query.Genre);
-            items = items.Where(i => db.ItemGenres.Any(l => l.ItemId == i.Id && db.Genres.Any(g => g.Id == l.GenreId && g.NameKey == genreKey)));
-        }
+        var items = ItemQueries.Filter(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query);
         if (unmatchedOnly)
         {
             var providers = MetadataRefresher.IdentityProviderNames.ToList();
             items = items.Where(i => i.ParentId == null && !db.ExternalIds.Any(e => e.ItemId == i.Id && providers.Contains(e.Provider)));
         }
-        if (query.Cursor is { Length: > 0 } cursor)
-        {
-            if (DecodeCursor(cursor) is not var (sortKey, lastId))
-                return (null, null);
-            items = items.Where(i => string.Compare(i.SortKey, sortKey) > 0 || (i.SortKey == sortKey && i.Id.CompareTo(lastId) > 0));
-        }
-        var page = await items.OrderBy(i => i.SortKey).ThenBy(i => i.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var next = page.Count > limit ? EncodeCursor(page[limit - 1]) : null;
-        return ([.. page.Take(limit)], next);
+        return ItemQueries.PageAsync(db, viewer, items, query, limit, cancellationToken);
     }
 
     public async Task<ItemResult<ItemPage>> UnmatchedAsync(Guid userId, Guid libraryId, string? cursor, int? limit, CancellationToken cancellationToken)
@@ -607,7 +594,7 @@ public sealed partial class ItemService(
             var (showId, showTitle) = Show(i);
             return new ItemCard(i.Id, i.LibraryId, i.Kind, i.Title, i.Year, i.IndexNumber, i.ParentIndexNumber, showId, showTitle,
                 poster is null ? null : new ItemImageView(poster.Id, poster.Kind, ImageUrl(viewer.UserId, generation, poster.Id), poster.BlurHash),
-                states[i.Id]);
+                states[i.Id], i.Runtime is { } runtime ? (long)runtime.TotalSeconds : null);
         })];
     }
 
@@ -700,23 +687,6 @@ public sealed partial class ItemService(
         $"api/v1/images/{imageId}?st={Uri.EscapeDataString(signer.SignImage(userId, generation, imageId))}";
 
     private static JsonObject? Parse(string? json) => LibrarySettingKeys.Parse(json);
-
-    private static string EncodeCursor(Item last) =>
-        Base64Url.EncodeToString(Encoding.UTF8.GetBytes(last.SortKey + "\u001f" + last.Id.ToString("N")));
-
-    private static (string SortKey, Guid Id)? DecodeCursor(string cursor)
-    {
-        try
-        {
-            var text = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(cursor));
-            var split = text.LastIndexOf('\u001f');
-            return split > 0 && Guid.TryParseExact(text[(split + 1)..], "N", out var id) ? (text[..split], id) : null;
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-    }
 
     [GeneratedRegex("^[0-9]{1,12}$")]
     private static partial Regex Digits();

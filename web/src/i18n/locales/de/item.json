@@ -1,1 +1,43 @@
-{}
+{
+  "item": {
+    "breadcrumbs": "Brotkrumen",
+    "episode": "Folge",
+    "year": "Jahr",
+    "runtime": "Laufzeit",
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "hoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+    "contentRating": "Altersfreigabe",
+    "rating": "Bewertung",
+    "ratingValue": "{{value}} / 100",
+    "genres": "Genres",
+    "posterOf": "Poster von {{title}}",
+    "credits": "Besetzung und Stab",
+    "cast": "Besetzung",
+    "crew": "Stab",
+    "asRole": "{{name}} als {{role}}",
+    "creditKinds": {
+      "actor": "Darsteller",
+      "director": "Regie",
+      "writer": "Drehbuch",
+      "producer": "Produktion"
+    },
+    "versions": "Versionen",
+    "versionName": "Name",
+    "versionNumber": "Version {{n}}",
+    "resolution": "Auflösung",
+    "hdr": "HDR",
+    "seasons": "Staffeln",
+    "seasonLabel": "Staffel {{n}}",
+    "openSeason": "{{season}} öffnen",
+    "episodes": "Folgen",
+    "episodesOf": "Folgen von {{season}}",
+    "episodeNumber": "Nr.",
+    "episodeTitle": "Titel",
+    "watchedColumn": "Gesehen",
+    "watched": "Gesehen",
+    "unwatched": "Nicht gesehen",
+    "noEpisodes": "Keine Folgen.",
+    "noSeasons": "Keine Staffeln."
+  }
+}

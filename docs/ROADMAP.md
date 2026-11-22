@@ -164,7 +164,7 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - **Nachzug:** axe über alle Seiten, E2E ohne Secure Context samt „Einladungslink kopieren“, E2E `MaxAge` über Suche, Hubs und Bilder (Ausstiegskriterien). Poster-Benchmark aus M1 (`m1-bench`, Ersatz aus `/images/sign`) mit `GET /home` nachmessen. A-1 mit 1 Mio. `PlayEvent`s. Doppelungen über Paketgrenzen, D-Nummern der Pläne.
 - **Daneben möglich** (nur Doku und Fixtures, Regel „Recherche zuerst“): Spikes aus M3, Vorab-Ermittlung aus M3.5, Prüfung `.snugshelf-trash` aus M4.
 
-- [ ] Home-Hubs, Bibliotheksraster (virtualisiert, Filter/Sortierung), Detailseiten Film/Serie/Staffel
+- [x] Home-Hubs, Bibliotheksraster (virtualisiert, Filter/Sortierung), Detailseiten Film/Serie/Staffel
 - [x] Suche über `ISearchIndex` (Postgres `pg_trgm`/`tsvector`, SQLite FTS5)
 - [x] Gesehen/Ungesehen mit `PlayEvent(Origin=Manual)` nach D28 (die Tabelle `PlayEvent` kommt dafür schon hier), `PlayCount` als Cache aus Events (D31), Favoriten, Bewertung, Einstellungen für die Altersfreigabe pro User
 - [ ] Metadaten-Editor (Admin, ohne externe IDs, die ändert der Fix-Match samt `ItemIdentityChanged`, D63)

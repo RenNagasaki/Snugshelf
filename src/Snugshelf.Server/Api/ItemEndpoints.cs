@@ -31,14 +31,13 @@ public static class ItemEndpoints
         items.MapGet("/", ListAsync)
             .WithName("listItems")
             .WithSummary("Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).")
-            .WithDescription("400 item.cursor_invalid, item.field_invalid (unknown kind or sort). 501 request.not_implemented for yearFrom, yearTo, watched, resolution, sort other than title, desc and startAt until they are available.")
+            .WithDescription("Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version). sort = title|addedAt|year|rating|userRating|releaseDate, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).")
             .Produces(StatusCodes.Status304NotModified)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/facets", FacetsAsync)
             .WithName("getItemFacets")
             .WithSummary("Counts for the grid filters: total, genres, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/{id:guid}", GetAsync)
             .WithName("getItem")
             .WithSummary("One item with external IDs, genres, tags, credits, versions, user state and signed image URLs. Admin fields only for admins. ETag over the content.")
@@ -134,7 +133,18 @@ public static class ItemEndpoints
         return result.Value is { } page ? Cached(context, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
-    private static ProblemHttpResult FacetsAsync() => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<ItemFacets>, ProblemHttpResult>> FacetsAsync(
+        ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre, bool? includeRemoved,
+        int? yearFrom, int? yearTo, bool? watched, string? resolution, CancellationToken cancellationToken)
+    {
+        if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+        if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var query = new ItemQuery(libraryId, parsedKind, parentId, genre, null, includeRemoved ?? false, null, null, yearFrom, yearTo, watched, resolution);
+        var result = await service.FacetsAsync(viewer, query, cancellationToken);
+        return result.Value is { } facets ? TypedResults.Ok(facets) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
 
     private static async Task<Results<Ok<ItemPage>, ProblemHttpResult>> UnmatchedAsync(
         Guid id, ClaimsPrincipal user, ItemService service, string? cursor, int? limit, CancellationToken cancellationToken) =>

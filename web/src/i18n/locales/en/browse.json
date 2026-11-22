@@ -1,6 +1,54 @@
 {
+  "nav": {
+    "home": "Home"
+  },
   "home": {
     "welcome": "Welcome, {{name}}",
-    "empty": "No libraries set up yet."
+    "empty": "No libraries set up yet.",
+    "libraries": "Libraries"
+  },
+  "browse": {
+    "hubs": {
+      "recently-added": "Recently added in {{library}}"
+    },
+    "grid": {
+      "filters": "Filters and sorting",
+      "genre": "Genre",
+      "allGenres": "All genres",
+      "watched": "Watched",
+      "any": "All",
+      "unwatched": "Unwatched",
+      "watchedOnly": "Watched",
+      "resolution": "Resolution",
+      "resolutions": {
+        "sd": "SD",
+        "hd": "HD",
+        "uhd": "4K"
+      },
+      "sort": "Sort by",
+      "sorts": {
+        "title": "Title",
+        "addedAt": "Date added",
+        "year": "Year",
+        "rating": "Rating",
+        "userRating": "My rating",
+        "releaseDate": "Release date"
+      },
+      "desc": "Descending",
+      "yearFrom": "Year from",
+      "yearTo": "Year to",
+      "applyYears": "Apply years",
+      "reset": "Reset filters",
+      "total_one": "{{count}} item",
+      "total_other": "{{count}} items",
+      "letters": "Jump to letter",
+      "otherLetter": "Digits and symbols",
+      "jump_one": "{{letter}}, {{count}} item",
+      "jump_other": "{{letter}}, {{count}} items",
+      "jumpEmpty": "{{letter}}, no items",
+      "items": "Items in {{library}}",
+      "empty": "Nothing found.",
+      "loadingMore": "Loading more…"
+    }
   }
 }

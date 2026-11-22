@@ -1,1 +1,43 @@
-{}
+{
+  "item": {
+    "breadcrumbs": "Breadcrumbs",
+    "episode": "Episode",
+    "year": "Year",
+    "runtime": "Runtime",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "contentRating": "Age rating",
+    "rating": "Rating",
+    "ratingValue": "{{value}} / 100",
+    "genres": "Genres",
+    "posterOf": "Poster of {{title}}",
+    "credits": "Cast and crew",
+    "cast": "Cast",
+    "crew": "Crew",
+    "asRole": "{{name}} as {{role}}",
+    "creditKinds": {
+      "actor": "Actor",
+      "director": "Director",
+      "writer": "Writer",
+      "producer": "Producer"
+    },
+    "versions": "Versions",
+    "versionName": "Name",
+    "versionNumber": "Version {{n}}",
+    "resolution": "Resolution",
+    "hdr": "HDR",
+    "seasons": "Seasons",
+    "seasonLabel": "Season {{n}}",
+    "openSeason": "Open {{season}}",
+    "episodes": "Episodes",
+    "episodesOf": "Episodes of {{season}}",
+    "episodeNumber": "No.",
+    "episodeTitle": "Title",
+    "watchedColumn": "Watched",
+    "watched": "Watched",
+    "unwatched": "Not watched",
+    "noEpisodes": "No episodes.",
+    "noSeasons": "No seasons."
+  }
+}

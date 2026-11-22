@@ -39,7 +39,7 @@ Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Qu
 
 ## Item-API und Item-Events (M2 Welle 0b, D72, D74)
 - `ItemEndpoints`: Gruppe `/items` mit `RequireAuthorization()`, jede schreibende Route zusätzlich `RequireAuthorization(SnugshelfAuth.AdminPolicy)`. Sicht über `ItemService.ViewerAsync` (Admin → `ItemViewer.Admin`, sonst Cache; unbekannt → 401). Lesende Antworten mit Bild-URLs über `Cached`/`Http/ImageEtag.OkOrNotModified` (Hash über den Inhalt, 304, `Cache-Control: private, no-cache`).
-- Platzhalter für die Welle-1-Pläne antworten über `ApiProblem.NotImplemented()` (501 `request.not_implemented`, Text in `common.json`): `HomeEndpoints`, `SearchEndpoints`, `ItemStateEndpoints`, `GET /items/facets`; Filter von `GET /items`, die `m2-browse` umsetzt, über `ItemQuery.UsesBrowseFilters`. DTOs `HomeView`/`HomeHubView`/`SearchResult` stehen in den Endpunkt-Dateien.
+- Platzhalter der Welle-1-Pläne gibt es seit M2 Welle 1 nicht mehr (`/home`, `/search`, `PUT /items/{id}/state`, `GET /items/facets` und die Browse-Filter sind umgesetzt). Neue Platzhalter antworten über `ApiProblem.NotImplemented()` (501 `request.not_implemented`, Text in `common.json`). DTOs `HomeView`/`HomeHubView`/`SearchResult` stehen in den Endpunkt-Dateien.
 - `Events/ItemEventPublisher` (Hosted Service, als Singleton auflösbar für Tests): `ItemsScanned`/`ItemsChanged` → `item`, `ItemsMerged` → `item-merged`, mehr als 50 Items oder ein verborgenes Item → `library-changed`. Liest über `VisibleItemsFor(ItemViewer.Admin(…))`, die DB-Fabrik erst beim Aufruf (OpenAPI-Export ohne DB). `item-state` (`ItemStateChangedEvent`) sendet der Plan `m2-state` selbst.
 
 ## Suche (M2 Welle 1, Plan `m2-search`)

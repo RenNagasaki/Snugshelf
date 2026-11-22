@@ -1,0 +1,188 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createApiClient } from '../../api/client';
+import { ServicesProvider, type AppServices } from '../../app/context';
+import type { AuthSession } from '../../auth/session';
+import { LibraryGrid } from '../../browse/LibraryGrid';
+import { parseGridSearch } from '../../browse/gridState';
+import type { EventHub } from '../../events/eventHub';
+import { initI18n } from '../../i18n';
+import { ItemPage } from '../../pages/item';
+import { collectSlots, ItemSlotsContext } from '../slots';
+import { formatRuntime } from './format';
+
+const userState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
+
+function detail(over: Record<string, unknown>) {
+  return {
+    id: 'x', libraryId: 'lib', parentId: null, kind: 'movie', title: 'X', sortTitle: 'X', originalTitle: null, year: null, indexNumber: null,
+    parentIndexNumber: null, addedAt: '2026-01-01T00:00:00Z', addedAtSource: null, updatedAt: '2026-01-01T00:00:00Z', releaseDate: null,
+    summary: null, rating: null, contentRating: null, ageRating: null, effectiveAgeRating: null, runtimeSeconds: null, removedAt: null,
+    reactivatedAt: null, externalIds: {}, genres: [], tags: [], collections: [], credits: [], images: [], versions: [], userState,
+    lockedFields: null, episodeOrdering: null, version: 1, ...over,
+  };
+}
+
+function card(over: Record<string, unknown>) {
+  return {
+    id: 'c', libraryId: 'lib', kind: 'episode', title: 'C', year: null, indexNumber: null, parentIndexNumber: null, showId: null, showTitle: null,
+    poster: null, userState, ...over,
+  };
+}
+
+const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+
+function services(routes: Record<string, unknown>, requests: string[] = []): AppServices {
+  const fetch = (request: Request) => {
+    const url = new URL(request.url);
+    requests.push(url.pathname + url.search);
+    const body = routes[url.pathname];
+    return body === undefined ? json({ code: 'item.not_found', status: 404, title: 'x' }, 404) : json(body);
+  };
+  const events = { subscribe: () => () => undefined } as unknown as EventHub;
+  return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+}
+
+function renderAt(path: string, app: AppServices) {
+  const root = createRootRoute({
+    component: () => (
+      <ItemSlotsContext.Provider value={collectSlots([])}>
+        <Outlet />
+      </ItemSlotsContext.Provider>
+    ),
+  });
+  const itemRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/item/$id',
+    component: function R() {
+      const { id } = itemRoute.useParams();
+      return <ItemPage key={id} id={id} />;
+    },
+  });
+  const libraryRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/library/$id',
+    validateSearch: parseGridSearch,
+    component: function L() {
+      const { id } = libraryRoute.useParams();
+      return <LibraryGrid libraryId={id} search={libraryRoute.useSearch()} />;
+    },
+  });
+  const router = createRouter({ routeTree: root.addChildren([itemRoute, libraryRoute]), history: createMemoryHistory({ initialEntries: [path] }) });
+  render(
+    <ServicesProvider services={app}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ServicesProvider>,
+  );
+  return router;
+}
+
+beforeAll(async () => {
+  await initI18n(['en']);
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('Detailseite', () => {
+  it('zeigt einen Film mit Eckdaten, Besetzung und Versionen', async () => {
+    renderAt('/item/m', services({
+      '/api/v1/items/m': detail({
+        id: 'm', title: 'Big Buck Bunny', year: 2008, runtimeSeconds: 6000, contentRating: 'PG', rating: 72, genres: ['Animation'],
+        summary: 'A rabbit.', credits: [{ name: 'Bunny', kind: 'actor', role: 'Himself' }, { name: 'Sacha', kind: 'director', role: null }],
+        versions: [{ id: 'v1', name: null, width: 3840, height: 2160, videoRange: 'HDR10' }],
+      }),
+    }));
+    expect(await screen.findByRole('heading', { name: 'Big Buck Bunny' })).toBeDefined();
+    expect(screen.getByText('1 h 40 min')).toBeDefined();
+    expect(screen.getByText('72 / 100')).toBeDefined();
+    expect(screen.getByText('Bunny as Himself')).toBeDefined();
+    expect(screen.getByText('Sacha (Director)')).toBeDefined();
+    const versions = screen.getByRole('table');
+    expect(within(versions).getByText('3840×2160')).toBeDefined();
+    expect(within(versions).getByText('HDR10')).toBeDefined();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull();
+  });
+
+  it('Serie: Staffel-Tabs mit Pfeiltasten, Episodenliste mit Gesehen-Marke', async () => {
+    renderAt('/item/s', services({
+      '/api/v1/items/s': detail({ id: 's', kind: 'show', title: 'Dark' }),
+      '/api/v1/items/s/children': [card({ id: 's1', kind: 'season', title: 'Season 1', indexNumber: 1 }), card({ id: 's2', kind: 'season', title: '', indexNumber: 2 })],
+      '/api/v1/items/s1/children': [card({ id: 'e1', title: 'Secrets', indexNumber: 1, runtimeSeconds: 3000, userState: { ...userState, watched: true } })],
+      '/api/v1/items/s2/children': [card({ id: 'e2', title: 'Lies', indexNumber: 1 })],
+    }));
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Season 1', 'Season 2']);
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByRole('link', { name: 'Secrets' })).toBeDefined();
+    expect(screen.getByText('50 min')).toBeDefined();
+    expect(screen.getAllByText('Watched').length).toBeGreaterThan(0);
+
+    fireEvent.keyDown(tabs[0] as HTMLElement, { key: 'ArrowRight' });
+    expect((await screen.findAllByRole('tab'))[1]?.getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByRole('link', { name: 'Lies' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Open Season 2' })).toBeDefined();
+  });
+
+  it('Episode: Brotkrumen Serie → Staffel → Episode', async () => {
+    renderAt('/item/e', services({
+      '/api/v1/items/e': detail({ id: 'e', kind: 'episode', title: 'Secrets', parentId: 'se', indexNumber: 1, parentIndexNumber: 1 }),
+      '/api/v1/items/se': detail({ id: 'se', kind: 'season', title: 'Season 1', parentId: 'sh' }),
+      '/api/v1/items/sh': detail({ id: 'sh', kind: 'show', title: 'Dark' }),
+    }));
+    const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumbs' });
+    expect(await within(crumbs).findByRole('link', { name: 'Dark' })).toBeDefined();
+    expect(within(crumbs).getByRole('link', { name: 'Season 1' })).toBeDefined();
+    expect(within(crumbs).getByText('Secrets').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('S01E01')).toBeDefined();
+  });
+});
+
+describe('Raster', () => {
+  it('lädt Facetten und Karten mit den Filtern der URL, A–Z-Leiste springt per startAt', async () => {
+    const requests: string[] = [];
+    const router = renderAt('/library/lib?genre=Drama&sort=year&desc=true', services({
+      '/api/v1/libraries/lib': { id: 'lib', name: 'Movies', type: 'movies', deletingAt: null },
+      '/api/v1/items/facets': { total: 3, genres: [{ value: 'Drama', count: 3 }], years: [], letters: [{ value: 'A', count: 2 }, { value: 'B', count: 1 }] },
+      '/api/v1/items': { items: [card({ id: 'a', kind: 'movie', title: 'Alpha' })], nextCursor: null },
+    }, requests));
+    expect(await screen.findByText('3 items')).toBeDefined();
+    expect(requests).toContain('/api/v1/items/facets?libraryId=lib&kind=movie&genre=Drama');
+    expect(requests.some((r) => r.startsWith('/api/v1/items?') && r.includes('sort=year') && r.includes('desc=true') && r.includes('kind=movie'))).toBe(true);
+    const bar = screen.getByRole('navigation', { name: 'Jump to letter' });
+    expect(within(bar).queryByRole('link', { name: /^C,/ })).toBeNull();
+    const a = within(bar).getByRole('link', { name: 'A, 2 items' });
+    fireEvent.click(a);
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ genre: 'Drama', desc: true, startAt: 'A' });
+    });
+    await waitFor(() => {
+      expect(within(bar).getByRole('link', { name: 'A, 2 items' }).getAttribute('aria-current')).toBe('page');
+    });
+    expect(screen.getByLabelText('Sort by')).toHaveProperty('value', 'title');
+
+    // Filter schreiben die URL, die Zurück-Taste stellt den Zustand her.
+    fireEvent.change(screen.getByLabelText('Watched'), { target: { value: 'false' } });
+    expect(router.state.location.search).toEqual({ genre: 'Drama', desc: true, startAt: 'A', watched: false });
+    router.history.back();
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ genre: 'Drama', desc: true, startAt: 'A' });
+    });
+    await waitFor(() => {
+      expect(within(bar).getByRole('link', { name: 'A, 2 items' }).getAttribute('aria-current')).toBe('page');
+    });
+  });
+
+  it('formatiert Laufzeiten', async () => {
+    const i18n = await initI18n(['en']);
+    expect(formatRuntime(i18n.t, 59 * 60)).toBe('59 min');
+    expect(formatRuntime(i18n.t, 3600)).toBe('1 h 0 min');
+    expect(formatRuntime(i18n.t, null)).toBeNull();
+    expect(formatRuntime(i18n.t, 0)).toBeNull();
+  });
+});
