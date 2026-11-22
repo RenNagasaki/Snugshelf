@@ -26,7 +26,11 @@ public interface ISearchIndex
     IQueryable<SearchHit> Match(SnugshelfDbContext db, string query);
 }
 
-/// <summary>Zerlegt einen Suchbegriff in gefaltete Wörter, ohne Zeichen, die eine Volltext-Syntax deuten könnte.</summary>
+/// <summary>
+/// Zerlegt einen Suchbegriff in gefaltete Wörter aus Buchstaben und Ziffern. Jedes andere Zeichen trennt (Bindestrich,
+/// Apostroph, Doppelpunkt, Anführungszeichen), wie die Tokenizer beider Indizes („Spider-Man“ → <c>spider</c>, <c>man</c>),
+/// damit bleibt nichts übrig, das eine Volltext-Syntax deuten könnte.
+/// </summary>
 public static class SearchTerms
 {
     public const int MaxTerms = 8;
@@ -35,13 +39,18 @@ public static class SearchTerms
     {
         var folded = TextKeys.Fold(query);
         var terms = new List<string>();
-        foreach (var raw in folded.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        var start = -1;
+        for (var i = 0; i <= folded.Length && terms.Count < MaxTerms; i++)
         {
-            var term = new string([.. raw.Where(char.IsLetterOrDigit)]);
-            if (term.Length > 0 && !terms.Contains(term, StringComparer.Ordinal))
+            var word = i < folded.Length && char.IsLetterOrDigit(folded[i]);
+            if (word && start < 0)
+                start = i;
+            if (word || start < 0)
+                continue;
+            var term = folded[start..i];
+            start = -1;
+            if (!terms.Contains(term, StringComparer.Ordinal))
                 terms.Add(term);
-            if (terms.Count == MaxTerms)
-                break;
         }
         return terms;
     }
