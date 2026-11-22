@@ -149,7 +149,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var (_, movie, _) = await MovieWithNfoAsync(host);
 
         var patched = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Patch, $"/items/{movie.Id}", new { title = "Mine", genres = new[] { "Favorites" } }));
-        Assert.Equal(["genres", "title"], patched.LockedFields.Order(StringComparer.Ordinal));
+        Assert.Equal(["genres", "title"], patched.LockedFields!.Order(StringComparer.Ordinal));
 
         await RefreshAsync(host, movie.Id);
         var refreshed = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));
@@ -194,7 +194,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         Assert.Equal("The Matrix", view.Title);
         Assert.Equal("From TMDB.", view.Summary);
         Assert.Equal(new Dictionary<string, string> { ["tmdb"] = "603", ["imdb"] = "tt0133093" }, view.ExternalIds);
-        Assert.Contains(LockedFields.ExternalIds, view.LockedFields);
+        Assert.Contains(LockedFields.ExternalIds, view.LockedFields!);
         Assert.Equal(ImageKind.Poster, Assert.Single(view.Images).Kind);
         // Erst das Match (tmdb ersetzt die falsche imdb-ID), dann der Refresh (ergänzt imdb von TMDB).
         Assert.Equal(2, events.Count);
@@ -267,15 +267,19 @@ public sealed class MetadataTests(PostgresFixture postgres)
             shows.Add(await host.AddItemAsync(library.Id, ItemKind.Show, title));
         var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", shows[0].Id, index: 1);
 
-        var first = await host.ReadAsync<ItemPage>(await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}&kind=show&limit=2"));
+        var first = await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}&kind=show&limit=2"));
         Assert.Equal(["A", "B"], first.Items.Select(i => i.Title));
-        var second = await host.ReadAsync<ItemPage>(await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}&kind=show&limit=2&cursor={first.NextCursor}"));
+        var second = await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}&kind=show&limit=2&cursor={first.NextCursor}"));
         Assert.Equal(["C"], second.Items.Select(i => i.Title));
         Assert.Null(second.NextCursor);
-        Assert.Equal([season.Id], (await host.ReadAsync<List<ItemView>>(await host.SendAsync(HttpMethod.Get, $"/items/{shows[0].Id}/children"))).Select(i => i.Id));
+        Assert.Equal([season.Id], (await host.ReadAsync<List<ItemCard>>(await host.SendAsync(HttpMethod.Get, $"/items/{shows[0].Id}/children"))).Select(i => i.Id));
         Assert.Equal(ItemService.CursorInvalidCode, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/items?cursor=@@")));
         Assert.Equal(ItemErrors.FieldInvalid, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/items?kind=album")));
-        Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, "/items", userId: Guid.CreateVersion7())).StatusCode);
+        // User ohne Bibliothekszugriff (M2 Welle 0b): leere Liste statt 403, Schreiben bleibt Admins vorbehalten.
+        var user = await host.AddUserAsync();
+        Assert.Empty((await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, "/items", userId: user))).Items);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.SendAsync(HttpMethod.Get, $"/items/{shows[0].Id}", userId: user)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Patch, $"/items/{shows[0].Id}", new { title = "X" }, userId: user)).StatusCode);
     }
 
     private const string ShowNfo = """<tvshow><title>Game of Thrones</title><uniqueid type="tmdb">1399</uniqueid></tvshow>""";
@@ -384,7 +388,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var (library, show, episodes) = await ShowAsync(host);
         await RefreshAsync(host, show.Id);
         Assert.Equal(["63056", "63057"], (await EpisodeTmdbIdsAsync(host, episodes)).Values);
-        var titles = await host.ReadAsync<List<ItemView>>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}/children"));
+        var titles = await host.ReadAsync<List<ItemCard>>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}/children"));
         Assert.Equal("Season 1", Assert.Single(titles).Title);
         var events = Capture(host);
 

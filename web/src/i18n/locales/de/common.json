@@ -43,7 +43,8 @@
       "not_acceptable": "Der Server kann dieses Antwortformat nicht liefern.",
       "conflict": "Das widerspricht dem aktuellen Stand. Bitte neu laden.",
       "too_large": "Die Anfrage ist zu groß.",
-      "unsupported_media_type": "Das Format der Anfrage wird nicht unterstützt."
+      "unsupported_media_type": "Das Format der Anfrage wird nicht unterstützt.",
+      "not_implemented": "Das ist noch nicht verfügbar."
     },
     "server": {
       "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",

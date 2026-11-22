@@ -40,4 +40,16 @@ public static class ClientEventTypes
 
     /// <summary>Verpasste Events lassen sich nicht nachliefern, der Client lädt seine Daten neu. Alle angemeldeten User.</summary>
     public const string Resync = "resync";
+
+    /// <summary>Item hinzugefügt oder geändert (M2). Wer das Item sieht (<c>EventVisibility.CanSeeItem</c>).</summary>
+    public const string Item = "item";
+
+    /// <summary>Item zusammengeführt, alte ID → Ziel (D67, M2). Wer das Ziel sieht.</summary>
+    public const string ItemMerged = "item-merged";
+
+    /// <summary>Benutzerstatus geändert (M2). Nur der eigene User.</summary>
+    public const string ItemState = "item-state";
+
+    /// <summary>Viele Items einer Bibliothek geändert (Drossel, M2). Wer Zugriff auf die Bibliothek hat.</summary>
+    public const string LibraryChanged = "library-changed";
 }

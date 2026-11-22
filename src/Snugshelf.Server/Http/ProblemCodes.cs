@@ -18,6 +18,9 @@ public static class ProblemCodes
     public const string Conflict = "request.conflict";
     public const string PayloadTooLarge = "request.too_large";
     public const string UnsupportedMediaType = "request.unsupported_media_type";
+
+    /// <summary>501: Endpunkt oder Filter angelegt, Umsetzung folgt mit einem Plan (M2 Welle 0b, Stubs).</summary>
+    public const string NotImplemented = "request.not_implemented";
     public const string TooManyRequests = "request.rate_limited";
     /// <summary>Progressive Verzögerung nach Fehlversuchen (§11), <c>Retry-After</c> nennt die Wartezeit.</summary>
     public const string TooManyAttempts = "auth.too_many_attempts";
@@ -95,6 +98,10 @@ public static class ApiProblem
     /// <summary>401 für Endpunkte, die den angemeldeten User brauchen, aber keine <c>sub</c>-Claim finden.</summary>
     public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult NotSignedIn() =>
         Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
+
+    /// <summary>501 für Endpunkte, die Welle 0 anlegt und ein Plan füllt.</summary>
+    public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult NotImplemented() =>
+        Create(StatusCodes.Status501NotImplemented, ProblemCodes.NotImplemented, "Not available yet.");
 
     /// <summary><c>Retry-After</c> in ganzen Sekunden, mindestens 1 (429 aus Rate-Limit und Drosselung).</summary>
     public static void SetRetryAfter(HttpResponse response, TimeSpan wait)

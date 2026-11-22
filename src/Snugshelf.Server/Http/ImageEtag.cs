@@ -1,0 +1,33 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
+
+namespace Snugshelf.Server.Http;
+
+/// <summary>
+/// <c>ETag</c> und <c>If-None-Match</c> für Antworten mit signierten Bild-URLs (ARCHITECTURE §7 „Caching“, D17, M2 Welle
+/// 0b): Hash über den JSON-Inhalt. Die Bild-URLs im Inhalt tragen Fenster N, <c>kid</c> und eine MAC über die
+/// <c>TokenGeneration</c>, das <c>ETag</c> ändert sich also bei jedem Fensterwechsel, Passwortwechsel und <c>keys/rotate</c>,
+/// eine Revalidierung bekommt dann 200 mit frischen URLs statt 304 mit ungültigen. Eine Stelle für alle diese Antworten.
+/// </summary>
+public static class ImageEtag
+{
+    /// <summary>200 mit <c>ETag</c>, oder 304, wenn der Client denselben Stand hat.</summary>
+    public static Results<Ok<T>, StatusCodeHttpResult> OkOrNotModified<T>(HttpContext context, T value)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var options = context.RequestServices.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
+        var tag = Compute(JsonSerializer.SerializeToUtf8Bytes(value, options));
+        context.Response.Headers.ETag = tag;
+        context.Response.Headers.CacheControl = "private, no-cache";
+        if (EntityTagHeaderValue.TryParseList([.. context.Request.Headers.IfNoneMatch.OfType<string>()], out var sent)
+            && sent.Any(t => t.Tag.Equals(tag, StringComparison.Ordinal) || t.Tag.Equals("*", StringComparison.Ordinal)))
+            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        return TypedResults.Ok(value);
+    }
+
+    /// <summary>Starkes <c>ETag</c> aus 128 Bit SHA-256 des Inhalts.</summary>
+    public static string Compute(ReadOnlySpan<byte> content) => "\"" + Convert.ToHexStringLower(SHA256.HashData(content))[..32] + "\"";
+}

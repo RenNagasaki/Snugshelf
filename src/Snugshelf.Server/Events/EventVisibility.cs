@@ -27,6 +27,12 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
         {
             ClientEventTypes.Notice or ClientEventTypes.Job => subscriber.IsAdmin,
             ClientEventTypes.ServerUpdated or ClientEventTypes.Resync => true,
+            ClientEventTypes.Item or ClientEventTypes.ItemMerged =>
+                clientEvent is IItemClientEvent item ? CanSeeItem(subscriber, item) : subscriber.IsAdmin,
+            // Fremder Status geht auch an Admins nicht (Privatsphäre), nur der Probe-Test ohne User sieht die Regel.
+            ClientEventTypes.ItemState => clientEvent is ItemStateChangedEvent state ? state.UserId == subscriber.UserId : subscriber.IsAdmin,
+            ClientEventTypes.LibraryChanged => subscriber.IsAdmin
+                || (clientEvent is LibraryChangedEvent library && items.GetViewer(subscriber.UserId) is { } viewer && viewer.LibraryIds.Contains(library.LibraryId)),
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,
         };

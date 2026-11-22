@@ -43,7 +43,8 @@
       "not_acceptable": "The server cannot deliver this response format.",
       "conflict": "This conflicts with the current state. Please reload.",
       "too_large": "The request is too large.",
-      "unsupported_media_type": "The request format is not supported."
+      "unsupported_media_type": "The request format is not supported.",
+      "not_implemented": "This is not available yet."
     },
     "server": {
       "internal_error": "An error occurred on the server.",

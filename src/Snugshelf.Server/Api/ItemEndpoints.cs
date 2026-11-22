@@ -15,8 +15,9 @@ public sealed record ImageSignRequest(IReadOnlyList<Guid>? ImageIds);
 
 /// <summary>
 /// <c>/items</c> (lesen, bearbeiten, Refresh, Fix-Match, harte Löschung), <c>GET /libraries/{id}/unmatched</c> und
-/// <c>/images</c> (ARCHITECTURE §5, §7, D48, D53, Plan <c>m1-metadata</c>). Items in M1 nur für Admins, die User-Sicht mit
-/// <c>VisibleItemsFor</c> und Altersfreigabe folgt in Welle 2. Bilder laden Browser und Player über das Bild-Token <c>st</c>.
+/// <c>/images</c> (ARCHITECTURE §5, §7, D48, D53, Plan <c>m1-metadata</c>). Lesen (<c>GET /items</c>, <c>/items/facets</c>,
+/// <c>/items/{id}</c>, <c>/items/{id}/children</c>) für alle angemeldeten User mit <c>VisibleItemsFor</c> und <c>ETag</c>
+/// (M2 Welle 0b), alles andere nur mit Policy <c>admin</c>. Bilder laden Browser und Player über das Bild-Token <c>st</c>.
 /// </summary>
 public static class ItemEndpoints
 {
@@ -24,23 +25,32 @@ public static class ItemEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var items = api.MapGroup("/items").WithTags("Items")
-            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
+            .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         items.MapGet("/", ListAsync)
             .WithName("listItems")
-            .WithSummary("Items sorted by sort title, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync.")
-            .WithDescription("400 item.cursor_invalid, item.field_invalid (unknown kind).")
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .WithSummary("Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).")
+            .WithDescription("400 item.cursor_invalid, item.field_invalid (unknown kind or sort). 501 request.not_implemented for yearFrom, yearTo, watched, resolution, sort other than title, desc and startAt until they are available.")
+            .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status501NotImplemented);
+        items.MapGet("/facets", FacetsAsync)
+            .WithName("getItemFacets")
+            .WithSummary("Counts for the grid filters: total, genres, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
+            .ProducesProblem(StatusCodes.Status501NotImplemented);
         items.MapGet("/{id:guid}", GetAsync)
             .WithName("getItem")
-            .WithSummary("One item with external IDs, genres, tags, credits and signed image URLs.")
+            .WithSummary("One item with external IDs, genres, tags, credits, versions, user state and signed image URLs. Admin fields only for admins. ETag over the content.")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapGet("/{id:guid}/children", ChildrenAsync)
             .WithName("getItemChildren")
-            .WithSummary("Seasons of a show or episodes of a season, by number.")
+            .WithSummary("Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. ETag over the content.")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapPatch("/{id:guid}", PatchAsync)
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("updateItem")
             .WithSummary("Edit metadata. Set fields become locked (refresh keeps them), unlock releases fields. episodeOrdering (shows, empty = library default) re-maps episodes by metadata-refresh (D48).")
             .WithDescription("400 item.field_invalid, item.setting_invalid, item.ordering_unavailable. 409 item.conflict (version), library.deleting.")
@@ -48,11 +58,13 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         items.MapPost("/{id:guid}/refresh", RefreshAsync)
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("refreshItem")
             .WithSummary("Refresh metadata of the item (its show for seasons and episodes) as job metadata-refresh, 202 { jobId }.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         items.MapPost("/{id:guid}/match", MatchAsync)
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("matchItem")
             .WithSummary("Fix-match: replace the external IDs by the given one (tmdb, imdb, tvdb) and lock them, then refresh. 202 { jobId }.")
             .WithDescription("400 item.match_invalid. 409 library.deleting.")
@@ -60,6 +72,7 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         items.MapGet("/{id:guid}/match/candidates", MatchCandidatesAsync)
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("listMatchCandidates")
             .WithSummary("Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
             .WithDescription("400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).")
@@ -67,6 +80,7 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         items.MapDelete("/{id:guid}", PurgeAsync)
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("purgeItem")
             .WithSummary("Hard delete a removed item with all descendants as job item-purge (D53), only with purge=true. 202 { jobId }.")
             .WithDescription("400 item.purge_required. 409 item.not_removed, item.protected, item.in_use, library.deleting.")
@@ -103,33 +117,65 @@ public static class ItemEndpoints
         return api;
     }
 
-    private static async Task<Results<Ok<ItemPage>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre,
-        DateTimeOffset? updatedSince, bool? includeRemoved, string? cursor, int? limit, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<ItemCardPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre,
+        DateTimeOffset? updatedSince, bool? includeRemoved, string? cursor, int? limit, int? yearFrom, int? yearTo, bool? watched,
+        string? resolution, string? sort, bool? desc, string? startAt, CancellationToken cancellationToken)
     {
-        ItemKind? parsedKind = null;
-        if (!string.IsNullOrEmpty(kind))
-        {
-            if (!Enum.TryParse<ItemKind>(kind, ignoreCase: true, out var k) || int.TryParse(kind, CultureInfo.InvariantCulture, out _))
-                return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
-            parsedKind = k;
-        }
-        var result = await service.ListAsync(UserId(user), new ItemQuery(libraryId, parsedKind, parentId, genre, updatedSince, includeRemoved ?? false, cursor, limit),
-            unmatchedOnly: false, cancellationToken);
-        return Page(result);
+        if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+        if (!TryParseEnum<ItemSort>(sort, out var parsedSort))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.");
+        if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var query = new ItemQuery(libraryId, parsedKind, parentId, genre, updatedSince, includeRemoved ?? false, cursor, limit,
+            yearFrom, yearTo, watched, resolution, parsedSort ?? ItemSort.Title, desc ?? false, startAt);
+        var result = await service.ListAsync(viewer, query, cancellationToken);
+        return result.Value is { } page ? Cached(context, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
+
+    private static ProblemHttpResult FacetsAsync() => ApiProblem.NotImplemented();
 
     private static async Task<Results<Ok<ItemPage>, ProblemHttpResult>> UnmatchedAsync(
         Guid id, ClaimsPrincipal user, ItemService service, string? cursor, int? limit, CancellationToken cancellationToken) =>
         Page(await service.UnmatchedAsync(UserId(user), id, cursor, limit, cancellationToken));
 
-    private static async Task<Results<Ok<ItemView>, ProblemHttpResult>> GetAsync(
-        Guid id, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>
-        await service.GetAsync(UserId(user), id, cancellationToken) is { } item ? TypedResults.Ok(item) : NotFound();
+    private static async Task<Results<Ok<ItemView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, service, cancellationToken) is { } viewer && await service.GetAsync(viewer, id, cancellationToken) is { } item
+            ? Cached(context, item)
+            : NotFound();
 
-    private static async Task<Results<Ok<IReadOnlyList<ItemView>>, ProblemHttpResult>> ChildrenAsync(
-        Guid id, ClaimsPrincipal user, ItemService service, bool? includeRemoved, CancellationToken cancellationToken) =>
-        await service.ChildrenAsync(UserId(user), id, includeRemoved ?? false, cancellationToken) is { } children ? TypedResults.Ok(children) : NotFound();
+    private static async Task<Results<Ok<IReadOnlyList<ItemCard>>, StatusCodeHttpResult, ProblemHttpResult>> ChildrenAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, bool? includeRemoved, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, service, cancellationToken) is { } viewer && await service.ChildrenAsync(viewer, id, includeRemoved ?? false, cancellationToken) is { } children
+            ? Cached(context, children)
+            : NotFound();
+
+    private static async ValueTask<Snugshelf.Core.Items.ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId ? await service.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
+
+    /// <summary>Antwort mit <c>ETag</c> über <see cref="ImageEtag"/> (304 bei gleichem Stand).</summary>
+    private static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> Cached<T>(HttpContext context, T value) =>
+        ImageEtag.OkOrNotModified(context, value).Result switch
+        {
+            Ok<T> ok => ok,
+            StatusCodeHttpResult notModified => notModified,
+            _ => throw new InvalidOperationException("Unexpected ETag result."),
+        };
+
+    /// <summary>Leer = <c>null</c>, sonst nur bekannte Namen (ohne Zahlen, die <c>Enum.TryParse</c> auch nähme).</summary>
+    private static bool TryParseEnum<T>(string? value, out T? parsed)
+        where T : struct, Enum
+    {
+        parsed = null;
+        if (string.IsNullOrEmpty(value))
+            return true;
+        if (!Enum.TryParse<T>(value, ignoreCase: true, out var result) || int.TryParse(value, CultureInfo.InvariantCulture, out _))
+            return false;
+        parsed = result;
+        return true;
+    }
 
     private static async Task<Results<Ok<ItemView>, ProblemHttpResult>> PatchAsync(
         Guid id, ItemPatch patch, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)

@@ -255,9 +255,9 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.NotFound, (await host.Client.GetAsync(url, Ct)).StatusCode);
         Assert.Empty(await SignAsync());
-        // Items-API: in M1 nur für Admins, also auch kein Weg über /items.
-        Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}", userId: kid)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}", userId: kid)).StatusCode);
+        // Items-API (M2 Welle 0b): User lesen über VisibleItemsFor, das Item über der Grenze gibt es für sie nicht.
+        Assert.Equal(HttpStatusCode.NotFound, (await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}", userId: kid)).StatusCode);
+        Assert.Empty((await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}", userId: kid))).Items);
 
         // Grenze angehoben: Der Cache verwirft die Sicht nach dem Commit, das Bild kommt.
         await PatchUserAsync(host, kid, new { maxAge = 18 });

@@ -116,6 +116,7 @@ public static class ItemPurgeServices
         services.AddSingleton<History.IPlayCountRebuilder, History.PlayCountRebuilder>();
         services.AddSingleton<IItemPurgeParticipant, History.HistoryPurgeParticipant>();
         services.AddSingleton<IItemMergeParticipant, History.HistoryMergeParticipant>();
+        services.AddSingleton<IUserItemStateService, UserItemStateService>();
         services.AddSingleton<IJobHandler, ItemPurgeJobHandler>();
         services.AddSingleton<IJobHandler, LibraryDeleteJobHandler>();
         services.AddSingleton<IModuleJobRecovery, LibraryDeleteRecovery>();

@@ -208,6 +208,10 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.ServerUpdated, true, true)]
     [InlineData(ClientEventTypes.Resync, true, true)]
     [InlineData("item-changed", false, false)]
+    [InlineData(ClientEventTypes.Item, true, false)]
+    [InlineData(ClientEventTypes.ItemMerged, true, false)]
+    [InlineData(ClientEventTypes.ItemState, true, false)]
+    [InlineData(ClientEventTypes.LibraryChanged, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -236,6 +240,46 @@ public sealed class EventVisibilityTests
         Assert.False(_visibility.CanSeeItem(new EventSubscriber(Guid.CreateVersion7(), IsAdmin: false), new ItemProbe(library, Guid.CreateVersion7(), null)));
         // Ohne Regel im switch geht auch ein Item-Event an niemanden.
         Assert.False(_visibility.CanSee(User, new ItemProbe(library, Guid.CreateVersion7(), null)));
+    }
+}
+
+public sealed class ItemEventVisibilityTests
+{
+    private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
+    private static readonly EventSubscriber User = new(Guid.CreateVersion7(), IsAdmin: false);
+    private readonly FakeItemVisibilityCache _items = new();
+    private readonly EventVisibility _visibility;
+
+    public ItemEventVisibilityTests() => _visibility = new EventVisibility(_items);
+
+    [Fact]
+    public void Item_and_merged_events_follow_access_and_age_rating()
+    {
+        var library = Guid.CreateVersion7();
+        _items.Viewers[User.UserId] = new ItemViewer(User.UserId, false, new HashSet<Guid> { library }, 12, UnratedPolicy.Hide);
+
+        Assert.True(_visibility.CanSee(User, new ItemChangedEvent(library, Guid.CreateVersion7(), 12)));
+        Assert.False(_visibility.CanSee(User, new ItemChangedEvent(library, Guid.CreateVersion7(), 16)));
+        Assert.False(_visibility.CanSee(User, new ItemChangedEvent(library, Guid.CreateVersion7(), null)));
+        Assert.False(_visibility.CanSee(User, new ItemChangedEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), 0)));
+        Assert.True(_visibility.CanSee(User, new ItemMergedEvent(library, Guid.CreateVersion7(), Guid.CreateVersion7(), 6)));
+        Assert.False(_visibility.CanSee(User, new ItemMergedEvent(library, Guid.CreateVersion7(), Guid.CreateVersion7(), 18)));
+        Assert.True(_visibility.CanSee(Admin, new ItemChangedEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), 18)));
+    }
+
+    [Fact]
+    public void Library_changed_needs_access_and_item_state_goes_only_to_its_user()
+    {
+        var library = Guid.CreateVersion7();
+        _items.Viewers[User.UserId] = new ItemViewer(User.UserId, false, new HashSet<Guid> { library }, null, UnratedPolicy.Show);
+
+        Assert.True(_visibility.CanSee(User, new LibraryChangedEvent(library)));
+        Assert.False(_visibility.CanSee(User, new LibraryChangedEvent(Guid.CreateVersion7())));
+        Assert.True(_visibility.CanSee(Admin, new LibraryChangedEvent(Guid.CreateVersion7())));
+        Assert.True(_visibility.CanSee(User, new ItemStateChangedEvent(User.UserId, [Guid.CreateVersion7()])));
+        // Fremder Status: auch Admins sehen ihn nicht.
+        Assert.False(_visibility.CanSee(Admin, new ItemStateChangedEvent(User.UserId, [Guid.CreateVersion7()])));
+        Assert.False(_visibility.CanSee(User, new ItemStateChangedEvent(Guid.CreateVersion7(), [Guid.CreateVersion7()])));
     }
 }
 

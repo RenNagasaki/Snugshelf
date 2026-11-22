@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -354,6 +355,7 @@ public sealed partial class MetadataRefresher
         }
 
         run.Merged.AddRange(fromIds);
+        run.MergedPairs.AddRange(merge.Pairs.Select(p => new MergedItem(p.FromItemId, p.IntoItemId)));
         run.Reactivated.AddRange(treeIds);
         run.ReactivatedCount++;
         if (!run.Changed.Contains(target.Id))

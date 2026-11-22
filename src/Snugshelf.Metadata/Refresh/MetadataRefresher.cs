@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
@@ -28,6 +29,9 @@ public sealed record RefreshOutcome(
     public static RefreshOutcome Empty { get; } = new([], false, [], [], 0);
 
     public IReadOnlyList<Guid> Merged { get; init; } = [];
+
+    /// <summary>Zusammengeführte Paare (D67 Punkt 7), der Job meldet sie nach dem Commit als <c>ItemsMerged</c> (M2 Welle 0b).</summary>
+    public IReadOnlyList<MergedItem> MergedPairs { get; init; } = [];
 
     public IReadOnlyList<Guid> Reactivated { get; init; } = [];
 
@@ -92,6 +96,7 @@ public sealed partial class MetadataRefresher(
         return new RefreshOutcome(run.Changed, run.ProviderFailed, run.Obsolete, run.VisibilityChanged, run.UnmappedRatings)
         {
             Merged = run.Merged,
+            MergedPairs = run.MergedPairs,
             Reactivated = run.Reactivated,
             Notices = run.Notices,
             ReactivatedCount = run.ReactivatedCount,
@@ -133,6 +138,8 @@ public sealed partial class MetadataRefresher(
         public bool Merging { get; set; }
 
         public List<Guid> Merged { get; } = [];
+
+        public List<MergedItem> MergedPairs { get; } = [];
 
         public List<Guid> Reactivated { get; } = [];
 

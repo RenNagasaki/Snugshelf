@@ -86,6 +86,8 @@ public sealed partial class MetadataRefreshJobHandler(
         }
 
         var changed = new List<Guid>();
+        var refreshed = new List<Guid>();
+        var merged = new List<MergedItem>();
         var providerFailed = false;
         var failures = 0;
         var unmapped = 0;
@@ -103,6 +105,9 @@ public sealed partial class MetadataRefreshJobHandler(
                 else
                 {
                     changed.AddRange(outcome.IdentityChanged);
+                    merged.AddRange(outcome.MergedPairs);
+                    if (!outcome.Merged.Contains(tops[index]))
+                        refreshed.Add(tops[index]);
                     providerFailed |= outcome.ProviderFailed;
                     unmapped += outcome.UnmappedRatings;
                     reactivated += outcome.ReactivatedCount;
@@ -125,6 +130,11 @@ public sealed partial class MetadataRefreshJobHandler(
 
         if (changed.Count > 0)
             events.Publish(new ItemIdentityChanged(libraryId, changed));
+        // Client-Events (M2 Welle 0b): geänderte oberste Items und zusammengeführte Paare, der Host übersetzt und drosselt.
+        if (refreshed.Count > 0)
+            events.Publish(new ItemsChanged(libraryId, refreshed));
+        if (merged.Count > 0)
+            events.Publish(new ItemsMerged(libraryId, merged));
         if (providerFailed)
         {
             await notices.RaiseAsync(AdminNoticeSeverity.Warning, parameters.OrderingChanged ? OrderingFailedNotice : ProviderUnavailableNotice,

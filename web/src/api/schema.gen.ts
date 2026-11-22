@@ -263,6 +263,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start page hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content. */
+        get: operations["getHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set watched, favorite or rating (0-100, clearRating removes it) of an item for the signed-in user. Watched on a show or season applies to its visible episodes. Returns the new user state.
+         * @description 400 item.state_invalid. 404 item.not_found (also for items the user may not see).
+         */
+        put: operations["setItemState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search movies, shows and episodes the user may see by title, original title and sort title (prefix per word, accents ignored). limit default 20, at most 50. ETag over the content.
+         * @description 400 search.query_invalid (q not 2 to 100 characters). 429 request.rate_limited (policy search).
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/notices": {
         parameters: {
             query?: never;
@@ -597,10 +654,27 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Items sorted by sort title, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync.
-         * @description 400 item.cursor_invalid, item.field_invalid (unknown kind).
+         * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).
+         * @description 400 item.cursor_invalid, item.field_invalid (unknown kind or sort). 501 request.not_implemented for yearFrom, yearTo, watched, resolution, sort other than title, desc and startAt until they are available.
          */
         get: operations["listItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts for the grid filters: total, genres, years and first letters (A-Z, #) of the sort key, same filters as listItems. */
+        get: operations["getItemFacets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -616,7 +690,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One item with external IDs, genres, tags, credits and signed image URLs. */
+        /** One item with external IDs, genres, tags, credits, versions, user state and signed image URLs. Admin fields only for admins. ETag over the content. */
         get: operations["getItem"];
         put?: never;
         post?: never;
@@ -641,7 +715,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Seasons of a show or episodes of a season, by number. */
+        /** Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. ETag over the content. */
         get: operations["getItemChildren"];
         put?: never;
         post?: never;
@@ -832,7 +906,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {unknown} */
-        AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan";
+        AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
         /** @enum {unknown} */
         AdminNoticeSeverity: "info" | "warning" | "error";
         AdminNoticeView: {
@@ -929,6 +1003,15 @@ export interface components {
         };
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
+        HomeHubView: {
+            key: string;
+            /** Format: uuid */
+            libraryId: null | string;
+            items: components["schemas"]["ItemCard"][];
+        };
+        HomeView: {
+            hubs: components["schemas"]["HomeHubView"][];
+        };
         /** @enum {unknown} */
         ImageKind: "poster" | "backdrop" | "logo" | "thumb";
         ImageSignRequest: {
@@ -958,6 +1041,29 @@ export interface components {
             /** Format: int32 */
             maxAge: null | number | string;
             libraryIds: null | string[];
+        };
+        ItemCard: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            libraryId: string;
+            kind: components["schemas"]["ItemKind"];
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            /** Format: int32 */
+            indexNumber: null | number | string;
+            /** Format: int32 */
+            parentIndexNumber: null | number | string;
+            /** Format: uuid */
+            showId: null | string;
+            showTitle: null | string;
+            poster: null | components["schemas"]["ItemImageView"];
+            userState: components["schemas"]["UserStateView"];
+        };
+        ItemCardPage: {
+            items: components["schemas"]["ItemCard"][];
+            nextCursor: null | string;
         };
         ItemCreditView: {
             name: string;
@@ -1019,7 +1125,7 @@ export interface components {
             parentIndexNumber: null | number | string;
             /** Format: date-time */
             addedAt: string;
-            addedAtSource: components["schemas"]["AddedAtSource"];
+            addedAtSource: null | components["schemas"]["AddedAtSource"];
             /** Format: date-time */
             updatedAt: string;
             /** Format: date */
@@ -1028,6 +1134,10 @@ export interface components {
             /** Format: int32 */
             rating: null | number | string;
             contentRating: null | string;
+            /** Format: int32 */
+            ageRating: null | number | string;
+            /** Format: int32 */
+            effectiveAgeRating: null | number | string;
             /** Format: int64 */
             runtimeSeconds: null | number | string;
             /** Format: date-time */
@@ -1042,7 +1152,9 @@ export interface components {
             collections: string[];
             credits: null | components["schemas"]["ItemCreditView"][];
             images: components["schemas"]["ItemImageView"][];
-            lockedFields: string[];
+            versions: components["schemas"]["MediaVersionView"][];
+            userState: components["schemas"]["UserStateView"];
+            lockedFields: null | string[];
             episodeOrdering: null | string;
             /** Format: int64 */
             version: number | string;
@@ -1145,6 +1257,16 @@ export interface components {
             year: null | number | string;
             overview: null | string;
         };
+        MediaVersionView: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            /** Format: int32 */
+            width: null | number | string;
+            /** Format: int32 */
+            height: null | number | string;
+            videoRange: null | string;
+        };
         PathMapping: {
             from: string;
             to: string;
@@ -1184,6 +1306,9 @@ export interface components {
         ScanStartRequest: {
             folders?: null | string[];
         };
+        SearchResult: {
+            items: components["schemas"]["ItemCard"][];
+        };
         SetupRequest: {
             setupToken: null | string;
             username: null | string;
@@ -1197,6 +1322,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             url: string;
+        };
+        StatePatch: {
+            watched: null | boolean;
+            favorite: null | boolean;
+            /** Format: int32 */
+            rating: null | number | string;
+            clearRating: null | boolean;
         };
         SystemInfoResponse: {
             version: string;
@@ -1215,6 +1347,20 @@ export interface components {
             maxAge?: null | number | string;
             clearMaxAge?: null | boolean;
             unratedPolicy?: null | string;
+        };
+        UserStateView: {
+            watched: boolean;
+            /** Format: int32 */
+            playCount: number | string;
+            favorite: boolean;
+            /** Format: int32 */
+            rating: null | number | string;
+            /** Format: date-time */
+            lastPlayedAt: null | string;
+            /** Format: int64 */
+            positionTicks: number | string;
+            /** Format: int32 */
+            unwatchedCount: null | number | string;
         };
         UserView: {
             /** Format: uuid */
@@ -1823,6 +1969,179 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeView"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setItemState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStateView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3073,6 +3392,13 @@ export interface operations {
                 includeRemoved?: boolean;
                 cursor?: string;
                 limit?: number | string;
+                yearFrom?: number | string;
+                yearTo?: number | string;
+                watched?: boolean;
+                resolution?: string;
+                sort?: string;
+                desc?: boolean;
+                startAt?: string;
             };
             header?: never;
             path?: never;
@@ -3086,8 +3412,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemPage"];
+                    "application/json": components["schemas"]["ItemCardPage"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -3116,6 +3449,53 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getItemFacets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     getItem: {
@@ -3137,6 +3517,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ItemView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -3326,8 +3713,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemView"][];
+                    "application/json": components["schemas"]["ItemCard"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

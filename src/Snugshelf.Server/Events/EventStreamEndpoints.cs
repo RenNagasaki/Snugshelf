@@ -109,6 +109,8 @@ public static class EventStreamEndpoints
         services.AddSingleton<IEventBus, InProcessEventBus>();
         services.AddSingleton<IEventVisibility, EventVisibility>();
         services.AddSingleton<EventHub>();
+        services.AddSingleton<ItemEventPublisher>();
+        services.AddHostedService(sp => sp.GetRequiredService<ItemEventPublisher>());
         services.AddOptions<EventStreamOptions>();
         return services;
     }

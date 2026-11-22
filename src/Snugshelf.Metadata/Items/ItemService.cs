@@ -12,6 +12,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Data.Items;
 using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Refresh;
@@ -22,7 +23,14 @@ public sealed record ItemImageView(Guid Id, ImageKind Kind, string Url, string? 
 
 public sealed record ItemCreditView(string Name, CreditKind Kind, string? Role);
 
-/// <summary>Ein Item, wie <c>/items</c> es zeigt. Bild-URLs sind signiert (<c>st</c>, D17) und relativ zu <c>Http:BaseUrl</c>.</summary>
+/// <summary>Eine Version eines Items, ohne Grabsteine (<c>RemovedAt</c>). Auswahl und Wiedergabe kommen mit M3.</summary>
+public sealed record MediaVersionView(Guid Id, string? Name, int? Width, int? Height, string? VideoRange);
+
+/// <summary>
+/// Ein Item, wie <c>GET /items/{id}</c> es zeigt. Bild-URLs sind signiert (<c>st</c>, D17) und relativ zu
+/// <c>Http:BaseUrl</c>. Admin-Felder (<see cref="AddedAtSource"/>, <see cref="RemovedAt"/>, <see cref="ReactivatedAt"/>,
+/// <see cref="LockedFields"/>) sind für User <c>null</c> (M2 Welle 0b).
+/// </summary>
 public sealed record ItemView(
     Guid Id,
     Guid LibraryId,
@@ -35,12 +43,14 @@ public sealed record ItemView(
     int? IndexNumber,
     int? ParentIndexNumber,
     DateTimeOffset AddedAt,
-    AddedAtSource AddedAtSource,
+    AddedAtSource? AddedAtSource,
     DateTimeOffset UpdatedAt,
     DateOnly? ReleaseDate,
     string? Summary,
     int? Rating,
     string? ContentRating,
+    int? AgeRating,
+    int? EffectiveAgeRating,
     long? RuntimeSeconds,
     DateTimeOffset? RemovedAt,
     DateTimeOffset? ReactivatedAt,
@@ -50,14 +60,77 @@ public sealed record ItemView(
     IReadOnlyList<string> Collections,
     IReadOnlyList<ItemCreditView>? Credits,
     IReadOnlyList<ItemImageView> Images,
-    IReadOnlyList<string> LockedFields,
+    IReadOnlyList<MediaVersionView> Versions,
+    UserStateView UserState,
+    IReadOnlyList<string>? LockedFields,
     string? EpisodeOrdering,
     long Version);
 
+/// <summary>Seite der Admin-Liste „Ungematcht“ (<c>GET /libraries/{id}/unmatched</c>), volle Items.</summary>
 public sealed record ItemPage(IReadOnlyList<ItemView> Items, string? NextCursor);
 
-/// <summary>Filter für <c>GET /items</c>.</summary>
-public sealed record ItemQuery(Guid? LibraryId, ItemKind? Kind, Guid? ParentId, string? Genre, DateTimeOffset? UpdatedSince, bool IncludeRemoved, string? Cursor, int? Limit);
+/// <summary>
+/// Ein Item in Listen (<c>GET /items</c>, <c>/items/{id}/children</c>, <c>/home</c>, <c>/search</c>, M2 Welle 0b):
+/// Poster (sonst Vorschaubild), bei Staffel und Episode die Serie, der Benutzerstatus.
+/// </summary>
+public sealed record ItemCard(
+    Guid Id,
+    Guid LibraryId,
+    ItemKind Kind,
+    string Title,
+    int? Year,
+    int? IndexNumber,
+    int? ParentIndexNumber,
+    Guid? ShowId,
+    string? ShowTitle,
+    ItemImageView? Poster,
+    UserStateView UserState);
+
+public sealed record ItemCardPage(IReadOnlyList<ItemCard> Items, string? NextCursor);
+
+/// <summary>Sortierung von <c>GET /items</c>. <see cref="Title"/> läuft auf <c>Item.SortKey</c>, die übrigen setzt <c>m2-browse</c> um.</summary>
+public enum ItemSort
+{
+    Title,
+    AddedAt,
+    Year,
+    Rating,
+    UserRating,
+    ReleaseDate,
+}
+
+/// <summary>
+/// Filter für <c>GET /items</c> (Signatur seit M2 Welle 0b vollständig, Review <c>2026-11-21-m2-plans</c> B-1).
+/// <see cref="YearFrom"/>, <see cref="YearTo"/>, <see cref="Watched"/>, <see cref="Resolution"/> (<c>sd|hd|uhd</c>),
+/// eine andere Sortierung als <see cref="ItemSort.Title"/>, <see cref="Desc"/> und <see cref="StartAt"/> (Buchstabe der
+/// A–Z-Leiste) setzt <c>m2-browse</c> um, bis dahin 501.
+/// </summary>
+public sealed record ItemQuery(
+    Guid? LibraryId,
+    ItemKind? Kind,
+    Guid? ParentId,
+    string? Genre,
+    DateTimeOffset? UpdatedSince,
+    bool IncludeRemoved,
+    string? Cursor,
+    int? Limit,
+    int? YearFrom = null,
+    int? YearTo = null,
+    bool? Watched = null,
+    string? Resolution = null,
+    ItemSort Sort = ItemSort.Title,
+    bool Desc = false,
+    string? StartAt = null)
+{
+    /// <summary>Setzt die Anfrage etwas, das erst <c>m2-browse</c> umsetzt?</summary>
+    public bool UsesBrowseFilters => YearFrom is not null || YearTo is not null || Watched is not null || Resolution is not null
+        || Sort != ItemSort.Title || Desc || StartAt is not null;
+}
+
+/// <summary>Anzahl je Wert für die Filter der Rasterseite (<c>GET /items/facets</c>, Umsetzung <c>m2-browse</c>).</summary>
+public sealed record FacetCount(string Value, int Count);
+
+public sealed record ItemFacets(int Total, IReadOnlyList<FacetCount> Genres, IReadOnlyList<FacetCount> Years, IReadOnlyList<FacetCount> Letters);
 
 /// <summary>
 /// <c>PATCH /items/{id}</c>: gesetzte Felder werden fest (<see cref="LockedFields"/>), <see cref="Unlock"/> gibt Felder
@@ -91,8 +164,8 @@ public sealed record ItemResult<T>(T? Value, int Status, string? Code = null, st
 
 /// <summary>
 /// Items lesen und bearbeiten (ARCHITECTURE §7 „Items“): Liste mit Cursor, Kinder, Metadaten-Editor, Refresh, Fix-Match,
-/// harte Löschung, Liste „Ungematcht“. In M1 nur für Admins, User-Sicht mit <c>VisibleItemsFor</c> folgt in Welle 2.
-/// Schreibende Anfragen auf Items einer Bibliothek mit <c>DeletingAt</c> → 409 <c>library.deleting</c> (D53).
+/// harte Löschung, Liste „Ungematcht“. Lesen für alle angemeldeten User: Admins sehen alles (auch entfernte Items mit
+/// <c>includeRemoved</c>), User nur über <c>db.VisibleItemsFor(viewer)</c> (M2 Welle 0b). Schreibende Anfragen auf Items einer Bibliothek mit <c>DeletingAt</c> → 409 <c>library.deleting</c> (D53).
 /// </summary>
 public sealed partial class ItemService(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -116,26 +189,52 @@ public sealed partial class ItemService(
     public const string ConflictCode = "item.conflict";
     public const string CursorInvalidCode = "item.cursor_invalid";
 
-    public async Task<ItemResult<ItemPage>> ListAsync(Guid userId, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
+    /// <summary>Filter und Sortierungen, die erst <c>m2-browse</c> umsetzt (M2 Welle 0b, wie <c>ProblemCodes.NotImplemented</c>).</summary>
+    public const string NotImplementedCode = "request.not_implemented";
+
+    /// <summary>Sicht des Aufrufers: Admins ohne Grenzen, User aus dem Sichtbarkeits-Cache (unbekannt → <c>null</c>).</summary>
+    public async ValueTask<ItemViewer?> ViewerAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken) =>
+        isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Items, die der Aufrufer lesen darf: Admins alle (entfernte nur mit <paramref name="includeRemoved"/>), User über den Filter.</summary>
+    private static IQueryable<Item> Readable(SnugshelfDbContext db, ItemViewer viewer, bool includeRemoved)
     {
+        if (!viewer.IsAdmin)
+            return db.VisibleItemsFor(viewer);
+        var items = db.Items.AsNoTracking();
+        return includeRemoved ? items : items.Where(i => i.RemovedAt == null);
+    }
+
+    public async Task<ItemResult<ItemCardPage>> ListAsync(ItemViewer viewer, ItemQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
-        var limit = Math.Clamp(query.Limit ?? DefaultLimit, 1, MaxLimit);
+        if (query.UsesBrowseFilters)
+            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status501NotImplemented, NotImplementedCode, "This filter or sort order is not available yet.");
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var items = db.Items.AsNoTracking().AsQueryable();
+        var found = await PageAsync(db, viewer, query, unmatchedOnly: false, cancellationToken).ConfigureAwait(false);
+        if (found.Page is not { } page)
+            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, CursorInvalidCode, "The cursor is not valid.");
+        var cards = await CardsAsync(db, viewer, page, cancellationToken).ConfigureAwait(false);
+        return new ItemResult<ItemCardPage>(new ItemCardPage(cards, found.Next), StatusCodes.Status200OK);
+    }
+
+    private static async Task<(List<Item>? Page, string? Next)> PageAsync(SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
+    {
+        var limit = Math.Clamp(query.Limit ?? DefaultLimit, 1, MaxLimit);
+        var items = Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved);
         if (query.LibraryId is { } libraryId)
             items = items.Where(i => i.LibraryId == libraryId);
         if (query.Kind is { } kind)
             items = items.Where(i => i.Kind == kind);
         if (query.ParentId is { } parentId)
             items = items.Where(i => i.ParentId == parentId);
-        if (!query.IncludeRemoved)
-            items = items.Where(i => i.RemovedAt == null);
         if (query.UpdatedSince is { } since)
             items = items.Where(i => i.UpdatedAt > since);
         if (!string.IsNullOrWhiteSpace(query.Genre))
         {
-            var key = MetadataLinks.Key(query.Genre);
-            items = items.Where(i => db.ItemGenres.Any(l => l.ItemId == i.Id && db.Genres.Any(g => g.Id == l.GenreId && g.NameKey == key)));
+            var genreKey = MetadataLinks.Key(query.Genre);
+            items = items.Where(i => db.ItemGenres.Any(l => l.ItemId == i.Id && db.Genres.Any(g => g.Id == l.GenreId && g.NameKey == genreKey)));
         }
         if (unmatchedOnly)
         {
@@ -144,43 +243,62 @@ public sealed partial class ItemService(
         }
         if (query.Cursor is { Length: > 0 } cursor)
         {
-            if (DecodeCursor(cursor) is not var (sortTitle, lastId))
-                return ItemResult<ItemPage>.Fail(StatusCodes.Status400BadRequest, CursorInvalidCode, "The cursor is not valid.");
-            items = items.Where(i => string.Compare(i.SortTitle, sortTitle) > 0 || (i.SortTitle == sortTitle && i.Id.CompareTo(lastId) > 0));
+            if (DecodeCursor(cursor) is not var (sortKey, lastId))
+                return (null, null);
+            items = items.Where(i => string.Compare(i.SortKey, sortKey) > 0 || (i.SortKey == sortKey && i.Id.CompareTo(lastId) > 0));
         }
-        var page = await items.OrderBy(i => i.SortTitle).ThenBy(i => i.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var page = await items.OrderBy(i => i.SortKey).ThenBy(i => i.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
         var next = page.Count > limit ? EncodeCursor(page[limit - 1]) : null;
-        var views = await ViewsAsync(db, userId, page.Take(limit).ToList(), withCredits: false, cancellationToken).ConfigureAwait(false);
-        return new ItemResult<ItemPage>(new ItemPage(views, next), StatusCodes.Status200OK);
+        return ([.. page.Take(limit)], next);
     }
 
     public async Task<ItemResult<ItemPage>> UnmatchedAsync(Guid userId, Guid libraryId, string? cursor, int? limit, CancellationToken cancellationToken)
     {
-        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (!await db.Libraries.AnyAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false))
-                return ItemResult<ItemPage>.Fail(StatusCodes.Status404NotFound, LibraryNotFoundCode, "Library not found.");
-        }
-        return await ListAsync(userId, new ItemQuery(libraryId, null, null, null, null, false, cursor, limit), unmatchedOnly: true, cancellationToken)
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (!await db.Libraries.AnyAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false))
+            return ItemResult<ItemPage>.Fail(StatusCodes.Status404NotFound, LibraryNotFoundCode, "Library not found.");
+        var viewer = ItemViewer.Admin(userId);
+        var found = await PageAsync(db, viewer, new ItemQuery(libraryId, null, null, null, null, false, cursor, limit), unmatchedOnly: true, cancellationToken)
             .ConfigureAwait(false);
+        if (found.Page is not { } page)
+            return ItemResult<ItemPage>.Fail(StatusCodes.Status400BadRequest, CursorInvalidCode, "The cursor is not valid.");
+        var views = await ViewsAsync(db, viewer, page, withCredits: false, cancellationToken).ConfigureAwait(false);
+        return new ItemResult<ItemPage>(new ItemPage(views, found.Next), StatusCodes.Status200OK);
     }
 
-    public async Task<ItemView?> GetAsync(Guid userId, Guid id, CancellationToken cancellationToken)
+    public async Task<ItemView?> GetAsync(ItemViewer viewer, Guid id, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var item = await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
-        return item is null ? null : (await ViewsAsync(db, userId, [item], withCredits: true, cancellationToken).ConfigureAwait(false))[0];
+        var item = await Readable(db, viewer, includeRemoved: true).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        return item is null ? null : (await ViewsAsync(db, viewer, [item], withCredits: true, cancellationToken).ConfigureAwait(false))[0];
     }
 
-    /// <summary>Kinder eines Items (Staffeln, Episoden), nach Nummer.</summary>
-    public async Task<IReadOnlyList<ItemView>?> ChildrenAsync(Guid userId, Guid id, bool includeRemoved, CancellationToken cancellationToken)
+    /// <summary>Kinder eines Items (Staffeln, Episoden), nach Nummer. Entfernte nur für Admins mit <paramref name="includeRemoved"/>.</summary>
+    public async Task<IReadOnlyList<ItemCard>?> ChildrenAsync(ItemViewer viewer, Guid id, bool includeRemoved, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        if (!await db.Items.AnyAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false))
+        if (!await Readable(db, viewer, includeRemoved: true).AnyAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false))
             return null;
-        var children = await db.Items.AsNoTracking().Where(i => i.ParentId == id && (includeRemoved || i.RemovedAt == null))
-            .OrderBy(i => i.IndexNumber).ThenBy(i => i.SortTitle).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return await ViewsAsync(db, userId, children, withCredits: false, cancellationToken).ConfigureAwait(false);
+        var children = await Readable(db, viewer, viewer.IsAdmin && includeRemoved).Where(i => i.ParentId == id)
+            .OrderBy(i => i.IndexNumber).ThenBy(i => i.SortKey).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return await CardsAsync(db, viewer, children, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Karten in der Reihenfolge von <paramref name="itemIds"/>, nur sichtbare (für <c>/home</c> und <c>/search</c> im Host).</summary>
+    public async Task<IReadOnlyList<ItemCard>> CardsAsync(ItemViewer viewer, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        if (itemIds.Count == 0)
+            return [];
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var ids = itemIds.Distinct().ToList();
+        var found = (await Readable(db, viewer, includeRemoved: false).Where(i => ids.Contains(i.Id)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToDictionary(i => i.Id);
+        var ordered = ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
+        return await CardsAsync(db, viewer, ordered, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ItemResult<ItemView>> PatchAsync(Guid userId, Guid id, ItemPatch patch, CancellationToken cancellationToken)
@@ -292,7 +410,7 @@ public sealed partial class ItemService(
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Item, item.Id,
                 new MetadataRefreshJobParameters(OrderingChanged: true)), cancellationToken).ConfigureAwait(false);
         }
-        var view = (await ViewsAsync(db, userId, [item], withCredits: true, cancellationToken).ConfigureAwait(false))[0];
+        var view = (await ViewsAsync(db, ItemViewer.Admin(userId), [item], withCredits: true, cancellationToken).ConfigureAwait(false))[0];
         return new ItemResult<ItemView>(view, StatusCodes.Status200OK);
     }
 
@@ -451,13 +569,63 @@ public sealed partial class ItemService(
         _ => false,
     };
 
-    private async Task<List<ItemView>> ViewsAsync(SnugshelfDbContext db, Guid userId, IReadOnlyList<Item> items, bool withCredits, CancellationToken cancellationToken)
+    private static Task<long> GenerationAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration).FirstOrDefaultAsync(cancellationToken);
+
+    private sealed record ParentRow(Guid Id, ItemKind Kind, string Title, Guid? ParentId);
+
+    private async Task<List<ItemCard>> CardsAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Item> items, CancellationToken cancellationToken)
     {
         if (items.Count == 0)
             return [];
         var ids = items.Select(i => i.Id).ToList();
-        var generation = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration)
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var generation = await GenerationAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        var states = await UserStates.LoadAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
+        var images = (await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.ItemId) && (i.Kind == ImageKind.Poster || i.Kind == ImageKind.Thumb))
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(i => i.ItemId);
+
+        // Serie zu Staffel (Eltern) und Episode (Großeltern), nur wenn der Aufrufer sie sieht.
+        var parentIds = items.Where(i => i.Kind is ItemKind.Season or ItemKind.Episode && i.ParentId is not null)
+            .Select(i => i.ParentId!.Value).Distinct().ToList();
+        var rows = await RowsAsync(db, viewer, parentIds, cancellationToken).ConfigureAwait(false);
+        var showIds = rows.Values.Where(p => p.Kind == ItemKind.Season && p.ParentId is not null).Select(p => p.ParentId!.Value)
+            .Where(id => !rows.ContainsKey(id)).Distinct().ToList();
+        foreach (var (id, row) in await RowsAsync(db, viewer, showIds, cancellationToken).ConfigureAwait(false))
+            rows[id] = row;
+        (Guid? Id, string? Title) Show(Item item)
+        {
+            if (item.ParentId is not { } parentId || !rows.TryGetValue(parentId, out var parent))
+                return (null, null);
+            if (parent.Kind == ItemKind.Show)
+                return (parent.Id, parent.Title);
+            return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && show.Kind == ItemKind.Show ? (show.Id, show.Title) : (null, null);
+        }
+
+        return [.. items.Select(i =>
+        {
+            var poster = images[i.Id].OrderBy(x => x.Kind).FirstOrDefault();
+            var (showId, showTitle) = Show(i);
+            return new ItemCard(i.Id, i.LibraryId, i.Kind, i.Title, i.Year, i.IndexNumber, i.ParentIndexNumber, showId, showTitle,
+                poster is null ? null : new ItemImageView(poster.Id, poster.Kind, ImageUrl(viewer.UserId, generation, poster.Id), poster.BlurHash),
+                states[i.Id]);
+        })];
+    }
+
+    private static async Task<Dictionary<Guid, ParentRow>> RowsAsync(SnugshelfDbContext db, ItemViewer viewer, List<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0
+            ? []
+            : await Readable(db, viewer, includeRemoved: viewer.IsAdmin).Where(i => ids.Contains(i.Id))
+                .Select(i => new ParentRow(i.Id, i.Kind, i.Title, i.ParentId)).ToDictionaryAsync(r => r.Id, cancellationToken).ConfigureAwait(false);
+
+    private async Task<List<ItemView>> ViewsAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Item> items, bool withCredits, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+            return [];
+        var ids = items.Select(i => i.Id).ToList();
+        var userId = viewer.UserId;
+        var admin = viewer.IsAdmin;
+        var generation = await GenerationAsync(db, userId, cancellationToken).ConfigureAwait(false);
+        var states = await UserStates.LoadAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
         var externalIds = (await db.ExternalIds.AsNoTracking().Where(e => ids.Contains(e.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToLookup(e => e.ItemId);
         var genres = (await (from l in db.ItemGenres join g in db.Genres on l.GenreId equals g.Id where ids.Contains(l.ItemId) select new { l.ItemId, g.Name })
@@ -468,6 +636,10 @@ public sealed partial class ItemService(
             .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(x => x.ItemId, x => x.Name);
         var images = (await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToLookup(i => i.ItemId);
+        var versions = (await db.MediaVersions.AsNoTracking().Where(v => ids.Contains(v.ItemId) && v.RemovedAt == null)
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .OrderByDescending(v => v.Height ?? -1).ThenBy(v => v.Id)
+            .ToLookup(v => v.ItemId, v => new MediaVersionView(v.Id, v.Name, v.Width, v.Height, v.VideoRange));
         var credits = withCredits
             ? (await (from c in db.Credits join p in db.People on c.PersonId equals p.Id where ids.Contains(c.ItemId) orderby c.Order select new { c.ItemId, p.Name, c.Kind, c.Role })
                 .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(x => x.ItemId, x => new ItemCreditView(x.Name, x.Kind, x.Role))
@@ -475,15 +647,18 @@ public sealed partial class ItemService(
 
         return [.. items.Select(i => new ItemView(
             i.Id, i.LibraryId, i.ParentId, i.Kind, i.Title, i.SortTitle, i.OriginalTitle, i.Year, i.IndexNumber, i.ParentIndexNumber,
-            i.AddedAt, i.AddedAtSource, i.UpdatedAt, i.ReleaseDate, i.Summary, i.Rating, i.ContentRating,
-            i.Runtime is { } runtime ? (long)runtime.TotalSeconds : null, i.RemovedAt, i.ReactivatedAt,
+            i.AddedAt, admin ? i.AddedAtSource : null, i.UpdatedAt, i.ReleaseDate, i.Summary, i.Rating, i.ContentRating,
+            i.AgeRating, i.EffectiveAgeRating,
+            i.Runtime is { } runtime ? (long)runtime.TotalSeconds : null, admin ? i.RemovedAt : null, admin ? i.ReactivatedAt : null,
             externalIds[i.Id].ToDictionary(e => e.Provider, e => e.Value, StringComparer.Ordinal),
             [.. genres[i.Id].Order(StringComparer.Ordinal)],
             [.. tags[i.Id].Order(StringComparer.Ordinal)],
             [.. collections[i.Id].Order(StringComparer.Ordinal)],
             credits is null ? null : [.. credits[i.Id]],
             [.. images[i.Id].OrderBy(x => x.Kind).Select(x => new ItemImageView(x.Id, x.Kind, ImageUrl(userId, generation, x.Id), x.BlurHash))],
-            [.. LockedFields.Read(i.LockedFields)],
+            [.. versions[i.Id]],
+            states[i.Id],
+            admin ? [.. LockedFields.Read(i.LockedFields)] : null,
             LibrarySettingKeys.ReadString(Parse(i.ExtraJson), LibrarySettingKeys.EpisodeOrdering),
             i.Version))];
     }
@@ -527,9 +702,9 @@ public sealed partial class ItemService(
     private static JsonObject? Parse(string? json) => LibrarySettingKeys.Parse(json);
 
     private static string EncodeCursor(Item last) =>
-        Base64Url.EncodeToString(Encoding.UTF8.GetBytes(last.SortTitle + "\u001f" + last.Id.ToString("N")));
+        Base64Url.EncodeToString(Encoding.UTF8.GetBytes(last.SortKey + "\u001f" + last.Id.ToString("N")));
 
-    private static (string SortTitle, Guid Id)? DecodeCursor(string cursor)
+    private static (string SortKey, Guid Id)? DecodeCursor(string cursor)
     {
         try
         {
