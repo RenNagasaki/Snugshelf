@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
@@ -44,6 +45,12 @@ public sealed record RefreshOutcome(
     public int AmbiguousCount { get; init; }
 
     public IReadOnlyList<string> LocksRequired { get; init; } = [];
+
+    /// <summary>Zähler <c>versions-merged</c> (D75): zwei aktive Items als ein Item mit mehreren Versionen.</summary>
+    public int VersionsMergedCount { get; init; }
+
+    /// <summary>Zähler <c>versions-ambiguous</c> (mehrere aktive Kandidaten, andere ID, Ablehnung eines Teilnehmers).</summary>
+    public int VersionsAmbiguousCount { get; init; }
 }
 
 /// <summary>Liefert den TMDB-Client, wenn ein Schlüssel konfiguriert ist (<c>Metadata:TmdbApiKey</c>), sonst <c>null</c>.</summary>
@@ -59,7 +66,8 @@ public interface ITmdbClientProvider
 /// den Kontext des Aufrufers, gespeichert wird dort. Ist TMDB nicht erreichbar, bleiben die lokalen Daten
 /// (<see cref="RefreshOutcome.ProviderFailed"/>). Altersfreigabe: <c>AgeRating</c> aus <c>ContentRating</c> über
 /// <see cref="AgeRatingTables"/> (auch bei festem <c>ContentRating</c> neu bewertet), <c>EffectiveAgeRating</c> samt
-/// Staffeln und Episoden einer Serie. Zusammenführen beim Match (D67) im partial <c>MetadataRefresher.Reactivation.cs</c>.
+/// Staffeln und Episoden einer Serie. Zusammenführen beim Match (D67) im partial <c>MetadataRefresher.Reactivation.cs</c>,
+/// Versionen zusammenführen (D75) in <c>MetadataRefresher.Versions.cs</c>, beide über denselben Kern <c>MergeAsync</c>.
 /// </summary>
 public sealed partial class MetadataRefresher(
     ITmdbClientProvider tmdb,
@@ -68,6 +76,7 @@ public sealed partial class MetadataRefresher(
     AgeRatingTables ageRatings,
     IEnumerable<ILibraryTypeHandler> handlers,
     IEnumerable<IItemMergeParticipant> participants,
+    SnugshelfSettings settings,
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
 {
@@ -102,6 +111,8 @@ public sealed partial class MetadataRefresher(
             ReactivatedCount = run.ReactivatedCount,
             AmbiguousCount = run.Ambiguous,
             LocksRequired = run.LocksRequired,
+            VersionsMergedCount = run.VersionsMerged,
+            VersionsAmbiguousCount = run.VersionsAmbiguous,
         };
     }
 
@@ -151,6 +162,10 @@ public sealed partial class MetadataRefresher(
 
         public int Ambiguous { get; set; }
 
+        public int VersionsMerged { get; set; }
+
+        public int VersionsAmbiguous { get; set; }
+
         public SnugshelfDbContext Db => db;
 
         public Library Library => library;
@@ -184,7 +199,8 @@ public sealed partial class MetadataRefresher(
         var safe = await SafeIdsAsync(run, item, record, cancellationToken).ConfigureAwait(false);
         var wanted = MergeIds(ids, record, locked);
         var remote = await RemoteAsync(run, isShow: false, item, record, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
-        if (await TryMergeAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
+        if (await TryMergeAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false)
+            || await TryMergeVersionsAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
             return;
         if (remote is not null)
             record.FillFrom(remote);
@@ -208,7 +224,8 @@ public sealed partial class MetadataRefresher(
         var wanted = MergeIds(ids, record, locked);
         var remote = await RemoteAsync(run, isShow: true, show, record, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
         // Nach dem Zusammenführen refresht der Lauf das Ziel neu, die oben geladenen Kinder sind dann veraltet (D67 Punkt 4).
-        if (await TryMergeAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
+        if (await TryMergeAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false)
+            || await TryMergeVersionsAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
             return;
         if (remote is not null)
             record.FillFrom(remote);

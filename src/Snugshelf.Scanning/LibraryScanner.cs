@@ -12,13 +12,18 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notices;
 using Snugshelf.Data;
+using Snugshelf.Data.Items;
 using Snugshelf.Scanning.Discovery;
 using Snugshelf.Scanning.Probing;
 
 namespace Snugshelf.Scanning;
 
 /// <summary>Zähler eines Scans, im Log und für Tests.</summary>
-public sealed record ScanSummary(int Added, int Changed, int Missing, int Reappeared, int ItemsRemoved, int ItemsReactivated, int Skipped);
+public sealed record ScanSummary(int Added, int Changed, int Missing, int Reappeared, int ItemsRemoved, int ItemsReactivated, int Skipped)
+{
+    /// <summary>Neue Grabsteine für Versionen (D75, <c>MediaVersionTombstones</c>).</summary>
+    public int VersionsRemoved { get; init; }
+}
 
 /// <summary>Fehlercodes des Jobs <c>scan</c> in <c>Job.Error</c>.</summary>
 public static class ScanErrors
@@ -317,8 +322,12 @@ public sealed partial class LibraryScanner(
                 }
             }
             await CommitAsync(cancellationToken).ConfigureAwait(false);
+            var tombstones = await ApplyTombstonesAsync(cancellationToken).ConfigureAwait(false);
             progress(1);
-            return new ScanSummary(_new.Count - _skipped, _changed.Count, _missing.Count, _reappeared, removed, reactivated, _skipped);
+            return new ScanSummary(_new.Count - _skipped, _changed.Count, _missing.Count, _reappeared, removed, reactivated, _skipped)
+            {
+                VersionsRemoved = tombstones,
+            };
         }
 
         public async Task ReportUnavailableAsync(CancellationToken cancellationToken)
@@ -565,6 +574,24 @@ public sealed partial class LibraryScanner(
                 }
             }
             return (removed, reactivated);
+        }
+
+        /// <summary>
+        /// Grabsteine (D75): Versionen, deren Dateien alle länger als <c>MissingGraceDays</c> fehlen, während das Item eine
+        /// andere Version mit vorhandener Datei hat. Die Regel liegt nur in <see cref="MediaVersionTombstones"/>, hier nur die
+        /// Auswahl der Items mit mehr als einer aktiven Version. Nach dem letzten Commit, weil die Regel per
+        /// <c>ExecuteDelete</c> Dateien löscht, die der Lauf getrackt hat. Die Items melden <c>ItemsChanged</c> (Client-Event).
+        /// </summary>
+        private async Task<int> ApplyTombstonesAsync(CancellationToken cancellationToken)
+        {
+            var items = _versions.Values.Where(v => v.RemovedAt is null).GroupBy(v => v.ItemId).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+            if (items.Count == 0)
+                return 0;
+            var result = await MediaVersionTombstones.ApplyAsync(db, items, now - TimeSpan.FromDays(settings.MissingGraceDays), now, cancellationToken)
+                .ConfigureAwait(false);
+            if (result.ItemIds.Count > 0)
+                owner.Events.Publish(new ItemsChanged(library.Id, result.ItemIds));
+            return result.Versions;
         }
 
         /// <summary>

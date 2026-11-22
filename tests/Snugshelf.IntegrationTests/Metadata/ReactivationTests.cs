@@ -180,6 +180,8 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         var folder = ReactivationHarness.WriteMovie(first, "Film (2010)", Nfo("100"));
         await h.ScanAsync(library.Id);
         var old = Assert.Single(await h.TopsAsync(library.Id));
+        // Ohne NFO ist die ID des alten Items nicht mehr sicher: Beide Items bleiben, statt als Versionen zusammenzugehen (D75).
+        File.Delete(Path.Combine(folder, "Film (2010).nfo"));
 
         h.Time.Advance(TimeSpan.FromHours(1));
         var copy = ReactivationHarness.WriteMovie(second, "Film (2010)", Nfo("100"));
@@ -206,8 +208,13 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         var folder = ReactivationHarness.WriteMovie(first, "Film (2010)", Nfo("100"));
         await h.ScanAsync(library.Id);
         var old = Assert.Single(await h.TopsAsync(library.Id));
+        // Ohne NFO ist die ID des alten Items nicht mehr sicher: Beide bestehen nebeneinander, statt als Versionen
+        // zusammenzugehen (D75), nur ein Hinweis metadata.versions_unconfirmed.
+        File.Delete(Path.Combine(folder, "Film (2010).nfo"));
         ReactivationHarness.WriteMovie(second, "Film (2010)", Nfo("100"));
         await h.ScanAsync(library.Id);
+        Assert.Equal(2, (await h.TopsAsync(library.Id)).Count);
+        Assert.Single(await h.NoticesAsync(MetadataRefresher.VersionsUnconfirmedNotice));
 
         h.Time.Advance(TimeSpan.FromHours(25));
         Directory.Delete(folder, recursive: true);
@@ -358,16 +365,18 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         Assert.Equal(2, (await h.TopsAsync(older.Id)).Count);
         Assert.Equal(3, (await h.NoticesAsync(MetadataRefresher.AmbiguousNotice)).Count);
 
-        // Zwei neue Ordner mit gleicher ID im selben Lauf: einer zusammengeführt, einer bleibt.
+        // Zwei neue Ordner mit gleicher ID im selben Lauf: einer reaktiviert das Ziel (D67), der andere geht danach als
+        // zweite Version hinein (D75, beide Seiten sicher über ihre NFO).
         var pairRoot = h.Folder("pair");
         var pair = await h.CreateLibraryAsync(Movies, "US", pairRoot);
-        var target = await h.AddItemAsync(pair.Id, ItemKind.Movie, "Film", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "105")]);
+        var target = await h.AddItemAsync(pair.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(1),
+            removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "105")]);
         ReactivationHarness.WriteMovie(pairRoot, "Film (2010) A", Nfo("105"));
         ReactivationHarness.WriteMovie(pairRoot, "Film (2010) B", Nfo("105"));
         await h.ScanAsync(pair.Id);
-        var tops = await h.TopsAsync(pair.Id);
-        Assert.Equal(2, tops.Count);
-        Assert.Contains(tops, t => t.Id == target.Id && t.RemovedAt is null);
+        var top = Assert.Single(await h.TopsAsync(pair.Id));
+        Assert.Equal((target.Id, (DateTimeOffset?)null), (top.Id, top.RemovedAt));
+        Assert.Equal(2, (await h.FilesAsync(target.Id)).Count);
     }
 
     [Theory]

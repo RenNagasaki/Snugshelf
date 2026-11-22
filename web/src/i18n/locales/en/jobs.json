@@ -21,7 +21,9 @@
     },
     "result": {
       "reactivate-ambiguous": "Not merged (ambiguous)",
-      "reactivated": "Merged"
+      "reactivated": "Merged",
+      "versions-ambiguous": "Versions ambiguous",
+      "versions-merged": "Versions merged"
     }
   },
   "admin": {

@@ -99,15 +99,7 @@ public sealed partial class MetadataRefresher
         if (run.Prefetch || run.Merging || item.ParentId is not null || item.Kind is not (ItemKind.Movie or ItemKind.Show))
             return false;
         var db = run.Db;
-        if (locked.Contains(LockedFields.ExternalIds))
-        {
-            // Fix-Match: alle gespeicherten IDs zählen, auch die TMDB-Querverweise, die der Refresh dazu ergänzt hat.
-            foreach (var (provider, value) in wanted)
-            {
-                if (IdentityProviders.Contains(provider))
-                    safe[provider] = value;
-            }
-        }
+        AddLockedIds(safe, wanted, locked);
         var files = await TreeFilesAsync(db, item.Id, cancellationToken).ConfigureAwait(false);
         var isSource = item.RemovedAt is null && files.AnyPresent;
         var isTarget = IsTarget(item, files);
@@ -166,9 +158,16 @@ public sealed partial class MetadataRefresher
             }
             var sourceSafe = isSource ? safe : match.Safe;
             var sourceLocked = LockedFields.Read(source.LockedFields).Contains(LockedFields.ExternalIds);
-            return await MergeAsync(run, source.Id, target.Id, sourceSafe, sourceLocked, cancellationToken).ConfigureAwait(false);
+            return await MergeAsync(run, MergeMode.Reactivate, source.Id, target.Id, sourceSafe, sourceLocked, cancellationToken).ConfigureAwait(false);
         }
         return false;
+    }
+
+    /// <summary>Fix-Match: alle gespeicherten IDs zählen als sicher, auch die TMDB-Querverweise, die der Refresh dazu ergänzt hat.</summary>
+    private static void AddLockedIds(Dictionary<string, string> safe, IReadOnlyDictionary<string, string> wanted, IReadOnlySet<string> locked)
+    {
+        if (locked.Contains(LockedFields.ExternalIds))
+            AddIdentityIds(safe, wanted);
     }
 
     private static bool IsTarget(Item item, TreeFiles files) => item.RemovedAt is not null || (files.HasFiles && !files.AnyPresent);
@@ -235,12 +234,23 @@ public sealed partial class MetadataRefresher
         return safe;
     }
 
+    /// <summary>Wozu zusammengeführt wird: Reaktivierung beim Match (D67) oder zwei aktive Items als Versionen (D75).</summary>
+    private enum MergeMode
+    {
+        Reactivate,
+        Versions,
+    }
+
     /// <summary>
-    /// D67 Punkt 4 bis 6: Paare und <c>Reparented</c> bestimmen, Locks und <c>CheckAsync</c> der Teilnehmer, Versionen und
-    /// Kinder ans Ziel, <c>ApplyAsync</c>, Speichern, Quell-Items von den Blättern zur Wurzel löschen, Ziel neu refreshen.
+    /// Gemeinsamer Kern von D67 und D75 (D67 Punkt 4 bis 6): Paare und <c>Reparented</c> bestimmen, Locks und
+    /// <c>CheckAsync</c> der Teilnehmer, Versionen und Kinder ans Ziel, <c>ApplyAsync</c>, Speichern, Quell-Items von den
+    /// Blättern zur Wurzel löschen, Grabsteine für lange fehlende Versionen des Ziels, Ziel neu refreshen. Unterschied je
+    /// <paramref name="mode"/>: bei <see cref="MergeMode.Versions"/> gilt das frühere <c>AddedAt</c> je Paar, Hinweis und
+    /// Zähler sind die der Versionen. Wurzeln ohne <c>RemovedAt</c> behalten <c>ReactivatedAt</c> in beiden Fällen.
     /// </summary>
     private async Task<bool> MergeAsync(
-        Run run, Guid sourceId, Guid targetId, IReadOnlyDictionary<string, string> sourceSafe, bool sourceLocked, CancellationToken cancellationToken)
+        Run run, MergeMode mode, Guid sourceId, Guid targetId, IReadOnlyDictionary<string, string> sourceSafe, bool sourceLocked,
+        CancellationToken cancellationToken)
     {
         var db = run.Db;
         var sourceTree = await TreeAsync(db, sourceId, cancellationToken).ConfigureAwait(false);
@@ -291,7 +301,10 @@ public sealed partial class MetadataRefresher
         {
             if (await participant.CheckAsync(db, merge, cancellationToken).ConfigureAwait(false) is { } refusal)
             {
-                run.Ambiguous++;
+                if (mode == MergeMode.Versions)
+                    run.VersionsAmbiguous++;
+                else
+                    run.Ambiguous++;
                 run.Notices.Add(new RefreshNotice(AdminNoticeSeverity.Warning, refusal.Code, ItemScope(source.Id), string.Create(CultureInfo.InvariantCulture,
                     $"'{source.Title}' ({source.Id}) was not merged into '{target.Title}' ({target.Id}): {refusal.Message}")));
                 return false;
@@ -322,6 +335,12 @@ public sealed partial class MetadataRefresher
             if (targetLocked.Add(LockedFields.ExternalIds))
                 target.LockedFields = LockedFields.Write(targetLocked);
         }
+        if (mode == MergeMode.Versions)
+        {
+            // Beide bestanden: das frühere AddedAt je Paar (D75), samt Herkunft.
+            foreach (var (from, intoItem) in pairs.Where(p => p.From.AddedAt < p.Into.AddedAt))
+                (intoItem.AddedAt, intoItem.AddedAtSource) = (from.AddedAt, from.AddedAtSource);
+        }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         run.Obsolete.AddRange(await db.ItemImages.AsNoTracking().Where(i => fromIds.Contains(i.ItemId)).Select(i => i.Path)
@@ -339,6 +358,9 @@ public sealed partial class MetadataRefresher
         var created = pairs.ToDictionary(p => p.Into.Id, p => p.From.CreatedAt);
         var tree = await TreeAsync(db, target.Id, cancellationToken).ConfigureAwait(false);
         var treeIds = tree.Select(i => i.Id).ToList();
+        // Versionen des Ziels, deren Dateien alle länger als die Frist fehlen, werden Grabstein (D75, D67 Punkt 4 „bis M2“).
+        await MediaVersionTombstones.ApplyAsync(db, treeIds, run.Now - TimeSpan.FromDays(settings.Library.MissingGraceDays), run.Now, cancellationToken)
+            .ConfigureAwait(false);
         var present = (await (from f in db.MediaFiles.AsNoTracking()
                               join v in db.MediaVersions on f.MediaVersionId equals v.Id
                               where treeIds.Contains(v.ItemId) && v.RemovedAt == null && f.MissingSince == null
@@ -357,12 +379,21 @@ public sealed partial class MetadataRefresher
         run.Merged.AddRange(fromIds);
         run.MergedPairs.AddRange(merge.Pairs.Select(p => new MergedItem(p.FromItemId, p.IntoItemId)));
         run.Reactivated.AddRange(treeIds);
-        run.ReactivatedCount++;
         if (!run.Changed.Contains(target.Id))
             run.Changed.Add(target.Id);
         var via = string.Join(", ", sourceSafe.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => s.Key + " " + s.Value));
-        run.Notices.Add(new RefreshNotice(AdminNoticeSeverity.Info, ReactivatedNotice, ItemScope(source.Id), string.Create(CultureInfo.InvariantCulture,
-            $"'{source.Title}' ({source.Id}) was merged into '{target.Title}' ({target.Id}) over {via}. The item keeps the id {target.Id}.")));
+        if (mode == MergeMode.Reactivate)
+        {
+            run.ReactivatedCount++;
+            run.Notices.Add(new RefreshNotice(AdminNoticeSeverity.Info, ReactivatedNotice, ItemScope(source.Id), string.Create(CultureInfo.InvariantCulture,
+                $"'{source.Title}' ({source.Id}) was merged into '{target.Title}' ({target.Id}) over {via}. The item keeps the id {target.Id}.")));
+        }
+        else
+        {
+            run.VersionsMerged++;
+            run.Notices.Add(new RefreshNotice(AdminNoticeSeverity.Info, VersionsMergedNotice, ItemScope(source.Id), string.Create(CultureInfo.InvariantCulture,
+                $"'{source.Title}' ({source.Id}) was merged into '{target.Title}' ({target.Id}) as another version over {via}. The item keeps the id {target.Id}.")));
+        }
 
         // Neu mit dem Ziel: lädt Kinder, Dateien und IDs frisch, setzt EffectiveAgeRating aller Nachkommen (D67 Punkt 4).
         run.Merging = true;

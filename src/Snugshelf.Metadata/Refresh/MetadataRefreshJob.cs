@@ -25,7 +25,9 @@ namespace Snugshelf.Metadata.Refresh;
 /// <c>RatingCountry</c>, D66 Punkt 4) meldet Rohwerte ohne Treffer als <c>metadata.rating_unmapped</c> mit der Zahl der Items.
 /// Zusammenführen (D67): nach dem Commit Cache für Ziel samt Nachkommen und gelöschte Items verwerfen, Hinweise anlegen,
 /// <c>ItemIdentityChanged</c> mit dem Ziel. Brauchen Teilnehmer weitere Locks, rollt das Item zurück, der Job holt sie
-/// (vor <c>BeginTransaction</c>) und wiederholt es. Zähler <c>reactivated</c>/<c>reactivate-ambiguous</c> in <c>Job.Result</c>.
+/// (vor <c>BeginTransaction</c>) und wiederholt es. Zähler <c>reactivated</c>/<c>reactivate-ambiguous</c> in <c>Job.Result</c>,
+/// ebenso <c>versions-merged</c>/<c>versions-ambiguous</c> für das Zusammenführen von Versionen (D75). Ein Lauf über die ganze
+/// Bibliothek prüft alle obersten Items und führt so auch Doppel zusammen, die vor M2 entstanden sind.
 /// </summary>
 public sealed partial class MetadataRefreshJobHandler(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -45,6 +47,8 @@ public sealed partial class MetadataRefreshJobHandler(
     public const string RatingUnmappedNotice = "metadata.rating_unmapped";
     public const string ReactivatedResult = "reactivated";
     public const string AmbiguousResult = "reactivate-ambiguous";
+    public const string VersionsMergedResult = "versions-merged";
+    public const string VersionsAmbiguousResult = "versions-ambiguous";
 
     public string Kind => JobKinds.MetadataRefresh;
 
@@ -93,6 +97,8 @@ public sealed partial class MetadataRefreshJobHandler(
         var unmapped = 0;
         var reactivated = 0;
         var ambiguous = 0;
+        var versionsMerged = 0;
+        var versionsAmbiguous = 0;
         var explicitItem = context.TargetType == JobTargetTypes.Item;
         try
         {
@@ -112,6 +118,8 @@ public sealed partial class MetadataRefreshJobHandler(
                     unmapped += outcome.UnmappedRatings;
                     reactivated += outcome.ReactivatedCount;
                     ambiguous += outcome.AmbiguousCount;
+                    versionsMerged += outcome.VersionsMergedCount;
+                    versionsAmbiguous += outcome.VersionsAmbiguousCount;
                     images.Delete(outcome.ObsoleteImages);
                     var invalidate = outcome.VisibilityChanged.Concat(outcome.Reactivated).Concat(outcome.Merged).Distinct().ToList();
                     if (invalidate.Count > 0)
@@ -125,7 +133,13 @@ public sealed partial class MetadataRefreshJobHandler(
         finally
         {
             // Auch bei Failed (D67 Punkt 7), der letzte Aufruf gilt.
-            context.SetResult(new Dictionary<string, long>(StringComparer.Ordinal) { [ReactivatedResult] = reactivated, [AmbiguousResult] = ambiguous });
+            context.SetResult(new Dictionary<string, long>(StringComparer.Ordinal)
+            {
+                [ReactivatedResult] = reactivated,
+                [AmbiguousResult] = ambiguous,
+                [VersionsMergedResult] = versionsMerged,
+                [VersionsAmbiguousResult] = versionsAmbiguous,
+            });
         }
 
         if (changed.Count > 0)
