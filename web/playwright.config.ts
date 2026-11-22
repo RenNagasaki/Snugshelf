@@ -50,6 +50,9 @@ const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
 
 const adminSpec = /admin\.spec\.ts$/;
+// browse.spec.ts (M2) legt eigene Bibliotheken an und meldet sich an: erst nach admin.spec.ts (leere Bibliotheksliste,
+// Limit `auth` der Ersteinrichtung).
+const browseSpec = /browse\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 
@@ -64,10 +67,12 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', testIgnore: adminSpec, use: prefixUse },
-    { name: 'lan', testIgnore: adminSpec, use: lanUse },
+    { name: 'prefix', testIgnore: [adminSpec, browseSpec], use: prefixUse },
+    { name: 'lan', testIgnore: [adminSpec, browseSpec], use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
+    { name: 'prefix-browse', testMatch: browseSpec, dependencies: ['prefix-admin'], use: prefixUse },
+    { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-admin'], use: lanUse },
   ],
   webServer: external
     ? []

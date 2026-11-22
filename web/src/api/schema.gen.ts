@@ -655,7 +655,7 @@ export interface paths {
         };
         /**
          * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).
-         * @description 400 item.cursor_invalid, item.field_invalid (unknown kind or sort). 501 request.not_implemented for yearFrom, yearTo, watched, resolution, sort other than title, desc and startAt until they are available.
+         * @description Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version). sort = title|addedAt|year|rating|userRating|releaseDate, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).
          */
         get: operations["listItems"];
         put?: never;
@@ -1003,6 +1003,11 @@ export interface components {
         };
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
+        FacetCount: {
+            value: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         HomeHubView: {
             key: string;
             /** Format: uuid */
@@ -1060,6 +1065,8 @@ export interface components {
             showTitle: null | string;
             poster: null | components["schemas"]["ItemImageView"];
             userState: components["schemas"]["UserStateView"];
+            /** Format: int64 */
+            runtimeSeconds?: null | number | string;
         };
         ItemCardPage: {
             items: components["schemas"]["ItemCard"][];
@@ -1069,6 +1076,13 @@ export interface components {
             name: string;
             kind: components["schemas"]["CreditKind"];
             role: null | string;
+        };
+        ItemFacets: {
+            /** Format: int32 */
+            total: number | string;
+            genres: components["schemas"]["FacetCount"][];
+            years: components["schemas"]["FacetCount"][];
+            letters: components["schemas"]["FacetCount"][];
         };
         ItemImageView: {
             /** Format: uuid */
@@ -2005,15 +2019,6 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3449,8 +3454,38 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+        };
+    };
+    getItemFacets: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+                kind?: string;
+                parentId?: string;
+                genre?: string;
+                includeRemoved?: boolean;
+                yearFrom?: number | string;
+                yearTo?: number | string;
+                watched?: boolean;
+                resolution?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFacets"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3458,17 +3493,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-        };
-    };
-    getItemFacets: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -3480,15 +3504,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

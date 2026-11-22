@@ -133,7 +133,7 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
     public async Task Stubs_and_browse_filters_answer_501()
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
-        foreach (var url in new[] { "/home", "/search?q=dark", "/items/facets", "/items?sort=year", "/items?watched=true", "/items?startAt=D" })
+        foreach (var url in new[] { "/search?q=dark" })
         {
             var response = await host.SendAsync(HttpMethod.Get, url);
             Assert.True(response.StatusCode == HttpStatusCode.NotImplemented, url + ": " + response.StatusCode);

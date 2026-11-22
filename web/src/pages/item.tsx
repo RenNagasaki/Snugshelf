@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServerEvent, useServices } from '../app/context';
 import type { ServerEvent } from '../events/sse';
+import { ItemDetailView } from '../item/detail/ItemDetailView';
 import { useItemSlots } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { ItemEventTypes, itemKeys } from '../ui/items';
@@ -28,8 +29,9 @@ function useItemMerged(id: string, onMerged: (into: string) => void): void {
 }
 
 /**
- * Detailseite, Platzhalter bis `m2-browse`: lädt `GET /items/{id}`, zeigt den Titel und rendert die Slots `actions`
- * und `panels` (`item/slots.ts`), damit `m2-state` und `m2-metadata-editor` ohne `m2-browse` testen.
+ * Detailseite `/item/$id` (Plan `m2-browse`): lädt `GET /items/{id}` (Schlüssel `itemKeys.detail`, `item`-Events laden
+ * sie neu), zeigt Film, Serie mit Staffel-Tabs, Staffel mit Episodenliste oder Episode (`item/detail/`) und rendert die
+ * Slots `actions` und `panels` (`item/slots.ts`) für `m2-state`, `m2-metadata-editor`, M3 und M4.
  */
 export function ItemPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
@@ -54,18 +56,20 @@ export function ItemPage({ id }: { readonly id: string }) {
   if (item.isError) return <ErrorText error={item.error} />;
   const data = item.data;
   return (
-    <article className="item-page">
-      <h2>{data.title}</h2>
-      {actions.length > 0 && (
-        <div className="actions">
-          {actions.map((entry) => (
-            <entry.Component key={entry.order} item={data} />
-          ))}
-        </div>
-      )}
-      {panels.map((entry) => (
+    <ItemDetailView
+      item={data}
+      actions={
+        actions.length > 0 && (
+          <div className="actions">
+            {actions.map((entry) => (
+              <entry.Component key={entry.order} item={data} />
+            ))}
+          </div>
+        )
+      }
+      panels={panels.map((entry) => (
         <entry.Component key={entry.order} item={data} />
       ))}
-    </article>
+    />
   );
 }
