@@ -96,15 +96,18 @@ public sealed class UserAdminTests(PostgresFixture postgres)
 
         await using (var db = await host.DbAsync(Ct))
         {
+            // Nicht nach At/Id sortieren: Die Fake-Uhr gibt allen dasselbe At, GUIDv7 sind innerhalb einer Millisekunde nicht
+            // monoton (flackerte unter SQLite). Die drei Änderungen sind am Inhalt eindeutig.
             var audits = await db.SecurityAudits.AsNoTracking().Where(a => a.Kind == SecurityAuditKind.UserRestrictionsChanged && a.UserId == kid.Id)
-                .OrderBy(a => a.At).ThenBy(a => a.Id).ToListAsync(Ct);
+                .ToListAsync(Ct);
             Assert.Equal(3, audits.Count);
             Assert.All(audits, a => Assert.Equal(root.Id, a.ActorId));
-            var set = JsonNode.Parse(audits[0].Detail)!["maxAge"]!;
-            Assert.Equal(((int?)null, 12), (set["from"]?.GetValue<int>(), set["to"]!.GetValue<int>()));
-            var policy = JsonNode.Parse(audits[1].Detail)!["unratedPolicy"]!;
+            var details = audits.Select(a => JsonNode.Parse(a.Detail)!).ToList();
+            var maxAges = details.Select(d => d["maxAge"]).OfType<JsonNode>()
+                .Select(m => (m["from"]?.GetValue<int>(), m["to"]?.GetValue<int>())).Order().ToList();
+            Assert.Equal([((int?)null, (int?)12), (12, null)], maxAges);
+            var policy = Assert.Single(details, d => d["unratedPolicy"] is not null)["unratedPolicy"]!;
             Assert.Equal(("hide", "show"), (policy["from"]!.GetValue<string>(), policy["to"]!.GetValue<string>()));
-            Assert.Null(JsonNode.Parse(audits[2].Detail)!["maxAge"]!["to"]);
             Assert.Null((await db.Users.AsNoTracking().SingleAsync(u => u.Id == kid.Id, Ct)).MaxAge);
         }
 

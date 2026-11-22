@@ -358,7 +358,7 @@ public sealed partial class MetadataRefresher
         var created = pairs.ToDictionary(p => p.Into.Id, p => p.From.CreatedAt);
         var tree = await TreeAsync(db, target.Id, cancellationToken).ConfigureAwait(false);
         var treeIds = tree.Select(i => i.Id).ToList();
-        // Versionen des Ziels, deren Dateien alle länger als die Frist fehlen, werden Grabstein (D75, D67 Punkt 4 „bis M2“).
+        // Versionen des Ziels, deren Dateien alle länger als die Frist fehlen, werden Grabstein (D75, D79 Punkt 4).
         await MediaVersionTombstones.ApplyAsync(db, treeIds, run.Now - TimeSpan.FromDays(settings.Library.MissingGraceDays), run.Now, cancellationToken)
             .ConfigureAwait(false);
         var present = (await (from f in db.MediaFiles.AsNoTracking()

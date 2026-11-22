@@ -5,7 +5,8 @@ import { admin, expectNoAxeViolations, signIn, submitPastRateLimit } from './hel
  * M1 Welle 2.1 (Plan `m1-web-admin`): Bibliothek anlegen, Scan starten (Fortschritt erscheint auf der Aufgaben-Seite
  * ohne Neuladen, SSE `job`), Einladung mit Bibliotheksauswahl, Zugriff pro User, Fix-Match per ID-Eingabe (ohne
  * TMDB-Key). Läuft je Lauf nach onboarding.spec.ts (Projekte `<lauf>-admin`). Medien: leere .mkv aus
- * e2e/fixtures/media unter E2E_MEDIA_PATH (D66 Punkt 9, lokal von playwright.config.ts angelegt, in der CI /media).
+ * e2e/fixtures/media/movies unter E2E_MEDIA_PATH (D66 Punkt 9, lokal von playwright.config.ts angelegt, in der CI /media).
+ * Daneben liegt `browse/` für browse.spec.ts, deshalb zeigt die Bibliothek nur auf `movies`.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -44,7 +45,7 @@ test('Bibliothek anlegen und scannen, Fortschritt live auf der Aufgaben-Seite', 
   await page.getByRole('button', { name: 'Add library' }).click();
   const form = page.getByRole('form', { name: 'New library' });
   await form.getByLabel('Name').fill(library);
-  await form.getByLabel('Folders').fill(mediaPath);
+  await form.getByLabel('Folders').fill(`${mediaPath}/movies`);
   // Seit m1-age liefert rating-countries Tabellen: Auswahl mit dem Standard US (D66 Punkt 10).
   const country = form.getByLabel('Age rating country');
   await expect(country).toHaveValue('US');

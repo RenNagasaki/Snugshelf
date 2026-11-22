@@ -10,7 +10,10 @@ using Snugshelf.Server.Scanning;
 
 namespace Snugshelf.Server.Api;
 
-/// <summary><c>POST /libraries/{id}/scan</c> (Plan <c>m1-scan</c>, ARCHITECTURE §7): manueller Voll- oder Teil-Scan, nur Admins.</summary>
+/// <summary>
+/// <c>POST /libraries/{id}/scan</c> (Plan <c>m1-scan</c>, ARCHITECTURE §7): manueller Voll- oder Teil-Scan, und
+/// <c>POST /libraries/{id}/refresh</c> (Nachzug M2, D79): Metadaten der ganzen Bibliothek. Nur Admins.
+/// </summary>
 public static class LibraryScanEndpoints
 {
     public static RouteGroupBuilder MapLibraryScanEndpoints(this RouteGroupBuilder api)
@@ -27,6 +30,16 @@ public static class LibraryScanEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        api.MapPost("/libraries/{id:guid}/refresh", RefreshAsync)
+            .WithTags("Libraries")
+            .WithName("refreshLibrary")
+            .WithSummary("Refresh the metadata of every top-level item of the library as job metadata-refresh, 202 { jobId }.")
+            .WithDescription("Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting.")
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         return api;
     }
 
@@ -35,11 +48,15 @@ public static class LibraryScanEndpoints
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ScanStartRequest? request,
         IDbContextFactory<SnugshelfDbContext> contexts,
         IJobScheduler scheduler,
-        CancellationToken cancellationToken)
-    {
-        var result = await ScanRequests.StartAsync(id, request, contexts, scheduler, cancellationToken);
-        return result.JobId is { } jobId
+        CancellationToken cancellationToken) =>
+        ToHttp(await ScanRequests.StartAsync(id, request, contexts, scheduler, cancellationToken));
+
+    private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> RefreshAsync(
+        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken) =>
+        ToHttp(await ScanRequests.RefreshAsync(id, contexts, scheduler, cancellationToken));
+
+    private static Results<Accepted<JobAccepted>, ProblemHttpResult> ToHttp(ScanStartResult result) =>
+        result.JobId is { } jobId
             ? TypedResults.Accepted($"jobs/{jobId}", new JobAccepted(jobId))
             : ApiProblem.Create(result.Status, result.Code!, result.Message!);
-    }
 }

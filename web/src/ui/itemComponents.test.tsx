@@ -109,7 +109,8 @@ describe('PosterCard', () => {
   it('ohne Marken keine Liste, ungesehene Episoden einer Serie als Zahl', async () => {
     renderWithRouter(() => <PosterCard card={card({ kind: 'show', poster: null, userState: { ...userState, unwatchedCount: 3 } })} />, {}, services(() => json({})));
     expect((await screen.findAllByText('3 unwatched episodes')).length).toBeGreaterThan(0);
-    expect(screen.getByRole('img', { name: '' })).toBeDefined();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(document.querySelector('.media-empty')?.getAttribute('aria-hidden')).toBe('true');
   });
 });
 

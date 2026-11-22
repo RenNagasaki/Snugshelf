@@ -58,14 +58,22 @@ public sealed partial class MetadataRefresher
             }
             if (active.Count == 0)
                 continue;
+            var match = active[0];
             if (active.Count > 1)
             {
-                VersionsAmbiguous(run, item.Id, string.Create(CultureInfo.InvariantCulture,
-                    $"'{item.Title}' ({item.Id}) shares {provider} {value} with {active.Count} other items, no versions were merged: {string.Join(", ", active.Select(m => m.Item.Id))}."));
-                return false;
+                // D79: Mehrere Kandidaten gehen nur zusammen, wenn alle gleich sicher sind (jede Seite teilt eine sichere ID
+                // mit diesem Item) und sich keine zwei IDs widersprechen. Dann ein Ziel über alle nach V-2, je Refresh ein
+                // Paar: Der Lauf über die Bibliothek erreicht die übrigen danach mit genau einem Kandidaten.
+                if (!AllEquallySafe(own, safe, active))
+                {
+                    VersionsAmbiguous(run, item.Id, string.Create(CultureInfo.InvariantCulture,
+                        $"'{item.Title}' ({item.Id}) shares {provider} {value} with {active.Count} other items, no versions were merged: {string.Join(", ", active.Select(m => m.Item.Id))}."));
+                    return false;
+                }
+                var overall = active.Select(a => a.Item).Aggregate(item, (a, b) => VersionTarget(a, b).Target);
+                match = overall.Id == item.Id ? active[0] : active.Single(a => a.Item.Id == overall.Id);
             }
 
-            var match = active[0];
             var (target, source) = VersionTarget(item, match.Item);
             if (Contradiction(own, Overlay(match.Ids, match.Safe)) is { } different)
             {
@@ -96,6 +104,26 @@ public sealed partial class MetadataRefresher
             : a.CreatedAt != b.CreatedAt ? a.CreatedAt < b.CreatedAt
             : a.Id.CompareTo(b.Id) < 0;
         return aWins ? (a, b) : (b, a);
+    }
+
+    /// <summary>
+    /// D79: Jeder Kandidat teilt eine sichere ID mit dem Item und widerspricht ihm nicht, und keine zwei Kandidaten
+    /// widersprechen sich (sonst bekäme das Ziel nach dem ersten Paar eine ID, an der das nächste scheitert).
+    /// </summary>
+    private static bool AllEquallySafe(Dictionary<string, string> own, Dictionary<string, string> safe, List<Candidate> candidates)
+    {
+        var overlays = candidates.Select(c => Overlay(c.Ids, c.Safe)).ToList();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (SharedSafe(safe, candidates[i].Safe) is null || Contradiction(own, overlays[i]) is not null)
+                return false;
+            for (var j = i + 1; j < candidates.Count; j++)
+            {
+                if (Contradiction(overlays[i], overlays[j]) is not null)
+                    return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>Ein Anbieter, für den beide Seiten dieselbe sichere ID haben.</summary>

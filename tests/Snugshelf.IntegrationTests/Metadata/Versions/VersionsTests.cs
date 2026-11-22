@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +15,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Refresh;
+using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Metadata.Versions;
 
@@ -286,14 +289,68 @@ public sealed class VersionsTests(PostgresFixture postgres)
         await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(10),
             file: Path.Combine(b, "Film (2010).mkv"), folderId: library.Folders[1].Id, ids: [("tmdb", "180")]);
 
-        var scheduler = h.Host.Services.GetRequiredService<IJobScheduler>();
-        var accepted = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library.Id,
-            new MetadataRefreshJobParameters()), Ct);
-        var job = await h.WaitForJobAsync(accepted.JobId);
+        var job = await RefreshLibraryAsync(h, library.Id);
 
         Assert.Equal(1, Counter(job, MetadataRefreshJobHandler.VersionsMergedResult));
         Assert.Equal([older.Id], (await h.TopsAsync(library.Id)).Select(t => t.Id));
         Assert.Equal(2, (await h.FilesAsync(older.Id)).Count);
+
+        // Unbekannte Bibliothek → 404.
+        var missing = await h.SendAsync(HttpMethod.Post, $"/libraries/{Guid.CreateVersion7()}/refresh");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    /// <summary>
+    /// D79 (Befund 2 aus <c>m2-versions</c>): Drei schon gespeicherte, gleich sichere Doppel gehen in einem Refresh der
+    /// Bibliothek zusammen, Ziel ist das älteste. Widerspricht ein Kandidat einem anderen, bleibt es bei der Warnung.
+    /// </summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Library_refresh_merges_three_equally_safe_doubles(DatabaseKind kind)
+    {
+        await using var h = await ReactivationHarness.StartAsync(kind, postgres);
+        var disks = new[] { h.Folder("disk-a"), h.Folder("disk-b"), h.Folder("disk-c") };
+        var library = await h.CreateLibraryAsync(Movies, "US", disks);
+        var ages = new[] { 10, 30, 20 };
+        var items = new List<Item>();
+        for (var i = 0; i < disks.Length; i++)
+        {
+            var folder = ReactivationHarness.WriteMovie(disks[i], "Film (2010)", Nfo("190"));
+            items.Add(await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(ages[i]),
+                file: Path.Combine(folder, "Film (2010).mkv"), folderId: library.Folders[i].Id, ids: [("tmdb", "190")]));
+        }
+
+        var job = await RefreshLibraryAsync(h, library.Id);
+
+        Assert.Equal(2, Counter(job, MetadataRefreshJobHandler.VersionsMergedResult));
+        Assert.Equal(0, Counter(job, MetadataRefreshJobHandler.VersionsAmbiguousResult));
+        Assert.Equal([items[1].Id], (await h.TopsAsync(library.Id)).Select(t => t.Id));
+        Assert.Equal(3, (await VersionsAsync(h, items[1].Id)).Count(v => v.RemovedAt is null));
+        Assert.Equal(2, (await h.NoticesAsync(MetadataRefresher.VersionsMergedNotice)).Count);
+
+        // Drei Kandidaten, zwei davon mit verschiedener imdb-ID: nichts zusammengeführt.
+        var others = new[] { h.Folder("other-a"), h.Folder("other-b"), h.Folder("other-c") };
+        var contradict = await h.CreateLibraryAsync(Movies, "US", others);
+        string?[] imdb = [null, "tt0000001", "tt0000002"];
+        for (var i = 0; i < others.Length; i++)
+        {
+            var nfo = imdb[i] is { } value ? ReactivationHarness.MovieNfo("Film", ("tmdb", "191"), ("imdb", value)) : Nfo("191");
+            var folder = ReactivationHarness.WriteMovie(others[i], "Film (2010)", nfo);
+            (string, string)[] ids = imdb[i] is { } stored ? [("tmdb", "191"), ("imdb", stored)] : [("tmdb", "191")];
+            await h.AddItemAsync(contradict.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(ages[i]),
+                file: Path.Combine(folder, "Film (2010).mkv"), folderId: contradict.Folders[i].Id, ids: ids);
+        }
+        var refused = await RefreshLibraryAsync(h, contradict.Id);
+        Assert.Equal(0, Counter(refused, MetadataRefreshJobHandler.VersionsMergedResult));
+        Assert.Equal(3, (await h.TopsAsync(contradict.Id)).Count);
+    }
+
+    private static async Task<Job> RefreshLibraryAsync(ReactivationHarness h, Guid libraryId)
+    {
+        var response = await h.SendAsync(HttpMethod.Post, $"/libraries/{libraryId}/refresh");
+        Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync(Ct));
+        var accepted = await response.Content.ReadFromJsonAsync<JobAccepted>(ItemHost.Json, Ct);
+        return await h.WaitForJobAsync(accepted!.JobId);
     }
 
     [Theory]

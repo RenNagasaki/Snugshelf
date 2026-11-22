@@ -15,7 +15,7 @@ namespace Snugshelf.IntegrationTests.Search;
 /// <summary>
 /// Messwert ohne Grenze (Plan <c>m2-search</c>): Suche über 50.000 Items je Provider, Treffer verknüpft mit
 /// <c>VisibleItemsFor</c> wie im Endpunkt (<see cref="ItemSearch.FindAsync"/>). Nur mit <c>SNUGSHELF_BENCHMARK=1</c>
-/// (<c>tools/bench.sh</c>), Werte in <c>src/Snugshelf.Server/CLAUDE.md</c> › „Suche“.
+/// (<c>tools/bench.sh</c>), Werte in <c>src/Snugshelf.Server/Api/CLAUDE.md</c> › „Suche“.
 /// </summary>
 [Trait(Bench.Category, Bench.Name)]
 public sealed class SearchBenchmark(PostgresFixture postgres)

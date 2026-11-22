@@ -166,6 +166,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
   const { api } = useServices();
   const queries = useQueryClient();
   const [scanJob, setScanJob] = useState<string | null>(null);
+  const [refreshJob, setRefreshJob] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const path = { params: { path: { id: library.id } } };
   const run = useMutation({
@@ -175,6 +176,12 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
   const scan = () => {
     run.mutate(async () => {
       setScanJob(unwrap(await api.POST('/api/v1/libraries/{id}/scan', { ...path, body: null })).jobId);
+    });
+  };
+  // Metadaten der ganzen Bibliothek (D79), führt auch Doppel aus der Zeit vor M2 als Versionen zusammen (DEPLOYMENT).
+  const refresh = () => {
+    run.mutate(async () => {
+      setRefreshJob(unwrap(await api.POST('/api/v1/libraries/{id}/refresh', path)).jobId);
     });
   };
   const remove = () => {
@@ -209,6 +216,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
           <p>{t('admin.libraries.active')}</p>
         )}
         {scanJob !== null && <JobStatus key={scanJob} id={scanJob} label={t('admin.libraries.scanJob', { name: library.name })} />}
+        {refreshJob !== null && <JobStatus key={refreshJob} id={refreshJob} label={t('admin.libraries.refreshJob', { name: library.name })} />}
         <ErrorText error={run.error} />
       </td>
       <td className="actions">
@@ -223,6 +231,9 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
             </button>
             <button type="button" onClick={scan} disabled={run.isPending} aria-label={t('admin.libraries.scanFor', { name: library.name })}>
               {t('admin.libraries.scan')}
+            </button>
+            <button type="button" onClick={refresh} disabled={run.isPending} aria-label={t('admin.libraries.refreshFor', { name: library.name })}>
+              {t('admin.libraries.refresh')}
             </button>
             {confirming ? (
               <span className="confirm">

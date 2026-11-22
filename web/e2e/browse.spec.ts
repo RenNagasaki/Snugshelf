@@ -1,47 +1,23 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { admin, signIn } from './helpers';
+import { admin, expectNoAxeViolations, signIn } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-browse`): Startseite → Bibliothek → Filter → Film → Serie → Staffel → Episode, axe auf jeder
- * Seite, Rückweg per Zurück-Taste. Die Medien legt die Datei selbst in einem eigenen Temp-Ordner an (Serien gibt es in
- * e2e/fixtures/media nicht, und admin.spec.ts erwartet dort eine leere Bibliotheksliste), deshalb nur gegen lokale
- * Server: gegen die Container der CI (E2E_PREFIX_URL) sieht der Server diesen Ordner nicht. Läuft nach admin.spec.ts
- * (Projekte `<lauf>-browse`, dessen Bibliothek „Movies“ bleibt daneben stehen) und löscht am Ende ihre Bibliotheken.
+ * Seite, Rückweg per Zurück-Taste. Medien aus e2e/fixtures/media/browse unter E2E_MEDIA_PATH (lokal und in der CI,
+ * neben `movies/` für admin.spec.ts, Ordner überlappungsfrei). Läuft nach admin.spec.ts und den Item-Specs (Projekte
+ * `<lauf>-browse`, deren Bibliothek „Movies“ bleibt daneben stehen) und löscht am Ende ihre Bibliotheken.
  */
 test.describe.configure({ mode: 'serial' });
-test.skip(process.env.E2E_PREFIX_URL !== undefined, 'Medien im Temp-Ordner sind nur für lokale Server sichtbar (Befund M2 Welle 1, Nachzug).');
 
 const movies = 'Browse Movies';
 const shows = 'Browse Shows';
 
-let media = '';
+const media = `${process.env.E2E_MEDIA_PATH ?? ''}/browse`;
 let api: APIRequestContext;
 let token = '';
 let context: BrowserContext;
 let page: Page;
 const libraryIds: string[] = [];
-
-/**
- * Wie `expectNoAxeViolations` (helpers.ts), aber ohne `role-img-alt` an Karten ohne Poster: `ui/Image` rendert für
- * `alt=""` ein `role="img"` ohne Namen (Befund für Welle 0b, Platzhalter sollte `aria-hidden` sein). Ohne TMDB-Key hat
- * hier kein Item ein Poster. Jede andere Stelle mit `role-img-alt` bleibt ein Fehler.
- */
-async function expectNoAxeViolations(target: Page) {
-  const result = await new AxeBuilder({ page: target }).analyze();
-  const violations = result.violations
-    .map((v) => (v.id === 'role-img-alt' ? { ...v, nodes: v.nodes.filter((n) => !n.html.includes('media-empty')) } : v))
-    .filter((v) => v.nodes.length > 0);
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
-}
-
-function touch(path: string) {
-  mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, '');
-}
 
 async function waitForJob(id: string) {
   await expect
@@ -54,11 +30,7 @@ async function waitForJob(id: string) {
 
 test.beforeAll(async ({ browser, playwright, baseURL }) => {
   test.setTimeout(240_000);
-  media = mkdtempSync(join(tmpdir(), 'snugshelf-e2e-browse-'));
-  touch(join(media, 'movies', 'Alpha Browse (2001)', 'Alpha Browse (2001).mkv'));
-  touch(join(media, 'movies', 'Beta Browse (1987)', 'Beta Browse (1987).mkv'));
-  touch(join(media, 'shows', 'Gamma Browse (2010)', 'Season 01', 'Gamma Browse - S01E01 - Pilot.mkv'));
-  touch(join(media, 'shows', 'Gamma Browse (2010)', 'Season 01', 'Gamma Browse - S01E02 - Second.mkv'));
+  expect(process.env.E2E_MEDIA_PATH, 'E2E_MEDIA_PATH fehlt').toBeDefined();
 
   // Die Ersteinrichtung macht onboarding.spec.ts im selben Lauf: warten, bis es den Admin gibt.
   api = await playwright.request.newContext({ baseURL });
@@ -76,7 +48,7 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
     [movies, 'movies'],
     [shows, 'shows'],
   ] as const) {
-    const created = await api.post('api/v1/libraries', { headers, data: { name, type, folders: [join(media, type)] } });
+    const created = await api.post('api/v1/libraries', { headers, data: { name, type, folders: [`${media}/${type}`] } });
     expect(created.status(), await created.text()).toBe(201);
     const id = ((await created.json()) as { id: string }).id;
     libraryIds.push(id);
@@ -102,7 +74,6 @@ test.afterAll(async () => {
     })
     .toBe(0);
   await api.dispose();
-  rmSync(media, { recursive: true, force: true });
 });
 
 test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter her', async () => {

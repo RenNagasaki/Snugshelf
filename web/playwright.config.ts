@@ -29,9 +29,10 @@ const lanChannel = process.env.E2E_LAN_CHANNEL ?? (process.platform === 'darwin'
 const prefixPort = process.env.E2E_PREFIX_PORT ?? '18421';
 const lanPort = process.env.E2E_LAN_PORT ?? '18422';
 
-// Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv aus e2e/fixtures/media. Lokal kopiert die Konfiguration sie
-// einmal in einen Temp-Ordner und setzt E2E_MEDIA_PATH, das erben die Server (serve.mjs) und die Worker (die die
-// Konfiguration erneut laden, mit gesetzter Variable aber nichts mehr anlegen). Beide Läufe teilen ihn (getrennte DBs).
+// Medienordner der E2E (D66 Punkt 9): leere .mkv aus e2e/fixtures/media (`movies/` für admin.spec.ts, `browse/` für
+// browse.spec.ts). Lokal kopiert die Konfiguration sie einmal in einen Temp-Ordner und setzt E2E_MEDIA_PATH, das erben
+// die Server (serve.mjs) und die Worker (die die Konfiguration erneut laden, mit gesetzter Variable aber nichts mehr
+// anlegen). Beide Läufe teilen ihn (getrennte DBs).
 // Die CI kopiert die Fixture per docker cp nach /media in die App-Container und setzt E2E_MEDIA_PATH=/media.
 if (process.env.E2E_MEDIA_PATH === undefined) {
   const media = mkdtempSync(join(tmpdir(), 'snugshelf-e2e-media-'));

@@ -21,7 +21,10 @@ function paintBlurHash(canvas: HTMLCanvasElement, hash: string): void {
 }
 
 export interface ImageProps {
-  /** Bild aus dem DTO (fertige, signierte URL), `null` = kein Bild. */
+  /**
+   * Bild aus dem DTO (fertige, signierte URL), `null` = kein Bild: dann eine Fläche mit `aria-hidden` (axe
+   * `role-img-alt` bei `alt=""`), der Name des Items steht ohnehin daneben.
+   */
   readonly image: ItemImage | null;
   readonly alt: string;
   /** `sizes` des `<img>`, Standard für Poster im Raster. */
@@ -48,8 +51,8 @@ export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ra
   const classes = ['media', `media-${ratio}`, className].filter(Boolean).join(' ');
   if (image === null)
     return (
-      <div className={`${classes} media-empty`} role="img" aria-label={alt}>
-        <span aria-hidden="true">{alt.slice(0, 1)}</span>
+      <div className={`${classes} media-empty`} aria-hidden="true">
+        <span>{alt.slice(0, 1)}</span>
       </div>
     );
   return (
