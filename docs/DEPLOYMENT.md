@@ -142,11 +142,12 @@ Die messbaren Ausstiegskriterien (ab M1) sind xunit-Tests mit dem Trait `Categor
 | B2 | `RealProbeScanBenchmark` | Scan mit echtem ffprobe: Ordner aus `SNUGSHELF_BENCHMARK_MEDIA`, sonst 2.000 Kopien von `tests/fixtures/scanning/probe-sample.mkv` | 5 min je 2.000 Dateien |
 | B3 | `ImageBenchmark.Item_part_of_the_visibility_cache_with_50000_items` | Speicher des Item-Teils des Sichtbarkeits-Caches (`ItemVisibilityIndex`) mit 50.500 Items (5 Runden: über `GetManyAsync` füllen, leeren, Unterschied nach kompaktierender Sammlung, Median), Dauer einer warmen `CanSeeItemAsync`-Abfrage | Ergebnis je Item stimmt |
 | B4 | `ImageBenchmark.Hundred_posters_…` | Ersatz für die Home-Seite (`GET /home` kommt mit M2): User mit `MaxAge` 12 und Zugriff auf eine von zwei Bibliotheken, `POST /images/sign` für 120 Bilder (100 sichtbar), dann 100 `GET /images/{id}?w=320` mit 6 parallel. Reihen: kalt, warm, Sichtbarkeits-Cache verworfen, Größen-Cache `sizes/` geleert | alle 200 |
+| B4-home | `ImageBenchmark.Home_page_with_hundred_posters_…` | Startseite (M2 Nachzug): fünf sichtbare Bibliotheken zu je 100 Serien und eine fremde, User mit `MaxAge` 12, `GET /home` (5 Hubs zu 20 Karten), dann die 100 Poster der Karten mit `w=320` und 6 parallel. Reihen: kalt, warm, Sichtbarkeits-Cache verworfen | 100 Karten mit Poster, alle 200 |
 | B5 | `RefreshTokenBenchmark` | 1 Mio. `RefreshToken`-Zeilen in 120 Familien à 8.333 bzw. 10.000 à 100, beide Provider: `POST /auth/refresh` (p50/p95 über 200), Reuse (Widerruf einer großen Familie), Abmelden eines Devices, „Abmelden auf allen Geräten“, `housekeeping` mit 100.000 abgelaufenen Zeilen. Policy `api` im Test-Host auf 100.000 (per `services.Configure`, Betreiber über `Http:RateLimits:Api:PermitLimit`, D69) | keine 429 |
-| B6 | `LibraryDeleteBenchmark` | `library-delete` von 50.500 Items, beide Provider (A-1) | – |
+| B6 | `LibraryDeleteBenchmark` | `library-delete` von 50.500 Items, beide Provider (A-1), einmal ohne Historie und einmal mit 1 Mio. `PlayEvent`s von 50 Usern auf den Episoden und 100.000 `UserItemState`s (M2 Nachzug) | danach keine Items, Events und Zustände |
 | B7 | `ArrBulkBenchmark` | Vollscan 50.000 Dateien einer Sonarr- bzw. Radarr-Bibliothek mit dem echten `ArrDateAdded` gegen eine nachgespielte Instanz mit 2 s je Abruf | genau ein `IArrDateAdded`-Aufruf je Scan, darin ein `GET /movie` bzw. ein `GET /series` und ein `GET /episodefile` je Serie |
 
-**Grenzen:** Fake-ffprobe in B1/B7 und leere Dateien messen Discover und DB, nicht die Analyse (dafür B2). Die Ströme in B1 sind synthetisch, der echte Fortschrittspuffer kommt mit M3 (Nachmessung ROADMAP M3). B4 ersetzt die Home-Seite nur über die Poster. Ein rotes Ergebnis ist ein Befund (ROADMAP „Bei der Umsetzung klären“), keine Anpassung von Grenzwerten wie `busy_timeout`.
+**Grenzen:** Fake-ffprobe in B1/B7 und leere Dateien messen Discover und DB, nicht die Analyse (dafür B2). Die Ströme in B1 sind synthetisch, der echte Fortschrittspuffer kommt mit M3 (Nachmessung ROADMAP M3). B4 ersetzt die Home-Seite nur über die Poster, B4-home misst sie seit M2 mit `GET /home`. Ein rotes Ergebnis ist ein Befund (ROADMAP „Bei der Umsetzung klären“), keine Anpassung von Grenzwerten wie `busy_timeout`.
 
 **Kriterium → Test/Beleg (M1)**
 
@@ -158,10 +159,10 @@ Referenzlauf zur Abnahme: 2026-11-21 auf `f7ab27d`, Container mit 4 CPU und 8 GB
 | Parser-Tabelle mit ≥ 300 realen Namen grün | `ParserTableTests` über `tests/fixtures/scanning/parser-table.tsv` (beim Lauf zählen: `grep -vc '^#' tests/fixtures/scanning/parser-table.tsv`, Stand 2026-11-21: 669 Zeilen) |
 | Benchmark auf SQLite ohne `SQLITE_BUSY` (Vollscan 50.000 Dateien + 10 Ströme) | B1, Referenz 2026-11-21: Scan 188 s, Refresh 604 s, Ströme p95 3 bzw. 2 ms, kein `SQLITE_BUSY` |
 | Speicher des `VisibleItemsFor`-Caches von `/images` (50.000 Items) | B3, Referenz: 4,7 MB für 50.500 Items (97 Byte je Eintrag), Messwert ohne Grenze |
-| Latenz einer Home-Seite mit ~100 Postern | B4 (bis M2), Referenz: warm 12 bzw. 17 ms, kalt 551 bzw. 575 ms für alle 100 (SQLite/Postgres), Messwert ohne Grenze |
+| Latenz einer Home-Seite mit ~100 Postern | B4 (bis M2), Referenz: warm 12 bzw. 17 ms, kalt 551 bzw. 575 ms für alle 100 (SQLite/Postgres), Messwert ohne Grenze. Seit M2 B4-home mit `GET /home` (Werte ROADMAP M2 „Nachzug“) |
 | Refresh-Pfad mit 1 Mio. `RefreshToken`-Zeilen (D57) | B5, Referenz: `POST /auth/refresh` p95 1 ms (SQLite) bzw. 3 bis 8 ms (Postgres), keine 429 |
 | Restore-Test grün | `BackupRestoreTests` (beide Provider) und `PostgresRestoreRoleTests` in jedem `verify.js` und im CI-Job `test:server:pg18` (jede Pipeline). `test:server:pg19` läuft vorerst nur von Hand (Absturz des Runner-Knotens, gegen `postgres:19rc2`), Postgres 19 ist für die Abnahme M1 also nicht automatisch belegt |
-| `library-delete` mit 50.000 Items (A-1) | B6, Referenz: 50.500 Items in 4,0 s (SQLite) bzw. 3,0 s (Postgres), ohne `PlayEvent`s. Der Teil mit 1 Mio. `PlayEvent`s ist nach M2 verschoben (die Tabelle kommt mit M2 Welle 0, Aufgabe in ROADMAP M2) |
+| `library-delete` mit 50.000 Items (A-1) | B6, Referenz: 50.500 Items in 4,0 s (SQLite) bzw. 3,0 s (Postgres), ohne `PlayEvent`s. Mit 1 Mio. `PlayEvent`s seit M2 im zweiten Fall von B6 (Werte ROADMAP M2 „Nachzug“, MacBook, nicht die Referenz-Hardware) |
 | *arr-`dateAdded` per Massenabruf je Scan | B7, Referenz: je Scan 1 `IArrDateAdded`-Aufruf (Sonarr 1 + 100 Abrufe, Scan 372 s; Radarr 1 Abruf, 178 s) |
 
 ### Machbarkeitsprüfung in der Referenzumgebung

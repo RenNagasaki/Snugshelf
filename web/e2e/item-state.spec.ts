@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn } from './helpers';
+import { admin, expectNoAxeViolations, signInForToken } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-state`): Film als gesehen markieren und zurücknehmen auf der (Stub-)Detailseite, Altersfreigabe
@@ -28,10 +28,7 @@ test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({ locale: 'en-US' });
   page = await context.newPage();
   // Eine Anmeldung für die ganze Datei (Limit `auth`). Das Token der WebUI dient den API-Abfragen des Tests.
-  const bearer = (headers: Record<string, string | undefined>) => headers.authorization ?? '';
-  const authorized = page.waitForRequest((r) => bearer(r.headers()).startsWith('Bearer '));
-  await signIn(page, admin.name, admin.password);
-  authorization = bearer((await authorized).headers());
+  authorization = await signInForToken(page, admin.name, admin.password);
 });
 
 test.afterAll(async () => {

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn } from './helpers';
+import { admin, expectNoAxeViolations, signIn, waitForJob } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-browse`): Startseite → Bibliothek → Filter → Film → Serie → Staffel → Episode, axe auf jeder
@@ -18,15 +18,6 @@ let token = '';
 let context: BrowserContext;
 let page: Page;
 const libraryIds: string[] = [];
-
-async function waitForJob(id: string) {
-  await expect
-    .poll(async () => {
-      const response = await api.get(`api/v1/jobs/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-      return ((await response.json()) as { state: string }).state;
-    }, { timeout: 60_000 })
-    .toBe('succeeded');
-}
 
 test.beforeAll(async ({ browser, playwright, baseURL }) => {
   test.setTimeout(240_000);
@@ -53,7 +44,7 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
     const id = ((await created.json()) as { id: string }).id;
     libraryIds.push(id);
     const scan = await api.post(`api/v1/libraries/${id}/scan`, { headers, data: null });
-    await waitForJob(((await scan.json()) as { jobId: string }).jobId);
+    await waitForJob(api, `Bearer ${token}`, ((await scan.json()) as { jobId: string }).jobId);
   }
 
   context = await browser.newContext({ locale: 'en-US' });
@@ -66,7 +57,7 @@ test.afterAll(async () => {
   const headers = { Authorization: `Bearer ${token}` };
   for (const id of libraryIds) {
     const response = await api.delete(`api/v1/libraries/${id}`, { headers });
-    if (response.status() === 202) await waitForJob(((await response.json()) as { jobId: string }).jobId);
+    if (response.status() === 202) await waitForJob(api, `Bearer ${token}`, ((await response.json()) as { jobId: string }).jobId);
   }
   await expect
     .poll(async () => ((await (await api.get('api/v1/libraries', { headers })).json()) as { id: string }[]).filter((l) => libraryIds.includes(l.id)).length, {

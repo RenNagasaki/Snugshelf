@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn } from './helpers';
+import { admin, expectNoAxeViolations, signInForToken } from './helpers';
 
 /**
  * M2 Welle 2 (Plan `m2-metadata-editor`): Admin bearbeitet Titel und Genre über die Detailseite, löst eine Sperre, ein
@@ -22,14 +22,6 @@ const inItemsProject = () => test.info().project.name.endsWith('-items');
 test.beforeEach(() => {
   test.skip(!inItemsProject(), 'braucht die Daten aus admin.spec.ts (Projekt <lauf>-items)');
 });
-
-/** Meldet an und gibt das Bearer-Token zurück, das die WebUI danach sendet (für API-Abfragen wie eine App). */
-async function signInForToken(target: Page, name: string, password: string): Promise<string> {
-  const bearer = (headers: Record<string, string | undefined>) => headers.authorization ?? '';
-  const authorized = target.waitForRequest((r) => bearer(r.headers()).startsWith('Bearer '));
-  await signIn(target, name, password);
-  return bearer((await authorized).headers());
-}
 
 test.beforeAll(async ({ browser }) => {
   if (!inItemsProject()) return;

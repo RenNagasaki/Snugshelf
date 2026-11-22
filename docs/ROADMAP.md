@@ -169,11 +169,18 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - [x] Gesehen/Ungesehen mit `PlayEvent(Origin=Manual)` nach D28 (die Tabelle `PlayEvent` kommt dafür schon hier), `PlayCount` als Cache aus Events (D31), Favoriten, Bewertung, Einstellungen für die Altersfreigabe pro User
 - [x] Metadaten-Editor (Admin, ohne externe IDs, die ändert der Fix-Match samt `ItemIdentityChanged`, D63)
 - [x] Versionen zusammenführen: zwei aktive Items derselben Bibliothek mit derselben sicheren externen ID (1080p und 4K in zwei Ordnern, Serie über zwei Platten) als ein Item mit mehreren Versionen, dazu Versionen des Ziels mit lange fehlenden Dateien als Grabstein (D67 Punkt 3 und 4)
-- [ ] Barrierefreiheit WCAG 2.2 AA als Grundlage, axe-Prüfung in der E2E-Stufe
-- [ ] A-1 nachmessen: B6 (`LibraryDeleteBenchmark`) mit 1 Mio. `PlayEvent`s auf der gelöschten Bibliothek, beide Provider, Batch-Größe 500 bestätigen oder anpassen (aus der Abnahme M1 verschoben)
-- [ ] WebUI ohne Secure Context (D36): E2E-Test über `http://` auf einer Nicht-Loopback-Adresse (inkl. „Einladungslink kopieren“), Hinweis-Banner (clientseitig, kein `AdminNotice`)
+- [x] Barrierefreiheit WCAG 2.2 AA als Grundlage, axe-Prüfung in der E2E-Stufe
+- [x] A-1 nachmessen: B6 (`LibraryDeleteBenchmark`) mit 1 Mio. `PlayEvent`s auf der gelöschten Bibliothek, beide Provider, Batch-Größe 500 bestätigen oder anpassen (aus der Abnahme M1 verschoben)
+- [x] WebUI ohne Secure Context (D36): E2E-Test über `http://` auf einer Nicht-Loopback-Adresse (inkl. „Einladungslink kopieren“), Hinweis-Banner (clientseitig, kein `AdminNotice`)
 
 **Ausstiegskriterien:** axe meldet keine Verstöße der Stufe „serious“ oder „critical“. Ein User mit `MaxAge` sieht in Suche, Hubs und Bildern nichts über seiner Altersgrenze (E2E-Test).
+
+**Nachzug (2026-11-22), Belege:**
+- axe: `web/e2e/a11y.spec.ts` (jede Route, angemeldet als Admin und ohne Anmeldung), dazu `expectNoAxeViolations` in allen Ablauf-Specs (Dialoge, Raster, Detailseiten). `expectNoAxeViolations` verlangt null Verstöße jeder Stufe, also strenger als das Kriterium. Beide Läufe (`prefix` mit Secure Context, `lan` über `http://` auf einer Nicht-Loopback-Adresse).
+- `MaxAge`: `web/e2e/age.spec.ts` (Fixture `e2e/fixtures/media/age`, PG/PG-13/R per NFO, User mit `maxAge` 12): Hub, Raster, Suche, `GET /items/{id}` (404), `POST /images/sign` (lässt das Poster aus); nach `PATCH contentRating` auf R gibt eine vorher signierte Poster-URL 404.
+- Ohne Secure Context (D36): seit M0 T14 `onboarding.spec.ts` im Lauf `lan` (Banner, „Einladungslink kopieren“ mit Markieren statt Zwischenablage), alle M2-Specs laufen in beiden Läufen.
+- A-1 (B6, MacBook, `DOTNET_PROCESSOR_COUNT=4`): 50.500 Items mit 1 Mio. `PlayEvent`s (50 User) und 100.000 `UserItemState`s, 104 Batches zu 500: 6,1 s (SQLite, längster Batch 212 ms) bzw. 4,7 s (Postgres, 178 ms), ohne Historie 2,9 bzw. 3,4 s. Batch-Größe 500 bleibt.
+- Startseite (B4-home, gleiche Maschine): 5 Hubs zu 20 Karten aus 60.600 Items, User mit `MaxAge` 12: `GET /home` 76 bis 86 ms, 100 Poster warm 6 ms (SQLite) bzw. 21 ms (Postgres) gesamt, kalt 192 bzw. 212 ms. Messwert ohne Grenze. `GET /home` ist der größere Teil, Kandidat für später.
 
 ## M3: Wiedergabe
 **Wellen** (beschlossen 2026-11-20): Die drei Spikes unten laufen vorher (sie bestimmen den Ablauf nach Abspielfehlern und die Remux-Annahme in den Verträgen).

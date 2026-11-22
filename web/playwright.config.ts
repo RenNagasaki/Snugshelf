@@ -52,7 +52,7 @@ const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
 
 const adminSpec = /admin\.spec\.ts$/;
-const itemSpec = /(item-edit|item-state|search)\.spec\.ts$/;
+const itemSpec = /(a11y|age|item-edit|item-state|search)\.spec\.ts$/;
 // browse.spec.ts (M2) legt eigene Bibliotheken an und meldet sich an: erst nach admin.spec.ts (leere Bibliotheksliste,
 // Limit `auth` der Ersteinrichtung) und nach den Item-Specs, deren Treffer die eigenen Bibliotheken sonst verändern.
 const browseSpec = /browse\.spec\.ts$/;

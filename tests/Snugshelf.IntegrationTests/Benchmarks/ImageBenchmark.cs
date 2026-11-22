@@ -145,20 +145,9 @@ public sealed class ImageBenchmark(PostgresFixture postgres)
             var signed = await host.ReadAsync<List<SignedImage>>(await host.SendAsync(HttpMethod.Post, "/images/sign", new { imageIds }, userId: user));
             sign.Stop();
             Assert.Equal(Posters, signed.Count);
-            var latencies = new System.Collections.Concurrent.ConcurrentBag<double>();
-            var total = Stopwatch.StartNew();
-            await System.Threading.Tasks.Parallel.ForEachAsync(signed, new ParallelOptions { MaxDegreeOfParallelism = Parallel, CancellationToken = Ct }, async (image, ct) =>
-            {
-                var started = Stopwatch.GetTimestamp();
-                using var response = await host.Client.GetAsync($"/{image.Url}&w={Width}", ct);
-                var body = await response.Content.ReadAsByteArrayAsync(ct);
-                latencies.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-                Assert.True(response.StatusCode == HttpStatusCode.OK && body.Length > 0, $"{response.StatusCode} for {image.Url}");
-            });
-            total.Stop();
-            var values = latencies.ToList();
+            var (values, total) = await FetchAsync(host, signed.Select(i => i.Url));
             lines.Add($"{name}: sign {Bench.Ms(sign.Elapsed.TotalMilliseconds)}, {values.Count} GET p50 {Bench.Ms(Bench.Percentile(values, 50))} "
-                + $"p95 {Bench.Ms(Bench.Percentile(values, 95))}, total {Bench.Ms(total.Elapsed.TotalMilliseconds)}");
+                + $"p95 {Bench.Ms(Bench.Percentile(values, 95))}, total {Bench.Ms(total.TotalMilliseconds)}");
         }
 
         await RowAsync("cold (first call, sizes are made)");
@@ -175,6 +164,95 @@ public sealed class ImageBenchmark(PostgresFixture postgres)
         foreach (var line in lines)
             await Bench.ReportAsync($"B4 {kind} {line}");
     }
+
+    /// <summary>
+    /// B4 mit der echten Startseite (M2 Nachzug): fünf sichtbare Bibliotheken zu je 100 Serien (Hub „Zuletzt hinzugefügt“
+    /// mit je 20 Karten, zusammen 100 Poster) und eine fremde, User mit <c>MaxAge</c> 12. Je Reihe <c>GET /home</c>, dann
+    /// alle Poster der Karten mit 6 parallel.
+    /// </summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Home_page_with_hundred_posters_for_a_user_with_age_limit(DatabaseKind kind)
+    {
+        Bench.SkipUnlessEnabled();
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var allowed = new List<Guid>();
+        var count = 0;
+        for (var l = 0; l < 5; l++)
+        {
+            var library = await host.CreateLibraryAsync($"Allowed {l}", ItemHost.Shows, host.Folder($"allowed{l}"));
+            count += await BenchItems.SeedShowsAsync(host.ContextAsync, library.Id, library.Folders[0].Id, 100, Rating, Ct);
+            allowed.Add(library.Id);
+        }
+        var other = await host.CreateLibraryAsync("Other", ItemHost.Shows, host.Folder("other"));
+        count += await BenchItems.SeedShowsAsync(host.ContextAsync, other.Id, other.Folders[0].Id, 100, Rating, Ct);
+        var user = await UserAsync(host, [.. allowed]);
+
+        // Poster an alle Karten der Startseite (die Hubs hängen nicht an Bildern).
+        var first = await host.ReadAsync<HomeDto>(await host.SendAsync(HttpMethod.Get, "/home", userId: user));
+        var cardIds = first.Hubs.SelectMany(h => h.Items).Select(c => c.Id).ToList();
+        Assert.Equal(Posters, cardIds.Count);
+        var store = host.Host.Services.GetRequiredService<ImageStore>();
+        var source = Poster();
+        await using (var context = await host.ContextAsync())
+        {
+            foreach (var id in cardIds)
+            {
+                var stored = (await store.StoreAsync(id, ImageKind.Poster, "bench:" + id, source, Ct))!;
+                context.ItemImages.Add(new ItemImage { ItemId = id, Kind = ImageKind.Poster, Path = stored.Path, BlurHash = stored.BlurHash });
+            }
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var cache = host.Host.Services.GetRequiredService<IItemVisibilityCache>();
+        var lines = new List<string>();
+        async Task RowAsync(string name)
+        {
+            var home = Stopwatch.StartNew();
+            var view = await host.ReadAsync<HomeDto>(await host.SendAsync(HttpMethod.Get, "/home", userId: user));
+            home.Stop();
+            var urls = view.Hubs.SelectMany(h => h.Items).Select(c => c.Poster?.Url).OfType<string>().ToList();
+            Assert.Equal(Posters, urls.Count);
+            var (values, total) = await FetchAsync(host, urls);
+            lines.Add($"{name}: GET /home {Bench.Ms(home.Elapsed.TotalMilliseconds)}, {values.Count} GET p50 {Bench.Ms(Bench.Percentile(values, 50))} "
+                + $"p95 {Bench.Ms(Bench.Percentile(values, 95))}, posters total {Bench.Ms(total.TotalMilliseconds)}");
+        }
+
+        await RowAsync("cold (first call, sizes are made)");
+        await RowAsync("warm");
+        cache.InvalidateAll();
+        await RowAsync("visibility cache dropped (InvalidateAll)");
+
+        await Bench.ReportAsync($"B4-home {kind}: {count} items in 6 libraries, {first.Hubs.Count} hubs, {Posters} posters, "
+            + $"source 1000x1500 JPEG, w={Width} webp, {Parallel} parallel, user with MaxAge 12 and 5 of 6 libraries");
+        foreach (var line in lines)
+            await Bench.ReportAsync($"B4-home {kind} {line}");
+    }
+
+    /// <summary>Lädt die Bilder mit <c>w=320</c> und 6 parallel (alle 200), gibt die Latenz je Abruf und die Gesamtdauer zurück.</summary>
+    private static async Task<(List<double> Latencies, TimeSpan Total)> FetchAsync(ItemHost host, IEnumerable<string> urls)
+    {
+        var latencies = new System.Collections.Concurrent.ConcurrentBag<double>();
+        var total = Stopwatch.StartNew();
+        await System.Threading.Tasks.Parallel.ForEachAsync(urls, new ParallelOptions { MaxDegreeOfParallelism = Parallel, CancellationToken = Ct }, async (url, ct) =>
+        {
+            var started = Stopwatch.GetTimestamp();
+            using var response = await host.Client.GetAsync($"/{url}&w={Width}", ct);
+            var body = await response.Content.ReadAsByteArrayAsync(ct);
+            latencies.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            Assert.True(response.StatusCode == HttpStatusCode.OK && body.Length > 0, $"{response.StatusCode} for {url}");
+        });
+        total.Stop();
+        return ([.. latencies], total.Elapsed);
+    }
+
+    private sealed record HomeDto(List<HubDto> Hubs);
+
+    private sealed record HubDto(List<CardDto> Items);
+
+    private sealed record CardDto(Guid Id, ImageDto? Poster);
+
+    private sealed record ImageDto(string Url);
 
     /// <summary>User mit Zugriff auf die genannten Bibliotheken und <c>MaxAge</c> 12, beides über die API.</summary>
     private static async Task<Guid> UserAsync(ItemHost host, Guid[] libraryIds)
