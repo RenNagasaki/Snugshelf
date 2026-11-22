@@ -1,0 +1,10 @@
+{
+  "search": {
+    "title": "Search"
+  },
+  "errors": {
+    "search": {
+      "query_invalid": "The search term must be 2 to 100 characters long."
+    }
+  }
+}

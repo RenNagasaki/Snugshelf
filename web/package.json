@@ -20,6 +20,8 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.0",
     "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-virtual": "^3.14.26",
+    "blurhash": "^2.0.5",
     "i18next": "^27.1.5",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

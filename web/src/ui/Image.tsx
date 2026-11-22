@@ -1,0 +1,72 @@
+import { decode } from 'blurhash';
+import { useEffect, useRef, useState } from 'react';
+import { useServices } from '../app/context';
+import { imageUrl, imageWidths, type ItemImage } from './items';
+import './media.css';
+
+const blurSize = 32;
+
+/** Malt den BlurHash in ein kleines Canvas. Ohne Canvas (jsdom) oder mit ungültigem Hash bleibt es leer. */
+function paintBlurHash(canvas: HTMLCanvasElement, hash: string): void {
+  try {
+    const context = canvas.getContext('2d');
+    if (context === null) return;
+    const pixels = decode(hash, blurSize, blurSize);
+    const data = context.createImageData(blurSize, blurSize);
+    data.data.set(pixels);
+    context.putImageData(data, 0, 0);
+  } catch {
+    // Platzhalter ist Kür: ein kaputter Hash darf das Bild nicht verhindern.
+  }
+}
+
+export interface ImageProps {
+  /** Bild aus dem DTO (fertige, signierte URL), `null` = kein Bild. */
+  readonly image: ItemImage | null;
+  readonly alt: string;
+  /** `sizes` des `<img>`, Standard für Poster im Raster. */
+  readonly sizes?: string;
+  /** Seitenverhältnis der Fläche (Klasse `media-<ratio>` in `media.css`). */
+  readonly ratio?: 'poster' | 'backdrop' | 'thumb';
+  readonly className?: string;
+}
+
+/**
+ * Bild eines Items (ROADMAP M2 „0c WebUI“): `srcset` aus den festen Breiten des Servers (ARCHITECTURE §5), darunter
+ * der BlurHash als Platzhalter, bis das Bild geladen ist. Keine Inline-Styles (CSP): Größe und Lage über Klassen.
+ */
+export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className }: ImageProps) {
+  const { baseUrl } = useServices();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const hash = image?.blurHash ?? null;
+
+  useEffect(() => {
+    if (canvas.current !== null && hash !== null) paintBlurHash(canvas.current, hash);
+  }, [hash]);
+
+  const classes = ['media', `media-${ratio}`, className].filter(Boolean).join(' ');
+  if (image === null)
+    return (
+      <div className={`${classes} media-empty`} role="img" aria-label={alt}>
+        <span aria-hidden="true">{alt.slice(0, 1)}</span>
+      </div>
+    );
+  return (
+    <div className={classes}>
+      {hash !== null && !loaded && <canvas ref={canvas} className="media-blur" width={blurSize} height={blurSize} aria-hidden="true" />}
+      <img
+        className={loaded ? 'media-img media-loaded' : 'media-img'}
+        src={imageUrl(baseUrl, image.url, 320)}
+        srcSet={imageWidths.map((w) => `${imageUrl(baseUrl, image.url, w)} ${String(w)}w`).join(', ')}
+        sizes={sizes}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => {
+          setLoaded(true);
+        }}
+      />
+    </div>
+  );
+}

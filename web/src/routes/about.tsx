@@ -1,6 +1,7 @@
 import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { AboutPage } from '../pages/about';
+import type { ItemSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from './root';
 
 /** Bereich `about`: Version, Lizenz, Drittsoftware (Texte `locales/<sprache>/about.json`). */
@@ -18,3 +19,5 @@ export const nav: readonly NavEntry[] = [
     },
   },
 ];
+
+export const slots: ItemSlots = {};

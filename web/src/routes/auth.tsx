@@ -1,5 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 import { CodePage, InvitePage, LoginPage, ResetPage, SetupPage } from '../pages/auth';
+import type { ItemSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from './root';
 
 /** Bereich `auth`: Anmeldung, Ersteinrichtung, Codes (Texte `locales/<sprache>/auth.json`). */
@@ -20,3 +21,5 @@ const resetRoute = createRoute({ getParentRoute: () => rootRoute, path: '/reset'
 export const routes = [loginRoute, setupRoute, codeRoute, inviteRoute, resetRoute] as const;
 
 export const nav: readonly NavEntry[] = [];
+
+export const slots: ItemSlots = {};

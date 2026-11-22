@@ -2,10 +2,6 @@
   "nav": {
     "account": "Account"
   },
-  "home": {
-    "welcome": "Welcome, {{name}}",
-    "empty": "No libraries set up yet."
-  },
   "account": {
     "title": "Account",
     "role": "Role",

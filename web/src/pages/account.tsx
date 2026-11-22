@@ -1,27 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
+import { useMe } from '../ui/me';
 import { PasswordFields } from './auth';
-
-export function useMe() {
-  const { api } = useServices();
-  return useQuery({ queryKey: ['users', 'me'], queryFn: async () => unwrap(await api.GET('/api/v1/users/me')) });
-}
-
-export function HomePage() {
-  const { t } = useTranslation();
-  const me = useMe();
-  return (
-    <section>
-      <h2>{t('home.welcome', { name: me.data?.name ?? '' })}</h2>
-      <p>{t('home.empty')}</p>
-    </section>
-  );
-}
 
 export function AccountPage() {
   const { t } = useTranslation();

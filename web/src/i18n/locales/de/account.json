@@ -2,10 +2,6 @@
   "nav": {
     "account": "Konto"
   },
-  "home": {
-    "welcome": "Willkommen, {{name}}",
-    "empty": "Noch keine Bibliotheken eingerichtet."
-  },
   "account": {
     "title": "Konto",
     "role": "Rolle",

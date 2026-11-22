@@ -2,6 +2,7 @@ import { createRootRouteWithContext, Link, Outlet, useNavigate } from '@tanstack
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../app/context';
+import { ItemSlotsContext, type CollectedSlots } from '../item/slots';
 import { hasSecureContext } from '../platform/secure';
 
 /**
@@ -16,6 +17,8 @@ export interface NavEntry {
 
 export interface RouterContext {
   readonly nav: readonly NavEntry[];
+  /** Slots aller Bereiche (`item/slots.ts`), für die Seiten über `ItemSlotsContext`. */
+  readonly slots: CollectedSlots;
 }
 
 function RootLayout() {
@@ -23,7 +26,7 @@ function RootLayout() {
   const auth = useAuth();
   const { session } = useServices();
   const navigate = useNavigate();
-  const { nav } = rootRoute.useRouteContext();
+  const { nav, slots } = rootRoute.useRouteContext();
   const signedIn = auth.status === 'signedIn';
   const admin = signedIn && auth.role === 'admin';
   const logout = () => {
@@ -31,11 +34,14 @@ function RootLayout() {
   };
   const shown = nav.filter((e) => e.visible === 'always' || (e.visible === 'signedIn' && signedIn) || (e.visible === 'admin' && admin));
   return (
-    <>
+    <ItemSlotsContext.Provider value={slots}>
       <header className="top">
         <h1>
           <Link to="/">{t('app.name')}</Link>
         </h1>
+        {slots.header.map((entry) => (
+          <entry.Component key={entry.order} />
+        ))}
         <nav aria-label={t('nav.label')}>
           {shown.map((entry) => (
             <entry.Link key={entry.order} />
@@ -56,7 +62,7 @@ function RootLayout() {
       <main>
         <Outlet />
       </main>
-    </>
+    </ItemSlotsContext.Provider>
   );
 }
 

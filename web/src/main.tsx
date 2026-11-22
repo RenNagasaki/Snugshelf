@@ -11,6 +11,7 @@ import { readRuntimeConfig } from './config/runtimeConfig';
 import { EventHub, EventTypes } from './events/eventHub';
 import { initI18n } from './i18n';
 import { createAppRouter } from './router';
+import { bindItemEvents } from './ui/items';
 import './styles.css';
 
 const config = readRuntimeConfig();
@@ -32,6 +33,9 @@ events.subscribe((event) => {
   if (event.type === EventTypes.serverUpdated) window.location.reload();
   if (event.type === EventTypes.resync) void queryClient.invalidateQueries();
 });
+
+// item, item-merged, item-state, library-changed → Cache der Item-Abfragen (ui/items.ts).
+bindItemEvents(events, queryClient);
 
 // Abgemeldet: nichts aus dem Cache eines anderen Users zeigen.
 session.subscribe(() => {

@@ -2,6 +2,7 @@ import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import { AdminUsersPage } from '../pages/users';
+import type { ItemSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from './root';
 
 /** Bereich `users` (Admin: User, Einladungen, Codes, Texte `locales/<sprache>/users.json`). */
@@ -27,3 +28,5 @@ export const nav: readonly NavEntry[] = [
     },
   },
 ];
+
+export const slots: ItemSlots = {};

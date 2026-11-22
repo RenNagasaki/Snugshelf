@@ -2,6 +2,7 @@ import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import { AdminLibrariesPage } from '../pages/libraries';
+import type { ItemSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from './root';
 
 /** Bereich `libraries` (Admin: Bibliotheken anlegen und bearbeiten, Scan, Löschen, Zugriff pro User; Texte `locales/<sprache>/libraries.json`). */
@@ -27,3 +28,5 @@ export const nav: readonly NavEntry[] = [
     },
   },
 ];
+
+export const slots: ItemSlots = {};

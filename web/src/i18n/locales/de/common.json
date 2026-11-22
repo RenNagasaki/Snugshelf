@@ -50,5 +50,12 @@
       "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",
       "unavailable": "Der Server ist gerade nicht verfügbar. Bitte später erneut versuchen."
     }
+  },
+  "cards": {
+    "marks": "Status",
+    "watched": "Gesehen",
+    "favorite": "Favorit",
+    "unwatched_one": "{{count}} ungesehene Episode",
+    "unwatched_other": "{{count}} ungesehene Episoden"
   }
 }

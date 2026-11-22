@@ -1,0 +1,7 @@
+{
+  "errors": {
+    "item": {
+      "state_invalid": "Diese Änderung des Status ist nicht gültig."
+    }
+  }
+}

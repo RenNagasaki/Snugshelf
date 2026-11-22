@@ -1,0 +1,61 @@
+import { createContext, useContext, type ComponentType } from 'react';
+import type { ItemCard, ItemDetail } from '../ui/items';
+
+/**
+ * Slots der Item-Seiten (ROADMAP M2 „0c WebUI“, Review `2026-11-21-m2-plans` B-6, M-6): Bereiche tragen Knöpfe und
+ * Abschnitte bei, ohne die Dateien eines anderen Bereichs zu ändern. Jeder Bereich exportiert `slots` aus
+ * `routes/<bereich>.tsx`, `router.tsx` sammelt sie wie `nav` (nach `order`, Lücken lassen, 10er).
+ *
+ * - `actions`: Knöpfe der Detailseite (Status, Editor), `panels`: Abschnitte darunter.
+ * - `cardActions`: kleine Knöpfe auf einer `PosterCard`.
+ * - `header`: Kopfzeile in `routes/root.tsx` (z. B. Suchfeld), vor der Navigation.
+ *
+ * Wer etwas nur für Admins oder Angemeldete zeigt, prüft das selbst (`useAuth`) und rendert sonst `null`.
+ */
+export interface SlotEntry<P> {
+  readonly order: number;
+  readonly Component: ComponentType<P>;
+}
+
+export interface ItemSlotProps {
+  readonly item: ItemDetail;
+}
+
+export interface CardSlotProps {
+  readonly card: ItemCard;
+}
+
+export interface ItemSlots {
+  readonly actions?: readonly SlotEntry<ItemSlotProps>[];
+  readonly panels?: readonly SlotEntry<ItemSlotProps>[];
+  readonly cardActions?: readonly SlotEntry<CardSlotProps>[];
+  readonly header?: readonly SlotEntry<object>[];
+}
+
+export type CollectedSlots = { readonly [K in keyof ItemSlots]-?: NonNullable<ItemSlots[K]> };
+
+export const noSlots: CollectedSlots = { actions: [], panels: [], cardActions: [], header: [] };
+
+const byOrder = <P>(entries: readonly SlotEntry<P>[]) => [...entries].sort((a, b) => a.order - b.order);
+
+/** Führt die Slots aller Bereiche zusammen, je Slot nach `order`. Zwei Einträge mit derselben `order` sind ein Fehler. */
+export function collectSlots(areas: readonly ItemSlots[]): CollectedSlots {
+  const collected: CollectedSlots = {
+    actions: byOrder(areas.flatMap((a) => a.actions ?? [])),
+    panels: byOrder(areas.flatMap((a) => a.panels ?? [])),
+    cardActions: byOrder(areas.flatMap((a) => a.cardActions ?? [])),
+    header: byOrder(areas.flatMap((a) => a.header ?? [])),
+  };
+  for (const [name, entries] of Object.entries(collected) as [string, readonly SlotEntry<never>[]][]) {
+    const orders = entries.map((e) => e.order);
+    if (new Set(orders).size !== orders.length) throw new Error(`Slot ${name}: order doppelt (${orders.join(', ')})`);
+  }
+  return collected;
+}
+
+export const ItemSlotsContext = createContext<CollectedSlots>(noSlots);
+
+/** Gesammelte Slots, bereitgestellt von `routes/root.tsx` (in Tests direkt über `ItemSlotsContext`). */
+export function useItemSlots(): CollectedSlots {
+  return useContext(ItemSlotsContext);
+}
