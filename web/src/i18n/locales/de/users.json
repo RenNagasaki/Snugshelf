@@ -28,7 +28,15 @@
       "makeUser": "Zum User machen",
       "delete": "Löschen",
       "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
-      "confirmDelete": "{{name}} endgültig löschen"
+      "confirmDelete": "{{name}} endgültig löschen",
+      "maxAge": "Altersfreigabe",
+      "maxAgeFor": "Altersfreigabe für {{name}}",
+      "maxAgeNone": "keine Grenze",
+      "maxAgeValue": "bis {{age}}",
+      "unratedFor": "Ohne Freigabe für {{name}}",
+      "unratedShow": "ohne Freigabe zeigen",
+      "unratedHide": "ohne Freigabe verbergen",
+      "restrictionsAdmin": "gilt nicht für Admins"
     }
   },
   "nav": {

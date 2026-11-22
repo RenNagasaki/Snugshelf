@@ -290,7 +290,7 @@ export interface paths {
         get?: never;
         /**
          * Set watched, favorite or rating (0-100, clearRating removes it) of an item for the signed-in user. Watched on a show or season applies to its visible episodes. Returns the new user state.
-         * @description 400 item.state_invalid. 404 item.not_found (also for items the user may not see).
+         * @description 400 item.state_invalid, item.state_too_large (more than 5000 episodes). 404 item.not_found (also for items the user may not see).
          */
         put: operations["setItemState"];
         post?: never;
@@ -2067,15 +2067,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

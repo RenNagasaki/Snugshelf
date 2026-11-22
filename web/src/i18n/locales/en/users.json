@@ -28,7 +28,15 @@
       "makeUser": "Make user",
       "delete": "Delete",
       "purgeHistory": "Delete watch history instead of anonymizing it",
-      "confirmDelete": "Delete {{name}} for good"
+      "confirmDelete": "Delete {{name}} for good",
+      "maxAge": "Age rating",
+      "maxAgeFor": "Age rating for {{name}}",
+      "maxAgeNone": "no limit",
+      "maxAgeValue": "up to {{age}}",
+      "unratedFor": "Unrated for {{name}}",
+      "unratedShow": "show unrated",
+      "unratedHide": "hide unrated",
+      "restrictionsAdmin": "does not apply to admins"
     }
   },
   "nav": {
