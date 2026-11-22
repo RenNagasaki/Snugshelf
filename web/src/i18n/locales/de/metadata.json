@@ -48,6 +48,7 @@
     "item": {
       "not_found": "Diesen Eintrag gibt es nicht.",
       "not_removed": "Nur entfernte Einträge lassen sich endgültig löschen.",
+      "in_use": "Dieser Eintrag wird gerade abgespielt. Erst die Wiedergabe beenden.",
       "purge_required": "Einträge werden nur endgültig gelöscht, und nur wenn sie entfernt sind.",
       "ordering_unavailable": "Diese Episodenordnung ist nicht verfügbar.",
       "setting_invalid": "Eine Einstellung ist ungültig.",

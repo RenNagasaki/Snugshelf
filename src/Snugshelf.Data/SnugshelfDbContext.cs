@@ -71,6 +71,10 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<UserItemState> UserItemStates => Set<UserItemState>();
 
+    public DbSet<PlaybackSession> PlaybackSessions => Set<PlaybackSession>();
+
+    public DbSet<UserShowPrefs> UserShowPrefs => Set<UserShowPrefs>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

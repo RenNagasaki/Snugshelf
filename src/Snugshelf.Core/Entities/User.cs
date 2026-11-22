@@ -34,6 +34,18 @@ public sealed class User : Entity, IVersioned
     /// <summary>Items ohne Freigabe, wirkt nur mit <see cref="MaxAge"/>.</summary>
     public UnratedPolicy UnratedPolicy { get; set; } = UnratedPolicy.Hide;
 
+    /// <summary>Höchstzahl aktiver Sessions (D30), leer oder 0 = unbegrenzt, negativ nie gespeichert (D39).</summary>
+    public int? MaxStreams { get; set; }
+
+    /// <summary>Höchstzahl gleichzeitiger Transcodes (D30, D39).</summary>
+    public int? MaxTranscodes { get; set; }
+
+    /// <summary>Höchste Bitrate in bit/s für Remote-Clients (PLAYBACK „Limit“, D39).</summary>
+    public long? MaxRemoteBitrate { get; set; }
+
+    /// <summary>Spurwahl und Qualität als JSON (Schema M3 Welle 0b, D81), leer = Standard.</summary>
+    public string? PlaybackPrefs { get; set; }
+
     /// <summary>Systemuser wie <c>deleted</c> (D37): nie anmeldbar, nie in <c>/users</c>.</summary>
     public bool IsSystem { get; set; }
 

@@ -48,6 +48,7 @@
     "item": {
       "not_found": "This item does not exist.",
       "not_removed": "Only removed items can be purged.",
+      "in_use": "This item is playing right now. Stop playback first.",
       "purge_required": "Items are only purged, and only once they are removed.",
       "ordering_unavailable": "This episode ordering is not available.",
       "setting_invalid": "A setting is not valid.",

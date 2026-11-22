@@ -881,6 +881,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PlaybackSessionId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("PlayedAt")
                         .HasColumnType("INTEGER");
 
@@ -889,11 +892,86 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PlaybackSessionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PlayEvent_PerSession")
+                        .HasFilter("\"PlaybackSessionId\" IS NOT NULL");
+
                     b.HasIndex("ItemId", "PlayedAt");
 
                     b.HasIndex("UserId", "ItemId", "PlayedAt");
 
                     b.ToTable("PlayEvent", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.PlaybackSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("EndedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsRemote")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastStreamedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("MediaVersionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("PausedSince")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("PositionTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PlaybackSession_OpenPerDevice")
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("MediaVersionId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EndedAt", "LastStreamedAt");
+
+                    b.ToTable("PlaybackSession", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.RefreshToken", b =>
@@ -1050,6 +1128,15 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int?>("MaxAge")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("MaxRemoteBitrate")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MaxStreams")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MaxTranscodes")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1063,6 +1150,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlaybackPrefs")
+                        .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Role")
@@ -1166,6 +1257,29 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasIndex("LibraryId");
 
                     b.ToTable("UserLibraryAccess", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.UserShowPrefs", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AudioLang")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SubtitleMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "ShowId");
+
+                    b.HasIndex("ShowId");
+
+                    b.ToTable("UserShowPrefs", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Credit", b =>
@@ -1343,6 +1457,38 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Snugshelf.Core.Entities.PlaybackSession", null)
+                        .WithMany()
+                        .HasForeignKey("PlaybackSessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.PlaybackSession", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.MediaVersion", null)
+                        .WithMany()
+                        .HasForeignKey("MediaVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1399,6 +1545,21 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.UserShowPrefs", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

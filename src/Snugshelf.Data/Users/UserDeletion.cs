@@ -30,11 +30,12 @@ public interface IUserDeletionStep
     Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken);
 }
 
-/// <summary>Die Schritte für die Tabellen des Kerns (M0, ab M2 die Historie aus <c>Data/History</c>).</summary>
+/// <summary>Die Schritte für die Tabellen des Kerns (M0, ab M2 die Historie aus <c>Data/History</c>, ab M3 die Sessions aus <c>Data/Playback</c>).</summary>
 public static class CoreUserDeletionSteps
 {
     public static IReadOnlyList<IUserDeletionStep> All { get; } =
     [
+        new Playback.PlaybackUserDeletionStep(),
         new DevicesStep(),
         new PasswordResetCodesStep(),
         new InvitationsStep(),

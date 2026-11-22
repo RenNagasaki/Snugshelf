@@ -2,8 +2,8 @@ namespace Snugshelf.Core.Entities;
 
 /// <summary>
 /// Eine Wiedergabe, die die Gesehen-Schwelle erreicht hat, ein importierter View oder eine manuelle Markierung
-/// (DATA_MODEL „Was ein <c>PlayEvent</c> ist“, D22, D28). Historie ist nie <c>PlaybackSession</c>. In M2 ohne
-/// <c>PlaybackSessionId</c> (M3) und ohne Import-Schlüssel (M3.5, DATA_MODEL „Migrationsreihenfolge“).
+/// (DATA_MODEL „Was ein <c>PlayEvent</c> ist“, D22, D28). Historie ist nie <c>PlaybackSession</c>. Ohne Import-Schlüssel
+/// bis M3.5 (DATA_MODEL „Migrationsreihenfolge“).
 /// </summary>
 public sealed class PlayEvent : Entity
 {
@@ -17,6 +17,12 @@ public sealed class PlayEvent : Entity
     public long? DurationTicks { get; set; }
 
     public PlayOrigin Origin { get; set; }
+
+    /// <summary>
+    /// Die Session, aus der ein <see cref="PlayOrigin.Session"/>-Event entstand (M3, D28): partieller Unique-Index, höchstens
+    /// ein Event je Session. FK <c>SET NULL</c>, das Aufräumen der Sessions löscht nie Historie.
+    /// </summary>
+    public Guid? PlaybackSessionId { get; set; }
 }
 
 /// <summary>Herkunft eines <see cref="PlayEvent"/> (als Text gespeichert).</summary>

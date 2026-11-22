@@ -49,7 +49,7 @@ public interface IItemMergeParticipant
     Task<IReadOnlyList<string>> LockKeysAsync(SnugshelfDbContext db, ItemMerge merge, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Lehnt ab, wenn das Zusammenführen jetzt nicht sein darf (offene Session ab M3, Kandidat in <c>EXECUTING</c> ab M4).
+    /// Lehnt ab, wenn das Zusammenführen jetzt nicht sein darf (Kandidat in <c>EXECUTING</c> ab M4; offene Sessions hängt <c>streaming</c> um, D80).
     /// Der Aufrufer führt dann nicht zusammen und meldet einen Hinweis mit <see cref="PurgeRefusal.Code"/>.
     /// </summary>
     Task<PurgeRefusal?> CheckAsync(SnugshelfDbContext db, ItemMerge merge, CancellationToken cancellationToken);

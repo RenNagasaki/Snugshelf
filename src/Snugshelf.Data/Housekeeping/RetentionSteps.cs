@@ -14,8 +14,8 @@ namespace Snugshelf.Data.Housekeeping;
 
 // Aufbewahrungsfristen der Tabellen aus M0/M1 (D57, D66, DATA_MODEL Block `Job`, Zeile `housekeeping`). Jeder Schritt
 // löscht per ExecuteDeleteAsync in Batches, die Bedingung steht im selben DELETE. Tabellen späterer Meilensteine bringen
-// ihre Schritte mit, ebenso die Anpassung von `devices` (Sessions M3, ApiKey M5) und `media-version-tombstones`
-// (Sessions M3, Kandidaten M4).
+// ihre Schritte mit, ebenso die Anpassung von `devices` (ApiKey M5) und `media-version-tombstones` (Kandidaten M4).
+// Sessions (M3, D80): `playback-sessions` läuft vor `devices`, beide anderen lassen Zeilen stehen, auf die eine zeigt.
 
 /// <summary>Feste Fristen aus DATA_MODEL (nicht einstellbar).</summary>
 public static class HousekeepingPeriods
@@ -137,10 +137,31 @@ public sealed class RefreshTokenRetentionStep(HousekeepingOptions options) : IHo
 }
 
 /// <summary>
+/// Beendete <c>PlaybackSession</c>s nach <c>Playback:SessionRetentionDays</c> (D80), vor <c>devices</c> und
+/// <c>media-version-tombstones</c> (FK <c>RESTRICT</c>). PlayEvents bleiben, ihr <c>PlaybackSessionId</c> wird per FK
+/// <c>SET NULL</c> leer.
+/// </summary>
+public sealed class PlaybackSessionRetentionStep(SnugshelfSettings settings, HousekeepingOptions options) : IHousekeepingStep
+{
+    public string Name => "playback-sessions";
+
+    public int Order => 35;
+
+    public Task<HousekeepingStepResult> RunAsync(SnugshelfDbContext db, HousekeepingContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(context);
+        var cutoff = context.Now - TimeSpan.FromDays(settings.Playback.SessionRetentionDays);
+        return HousekeepingDelete.BatchAsync(db.PlaybackSessions, s => s.EndedAt != null && s.EndedAt < cutoff,
+            options.BatchSize, cancellationToken);
+    }
+}
+
+/// <summary>
 /// <c>Device</c>-Zeilen ohne gültiges <c>RefreshToken</c>, deren <c>LastSeenAt</c> älter als <c>Auth:RefreshDays</c> ist
 /// (D57, D66 Punkt 2): Ihre Access-Tokens sind längst abgelaufen. Beide Bedingungen im selben <c>DELETE</c>, so trifft
-/// ein eben ausgegebenes Token das Löschen nicht. <c>ApiKey</c> (M5) und <c>PlaybackSession</c> (M3) kommen mit ihren
-/// Tabellen dazu.
+/// ein eben ausgegebenes Token das Löschen nicht. Ohne <c>PlaybackSession</c> (FK <c>RESTRICT</c>, D80), <c>ApiKey</c> (M5)
+/// kommt mit seiner Tabelle dazu.
 /// </summary>
 public sealed class DeviceRetentionStep(SnugshelfSettings settings, HousekeepingOptions options) : IHousekeepingStep
 {
@@ -155,9 +176,11 @@ public sealed class DeviceRetentionStep(SnugshelfSettings settings, Housekeeping
         var now = context.Now;
         var cutoff = now - TimeSpan.FromDays(settings.Auth.RefreshDays);
         var tokens = db.RefreshTokens;
+        var sessions = db.PlaybackSessions;
         return HousekeepingDelete.BatchAsync(db.Devices,
             d => d.LastSeenAt < cutoff
-                && !tokens.Any(t => t.DeviceId == d.Id && t.ExpiresAt > now && t.RevokedAt == null && t.ReplacedAt == null),
+                && !tokens.Any(t => t.DeviceId == d.Id && t.ExpiresAt > now && t.RevokedAt == null && t.ReplacedAt == null)
+                && !sessions.Any(s => s.DeviceId == d.Id),
             options.BatchSize, cancellationToken);
     }
 }
@@ -225,8 +248,8 @@ public sealed class JobRetentionStep(SnugshelfSettings settings, HousekeepingOpt
 }
 
 /// <summary>
-/// <c>MediaVersion</c>-Grabsteine (<c>RemovedAt</c>), soweit in M1 bestimmbar: Sessions (M3) und Kandidaten (M4) gibt es
-/// noch nicht, also zeigt nichts auf sie. Unter <c>scan:{lib}</c> aller Bibliotheken per <c>TryAcquireAsync</c> (D66
+/// <c>MediaVersion</c>-Grabsteine (<c>RemovedAt</c>), auf die keine <c>PlaybackSession</c> mehr zeigt (D80, nach
+/// <c>playback-sessions</c>). Kandidaten (M4) kommen mit ihrer Tabelle dazu. Unter <c>scan:{lib}</c> aller Bibliotheken per <c>TryAcquireAsync</c> (D66
 /// Punkt 2), ist einer belegt, setzt der Schritt aus. Dateien und Spuren gehen per FK <c>CASCADE</c> mit.
 /// </summary>
 public sealed class MediaVersionTombstoneStep(IJobLock locks, HousekeepingOptions options) : IHousekeepingStep
@@ -241,7 +264,9 @@ public sealed class MediaVersionTombstoneStep(IJobLock locks, HousekeepingOption
         if (!await db.MediaVersions.AnyAsync(v => v.RemovedAt != null, cancellationToken).ConfigureAwait(false))
             return new HousekeepingStepResult(0);
         await using var held = await HousekeepingLocks.TryAcquireEachScanAsync(db, locks, cancellationToken).ConfigureAwait(false);
-        return await HousekeepingDelete.BatchAsync(db.MediaVersions, v => v.RemovedAt != null, options.BatchSize, cancellationToken).ConfigureAwait(false);
+        var sessions = db.PlaybackSessions;
+        return await HousekeepingDelete.BatchAsync(db.MediaVersions, v => v.RemovedAt != null && !sessions.Any(s => s.MediaVersionId == v.Id),
+            options.BatchSize, cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -255,6 +280,7 @@ public static class HousekeepingServices
         services.AddSingleton<IHousekeepingStep, SecurityAuditRetentionStep>();
         services.AddSingleton<IHousekeepingStep, SecurityAuditIpTruncationStep>();
         services.AddSingleton<IHousekeepingStep, RefreshTokenRetentionStep>();
+        services.AddSingleton<IHousekeepingStep, PlaybackSessionRetentionStep>();
         services.AddSingleton<IHousekeepingStep, DeviceRetentionStep>();
         services.AddSingleton<IHousekeepingStep, PasswordResetCodeRetentionStep>();
         services.AddSingleton<IHousekeepingStep, InvitationRetentionStep>();

@@ -20,6 +20,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(16);
         builder.Property(u => u.Locale).HasMaxLength(16);
         builder.Property(u => u.UnratedPolicy).HasConversion<string>().HasMaxLength(16);
+        builder.Property(u => u.PlaybackPrefs).HasMaxLength(2000);
         // Systemuser deleted (D37, M0 T11): kommt mit der Migration, damit es ihn in jeder DB genau einmal gibt.
         builder.HasData(new User
         {
