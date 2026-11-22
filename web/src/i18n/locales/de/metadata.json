@@ -71,7 +71,10 @@
       "ordering_failed": "Die Episodenordnung ließ sich nicht laden.",
       "rating_unmapped": "Einträge dieser Bibliothek haben eine Freigabe ohne Altersstufe für das gewählte Land. User mit Altersgrenze sehen sie als ohne Freigabe.",
       "reactivate_ambiguous": "Ein neuer Eintrag passt über seine ID zu einem entfernten oder fehlenden Eintrag, ließ sich aber nicht eindeutig zusammenführen. Details stehen darunter.",
-      "reactivated": "Ein neuer Eintrag wurde über seine ID mit einem entfernten oder fehlenden Eintrag zusammengeführt. Der Eintrag behält dessen ID und Verlauf."
+      "reactivated": "Ein neuer Eintrag wurde über seine ID mit einem entfernten oder fehlenden Eintrag zusammengeführt. Der Eintrag behält dessen ID und Verlauf.",
+      "versions_ambiguous": "Zwei Einträge passen über ihre ID zueinander, ließen sich aber nicht eindeutig als Versionen zusammenführen (mehrere Kandidaten oder abweichende IDs). Details stehen darunter.",
+      "versions_merged": "Zwei Einträge mit derselben ID wurden zu einem Eintrag mit mehreren Versionen zusammengeführt. Er behält die ID des älteren Eintrags und den Verlauf beider.",
+      "versions_unconfirmed": "Zwei Einträge haben dieselbe ID, sie ist aber nicht auf beiden Seiten durch NFO, Pfad-Tag oder manuelle Zuordnung bestätigt. Ordne einen der beiden manuell zu, dann werden sie als Versionen zusammengeführt."
     }
   }
 }

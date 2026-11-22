@@ -21,7 +21,9 @@
     },
     "result": {
       "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
-      "reactivated": "Zusammengeführt"
+      "reactivated": "Zusammengeführt",
+      "versions-ambiguous": "Versionen nicht eindeutig",
+      "versions-merged": "Versionen zusammengeführt"
     }
   },
   "admin": {
