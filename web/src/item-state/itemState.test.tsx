@@ -1,0 +1,127 @@
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createApiClient } from '../api/client';
+import { ServicesProvider, type AppServices } from '../app/context';
+import type { AuthSession, AuthState } from '../auth/session';
+import type { EventHub } from '../events/eventHub';
+import { initI18n } from '../i18n';
+import { itemKeys, type ItemCard, type ItemDetail, type UserState } from '../ui/items';
+import { CardStateActions, ItemStateActions } from './ItemStateActions';
+import { isWatched, optimisticState, ratingToStars, starsToRating, emptyPatch } from './state';
+
+const state: UserState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 5, unwatchedCount: null };
+
+describe('state', () => {
+  it('Sterne ↔ Bewertung in 20er-Schritten', () => {
+    expect(starsToRating(1)).toBe(20);
+    expect(starsToRating(5)).toBe(100);
+    expect(starsToRating(7)).toBe(100);
+    expect(ratingToStars(null)).toBe(0);
+    expect(ratingToStars(80)).toBe(4);
+    expect(ratingToStars(50)).toBe(3);
+  });
+
+  it('gesehen: Film über watched, Serie über unwatchedCount', () => {
+    expect(isWatched('movie', { ...state, watched: true })).toBe(true);
+    expect(isWatched('show', { ...state, unwatchedCount: 0 })).toBe(true);
+    expect(isWatched('show', { ...state, unwatchedCount: 2 })).toBe(false);
+    expect(isWatched('season', state)).toBe(false);
+  });
+
+  it('vermuteter Stand: null bleibt, clearRating entfernt', () => {
+    const watched = optimisticState('movie', state, { ...emptyPatch, watched: true });
+    expect(watched).toMatchObject({ watched: true, playCount: 1, positionTicks: 0, favorite: false });
+    expect(optimisticState('movie', { ...state, rating: 60 }, { ...emptyPatch, clearRating: true }).rating).toBeNull();
+    expect(optimisticState('show', { ...state, unwatchedCount: 4 }, { ...emptyPatch, watched: true }).unwatchedCount).toBe(0);
+    expect(optimisticState('show', { ...state, unwatchedCount: 0 }, { ...emptyPatch, watched: false }).unwatchedCount).toBe(0);
+    expect(optimisticState('movie', state, emptyPatch)).toEqual(state);
+  });
+});
+
+function services(fetch: (request: Request) => Promise<Response>, auth: AuthState): AppServices {
+  const session = { subscribe: () => () => undefined, getState: () => auth } as unknown as AuthSession;
+  return { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+}
+
+const signedIn: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
+const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+const detail = { id: 'item-1', kind: 'movie', title: 'Big Buck Bunny', userState: state } as unknown as ItemDetail;
+
+/** Rendert die Knöpfe mit dem Item aus dem Cache, damit die optimistische Anzeige sichtbar wird. */
+function renderDetail(fetch: (request: Request) => Promise<Response>, auth: AuthState = signedIn) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(itemKeys.detail('item-1'), detail);
+  function FromCache() {
+    const item = useQuery({ queryKey: itemKeys.detail('item-1'), queryFn: () => detail });
+    return item.data === undefined ? null : <ItemStateActions item={item.data} />;
+  }
+  render(
+    <ServicesProvider services={services(fetch, auth)}>
+      <QueryClientProvider client={client}>
+        <FromCache />
+      </QueryClientProvider>
+    </ServicesProvider>,
+  );
+  return client;
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('ItemStateActions', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  it('sendet den Patch, zeigt den Stand sofort und übernimmt die Antwort', async () => {
+    const bodies: unknown[] = [];
+    let release: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = renderDetail(async (request) => {
+      bodies.push(await request.json());
+      await answered;
+      return json({ ...state, watched: true, playCount: 2, positionTicks: 0 });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Watched' }));
+    // Vor der Antwort: schon gedrückt (optimistisch).
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Watched' }).getAttribute('aria-pressed')).toBe('true');
+    });
+    expect(client.getQueryData<ItemDetail>(itemKeys.detail('item-1'))?.userState.playCount).toBe(1);
+    expect(client.getQueryData<ItemDetail>(itemKeys.detail('item-1'))?.userState.positionTicks).toBe(0);
+    release();
+    await waitFor(() => {
+      expect(client.getQueryData<ItemDetail>(itemKeys.detail('item-1'))?.userState.playCount).toBe(2);
+    });
+    expect(bodies).toEqual([{ watched: true, favorite: null, rating: null, clearRating: null }]);
+  });
+
+  it('nimmt den Stand bei einem Fehler zurück und zeigt den Text', async () => {
+    const client = renderDetail(() => json({ code: 'item.state_too_large', status: 400, title: 'x' }, 400));
+    fireEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    expect(await screen.findByText(/Too many episodes at once/)).toBeDefined();
+    expect(client.getQueryData<ItemDetail>(itemKeys.detail('item-1'))?.userState.rating).toBeNull();
+    expect(screen.getByRole('button', { name: '4 stars' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('nicht angemeldet: nichts', () => {
+    renderDetail(() => json({}), { status: 'signedOut', revoked: false });
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('Karte: Gesehen-Schalter mit Titel', () => {
+    const card = { ...detail, userState: { ...state, watched: true } } as unknown as ItemCard;
+    render(
+      <ServicesProvider services={services(() => json({}), signedIn)}>
+        <QueryClientProvider client={new QueryClient()}>
+          <CardStateActions card={card} />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Watched: Big Buck Bunny' }).getAttribute('aria-pressed')).toBe('true');
+  });
+});

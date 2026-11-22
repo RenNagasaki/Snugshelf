@@ -2,11 +2,83 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type InvitationCreated, type ResetCodeCreated, type UserView } from '../api/client';
+import type { components } from '../api/schema.gen';
 import { codeLink } from '../auth/fragment';
 import { useAuth, useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { CopyField, ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
+
+type UserPatch = components['schemas']['UserPatchRequest'];
+
+/** Stufen der Altersfreigabe (`AgeRatingStages` im Server, D66), leer = keine Grenze. */
+const ageStages = [0, 6, 12, 16, 18] as const;
+
+/** Auswahlwert ↔ `maxAge` der API (`''` = keine Grenze). */
+function maxAgeValue(maxAge: UserView['maxAge']): string {
+  return maxAge === null ? '' : String(maxAge);
+}
+
+/** Body für `PATCH /users/{id}` aus dem Auswahlwert: `clearMaxAge` statt `null`, weil `null` „unverändert“ heißt. */
+function maxAgePatch(value: string): UserPatch {
+  return value === '' ? { clearMaxAge: true } : { maxAge: Number(value) };
+}
+
+function AgeOptions() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <option value="">{t('admin.users.maxAgeNone')}</option>
+      {ageStages.map((age) => (
+        <option key={age} value={String(age)}>
+          {t('admin.users.maxAgeValue', { age })}
+        </option>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Altersfreigabe eines Users (Plan `m2-state`, `PATCH /users/{id}`): `maxAge` und `unratedPolicy`. Für Admins
+ * ausgegraut mit Hinweis, die Grenze gilt für sie nicht (`VisibleItemsFor`).
+ */
+function UserRestrictions({ user, onChange }: { readonly user: UserView; readonly onChange: (body: UserPatch) => void }) {
+  const { t } = useTranslation();
+  const isAdmin = user.role === 'admin';
+  const hintId = `restrictions-hint-${user.id}`;
+  return (
+    <div className="restrictions">
+      <select
+        aria-label={t('admin.users.maxAgeFor', { name: user.name })}
+        aria-describedby={isAdmin ? hintId : undefined}
+        disabled={isAdmin}
+        value={maxAgeValue(user.maxAge)}
+        onChange={(e) => {
+          onChange(maxAgePatch(e.target.value));
+        }}
+      >
+        <AgeOptions />
+      </select>
+      <select
+        aria-label={t('admin.users.unratedFor', { name: user.name })}
+        aria-describedby={isAdmin ? hintId : undefined}
+        disabled={isAdmin}
+        value={user.unratedPolicy}
+        onChange={(e) => {
+          onChange({ unratedPolicy: e.target.value });
+        }}
+      >
+        <option value="show">{t('admin.users.unratedShow')}</option>
+        <option value="hide">{t('admin.users.unratedHide')}</option>
+      </select>
+      {isAdmin && (
+        <span id={hintId} className="hint">
+          {t('admin.users.restrictionsAdmin')}
+        </span>
+      )}
+    </div>
+  );
+}
 
 function useCodeLink(kind: 'invite' | 'reset', code: string): string {
   const { baseUrl } = useServices();
@@ -37,6 +109,7 @@ export function AdminUsersPage() {
   // Bibliotheksauswahl beim Einladen (ROADMAP M1): nur für die Rolle User, Admins sehen alles.
   const libraries = useLibraries();
   const [libraryIds, setLibraryIds] = useState<readonly string[]>([]);
+  const [inviteMaxAge, setInviteMaxAge] = useState('');
   const toggleLibrary = (id: string, checked: boolean) => {
     setLibraryIds((ids) => (checked ? [...ids, id] : ids.filter((i) => i !== id)));
   };
@@ -61,9 +134,11 @@ export function AdminUsersPage() {
     event.preventDefault();
     setReset(null);
     run.mutate(async () => {
-      const body = { role, isGuest, maxAge: null, libraryIds: role === 'user' ? [...libraryIds] : null };
+      const maxAge = role === 'user' && inviteMaxAge !== '' ? Number(inviteMaxAge) : null;
+      const body = { role, isGuest, maxAge, libraryIds: role === 'user' ? [...libraryIds] : null };
       setInvitation(unwrap(await api.POST('/api/v1/users/invite', { body })));
       setLibraryIds([]);
+      setInviteMaxAge('');
     });
   };
   const path = (user: UserView) => ({ params: { path: { id: user.id } } });
@@ -82,6 +157,9 @@ export function AdminUsersPage() {
     run.mutate(async () =>
       unwrap(await api.PATCH('/api/v1/users/{id}', { ...path(user), body: { role: user.role === 'admin' ? 'user' : 'admin' } })),
     );
+  };
+  const restrict = (user: UserView, body: UserPatch) => {
+    run.mutate(async () => unwrap(await api.PATCH('/api/v1/users/{id}', { ...path(user), body })));
   };
   const remove = (user: UserView) => {
     run.mutate(async () => {
@@ -121,6 +199,14 @@ export function AdminUsersPage() {
             {libraries.data?.every((l) => l.deletingAt !== null) === true && <p className="hint">{t('admin.users.noLibraries')}</p>}
           </fieldset>
         )}
+        {role === 'user' && (
+          <div className="field">
+            <label htmlFor="invite-max-age">{t('admin.users.maxAge')}</label>
+            <select id="invite-max-age" value={inviteMaxAge} onChange={(e) => { setInviteMaxAge(e.target.value); }}>
+              <AgeOptions />
+            </select>
+          </div>
+        )}
         <button type="submit" disabled={run.isPending}>
           {t('admin.users.createInvite')}
         </button>
@@ -135,6 +221,7 @@ export function AdminUsersPage() {
             <th scope="col">{t('account.role')}</th>
             <th scope="col">{t('admin.users.status')}</th>
             <th scope="col">{t('admin.users.lastLogin')}</th>
+            <th scope="col">{t('admin.users.maxAge')}</th>
             <th scope="col">{t('admin.users.actions')}</th>
           </tr>
         </thead>
@@ -148,6 +235,9 @@ export function AdminUsersPage() {
               <td>{t(`roles.${user.role}`)}{user.isGuest && `, ${t('admin.users.guest')}`}</td>
               <td>{user.disabled ? t('admin.users.disabled') : t('admin.users.active')}</td>
               <td>{formatDate(user.lastLoginAt, i18n.language)}</td>
+              <td>
+                <UserRestrictions user={user} onChange={(body) => { restrict(user, body); }} />
+              </td>
               <td className="actions">
                 <button type="button" onClick={() => { resetCode(user); }} aria-label={t('admin.users.resetCodeFor', { name: user.name })}>
                   {t('admin.users.resetCode')}

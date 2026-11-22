@@ -139,7 +139,6 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
             Assert.True(response.StatusCode == HttpStatusCode.NotImplemented, url + ": " + response.StatusCode);
             Assert.Equal("request.not_implemented", await ItemHost.CodeAsync(response));
         }
-        Assert.Equal(HttpStatusCode.NotImplemented, (await host.SendAsync(HttpMethod.Put, $"/items/{Guid.CreateVersion7()}/state", new { watched = true })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await host.SendAsync(HttpMethod.Get, "/items?sort=size")).StatusCode);
     }
 

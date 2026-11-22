@@ -42,13 +42,7 @@ public interface IUserItemStateService
 public static class UserStateErrors
 {
     public const string Invalid = "item.state_invalid";
-}
-
-/// <summary>Platzhalter der Welle 0b, registriert. <c>m2-state</c> füllt diese Datei.</summary>
-public sealed class UserItemStateService : IUserItemStateService
-{
-    public Task<StateResult> SetAsync(ItemViewer viewer, Guid itemId, StatePatch patch, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("PUT /items/{id}/state follows with plan m2-state.");
+    public const string TooLarge = "item.state_too_large";
 }
 
 /// <summary>Liest <see cref="UserStateView"/> für mehrere Items eines Users in wenigen Abfragen.</summary>

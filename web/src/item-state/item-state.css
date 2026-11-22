@@ -1,0 +1,37 @@
+/* Status-Knöpfe (Bereich item-state, Plan m2-state). */
+.item-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.item-state button[aria-pressed='true'],
+.card-state[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.item-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+}
+
+.item-rating legend {
+  padding: 0 0.25rem;
+  color: var(--muted);
+}
+
+.item-rating .star {
+  min-width: 2rem;
+  padding: 0.25rem;
+}
+
+.card-state {
+  min-width: 2rem;
+  padding: 0.25rem;
+}

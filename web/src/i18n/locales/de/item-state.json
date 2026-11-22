@@ -1,7 +1,19 @@
 {
+  "itemState": {
+    "group": "Eigener Status",
+    "watched": "Gesehen",
+    "watchedAll": "Alles gesehen",
+    "watchedFor": "Gesehen: {{title}}",
+    "favorite": "Favorit",
+    "rating": "Bewertung",
+    "stars_one": "{{count}} Stern",
+    "stars_other": "{{count}} Sterne",
+    "clearRating": "Bewertung entfernen"
+  },
   "errors": {
     "item": {
-      "state_invalid": "Diese Änderung des Status ist nicht gültig."
+      "state_invalid": "Diese Änderung des Status ist nicht gültig.",
+      "state_too_large": "Zu viele Episoden auf einmal (höchstens 5.000). Bitte einzelne Staffeln markieren."
     }
   }
 }
