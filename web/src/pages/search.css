@@ -1,0 +1,20 @@
+/* Suchfeld in der Kopfzeile und Trefferliste der Suchseite (Plan m2-search). */
+.search-box {
+  flex: 1 1 12rem;
+  max-width: 24rem;
+}
+.search-box input {
+  width: 100%;
+}
+.search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.search-results .poster-link:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}

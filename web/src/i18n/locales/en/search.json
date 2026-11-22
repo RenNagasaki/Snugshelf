@@ -1,6 +1,14 @@
 {
   "search": {
-    "title": "Search"
+    "title": "Search",
+    "label": "Search",
+    "placeholder": "Search titles (press /)",
+    "hint": "Type at least {{count}} characters to search movies, shows and episodes.",
+    "results": "Search results",
+    "count_one": "{{count}} result",
+    "count_other": "{{count}} results",
+    "noResults": "No results for “{{query}}”.",
+    "rateLimited": "Searching too fast. Results follow in a moment."
   },
   "errors": {
     "search": {

@@ -1,6 +1,14 @@
 {
   "search": {
-    "title": "Suche"
+    "title": "Suche",
+    "label": "Suche",
+    "placeholder": "Titel suchen (Taste /)",
+    "hint": "Mindestens {{count}} Zeichen eingeben, um Filme, Serien und Episoden zu suchen.",
+    "results": "Suchergebnisse",
+    "count_one": "{{count}} Treffer",
+    "count_other": "{{count}} Treffer",
+    "noResults": "Keine Treffer für „{{query}}“.",
+    "rateLimited": "Zu schnell gesucht. Die Treffer folgen gleich."
   },
   "errors": {
     "search": {

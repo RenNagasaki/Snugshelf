@@ -9,7 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
  * Lokal startet Playwright zwei Server (e2e/serve.mjs). Die CI setzt E2E_PREFIX_URL und E2E_LAN_URL auf
  * Container des geprüften Images, dann startet hier kein Server.
  * Die Admin-Abläufe (admin.spec.ts, M1) laufen je Lauf nach der Ersteinrichtung (Projekte `<lauf>-admin` mit
- * `dependencies`), weil sie den Admin aus onboarding.spec.ts brauchen.
+ * `dependencies`), weil sie den Admin aus onboarding.spec.ts brauchen. Abläufe auf den Medien der Admin-Abläufe
+ * (search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
  */
 function lanAddress(): string {
   for (const list of Object.values(networkInterfaces())) {
@@ -50,6 +51,7 @@ const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
 
 const adminSpec = /admin\.spec\.ts$/;
+const itemSpec = /search\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 
@@ -64,10 +66,12 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', testIgnore: adminSpec, use: prefixUse },
-    { name: 'lan', testIgnore: adminSpec, use: lanUse },
+    { name: 'prefix', testIgnore: [adminSpec, itemSpec], use: prefixUse },
+    { name: 'lan', testIgnore: [adminSpec, itemSpec], use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
+    { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },
+    { name: 'lan-items', testMatch: itemSpec, dependencies: ['lan-admin'], use: lanUse },
   ],
   webServer: external
     ? []
