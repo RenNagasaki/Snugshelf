@@ -1,1 +1,37 @@
-{}
+{
+  "itemEdit": {
+    "open": "Edit metadata",
+    "title": "Edit metadata: {{title}}",
+    "lockHint": "Every field you change is locked when you save: a metadata refresh no longer overwrites it. Unlock a field to let the refresh fill it again. External IDs are changed with “Fix match” (page “Unmatched”).",
+    "fields": {
+      "title": "Title",
+      "sortTitle": "Sort title",
+      "originalTitle": "Original title",
+      "year": "Year",
+      "releaseDate": "Release date",
+      "rating": "Rating (0–100)",
+      "contentRating": "Content rating",
+      "summary": "Summary",
+      "genres": "Genres",
+      "tags": "Tags",
+      "episodeOrdering": "Episode ordering"
+    },
+    "orderingLibrary": "As set for the library",
+    "locked": "Locked.",
+    "unlocking": "Will be unlocked on save.",
+    "unlock": "Unlock",
+    "keepLock": "Keep locked",
+    "keepLockFor": "Keep locked: {{field}}",
+    "unlockFor": "Unlock {{field}}",
+    "addTerm": "Add",
+    "addTermTo": "Add to {{field}}",
+    "removeTerm": "Remove {{term}}",
+    "invalid": {
+      "required": "This field cannot be emptied.",
+      "range": "Enter a whole number from {{min}} to {{max}}."
+    },
+    "conflict": "The item was changed in the meantime. Reload to save on top of the current state, your entries stay.",
+    "reload": "Reload",
+    "save": "Save"
+  }
+}

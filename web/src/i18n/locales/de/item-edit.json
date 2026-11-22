@@ -1,1 +1,37 @@
-{}
+{
+  "itemEdit": {
+    "open": "Metadaten bearbeiten",
+    "title": "Metadaten bearbeiten: {{title}}",
+    "lockHint": "Jedes Feld, das du änderst, wird beim Speichern fest: Eine Aktualisierung der Metadaten überschreibt es dann nicht mehr. Löse die Sperre, damit die Aktualisierung es wieder füllt. Externe IDs änderst du über „Zuordnung korrigieren“ (Seite „Ungematcht“).",
+    "fields": {
+      "title": "Titel",
+      "sortTitle": "Sortiertitel",
+      "originalTitle": "Originaltitel",
+      "year": "Jahr",
+      "releaseDate": "Erscheinungsdatum",
+      "rating": "Bewertung (0–100)",
+      "contentRating": "Altersfreigabe",
+      "summary": "Inhalt",
+      "genres": "Genres",
+      "tags": "Tags",
+      "episodeOrdering": "Episodenordnung"
+    },
+    "orderingLibrary": "Wie in der Bibliothek eingestellt",
+    "locked": "Fest.",
+    "unlocking": "Wird beim Speichern freigegeben.",
+    "unlock": "Sperre lösen",
+    "keepLock": "Fest lassen",
+    "keepLockFor": "Fest lassen: {{field}}",
+    "unlockFor": "Sperre lösen: {{field}}",
+    "addTerm": "Hinzufügen",
+    "addTermTo": "Hinzufügen zu {{field}}",
+    "removeTerm": "{{term}} entfernen",
+    "invalid": {
+      "required": "Dieses Feld lässt sich nicht leeren.",
+      "range": "Gib eine ganze Zahl von {{min}} bis {{max}} ein."
+    },
+    "conflict": "Das Item wurde inzwischen geändert. Lade neu, um auf den aktuellen Stand zu speichern, deine Eingaben bleiben.",
+    "reload": "Neu laden",
+    "save": "Speichern"
+  }
+}

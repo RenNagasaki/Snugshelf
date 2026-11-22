@@ -167,7 +167,7 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - [x] Home-Hubs, Bibliotheksraster (virtualisiert, Filter/Sortierung), Detailseiten Film/Serie/Staffel
 - [x] Suche über `ISearchIndex` (Postgres `pg_trgm`/`tsvector`, SQLite FTS5)
 - [x] Gesehen/Ungesehen mit `PlayEvent(Origin=Manual)` nach D28 (die Tabelle `PlayEvent` kommt dafür schon hier), `PlayCount` als Cache aus Events (D31), Favoriten, Bewertung, Einstellungen für die Altersfreigabe pro User
-- [ ] Metadaten-Editor (Admin, ohne externe IDs, die ändert der Fix-Match samt `ItemIdentityChanged`, D63)
+- [x] Metadaten-Editor (Admin, ohne externe IDs, die ändert der Fix-Match samt `ItemIdentityChanged`, D63)
 - [x] Versionen zusammenführen: zwei aktive Items derselben Bibliothek mit derselben sicheren externen ID (1080p und 4K in zwei Ordnern, Serie über zwei Platten) als ein Item mit mehreren Versionen, dazu Versionen des Ziels mit lange fehlenden Dateien als Grabstein (D67 Punkt 3 und 4)
 - [ ] Barrierefreiheit WCAG 2.2 AA als Grundlage, axe-Prüfung in der E2E-Stufe
 - [ ] A-1 nachmessen: B6 (`LibraryDeleteBenchmark`) mit 1 Mio. `PlayEvent`s auf der gelöschten Bibliothek, beide Provider, Batch-Größe 500 bestätigen oder anpassen (aus der Abnahme M1 verschoben)

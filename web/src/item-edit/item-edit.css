@@ -1,0 +1,62 @@
+/* Metadaten-Editor (Bereich item-edit, Plan m2-metadata-editor). Keine Inline-Styles (CSP style-src 'self'). */
+.item-editor {
+  width: min(48rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.item-editor::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.item-editor h2 {
+  margin-top: 0;
+}
+
+.item-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0 1rem;
+}
+
+.item-editor-field textarea,
+.item-editor-field input:not([type='date']) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.item-editor .lock-state {
+  margin: 0.25rem 0 0;
+}
+
+.item-editor .terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
+.item-editor .terms li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.item-editor .term-list .toolbar input {
+  width: auto;
+  flex: 1 1 12rem;
+}
+
+.item-editor-conflict {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--warn);
+  border-radius: 0.375rem;
+}

@@ -389,6 +389,9 @@ public sealed partial class ItemService(
         }
         if (visibilityChanged.Count > 0)
             visibility.InvalidateItems(visibilityChanged);
+        // Erst nach dem Commit (ein gescheitertes Speichern endet oben): Client-Event `item` für offene Detailseiten und Raster
+        // (Plan m2-metadata-editor). Nachkommen mit neuer Altersfreigabe gehören dazu, sie können sichtbar oder verborgen werden.
+        events.Publish(new ItemsChanged(item.LibraryId, [item.Id, .. visibilityChanged.Where(changed => changed != item.Id)]));
 
         // D48: Die Ordnung je Serie betrifft die Identität, erst der Refresh ordnet die Episoden neu zu, dann das Event.
         if (newExtra is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
