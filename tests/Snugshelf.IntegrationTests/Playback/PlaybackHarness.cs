@@ -39,7 +39,7 @@ public static class PlaybackHarness
         return (host, await host.LoginAsync(AdminName, AdminPassword, cancellationToken));
     }
 
-    /// <summary>Wie <see cref="StartAsync(DatabaseKind, PostgresFixture, CancellationToken, Action{IServiceCollection}?)"/> mit Einstellungen (z. B. <c>("Playback:ServerMaxTranscodes", "1")</c>).</summary>
+    /// <summary>Wie <see cref="StartAsync(DatabaseKind, PostgresFixture, CancellationToken, Action{IServiceCollection}?)"/> mit Einstellungen (z. B. <c>("Playback:ServerMaxTranscodes", "1")</c>, <c>Transcode:MaxSizeGb</c>).</summary>
     public static async Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
         Action<IServiceCollection>? extra, params (string Key, string? Value)[] settings)
     {

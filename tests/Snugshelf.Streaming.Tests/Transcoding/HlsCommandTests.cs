@@ -1,0 +1,80 @@
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Playback;
+using Snugshelf.Streaming.Transcoding;
+
+namespace Snugshelf.Streaming.Tests.Transcoding;
+
+/// <summary>Kommandozeile von FFmpeg (<see cref="HlsCommand"/>): Zeitstempel, Seek, Encoder, Filter, Maskierung.</summary>
+public sealed class HlsCommandTests
+{
+    private static readonly PlaybackDecision Remux = new(PlaybackMode.Remux, [], Guid.NewGuid(), Guid.NewGuid(), null, false, MediaContainers.HlsFmp4,
+        VideoCodecs.H264, AudioCodecs.Aac);
+
+    private static readonly PlaybackDecision Transcode = Remux with
+    {
+        Mode = PlaybackMode.Transcode, VideoCopy = false, AudioCopy = false, MaxBitrate = 4_000_000, Resolution = "720p", AudioChannels = 2,
+    };
+
+    private static HlsJob Job(PlaybackDecision decision, string encoder, int start = 0, BurnSubtitle? burn = null, bool hdr = false) =>
+        new("/media/a b.mkv", "/transcode/s", decision.VideoCopy ? HlsPlan.ForCopy(new KeyframeList(0, 60, [0, 2, 4, 6, 8, 10, 12, 14, 16]))
+            : HlsPlan.ForTranscode(0, 60), start, decision, 0, 1, encoder, burn, hdr, 1080,
+            Filters: new HashSet<string> { "tonemapx", "subtitles" }, Threads: 2);
+
+    [Fact]
+    public void Remux_copies_with_source_timestamps_and_seeks_to_the_segment_keyframe()
+    {
+        var args = HlsCommand.Build(Job(Remux, "copy", start: 2));
+        var text = string.Join(' ', args);
+        Assert.Contains("-copyts -ss 12 -readrate 2 -readrate_initial_burst 30 -i /media/a b.mkv", text, StringComparison.Ordinal);
+        Assert.Contains("-map 0:0 -map 0:1", text, StringComparison.Ordinal);
+        Assert.Contains("-c:v copy", text, StringComparison.Ordinal);
+        Assert.Contains("-c:a copy", text, StringComparison.Ordinal);
+        Assert.Contains("-output_ts_offset 1", text, StringComparison.Ordinal);
+        Assert.Contains("-hls_time 0", text, StringComparison.Ordinal);
+        Assert.Contains("movflags=+frag_discont", text, StringComparison.Ordinal);
+        Assert.Contains("-start_number 6", text, StringComparison.Ordinal);
+        Assert.Equal("2", args[args.ToList().IndexOf("-threads") + 1]);
+        Assert.DoesNotContain(args, a => a.Contains("://", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Transcode_forces_keyframes_at_the_boundaries_scales_and_limits_the_bitrate()
+    {
+        var args = HlsCommand.Build(Job(Transcode, "libx264", start: 3)).ToList();
+        Assert.Equal("18,24,30,36,42,48,54", args[args.IndexOf("-force_key_frames") + 1]);
+        Assert.Equal("[0:0]scale=-2:720,format=yuv420p[v]", args[args.IndexOf("-filter_complex") + 1]);
+        Assert.Equal("3808000", args[args.IndexOf("-b:v") + 1]);
+        Assert.Equal("aac", args[args.IndexOf("-c:a") + 1]);
+        Assert.Equal("2", args[args.IndexOf("-ac") + 1]);
+        Assert.Contains("-sc_threshold", args);
+    }
+
+    [Fact]
+    public void Hdr_to_sdr_tonemaps_and_image_subtitles_are_overlaid()
+    {
+        var hdr = Transcode with { VideoRange = VideoRanges.Sdr };
+        var args = HlsCommand.Build(Job(hdr, "h264_nvenc", burn: new BurnSubtitle(true, null, 3), hdr: true)).ToList();
+        var filter = args[args.IndexOf("-filter_complex") + 1];
+        Assert.StartsWith("[0:0][0:3]overlay=eof_action=pass,tonemapx=", filter, StringComparison.Ordinal);
+        Assert.Contains("-forced-idr", args);
+    }
+
+    [Fact]
+    public void Text_subtitles_are_burned_with_escaped_path_and_vaapi_uploads()
+    {
+        var args = HlsCommand.Build(Job(Transcode, "h264_vaapi", burn: new BurnSubtitle(false, "/m/it's: [x].srt", 0))).ToList();
+        var filter = args[args.IndexOf("-filter_complex") + 1];
+        Assert.Contains(@"subtitles=filename=/m/it\\\'s\\: \[x\].srt", filter, StringComparison.Ordinal);
+        Assert.EndsWith("format=nv12,hwupload[v]", filter, StringComparison.Ordinal);
+        Assert.Contains("-vaapi_device", args);
+    }
+
+    [Theory]
+    [InlineData("a,b;c", @"a\,b\;c")]
+    [InlineData(@"C:\x", @"C\\:\\\\x")]
+    public void Escape_masks_both_levels(string value, string expected) => Assert.Equal(expected, HlsCommand.Escape(value));
+
+    [Fact]
+    public void Clean_error_hides_paths() =>
+        Assert.Equal("Error opening <path> No such file", TranscodeManager.CleanError("Error opening /media/x.mkv No such file\nmore"));
+}

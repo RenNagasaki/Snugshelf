@@ -1,0 +1,236 @@
+using System.Globalization;
+using System.Text;
+using Snugshelf.Core.Playback;
+
+namespace Snugshelf.Streaming.Transcoding;
+
+/// <summary>Ein einzubrennender Untertitel: Bild (PGS, VobSub) per Overlay oder Text per <c>subtitles</c>-Filter (libass).</summary>
+/// <param name="Image">Bild-Untertitel (Overlay), sonst Text.</param>
+/// <param name="ExternalPath">Externe Datei, sonst eingebettet in der Quelle.</param>
+/// <param name="StreamIndex">Eingebettet: absoluter Stream-Index (Overlay) bzw. Index unter den Untertiteln (<c>si</c>).</param>
+public sealed record BurnSubtitle(bool Image, string? ExternalPath, int StreamIndex);
+
+/// <summary>Ein FFmpeg-Lauf einer Session ab einem Segment (<see cref="HlsCommand.Build"/>).</summary>
+public sealed record HlsJob(
+    string SourcePath,
+    string Folder,
+    HlsPlan Plan,
+    int StartSegment,
+    PlaybackDecision Decision,
+    int? VideoIndex,
+    int? AudioIndex,
+    string VideoEncoder,
+    BurnSubtitle? Burn = null,
+    bool SourceHdr = false,
+    int? SourceHeight = null,
+    string? VaapiDevice = null,
+    IReadOnlySet<string>? Filters = null,
+    int? Threads = null,
+    double ReadRate = HlsCommand.DefaultReadRate,
+    int SegmentsAhead = 5);
+
+/// <summary>
+/// Kommandozeile für FFmpeg nach HLS-fMP4 (PLAYBACK „Transcoding“, Entscheidung H-5 in <see cref="HlsPlan"/>). Immer
+/// <c>-copyts</c> mit festem Versatz <see cref="TimestampOffset"/> und <c>movflags=+frag_discont</c>: Jedes Fragment trägt
+/// die Zeit der Quelle, Fragmente verschiedener Läufe passen aneinander (ohne den Versatz verschiebt der mp4-Muxer
+/// bei B-Frames nur den Lauf ab 0). <c>-readrate</c> mit Anfangs-Burst von <c>SegmentsAhead</c> Segmenten begrenzt das
+/// Schreiben nach einem Start, die Drossel (<c>SIGSTOP</c>) hält den Vorlauf. Keine URLs auf der Kommandozeile (N-5).
+/// </summary>
+public static class HlsCommand
+{
+    /// <summary>Lesen mit höchstens diesem Vielfachen der Echtzeit nach dem Anfangs-Burst.</summary>
+    public const double DefaultReadRate = 2;
+
+    /// <summary>Konstanter Versatz aller Zeitstempel in Sekunden, damit DTS nie negativ werden.</summary>
+    public const double TimestampOffset = 1;
+
+    public const string InitFile = "init.mp4";
+
+    /// <summary>Dateiname eines Fragments.</summary>
+    public static string FragmentFile(int fragment) => $"f{fragment.ToString("D6", CultureInfo.InvariantCulture)}.m4s";
+
+    public static IReadOnlyList<string> Build(HlsJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var inv = CultureInfo.InvariantCulture;
+        var plan = job.Plan;
+        var segment = plan.Segments[job.StartSegment];
+        var transcode = job.VideoEncoder != "copy";
+        var family = transcode ? HardwareKinds.FamilyOf(job.VideoEncoder) : HardwareKinds.None;
+        var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-y" };
+        if (job.Threads is { } threads)
+            args.AddRange(["-threads", threads.ToString(inv)]);
+        if (family == HardwareKinds.Vaapi)
+            args.AddRange(["-vaapi_device", job.VaapiDevice ?? "/dev/dri/renderD128"]);
+        else if (family == HardwareKinds.Qsv)
+            args.AddRange(["-init_hw_device", $"vaapi=va:{job.VaapiDevice ?? "/dev/dri/renderD128"}", "-init_hw_device", "qsv=qs@va", "-filter_hw_device", "qs"]);
+
+        args.Add("-copyts");
+        var firstFragment = segment.FirstFragment;
+        var seek = plan.FragmentStart(firstFragment) - plan.StartTime;
+        if (seek > 0)
+            args.AddRange(["-ss", seek.ToString("0.######", inv)]);
+        var burst = job.SegmentsAhead * HlsPlan.SegmentSeconds;
+        args.AddRange(["-readrate", job.ReadRate.ToString("0.##", inv), "-readrate_initial_burst", burst.ToString("0.##", inv)]);
+        args.AddRange(["-i", job.SourcePath]);
+        var external = job.Burn is { ExternalPath: { } path, Image: true } ? path : null;
+        if (external is not null)
+        {
+            if (seek > 0)
+                args.AddRange(["-ss", seek.ToString("0.######", inv)]);
+            args.AddRange(["-i", external]);
+        }
+
+        if (job.VideoIndex is { } video)
+        {
+            var filter = transcode ? VideoFilter(job, video) : null;
+            if (filter is not null)
+                args.AddRange(["-filter_complex", filter, "-map", "[v]"]);
+            else
+                args.AddRange(["-map", $"0:{video.ToString(inv)}"]);
+        }
+        if (job.AudioIndex is { } audio)
+            args.AddRange(["-map", $"0:{audio.ToString(inv)}"]);
+        args.AddRange(["-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"]);
+
+        if (job.VideoIndex is not null)
+        {
+            if (transcode)
+                args.AddRange(VideoEncoding(job, plan, job.StartSegment));
+            else
+                args.AddRange(["-c:v", "copy"]);
+            if (job.Decision.VideoCodec == VideoCodecs.Hevc)
+                args.AddRange(["-tag:v", "hvc1"]);
+        }
+        if (job.AudioIndex is not null)
+            args.AddRange(AudioEncoding(job.Decision));
+
+        args.AddRange(["-output_ts_offset", TimestampOffset.ToString("0.###", inv), "-max_muxing_queue_size", "2048",
+            "-f", "hls", "-hls_time", job.VideoIndex is null ? HlsPlan.SegmentSeconds.ToString(inv) : "0",
+            "-hls_list_size", "0", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", InitFile,
+            "-hls_segment_options", "movflags=+frag_discont", "-hls_flags", "temp_file",
+            "-start_number", firstFragment.ToString(inv),
+            "-hls_segment_filename", Path.Combine(job.Folder, "f%06d.m4s"),
+            Path.Combine(job.Folder, "ffmpeg.m3u8")]);
+        return args;
+    }
+
+    /// <summary>Filterkette für Transcode: Tonemapping, Einbrennen, Skalieren, Format; <c>null</c> = keine nötig.</summary>
+    private static string? VideoFilter(HlsJob job, int video)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var filters = job.Filters ?? new HashSet<string>();
+        var chain = new List<string>();
+        if (job.SourceHdr && job.Decision.VideoRange == VideoRanges.Sdr)
+        {
+            if (filters.Contains("tonemapx"))
+                chain.Add("tonemapx=tonemap=bt2390:transfer=bt709:matrix=bt709:primaries=bt709:range=tv:format=yuv420p");
+            else if (filters.Contains("zscale") && filters.Contains("tonemap"))
+                chain.Add("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv");
+        }
+        if (job.Burn is { Image: false } text)
+        {
+            var file = text.ExternalPath ?? job.SourcePath;
+            var subtitle = $"subtitles=filename={Escape(file)}";
+            if (text.ExternalPath is null)
+                subtitle += $":si={text.StreamIndex.ToString(inv)}";
+            chain.Add(subtitle);
+        }
+        if (MaxQualities.Height(job.Decision.Resolution) is { } height && (job.SourceHeight is null || job.SourceHeight > height))
+            chain.Add($"scale=-2:{height.ToString(inv)}");
+        var family = HardwareKinds.FamilyOf(job.VideoEncoder);
+        chain.Add(family is HardwareKinds.Vaapi or HardwareKinds.Qsv ? "format=nv12" : "format=yuv420p");
+        if (family == HardwareKinds.Vaapi)
+            chain.Add("hwupload");
+        else if (family == HardwareKinds.Qsv)
+            chain.Add("hwupload=extra_hw_frames=64");
+
+        var source = $"[0:{video.ToString(inv)}]";
+        if (job.Burn is { Image: true } image)
+        {
+            var overlay = image.ExternalPath is not null ? "[1:0]" : $"[0:{image.StreamIndex.ToString(inv)}]";
+            return $"{source}{overlay}overlay=eof_action=pass,{string.Join(',', chain)}[v]";
+        }
+        return $"{source}{string.Join(',', chain)}[v]";
+    }
+
+    private static IEnumerable<string> VideoEncoding(HlsJob job, HlsPlan plan, int startSegment)
+    {
+        var encoder = job.VideoEncoder;
+        var args = new List<string> { "-c:v", encoder };
+        var bitrate = job.Decision.MaxBitrate is > 0 and var total ? Math.Max(300_000, total - AudioBitrate(job.Decision)) : (long?)null;
+        switch (HardwareKinds.FamilyOf(encoder))
+        {
+            case HardwareKinds.Nvenc:
+                args.AddRange(["-preset", "p4", "-forced-idr", "1", "-no-scenecut", "1", "-g", "999999"]);
+                args.AddRange(bitrate is { } b ? ["-rc", "vbr", "-b:v", Bits(b), "-maxrate", Bits(b), "-bufsize", Bits(b * 2)] : ["-rc", "vbr", "-cq", "23"]);
+                break;
+            case HardwareKinds.Vaapi:
+                args.AddRange(["-g", "999999"]);
+                args.AddRange(bitrate is { } v ? ["-b:v", Bits(v), "-maxrate", Bits(v)] : ["-qp", "23"]);
+                break;
+            case HardwareKinds.Qsv:
+                args.AddRange(["-preset", "veryfast", "-g", "999999"]);
+                args.AddRange(bitrate is { } q ? ["-b:v", Bits(q), "-maxrate", Bits(q)] : ["-global_quality", "23"]);
+                break;
+            default:
+                args.AddRange(["-preset", "veryfast", "-g", "999999", "-keyint_min", "1", "-sc_threshold", "0"]);
+                if (encoder == "libx264")
+                    args.AddRange(["-profile:v", "high"]);
+                else
+                    args.AddRange(["-x265-params", "scenecut=0:open-gop=0"]);
+                args.AddRange(bitrate is { } s ? ["-b:v", Bits(s), "-maxrate", Bits(s), "-bufsize", Bits(s * 2)] : ["-crf", "23"]);
+                break;
+        }
+        // Keyframes genau an den Segmentgrenzen (absolute Zeit wegen -copyts), sonst keine (H-5).
+        args.AddRange(["-force_key_frames", plan.ForcedKeyframes(startSegment)]);
+        return args;
+    }
+
+    private static IEnumerable<string> AudioEncoding(PlaybackDecision decision)
+    {
+        if (decision.AudioCopy)
+            return ["-c:a", "copy"];
+        var encoder = decision.AudioCodec switch
+        {
+            AudioCodecs.Ac3 => "ac3",
+            AudioCodecs.Eac3 => "eac3",
+            AudioCodecs.Opus => "libopus",
+            AudioCodecs.Mp3 => "libmp3lame",
+            AudioCodecs.Flac => "flac",
+            _ => "aac",
+        };
+        var args = new List<string> { "-c:a", encoder, "-b:a", Bits(AudioBitrate(decision)) };
+        if (decision.AudioChannels is { } channels)
+            args.AddRange(["-ac", channels.ToString(CultureInfo.InvariantCulture)]);
+        return args;
+    }
+
+    private static long AudioBitrate(PlaybackDecision decision) => decision.AudioCopy ? 0 : (decision.AudioChannels ?? 2) > 2 ? 384_000 : 192_000;
+
+    private static string Bits(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Wert einer Filteroption mit beiden Ebenen der FFmpeg-Maskierung: erst für die Optionen des Filters
+    /// (<c>\ ' :</c>), dann für den Filtergraphen (<c>\ ' [ ] , ;</c>). Ohne Shell, die Argumente gehen einzeln an FFmpeg.
+    /// </summary>
+    public static string Escape(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var option = new StringBuilder();
+        foreach (var c in value)
+        {
+            if (c is '\\' or '\'' or ':')
+                option.Append('\\');
+            option.Append(c);
+        }
+        var graph = new StringBuilder();
+        foreach (var c in option.ToString())
+        {
+            if (c is '\\' or '\'' or '[' or ']' or ',' or ';')
+                graph.Append('\\');
+            graph.Append(c);
+        }
+        return graph.ToString();
+    }
+}

@@ -1098,7 +1098,7 @@
           "Media"
         ],
         "summary": "HLS playlist or segment of a remux or transcode session. The token is a path segment, no header.",
-        "description": "401 media.token_invalid, playback.session_ended. 429 playback.limit_reached, playback.transcode_space.",
+        "description": "Paths: master.m3u8, main.m3u8, init.mp4, {n}.m4s. 401 media.token_invalid, playback.session_ended. 404 request.not_found. 429 playback.limit_reached, playback.transcode_space. 503 server.unavailable.",
         "operationId": "getStream",
         "parameters": [
           {
@@ -1128,6 +1128,21 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -1150,6 +1165,16 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {

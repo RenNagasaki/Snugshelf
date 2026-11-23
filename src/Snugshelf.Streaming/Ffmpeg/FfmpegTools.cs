@@ -83,6 +83,27 @@ public static class FfmpegTools
         }
     }
 
+    /// <summary>
+    /// Startet einen lang laufenden Prozess (HLS von <c>m3-transcode</c>) ohne Shell, stdin und stdout nicht umgeleitet.
+    /// <c>Errors</c> liefert nach dem Ende das Ende von stderr (höchstens <see cref="MaxErrorChars"/>).
+    /// </summary>
+    public static (Process Process, Task<string> Errors) Start(string executable, IEnumerable<string> arguments)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(executable);
+        ArgumentNullException.ThrowIfNull(arguments);
+        var start = new ProcessStartInfo(executable)
+        {
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        var process = new Process { StartInfo = start };
+        process.Start();
+        return (process, ReadTailAsync(process.StandardError, CancellationToken.None));
+    }
+
     /// <summary>Beendet den Prozess samt Kindern, ohne zu werfen.</summary>
     public static void Kill(Process process)
     {

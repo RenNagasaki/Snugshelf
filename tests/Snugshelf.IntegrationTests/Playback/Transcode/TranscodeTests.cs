@@ -1,0 +1,335 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Notices;
+using Snugshelf.Core.Playback;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.IntegrationTests.Auth;
+using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Auth;
+using Snugshelf.Streaming.Transcoding;
+
+namespace Snugshelf.IntegrationTests.Playback.Transcode;
+
+/// <summary>
+/// Plan <c>m3-transcode</c>: Remux und Transcode nach HLS-fMP4 mit echtem FFmpeg (Software, <c>-threads 2</c>). Alle Tests
+/// in einer Klasse, damit höchstens zwei FFmpeg-Prozesse gleichzeitig laufen (Ressourcen-Deckel).
+/// </summary>
+public sealed class TranscodeTests(PostgresFixture postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public static TheoryData<DatabaseKind, int> KindsAndGops => new()
+    {
+        { DatabaseKind.Postgres, 2 },
+        { DatabaseKind.Sqlite, 2 },
+        { DatabaseKind.Postgres, 10 },
+        { DatabaseKind.Sqlite, 10 },
+    };
+
+    private async Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, Action<IServiceCollection> mode, params (string Key, string? Value)[] settings) =>
+        await PlaybackHarness.StartAsync(kind, postgres, Ct, services =>
+        {
+            mode(services);
+            services.AddSingleton(new TranscodeProcessOptions { Threads = 2 });
+        }, settings);
+
+    [Theory]
+    [MemberData(nameof(KindsAndGops))]
+    public async Task Remux_segments_follow_keyframes_and_stay_gapless_across_seeks(DatabaseKind kind, int gop)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux), ("Transcode:SegmentsAhead", "2"));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 60, GopSeconds: gop, AudioLanguages: ["ger", "eng"],
+            EmbeddedSubtitleLanguage: "eng"), Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct);
+        Assert.Equal(PlaybackMode.Remux, decided.Mode);
+        var hls = new HlsClient(host, decided);
+
+        var durations = await hls.SegmentsAsync(Ct);
+        // Grenzen an Keyframes ≥ 6 s (H-5): 2-s-GOP → 6 s, 10-s-GOP → 10 s.
+        var expected = gop == 2 ? 6.0 : 10.0;
+        Assert.Equal((int)Math.Ceiling(60 / expected), durations.Count);
+        Assert.All(durations.SkipLast(1), d => Assert.Equal(expected, d, 0.01));
+        Assert.Equal(60, durations.Sum(), 0.1);
+
+        var manager = host.Service<TranscodeManager>();
+        var parts = new byte[durations.Count][];
+        var init = await hls.BytesAsync("init.mp4", Ct);
+        parts[0] = await hls.BytesAsync("0.m4s", Ct);
+        // Seek weit nach vorn: neuer Prozess ab genau diesem Segment.
+        var far = durations.Count - 1;
+        parts[far] = await hls.BytesAsync($"{far}.m4s", Ct);
+        if (gop == 2)
+            Assert.Equal(far, manager.Inspect(decided.SessionId)!.RunStartSegment);
+        for (var i = 1; i < far; i++)
+            parts[i] = await hls.BytesAsync($"{i}.m4s", Ct);
+
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), [init, .. parts], Ct);
+        Assert.Equal("h264,video;aac,audio", await HlsProbe.StreamsAsync(probe, Ct));
+        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 60);
+
+        // Das letzte Segment beginnt mit dem Keyframe an seiner Grenze (Zeit der Quelle + fester Versatz).
+        var last = await HlsProbe.PacketsAsync(await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), [init, parts[far]], Ct), Ct);
+        var firstVideo = last.First(p => p.Stream == 0);
+        Assert.True(firstVideo.Key);
+        Assert.Equal(durations.Take(far).Sum() + HlsCommand.TimestampOffset, firstVideo.Pts, 0.05);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Transcode_delivers_playable_h264_aac_with_the_chosen_audio_and_reports_the_encoder(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Transcode));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 20, AudioLanguages: ["ger", "eng"],
+            EmbeddedSubtitleLanguage: "eng", ExternalSubtitleLanguage: "ger"), Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct);
+        Assert.Equal(PlaybackMode.Transcode, decided.Mode);
+        var hls = new HlsClient(host, decided);
+
+        var durations = await hls.SegmentsAsync(Ct);
+        Assert.Equal([6, 6, 6, 2], durations.Select(d => Math.Round(d)).ToList());
+        var parts = new List<byte[]> { await hls.BytesAsync("init.mp4", Ct) };
+        for (var i = 0; i < durations.Count; i++)
+            parts.Add(await hls.BytesAsync($"{i}.m4s", Ct));
+
+        var manager = host.Service<TranscodeManager>();
+        Assert.Equal("libx264", manager.Inspect(decided.SessionId)!.Encoder);
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), parts, Ct);
+        Assert.Equal("h264,video;aac,audio", await HlsProbe.StreamsAsync(probe, Ct));
+        var packets = await HlsProbe.PacketsAsync(probe, Ct);
+        HlsProbe.AssertGapless(packets, 20);
+        // Keyframes genau an den Segmentgrenzen (forced), keine weiteren.
+        Assert.Equal([0, 6, 12, 18], packets.Where(p => p.Stream == 0 && p.Key).Select(p => Math.Round(p.Pts - HlsCommand.TimestampOffset, 1)).ToList());
+
+        var status = (await (await host.SendAsync(HttpMethod.Get, "/api/v1/system/transcoding", admin.AccessToken, Ct))
+            .Content.ReadFromJsonAsync<TranscodingStatus>(PlaybackHarness.Json, Ct))!;
+        Assert.True(status.UsedBytes > 0);
+        Assert.Contains("libx264", status.VideoEncoders);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Forced_text_subtitle_is_burned_in(DatabaseKind kind)
+    {
+        if (!new FfmpegFeatures().Filters.Contains("subtitles"))
+            Assert.Skip("ffmpeg without libass (subtitles filter), e.g. Homebrew; jellyfin-ffmpeg has it.");
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseDecision(input =>
+            FixedDecider.For(input, PlaybackMode.Transcode) with { Burn = true, SubtitleStreamId = input.SubtitleStreamId }));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 8, EmbeddedSubtitleLanguage: "eng"), Ct);
+        var response = await PlaybackHarness.SendDecideAsync(host, admin,
+            new { itemId = media.ItemId, subtitleStreamId = media.SubtitleId, deviceProfile = Profiles.Browser }, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var decided = (await response.Content.ReadFromJsonAsync<DecideResponse>(PlaybackHarness.Json, Ct))!;
+        var hls = new HlsClient(host, decided);
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"),
+            [await hls.BytesAsync("init.mp4", Ct), await hls.BytesAsync("0.m4s", Ct)], Ct);
+        Assert.StartsWith("h264,video", await HlsProbe.StreamsAsync(probe, Ct), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Throttle_holds_segments_ahead_and_window_deletes_behind(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux), ("Transcode:SegmentsAhead", "2"), ("Transcode:KeepBehindSeconds", "30"));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 90), Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct);
+        var hls = new HlsClient(host, decided);
+        var manager = host.Service<TranscodeManager>();
+        var folder = Path.Combine(host.Database.Root, "transcode", decided.SessionId.ToString("D"));
+
+        await hls.SegmentsAsync(Ct);
+        await hls.BytesAsync("init.mp4", Ct);
+        await hls.BytesAsync("0.m4s", Ct);
+        var throttled = await WaitAsync(() => manager.Inspect(decided.SessionId) is { Throttled: true }, TimeSpan.FromSeconds(15));
+        Assert.True(throttled, "FFmpeg was never paused");
+        var produced = Fragments(folder);
+        // 2-s-GOP: drei Fragmente je Segment; Abspielpunkt 0 + SegmentsAhead 2 → höchstens Segment 2 fertig, Segment 3 angefangen.
+        Assert.InRange(produced, 3, 4 * 3);
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        Assert.Equal(produced, Fragments(folder));
+        Assert.True(produced < 45, "the whole file was written");
+
+        // Abspielpunkt weit vorn (Seek): Fenster löscht alles, was mehr als 30 s davor endet.
+        await hls.BytesAsync("10.m4s", Ct);
+        await manager.SweepAsync(Ct);
+        Assert.False(File.Exists(Path.Combine(folder, HlsCommand.FragmentFile(0))));
+        Assert.True(File.Exists(Path.Combine(folder, HlsCommand.FragmentFile(30))));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Space_limit_rejects_new_sessions_and_processes_but_keeps_the_running_one(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux), ("Transcode:MaxSizeGb", "0.0005"));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 60), Ct);
+        var second = await host.LoginAsync(PlaybackHarness.AdminName, PlaybackHarness.AdminPassword, Ct, Guid.NewGuid());
+        var third = await host.LoginAsync(PlaybackHarness.AdminName, PlaybackHarness.AdminPassword, Ct, Guid.NewGuid());
+
+        var running = new HlsClient(host, await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct));
+        var waiting = new HlsClient(host, await PlaybackHarness.DecideAsync(host, second, media.ItemId, Ct));
+        await running.BytesAsync("init.mp4", Ct);
+        await running.BytesAsync("0.m4s", Ct);
+        var manager = host.Service<TranscodeManager>();
+        Assert.True(await WaitAsync(() => manager.Status().UsedBytes > 0.0005 * 1024 * 1024 * 1024, TimeSpan.FromSeconds(15)));
+
+        var rejected = await PlaybackHarness.SendDecideAsync(host, third, new { itemId = media.ItemId, deviceProfile = Profiles.Mkv }, Ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+        Assert.Equal(PlaybackErrors.TranscodeSpace, await AuthHost.CodeAsync(rejected, Ct));
+        await running.BytesAsync("1.m4s", Ct);
+
+        using var blocked = await waiting.GetAsync("init.mp4", Ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.Equal(PlaybackErrors.TranscodeSpace, await AuthHost.CodeAsync(blocked, Ct));
+        var view = (await (await host.SendAsync(HttpMethod.Get, $"/api/v1/sessions/{waiting.SessionId}", second.AccessToken, Ct))
+            .Content.ReadFromJsonAsync<SessionView>(PlaybackHarness.Json, Ct))!;
+        Assert.Equal(SessionView.BlockedByTranscodeSpace, view.BlockedBy);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Stop_replace_idle_and_shutdown_end_the_processes(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux), ("Transcode:SegmentsAhead", "2"));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 60), Ct);
+        var manager = host.Service<TranscodeManager>();
+        var root = Path.Combine(host.Database.Root, "transcode");
+
+        // DELETE /sessions/{id} → Prozess weg, Ordner gelöscht.
+        var first = new HlsClient(host, await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct));
+        await first.BytesAsync("0.m4s", Ct);
+        var pid = manager.Inspect(first.SessionId)!.ProcessId!.Value;
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Delete, $"/api/v1/sessions/{first.SessionId}", admin.AccessToken, Ct)).StatusCode);
+        Assert.True(await WaitAsync(() => manager.Inspect(first.SessionId) is null && !Directory.Exists(Path.Combine(root, first.SessionId.ToString("D"))),
+            TimeSpan.FromSeconds(10)));
+        Assert.True(Exited(pid));
+
+        // Zweites decide desselben Devices → die erste Session endet mit Replaced, ihr Prozess auch.
+        var replaced = new HlsClient(host, await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct));
+        await replaced.BytesAsync("0.m4s", Ct);
+        pid = manager.Inspect(replaced.SessionId)!.ProcessId!.Value;
+        var current = new HlsClient(host, await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct));
+        Assert.True(await WaitAsync(() => manager.Inspect(replaced.SessionId) is null && !Directory.Exists(Path.Combine(root, replaced.SessionId.ToString("D"))),
+            TimeSpan.FromSeconds(10)));
+        Assert.True(Exited(pid));
+
+        // 60 s ohne Abruf (Uhr des Hosts) → Prozess weg, der nächste Abruf startet neu.
+        await current.BytesAsync("0.m4s", Ct);
+        pid = manager.Inspect(current.SessionId)!.ProcessId!.Value;
+        host.Clock.Advance(TimeSpan.FromSeconds(61));
+        await manager.SweepAsync(Ct);
+        Assert.False(manager.Inspect(current.SessionId)!.Running);
+        Assert.True(Exited(pid));
+        await current.BytesAsync("3.m4s", Ct);
+        Assert.Equal(3, manager.Inspect(current.SessionId)!.RunStartSegment);
+        Assert.True(manager.Inspect(current.SessionId)!.Running);
+
+        // Shutdown-Schritt 3: alle Prozesse beendet, /transcode leer.
+        pid = manager.Inspect(current.SessionId)!.ProcessId!.Value;
+        var step = host.Service<IEnumerable<IShutdownStep>>().Single(s => s.Order == ShutdownOrder.Transcode);
+        await step.RunAsync(Ct);
+        Assert.True(Exited(pid));
+        Assert.Equal(0, manager.Status().Processes);
+        Assert.Empty(Directory.EnumerateDirectories(root));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Failing_hardware_encoder_falls_back_to_software_with_one_notice(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, services =>
+        {
+            TestDoubles.UseMode(PlaybackMode.Transcode)(services);
+            services.AddSingleton<ITranscodeCapabilities>(new FakeNvenc());
+        });
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 12), Ct);
+        var second = await host.LoginAsync(PlaybackHarness.AdminName, PlaybackHarness.AdminPassword, Ct, Guid.NewGuid());
+        var manager = host.Service<TranscodeManager>();
+
+        foreach (var tokens in new[] { admin, second })
+        {
+            var hls = new HlsClient(host, await PlaybackHarness.DecideAsync(host, tokens, media.ItemId, Ct));
+            await hls.BytesAsync("0.m4s", Ct);
+            Assert.Equal("libx264", manager.Inspect(hls.SessionId)!.Encoder);
+        }
+
+        var notices = (await (await host.SendAsync(HttpMethod.Get, "/api/v1/admin/notices", admin.AccessToken, Ct))
+            .Content.ReadFromJsonAsync<List<AdminNoticeView>>(PlaybackHarness.Json, Ct))!;
+        var fallback = Assert.Single(notices, n => n.Code == PlaybackNotices.EncoderFallback);
+        Assert.Equal("h264_nvenc", fallback.Scope);
+        Assert.Equal(2, fallback.Count);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Stream_checks_token_and_session_and_never_logs_the_token(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 12), Ct);
+        var second = await host.LoginAsync(PlaybackHarness.AdminName, PlaybackHarness.AdminPassword, Ct, Guid.NewGuid());
+        var mine = new HlsClient(host, await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct));
+        var other = new HlsClient(host, await PlaybackHarness.DecideAsync(host, second, media.ItemId, Ct));
+
+        await mine.SegmentsAsync(Ct);
+        await mine.BytesAsync("0.m4s", Ct);
+        Assert.DoesNotContain(host.Host.Logs.RenderedWithProperties(), l => l.Contains(mine.Token, StringComparison.Ordinal)
+            || l.Contains(Uri.EscapeDataString(mine.Token), StringComparison.Ordinal));
+
+        // Fremde Session im Pfad mit eigenem Token (IDOR, §10) und kaputtes Token → 401.
+        var foreign = await PlaybackHarness.GetAnonymousAsync(host, $"api/v1/stream/{other.SessionId}/{Uri.EscapeDataString(mine.Token)}/main.m3u8", Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, foreign.StatusCode);
+        var broken = await PlaybackHarness.GetAnonymousAsync(host, $"api/v1/stream/{mine.SessionId}/garbage/main.m3u8", Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, broken.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await mine.GetAsync("999.m4s", Ct)).StatusCode);
+
+        // Beendete Session → 401 playback.session_ended.
+        await host.SendAsync(HttpMethod.Delete, $"/api/v1/sessions/{mine.SessionId}", admin.AccessToken, Ct);
+        var ended = await mine.GetAsync("main.m3u8", Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, ended.StatusCode);
+        Assert.Equal(PlaybackErrors.SessionEnded, await AuthHost.CodeAsync(ended, Ct));
+    }
+
+    private static int Fragments(string folder) => Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "f*.m4s").Count() : 0;
+
+    private static bool Exited(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    private static async Task<bool> WaitAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(started) < timeout)
+        {
+            if (condition())
+                return true;
+            await Task.Delay(50, Ct);
+        }
+        return condition();
+    }
+
+    /// <summary>Behauptet NVENC (Gerät und Encoder da), der Start scheitert dann echt (kein CUDA bzw. Encoder fehlt).</summary>
+    private sealed class FakeNvenc : ITranscodeCapabilities
+    {
+        public TranscodeCapabilities Current { get; } = new("nvenc", ["h264_nvenc", "libx264"], true, [VideoCodecs.H264]);
+    }
+}
