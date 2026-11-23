@@ -4,7 +4,7 @@ import type { ServerEvent } from '../events/sse';
 
 /**
  * Items in der WebUI (ROADMAP M2 „0c WebUI“): DTO-Typen, Query-Schlüssel und die Pflege des Caches aus den Events
- * `item`, `item-merged`, `item-state` und `library-changed`. Jede Abfrage, die Items liefert, nimmt ihren Schlüssel
+ * `item`, `item-merged`, `item-state`, `library-changed` und `progress` (M3, Plan `m3-progress`). Jede Abfrage, die Items liefert, nimmt ihren Schlüssel
  * aus `itemKeys`, sonst treffen die Events sie nicht.
  */
 export type ItemCard = components['schemas']['ItemCard'];
@@ -22,6 +22,9 @@ export const ItemEventTypes = {
   itemState: 'item-state',
   libraryChanged: 'library-changed',
 } as const;
+
+/** Event-Typ des Fortschritts einer eigenen Session (Server `ClientEventTypes.Progress`, `Core/Events/PlaybackEvents.cs`). */
+export const ProgressEventType = 'progress';
 
 /**
  * Query-Schlüssel. Alle beginnen mit `items`. Listen und Facetten tragen die Bibliothek an Stelle 2 (`all` ohne), damit
@@ -84,6 +87,29 @@ export function applyUserState(client: QueryClient, itemId: string, state: UserS
   client.setQueriesData({ queryKey: itemKeys.all }, (data: unknown) =>
     data === undefined ? data : mapCards(data, (card) => (card.id === itemId ? { ...card, userState: state } : card)),
   );
+}
+
+/**
+ * Event `progress` (M-2): setzt `positionTicks`/`watched` in jede Karte des Items (ohne Netz). Home wird nur verworfen,
+ * wenn sich die Zugehörigkeit zu „Weiterschauen“ oder „Nächste Folge“ ändert: eine Karte wechselt zwischen
+ * `positionTicks == 0` und `> 0`, oder `watched` ändert sich. Zähler wie `unwatchedCount` kommen über `item-state`.
+ */
+export function applyProgress(client: QueryClient, itemId: string, positionTicks: number, watched: boolean): void {
+  // Ein Objekt statt `let`: die Zuweisung im Callback sieht die Typprüfung sonst nicht.
+  const membership = { changed: false };
+  client.setQueriesData({ queryKey: itemKeys.all }, (data: unknown) =>
+    data === undefined
+      ? data
+      : mapCards(data, (card) => {
+          if (card.id !== itemId) return card;
+          const before = card.userState;
+          const hadPosition = Number(before.positionTicks) > 0;
+          if (Number(before.positionTicks) === positionTicks && before.watched === watched) return card;
+          if (hadPosition !== positionTicks > 0 || before.watched !== watched) membership.changed = true;
+          return { ...card, userState: { ...before, positionTicks, watched } };
+        }),
+  );
+  if (membership.changed) void client.invalidateQueries({ queryKey: itemKeys.home() });
 }
 
 const keyPart = (query: Query, index: number) => query.queryKey[index];
@@ -150,6 +176,12 @@ export function applyItemEvent(client: QueryClient, event: ServerEvent): void {
           queryKey: itemKeys.all,
           predicate: (query) => hasItem(query, ids),
         });
+      break;
+    }
+    case ProgressEventType: {
+      const id = str(data.itemId);
+      const position = data.positionTicks;
+      if (id !== null && typeof position === 'number' && typeof data.watched === 'boolean') applyProgress(client, id, position, data.watched);
       break;
     }
     case ItemEventTypes.libraryChanged: {

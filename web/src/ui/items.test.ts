@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
-import { applyItemEvent, applyUserState, containsItem, imageUrl, itemKeys, mapCards, type ItemCard, type UserState } from './items';
+import { describe, expect, it, vi } from 'vitest';
+import { applyItemEvent, applyUserState, ProgressEventType, containsItem, imageUrl, itemKeys, mapCards, type ItemCard, type UserState } from './items';
 
 const state: UserState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
@@ -92,6 +92,36 @@ describe('items', () => {
     expect(invalid(client, itemKeys.home())).toBe(true);
     expect(invalid(client, itemKeys.list('lib-1'))).toBe(false);
     expect(invalid(client, itemKeys.detail('a'))).toBe(false);
+  });
+
+  it('progress setzt Position und Gesehen in jede Karte des Items, ohne Netz', () => {
+    const client = seeded();
+    const other = client.getQueryData(itemKeys.list('lib-2'));
+    applyItemEvent(client, event(ProgressEventType, { sessionId: 's', itemId: 'a', positionTicks: 1_500_000_000, paused: false, watched: false }));
+    expect(client.getQueryData<{ items: ItemCard[] }>(itemKeys.list('lib-1'))?.items[0]?.userState.positionTicks).toBe(1_500_000_000);
+    expect(client.getQueryData<{ hubs: { items: ItemCard[] }[] }>(itemKeys.home())?.hubs[0]?.items[0]?.userState.positionTicks).toBe(1_500_000_000);
+    expect(client.getQueryData<ItemCard>(itemKeys.detail('a'))?.userState.positionTicks).toBe(1_500_000_000);
+    expect(client.getQueryData(itemKeys.list('lib-2'))).toBe(other);
+    expect(invalid(client, itemKeys.list('lib-1'))).toBe(false);
+    expect(invalid(client, itemKeys.detail('a'))).toBe(false);
+  });
+
+  it('zehn progress-Events verwerfen Home höchstens einmal', () => {
+    const client = seeded();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    for (let i = 1; i <= 10; i++)
+      applyItemEvent(client, event(ProgressEventType, { sessionId: 's', itemId: 'a', positionTicks: 1_200_000_000 + i * 100_000_000, paused: false, watched: false }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({ queryKey: itemKeys.home() });
+  });
+
+  it('progress verwirft Home beim Gesehen-Wechsel, nicht bei gleicher Zugehörigkeit', () => {
+    const client = seeded();
+    applyItemEvent(client, event(ProgressEventType, { sessionId: 's', itemId: 'a', positionTicks: 0, paused: false, watched: false }));
+    expect(invalid(client, itemKeys.home())).toBe(false);
+    applyItemEvent(client, event(ProgressEventType, { sessionId: 's', itemId: 'a', positionTicks: 0, paused: false, watched: true }));
+    expect(invalid(client, itemKeys.home())).toBe(true);
+    expect(client.getQueryData<ItemCard>(itemKeys.detail('a'))?.userState.watched).toBe(true);
   });
 
   it('fremde Typen und unlesbare Daten ändern nichts', () => {

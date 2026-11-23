@@ -61,15 +61,15 @@ public sealed class PlaybackWave2ContractTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task History_is_a_placeholder_until_m3_progress(DatabaseKind kind)
+    public async Task History_needs_a_sign_in(DatabaseKind kind)
     {
+        // Bis m3-progress ein Platzhalter (501), seitdem umgesetzt (Tests in Playback/Progress/HistoryTests).
         var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
         await using var _ = host;
 
         using var response = await host.SendAsync(HttpMethod.Get, "/api/v1/users/me/history?limit=10", admin.AccessToken, Ct);
 
-        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
-        Assert.Equal("request.not_implemented", await Auth.AuthHost.CodeAsync(response, Ct));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var anonymous = await host.Client.GetAsync("/api/v1/users/me/history", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
     }
