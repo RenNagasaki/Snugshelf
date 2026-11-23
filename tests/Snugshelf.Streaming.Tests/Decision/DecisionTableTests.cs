@@ -38,8 +38,12 @@ public sealed class DecisionTableTests
             Assert.Null(profile!.Validate());
             var (version, streams) = Version(versionText, streamsText);
             var context = Options(contextText);
+            if (context.TryGetValue("size", out var size))
+                Resize(version.Files[0], size);
             if (context.TryGetValue("parts", out var parts))
                 AddParts(version, int.Parse(parts, CultureInfo.InvariantCulture));
+            if (context.TryGetValue("partSize", out var partSize))
+                version.Files.Skip(1).ToList().ForEach(f => Resize(f, partSize));
             var input = Input(profile, version, streams, context);
             var decision = decider.Decide(input);
             var show = decider.ShowPrefsFor(input, decision);
@@ -150,10 +154,21 @@ public sealed class DecisionTableTests
                 {
                     MediaFileId = file.Id, Index = stream.Index, Type = stream.Type, Codec = stream.Codec, Language = stream.Language,
                     Channels = stream.Channels, IsDefault = stream.IsDefault, IsForced = stream.IsForced, Profile = stream.Profile,
-                    BitDepth = stream.BitDepth, Level = stream.Level,
+                    BitDepth = stream.BitDepth, Level = stream.Level, Width = stream.Width, Height = stream.Height,
                 });
             }
             version.Files.Add(file);
+        }
+    }
+
+    /// <summary>Breite x Höhe der Videospuren einer Datei (D88 Nachzug, Kontext <c>size</c>/<c>partSize</c>).</summary>
+    private static void Resize(MediaFile file, string size)
+    {
+        var wh = size.Split('x');
+        foreach (var video in file.Streams.Where(s => s.Type == MediaStreamType.Video))
+        {
+            video.Width = int.Parse(wh[0], CultureInfo.InvariantCulture);
+            video.Height = int.Parse(wh[1], CultureInfo.InvariantCulture);
         }
     }
 

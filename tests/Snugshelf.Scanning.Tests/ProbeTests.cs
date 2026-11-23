@@ -32,7 +32,7 @@ public class ProbeTests
         Assert.Equal(TimeSpan.FromSeconds(5400.25), result.Runtime);
         Assert.Equal(
             [
-                new ProbedStream(0, MediaStreamType.Video, "hevc", null, null, null, true, false),
+                new ProbedStream(0, MediaStreamType.Video, "hevc", null, null, null, true, false, Width: 3840, Height: 2160),
                 new ProbedStream(1, MediaStreamType.Audio, "eac3", "ger", "Deutsch DD+", 6, true, false),
                 new ProbedStream(2, MediaStreamType.Subtitle, "subrip", null, null, null, false, true),
             ],

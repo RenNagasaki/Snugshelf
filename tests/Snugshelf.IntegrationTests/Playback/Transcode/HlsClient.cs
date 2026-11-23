@@ -82,6 +82,33 @@ public static class HlsProbe
         return string.Join(";", result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
+    /// <summary>Verschiedene Bildgrößen der dekodierten Videobilder (<c>BxH</c>), sortiert.</summary>
+    public static async Task<IReadOnlyList<string>> FrameSizesAsync(string path, CancellationToken cancellationToken)
+    {
+        var result = await FfmpegTools.RunAsync(FfmpegTools.Ffprobe!, ["-v", "error", "-select_streams", "v:0", "-show_entries", "frame=width,height",
+            "-of", "csv=p=0:s=x", path], TimeSpan.FromMinutes(1), cancellationToken);
+        Assert.True(result.ExitCode == 0, result.Errors);
+        return [.. result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.TrimEnd('x')).Distinct().Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Mittlere Helligkeit (0 bis 255) im Rechteck des ersten Bildes ab <paramref name="seconds"/> (Zeit ab Dateianfang).
+    /// </summary>
+    public static async Task<int> LumaAsync(string path, double seconds, (int X, int Y, int Width, int Height) box, CancellationToken cancellationToken)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var filter = $"select=gte(t\\,{seconds.ToString("0.###", inv)}),crop={box.Width.ToString(inv)}:{box.Height.ToString(inv)}:{box.X.ToString(inv)}:{box.Y.ToString(inv)},scale=1:1";
+        var output = path + $"-{Guid.NewGuid():N}.gray";
+        var result = await FfmpegTools.RunAsync(FfmpegTools.Ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vf", filter, "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "gray", output], TimeSpan.FromMinutes(1), cancellationToken);
+        Assert.True(result.ExitCode == 0, result.Errors);
+        var bytes = await File.ReadAllBytesAsync(output, cancellationToken);
+        File.Delete(output);
+        Assert.True(bytes.Length == 1, $"no frame at {seconds} s");
+        return bytes[0];
+    }
+
     /// <summary>
     /// Lückenlos: Video ohne Sprung (eine Frame-Dauer Toleranz 1 ms), Audio ohne Lücke über 50 ms und mit höchstens 100 ms
     /// Überlappung an einer Neustart-Grenze (ein bis zwei AAC-Frames), Video deckt <paramref name="seconds"/> ab.

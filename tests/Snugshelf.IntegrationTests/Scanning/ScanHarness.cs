@@ -32,7 +32,7 @@ internal sealed class FakeProbe : IMediaProbe
             return Task.FromResult(custom(path));
         return Task.FromResult<ProbeResult?>(new ProbeResult("mkv", 8_000_000, 1920, 1080, "SDR", TimeSpan.FromMinutes(42),
         [
-            new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false),
+            new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, Width: 1920, Height: 1080),
             new ProbedStream(1, MediaStreamType.Audio, "aac", "ger", "Deutsch", 2, true, false),
         ]));
     }

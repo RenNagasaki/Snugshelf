@@ -216,10 +216,16 @@ public static class PlaybackReasons
     /// <summary>Mehrteilige Version (D88): nie Direct Play, die Teile laufen verkettet über Remux oder Transcode.</summary>
     public const string MultiPart = "multi_part";
 
+    /// <summary>
+    /// Die Teile einer mehrteiligen Version haben Video mit anderer Auflösung, anderem Profil oder anderer Bittiefe
+    /// (D88 Nachzug, <see cref="MediaParts.VideoDiffers"/>): Copy über den Concat-Demuxer bräche, also Transcode.
+    /// </summary>
+    public const string PartsDiffer = "parts_differ";
+
     public static IReadOnlySet<string> All { get; } = new[]
     {
         ContainerUnsupported, VideoCodecUnsupported, AudioCodecUnsupported, AudioChannelsExceeded, BitrateExceeded,
-        RemoteBitrateLimit, ResolutionExceeded, MaxQuality, SubtitleBurnIn, HdrTonemap, UnknownCodec, MultiPart,
+        RemoteBitrateLimit, ResolutionExceeded, MaxQuality, SubtitleBurnIn, HdrTonemap, UnknownCodec, MultiPart, PartsDiffer,
     }.ToFrozenSet(StringComparer.Ordinal);
 }
 

@@ -440,7 +440,7 @@ public sealed partial class TranscodeManager(
         var source = state.Source;
         var job = new HlsJob(source.Path, state.Folder, state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
             state.Decision.VideoCopy ? null : source.Burn, source.Hdr, source.Height, settings.Transcode.VaapiDevice, features.Filters, options.Threads,
-            options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat);
+            options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat, state.Decision.VideoCopy ? null : source.FrameSize);
         var (process, errors) = FfmpegTools.Start(ffmpeg, HlsCommand.Build(job));
         var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder);
         run.Monitor = Task.Run(() => MonitorAsync(run, state));
@@ -665,7 +665,17 @@ public sealed partial class TranscodeManager(
         var list = Path.Combine(folder, ConcatList.FileName);
         await File.WriteAllTextAsync(list, ConcatList.Build([.. parts.Select((p, i) => (p.Path, lists[i].Duration))]), cancellationToken)
             .ConfigureAwait(false);
-        return (plan, source with { Path = list, Concat = true });
+        var burn = source.Burn;
+        if (source.BurnParts is { } subtitles && subtitles.Count == parts.Count && burn is { Image: true })
+        {
+            // Externe Bild-Untertitel aller Teile (D88 Nachzug): dieselben Längen, damit Teil k ab derselben Zeit beginnt,
+            // inpoint = Startzeit des Video-Teils, damit die Zeiten der Untertitel-Datei relativ zu ihm bleiben.
+            var subtitleList = Path.Combine(folder, ConcatList.SubtitleFileName);
+            var subtitleText = ConcatList.Build([.. subtitles.Select((p, i) => (p, lists[i].Duration))], [.. lists.Select(l => l.StartTime)]);
+            await File.WriteAllTextAsync(subtitleList, subtitleText, cancellationToken).ConfigureAwait(false);
+            burn = burn with { ExternalPath = subtitleList, Concat = true };
+        }
+        return (plan, source with { Path = list, Concat = true, Burn = burn });
     }
 
     private static async Task<HlsPlan> TranscodePlanAsync(SourceInfo source, CancellationToken cancellationToken)
@@ -697,6 +707,7 @@ public sealed partial class TranscodeManager(
             ?? streams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath is null).MinBy(s => s.Index);
         var audio = streams.FirstOrDefault(s => s.Id == decision.AudioStreamId && s.Type == MediaStreamType.Audio && s.ExternalPath is null);
         BurnSubtitle? burn = null;
+        IReadOnlyList<string>? burnParts = null;
         if (decision.Burn && streams.FirstOrDefault(s => s.Id == decision.SubtitleStreamId && s.Type == MediaStreamType.Subtitle) is { } subtitle)
         {
             var image = SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, subtitle.Codec));
@@ -705,16 +716,31 @@ public sealed partial class TranscodeManager(
                 : streams.Count(s => s.Type == MediaStreamType.Subtitle && s.ExternalPath is null && s.Index < subtitle.Index);
             burn = new BurnSubtitle(image, subtitle.ExternalPath, index);
             // Teile (D88): Text über die zusammengeführte WebVTT-Datei (libass liest keine ffconcat-Liste), Bild eingebettet
-            // läuft über den Concat-Demuxer mit, ein externes Bild-Untertitel deckt nur Teil 1 ab.
+            // läuft über den Concat-Demuxer mit. Extern als Bild: eine zweite ffconcat-Liste, wenn jeder Teil ein Gegenstück
+            // hat (D88 Nachzug), sonst nur Teil 1.
             if (multiPart && !image)
             {
                 var merged = await partSubtitles.GetAsync(subtitle.Id, PartSubtitles.PartsOf(version, subtitle), cancellationToken).ConfigureAwait(false);
                 burn = merged.Path is { } vtt ? new BurnSubtitle(false, vtt, 0) : null;
             }
+            else if (multiPart && subtitle.ExternalPath is not null)
+            {
+                var counterparts = MediaParts.Ordered(version).Select(p => MediaParts.Counterpart(subtitle, p)?.ExternalPath).ToList();
+                if (counterparts.All(p => p is not null && File.Exists(p)))
+                    burnParts = [.. counterparts.Select(p => p!)];
+            }
         }
         var hdr = !string.IsNullOrEmpty(version.VideoRange) && !string.Equals(version.VideoRange, VideoRanges.Sdr, StringComparison.OrdinalIgnoreCase);
         IReadOnlyList<SourcePart>? parts = multiPart ? [.. MediaParts.Ordered(version).Select(p => new SourcePart(p.Id, p.Path, p.MTime))] : null;
-        return new SourceInfo(file.Id, file.Path, file.MTime, video?.Index, audio?.Index, burn, hdr, version.Height, version.Runtime) { Parts = parts };
+        (int, int)? frame = null;
+        if (video is not null && MediaParts.VideoDiffers(version))
+            frame = MediaParts.FrameSize(version, video.Index) ?? (version is { Width: > 0 and var w, Height: > 0 and var h } ? (w, h) : null);
+        return new SourceInfo(file.Id, file.Path, file.MTime, video?.Index, audio?.Index, burn, hdr, version.Height, version.Runtime)
+        {
+            Parts = parts,
+            BurnParts = burnParts,
+            FrameSize = frame,
+        };
     }
 
     private static string MasterPlaylist(PlaybackDecision decision)
@@ -859,6 +885,15 @@ public sealed partial class TranscodeManager(
 
         /// <summary><see cref="Path"/> ist die ffconcat-Liste der Teile.</summary>
         public bool Concat { get; init; }
+
+        /// <summary>
+        /// Externes Bild-Untertitel je Teil in Abspielreihenfolge (D88 Nachzug), nur wenn jeder Teil ein Gegenstück hat.
+        /// <see cref="PartsPlanAsync"/> macht daraus eine zweite ffconcat-Liste.
+        /// </summary>
+        public IReadOnlyList<string>? BurnParts { get; init; }
+
+        /// <summary>Feste Ausgabegröße, wenn das Video der Teile abweicht (<see cref="MediaParts.VideoDiffers"/>).</summary>
+        public (int Width, int Height)? FrameSize { get; init; }
     }
 
     private sealed record SourcePart(Guid FileId, string Path, DateTimeOffset MTime);

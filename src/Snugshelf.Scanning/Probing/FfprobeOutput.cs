@@ -103,7 +103,9 @@ public static class FfprobeOutput
             IsForced: Flag(disposition, "forced"),
             Profile: video ? Truncate(String(stream, "profile"), MaxCodecLength) : null,
             Level: video && Int(stream, "level") is > 0 and var level ? level : null,
-            BitDepth: video ? BitDepth(stream) : null);
+            BitDepth: video ? BitDepth(stream) : null,
+            Width: video && Int(stream, "width") is > 0 and var w ? w : null,
+            Height: video && Int(stream, "height") is > 0 and var h ? h : null);
     }
 
     /// <summary><c>bits_per_raw_sample</c>, sonst aus <c>pix_fmt</c> (<c>yuv420p10le</c> → 10), sonst 8 bei bekanntem Format.</summary>

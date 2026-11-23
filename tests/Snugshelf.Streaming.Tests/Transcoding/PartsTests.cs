@@ -5,7 +5,7 @@ using Snugshelf.Streaming.Transcoding;
 
 namespace Snugshelf.Streaming.Tests.Transcoding;
 
-/// <summary>Mehrteilige Versionen (D88): Zeitachse der Teile, Concat-Liste, Kommandozeile, zusammengeführte Untertitel.</summary>
+/// <summary>Mehrteilige Versionen (D88): Zeitachse der Teile, Concat-Liste, Kommandozeile, zusammengeführte Untertitel, abweichendes Video und Bild-Untertitel je Teil (Nachzug).</summary>
 public sealed class PartsTests
 {
     [Fact]
@@ -31,6 +31,11 @@ public sealed class PartsTests
         var list = ConcatList.Build([("/media/It's (2017) - cd1.mkv", 2520.5), ("/media/b.mkv", 1800)]);
         Assert.Equal("ffconcat version 1.0\nfile '/media/It'\\''s (2017) - cd1.mkv'\nduration 2520.5\nfile '/media/b.mkv'\nduration 1800\n", list);
     }
+
+    [Fact]
+    public void Concat_list_of_subtitles_starts_each_file_at_the_start_of_its_video_part() =>
+        Assert.Equal("ffconcat version 1.0\nfile '/m/a.sub'\ninpoint 0\nduration 20.5\nfile '/m/b.sub'\ninpoint 1.4\nduration 10\n",
+            ConcatList.Build([("/m/a.sub", 20.5), ("/m/b.sub", 10)], [0, 1.4]));
 
     [Fact]
     public void Concat_input_reads_the_list_with_the_concat_demuxer()
@@ -78,6 +83,74 @@ public sealed class PartsTests
         Assert.Null(onlyFirst[0].Source!.StreamIndex);
         Assert.Null(onlyFirst[1].Source);
         Assert.Equal("/m/F - cd2.mkv", onlyFirst[1].MediaPath);
+    }
+
+    [Fact]
+    public void Video_of_parts_differs_only_with_known_other_size_profile_or_bit_depth()
+    {
+        var version = new MediaVersion();
+        var cd1 = File(version, "/m/F - cd1.mkv", 1);
+        var cd2 = File(version, "/m/F - cd2.mkv", 2);
+        var first = Add(cd1, 0, MediaStreamType.Video, "h264", "und");
+        var second = Add(cd2, 0, MediaStreamType.Video, "h264", "und");
+        (first.Width, first.Height, first.Profile, first.BitDepth) = (1920, 1080, "High", 8);
+        Assert.False(MediaParts.VideoDiffers(version));
+        Assert.Null(MediaParts.Problem(version));
+
+        (second.Width, second.Height) = (0, null);
+        Assert.False(MediaParts.VideoDiffers(version));
+        (second.Width, second.Height) = (1920, 1080);
+        second.Profile = "high";
+        Assert.False(MediaParts.VideoDiffers(version));
+
+        (second.Width, second.Height) = (1280, 720);
+        Assert.True(MediaParts.VideoDiffers(version));
+        Assert.Null(MediaParts.Problem(version));
+        Assert.Equal((1920, 1080), MediaParts.FrameSize(version, 0));
+        (second.Width, second.Height) = (1920, 1080);
+        second.Profile = "High 10";
+        Assert.True(MediaParts.VideoDiffers(version));
+        second.Profile = null;
+        second.BitDepth = 10;
+        Assert.True(MediaParts.VideoDiffers(version));
+        Assert.False(MediaParts.VideoDiffers(new MediaVersion { Files = { cd1 } }));
+    }
+
+    [Fact]
+    public void Transcode_of_differing_parts_scales_and_pads_to_one_frame_size()
+    {
+        var decision = new PlaybackDecision(PlaybackMode.Transcode, [], Guid.NewGuid(), Guid.NewGuid(), null, false, MediaContainers.HlsFmp4,
+            VideoCodecs.H264, AudioCodecs.Aac, VideoCopy: false, Resolution: "720p");
+        var job = new HlsJob("/transcode/s/parts.ffconcat", "/transcode/s", HlsPlan.ForTranscode(0, 60), 0, decision, 0, 1, "libx264",
+            SourceHeight: 1080, ConcatInput: true, FrameSize: (1920, 1080));
+        string Filter(HlsJob j)
+        {
+            var args = HlsCommand.Build(j).ToList();
+            return args[args.IndexOf("-filter_complex") + 1];
+        }
+        Assert.Equal("[0:0]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:-1:-1,setsar=1,format=yuv420p[v]", Filter(job));
+        Assert.Equal("[0:0]scale=720:406:force_original_aspect_ratio=decrease,pad=720:406:-1:-1,setsar=1,format=yuv420p[v]",
+            Filter(job with { FrameSize = (720, 405), Decision = decision with { Resolution = null } }));
+        Assert.Equal("[0:0]scale=-2:720,format=yuv420p[v]", Filter(job with { FrameSize = null }));
+    }
+
+    [Fact]
+    public void External_image_subtitles_of_parts_are_a_second_concat_input()
+    {
+        var decision = new PlaybackDecision(PlaybackMode.Transcode, [], Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), true, MediaContainers.HlsFmp4,
+            VideoCodecs.H264, AudioCodecs.Aac, VideoCopy: false);
+        var job = new HlsJob("/transcode/s/parts.ffconcat", "/transcode/s", HlsPlan.ForTranscode(0, 120), 8, decision, 0, 1, "libx264",
+            new BurnSubtitle(true, "/transcode/s/subtitles.ffconcat", 0, Concat: true), ConcatInput: true);
+        var args = HlsCommand.Build(job).ToList();
+        var text = string.Join(' ', args);
+        // Video ab 48 s, das Untertitel-Input 30 s davor, damit der dort laufende Untertitel nicht fehlt.
+        Assert.Contains("-ss 48 -readrate", text, StringComparison.Ordinal);
+        Assert.Contains("-ss 18 -f concat -safe 0 -i /transcode/s/subtitles.ffconcat", text, StringComparison.Ordinal);
+        Assert.StartsWith("[0:0][1:0]overlay=eof_action=pass,", args[args.IndexOf("-filter_complex") + 1], StringComparison.Ordinal);
+        var single = string.Join(' ', HlsCommand.Build(job with { Burn = new BurnSubtitle(true, "/m/F - cd1.sub", 0) }));
+        Assert.Contains("-ss 18 -i /m/F - cd1.sub", single, StringComparison.Ordinal);
+        Assert.DoesNotContain("-ss", string.Join(' ', HlsCommand.Build(job with { StartSegment = 4 })).Split("-i /transcode/s/parts.ffconcat")[1],
+            StringComparison.Ordinal);
     }
 
     private static MediaFile File(MediaVersion version, string path, int part)

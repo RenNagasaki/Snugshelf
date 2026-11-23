@@ -529,6 +529,8 @@ public sealed partial class LibraryScanner(
             Profile = stream.Profile,
             Level = stream.Level,
             BitDepth = stream.BitDepth,
+            Width = stream.Width,
+            Height = stream.Height,
         };
 
         private static MediaStream External(Guid fileId, ExternalSubtitle subtitle, int index) => new()

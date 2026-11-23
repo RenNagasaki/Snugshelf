@@ -8,7 +8,8 @@
 # - Kontext (Komma getrennt, - = leer): audioLang, subMode, subLang, maxQuality (PlaybackPrefs), showAudio, showSub,
 #   showSubLang (UserShowPrefs), ui (UiLanguage), remote=1, maxRemote (User.MaxRemoteBitrate), maxBitrate (Anfrage/Profil),
 #   targets (TargetVideoCodecs, | getrennt), audio/sub (ausdrückliche Spur als Index), subOff=1, parts=N (D88: N Teile
-#   mit denselben Spuren, Indizes zählen nur Teil 1).
+#   mit denselben Spuren, Indizes zählen nur Teil 1), size=BxH (Videospur von Teil 1), partSize=BxH (Videospuren der
+#   Teile ab 2, D88 Nachzug).
 # - Erwartung (Komma getrennt, nur genannte Felder werden verglichen): mode, video, audio, sub (Index oder -), burn,
 #   vcopy, acopy (0/1), achannels, acodec, vcodec, container, range, res, bitrate, reasons (| getrennt, - = keine),
 #   show (gemerkt an der Serie: Sprache/Modus[/Untertitelsprache], - = nichts).
@@ -91,3 +92,6 @@ case	ohne ausdrückliche Wahl nichts gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:
 case	zwei Teile mp4 h264/aac im Browser → Remux (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	parts=2	mode=remux,video=0,audio=1,vcopy=1,acopy=1,container=hls-fmp4,reasons=multi_part
 case	zwei Teile mkv h264/aac im Browser → Remux (D88)	browser	mkv,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	parts=2	mode=remux,reasons=container_unsupported|multi_part
 case	drei Teile H.264 High 10 im Browser → Transcode (D88)	browser	mp4,1080,8000000,sdr	v:h264:High_10:10:41 a:aac:2:eng	parts=3	mode=transcode,vcopy=0,reasons=video_codec_unsupported|multi_part
+case	zwei Teile, Teil 2 mit anderer Auflösung → Transcode (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	size=1920x1080,parts=2,partSize=1280x720	mode=transcode,vcopy=0,acopy=1,reasons=multi_part|parts_differ
+case	zwei Teile, Auflösung von Teil 2 unbekannt → Remux (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	size=1920x1080,parts=2	mode=remux,vcopy=1,reasons=multi_part
+case	zwei Teile gleicher Auflösung → Remux (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	size=1920x1080,parts=2,partSize=1920x1080	mode=remux,vcopy=1,reasons=multi_part

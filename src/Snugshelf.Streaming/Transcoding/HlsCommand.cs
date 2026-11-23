@@ -8,11 +8,16 @@ namespace Snugshelf.Streaming.Transcoding;
 /// <param name="Image">Bild-Untertitel (Overlay), sonst Text.</param>
 /// <param name="ExternalPath">Externe Datei, sonst eingebettet in der Quelle.</param>
 /// <param name="StreamIndex">Eingebettet: absoluter Stream-Index (Overlay) bzw. Index unter den Untertiteln (<c>si</c>).</param>
-public sealed record BurnSubtitle(bool Image, string? ExternalPath, int StreamIndex);
+/// <param name="Concat">
+/// <paramref name="ExternalPath"/> ist eine ffconcat-Liste der externen Bild-Untertitel aller Teile (D88 Nachzug), mit
+/// denselben Längen wie die Liste der Teile.
+/// </param>
+public sealed record BurnSubtitle(bool Image, string? ExternalPath, int StreamIndex, bool Concat = false);
 
 /// <summary>
 /// Ein FFmpeg-Lauf einer Session ab einem Segment (<see cref="HlsCommand.Build"/>). <see cref="ConcatInput"/>:
-/// <see cref="SourcePath"/> ist eine Liste für den Concat-Demuxer (<see cref="ConcatList"/>, D88).
+/// <see cref="SourcePath"/> ist eine Liste für den Concat-Demuxer (<see cref="ConcatList"/>, D88). <see cref="FrameSize"/>:
+/// feste Ausgabegröße bei Teilen mit unterschiedlichem Video (D88 Nachzug), der Encoder verträgt keinen Größenwechsel.
 /// </summary>
 public sealed record HlsJob(
     string SourcePath,
@@ -31,7 +36,8 @@ public sealed record HlsJob(
     int? Threads = null,
     double ReadRate = HlsCommand.DefaultReadRate,
     int SegmentsAhead = 5,
-    bool ConcatInput = false);
+    bool ConcatInput = false,
+    (int Width, int Height)? FrameSize = null);
 
 /// <summary>
 /// Kommandozeile für FFmpeg nach HLS-fMP4 (PLAYBACK „Transcoding“, Entscheidung H-5 in <see cref="HlsPlan"/>). Immer
@@ -49,6 +55,9 @@ public static class HlsCommand
     public const double TimestampOffset = 1;
 
     public const string InitFile = "init.mp4";
+
+    /// <summary>So viele Sekunden vor dem Ziel beginnt ein externes Bild-Untertitel beim Neustart (länger steht keiner).</summary>
+    public const double SubtitleLeadSeconds = 30;
 
     /// <summary>Dateiname eines Fragments.</summary>
     public static string FragmentFile(int fragment) => $"f{fragment.ToString("D6", CultureInfo.InvariantCulture)}.m4s";
@@ -92,8 +101,13 @@ public static class HlsCommand
         var external = job.Burn is { ExternalPath: { } path, Image: true } ? path : null;
         if (external is not null)
         {
-            if (seek > 0)
-                args.AddRange(["-ss", seek.ToString("0.######", inv)]);
+            // Früher als das Video (gemessen): Ein Seek genau auf den Zielpunkt überspringt den Untertitel, der dort schon
+            // läuft, er fehlte bis zum nächsten. Das Overlay verwirft die früheren Bilder (-copyts, gleiche Zeitachse).
+            var subtitleSeek = seek - SubtitleLeadSeconds;
+            if (subtitleSeek > 0)
+                args.AddRange(["-ss", subtitleSeek.ToString("0.######", inv)]);
+            if (job.Burn!.Concat)
+                args.AddRange(["-f", "concat", "-safe", "0"]);
             args.AddRange(["-i", external]);
         }
 
@@ -152,8 +166,18 @@ public static class HlsCommand
                 subtitle += $":si={text.StreamIndex.ToString(inv)}";
             chain.Add(subtitle);
         }
-        if (MaxQualities.Height(job.Decision.Resolution) is { } height && (job.SourceHeight is null || job.SourceHeight > height))
+        var cap = MaxQualities.Height(job.Decision.Resolution);
+        if (job.FrameSize is { Width: > 0, Height: > 0 } frame)
+        {
+            // Teile mit anderer Größe (D88 Nachzug): alle auf die Größe von Teil 1 (gedeckelt), Seitenverhältnis mit Rand.
+            var (w, h) = cap is { } c && frame.Height > c ? (Even((double)frame.Width * c / frame.Height), Even(c)) : (Even(frame.Width), Even(frame.Height));
+            var size = $"{w.ToString(inv)}:{h.ToString(inv)}";
+            chain.Add($"scale={size}:force_original_aspect_ratio=decrease,pad={size}:-1:-1,setsar=1");
+        }
+        else if (cap is { } height && (job.SourceHeight is null || job.SourceHeight > height))
+        {
             chain.Add($"scale=-2:{height.ToString(inv)}");
+        }
         var family = HardwareKinds.FamilyOf(job.VideoEncoder);
         chain.Add(family is HardwareKinds.Vaapi or HardwareKinds.Qsv ? "format=nv12" : "format=yuv420p");
         if (family == HardwareKinds.Vaapi)
@@ -169,6 +193,9 @@ public static class HlsCommand
         }
         return $"{source}{string.Join(',', chain)}[v]";
     }
+
+    /// <summary>Gerade Pixelzahl (yuv420p), mindestens 2.</summary>
+    private static int Even(double value) => Math.Max(2, (int)Math.Round(value / 2, MidpointRounding.AwayFromZero) * 2);
 
     private static IEnumerable<string> VideoEncoding(HlsJob job, HlsPlan plan, int startSegment)
     {
@@ -256,18 +283,28 @@ public static class ConcatList
 {
     public const string FileName = "parts.ffconcat";
 
+    /// <summary>Liste der externen Bild-Untertitel je Teil (D88 Nachzug).</summary>
+    public const string SubtitleFileName = "subtitles.ffconcat";
+
     /// <summary>
     /// Je Teil <c>file</c> (in einfachen Anführungszeichen, <c>'</c> als <c>'\''</c>) und <c>duration</c>: Die Längen legen die
-    /// Versätze der Teile fest, dieselben wie in <see cref="KeyframeList.Concat"/>.
+    /// Versätze der Teile fest, dieselben wie in <see cref="KeyframeList.Concat"/>. Mit <paramref name="inpoints"/> je Teil
+    /// <c>inpoint</c>: Ohne zieht der Demuxer die eigene Startzeit der Datei ab, bei einer Untertitel-Datei ist das der erste
+    /// Untertitel (gemessen: alle um diesen Wert zu früh). Für Untertitel deshalb die Startzeit des Video-Teils (D88 Nachzug).
     /// </summary>
-    public static string Build(IReadOnlyList<(string Path, double Duration)> parts)
+    public static string Build(IReadOnlyList<(string Path, double Duration)> parts, IReadOnlyList<double>? inpoints = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
+        if (inpoints is not null && inpoints.Count != parts.Count)
+            throw new ArgumentException("One inpoint per part.", nameof(inpoints));
         var inv = CultureInfo.InvariantCulture;
         var builder = new StringBuilder("ffconcat version 1.0\n");
-        foreach (var (path, duration) in parts)
+        for (var i = 0; i < parts.Count; i++)
         {
+            var (path, duration) = parts[i];
             builder.Append("file '").Append(path.Replace("'", "'\\''", StringComparison.Ordinal)).Append("'\n");
+            if (inpoints is not null)
+                builder.Append(inv, $"inpoint {inpoints[i]:0.######}\n");
             builder.Append(inv, $"duration {duration:0.######}\n");
         }
         return builder.ToString();

@@ -10,7 +10,7 @@ using Snugshelf.Scanning.Probing;
 
 namespace Snugshelf.IntegrationTests.Scanning;
 
-/// <summary>Job <c>stream-details</c> (M3 Nachzug): Backfill von Profile/Level/BitDepth für den Bestand, beide Provider.</summary>
+/// <summary>Job <c>stream-details</c> (M3 Nachzug): Backfill von Profile/Level/BitDepth (und Auflösung bei Teilen, D88) für den Bestand, beide Provider.</summary>
 public sealed class StreamDetailsTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -65,6 +65,43 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
         await using var check = await h.ContextAsync();
         Assert.Equal(1, await check.Jobs.CountAsync(j => j.Kind == JobKinds.StreamDetails, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Backfill_fills_dimensions_only_for_parts(DatabaseKind kind)
+    {
+        await using var h = await ScanHarness.StartAsync(kind, postgres);
+        var root = h.Folder("films");
+        var cd1 = ScanHarness.Write(root, "A (2001)/A (2001) cd1.mkv");
+        var cd2 = ScanHarness.Write(root, "A (2001)/A (2001) cd2.mkv");
+        var single = ScanHarness.Write(root, "B (2002)/B (2002).mkv");
+        h.Probe.Override = path => new ProbeResult("mkv", 8_000_000, 1920, 1080, "SDR", TimeSpan.FromMinutes(42),
+            [new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High", 41, 8, 1920, 1080)]);
+        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        await h.ScanAsync(library.Id);
+        Assert.Equal(0, await CandidatesAsync(h));
+
+        // Bestand vor AddStreamDimensions: Profil bekannt, Auflösung leer.
+        await using (var db = await h.ContextAsync())
+            await db.MediaStreams.ExecuteUpdateAsync(u => u.SetProperty(s => s.Width, (int?)null).SetProperty(s => s.Height, (int?)null), Ct);
+        Assert.Equal(2, await CandidatesAsync(h));
+        h.Probe.Override = path => new ProbeResult("mkv", 8_000_000, 1920, 1080, "SDR", TimeSpan.FromMinutes(42),
+            [new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High", 41, 8, path == cd2 ? 1280 : 1920, path == cd2 ? 720 : 1080)]);
+        h.Probe.Probed.Clear();
+
+        var job = await RunRecoveryAndWaitAsync(h);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        Assert.Equal(2, JobResults.Read(job.Result)!["streams-updated"]);
+        Assert.Equal([cd1, cd2], h.Probe.Probed.Order(StringComparer.Ordinal));
+        await using var check = await h.ContextAsync();
+        var sizes = await check.MediaStreams.AsNoTracking().Join(check.MediaFiles, s => s.MediaFileId, f => f.Id, (s, f) => new { f.Path, s.Width, s.Height })
+            .ToListAsync(Ct);
+        Assert.Equal(((int?)1920, (int?)1080), sizes.Where(x => x.Path == cd1).Select(x => (x.Width, x.Height)).Single());
+        Assert.Equal(((int?)1280, (int?)720), sizes.Where(x => x.Path == cd2).Select(x => (x.Width, x.Height)).Single());
+        Assert.Equal(((int?)null, (int?)null), sizes.Where(x => x.Path == single).Select(x => (x.Width, x.Height)).Single());
+        Assert.Equal(0, await CandidatesAsync(h));
     }
 
     private static StreamDetailsRecovery Recovery(ScanHarness h) =>

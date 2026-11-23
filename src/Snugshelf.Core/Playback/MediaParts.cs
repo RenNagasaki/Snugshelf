@@ -59,6 +59,47 @@ public static class MediaParts
     }
 
     /// <summary>
+    /// Die Videospuren der Teile unterscheiden sich in Breite, Höhe, Profil oder Bittiefe (D88 Nachzug). Abspielbar bleibt
+    /// die Version, aber nur per Transcode: Der Decoder hinter dem Concat-Demuxer verträgt den Wechsel, Copy nicht (das
+    /// fMP4-Init trägt nur eine Parameterliste). Ein unbekannter Wert (leer, Breite <c>0</c>) gilt als gleich: Teile eines
+    /// Rips sind praktisch immer gleich, <c>stream-details</c> trägt den Bestand nach. Bei einer Datei immer <c>false</c>.
+    /// </summary>
+    public static bool VideoDiffers(MediaVersion version)
+    {
+        if (!IsMultiPart(version))
+            return false;
+        var parts = Ordered(version);
+        var first = parts[0].Streams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath is null).ToList();
+        foreach (var part in parts.Skip(1))
+        {
+            foreach (var video in first)
+            {
+                if (Counterpart(video, part) is { } other && !SameVideo(video, other))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Feste Ausgabegröße für Transcode, wenn <see cref="VideoDiffers"/>: Breite und Höhe der Videospur von Teil 1
+    /// (<c>null</c>, wenn unbekannt).
+    /// </summary>
+    public static (int Width, int Height)? FrameSize(MediaVersion version, int videoIndex)
+    {
+        var video = Primary(version)?.Streams.FirstOrDefault(s => s.ExternalPath is null && s.Index == videoIndex && s.Type == MediaStreamType.Video);
+        return video is { Width: > 0 and var w, Height: > 0 and var h } ? (w, h) : null;
+    }
+
+    private static bool SameVideo(MediaStream a, MediaStream b) =>
+        Same(a.Width is > 0 ? a.Width : null, b.Width is > 0 ? b.Width : null)
+        && Same(a.Width is > 0 ? a.Height : null, b.Width is > 0 ? b.Height : null)
+        && Same(a.BitDepth, b.BitDepth)
+        && (a.Profile is null || b.Profile is null || string.Equals(a.Profile, b.Profile, StringComparison.OrdinalIgnoreCase));
+
+    private static bool Same(int? a, int? b) => a is null || b is null || a == b;
+
+    /// <summary>
     /// Die Spur in <paramref name="part"/>, die <paramref name="stream"/> aus Teil 1 entspricht: eingebettet über denselben
     /// Index (gleiche Spuren vorausgesetzt), extern über Sprache, Forced und Codec. <c>null</c> = der Teil hat keine.
     /// </summary>

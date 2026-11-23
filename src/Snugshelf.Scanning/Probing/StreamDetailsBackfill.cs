@@ -10,7 +10,9 @@ namespace Snugshelf.Scanning.Probing;
 /// Kandidaten für <c>stream-details</c> (M3 Nachzug): Videospuren im Container ohne <c>Profile</c>, <c>Level</c> und
 /// <c>BitDepth</c> (Bestand vor <c>AddStreamVideoDetails</c>) in einer vorhandenen Datei. Einmal geprüft, aber ohne Werte
 /// (ffprobe kennt sie für den Codec nicht), steht <c>Level = 0</c>: Das gilt in <c>VideoSupport</c> als unbekannt und
-/// fällt aus den Kandidaten.
+/// fällt aus den Kandidaten. Dazu Videospuren mehrteiliger Versionen ohne <c>Width</c> (D88 Nachzug, Bestand vor
+/// <c>AddStreamDimensions</c>): Nur dort vergleicht <c>MediaParts</c> die Auflösung, alle übrigen Dateien bekommen sie
+/// erst beim nächsten Scan einer geänderten Datei. Ohne Wert steht <c>Width = 0</c>.
 /// </summary>
 public static class StreamDetailsCandidates
 {
@@ -21,15 +23,17 @@ public static class StreamDetailsCandidates
     {
         ArgumentNullException.ThrowIfNull(db);
         var files = db.MediaFiles.Where(f => f.MissingSince == null && f.LibraryFolderId != null);
+        var multiPart = db.MediaFiles.Where(f => db.MediaFiles.Count(o => o.MediaVersionId == f.MediaVersionId) > 1);
         return db.MediaStreams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath == null
-            && s.Profile == null && s.Level == null && s.BitDepth == null
+            && ((s.Profile == null && s.Level == null && s.BitDepth == null) || (s.Width == null && multiPart.Any(f => f.Id == s.MediaFileId)))
             && files.Any(f => f.Id == s.MediaFileId));
     }
 }
 
 /// <summary>
 /// Job <c>stream-details</c> (M3 Nachzug, Backfill von Review 2026-11-23 B-4): analysiert die Dateien der Kandidaten
-/// erneut und trägt nur <c>Profile</c>, <c>Level</c>, <c>BitDepth</c> der Videospur mit demselben Index nach. ffprobe
+/// erneut und trägt nur <c>Profile</c>, <c>Level</c>, <c>BitDepth</c> und (bei Teilen, D88) <c>Width</c>/<c>Height</c> der
+/// Videospur mit demselben Index nach. ffprobe
 /// läuft außerhalb jeder Transaktion (SQLite beginnt mit <c>BEGIN IMMEDIATE</c>, die Schreibsperre hielte sonst so lange
 /// wie die Analyse, vgl. B1-d), geschrieben wird je Datei per <c>ExecuteUpdate</c> mit der Bedingung „noch leer“. Kein
 /// Lock: Ein Scan ersetzt die Spuren nur bei geänderter Datei, das Update trifft dann keine Zeile mehr. Eine Datei, deren
@@ -88,12 +92,21 @@ public sealed partial class StreamDetailsJobHandler(
                     var profile = probed?.Profile;
                     var bitDepth = probed?.BitDepth;
                     var level = probed?.Level ?? (profile is null && bitDepth is null ? StreamDetailsCandidates.ProbedWithoutValues : null);
+                    var width = probed?.Width ?? StreamDetailsCandidates.ProbedWithoutValues;
+                    var height = probed?.Height;
+                    var sized = await db.MediaStreams.Where(s => s.Id == stream.Id && s.Width == null)
+                        .ExecuteUpdateAsync(u => u.SetProperty(s => s.Width, width).SetProperty(s => s.Height, height), cancellationToken)
+                        .ConfigureAwait(false);
                     var rows = await db.MediaStreams
                         .Where(s => s.Id == stream.Id && s.Profile == null && s.Level == null && s.BitDepth == null)
                         .ExecuteUpdateAsync(u => u.SetProperty(s => s.Profile, profile).SetProperty(s => s.Level, level).SetProperty(s => s.BitDepth, bitDepth),
                             cancellationToken).ConfigureAwait(false);
                     if (rows == 0)
+                    {
+                        if (sized > 0)
+                            updated++;
                         continue;
+                    }
                     if (profile is null && bitDepth is null && probed?.Level is null)
                         unchanged++;
                     else

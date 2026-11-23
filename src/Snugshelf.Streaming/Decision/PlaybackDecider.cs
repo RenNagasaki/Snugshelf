@@ -129,8 +129,12 @@ public sealed class PlaybackDecider : IPlaybackDecider
         var multiPart = MediaParts.IsMultiPart(version);
         if (multiPart)
             reasons.Add(PlaybackReasons.MultiPart);
+        // Video der Teile unterschiedlich (D88 Nachzug): Copy über die Liste bräche, der Decoder verträgt den Wechsel.
+        var partsDiffer = MediaParts.VideoDiffers(version);
+        if (partsDiffer)
+            reasons.Add(PlaybackReasons.PartsDiffer);
 
-        var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn;
+        var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn && !partsDiffer;
         var mode = videoOk && containerOk && audioOk && !multiPart ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;
         string? targetAudio = audioCodec;
         int? audioChannels = audio?.Channels;

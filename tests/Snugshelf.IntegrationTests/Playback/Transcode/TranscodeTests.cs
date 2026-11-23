@@ -111,6 +111,67 @@ public sealed class TranscodeTests(PostgresFixture postgres)
     }
 
     [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Parts_with_another_frame_size_transcode_to_the_size_of_part_one(DatabaseKind kind)
+    {
+        // Echte Entscheidung: gleiche Spuren, Teil 2 kleiner → Copy bräche, also Transcode auf 320x180 (D88 Nachzug).
+        var (host, admin) = await StartAsync(kind, _ => { });
+        await using var _ = host;
+        var (itemId, _, _) = await PlaybackHarness.AddGeneratedPartsAsync(host, admin,
+            [new TestMediaSpec(Seconds: 8, GopSeconds: 2), new TestMediaSpec(Seconds: 8, Width: 256, Height: 144, GopSeconds: 2)], Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, itemId, Ct);
+        Assert.Equal(PlaybackMode.Transcode, decided.Mode);
+        Assert.Contains(PlaybackReasons.PartsDiffer, decided.Reasons);
+
+        var hls = new HlsClient(host, decided);
+        var durations = await hls.SegmentsAsync(Ct);
+        var segments = new List<byte[]> { await hls.BytesAsync("init.mp4", Ct) };
+        for (var i = 0; i < durations.Count; i++)
+            segments.Add(await hls.BytesAsync($"{i}.m4s", Ct));
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), segments, Ct);
+        Assert.Equal(["320x180"], await HlsProbe.FrameSizesAsync(probe, Ct));
+        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 16);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Parts_burn_the_external_image_subtitles_of_every_part(DatabaseKind kind)
+    {
+        // VobSub je Teil ab 1 s alle 4 s für 2 s: Teil 1 bei 1 und 5 s, Teil 2 (ab 10 s) bei 11 und 15 s (D88 Nachzug).
+        var (host, admin) = await StartAsync(kind, _ => { });
+        await using var _ = host;
+        var spec = new TestMediaSpec(Seconds: 10, GopSeconds: 2, ExternalVobSubLanguage: "eng", Pattern: "color=c=black");
+        var (itemId, _, files) = await PlaybackHarness.AddGeneratedPartsAsync(host, admin, [spec, spec], Ct);
+        var subtitleId = files[0].Streams.Single(s => s.Codec == "dvd_subtitle").Id;
+        using var response = await PlaybackHarness.SendDecideAsync(host, admin,
+            new { itemId, subtitleStreamId = subtitleId, deviceProfile = Profiles.Browser }, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var decided = (await response.Content.ReadFromJsonAsync<DecideResponse>(PlaybackHarness.Json, Ct))!;
+        Assert.Equal(PlaybackMode.Transcode, decided.Mode);
+        Assert.True(decided.SubtitleBurned);
+
+        var hls = new HlsClient(host, decided);
+        var durations = await hls.SegmentsAsync(Ct);
+        Assert.Equal(20, durations.Sum(), 0.2);
+        var init = await hls.BytesAsync("init.mp4", Ct);
+        // Zuerst Segment 2 (12 bis 18 s): Neustart mitten im Untertitel ab 11 s, der trotzdem zu sehen sein muss.
+        var segments = new byte[durations.Count][];
+        segments[2] = await hls.BytesAsync("2.m4s", Ct);
+        var restart = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), [init, segments[2]], Ct);
+        var box = TestMedia.VobSubBox;
+        Assert.True(await HlsProbe.LumaAsync(restart, 0.3, box, Ct) > 200, "subtitle missing after a restart inside it");
+        for (var i = 0; i < durations.Count; i++)
+            segments[i] ??= await hls.BytesAsync($"{i}.m4s", Ct);
+
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), [init, .. segments], Ct);
+        foreach (var (second, shown) in new[] { (0.5, false), (1.5, true), (3.5, false), (5.5, true), (11.5, true), (13.5, false), (15.5, true), (17.5, false) })
+        {
+            var luma = await HlsProbe.LumaAsync(probe, second, box, Ct);
+            Assert.True(shown ? luma > 200 : luma < 50, $"at {second} s: luma {luma}, subtitle expected {shown}");
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(KindsAndGops))]
     public async Task Remux_segments_follow_keyframes_and_stay_gapless_across_seeks(DatabaseKind kind, int gop)
     {

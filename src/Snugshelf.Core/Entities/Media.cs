@@ -101,6 +101,15 @@ public sealed class MediaStream : Entity
 
     /// <summary>Bittiefe einer Videospur (8, 10, 12), leer = unbekannt.</summary>
     public int? BitDepth { get; set; }
+
+    /// <summary>
+    /// Breite einer Videospur in Pixeln, leer = unbekannt, <c>0</c> = analysiert ohne Wert (D88 Nachzug: Teile mit anderer
+    /// Auflösung lassen sich nicht per Copy verketten). Bestand mehrteiliger Versionen trägt <c>stream-details</c> nach.
+    /// </summary>
+    public int? Width { get; set; }
+
+    /// <summary>Höhe einer Videospur in Pixeln, leer = unbekannt.</summary>
+    public int? Height { get; set; }
 }
 
 public enum MediaStreamType

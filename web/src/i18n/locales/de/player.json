@@ -32,7 +32,8 @@
       "subtitle_burn_in": "Untertitel eingebrannt",
       "hdr_tonemap": "HDR in SDR umgewandelt",
       "unknown_codec": "Unbekannter Codec",
-      "multi_part": "Film aus mehreren Dateien"
+      "multi_part": "Film aus mehreren Dateien",
+      "parts_differ": "Teile des Films unterschiedlich kodiert"
     }
   },
   "player": {

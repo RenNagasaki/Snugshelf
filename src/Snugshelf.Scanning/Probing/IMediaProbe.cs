@@ -19,7 +19,10 @@ public sealed record ProbeResult(
     TimeSpan? Runtime,
     IReadOnlyList<ProbedStream> Streams);
 
-/// <summary>Eine Spur im Container. <see cref="Profile"/>, <see cref="Level"/>, <see cref="BitDepth"/> nur bei Video (M3 Welle 0b, B-4).</summary>
+/// <summary>
+/// Eine Spur im Container. <see cref="Profile"/>, <see cref="Level"/>, <see cref="BitDepth"/> (M3 Welle 0b, B-4),
+/// <see cref="Width"/> und <see cref="Height"/> (D88 Nachzug) nur bei Video.
+/// </summary>
 public sealed record ProbedStream(
     int Index,
     MediaStreamType Type,
@@ -31,4 +34,6 @@ public sealed record ProbedStream(
     bool IsForced,
     string? Profile = null,
     int? Level = null,
-    int? BitDepth = null);
+    int? BitDepth = null,
+    int? Width = null,
+    int? Height = null);
