@@ -433,6 +433,35 @@ public sealed class TranscodeTests(PostgresFixture postgres)
         Assert.Empty(Directory.EnumerateDirectories(root));
     }
 
+    [Fact]
+    public async Task Unavailable_segment_logs_run_state_without_paths_or_token()
+    {
+        // Ohne Wartezeit antwortet jeder Abruf eines noch nicht fertigen Segments mit 503 (Logs N-5, Diagnose eines Hängens).
+        var (host, admin) = await PlaybackHarness.StartAsync(DatabaseKind.Sqlite, postgres, Ct, services =>
+        {
+            TestDoubles.UseMode(PlaybackMode.Remux)(services);
+            services.AddSingleton(new TranscodeProcessOptions { Threads = 2, SegmentTimeout = TimeSpan.Zero });
+        });
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 12), Ct);
+        var hls = new HlsClient(host, await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct));
+
+        using var response = await hls.GetAsync("1.m4s", Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var warning = Assert.Single(host.Host.Logs.Events, e => e.MessageTemplate.Text.StartsWith("Segment {Segment} for session", StringComparison.Ordinal));
+        Assert.Equal(Serilog.Events.LogEventLevel.Warning, warning.Level);
+        Assert.Equal("1", warning.Properties["Segment"].ToString());
+        Assert.Equal(hls.SessionId.ToString(), warning.Properties["SessionId"].ToString().Trim('"'));
+        Assert.Equal("\"timeout\"", warning.Properties["Reason"].ToString());
+        Assert.Equal("1", warning.Properties["RunStartSegment"].ToString());
+        foreach (var name in new[] { "Produced", "Paused", "HasExited", "ExitCode", "RunSeconds", "HighestRequested", "WaitMs" })
+            Assert.True(warning.Properties.ContainsKey(name), name);
+        var rendered = warning.RenderMessage();
+        Assert.DoesNotContain('/', rendered);
+        Assert.DoesNotContain(hls.Token, rendered, StringComparison.Ordinal);
+        Assert.NotNull(host.Service<TranscodeManager>().Inspect(hls.SessionId)?.RunSeconds);
+    }
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Failing_hardware_encoder_falls_back_to_software_with_one_notice(DatabaseKind kind)

@@ -3,6 +3,7 @@ using System.Net;
 using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.Streaming.Ffmpeg;
+using Snugshelf.Streaming.Transcoding;
 
 namespace Snugshelf.IntegrationTests.Playback.Transcode;
 
@@ -38,8 +39,12 @@ public sealed class HlsClient(AuthHost host, DecideResponse decided)
     public async Task<byte[]> BytesAsync(string path, CancellationToken cancellationToken)
     {
         using var response = await GetAsync(path, cancellationToken);
-        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        if (response.StatusCode == HttpStatusCode.OK)
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        // Bei 503 den Laufzustand dazu: ein vereinzeltes Hängen von FFmpeg ist sonst nicht einzuordnen (Transcoding/CLAUDE.md › Logs).
+        var state = response.StatusCode == HttpStatusCode.ServiceUnavailable ? $" | {host.Service<TranscodeManager>().Inspect(SessionId)}" : string.Empty;
+        Assert.Fail($"{path}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}{state}");
+        return [];
     }
 }
 

@@ -32,8 +32,12 @@ public sealed class TranscodeProcessOptions
     public TimeSpan SegmentTimeout { get; set; } = TimeSpan.FromSeconds(30);
 }
 
-/// <summary>Zustand einer HLS-Session für Tests und Diagnose.</summary>
-public sealed record HlsSessionSnapshot(int? ProcessId, bool Running, bool Throttled, int RunStartSegment, string? Encoder, int HighestRequested);
+/// <summary>
+/// Zustand einer HLS-Session für Tests und Diagnose. <paramref name="Produced"/> = letztes fertige Fragment des Laufs,
+/// <paramref name="ExitCode"/> nur nach dem Ende, <paramref name="RunSeconds"/> = Laufzeit des Prozesses (ohne Lauf <c>null</c>).
+/// </summary>
+public sealed record HlsSessionSnapshot(int? ProcessId, bool Running, bool Throttled, int RunStartSegment, string? Encoder, int HighestRequested,
+    int Produced, int? ExitCode, double? RunSeconds);
 
 /// <summary>
 /// Remux und Transcode nach HLS-fMP4 (PLAYBACK „Transcoding“, D81, D82, Plan <c>m3-transcode</c>): ein FFmpeg-Prozess je
@@ -70,6 +74,9 @@ public sealed partial class TranscodeManager(
 
     /// <summary>Fertige Kopie von <c>init.mp4</c>, nur diese wird ausgeliefert.</summary>
     public const string ReadyInitFile = "init.ready.mp4";
+
+    /// <summary>Segmentnummer von <c>init.mp4</c> in der Warnung bei 503.</summary>
+    private const int InitSegment = -1;
 
     private static readonly TimeSpan GracefulStop = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(20);
@@ -251,7 +258,8 @@ public sealed partial class TranscodeManager(
                 pid = null;
             }
         }
-        return new HlsSessionSnapshot(pid, run is { HasExited: false }, run?.Paused ?? false, run?.StartSegment ?? -1, run?.Encoder, state.HighestRequested);
+        return new HlsSessionSnapshot(pid, run is { HasExited: false }, run?.Paused ?? false, run?.StartSegment ?? -1, run?.Encoder, state.HighestRequested,
+            run?.Produced ?? -1, run is { HasExited: true } ? run.ExitCode : null, run?.RunSeconds);
     }
 
     // --- Auslieferung ----------------------------------------------------------------------------------------------
@@ -304,15 +312,28 @@ public sealed partial class TranscodeManager(
             if (run is not { HasExited: false })
             {
                 if (starts++ >= 2)
-                    return new HlsResponse.Unavailable();
+                    return Unavailable(state, InitSegment, started, "restarts");
                 var target = state.HighestRequested >= 0 ? state.HighestRequested : PositionSegment(state);
                 if (await EnsureRunAsync(state, target, cancellationToken).ConfigureAwait(false) is { } failure)
                     return failure;
             }
             if (Stopwatch.GetElapsedTime(started) > options.SegmentTimeout)
-                return new HlsResponse.Unavailable();
+                return Unavailable(state, InitSegment, started, "timeout");
             await Task.Delay(Poll, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Antwort 503 mit einer Warnung über den Laufzustand (N-5: nur Zahlen und die Session-ID, keine Kommandozeile, keine Pfade),
+    /// damit ein vereinzeltes Hängen von FFmpeg sich nachträglich einordnen lässt (Segment <see cref="InitSegment"/> = <c>init.mp4</c>).
+    /// </summary>
+    private HlsResponse.Unavailable Unavailable(SessionState state, int segment, long started, string reason)
+    {
+        var run = state.Run;
+        LogUnavailable(logger, segment, state.SessionId, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, reason,
+            run?.StartSegment ?? -1, run?.Produced ?? -1, run?.Paused ?? false, run?.HasExited ?? false,
+            run is { HasExited: true } ? run.ExitCode : null, run is null ? null : Math.Round(run.RunSeconds, 1), Volatile.Read(ref state.HighestRequested));
+        return new HlsResponse.Unavailable();
     }
 
     private static void CopyInit(SessionState state)
@@ -337,7 +358,7 @@ public sealed partial class TranscodeManager(
             if (run is null || !Covers(run, state, index))
             {
                 if (starts++ >= 2)
-                    return new HlsResponse.Unavailable();
+                    return Unavailable(state, index, started, "restarts");
                 if (await EnsureRunAsync(state, index, cancellationToken).ConfigureAwait(false) is { } failure)
                     return failure;
             }
@@ -346,7 +367,7 @@ public sealed partial class TranscodeManager(
                 Raise(state, index);
             }
             if (Stopwatch.GetElapsedTime(started) > options.SegmentTimeout)
-                return new HlsResponse.Unavailable();
+                return Unavailable(state, index, started, "timeout");
             await Task.Delay(Poll, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -884,6 +905,12 @@ public sealed partial class TranscodeManager(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Hardware encoder {Encoder} failed for session {SessionId}, falling back to software: {Error}")]
     private static partial void LogEncoderFallback(ILogger logger, Guid sessionId, string encoder, string error);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Segment {Segment} for session {SessionId} unavailable after {WaitMs} ms ({Reason}): "
+        + "run from segment {RunStartSegment}, produced fragment {Produced}, paused {Paused}, exited {HasExited} (code {ExitCode}), "
+        + "process age {RunSeconds} s, highest requested {HighestRequested}")]
+    private static partial void LogUnavailable(ILogger logger, int segment, Guid sessionId, long waitMs, string reason, int runStartSegment, int produced,
+        bool paused, bool hasExited, int? exitCode, double? runSeconds, int highestRequested);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "No transcode space for session {SessionId}")]
     private static partial void LogNoSpace(ILogger logger, Guid sessionId);
 
@@ -953,6 +980,11 @@ public sealed partial class TranscodeManager(
         public int StartFragment { get; } = startFragment;
 
         public string Encoder { get; } = encoder;
+
+        private readonly long _startedAt = Stopwatch.GetTimestamp();
+
+        /// <summary>Sekunden seit dem Start des Prozesses (Diagnose).</summary>
+        public double RunSeconds => Stopwatch.GetElapsedTime(_startedAt).TotalSeconds;
 
         public Task? Monitor { get; set; }
 
