@@ -27,6 +27,22 @@ Vor Arbeit an Sessions, Entscheidung, Transcode, `/files`, `/stream`, `/sessions
 - **Users:** `PATCH /users/{id}` mit `maxStreams`/`maxTranscodes`/`maxRemoteBitrate` (negativ → 400, Audit `UserRestrictionsChanged` mit `{from, to}`), `GET/PUT /users/me` mit `playbackPrefs` (`UserView.PlaybackPrefs` nur dort).
 - **Texte:** `errors.playback.*` und `playback.reasons.*` in `web/src/i18n/locales/<sprache>/player.json`, Test `ArchitectureTests/PlaybackTextsTests` verlangt jeden Code und jede Begründung.
 
+## Vorbereitung Welle 1 (Welle 0b, D82)
+- **Verträge:** `PlaybackStart.MaxStreams`/`MaxTranscodes` und `ISessionRegistry.ApplyUserLimits` (aus `UserAdminService` nach dem Commit), `SessionRegistry.LimitsOf` für Tests. `ISessionRegistry.MarkBlocked` + `SessionView.BlockedByTranscodeSpace`. `PlaybackDecision.VideoCopy`/`AudioCopy`/`AudioChannels`/`VideoRange` (`VideoRanges`), `TranscodeCapabilities.TargetVideoCodecs`. `DecideRequest.SubtitleOff`/`UiLanguage` → `PlaybackDecisionInput.SubtitleOff`, `PlaybackContext.UiLanguage`. `IPlaybackDecider.ShowPrefsFor` (Welle 0: Audio → Sprache, Untertitel → `Forced`/`Always`, aus → `Off`). `ITranscodeSpace` (`ITranscodeManager` erbt es, `DecideFlow` fragt vor Remux/Transcode). `ITranscodeManager.EncoderOf`/`SelfTestAsync`. `PlaybackNotices` (Texte in `player.json`, `PlaybackTextsTests`).
+- **Daten:** `MediaStream.Profile`/`Level`/`BitDepth` (Migration `AddStreamVideoDetails`, `FfprobeOutput` liest `profile`, `level`, `bits_per_raw_sample` bzw. `pix_fmt`).
+- **Host:** `GET /playback/languages` (`PlaybackLanguages.Known`), `/activity` nur aktive Sessions mit `UserName`/`DeviceName`/`ItemTitle` (Items über `VisibleItemsFor(ItemViewer.Admin)`) und `Encoder`, `POST /system/transcoding/selftest` → `SelfTestAsync`. `IShutdownStep` in `Data/Lifecycle`.
+- **Module je Plan (H-10):** `Sessions/SessionsModule` (`AddSnugshelfSessions`, `AddSnugshelfSessionGenerationSteps`), `Direct/DirectModule` (`AddSnugshelfDirectPlay`), `Transcoding/TranscodingModule` (`AddSnugshelfTranscoding`), fest aufgerufen am Ende von `AddSnugshelfStreaming`. `Ffmpeg/FfmpegTools` (Locator jellyfin-ffmpeg/`PATH`, `RunAsync` mit Timeout und Prozessbaum-Kill, stderr-Ende).
+- **Testhelfer:** `IntegrationTests/Playback/PlaybackHarness` (`StartAsync`, `AddMovieAsync` ohne Datei, `AddGeneratedMovieAsync` mit echter Datei, `DecideAsync`/`SendDecideAsync`, `Profiles.Mkv`/`Browser`), `TestMedia` (lavfi, `TestMediaSpec` mit GOP, Audiosprachen, SRT eingebettet/extern, überspringt ohne ffmpeg), `TestDoubles.UseMode`/`UseDecision` (fester Decider + `FakeHlsUrlFactory`). `Streaming.Tests` kopiert `tests/fixtures/playback/**` und hat `TimeProvider.Testing`. Tests der 0b-Verträge: `PlaybackContractTests`.
+
+## Sessions (m3-sessions)
+- (füllt der Plan)
+
+## Direct Play und Entscheidung (m3-direct)
+- (füllt der Plan)
+
+## Transcode (m3-transcode)
+- (füllt der Plan)
+
 ## Tests
 - `tests/Snugshelf.IntegrationTests/Playback/PlaybackDataTests.cs` (beide Provider): Index je Device und je Session, `SET NULL`, Purge, `library-delete` mit offener Session, Zusammenführen, User löschen, Aufbewahrung.
 - `PlaybackFlowTests.cs` (beide Provider, `AuthHost` mit echter Anmeldung, weil `decide` das Device braucht): Durchstich `decide` → `/files` über den Filter (403 fremde Datei, 401 kaputt/beendet), Progress über den Puffer, `/activity`, Ersetzen je Device, vier gleichzeitige Starts, User löschen → Register `Ended`, jede Aufrufstelle von `IGenerationRaisedStep` mit Test-Schritt (Passwortwechsel mit `ExceptDeviceId`, Logout, `logout-all`, Reuse, Sperre, Herabstufen, Reset, `keys/rotate`; Entsperren, Hochstufen, Löschen ohne), Limits und eigene Präferenzen. JSON im Test mit `JsonStringEnumConverter` (camelCase).

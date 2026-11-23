@@ -1,6 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- M3 Welle 0b (B-9): Fixtures der Pläne (Entscheidungstabelle m3-direct) ohne Änderung dieser Datei. -->
+    <None Include="../fixtures/playback/**/*" LinkBase="fixtures/playback" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Snugshelf.Streaming/Snugshelf.Streaming.csproj" />
   </ItemGroup>
 

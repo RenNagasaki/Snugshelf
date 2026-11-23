@@ -9,19 +9,26 @@ namespace Snugshelf.Streaming.Transcoding;
 /// (429 <see cref="PlaybackErrors.TranscodeSpace"/>, H-7), gelöscht wird nie vor dem Abspielpunkt. Abonniert
 /// <c>PlaybackSessionChanged</c> (H-2). Umsetzung <c>m3-transcode</c>, Welle 0 ohne Prozesse.
 /// </summary>
-public interface ITranscodeManager
+public interface ITranscodeManager : ITranscodeSpace
 {
-    /// <summary>Vor jedem neuen Prozess: ist unter <c>/transcode</c> noch Platz?</summary>
-    ValueTask<bool> HasSpaceForNewProcessAsync(CancellationToken cancellationToken);
-
     /// <summary>Für <c>GET /system/transcoding</c>.</summary>
     TranscodingStatus Status();
+
+    /// <summary>Encoder des laufenden Prozesses einer Session (<c>GET /activity</c>), sonst <c>null</c> (Welle 0b, B-8).</summary>
+    string? EncoderOf(Guid sessionId);
+
+    /// <summary><c>POST /system/transcoding/selftest</c>: Encoder prüfen, Ergebnis in <see cref="TranscodingStatus.SelfTest"/>.</summary>
+    Task<TranscodingStatus> SelfTestAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Welle 0: keine Prozesse, immer Platz.</summary>
+/// <summary>Welle 0: keine Prozesse, immer Platz, kein Selbsttest.</summary>
 public sealed class NoTranscodeManager(ITranscodeCapabilities capabilities) : ITranscodeManager
 {
-    public ValueTask<bool> HasSpaceForNewProcessAsync(CancellationToken cancellationToken) => ValueTask.FromResult(true);
+    public ValueTask<bool> HasSpaceAsync(CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+    public string? EncoderOf(Guid sessionId) => null;
+
+    public Task<TranscodingStatus> SelfTestAsync(CancellationToken cancellationToken) => Task.FromResult(Status());
 
     public TranscodingStatus Status()
     {

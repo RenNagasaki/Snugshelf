@@ -87,6 +87,7 @@ public static class FfprobeOutput
             default:
                 return null;
         }
+        var video = type == MediaStreamType.Video;
         var tags = stream.TryGetProperty("tags", out var t) && t.ValueKind == JsonValueKind.Object ? t : default;
         var language = tags.ValueKind == JsonValueKind.Object ? Tag(tags, "language") : null;
         if (language is "und" or "unk" or "")
@@ -99,7 +100,26 @@ public static class FfprobeOutput
             Title: Truncate(tags.ValueKind == JsonValueKind.Object ? Tag(tags, "title") : null, MaxTitleLength),
             Channels: type == MediaStreamType.Audio ? Int(stream, "channels") : null,
             IsDefault: Flag(disposition, "default"),
-            IsForced: Flag(disposition, "forced"));
+            IsForced: Flag(disposition, "forced"),
+            Profile: video ? Truncate(String(stream, "profile"), MaxCodecLength) : null,
+            Level: video && Int(stream, "level") is > 0 and var level ? level : null,
+            BitDepth: video ? BitDepth(stream) : null);
+    }
+
+    /// <summary><c>bits_per_raw_sample</c>, sonst aus <c>pix_fmt</c> (<c>yuv420p10le</c> → 10), sonst 8 bei bekanntem Format.</summary>
+    private static int? BitDepth(JsonElement stream)
+    {
+        if (Int(stream, "bits_per_raw_sample") is > 0 and <= 16 and var bits)
+            return bits;
+        if (String(stream, "pix_fmt") is not { Length: > 0 } format)
+            return null;
+        if (format.Contains("p16", StringComparison.Ordinal))
+            return 16;
+        if (format.Contains("p12", StringComparison.Ordinal))
+            return 12;
+        if (format.Contains("p10", StringComparison.Ordinal))
+            return 10;
+        return 8;
     }
 
     /// <summary><c>SDR</c>, <c>HDR10</c>, <c>HLG</c> oder <c>DV</c> (Dolby Vision über die Side-Data der Spur).</summary>

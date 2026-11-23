@@ -25,6 +25,7 @@ public sealed class DecideFlow(
     IEnumerable<IStreamUrlFactory> urlFactories,
     ITranscodeCapabilities capabilities,
     IShowPrefsWriter showPrefs,
+    ITranscodeSpace transcodeSpace,
     IMediaUrlSigner signer)
 {
     private readonly IReadOnlyList<IStreamUrlFactory> _factories = [.. urlFactories];
@@ -40,6 +41,8 @@ public sealed class DecideFlow(
             return Fail(400, PlaybackErrors.ProfileInvalid, profileError);
         if (request.MaxBitrate is < 0 || request.PositionTicks is < 0)
             return Fail(400, PlaybackErrors.ProfileInvalid, "maxBitrate and positionTicks must not be negative.");
+        if (request.SubtitleOff && request.SubtitleStreamId is not null)
+            return Fail(400, PlaybackErrors.ProfileInvalid, "Send either subtitleStreamId or subtitleOff.");
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
@@ -90,22 +93,25 @@ public sealed class DecideFlow(
         }
 
         var maxBitrate = PlaybackLimits.Min(request.MaxBitrate, request.DeviceProfile.MaxBitrate);
-        var context = new PlaybackContext(user, device, isRemote, maxBitrate, PlaybackJson.ReadPrefs(user.PlaybackPrefs), show, capabilities.Current);
-        var decision = decider.Decide(new PlaybackDecisionInput(context, version, request.DeviceProfile, audio?.Id, subtitle?.Id));
+        var uiLanguage = PlaybackLanguages.Normalize(request.UiLanguage) ?? PlaybackLanguages.Normalize(user.Locale);
+        var context = new PlaybackContext(user, device, isRemote, maxBitrate, PlaybackJson.ReadPrefs(user.PlaybackPrefs), show, capabilities.Current, uiLanguage);
+        var input = new PlaybackDecisionInput(context, version, request.DeviceProfile, audio?.Id, subtitle?.Id, request.SubtitleOff);
+        var decision = decider.Decide(input);
         if (_factories.FirstOrDefault(f => f.Modes.Contains(decision.Mode)) is not { } factory)
             return Fail(501, "request.not_implemented", $"Playback mode {decision.Mode} is not available yet.");
+        // Platz unter /transcode vor jeder Remux- oder Transcode-Session (Welle 0b, B-6). Laufende Sessions bleiben (H-7).
+        if (decision.Mode != PlaybackMode.DirectPlay && !await transcodeSpace.HasSpaceAsync(cancellationToken).ConfigureAwait(false))
+            return Fail(429, PlaybackErrors.TranscodeSpace, "There is not enough space for a new transcode.");
 
         var started = await sessions.StartOrReplaceAsync(
-            new PlaybackStart(userId, deviceId, item.Id, version.Id, decision, isRemote, request.PositionTicks, request.SessionId), cancellationToken)
+            new PlaybackStart(userId, deviceId, item.Id, version.Id, decision, isRemote, request.PositionTicks, request.SessionId,
+                user.MaxStreams, user.MaxTranscodes), cancellationToken)
             .ConfigureAwait(false);
         if (started.Value is not { } session)
             return PlaybackResult<DecideResponse>.Fail(started.Failure!);
 
-        if (showId is { } target && (audio is not null || subtitle is not null))
-        {
-            await showPrefs.WriteAsync(userId, target, audio?.Language,
-                subtitle is null ? null : subtitle.IsForced ? SubtitleMode.Forced : SubtitleMode.Always, cancellationToken).ConfigureAwait(false);
-        }
+        if (showId is { } target && decider.ShowPrefsFor(input, decision) is { } change)
+            await showPrefs.WriteAsync(userId, target, change.AudioLang, change.SubtitleMode, cancellationToken).ConfigureAwait(false);
 
         var token = signer.SignSession(session.SessionId, userId);
         var url = factory.CreateUrl(new StreamUrlRequest(session.SessionId, token, decision, version));

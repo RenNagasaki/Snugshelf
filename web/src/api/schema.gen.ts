@@ -360,6 +360,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playback/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Languages for audio and subtitle preferences: stored code (ISO 639-2/B) and BCP 47 for display names. */
+        get: operations["listPlaybackLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stream/{sessionId}/{st}/{path}": {
         parameters: {
             query?: never;
@@ -407,7 +424,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open playback sessions (active and dormant) with mode, reasons and position, without client addresses. */
+        /** Active playback sessions with user, device and item names, mode, reasons, encoder and position, without client addresses. */
         get: operations["listActivity"];
         put?: never;
         post?: never;
@@ -1092,7 +1109,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test the configured hardware encoder and suggest a Transcode:Hardware value. */
+        /** Test the configured hardware encoder and suggest a Transcode:Hardware value (result in selfTest). */
         post: operations["runTranscodingSelftest"];
         delete?: never;
         options?: never;
@@ -1124,6 +1141,13 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             lastStreamedAt: string;
+            /** @default  */
+            userName: string;
+            /** @default  */
+            deviceName: string;
+            /** @default  */
+            itemTitle: string;
+            encoder?: null | string;
         };
         /** @enum {unknown} */
         AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
@@ -1244,6 +1268,9 @@ export interface components {
             subtitleStreamId?: null | string;
             /** Format: int64 */
             maxBitrate?: null | number | string;
+            /** @default false */
+            subtitleOff: boolean;
+            uiLanguage?: null | string;
         };
         DecideResponse: {
             /** Format: uuid */
@@ -1263,6 +1290,11 @@ export interface components {
             /** Format: int64 */
             maxBitrate?: null | number | string;
             maxResolution?: null | string;
+        };
+        EncoderTest: {
+            encoder: string;
+            ok: boolean;
+            error?: null | string;
         };
         FacetCount: {
             value: string;
@@ -1549,6 +1581,10 @@ export interface components {
             from: string;
             to: string;
         };
+        PlaybackLanguageView: {
+            code: string;
+            bcp47: string;
+        };
         /** @enum {unknown} */
         PlaybackMode: "directPlay" | "remux" | "transcode";
         PlaybackPrefs: {
@@ -1665,6 +1701,12 @@ export interface components {
             notices: null | string;
             programs: components["schemas"]["BundledProgram"][];
         };
+        TranscodingSelfTest: {
+            /** Format: date-time */
+            testedAt: string;
+            suggestedHardware: null | string;
+            encoders: components["schemas"]["EncoderTest"][];
+        };
         TranscodingStatus: {
             hardware: string;
             videoEncoders: string[];
@@ -1675,6 +1717,7 @@ export interface components {
             usedBytes: number | string;
             /** Format: int64 */
             maxSizeBytes: null | number | string;
+            selfTest?: null | components["schemas"]["TranscodingSelfTest"];
         };
         UserPatchRequest: {
             role?: null | string;
@@ -2595,6 +2638,35 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listPlaybackLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackLanguageView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5272,15 +5344,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

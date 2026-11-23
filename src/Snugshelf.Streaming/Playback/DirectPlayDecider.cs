@@ -30,6 +30,17 @@ public sealed class DirectPlayDecider : IPlaybackDecider
             MaxBitrate: input.Version.Bitrate,
             Resolution: input.Version.Height is { } height ? $"{height}p" : null);
     }
+
+    /// <summary>Welle 0: Audiospur → Sprache, Untertitelspur → <c>Forced</c>/<c>Always</c>, ausgeschaltet → <c>Off</c>.</summary>
+    public ShowPrefsChange? ShowPrefsFor(PlaybackDecisionInput input, PlaybackDecision decision)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var streams = input.Version.Files.SelectMany(f => f.Streams).ToList();
+        var audio = input.AudioStreamId is { } audioId ? streams.FirstOrDefault(s => s.Id == audioId) : null;
+        var subtitle = input.SubtitleStreamId is { } subtitleId ? streams.FirstOrDefault(s => s.Id == subtitleId) : null;
+        SubtitleMode? mode = input.SubtitleOff ? SubtitleMode.Off : subtitle is null ? null : subtitle.IsForced ? SubtitleMode.Forced : SubtitleMode.Always;
+        return audio is null && mode is null ? null : new ShowPrefsChange(PlaybackLanguages.Normalize(audio?.Language), mode);
+    }
 }
 
 /// <summary>Direct Play: URL der ersten vorhandenen Datei der Version unter <c>/files</c> (Auslieferung mit Range: <c>m3-direct</c>).</summary>

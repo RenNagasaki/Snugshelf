@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Snugshelf.Core.Security;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;

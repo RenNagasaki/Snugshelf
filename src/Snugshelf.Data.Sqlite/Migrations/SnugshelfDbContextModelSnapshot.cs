@@ -715,6 +715,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("BitDepth")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("Channels")
                         .HasColumnType("INTEGER");
 
@@ -739,7 +742,14 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(35)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("Level")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid>("MediaFileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Profile")
+                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Title")

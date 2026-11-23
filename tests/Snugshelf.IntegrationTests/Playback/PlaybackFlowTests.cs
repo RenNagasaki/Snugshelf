@@ -27,55 +27,19 @@ public sealed class PlaybackFlowTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
+    private static JsonSerializerOptions Json => PlaybackHarness.Json;
 
-    private static readonly object Profile = new { containers = new[] { "mkv", "mp4" }, video = new[] { new { codec = "h264" } }, audio = new[] { new { codec = "aac" } } };
+    private static object Profile => Profiles.Mkv;
 
-    private sealed record Media(Guid ItemId, Guid VersionId, Guid FileId, Guid OtherFileId, Guid AudioId, Guid SubtitleId);
+    private Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, Action<IServiceCollection>? extra = null) =>
+        PlaybackHarness.StartAsync(kind, postgres, Ct, extra);
 
-    private async Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, Action<IServiceCollection>? extra = null)
-    {
-        var host = await AuthHost.StartAsync(kind, postgres, Ct, extra);
-        await host.CreateUserAsync("admin", "correct horse battery", UserRole.Admin, Ct);
-        return (host, await host.LoginAsync("admin", "correct horse battery", Ct));
-    }
+    private static Task<PlaybackMedia> AddMovieAsync(AuthHost host, AuthTokens admin) => PlaybackHarness.AddMovieAsync(host, admin, Ct);
 
-    private static async Task<Media> AddMovieAsync(AuthHost host, AuthTokens admin)
-    {
-        var folder = Path.Combine(host.Database.Root, "media", "movies");
-        Directory.CreateDirectory(folder);
-        var created = await host.SendJsonAsync(HttpMethod.Post, "/api/v1/libraries", admin.AccessToken,
-            new { name = "Movies", type = "movies", folders = new[] { folder } }, Ct);
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var libraryId = JsonDocument.Parse(await created.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetGuid();
+    private static Task<DecideResponse> DecideAsync(AuthHost host, AuthTokens tokens, Guid itemId, Guid? sessionId = null) =>
+        PlaybackHarness.DecideAsync(host, tokens, itemId, Ct, sessionId);
 
-        var now = DateTimeOffset.UtcNow;
-        var item = new Item { LibraryId = libraryId, Kind = ItemKind.Movie, Title = "Film", SortTitle = "Film", AddedAt = now, CreatedAt = now, UpdatedAt = now };
-        var version = new MediaVersion { ItemId = item.Id, Container = "mkv", Height = 1080 };
-        var file = new MediaFile { MediaVersionId = version.Id, Path = Path.Combine(folder, "a.mkv"), MTime = now, Size = 1 };
-        var other = new MediaVersion { ItemId = item.Id, Container = "mp4", Height = 720 };
-        var otherFile = new MediaFile { MediaVersionId = other.Id, Path = Path.Combine(folder, "b.mp4"), MTime = now, Size = 1 };
-        var audio = new MediaStream { MediaFileId = file.Id, Index = 1, Type = MediaStreamType.Audio, Codec = "aac", Language = "deu" };
-        var subtitle = new MediaStream { MediaFileId = file.Id, Index = 2, Type = MediaStreamType.Subtitle, Codec = "subrip", Language = "eng" };
-        await using var db = await host.DbAsync(Ct);
-        db.AddRange(item, version, file, other, otherFile, audio, subtitle,
-            new MediaStream { MediaFileId = file.Id, Index = 0, Type = MediaStreamType.Video, Codec = "h264" });
-        await db.SaveChangesAsync(Ct);
-        return new Media(item.Id, version.Id, file.Id, otherFile.Id, audio.Id, subtitle.Id);
-    }
-
-    private static async Task<DecideResponse> DecideAsync(AuthHost host, AuthTokens tokens, Guid itemId, Guid? sessionId = null)
-    {
-        var response = await host.SendJsonAsync(HttpMethod.Post, "/api/v1/playback/decide", tokens.AccessToken,
-            new { itemId, sessionId, deviceProfile = Profile }, Ct);
-        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<DecideResponse>(Json, Ct))!;
-    }
-
-    private static Task<HttpResponseMessage> GetAnonymousAsync(AuthHost host, string relative) => host.Client.GetAsync("/" + relative, Ct);
+    private static Task<HttpResponseMessage> GetAnonymousAsync(AuthHost host, string relative) => PlaybackHarness.GetAnonymousAsync(host, relative, Ct);
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]

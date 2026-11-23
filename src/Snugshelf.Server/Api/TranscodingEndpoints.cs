@@ -20,10 +20,10 @@ public static class TranscodingEndpoints
             .WithSummary("Detected encoders, running transcode processes and space used under /transcode.");
         system.MapPost("/selftest", SelfTest)
             .WithName("runTranscodingSelftest")
-            .WithSummary("Test the configured hardware encoder and suggest a Transcode:Hardware value.")
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
+            .WithSummary("Test the configured hardware encoder and suggest a Transcode:Hardware value (result in selfTest).");
         return api;
     }
 
-    private static Results<Ok<TranscodingStatus>, ProblemHttpResult> SelfTest() => ApiProblem.NotImplemented();
+    private static async Task<Ok<TranscodingStatus>> SelfTest(ITranscodeManager manager, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await manager.SelfTestAsync(cancellationToken));
 }

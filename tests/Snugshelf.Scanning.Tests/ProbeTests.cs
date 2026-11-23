@@ -48,6 +48,24 @@ public class ProbeTests
         Assert.Equal(expected, FfprobeOutput.Parse($$"""{ "streams": [ {{stream}} ], "format": {} }""", "a.mkv")!.VideoRange);
     }
 
+    /// <summary>Profil, Level und Bittiefe der Videospur (M3 Welle 0b, B-4), Bittiefe auch aus <c>pix_fmt</c>.</summary>
+    [Theory]
+    [InlineData("""{ "codec_type": "video", "codec_name": "h264", "profile": "High 10", "level": 41, "pix_fmt": "yuv420p10le" }""", "High 10", 41, 10)]
+    [InlineData("""{ "codec_type": "video", "codec_name": "hevc", "profile": "Main 10", "level": 153, "bits_per_raw_sample": "10" }""", "Main 10", 153, 10)]
+    [InlineData("""{ "codec_type": "video", "codec_name": "h264", "profile": "High", "level": -99, "pix_fmt": "yuv420p" }""", "High", null, 8)]
+    public void Video_profile_level_and_bit_depth_are_read(string stream, string profile, int? level, int bitDepth)
+    {
+        var video = Assert.Single(FfprobeOutput.Parse($$"""{ "streams": [ {{stream}} ], "format": {} }""", "a.mkv")!.Streams);
+        Assert.Equal((profile, level, (int?)bitDepth), (video.Profile, video.Level, video.BitDepth));
+    }
+
+    [Fact]
+    public void Audio_has_no_video_details()
+    {
+        var audio = Assert.Single(FfprobeOutput.Parse("""{ "streams": [ { "codec_type": "audio", "codec_name": "aac", "profile": "LC" } ], "format": {} }""", "a.mkv")!.Streams);
+        Assert.Equal((null, null, null), (audio.Profile, audio.Level, audio.BitDepth));
+    }
+
     [Fact]
     public void Broken_output_is_no_result()
     {

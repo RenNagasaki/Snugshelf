@@ -87,6 +87,7 @@ public sealed class UserAdminService(
     IEnumerable<IUserDeletionStep> deletionSteps,
     IJobLock locks,
     IItemVisibilityCache visibility,
+    ISessionRegistry sessions,
     TimeProvider time)
 {
     private static readonly string[] NoLibraries = [];
@@ -194,7 +195,14 @@ public sealed class UserAdminService(
                     user.Id, actorId, ip), cancellationToken).ConfigureAwait(false)).Committed;
             }
             if (ApplyRestrictions(db, user, update, actorId, ip))
-                committed += () => visibility.InvalidateUser(user.Id);
+            {
+                var (streams, transcodes) = (user.MaxStreams, user.MaxTranscodes);
+                committed += () =>
+                {
+                    visibility.InvalidateUser(user.Id);
+                    sessions.ApplyUserLimits(user.Id, streams, transcodes);
+                };
+            }
             return committed;
         }, cancellationToken);
     }

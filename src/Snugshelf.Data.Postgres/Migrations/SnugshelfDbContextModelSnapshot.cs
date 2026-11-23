@@ -738,6 +738,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("BitDepth")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("Channels")
                         .HasColumnType("integer");
 
@@ -762,8 +765,15 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(35)
                         .HasColumnType("character varying(35)");
 
+                    b.Property<int?>("Level")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("MediaFileId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Profile")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("Title")
                         .HasMaxLength(500)

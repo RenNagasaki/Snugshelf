@@ -4,7 +4,7 @@ using Snugshelf.Core.Playback;
 namespace Snugshelf.ArchitectureTests;
 
 /// <summary>
-/// Jeder Fehlercode <c>playback.*</c> und jede Begründung (<see cref="PlaybackReasons"/>) hat einen Text in jeder Sprache
+/// Jeder Fehlercode <c>playback.*</c>, jeder Hinweis-Code (<see cref="PlaybackNotices"/>, Welle 0b) und jede Begründung (<see cref="PlaybackReasons"/>) hat einen Text in jeder Sprache
 /// der WebUI (D81, N-1, B-7): <c>web/src/i18n/locales/&lt;sprache&gt;/player.json</c>.
 /// </summary>
 public sealed class PlaybackTextsTests
@@ -19,9 +19,10 @@ public sealed class PlaybackTextsTests
         var errors = document.RootElement.GetProperty("errors").GetProperty("playback");
         var reasons = document.RootElement.GetProperty("playback").GetProperty("reasons");
 
-        Assert.All(PlaybackErrors.All, code => Assert.True(errors.TryGetProperty(code["playback.".Length..], out _), $"{language}: {code}"));
+        var codes = PlaybackErrors.All.Concat(PlaybackNotices.All).ToList();
+        Assert.All(codes, code => Assert.True(errors.TryGetProperty(code["playback.".Length..], out _), $"{language}: {code}"));
         Assert.All(PlaybackReasons.All, reason => Assert.True(reasons.TryGetProperty(reason, out _), $"{language}: {reason}"));
-        Assert.Equal(PlaybackErrors.All.Count, errors.EnumerateObject().Count());
+        Assert.Equal(codes.Count, errors.EnumerateObject().Count());
         Assert.Equal(PlaybackReasons.All.Count, reasons.EnumerateObject().Count());
     }
 }

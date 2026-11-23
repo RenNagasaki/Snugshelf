@@ -136,6 +136,7 @@ internal sealed class MediaStreamConfiguration : IEntityTypeConfiguration<MediaS
         builder.Property(s => s.Language).HasMaxLength(35);
         builder.Property(s => s.Title).HasMaxLength(500);
         builder.Property(s => s.ExternalPath).HasMaxLength(MediaFile.MaxPathLength);
+        builder.Property(s => s.Profile).HasMaxLength(64);
         builder.HasIndex(s => new { s.MediaFileId, s.Index });
     }
 }

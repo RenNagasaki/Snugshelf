@@ -1058,6 +1058,40 @@
         }
       }
     },
+    "/api/v1/playback/languages": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Languages for audio and subtitle preferences: stored code (ISO 639-2/B) and BCP 47 for display names.",
+        "operationId": "listPlaybackLanguages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaybackLanguageView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stream/{sessionId}/{st}/{path}": {
       "get": {
         "tags": [
@@ -1205,7 +1239,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Open playback sessions (active and dormant) with mode, reasons and position, without client addresses.",
+        "summary": "Active playback sessions with user, device and item names, mode, reasons, encoder and position, without client addresses.",
         "operationId": "listActivity",
         "responses": {
           "200": {
@@ -4572,7 +4606,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Test the configured hardware encoder and suggest a Transcode:Hardware value.",
+        "summary": "Test the configured hardware encoder and suggest a Transcode:Hardware value (result in selfTest).",
         "operationId": "runTranscodingSelftest",
         "responses": {
           "401": {
@@ -4601,16 +4635,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TranscodingStatus"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4687,6 +4711,24 @@
           "lastStreamedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "userName": {
+            "type": "string",
+            "default": ""
+          },
+          "deviceName": {
+            "type": "string",
+            "default": ""
+          },
+          "itemTitle": {
+            "type": "string",
+            "default": ""
+          },
+          "encoder": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5181,6 +5223,16 @@
               "string"
             ],
             "format": "int64"
+          },
+          "subtitleOff": {
+            "type": "boolean",
+            "default": false
+          },
+          "uiLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5277,6 +5329,27 @@
             "format": "int64"
           },
           "maxResolution": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EncoderTest": {
+        "required": [
+          "encoder",
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "encoder": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
             "type": [
               "null",
               "string"
@@ -6619,6 +6692,21 @@
           }
         }
       },
+      "PlaybackLanguageView": {
+        "required": [
+          "code",
+          "bcp47"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "bcp47": {
+            "type": "string"
+          }
+        }
+      },
       "PlaybackMode": {
         "enum": [
           "directPlay",
@@ -7109,6 +7197,32 @@
           }
         }
       },
+      "TranscodingSelfTest": {
+        "required": [
+          "testedAt",
+          "suggestedHardware",
+          "encoders"
+        ],
+        "type": "object",
+        "properties": {
+          "testedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "suggestedHardware": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "encoders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EncoderTest"
+            }
+          }
+        }
+      },
       "TranscodingStatus": {
         "required": [
           "hardware",
@@ -7156,6 +7270,16 @@
               "string"
             ],
             "format": "int64"
+          },
+          "selfTest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscodingSelfTest"
+              }
+            ]
           }
         }
       },

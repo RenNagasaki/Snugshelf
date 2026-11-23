@@ -246,6 +246,10 @@ public static class PlaybackLanguages
     public static string? ToBcp47(string? language) =>
         Normalize(language) is { } code ? BibliographicToBcp47.GetValueOrDefault(code) : null;
 
+    /// <summary>Alle Sprachen mit BCP-47-Abbildung, nach Code (<c>GET /playback/languages</c>, Welle 0b H-7).</summary>
+    public static IReadOnlyList<(string Code, string Bcp47)> Known { get; } =
+        [.. BibliographicToBcp47.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => (p.Key, p.Value))];
+
     /// <summary>Gleiche Sprache nach <see cref="Normalize"/>? Zwei unbekannte sind nie gleich.</summary>
     public static bool Same(string? a, string? b) => Normalize(a) is { } left && left == Normalize(b);
 }

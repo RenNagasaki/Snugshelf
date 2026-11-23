@@ -1,3 +1,5 @@
+using Snugshelf.Data.Lifecycle;
+
 namespace Snugshelf.Server.Startup;
 
 /// <summary>

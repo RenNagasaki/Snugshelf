@@ -79,6 +79,18 @@ public sealed class MediaStream : Entity
 
     /// <summary>Pfad der externen Untertiteldatei, leer bei Spuren im Container.</summary>
     public string? ExternalPath { get; set; }
+
+    /// <summary>
+    /// Profil einer Videospur wie von ffprobe (<c>High</c>, <c>High 10</c>, <c>Main 10</c>), leer = unbekannt (M3 Welle 0b,
+    /// Review 2026-11-23 B-4). Bestand vor der Migration bleibt leer, bis die Datei neu analysiert wird.
+    /// </summary>
+    public string? Profile { get; set; }
+
+    /// <summary>Level einer Videospur als ffprobe-Zahl (H.264 <c>41</c> = 4.1, HEVC <c>153</c> = 5.1), leer = unbekannt.</summary>
+    public int? Level { get; set; }
+
+    /// <summary>Bittiefe einer Videospur (8, 10, 12), leer = unbekannt.</summary>
+    public int? BitDepth { get; set; }
 }
 
 public enum MediaStreamType

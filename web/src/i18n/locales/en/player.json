@@ -1,17 +1,20 @@
 {
   "errors": {
     "playback": {
+      "encoder_fallback": "The hardware encoder failed to start for a playback. That playback uses software encoding.",
+      "hardware_unavailable": "The configured transcoding hardware is not available. Transcoding uses software instead.",
       "limit_reached": "The playback limit is reached. Stop another playback or wait until it pauses for a while.",
-      "session_not_replaceable": "This playback cannot be changed any more. Start it again.",
-      "session_conflict": "Playback started on this device at the same moment. Try again.",
-      "transcode_space": "The server has no space left for converting right now. Try again later.",
-      "session_not_found": "This playback no longer exists.",
-      "session_ended": "This playback has ended.",
       "not_in_session": "This file or track does not belong to the current playback.",
-      "version_not_found": "This version is no longer available.",
-      "stream_not_found": "This audio or subtitle track is not available.",
       "not_playable": "There is nothing to play for this entry.",
-      "profile_invalid": "This device sent an unsupported playback profile."
+      "profile_invalid": "This device sent an unsupported playback profile.",
+      "selftest_failed": "The transcoding self-test found no working encoder for the configured hardware.",
+      "session_conflict": "Playback started on this device at the same moment. Try again.",
+      "session_ended": "This playback has ended.",
+      "session_not_found": "This playback no longer exists.",
+      "session_not_replaceable": "This playback cannot be changed any more. Start it again.",
+      "stream_not_found": "This audio or subtitle track is not available.",
+      "transcode_space": "The server has no space left for converting right now. Try again later.",
+      "version_not_found": "This version is no longer available."
     }
   },
   "playback": {

@@ -26,6 +26,13 @@ public static class PlaybackEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
+        api.MapGet("/playback/languages", () => TypedResults.Ok<IReadOnlyList<PlaybackLanguageView>>(
+                [.. PlaybackLanguages.Known.Select(l => new PlaybackLanguageView(l.Code, l.Bcp47))]))
+            .WithTags("Playback")
+            .WithName("listPlaybackLanguages")
+            .WithSummary("Languages for audio and subtitle preferences: stored code (ISO 639-2/B) and BCP 47 for display names.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
 

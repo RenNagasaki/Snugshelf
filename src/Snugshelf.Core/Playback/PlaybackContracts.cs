@@ -69,6 +69,41 @@ public static class MediaPaths
 public interface IPlaybackDecider
 {
     PlaybackDecision Decide(PlaybackDecisionInput input);
+
+    /// <summary>
+    /// Was nach einer ausdrücklichen Wahl (Audio- oder Untertitelspur im Request, <see cref="PlaybackDecisionInput.SubtitleOff"/>)
+    /// einer Episode an die Serie geht, oder <c>null</c>. Die Regel „wann“ gehört dem Decider (<c>m3-direct</c>),
+    /// <c>DecideFlow</c> schreibt nur (Welle 0b, H-6).
+    /// </summary>
+    ShowPrefsChange? ShowPrefsFor(PlaybackDecisionInput input, PlaybackDecision decision);
+}
+
+/// <summary>
+/// Platz unter <c>/transcode</c> vor einer Remux- oder Transcode-Session (<c>Transcode:MaxSizeGb</c>, D81 H-7). <c>DecideFlow</c>
+/// fragt vor dem Start, <c>false</c> → 429 <see cref="PlaybackErrors.TranscodeSpace"/>. Umsetzung <c>m3-transcode</c>, Welle 0
+/// immer <c>true</c> (Welle 0b, B-6).
+/// </summary>
+public interface ITranscodeSpace
+{
+    ValueTask<bool> HasSpaceAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Codes der Admin-Hinweise der Wiedergabe (<c>IAdminNotices</c>, Texte <c>errors.playback.*</c> in <c>player.json</c>,
+/// Welle 0b B-7). Scope: konfigurierte Hardware (<see cref="HardwareUnavailable"/>) bzw. Encoder (<see cref="EncoderFallback"/>).
+/// </summary>
+public static class PlaybackNotices
+{
+    /// <summary><c>Transcode:Hardware</c> gesetzt, aber nicht nutzbar: Software statt Hardware.</summary>
+    public const string HardwareUnavailable = "playback.hardware_unavailable";
+
+    /// <summary>Der Hardware-Encoder scheiterte beim Start einer Session, diese Session läuft mit Software.</summary>
+    public const string EncoderFallback = "playback.encoder_fallback";
+
+    /// <summary><c>POST /system/transcoding/selftest</c> fand keinen funktionierenden Encoder der gewählten Hardware.</summary>
+    public const string SelfTestFailed = "playback.selftest_failed";
+
+    public static IReadOnlyList<string> All { get; } = [EncoderFallback, HardwareUnavailable, SelfTestFailed];
 }
 
 /// <summary>Fähigkeiten des Servers zum Transkodieren. Welle 0 nur Software, <c>m3-transcode</c> füllt Encoder und Selbsttest.</summary>
@@ -136,6 +171,18 @@ public interface ISessionRegistry : ISessionLiveness, IActiveSessions
 
     /// <summary>Ein Medien-Request nach geprüftem Token zählt als Aktivität (Pausen-Regel D30 im Register).</summary>
     void Touch(Guid sessionId);
+
+    /// <summary>
+    /// Nach dem Commit von <c>PATCH /users/{id}</c>: neue Grenzen des Users für offene und künftige Sessions (Welle 0b, B-1).
+    /// Leer/0 = unbegrenzt.
+    /// </summary>
+    void ApplyUserLimits(Guid userId, int? maxStreams, int? maxTranscodes);
+
+    /// <summary>
+    /// Markiert eine offene Session als blockiert (<see cref="SessionView.BlockedByTranscodeSpace"/>) oder hebt das auf
+    /// (<c>null</c>). Aufrufer: <c>m3-transcode</c>, wenn es einen Prozess wegen Platz ablehnt bzw. wieder startet (B-6).
+    /// </summary>
+    void MarkBlocked(Guid sessionId, string? blockedBy);
 
     /// <summary><c>POST /sessions/{id}/progress</c> eines Users: Position, Pause, Aktivität (über den Schreibpuffer).</summary>
     Task<PlaybackResult<SessionView>> ReportProgressAsync(Guid sessionId, Guid userId, long positionTicks, bool paused, CancellationToken cancellationToken);

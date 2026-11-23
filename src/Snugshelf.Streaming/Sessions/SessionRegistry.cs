@@ -24,6 +24,7 @@ public sealed class SessionRegistry(
     private readonly ConcurrentDictionary<Guid, OpenSession> _open = new();
     private readonly ConcurrentDictionary<Guid, EndedSession> _ended = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _userLocks = new();
+    private readonly ConcurrentDictionary<Guid, UserLimits> _limits = new();
 
     private TimeSpan IdleLimit => TimeSpan.FromHours(settings.Playback.StreamIdleHours);
 
@@ -45,6 +46,7 @@ public sealed class SessionRegistry(
         try
         {
             // Hier prüft m3-sessions MaxStreams, MaxTranscodes und Playback:ServerMaxTranscodes (D30), Welle 0 ohne Limits.
+            _limits[start.UserId] = new UserLimits(start.MaxStreams, start.MaxTranscodes);
             var stored = await store.StartAsync(start, cancellationToken).ConfigureAwait(false);
             if (stored.Value is not { } value)
                 return PlaybackResult<SessionStarted>.Fail(stored.Failure!);
@@ -107,6 +109,19 @@ public sealed class SessionRegistry(
         var now = time.GetUtcNow();
         _open[sessionId] = open with { LastStreamedAt = now };
         buffer.Write(new PlaybackActivity(sessionId, now));
+    }
+
+    public void ApplyUserLimits(Guid userId, int? maxStreams, int? maxTranscodes) =>
+        _limits[userId] = new UserLimits(maxStreams, maxTranscodes);
+
+    /// <summary>Gemerkte Grenzen eines Users oder <c>null</c> (für <c>m3-sessions</c> und Tests).</summary>
+    public (int? MaxStreams, int? MaxTranscodes)? LimitsOf(Guid userId) =>
+        _limits.TryGetValue(userId, out var limits) ? (limits.MaxStreams, limits.MaxTranscodes) : null;
+
+    public void MarkBlocked(Guid sessionId, string? blockedBy)
+    {
+        if (_open.TryGetValue(sessionId, out var open))
+            _open[sessionId] = open with { BlockedBy = blockedBy };
     }
 
     public Task<PlaybackResult<SessionView>> ReportProgressAsync(Guid sessionId, Guid userId, long positionTicks, bool paused, CancellationToken cancellationToken)
@@ -198,7 +213,7 @@ public sealed class SessionRegistry(
     }
 
     private SessionView View(OpenSession open, DateTimeOffset now) =>
-        new(open.SessionId, open.ItemId, open.Decision.Mode, StateOf(open, now));
+        new(open.SessionId, open.ItemId, open.Decision.Mode, StateOf(open, now), BlockedBy: open.BlockedBy);
 
     private ActiveSession Active(OpenSession o, DateTimeOffset now) =>
         new(o.SessionId, o.UserId, o.DeviceId, o.ItemId, o.MediaVersionId, o.Decision, o.IsRemote, o.PositionTicks, o.StartedAt,
@@ -215,7 +230,11 @@ public sealed class SessionRegistry(
         long PositionTicks,
         DateTimeOffset StartedAt,
         DateTimeOffset LastStreamedAt,
-        DateTimeOffset? PausedSince);
+        DateTimeOffset? PausedSince,
+        string? BlockedBy = null);
+
+    /// <summary>Grenzen je User (Stand des letzten <c>decide</c> oder <see cref="ApplyUserLimits"/>, B-1), Welle 0 nur gemerkt.</summary>
+    private sealed record UserLimits(int? MaxStreams, int? MaxTranscodes);
 
     private sealed record EndedSession(Guid UserId, Guid ItemId, PlaybackMode Mode, SessionEndReason Reason, DateTimeOffset EndedAt);
 }

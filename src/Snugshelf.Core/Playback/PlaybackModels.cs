@@ -56,7 +56,12 @@ public sealed record SubtitleProfile(IReadOnlyList<string>? Text = null, bool Im
 /// Ergebnis von <see cref="IPlaybackDecider"/> und Schema der Spalte <c>PlaybackSession.Decision</c> (D81, als JSON über
 /// <see cref="PlaybackJson"/>). Spur-IDs sind <c>MediaStream.Id</c> ohne FK. <see cref="Burn"/>: Untertitel einbrennen.
 /// <see cref="Container"/>, <see cref="VideoCodec"/>, <see cref="AudioCodec"/>, <see cref="MaxBitrate"/> und
-/// <see cref="Resolution"/> beschreiben das Ziel (bei Direct Play die Quelle).
+/// <see cref="Resolution"/> beschreiben das Ziel (bei Direct Play die Quelle). Welle 0b (Review 2026-11-23 B-3):
+/// <see cref="VideoCopy"/>/<see cref="AudioCopy"/> = Spur unverändert übernehmen (bei <c>Remux</c> immer
+/// <see cref="VideoCopy"/>), <see cref="AudioChannels"/> = Kanäle des Ziel-Audios beim Umkodieren (leer = wie die Quelle),
+/// <see cref="VideoRange"/> = Ziel-Dynamikumfang (<see cref="VideoRanges"/>, <c>sdr</c> bei HDR-Quelle heißt Tonemapping).
+/// <c>m3-transcode</c> liest nur diese Felder, nie <see cref="Reasons"/> (Anzeige-Codes). Ältere Zeilen ohne die Felder
+/// lesen sich mit den Standardwerten.
 /// </summary>
 public sealed record PlaybackDecision(
     PlaybackMode Mode,
@@ -69,7 +74,22 @@ public sealed record PlaybackDecision(
     string? VideoCodec = null,
     string? AudioCodec = null,
     long? MaxBitrate = null,
-    string? Resolution = null);
+    string? Resolution = null,
+    bool VideoCopy = true,
+    bool AudioCopy = true,
+    int? AudioChannels = null,
+    string? VideoRange = null);
+
+/// <summary>Dynamikumfang eines Videos (Quelle in <c>MediaStream.VideoRange</c>, Ziel in <see cref="PlaybackDecision.VideoRange"/>).</summary>
+public static class VideoRanges
+{
+    public const string Sdr = "sdr";
+    public const string Hdr10 = "hdr10";
+    public const string Hlg = "hlg";
+    public const string DolbyVision = "dv";
+
+    public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal) { Sdr, Hdr10, Hlg, DolbyVision };
+}
 
 /// <summary>
 /// Präferenzen eines Users (<c>User.PlaybackPrefs</c>, D81): Audiosprache und Untertitelsprache in ISO 639-2/B,
@@ -99,17 +119,24 @@ public sealed record PlaybackPrefs(string? AudioLang = null, SubtitleMode? Subti
 /// <summary>Gemerkte Spurwahl je Serie (<c>UserShowPrefs</c>), nur die gesetzten Felder.</summary>
 public sealed record ShowPlaybackPrefs(Guid ShowId, string? AudioLang, SubtitleMode? SubtitleMode);
 
-/// <summary>Was der Server transkodieren kann (<see cref="ITranscodeCapabilities"/>, Selbsttest von <c>m3-transcode</c>).</summary>
-public sealed record TranscodeCapabilities(string Hardware, IReadOnlyList<string> VideoEncoders, bool HardwareAvailable)
+/// <summary>
+/// Was der Server transkodieren kann (<see cref="ITranscodeCapabilities"/>, Selbsttest von <c>m3-transcode</c>).
+/// <see cref="VideoEncoders"/> sind FFmpeg-Namen (<c>libx264</c>, <c>h264_nvenc</c>) für Status und Selbsttest,
+/// <see cref="TargetVideoCodecs"/> die Ziel-Codecs aus dem Vokabular (<see cref="VideoCodecs"/>), die der Decider wählen darf
+/// (Welle 0b, B-3).
+/// </summary>
+public sealed record TranscodeCapabilities(string Hardware, IReadOnlyList<string> VideoEncoders, bool HardwareAvailable, IReadOnlyList<string> TargetVideoCodecs)
 {
-    /// <summary>Welle 0: nur Software.</summary>
-    public static TranscodeCapabilities Software { get; } = new("none", ["libx264"], false);
+    /// <summary>Welle 0: nur Software, Ziel H.264.</summary>
+    public static TranscodeCapabilities Software { get; } = new("none", ["libx264"], false, [VideoCodecs.H264]);
 }
 
 /// <summary>
 /// Alles, was <c>DecideFlow</c> vor dem Decider lädt (D81, B-8): User und Device frisch aus der DB, <see cref="IsRemote"/>
 /// über <c>Http:TrustedProxies</c>/<c>Http:LocalNetworks</c>, <see cref="RequestedMaxBitrate"/> = min(Profil, Anfrage),
 /// Präferenzen des Users und der Serie, Fähigkeiten des Servers. <c>MaxRemoteBitrate</c> wendet der Decider an.
+/// <see cref="UiLanguage"/> (ISO 639-2/B) für Forced-Subs: <c>uiLanguage</c> aus <c>decide</c>, sonst <c>User.Locale</c>
+/// (Welle 0b, B-5).
 /// </summary>
 public sealed record PlaybackContext(
     User User,
@@ -118,7 +145,8 @@ public sealed record PlaybackContext(
     long? RequestedMaxBitrate,
     PlaybackPrefs Prefs,
     ShowPlaybackPrefs? ShowPrefs,
-    TranscodeCapabilities Server)
+    TranscodeCapabilities Server,
+    string? UiLanguage = null)
 {
     /// <summary>Wirksame Grenze: <see cref="RequestedMaxBitrate"/>, remote zusätzlich <c>User.MaxRemoteBitrate</c> (0/leer = unbegrenzt, D39).</summary>
     public long? EffectiveMaxBitrate
@@ -143,13 +171,23 @@ public static class PlaybackLimits
     };
 }
 
-/// <summary>Eingabe des Deciders. <see cref="Version"/> mit <c>Files</c> und deren <c>Streams</c> geladen.</summary>
+/// <summary>
+/// Eingabe des Deciders. <see cref="Version"/> mit <c>Files</c> und deren <c>Streams</c> geladen. <see cref="SubtitleOff"/>:
+/// der Client hat Untertitel ausdrücklich ausgeschaltet (Welle 0b, H-6), dann ist <see cref="SubtitleStreamId"/> leer.
+/// </summary>
 public sealed record PlaybackDecisionInput(
     PlaybackContext Context,
     MediaVersion Version,
     DeviceProfile Profile,
     Guid? AudioStreamId,
-    Guid? SubtitleStreamId);
+    Guid? SubtitleStreamId,
+    bool SubtitleOff = false);
+
+/// <summary>
+/// Was <c>DecideFlow</c> nach einer ausdrücklichen Spurwahl einer Episode an die Serie schreibt (<c>UserShowPrefs</c>), aus
+/// <see cref="IPlaybackDecider.ShowPrefsFor"/>. <c>null</c>-Felder bleiben unverändert (Welle 0b, H-6).
+/// </summary>
+public sealed record ShowPrefsChange(string? AudioLang, SubtitleMode? SubtitleMode);
 
 /// <summary>Zustand einer Session aus Sicht der API (D30, D35).</summary>
 public enum SessionState
@@ -161,12 +199,15 @@ public enum SessionState
 
 /// <summary>
 /// <c>GET /sessions/{id}</c> (D35): nach jedem Abspielfehler fragt der Client hier. <see cref="BlockedBy"/> = <c>limit</c>,
-/// wenn die Session ruhend über einem Limit liegt. Eine beendete Session bleibt bis <c>Playback:StreamIdleHours</c>
+/// wenn die Session ruhend über einem Limit liegt, <c>transcode_space</c>, wenn <c>m3-transcode</c> den Prozess der Session
+/// wegen <c>Transcode:MaxSizeGb</c> abgelehnt hat (über <see cref="ISessionRegistry.MarkBlocked"/>, Welle 0b B-6). Eine beendete Session bleibt bis <c>Playback:StreamIdleHours</c>
 /// mit <see cref="EndReason"/> abfragbar, auch wenn ihre Zeile schon gelöscht ist (D81, M-6).
 /// </summary>
 public sealed record SessionView(Guid Id, Guid ItemId, PlaybackMode Mode, SessionState State, SessionEndReason? EndReason = null, string? BlockedBy = null)
 {
     public const string BlockedByLimit = "limit";
+
+    public const string BlockedByTranscodeSpace = "transcode_space";
 }
 
 /// <summary>Eine offene Session im Register, für Limits, Medien-Requests und die Seite „Aktivität“ (<see cref="IActiveSessions"/>).</summary>
@@ -184,7 +225,12 @@ public sealed record ActiveSession(
     DateTimeOffset? PausedSince,
     SessionState State);
 
-/// <summary>Start oder Ersetzen über <see cref="ISessionRegistry.StartOrReplaceAsync"/> (D81, B-8).</summary>
+/// <summary>
+/// Start oder Ersetzen über <see cref="ISessionRegistry.StartOrReplaceAsync"/> (D81, B-8). <see cref="MaxStreams"/> und
+/// <see cref="MaxTranscodes"/> lädt <c>DecideFlow</c> frisch mit dem User (leer/0 = unbegrenzt, D39). Das Register hält
+/// sie je User im Speicher, Änderungen kommen über <see cref="ISessionRegistry.ApplyUserLimits"/>, nie aus der DB im
+/// Medien-Request (Welle 0b, B-1).
+/// </summary>
 public sealed record PlaybackStart(
     Guid UserId,
     Guid DeviceId,
@@ -193,7 +239,9 @@ public sealed record PlaybackStart(
     PlaybackDecision Decision,
     bool IsRemote,
     long? PositionTicks,
-    Guid? SessionId);
+    Guid? SessionId,
+    int? MaxStreams = null,
+    int? MaxTranscodes = null);
 
 /// <summary>Ergebnis eines Starts: neue oder fortgesetzte Session (<see cref="Kind"/>) und die Startposition.</summary>
 public sealed record SessionStarted(Guid SessionId, long StartPositionTicks, PlaybackSessionChangeKind Kind);

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Data;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
 
@@ -29,7 +30,7 @@ public sealed partial class ActivityBuffer(IServiceProvider services, TimeProvid
 
     public string Cron => "* * * * *";
 
-    int IShutdownStep.Order => 20;
+    int IShutdownStep.Order => ShutdownOrder.Progress;
 
     string IShutdownStep.Name => TimerName;
 

@@ -1,17 +1,20 @@
 {
   "errors": {
     "playback": {
+      "encoder_fallback": "Der Hardware-Encoder ist für eine Wiedergabe nicht gestartet. Diese Wiedergabe kodiert in Software.",
+      "hardware_unavailable": "Die eingestellte Hardware fürs Transkodieren ist nicht verfügbar. Es wird in Software transkodiert.",
       "limit_reached": "Das Wiedergabe-Limit ist erreicht. Eine andere Wiedergabe beenden oder warten, bis sie eine Weile pausiert.",
-      "session_not_replaceable": "Diese Wiedergabe lässt sich nicht mehr ändern. Bitte neu starten.",
-      "session_conflict": "Auf diesem Gerät startete gerade gleichzeitig eine Wiedergabe. Bitte erneut versuchen.",
-      "transcode_space": "Dem Server fehlt gerade Platz zum Umwandeln. Bitte später erneut versuchen.",
-      "session_not_found": "Diese Wiedergabe gibt es nicht mehr.",
-      "session_ended": "Diese Wiedergabe ist beendet.",
       "not_in_session": "Diese Datei oder Spur gehört nicht zur laufenden Wiedergabe.",
-      "version_not_found": "Diese Version ist nicht mehr verfügbar.",
-      "stream_not_found": "Diese Audio- oder Untertitelspur ist nicht verfügbar.",
       "not_playable": "Für diesen Eintrag gibt es nichts abzuspielen.",
-      "profile_invalid": "Dieses Gerät hat ein nicht unterstütztes Wiedergabeprofil geschickt."
+      "profile_invalid": "Dieses Gerät hat ein nicht unterstütztes Wiedergabeprofil geschickt.",
+      "selftest_failed": "Der Selbsttest fand keinen funktionierenden Encoder der eingestellten Hardware.",
+      "session_conflict": "Auf diesem Gerät startete gerade gleichzeitig eine Wiedergabe. Bitte erneut versuchen.",
+      "session_ended": "Diese Wiedergabe ist beendet.",
+      "session_not_found": "Diese Wiedergabe gibt es nicht mehr.",
+      "session_not_replaceable": "Diese Wiedergabe lässt sich nicht mehr ändern. Bitte neu starten.",
+      "stream_not_found": "Diese Audio- oder Untertitelspur ist nicht verfügbar.",
+      "transcode_space": "Dem Server fehlt gerade Platz zum Umwandeln. Bitte später erneut versuchen.",
+      "version_not_found": "Diese Version ist nicht mehr verfügbar."
     }
   },
   "playback": {

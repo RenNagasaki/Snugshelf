@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
+using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
 
@@ -25,7 +26,7 @@ public sealed partial class PlaybackWriteBuffer(IServiceProvider services, ILogg
     /// <summary>Alle 30 s (sechs Felder, Sekunden vorn).</summary>
     public string Cron => "*/30 * * * * *";
 
-    int IShutdownStep.Order => 20;
+    int IShutdownStep.Order => ShutdownOrder.Progress;
 
     string IShutdownStep.Name => TimerName;
 
