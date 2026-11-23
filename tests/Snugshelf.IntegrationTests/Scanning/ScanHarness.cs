@@ -22,9 +22,14 @@ internal sealed class FakeProbe : IMediaProbe
 {
     public ConcurrentQueue<string> Probed { get; } = new();
 
+    /// <summary>Gesetzt: liefert die Analyse statt der festen (Tests für <c>stream-details</c>).</summary>
+    public Func<string, ProbeResult?>? Override { get; set; }
+
     public Task<ProbeResult?> ProbeAsync(string path, CancellationToken cancellationToken)
     {
         Probed.Enqueue(path);
+        if (Override is { } custom)
+            return Task.FromResult(custom(path));
         return Task.FromResult<ProbeResult?>(new ProbeResult("mkv", 8_000_000, 1920, 1080, "SDR", TimeSpan.FromMinutes(42),
         [
             new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false),

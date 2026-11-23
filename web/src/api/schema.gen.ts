@@ -1863,6 +1863,9 @@ export interface components {
             codec: string;
             maxLevel?: null | string;
             hdr?: null | string[];
+            profiles?: null | string[];
+            /** Format: int32 */
+            maxBitDepth?: null | number | string;
         };
     };
     responses: never;

@@ -14,6 +14,7 @@
 profile	browser	{"containers":["mp4","webm","hls-fmp4"],"video":[{"codec":"h264","maxLevel":"5.1"},{"codec":"vp9"},{"codec":"av1"}],"audio":[{"codec":"aac","maxChannels":6},{"codec":"opus"},{"codec":"mp3"}],"subtitles":{"text":["webvtt"],"image":false}}
 profile	browser-hevc	{"containers":["mp4","hls-fmp4"],"video":[{"codec":"h264"},{"codec":"hevc"}],"audio":[{"codec":"aac","maxChannels":2}],"subtitles":{"text":["webvtt"],"image":false}}
 profile	tv-hdr	{"containers":["mkv","mp4","hls-fmp4"],"video":[{"codec":"h264"},{"codec":"hevc","hdr":["hdr10","hlg"]}],"audio":[{"codec":"aac"},{"codec":"eac3"},{"codec":"truehd"}],"subtitles":{"text":["webvtt"],"image":true}}
+profile	browser-h264-10	{"containers":["mp4","hls-fmp4"],"video":[{"codec":"h264","profiles":["Constrained Baseline","Main","High","High 10"],"maxBitDepth":10},{"codec":"hevc","profiles":["Main"],"maxBitDepth":8},{"codec":"vp9","profiles":["Profile 0"]}],"audio":[{"codec":"aac","maxChannels":2}],"subtitles":{"text":["webvtt"],"image":false}}
 profile	tv-720	{"containers":["mkv","mp4","hls-fmp4"],"video":[{"codec":"h264"}],"audio":[{"codec":"aac"}],"maxResolution":"720p"}
 
 # Modus
@@ -44,6 +45,14 @@ case	Gerät 720p bei 1080p → Transcode	tv-720	mkv,1080,,sdr	v:h264:High:8:41 a
 case	maxQuality 1080p bei 720p → Direct Play	browser	mp4,720,,sdr	v:h264:High:8:31 a:aac:2:eng	maxQuality=1080p	mode=directPlay,res=720p,reasons=-
 case	unbekanntes Profil, Level, Bittiefe → wie bisher	browser	mp4,1080,,	v:h264 a:aac:2:eng	-	mode=directPlay,range=-,reasons=-
 case	Ziel-Codec aus TargetVideoCodecs, den das Gerät kann	browser-hevc	mp4,1080,,sdr	v:vc1 a:aac:2:eng	targets=av1|hevc|h264	mode=transcode,vcodec=hevc,reasons=video_codec_unsupported
+
+# Profile und Bittiefe aus dem Geräteprofil (D87), sonst die Tabelle
+case	H.264 High 10, Gerät nennt High 10 → Direct Play	browser-h264-10	mp4,1080,,sdr	v:h264:High_10:10:41 a:aac:2:eng	-	mode=directPlay,reasons=-
+case	HEVC Main 10, Gerät nur Main 8 Bit → Transcode	browser-h264-10	mp4,1080,,sdr	v:hevc:Main_10:10:120 a:aac:2:eng	-	mode=transcode,reasons=video_codec_unsupported
+case	HEVC 10 Bit ohne Profil, Gerät maxBitDepth 8 → Transcode	browser-h264-10	mp4,1080,,sdr	v:hevc::10: a:aac:2:eng	-	mode=transcode,reasons=video_codec_unsupported
+case	VP9 Profile 2 ohne Nennung, nur Bittiefe-Standard → Transcode	browser-h264-10	webm,1080,,sdr	v:vp9:Profile_2:10: a:aac:2:eng	-	mode=transcode,reasons=container_unsupported|video_codec_unsupported
+case	H.264 Main ohne Nennung im Gerät, Liste fehlt → Tabelle	browser	mp4,1080,,sdr	v:h264:Main:8:40 a:aac:2:eng	-	mode=directPlay,reasons=-
+case	Level 0 aus stream-details = unbekannt	browser	mp4,2160,,sdr	v:h264:::0 a:aac:2:eng	-	mode=directPlay,reasons=-
 
 # Spurwahl
 case	Audio: Default-Spur ohne Präferenz	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng a:aac:2:ger:default	-	audio=2,sub=-

@@ -18,6 +18,8 @@ public static class ScanningModule
         services.TryAddSingleton<IMediaProbe, FfprobeMediaProbe>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<IJobHandler, ScanJobHandler>();
+        services.AddSingleton<IJobHandler, StreamDetailsJobHandler>();
+        services.AddSingleton<IModuleJobRecovery, StreamDetailsRecovery>();
         services.AddSingleton<ScanTriggerService>();
         services.AddHostedService(sp => sp.GetRequiredService<ScanTriggerService>());
         return services;

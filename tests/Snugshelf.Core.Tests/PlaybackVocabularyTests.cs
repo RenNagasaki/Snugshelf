@@ -76,6 +76,11 @@ public sealed class PlaybackVocabularyTests
         Assert.NotNull(new DeviceProfile(Subtitles: new SubtitleProfile(["pgs"])).Validate());
         Assert.NotNull(new DeviceProfile(MaxResolution: "4k").Validate());
         Assert.NotNull(new DeviceProfile(MaxBitrate: -1).Validate());
+        Assert.Null(new DeviceProfile(Video: [new VideoCodecProfile("h264", Profiles: ["High", "high 10"], MaxBitDepth: 10)]).Validate());
+        Assert.NotNull(new DeviceProfile(Video: [new VideoCodecProfile("h264", Profiles: ["Main 10"])]).Validate());
+        Assert.NotNull(new DeviceProfile(Video: [new VideoCodecProfile("mpeg2", Profiles: ["Main"])]).Validate());
+        Assert.NotNull(new DeviceProfile(Video: [new VideoCodecProfile("hevc", MaxBitDepth: 7)]).Validate());
+        Assert.NotNull(new DeviceProfile(Video: [new VideoCodecProfile("hevc", MaxBitDepth: 17)]).Validate());
     }
 
     [Fact]

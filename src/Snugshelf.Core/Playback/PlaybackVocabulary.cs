@@ -35,6 +35,49 @@ public static class VideoCodecs
     public static IReadOnlySet<string> All { get; } = new[] { H264, Hevc, Av1, Vp9, Mpeg2, Mpeg4, Vc1 }.ToFrozenSet(StringComparer.Ordinal);
 }
 
+/// <summary>
+/// Profile einer Videospur in der Schreibweise von ffprobe (<c>MediaStream.Profile</c>) für <c>VideoCodecProfile.Profiles</c>
+/// (M3 Nachzug, D87). <see cref="Known"/> = was ein Geräteprofil nennen darf, <see cref="Default"/> und
+/// <see cref="DefaultMaxBitDepth"/> = was gilt, wenn das Gerät nichts nennt (breit dekodierbar: H.264 nur 8 Bit,
+/// HEVC Main/Main 10, AV1 Main, VP9 Profile 0/2). Nur Codecs mit Einträgen werden geprüft.
+/// </summary>
+public static class VideoProfiles
+{
+    public const int MinBitDepth = 8;
+
+    public const int MaxBitDepth = 16;
+
+    public static IReadOnlyDictionary<string, IReadOnlySet<string>> Known { get; } = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
+    {
+        [VideoCodecs.H264] = Set("Baseline", "Constrained Baseline", "Main", "Extended", "High", "Progressive High", "Constrained High",
+            "High 10", "High 10 Intra", "High 4:2:2", "High 4:2:2 Intra", "High 4:4:4", "High 4:4:4 Predictive", "High 4:4:4 Intra", "CAVLC 4:4:4"),
+        [VideoCodecs.Hevc] = Set("Main", "Main 10", "Main Still Picture", "Rext", "SCC"),
+        [VideoCodecs.Av1] = Set("Main", "High", "Professional"),
+        [VideoCodecs.Vp9] = Set("Profile 0", "Profile 1", "Profile 2", "Profile 3"),
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    public static IReadOnlyDictionary<string, IReadOnlySet<string>> Default { get; } = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
+    {
+        [VideoCodecs.H264] = Set("Baseline", "Constrained Baseline", "Main", "High", "Progressive High", "Constrained High"),
+        [VideoCodecs.Hevc] = Set("Main", "Main 10", "Main Still Picture"),
+        [VideoCodecs.Av1] = Set("Main"),
+        [VideoCodecs.Vp9] = Set("Profile 0", "Profile 2"),
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    public static IReadOnlyDictionary<string, int> DefaultMaxBitDepth { get; } = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        [VideoCodecs.H264] = 8,
+        [VideoCodecs.Hevc] = 10,
+        [VideoCodecs.Av1] = 10,
+        [VideoCodecs.Vp9] = 10,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>Profil bekannt für den Codec? Codecs ohne Liste nehmen keine Profile an.</summary>
+    public static bool IsKnown(string codec, string profile) => Known.TryGetValue(codec, out var known) && known.Contains(profile);
+
+    private static FrozenSet<string> Set(params string[] values) => values.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+}
+
 /// <summary>Audio-Codecs des Vokabulars (D81).</summary>
 public static class AudioCodecs
 {

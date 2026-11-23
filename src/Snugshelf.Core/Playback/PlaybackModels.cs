@@ -29,6 +29,10 @@ public sealed record DeviceProfile(
             return $"Unknown container '{container}'.";
         if (Video?.FirstOrDefault(v => v is null || !VideoCodecs.All.Contains(v.Codec)) is { } video)
             return $"Unknown video codec '{video?.Codec}'.";
+        if (Video?.FirstOrDefault(v => Count(v.Profiles) > MaxEntries
+                || v.Profiles?.Any(p => p is null || !VideoProfiles.IsKnown(v.Codec, p)) == true
+                || v.MaxBitDepth is < VideoProfiles.MinBitDepth or > VideoProfiles.MaxBitDepth) is { } invalid)
+            return $"Invalid profiles or maxBitDepth for video codec '{invalid.Codec}'.";
         if (Audio?.FirstOrDefault(a => a is null || !AudioCodecs.All.Contains(a.Codec) || a.MaxChannels is <= 0 or > 32) is { } audio)
             return $"Unknown audio codec '{audio?.Codec}' or invalid maxChannels.";
         if (Subtitles?.Text?.FirstOrDefault(s => !SubtitleFormats.All.Contains(s) || SubtitleFormats.IsImage(s)) is { } subtitle)
@@ -43,8 +47,18 @@ public sealed record DeviceProfile(
     private static int Count<T>(IReadOnlyList<T>? list) => list?.Count ?? 0;
 }
 
-/// <summary>Ein Video-Codec des Geräts. <see cref="Hdr"/>: unterstützte HDR-Formate (<c>hdr10</c>, <c>hlg</c>, <c>dv</c>).</summary>
-public sealed record VideoCodecProfile(string Codec, string? MaxLevel = null, IReadOnlyList<string>? Hdr = null);
+/// <summary>
+/// Ein Video-Codec des Geräts. <see cref="Hdr"/>: unterstützte HDR-Formate (<c>hdr10</c>, <c>hlg</c>, <c>dv</c>).
+/// <see cref="Profiles"/>: dekodierbare Profile in der Schreibweise von ffprobe (<see cref="VideoProfiles.Known"/>),
+/// <see cref="MaxBitDepth"/>: höchste Bittiefe (8 bis 16). Leer = Standard aus <see cref="VideoProfiles.Default"/> und
+/// <see cref="VideoProfiles.DefaultMaxBitDepth"/> (D87).
+/// </summary>
+public sealed record VideoCodecProfile(
+    string Codec,
+    string? MaxLevel = null,
+    IReadOnlyList<string>? Hdr = null,
+    IReadOnlyList<string>? Profiles = null,
+    int? MaxBitDepth = null);
 
 /// <summary>Ein Audio-Codec des Geräts, <see cref="MaxChannels"/> leer = beliebig.</summary>
 public sealed record AudioCodecProfile(string Codec, int? MaxChannels = null);

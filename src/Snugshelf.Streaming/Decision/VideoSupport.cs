@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Globalization;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
@@ -6,39 +5,26 @@ using Snugshelf.Core.Playback;
 namespace Snugshelf.Streaming.Decision;
 
 /// <summary>
-/// Feste Regeln für Profil, Bittiefe und Level einer Videospur (M3 Welle 1, Review B-4). Das Geräteprofil nennt je Codec
-/// nur <c>maxLevel</c> und HDR, keine Profile und keine Bittiefe (Befund an Welle 0, Vorschlag <c>VideoCodecProfile.Profiles</c>).
-/// Deshalb gilt für alle Clients die Tabelle der breit dekodierbaren Profile: H.264 nur 8 Bit (Baseline bis High; High 10
-/// dekodiert kein gängiger Browser), HEVC Main und Main 10, AV1 Main, VP9 Profile 0 und 2. Leeres Profil, leere Bittiefe
-/// oder leeres Level = unbekannt = passend (Bestand vor <c>AddStreamVideoDetails</c>).
+/// Regeln für Profil, Bittiefe und Level einer Videospur (M3 Welle 1, Review B-4, D87). Profile und Bittiefe nennt das
+/// Geräteprofil je Codec (<see cref="VideoCodecProfile.Profiles"/>, <see cref="VideoCodecProfile.MaxBitDepth"/>), fehlen sie,
+/// gilt die Tabelle der breit dekodierbaren Profile (<see cref="VideoProfiles.Default"/>). Leeres Profil, leere Bittiefe
+/// oder leeres Level (auch <c>0</c> aus <c>stream-details</c>) = unbekannt = passend.
 /// </summary>
 public static class VideoSupport
 {
-    private static readonly FrozenDictionary<string, FrozenSet<string>> Profiles = new Dictionary<string, FrozenSet<string>>(StringComparer.Ordinal)
-    {
-        [VideoCodecs.H264] = Set("Baseline", "Constrained Baseline", "Main", "High", "Progressive High", "Constrained High"),
-        [VideoCodecs.Hevc] = Set("Main", "Main 10", "Main Still Picture"),
-        [VideoCodecs.Av1] = Set("Main"),
-        [VideoCodecs.Vp9] = Set("Profile 0", "Profile 2"),
-    }.ToFrozenDictionary(StringComparer.Ordinal);
-
-    private static readonly FrozenDictionary<string, int> MaxBitDepth = new Dictionary<string, int>(StringComparer.Ordinal)
-    {
-        [VideoCodecs.H264] = 8,
-        [VideoCodecs.Hevc] = 10,
-        [VideoCodecs.Av1] = 10,
-        [VideoCodecs.Vp9] = 10,
-    }.ToFrozenDictionary(StringComparer.Ordinal);
-
     /// <summary>Profil und Bittiefe dekodierbar? Unbekannt = ja.</summary>
-    public static bool ProfileSupported(string codec, MediaStream video)
+    public static bool ProfileSupported(string codec, MediaStream video, VideoCodecProfile? device = null)
     {
         ArgumentNullException.ThrowIfNull(video);
-        if (video.BitDepth is { } depth && MaxBitDepth.TryGetValue(codec, out var max) && depth > max)
+        var maxDepth = device?.MaxBitDepth ?? (VideoProfiles.DefaultMaxBitDepth.TryGetValue(codec, out var max) ? max : (int?)null);
+        if (video.BitDepth is { } depth && maxDepth is { } limit && depth > limit)
             return false;
-        if (string.IsNullOrWhiteSpace(video.Profile) || !Profiles.TryGetValue(codec, out var known))
+        if (string.IsNullOrWhiteSpace(video.Profile))
             return true;
-        return known.Contains(video.Profile.Trim());
+        var profile = video.Profile.Trim();
+        if (device?.Profiles is { } listed)
+            return listed.Any(p => string.Equals(p, profile, StringComparison.OrdinalIgnoreCase));
+        return !VideoProfiles.Default.TryGetValue(codec, out var known) || known.Contains(profile);
     }
 
     /// <summary>
@@ -68,6 +54,4 @@ public static class VideoSupport
         var lower = value.Trim().ToLowerInvariant();
         return VideoRanges.All.Contains(lower) ? lower : null;
     }
-
-    private static FrozenSet<string> Set(params string[] values) => values.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 }

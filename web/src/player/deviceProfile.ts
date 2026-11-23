@@ -42,6 +42,7 @@ const h264Levels: readonly (readonly [string, string])[] = [
  * nur aus dem Vokabular des Servers. Ein Codec zählt, wenn `<video>` ihn direkt kann (Direct Play) oder MSE ihn in fMP4
  * annimmt (HLS über hls.js). MKV meldet kein Browser verlässlich (`video/x-matroska` liefert in Chrome `""`, obwohl es
  * manche Dateien abspielt), MKV geht deshalb immer über Remux. Untertitel: nur WebVTT, Bild-Untertitel brennt der Server ein.
+ * Je Video-Codec Profile und höchste Bittiefe (D87), sonst nimmt der Server seine Standard-Tabelle.
  * AAC meldet höchstens 6 Kanäle (Browser mischen herunter, 7.1 wird umkodiert). Keine Bitrate und keine Auflösung:
  * Grenzen setzen Präferenz (`maxQuality`) und Server (`MaxRemoteBitrate`).
  */
@@ -56,20 +57,35 @@ export function detectDeviceProfile(caps: MediaCapabilities = browserCapabilitie
   if (native('video/webm')) containers.push('webm');
   if (hls) containers.push('hls-fmp4');
 
+  // Profile in der Schreibweise von ffprobe (Server-Vokabular `VideoProfiles.Known`, D87). Wer High kann, kann auch
+  // Baseline und Main; 10 Bit nur, wenn der Browser den Codec-String des 10-Bit-Profils annimmt.
   const video: VideoCodecProfile[] = [];
   const h264 = h264Levels.find(([, code]) => either(`video/mp4; codecs="avc1.${code}"`));
-  if (h264) video.push({ codec: 'h264', maxLevel: h264[0] });
-  else if (either('video/mp4; codecs="avc1.42E01E"')) video.push({ codec: 'h264', maxLevel: '3.0' });
+  if (h264) {
+    const high10 = either('video/mp4; codecs="avc1.6E0028"');
+    const profiles = ['Constrained Baseline', 'Baseline', 'Main', 'High', 'Progressive High', 'Constrained High'];
+    video.push({ codec: 'h264', maxLevel: h264[0], profiles: high10 ? [...profiles, 'High 10'] : profiles, maxBitDepth: high10 ? 10 : 8 });
+  } else if (either('video/mp4; codecs="avc1.42E01E"')) {
+    const profiles = either('video/mp4; codecs="avc1.4D401E"') ? ['Constrained Baseline', 'Baseline', 'Main'] : ['Constrained Baseline', 'Baseline'];
+    video.push({ codec: 'h264', maxLevel: '3.0', profiles, maxBitDepth: 8 });
+  }
   const hdrScreen = caps.matchMedia?.('(dynamic-range: high)').matches ?? false;
   if (either('video/mp4; codecs="hvc1.1.6.L120.90"') || either('video/mp4; codecs="hev1.1.6.L120.90"')) {
     const main10 = either('video/mp4; codecs="hvc1.2.4.L153.90"');
-    video.push(hdrScreen && main10 ? { codec: 'hevc', hdr: ['hdr10', 'hlg'] } : { codec: 'hevc' });
+    const hevc: VideoCodecProfile = main10
+      ? { codec: 'hevc', profiles: ['Main', 'Main Still Picture', 'Main 10'], maxBitDepth: 10 }
+      : { codec: 'hevc', profiles: ['Main', 'Main Still Picture'], maxBitDepth: 8 };
+    video.push(hdrScreen && main10 ? { ...hevc, hdr: ['hdr10', 'hlg'] } : hevc);
   }
   if (either('video/mp4; codecs="av01.0.08M.08"') || either('video/webm; codecs="av01.0.08M.08"')) {
-    const av110 = either('video/mp4; codecs="av01.0.08M.10"');
-    video.push(hdrScreen && av110 ? { codec: 'av1', hdr: ['hdr10', 'hlg'] } : { codec: 'av1' });
+    const av110 = either('video/mp4; codecs="av01.0.08M.10"') || either('video/webm; codecs="av01.0.08M.10"');
+    const av1: VideoCodecProfile = { codec: 'av1', profiles: ['Main'], maxBitDepth: av110 ? 10 : 8 };
+    video.push(hdrScreen && av110 ? { ...av1, hdr: ['hdr10', 'hlg'] } : av1);
   }
-  if (either('video/webm; codecs="vp09.00.10.08"') || either('video/mp4; codecs="vp09.00.10.08"')) video.push({ codec: 'vp9' });
+  if (either('video/webm; codecs="vp09.00.10.08"') || either('video/mp4; codecs="vp09.00.10.08"')) {
+    const vp92 = either('video/webm; codecs="vp09.02.10.10"') || either('video/mp4; codecs="vp09.02.10.10"');
+    video.push({ codec: 'vp9', profiles: vp92 ? ['Profile 0', 'Profile 2'] : ['Profile 0'], maxBitDepth: vp92 ? 10 : 8 });
+  }
 
   const audio: AudioCodecProfile[] = [];
   if (either('audio/mp4; codecs="mp4a.40.2"')) audio.push({ codec: 'aac', maxChannels: 6 });

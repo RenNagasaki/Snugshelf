@@ -1,0 +1,94 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
+using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Scanning.Probing;
+
+namespace Snugshelf.IntegrationTests.Scanning;
+
+/// <summary>Job <c>stream-details</c> (M3 Nachzug): Backfill von Profile/Level/BitDepth für den Bestand, beide Provider.</summary>
+public sealed class StreamDetailsTests(PostgresFixture postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Backfill_fills_video_details_marks_probed_without_values_and_leaves_changed_files(DatabaseKind kind)
+    {
+        await using var h = await ScanHarness.StartAsync(kind, postgres);
+        var root = h.Folder("films");
+        var a = ScanHarness.Write(root, "A (2001)/A (2001).mkv");
+        var b = ScanHarness.Write(root, "B (2002)/B (2002).mkv");
+        var c = ScanHarness.Write(root, "C (2003)/C (2003).mkv");
+        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        await h.ScanAsync(library.Id);
+        Assert.Equal(3, await CandidatesAsync(h));
+
+        // Nach dem Scan geändert: bleibt für den nächsten Scan liegen, wird nicht analysiert.
+        File.WriteAllText(c, "changed video");
+        h.Probe.Override = path => new ProbeResult("mkv", 8_000_000, 1920, 1080, "SDR", TimeSpan.FromMinutes(42),
+        [
+            path == a || path == c
+                ? new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High 10", 41, 10)
+                : new ProbedStream(0, MediaStreamType.Video, "mpeg2video", null, null, null, true, false),
+            new ProbedStream(1, MediaStreamType.Audio, "aac", "ger", "Deutsch", 2, true, false),
+        ]);
+        h.Probe.Probed.Clear();
+
+        var job = await RunRecoveryAndWaitAsync(h);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        var result = JobResults.Read(job.Result)!;
+        Assert.Equal(1, result["streams-updated"]);
+        Assert.Equal(1, result["streams-without-values"]);
+        Assert.Equal(1, result["files-changed"]);
+        Assert.Equal([a, b], h.Probe.Probed.Order(StringComparer.Ordinal));
+
+        await using var db = await h.ContextAsync();
+        var streams = await db.MediaStreams.AsNoTracking().Join(db.MediaFiles, s => s.MediaFileId, f => f.Id, (s, f) => new { f.Path, Stream = s })
+            .ToListAsync(Ct);
+        var videoA = streams.Single(x => x.Path == a && x.Stream.Type == MediaStreamType.Video).Stream;
+        Assert.Equal(("High 10", 41, 10), (videoA.Profile, videoA.Level, videoA.BitDepth));
+        var videoB = streams.Single(x => x.Path == b && x.Stream.Type == MediaStreamType.Video).Stream;
+        Assert.Equal((null, StreamDetailsCandidates.ProbedWithoutValues, null), (videoB.Profile, videoB.Level, videoB.BitDepth));
+        var videoC = streams.Single(x => x.Path == c && x.Stream.Type == MediaStreamType.Video).Stream;
+        Assert.Equal((null, null, null), (videoC.Profile, videoC.Level, videoC.BitDepth));
+        Assert.All(streams.Where(x => x.Stream.Type == MediaStreamType.Audio), x => Assert.Null(x.Stream.Level));
+
+        // Nach dem nächsten Scan (neue Analyse von C mit Werten) gibt es keine Kandidaten mehr, der Start stellt nichts ein.
+        await h.ScanAsync(library.Id);
+        Assert.Equal(0, await CandidatesAsync(h));
+        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
+        await using var check = await h.ContextAsync();
+        Assert.Equal(1, await check.Jobs.CountAsync(j => j.Kind == JobKinds.StreamDetails, Ct));
+    }
+
+    private static StreamDetailsRecovery Recovery(ScanHarness h) =>
+        h.Host.Services.GetServices<IModuleJobRecovery>().OfType<StreamDetailsRecovery>().Single();
+
+    private static async Task<int> CandidatesAsync(ScanHarness h)
+    {
+        await using var db = await h.ContextAsync();
+        return await StreamDetailsCandidates.Query(db).CountAsync(Ct);
+    }
+
+    private static async Task<Job> RunRecoveryAndWaitAsync(ScanHarness h)
+    {
+        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            await using var db = await h.ContextAsync();
+            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.StreamDetails, Ct);
+            if (job.State is JobState.Succeeded or JobState.Failed or JobState.Interrupted)
+                return job;
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail($"stream-details stayed {job.State}");
+            await Task.Delay(20, Ct);
+        }
+    }
+}

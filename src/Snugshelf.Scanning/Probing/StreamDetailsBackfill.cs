@@ -1,0 +1,165 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Data;
+
+namespace Snugshelf.Scanning.Probing;
+
+/// <summary>
+/// Kandidaten für <c>stream-details</c> (M3 Nachzug): Videospuren im Container ohne <c>Profile</c>, <c>Level</c> und
+/// <c>BitDepth</c> (Bestand vor <c>AddStreamVideoDetails</c>) in einer vorhandenen Datei. Einmal geprüft, aber ohne Werte
+/// (ffprobe kennt sie für den Codec nicht), steht <c>Level = 0</c>: Das gilt in <c>VideoSupport</c> als unbekannt und
+/// fällt aus den Kandidaten.
+/// </summary>
+public static class StreamDetailsCandidates
+{
+    /// <summary>Level für „geprüft, ohne Werte“.</summary>
+    public const int ProbedWithoutValues = 0;
+
+    public static IQueryable<MediaStream> Query(SnugshelfDbContext db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var files = db.MediaFiles.Where(f => f.MissingSince == null && f.LibraryFolderId != null);
+        return db.MediaStreams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath == null
+            && s.Profile == null && s.Level == null && s.BitDepth == null
+            && files.Any(f => f.Id == s.MediaFileId));
+    }
+}
+
+/// <summary>
+/// Job <c>stream-details</c> (M3 Nachzug, Backfill von Review 2026-11-23 B-4): analysiert die Dateien der Kandidaten
+/// erneut und trägt nur <c>Profile</c>, <c>Level</c>, <c>BitDepth</c> der Videospur mit demselben Index nach. ffprobe
+/// läuft außerhalb jeder Transaktion (SQLite beginnt mit <c>BEGIN IMMEDIATE</c>, die Schreibsperre hielte sonst so lange
+/// wie die Analyse, vgl. B1-d), geschrieben wird je Datei per <c>ExecuteUpdate</c> mit der Bedingung „noch leer“. Kein
+/// Lock: Ein Scan ersetzt die Spuren nur bei geänderter Datei, das Update trifft dann keine Zeile mehr. Eine Datei, deren
+/// Größe oder mtime nicht mehr zur DB passt, bleibt für den nächsten Scan liegen.
+/// </summary>
+public sealed partial class StreamDetailsJobHandler(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IMediaProbe probe,
+    ILogger<StreamDetailsJobHandler> logger) : IJobHandler
+{
+    /// <summary>Dateien je Abfrage der Kandidaten.</summary>
+    public const int BatchSize = 50;
+
+    public string Kind => JobKinds.StreamDetails;
+
+    public async Task RunAsync(IJobContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        // Nur geänderte Dateien bleiben Kandidaten, alle anderen fallen mit dem Update heraus (auch mit Level = 0).
+        var skipped = new HashSet<Guid>();
+        long updated = 0, unchanged = 0, stale = 0, done = 0;
+        int total;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+            total = await StreamDetailsCandidates.Query(db).Select(s => s.MediaFileId).Distinct().CountAsync(cancellationToken).ConfigureAwait(false);
+
+        while (true)
+        {
+            List<Candidate> batch;
+            await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var fileIds = await StreamDetailsCandidates.Query(db).Select(s => s.MediaFileId).Where(id => !skipped.Contains(id))
+                    .Distinct().OrderBy(id => id).Take(BatchSize).ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (fileIds.Count == 0)
+                    break;
+                batch = await db.MediaFiles.AsNoTracking().Where(f => fileIds.Contains(f.Id))
+                    .Select(f => new Candidate(f.Id, f.Path, f.Size, f.MTime,
+                        StreamDetailsCandidates.Query(db).Where(s => s.MediaFileId == f.Id).Select(s => new CandidateStream(s.Id, s.Index)).ToList()))
+                    .ToListAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var file in batch)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                done++;
+                if (!Unchanged(file))
+                {
+                    skipped.Add(file.Id);
+                    stale++;
+                    continue;
+                }
+                var result = await probe.ProbeAsync(file.Path, cancellationToken).ConfigureAwait(false);
+                await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var stream in file.Streams)
+                {
+                    var probed = result?.Streams.FirstOrDefault(p => p.Index == stream.Index && p.Type == MediaStreamType.Video);
+                    var profile = probed?.Profile;
+                    var bitDepth = probed?.BitDepth;
+                    var level = probed?.Level ?? (profile is null && bitDepth is null ? StreamDetailsCandidates.ProbedWithoutValues : null);
+                    var rows = await db.MediaStreams
+                        .Where(s => s.Id == stream.Id && s.Profile == null && s.Level == null && s.BitDepth == null)
+                        .ExecuteUpdateAsync(u => u.SetProperty(s => s.Profile, profile).SetProperty(s => s.Level, level).SetProperty(s => s.BitDepth, bitDepth),
+                            cancellationToken).ConfigureAwait(false);
+                    if (rows == 0)
+                        continue;
+                    if (profile is null && bitDepth is null && probed?.Level is null)
+                        unchanged++;
+                    else
+                        updated++;
+                }
+            }
+            context.SetResult(Counters(updated, unchanged, stale));
+            if (total > 0)
+                context.ReportProgress(Math.Min(1, done / (double)total));
+        }
+
+        context.SetResult(Counters(updated, unchanged, stale));
+        LogFinished(logger, updated, unchanged, stale);
+    }
+
+    private static Dictionary<string, long> Counters(long updated, long unchanged, long stale) => new(StringComparer.Ordinal)
+    {
+        ["streams-updated"] = updated,
+        ["streams-without-values"] = unchanged,
+        ["files-changed"] = stale,
+    };
+
+    /// <summary>Datei vorhanden und mit Größe und mtime wie in der DB (sonst analysiert sie der nächste Scan).</summary>
+    private static bool Unchanged(Candidate file)
+    {
+        try
+        {
+            var info = new FileInfo(file.Path);
+            return info.Exists && info.Length == file.Size
+                && SnugshelfDbContext.TruncateToMicroseconds(new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)) == file.MTime;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private sealed record Candidate(Guid Id, string Path, long Size, DateTimeOffset MTime, List<CandidateStream> Streams);
+
+    private sealed record CandidateStream(Guid Id, int Index);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "stream-details finished: {Updated} video streams updated, {WithoutValues} without values, {Changed} files changed since the last scan")]
+    private static partial void LogFinished(ILogger logger, long updated, long withoutValues, long changed);
+}
+
+/// <summary>
+/// Startschritt 15 (vor dem Einlesen der <c>Queued</c>-Jobs): stellt <c>stream-details</c> ein, solange es Kandidaten gibt
+/// und kein aktiver Auftrag dieser Art besteht. So läuft der Backfill nach dem Update einmal durch und setzt nach einem
+/// Abbruch beim nächsten Start fort.
+/// </summary>
+public sealed class StreamDetailsRecovery(IDbContextFactory<SnugshelfDbContext> contexts) : IModuleJobRecovery
+{
+    public async Task RecoverAsync(IJobScheduler scheduler, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scheduler);
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var active = await db.Jobs.AnyAsync(j => j.Kind == JobKinds.StreamDetails
+                && (j.State == JobState.Queued || j.State == JobState.Running), cancellationToken).ConfigureAwait(false);
+            if (active || !await StreamDetailsCandidates.Query(db).AnyAsync(cancellationToken).ConfigureAwait(false))
+                return;
+        }
+        await scheduler.EnqueueAsync(new JobRequest(JobKinds.StreamDetails), cancellationToken).ConfigureAwait(false);
+    }
+}

@@ -51,7 +51,7 @@ public sealed class PlaybackDecider : IPlaybackDecider
                 reasons.Add(PlaybackReasons.UnknownCodec);
                 videoCodecOk = false;
             }
-            else if (device is null || !VideoSupport.ProfileSupported(videoCodec, video) || !VideoSupport.LevelSupported(videoCodec, video, device.MaxLevel))
+            else if (device is null || !VideoSupport.ProfileSupported(videoCodec, video, device) || !VideoSupport.LevelSupported(videoCodec, video, device.MaxLevel))
             {
                 reasons.Add(PlaybackReasons.VideoCodecUnsupported);
                 videoCodecOk = false;

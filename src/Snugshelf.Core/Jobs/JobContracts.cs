@@ -20,11 +20,12 @@ public static class JobKinds
     public const string ItemPurge = "item-purge";
     public const string LibraryDelete = "library-delete";
     public const string Housekeeping = "housekeeping";
+    public const string StreamDetails = "stream-details";
 
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
-        DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping,
+        DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL).</summary>
