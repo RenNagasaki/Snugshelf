@@ -934,6 +934,8 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("UserId", "ItemId", "PlayedAt");
 
+                    b.HasIndex("UserId", "PlayedAt", "Id");
+
                     b.ToTable("PlayEvent", (string)null);
                 });
 

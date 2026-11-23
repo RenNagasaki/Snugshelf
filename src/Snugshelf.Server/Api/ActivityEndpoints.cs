@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -46,10 +47,31 @@ public static class ActivityEndpoints
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
         var devices = await db.Devices.AsNoTracking().Where(d => deviceIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
-        var items = await db.VisibleItemsFor(ItemViewer.Admin(adminId)).Where(i => itemIds.Contains(i.Id))
-            .ToDictionaryAsync(i => i.Id, i => i.Title, cancellationToken);
-        return TypedResults.Ok<IReadOnlyList<ActivityView>>([.. active.Select(s => ActivityView.From(s,
-            users.GetValueOrDefault(s.UserId, ""), devices.GetValueOrDefault(s.DeviceId, ""), items.GetValueOrDefault(s.ItemId, ""),
-            transcodes.EncoderOf(s.SessionId)))]);
+        var visible = db.VisibleItemsFor(ItemViewer.Admin(adminId));
+        var items = await visible.Where(i => itemIds.Contains(i.Id))
+            .Select(ActivityItem.Projection).ToDictionaryAsync(i => i.Id, cancellationToken);
+        // Folgen: Staffel und Serie dazu (M3 Welle 0d, Review M-3), je eine Abfrage.
+        var seasonIds = items.Values.Where(i => i.Kind == ItemKind.Episode && i.ParentId is not null).Select(i => i.ParentId!.Value).Distinct().ToList();
+        var seasons = await visible.Where(i => seasonIds.Contains(i.Id))
+            .Select(ActivityItem.Projection).ToDictionaryAsync(i => i.Id, cancellationToken);
+        var showIds = seasons.Values.Where(i => i.ParentId is not null).Select(i => i.ParentId!.Value).Distinct().ToList();
+        var shows = await visible.Where(i => showIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Title, cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<ActivityView>>([.. active.Select(s =>
+        {
+            var item = items.GetValueOrDefault(s.ItemId);
+            var season = item?.Kind == ItemKind.Episode && item.ParentId is { } parent ? seasons.GetValueOrDefault(parent) : null;
+            var show = season?.ParentId is { } showId ? shows.GetValueOrDefault(showId) : null;
+            return ActivityView.From(s, users.GetValueOrDefault(s.UserId, ""), devices.GetValueOrDefault(s.DeviceId, ""), item?.Title ?? "",
+                transcodes.EncoderOf(s.SessionId)) with
+            {
+                ShowTitle = show, SeasonNumber = season?.IndexNumber, EpisodeNumber = item?.Kind == ItemKind.Episode ? item.IndexNumber : null,
+            };
+        })]);
     }
+}
+
+internal sealed record ActivityItem(Guid Id, string Title, ItemKind Kind, Guid? ParentId, int? IndexNumber)
+{
+    public static readonly System.Linq.Expressions.Expression<Func<Item, ActivityItem>> Projection =
+        i => new ActivityItem(i.Id, i.Title, i.Kind, i.ParentId, i.IndexNumber);
 }

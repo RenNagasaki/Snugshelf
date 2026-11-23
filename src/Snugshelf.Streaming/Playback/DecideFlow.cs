@@ -116,12 +116,27 @@ public sealed class DecideFlow(
         var token = signer.SignSession(session.SessionId, userId);
         var url = factory.CreateUrl(new StreamUrlRequest(session.SessionId, token, decision, version));
         var subtitles = streams
-            .Where(s => s.Type == MediaStreamType.Subtitle && !SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, s.Codec)))
+            .Where(s => s.Type == MediaStreamType.Subtitle && !IsImageSubtitle(s))
             .OrderBy(s => s.Index)
             .Select(s => new SubtitleTrack(s.Id, PlaybackLanguages.ToBcp47(s.Language), MediaPaths.Subtitle(s.Id, token), s.IsForced))
             .ToList();
-        return PlaybackResult<DecideResponse>.Ok(new DecideResponse(session.SessionId, decision.Mode, decision.Reasons, url, subtitles, session.StartPositionTicks));
+        // Spuren der abgespielten Datei (die mit der gewählten Videospur, sonst alle), für den Spurwechsel (Welle 0d, B-2).
+        var played = decision.VideoStreamId is { } videoId && streams.FirstOrDefault(s => s.Id == videoId) is { } video
+            ? streams.Where(s => s.MediaFileId == video.MediaFileId).ToList()
+            : streams;
+        var audioTracks = played.Where(s => s.Type == MediaStreamType.Audio).OrderBy(s => s.Index).Select(s => Track(s, image: false)).ToList();
+        var subtitleTracks = played.Where(s => s.Type == MediaStreamType.Subtitle).OrderBy(s => s.Index)
+            .Select(s => Track(s, IsImageSubtitle(s))).ToList();
+        return PlaybackResult<DecideResponse>.Ok(new DecideResponse(session.SessionId, decision.Mode, decision.Reasons, url, subtitles,
+            session.StartPositionTicks, audioTracks, subtitleTracks, decision.AudioStreamId, decision.SubtitleStreamId,
+            decision.Burn && decision.SubtitleStreamId is not null));
     }
+
+    private static bool IsImageSubtitle(MediaStream stream) => SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, stream.Codec));
+
+    private static TrackOption Track(MediaStream stream, bool image) =>
+        new(stream.Id, PlaybackLanguages.ToBcp47(stream.Language), stream.Title, MediaCodecNames.FromProbe(stream.Type, stream.Codec),
+            stream.Channels, stream.IsForced, stream.IsDefault, image);
 
     /// <summary>Episode → Staffel → Serie (ARCHITECTURE §1), ohne Sichtbarkeitsprüfung: das Episoden-Item war sichtbar.</summary>
     private static async Task<Guid?> ShowIdAsync(SnugshelfDbContext db, Guid? seasonId, CancellationToken cancellationToken)

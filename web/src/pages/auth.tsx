@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,11 +6,7 @@ import { unwrap } from '../api/client';
 import { clearPendingCode, peekPendingCode, setPendingCode, type CodeKind } from '../auth/fragment';
 import { useAuth, useServices } from '../app/context';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
-
-export function useSystemInfo() {
-  const { api } = useServices();
-  return useQuery({ queryKey: ['system', 'info'], queryFn: async () => unwrap(await api.GET('/api/v1/system/info')) });
-}
+import { useSystemInfo } from '../ui/system';
 
 /** Absenden mit Fehler- und Ladezustand. */
 function useSubmit(action: () => Promise<void>) {

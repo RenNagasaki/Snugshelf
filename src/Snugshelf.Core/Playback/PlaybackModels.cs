@@ -281,8 +281,12 @@ public sealed record PlaybackResult<T>(T? Value, PlaybackFailure? Failure = null
     public static PlaybackResult<T> Fail(PlaybackFailure failure) => new(default, failure);
 }
 
-/// <summary>Ein Fortschritt, an die <see cref="IPlaybackProgressSink"/>s nach dem Register (D81, H-1).</summary>
-public sealed record PlaybackProgress(Guid SessionId, Guid UserId, Guid ItemId, long PositionTicks, bool Paused, bool Stopped);
+/// <summary>
+/// Ein Fortschritt, an die <see cref="IPlaybackProgressSink"/>s nach dem Register (D81, H-1). <see cref="MediaVersionId"/> ist
+/// die Version der Session (Laufzeit für die Gesehen-Schwelle, M3 Welle 0d), leer nur, wenn das Register die Session nicht
+/// mehr kennt.
+/// </summary>
+public sealed record PlaybackProgress(Guid SessionId, Guid UserId, Guid ItemId, Guid? MediaVersionId, long PositionTicks, bool Paused, bool Stopped);
 
 /// <summary>JSON der Spalten <c>PlaybackSession.Decision</c> und <c>User.PlaybackPrefs</c>: camelCase, Enums als Text.</summary>
 public static class PlaybackJson

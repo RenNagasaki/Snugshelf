@@ -51,7 +51,7 @@ public static class SessionEndpoints
             return PlaybackProblems.From(result.Failure!);
         if (owner is not null)
         {
-            var progress = new PlaybackProgress(id, owner.UserId, owner.ItemId, owner.PositionTicks, owner.PausedSince is not null, Stopped: true);
+            var progress = new PlaybackProgress(id, owner.UserId, owner.ItemId, owner.MediaVersionId, owner.PositionTicks, owner.PausedSince is not null, Stopped: true);
             foreach (var sink in sinks)
                 await sink.OnProgressAsync(progress, cancellationToken);
         }

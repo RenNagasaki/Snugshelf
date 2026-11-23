@@ -1437,6 +1437,86 @@
         }
       }
     },
+    "/api/v1/users/me/history": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Own watch history (play events), newest first, cursor paging. origin = comma list of session|import|manual (default session,import).",
+        "description": "Only items the user may see. 400 item.cursor_invalid, request.bad_request (unknown origin).",
+        "operationId": "getMyHistory",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/notices": {
       "get": {
         "tags": [
@@ -4910,6 +4990,30 @@
               "null",
               "string"
             ]
+          },
+          "showTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seasonNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "episodeNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5424,7 +5528,12 @@
           "reasons",
           "streamUrl",
           "subtitles",
-          "startPositionTicks"
+          "startPositionTicks",
+          "audioTracks",
+          "subtitleTracks",
+          "audioStreamId",
+          "subtitleStreamId",
+          "subtitleBurned"
         ],
         "type": "object",
         "properties": {
@@ -5457,6 +5566,35 @@
               "string"
             ],
             "format": "int64"
+          },
+          "audioTracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackOption"
+            }
+          },
+          "subtitleTracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackOption"
+            }
+          },
+          "audioStreamId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "subtitleStreamId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "subtitleBurned": {
+            "type": "boolean"
           }
         }
       },
@@ -5555,6 +5693,52 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "HistoryEntry": {
+        "required": [
+          "eventId",
+          "playedAt",
+          "origin",
+          "item"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "playedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlayOrigin"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemCard"
+          }
+        }
+      },
+      "HistoryPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6928,6 +7112,13 @@
           }
         }
       },
+      "PlayOrigin": {
+        "enum": [
+          "session",
+          "import",
+          "manual"
+        ]
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -7405,6 +7596,61 @@
           }
         }
       },
+      "TrackOption": {
+        "required": [
+          "streamId",
+          "language",
+          "title",
+          "codec",
+          "channels",
+          "forced",
+          "default",
+          "image"
+        ],
+        "type": "object",
+        "properties": {
+          "streamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codec": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channels": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "forced": {
+            "type": "boolean"
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "image": {
+            "type": "boolean"
+          }
+        }
+      },
       "TranscodingSelfTest": {
         "required": [
           "testedAt",
@@ -7780,6 +8026,9 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Users"
     },
     {
       "name": "Account"

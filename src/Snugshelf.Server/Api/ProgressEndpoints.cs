@@ -41,7 +41,7 @@ public static class ProgressEndpoints
             return PlaybackProblems.From(result.Failure!);
         if (view.State != SessionState.Ended)
         {
-            var progress = new PlaybackProgress(id, userId, view.ItemId, request.PositionTicks, request.Paused, Stopped: false);
+            var progress = new PlaybackProgress(id, userId, view.ItemId, registry.Find(id)?.MediaVersionId, request.PositionTicks, request.Paused, Stopped: false);
             foreach (var sink in sinks)
                 await sink.OnProgressAsync(progress, cancellationToken);
         }

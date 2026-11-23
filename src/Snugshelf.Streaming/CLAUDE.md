@@ -34,6 +34,12 @@ Vor Arbeit an Sessions, Entscheidung, Transcode, `/files`, `/stream`, `/sessions
 - **Module je Plan (H-10):** `Sessions/SessionsModule` (`AddSnugshelfSessions`, `AddSnugshelfSessionGenerationSteps`), `Direct/DirectModule` (`AddSnugshelfDirectPlay`), `Transcoding/TranscodingModule` (`AddSnugshelfTranscoding`), fest aufgerufen am Ende von `AddSnugshelfStreaming`. `Ffmpeg/FfmpegTools` (Locator jellyfin-ffmpeg/`PATH`, `RunAsync` mit Timeout und Prozessbaum-Kill, stderr-Ende).
 - **Testhelfer:** `IntegrationTests/Playback/PlaybackHarness` (`StartAsync`, `AddMovieAsync` ohne Datei, `AddGeneratedMovieAsync` mit echter Datei, `DecideAsync`/`SendDecideAsync`, `Profiles.Mkv`/`Browser`), `TestMedia` (lavfi, `TestMediaSpec` mit GOP, Audiosprachen, SRT eingebettet/extern, überspringt ohne ffmpeg), `TestDoubles.UseMode`/`UseDecision` (fester Decider + `FakeHlsUrlFactory`). `Streaming.Tests` kopiert `tests/fixtures/playback/**` und hat `TimeProvider.Testing`. Tests der 0b-Verträge: `PlaybackContractTests`.
 
+## Vorbereitung Welle 2 (Welle 0d, D84)
+- **Verträge:** `PlaybackProgress.MediaVersionId` (aus `registry.Find`, in `ProgressEndpoints` und `SessionEndpoints`), `ProgressClientEvent.Watched`, Schreibweg im Kommentar von `IPlaybackProgressSink` (direkt je Meldung, beim Gesehen zusätzlich `item-state`). `DecideResponse.AudioTracks`/`SubtitleTracks` (`TrackOption`, Spuren der Datei mit der gewählten Videospur, Bild-Untertitel mit `Image`), `AudioStreamId`/`SubtitleStreamId`/`SubtitleBurned`, gefüllt am Ende von `DecideFlow`.
+- **Host:** `Server/Api/HistoryEndpoints` (`GET /users/me/history`, 501 bis `m3-progress`, DTOs `HistoryPage`/`HistoryEntry`, Parameter und Fehler im Kommentar). Index `PlayEvent(UserId, PlayedAt, Id)` (Migration `AddPlayEventUserHistoryIndex`).
+- **Modul:** `Progress/ProgressModule.AddSnugshelfProgress` (leer, letzter Aufruf in `AddSnugshelfStreaming`).
+- **Testhelfer** (`PlaybackHarness`): `AddShowAsync` (Staffeln und Folgen mit Version, Laufzeit, Spuren; weitere Serie in dieselbe Bibliothek über `libraryId`), `AddUserAsync` (Bibliotheken, `maxAge`), `MovieRuntime` an beiden Versionen von `AddMovieAsync`, `GetSessionAsync`/`ProgressAsync`/`ProgressOkAsync`/`StopAsync`/`NewDeviceAsync` (`SessionKit` ruft sie nur noch auf). Tests `Playback/PlaybackWave2ContractTests`.
+
 ## Unterdateien (vor Arbeit dort lesen)
 
 | Bereich | Datei |
@@ -41,6 +47,7 @@ Vor Arbeit an Sessions, Entscheidung, Transcode, `/files`, `/stream`, `/sessions
 | Session-Register, Limits, Timeout, Widerruf (`m3-sessions`) | `src/Snugshelf.Streaming/Sessions/CLAUDE.md` |
 | Entscheidung, Spurwahl, `/files`, `/subtitles`, Geräteprofil (`m3-direct`, auch für `Direct/` und `Subtitles/`) | `src/Snugshelf.Streaming/Decision/CLAUDE.md` |
 | Remux/Transcode, HLS, Drossel, Hardware (`m3-transcode`) | `src/Snugshelf.Streaming/Transcoding/CLAUDE.md` |
+| Fortschritt, Gesehen-Schwelle, Hubs, Historie (`m3-progress`, auch für `Server/Api/HistoryEndpoints`) | `src/Snugshelf.Streaming/Progress/CLAUDE.md` (legt der Plan an) |
 
 ## Tests
 - `tests/Snugshelf.IntegrationTests/Playback/PlaybackDataTests.cs` (beide Provider): Index je Device und je Session, `SET NULL`, Purge, `library-delete` mit offener Session, Zusammenführen, User löschen, Aufbewahrung.

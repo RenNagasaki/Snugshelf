@@ -4,7 +4,7 @@ import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import tmdbLogo from '../assets/tmdb-logo.svg';
 import '../ui/admin.css';
-import { useSystemInfo } from './auth';
+import { useSystemInfo } from '../ui/system';
 
 /** „Über“ (ARCHITECTURE §8, AGPL §13): Version, Lizenz, Quellcode, Drittsoftware samt Quell-Version von jellyfin-ffmpeg. */
 export function AboutPage() {

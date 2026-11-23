@@ -8,27 +8,22 @@ using Snugshelf.Server.Auth;
 
 namespace Snugshelf.IntegrationTests.Playback.Sessions;
 
-/// <summary>Helfer der Session-Tests (<c>m3-sessions</c>): Requests auf <c>/sessions</c>, Limits in der DB, zweiter Film.</summary>
+/// <summary>
+/// Helfer der Session-Tests (<c>m3-sessions</c>): Limits in der DB, zweiter Film. Requests auf <c>/sessions</c> liegen seit M3
+/// Welle 0d in <see cref="PlaybackHarness"/> (B-4), hier nur noch Kurzformen mit <see cref="Ct"/>.
+/// </summary>
 internal static class SessionKit
 {
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<SessionView> GetAsync(AuthHost host, AuthTokens tokens, Guid sessionId)
-    {
-        using var response = await host.SendAsync(HttpMethod.Get, $"/api/v1/sessions/{sessionId}", tokens.AccessToken, Ct);
-        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<SessionView>(PlaybackHarness.Json, Ct))!;
-    }
+    public static Task<SessionView> GetAsync(AuthHost host, AuthTokens tokens, Guid sessionId) =>
+        PlaybackHarness.GetSessionAsync(host, tokens, sessionId, Ct);
 
     public static Task<HttpResponseMessage> ProgressAsync(AuthHost host, AuthTokens tokens, Guid sessionId, long position, bool paused) =>
-        host.SendJsonAsync(HttpMethod.Post, $"/api/v1/sessions/{sessionId}/progress", tokens.AccessToken, new { positionTicks = position, paused }, Ct);
+        PlaybackHarness.ProgressAsync(host, tokens, sessionId, position, paused, Ct);
 
-    public static async Task<SessionView> ProgressOkAsync(AuthHost host, AuthTokens tokens, Guid sessionId, long position, bool paused)
-    {
-        using var response = await ProgressAsync(host, tokens, sessionId, position, paused);
-        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<SessionView>(PlaybackHarness.Json, Ct))!;
-    }
+    public static Task<SessionView> ProgressOkAsync(AuthHost host, AuthTokens tokens, Guid sessionId, long position, bool paused) =>
+        PlaybackHarness.ProgressOkAsync(host, tokens, sessionId, position, paused, Ct);
 
     public static Task<HttpResponseMessage> DecideAsync(AuthHost host, AuthTokens tokens, Guid itemId, Guid? sessionId = null, long? maxBitrate = null) =>
         PlaybackHarness.SendDecideAsync(host, tokens, new { itemId, sessionId, maxBitrate, deviceProfile = Profiles.Mkv }, Ct);
@@ -100,7 +95,7 @@ internal static class SessionKit
     }
 
     /// <summary>Neue Anmeldung desselben Users = ein weiteres Device.</summary>
-    public static Task<AuthTokens> NewDeviceAsync(AuthHost host, string name) => host.LoginAsync(name, PlaybackHarness.AdminPassword, Ct);
+    public static Task<AuthTokens> NewDeviceAsync(AuthHost host, string name) => PlaybackHarness.NewDeviceAsync(host, name, Ct);
 
     /// <summary>Frisches Access-Token nach einem Uhrensprung über die 15 min hinaus.</summary>
     public static Task<AuthTokens> FreshAsync(AuthHost host, AuthTokens tokens) => host.RefreshAsync(tokens.RefreshToken, Ct);

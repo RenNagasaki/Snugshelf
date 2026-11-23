@@ -17,6 +17,8 @@ internal sealed class PlayEventConfiguration : IEntityTypeConfiguration<PlayEven
         builder.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => new { e.ItemId, e.PlayedAt });
         builder.HasIndex(e => new { e.UserId, e.ItemId, e.PlayedAt });
+        // M3 Welle 0d: eigene Historie (GET /users/me/history) absteigend nach PlayedAt, dann Id.
+        builder.HasIndex(e => new { e.UserId, e.PlayedAt, e.Id });
         // M3 (D28): höchstens ein Event je Session, das Aufräumen der Sessions setzt die Spalte auf null.
         builder.HasOne<PlaybackSession>().WithMany().HasForeignKey(e => e.PlaybackSessionId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(e => e.PlaybackSessionId).IsUnique().HasFilter("\"PlaybackSessionId\" IS NOT NULL")

@@ -458,6 +458,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own watch history (play events), newest first, cursor paging. origin = comma list of session|import|manual (default session,import).
+         * @description Only items the user may see. 400 item.cursor_invalid, request.bad_request (unknown origin).
+         */
+        get: operations["getMyHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/notices": {
         parameters: {
             query?: never;
@@ -1172,6 +1192,11 @@ export interface components {
             /** @default  */
             itemTitle: string;
             encoder?: null | string;
+            showTitle?: null | string;
+            /** Format: int32 */
+            seasonNumber?: null | number | string;
+            /** Format: int32 */
+            episodeNumber?: null | number | string;
         };
         /** @enum {unknown} */
         AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
@@ -1305,6 +1330,13 @@ export interface components {
             subtitles: components["schemas"]["SubtitleTrack"][];
             /** Format: int64 */
             startPositionTicks: number | string;
+            audioTracks: components["schemas"]["TrackOption"][];
+            subtitleTracks: components["schemas"]["TrackOption"][];
+            /** Format: uuid */
+            audioStreamId: null | string;
+            /** Format: uuid */
+            subtitleStreamId: null | string;
+            subtitleBurned: boolean;
         };
         DeviceProfile: {
             containers?: null | string[];
@@ -1324,6 +1356,18 @@ export interface components {
             value: string;
             /** Format: int32 */
             count: number | string;
+        };
+        HistoryEntry: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: date-time */
+            playedAt: string;
+            origin: components["schemas"]["PlayOrigin"];
+            item: components["schemas"]["ItemCard"];
+        };
+        HistoryPage: {
+            items: components["schemas"]["HistoryEntry"][];
+            nextCursor: null | string;
         };
         HomeHubView: {
             key: string;
@@ -1617,6 +1661,8 @@ export interface components {
             subtitleLang?: null | string;
             maxQuality?: null | string;
         };
+        /** @enum {unknown} */
+        PlayOrigin: "session" | "import" | "manual";
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1729,6 +1775,18 @@ export interface components {
         ThirdPartyLicensesResponse: {
             notices: null | string;
             programs: components["schemas"]["BundledProgram"][];
+        };
+        TrackOption: {
+            /** Format: uuid */
+            streamId: string;
+            language: null | string;
+            title: null | string;
+            codec: null | string;
+            /** Format: int32 */
+            channels: null | number | string;
+            forced: boolean;
+            default: boolean;
+            image: boolean;
         };
         TranscodingSelfTest: {
             /** Format: date-time */
@@ -2950,6 +3008,57 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getMyHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number | string;
+                origin?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

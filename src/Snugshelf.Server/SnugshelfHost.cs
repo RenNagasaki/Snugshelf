@@ -170,6 +170,7 @@ public static class SnugshelfHost
         api.MapProgressEndpoints();
         api.MapTranscodingEndpoints();
         api.MapActivityEndpoints();
+        api.MapHistoryEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

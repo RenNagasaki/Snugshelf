@@ -210,6 +210,9 @@ public interface ISessionRegistry : ISessionLiveness, IActiveSessions
 /// Folge eines Fortschritts nach dem Register (D81, H-1): <c>UserItemState</c>, Gesehen-Schwelle, <c>PlayEvent</c>,
 /// Event <c>progress</c> (<c>m3-progress</c>). Aufgerufen von <c>POST /sessions/{id}/progress</c> und mit
 /// <see cref="PlaybackProgress.Stopped"/> von <c>DELETE /sessions/{id}</c>. Welle 0 registriert keinen.
+/// Schreibweg (M3 Welle 0d, B-3): die Position direkt je Meldung in einer kurzen Transaktion, kein eigener Puffer (ein
+/// Puffer ist Nachzug, falls die Nachmessung ihn verlangt). Gesehen-Event und <c>Watched</c> nie gepuffert. Danach
+/// <c>ProgressClientEvent</c> mit <c>Watched</c>, beim Gesehen-Übergang zusätzlich <c>item-state</c> für Item, Staffel und Serie.
 /// </summary>
 public interface IPlaybackProgressSink
 {

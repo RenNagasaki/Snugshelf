@@ -24,7 +24,10 @@ public sealed record DecideRequest(
 
 /// <summary>
 /// Antwort von <c>decide</c>: Session, Modus samt Begründungen (<see cref="PlaybackReasons"/>), signierte Stream-URL und
-/// Untertitel-URLs (relativ zur Basis, gültig solange die Session lebt, D17).
+/// Untertitel-URLs (relativ zur Basis, gültig solange die Session lebt, D17). Für den Spurwechsel im Player (M3 Welle 0d,
+/// B-2): <see cref="AudioTracks"/> und <see cref="SubtitleTracks"/> = alle Spuren der abgespielten Datei (auch Bild-Untertitel,
+/// die nur eingebrannt gehen), dazu die gewählten Spuren und <see cref="SubtitleBurned"/>. Die Auswahl im Player kommt aus
+/// <c>decide</c>, nicht aus der Item-API.
 /// </summary>
 public sealed record DecideResponse(
     Guid SessionId,
@@ -32,7 +35,18 @@ public sealed record DecideResponse(
     IReadOnlyList<string> Reasons,
     string StreamUrl,
     IReadOnlyList<SubtitleTrack> Subtitles,
-    long StartPositionTicks);
+    long StartPositionTicks,
+    IReadOnlyList<TrackOption> AudioTracks,
+    IReadOnlyList<TrackOption> SubtitleTracks,
+    Guid? AudioStreamId,
+    Guid? SubtitleStreamId,
+    bool SubtitleBurned);
+
+/// <summary>
+/// Eine wählbare Spur der abgespielten Datei. <see cref="Language"/> als BCP 47 (leer = unbekannt), <see cref="Codec"/> aus dem
+/// Vokabular (leer = unbekannt), <see cref="Image"/> = Bild-Untertitel (nur per Einbrennen, erzwingt Transcode).
+/// </summary>
+public sealed record TrackOption(Guid StreamId, string? Language, string? Title, string? Codec, int? Channels, bool Forced, bool Default, bool Image);
 
 /// <summary>Ein Text-Untertitel als WebVTT. <see cref="Language"/> als BCP 47 (für <c>srclang</c>), leer wenn unbekannt.</summary>
 public sealed record SubtitleTrack(Guid StreamId, string? Language, string Url, bool Forced);
@@ -43,7 +57,8 @@ public sealed record ProgressRequest(long PositionTicks, bool Paused);
 /// <summary>
 /// Eine aktive Session auf der Admin-Seite „Aktivität“ (<c>GET /activity</c>). Keine Client-IP (D80). Namen lädt der
 /// Endpunkt in einer Abfrage je Liste (Welle 0b, B-8), <see cref="Encoder"/> ist der FFmpeg-Encoder einer Transcode-Session
-/// (leer bei Direct Play und Remux, aus <c>ITranscodeManager.EncoderOf</c>).
+/// (leer bei Direct Play und Remux, aus <c>ITranscodeManager.EncoderOf</c>). Bei Folgen zusätzlich Serie, Staffel- und
+/// Folgennummer (M3 Welle 0d, Review M-3), sonst leer.
 /// </summary>
 public sealed record ActivityView(
     Guid SessionId,
@@ -61,7 +76,10 @@ public sealed record ActivityView(
     string UserName = "",
     string DeviceName = "",
     string ItemTitle = "",
-    string? Encoder = null)
+    string? Encoder = null,
+    string? ShowTitle = null,
+    int? SeasonNumber = null,
+    int? EpisodeNumber = null)
 {
     public static ActivityView From(ActiveSession session, string userName, string deviceName, string itemTitle, string? encoder)
     {

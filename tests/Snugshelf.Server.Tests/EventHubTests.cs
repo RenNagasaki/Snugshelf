@@ -272,6 +272,16 @@ public sealed class PlaybackEventVisibilityTests
         Assert.False(_visibility.CanSee(Admin, progress));
         Assert.False(_visibility.CanSee(Other, progress));
     }
+
+    [Fact]
+    public void Progress_event_carries_watched()
+    {
+        var progress = new ProgressClientEvent(Owner.UserId, Guid.CreateVersion7(), Guid.CreateVersion7(), 42, Paused: true, Watched: true);
+
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(progress.Data);
+        Assert.True(data.GetProperty("watched").GetBoolean());
+        Assert.True(data.GetProperty("paused").GetBoolean());
+    }
 }
 
 public sealed class ItemEventVisibilityTests
