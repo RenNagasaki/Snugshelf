@@ -71,14 +71,21 @@ public sealed class DecideFlow(
         }
         else
         {
-            version = (await versions.ToListAsync(cancellationToken).ConfigureAwait(false))
+            // Mehrteilige Versionen nur vollständig und mit gleichen Spuren (D88), sonst die nächste.
+            var candidates = (await versions.ToListAsync(cancellationToken).ConfigureAwait(false))
                 .Where(v => v.Files.Any(f => f.MissingSince is null))
-                .OrderByDescending(v => v.Height ?? 0).ThenBy(v => v.Id).FirstOrDefault();
+                .OrderByDescending(v => v.Height ?? 0).ThenBy(v => v.Id).ToList();
+            version = candidates.FirstOrDefault(MediaParts.Playable) ?? candidates.FirstOrDefault();
         }
         if (version is null || !version.Files.Any(f => f.MissingSince is null))
             return Fail(409, PlaybackErrors.NotPlayable, "The item has no playable file.");
+        if (MediaParts.Problem(version) is { } partsProblem)
+        {
+            return Fail(409, partsProblem, partsProblem == PlaybackErrors.PartsUnavailable
+                ? "A part of this version is missing." : "The parts of this version have different tracks.");
+        }
 
-        var streams = version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams).ToList();
+        var streams = MediaParts.SelectableStreams(version).ToList();
         var audio = request.AudioStreamId is { } audioId ? streams.FirstOrDefault(s => s.Id == audioId && s.Type == MediaStreamType.Audio) : null;
         var subtitle = request.SubtitleStreamId is { } subtitleId ? streams.FirstOrDefault(s => s.Id == subtitleId && s.Type == MediaStreamType.Subtitle) : null;
         if ((request.AudioStreamId is not null && audio is null) || (request.SubtitleStreamId is not null && subtitle is null))

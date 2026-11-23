@@ -690,9 +690,15 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<long?>("MissingSince")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PartNumber")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Path")
                         .IsRequired()
                         .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeSpan?>("Runtime")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("Size")
@@ -706,6 +712,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasIndex("Path")
                         .IsUnique();
+
+                    b.HasIndex("MediaVersionId", "PartNumber")
+                        .IsUnique()
+                        .HasFilter("\"PartNumber\" IS NOT NULL");
 
                     b.ToTable("MediaFile", (string)null);
                 });

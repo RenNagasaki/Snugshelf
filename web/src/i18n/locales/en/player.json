@@ -6,6 +6,8 @@
       "limit_reached": "The playback limit is reached. Stop another playback or wait until it pauses for a while.",
       "not_in_session": "This file or track does not belong to the current playback.",
       "not_playable": "There is nothing to play for this entry.",
+      "parts_incompatible": "The parts of this movie do not match (different tracks) and cannot be played as one.",
+      "parts_unavailable": "A part of this movie is missing right now. It plays only when all parts are there.",
       "profile_invalid": "This device sent an unsupported playback profile.",
       "selftest_failed": "The transcoding self-test found no working encoder for the configured hardware.",
       "session_conflict": "Playback started on this device at the same moment. Try again.",
@@ -29,7 +31,8 @@
       "max_quality": "Quality limit from the preferences",
       "subtitle_burn_in": "Subtitles burned in",
       "hdr_tonemap": "HDR converted to SDR",
-      "unknown_codec": "Unknown codec"
+      "unknown_codec": "Unknown codec",
+      "multi_part": "Movie made of several files"
     }
   },
   "player": {

@@ -6,7 +6,7 @@ namespace Snugshelf.LibraryTypes.Video;
 /// <summary>
 /// Filme (ARCHITECTURE §5): <c>Titel (Jahr)/Titel (Jahr) - 4K.mkv</c>, <c>{tmdb-12345}</c>, Radarr-Namen
 /// (<c>Titel (Jahr) Bluray-1080p.mkv</c>) und Release-Namen aus Entpackern. Mehrere Dateien desselben Films in einem
-/// Ordner sind Versionen eines Items.
+/// Ordner sind Versionen eines Items, Dateien mit Teil-Angabe (<c>- cd1</c>, <c>.part2</c>) Teile einer Version (D88).
 /// </summary>
 internal static class MoviePathParser
 {
@@ -18,10 +18,19 @@ internal static class MoviePathParser
         var file = segments[^1];
         if (!VideoNames.IsVideo(file))
             return null;
-        var stem = Path.GetFileNameWithoutExtension(file);
-        if (VideoNames.IsIgnored(segments, stem))
+        var fullStem = Path.GetFileNameWithoutExtension(file);
+        if (VideoNames.IsIgnored(segments, fullStem))
             return null;
+        var (stem, part) = VideoNames.SplitPart(fullStem);
+        if (part is not null && Parse(segments, stem, part) is { } stacked)
+            return stacked;
+        return Parse(segments, fullStem, null);
+    }
 
+    /// <summary>Mit <paramref name="part"/> <c>null</c>, wenn die Teil-Angabe zum Titel gehört (<see cref="IsPart"/>).</summary>
+    private static ParsedMediaPath? Parse(string[] segments, string stem, int? part)
+    {
+        var file = segments[^1];
         var directory = string.Join('/', segments[..^1]);
         var fromFile = VideoNames.ParseName(stem);
         NamePart movie;
@@ -49,11 +58,30 @@ internal static class MoviePathParser
         }
         if (movie.Title.Length == 0)
             return null;
+        if (part is not null && !IsPart(file, fromFile, movie, fromFolder: anchor == directory))
+            return null;
 
         var version = VersionName(stem, fromFile, movie);
         var item = new ParsedItem(ItemKind.Movie, movie.Title, movie.Year,
             ExternalIds: movie.ExternalIds.Count > 0 ? movie.ExternalIds : null);
-        return new ParsedMediaPath([item], anchor, version);
+        var stackKey = part is null ? null : directory + "/" + stem + Path.GetExtension(file).ToLowerInvariant();
+        return new ParsedMediaPath([item], anchor, version, part, stackKey);
+    }
+
+    /// <summary>
+    /// Die Teil-Angabe gehört zum Titel, wenn erst der ganze Dateiname den Film des Ordners nennt („Back to the Future
+    /// Part 2.mkv“ im Ordner „Back to the Future Part 2 (1989)“). Ohne Film-Ordner braucht der Name vor der Angabe ein Jahr,
+    /// sonst würde „Titel Part 2.mkv“ ein Teil des Films „Titel“.
+    /// </summary>
+    private static bool IsPart(string file, NamePart fromFile, NamePart movie, bool fromFolder)
+    {
+        if (!fromFolder)
+            return fromFile.Year is not null;
+        var wanted = VideoNames.Key(movie.Title, null);
+        if (VideoNames.Key(fromFile.Title, null) == wanted)
+            return true;
+        var whole = VideoNames.ParseName(Path.GetFileNameWithoutExtension(file));
+        return VideoNames.Key(whole.Title, null) != wanted;
     }
 
     /// <summary>Versionsname nur aus dem Dateinamen und nur, wenn er denselben Film nennt (sonst wäre der Titel die Version).</summary>

@@ -125,8 +125,13 @@ public sealed class PlaybackDecider : IPlaybackDecider
         if (burn)
             reasons.Add(PlaybackReasons.SubtitleBurnIn);
 
+        // Mehrere Teile (D88): nie Direct Play, verkettet über Remux oder Transcode.
+        var multiPart = MediaParts.IsMultiPart(version);
+        if (multiPart)
+            reasons.Add(PlaybackReasons.MultiPart);
+
         var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn;
-        var mode = videoOk && containerOk && audioOk ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;
+        var mode = videoOk && containerOk && audioOk && !multiPart ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;
         string? targetAudio = audioCodec;
         int? audioChannels = audio?.Channels;
         if (!audioOk && audio is not null)

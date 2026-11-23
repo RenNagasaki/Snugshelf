@@ -7,7 +7,8 @@
 #   s:Codec:Sprache[:forced][:default]. Codec wie ffprobe (subrip, hdmv_pgs_subtitle), Profil mit _ statt Leerzeichen.
 # - Kontext (Komma getrennt, - = leer): audioLang, subMode, subLang, maxQuality (PlaybackPrefs), showAudio, showSub,
 #   showSubLang (UserShowPrefs), ui (UiLanguage), remote=1, maxRemote (User.MaxRemoteBitrate), maxBitrate (Anfrage/Profil),
-#   targets (TargetVideoCodecs, | getrennt), audio/sub (ausdrückliche Spur als Index), subOff=1.
+#   targets (TargetVideoCodecs, | getrennt), audio/sub (ausdrückliche Spur als Index), subOff=1, parts=N (D88: N Teile
+#   mit denselben Spuren, Indizes zählen nur Teil 1).
 # - Erwartung (Komma getrennt, nur genannte Felder werden verglichen): mode, video, audio, sub (Index oder -), burn,
 #   vcopy, acopy (0/1), achannels, acodec, vcodec, container, range, res, bitrate, reasons (| getrennt, - = keine),
 #   show (gemerkt an der Serie: Sprache/Modus[/Untertitelsprache], - = nichts).
@@ -87,3 +88,6 @@ case	Serie: Sprache der Serie fehlt in der Folge → kein normaler Untertitel	br
 case	ausdrücklicher Forced-Untertitel gemerkt als forced	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:eng:forced	sub=2	sub=2,show=-/forced
 case	ausdrückliche Audio- und Untertitelspur gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default a:aac:2:jpn s:subrip:ger	audio=2,sub=3	audio=2,sub=3,show=jpn/always/ger
 case	ohne ausdrückliche Wahl nichts gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	subMode=always,subLang=ger	sub=2,show=-
+case	zwei Teile mp4 h264/aac im Browser → Remux (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	parts=2	mode=remux,video=0,audio=1,vcopy=1,acopy=1,container=hls-fmp4,reasons=multi_part
+case	zwei Teile mkv h264/aac im Browser → Remux (D88)	browser	mkv,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	parts=2	mode=remux,reasons=container_unsupported|multi_part
+case	drei Teile H.264 High 10 im Browser → Transcode (D88)	browser	mp4,1080,8000000,sdr	v:h264:High_10:10:41 a:aac:2:eng	parts=3	mode=transcode,vcopy=0,reasons=video_codec_unsupported|multi_part

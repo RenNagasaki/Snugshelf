@@ -164,4 +164,27 @@ public sealed class HlsPlan
 public sealed record KeyframeList(double StartTime, double Duration, IReadOnlyList<double> Keyframes)
 {
     public double End => StartTime + Duration;
+
+    /// <summary>
+    /// Zeitachse des Concat-Demuxers über mehrere Teile (D88): Teil k beginnt bei der Summe der Längen davor, seine
+    /// Zeitstempel verlieren die eigene Startzeit (FFmpeg <c>concatdec</c> rechnet <c>ts − start_time + Versatz</c>, die
+    /// Längen gibt die Liste per <c>duration</c> vor). Startzeit des Ergebnisses 0.
+    /// </summary>
+    public static KeyframeList Concat(IReadOnlyList<KeyframeList> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var frames = new List<double>();
+        var offset = 0d;
+        foreach (var part in parts)
+        {
+            foreach (var keyframe in part.Keyframes)
+            {
+                var at = keyframe - part.StartTime + offset;
+                if (frames.Count == 0 || at > frames[^1])
+                    frames.Add(at);
+            }
+            offset += part.Duration;
+        }
+        return new KeyframeList(0, offset, frames);
+    }
 }

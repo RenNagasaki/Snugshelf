@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -37,6 +38,77 @@ public sealed class TranscodeTests(PostgresFixture postgres)
             mode(services);
             services.AddSingleton(new TranscodeProcessOptions { Threads = 2 });
         }, settings);
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Parts_remux_as_one_gapless_stream_with_merged_subtitles(DatabaseKind kind)
+    {
+        // Echte Entscheidung: zwei MKV-Teile spielten einzeln direkt, zusammen nur verkettet (D88).
+        var (host, admin) = await StartAsync(kind, _ => { }, ("Transcode:SegmentsAhead", "2"));
+        await using var _ = host;
+        var spec = new TestMediaSpec(Seconds: 20, GopSeconds: 2, ExternalSubtitleLanguage: "eng");
+        var (itemId, _, files) = await PlaybackHarness.AddGeneratedPartsAsync(host, admin, [spec, spec], Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, itemId, Ct);
+        Assert.Equal(PlaybackMode.Remux, decided.Mode);
+        Assert.Contains(PlaybackReasons.MultiPart, decided.Reasons);
+        Assert.All(decided.AudioTracks, t => Assert.Contains(files[0].Streams, s => s.Id == t.StreamId));
+
+        var hls = new HlsClient(host, decided);
+        var durations = await hls.SegmentsAsync(Ct);
+        Assert.Equal(40, durations.Sum(), 0.1);
+        var init = await hls.BytesAsync("init.mp4", Ct);
+        // Seek in Teil 2 zuerst, dann der Rest: ein Strom ohne Lücke über die Grenze der Teile.
+        var segments = new byte[durations.Count][];
+        segments[^1] = await hls.BytesAsync($"{durations.Count - 1}.m4s", Ct);
+        for (var i = 0; i < durations.Count - 1; i++)
+            segments[i] = await hls.BytesAsync($"{i}.m4s", Ct);
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), [init, .. segments], Ct);
+        Assert.Equal("h264,video;aac,audio", await HlsProbe.StreamsAsync(probe, Ct));
+        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 40);
+
+        // Externe SRT je Teil → eine WebVTT-Datei, Teil 2 um die Länge von Teil 1 verschoben.
+        var subtitle = Assert.Single(decided.Subtitles);
+        using var response = await host.Client.GetAsync("/" + subtitle.Url, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var vtt = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(2, vtt.Split("Line 1\n", StringSplitOptions.None).Length - 1);
+        // Versatz = Länge von Teil 1 laut ffprobe (etwa 20,02 s, Audio etwas länger), dieselbe wie in der Concat-Liste.
+        Assert.Matches(@"00:00:20\.0\d\d --> 00:00:20\.9\d\d\nLine 1\n", vtt);
+        Assert.Matches(@"00:00:39\.0\d\d --> 00:00:39\.9\d\d\nLine 20\n", vtt);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Parts_transcode_over_the_boundary_and_a_missing_part_stops_playback(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Transcode));
+        await using var _ = host;
+        var spec = new TestMediaSpec(Seconds: 9, GopSeconds: 2);
+        var (itemId, _, files) = await PlaybackHarness.AddGeneratedPartsAsync(host, admin, [spec, spec], Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, itemId, Ct);
+        var hls = new HlsClient(host, decided);
+        var durations = await hls.SegmentsAsync(Ct);
+        // Je Teil etwa 9,02 s (Audio etwas länger als das Video), feste 6-s-Segmente über die Summe.
+        Assert.Equal(18, durations.Sum(), 0.2);
+        Assert.Equal((int)Math.Ceiling(durations.Sum() / 6), durations.Count);
+        var init = await hls.BytesAsync("init.mp4", Ct);
+        // Segment 1 (6 bis 12 s) liegt über der Grenze bei 9 s.
+        var middle = await hls.BytesAsync("1.m4s", Ct);
+        var packets = await HlsProbe.PacketsAsync(await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"), [init, middle], Ct), Ct);
+        var video = packets.Where(p => p.Stream == 0).ToList();
+        Assert.Equal(6 + HlsCommand.TimestampOffset, video.Min(p => p.Pts), 0.05);
+        Assert.Equal(12 + HlsCommand.TimestampOffset, video.Max(p => p.Pts + p.Duration), 0.1);
+
+        await using (var db = await host.DbAsync(Ct))
+        {
+            var second = await db.MediaFiles.SingleAsync(f => f.Id == files[1].Id, Ct);
+            second.MissingSince = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(Ct);
+        }
+        using var refused = await PlaybackHarness.SendDecideAsync(host, admin, new { itemId, deviceProfile = Profiles.Mkv }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains(PlaybackErrors.PartsUnavailable, await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
 
     [Theory]
     [MemberData(nameof(KindsAndGops))]

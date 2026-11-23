@@ -12,6 +12,7 @@ using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Streaming.Ffmpeg;
+using Snugshelf.Streaming.Subtitles;
 
 namespace Snugshelf.Streaming.Transcoding;
 
@@ -57,6 +58,7 @@ public sealed partial class TranscodeManager(
     ITranscodeCapabilities capabilities,
     FfmpegFeatures features,
     KeyframeIndex keyframes,
+    IPartSubtitles partSubtitles,
     IAdminNotices notices,
     TranscodeProcessOptions options,
     TimeProvider time,
@@ -438,7 +440,7 @@ public sealed partial class TranscodeManager(
         var source = state.Source;
         var job = new HlsJob(source.Path, state.Folder, state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
             state.Decision.VideoCopy ? null : source.Burn, source.Hdr, source.Height, settings.Transcode.VaapiDevice, features.Filters, options.Threads,
-            options.ReadRate, settings.Transcode.SegmentsAhead);
+            options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat);
         var (process, errors) = FfmpegTools.Start(ffmpeg, HlsCommand.Build(job));
         var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder);
         run.Monitor = Task.Run(() => MonitorAsync(run, state));
@@ -609,9 +611,17 @@ public sealed partial class TranscodeManager(
             }
             if (await SourceAsync(session, cancellationToken).ConfigureAwait(false) is not { } source)
                 return null;
-            var plan = session.Decision.VideoCopy && source.VideoIndex is { } video
-                ? HlsPlan.ForCopy(await keyframes.GetAsync(source.FileId, source.Path, source.MTime, video, cancellationToken).ConfigureAwait(false))
-                : await TranscodePlanAsync(source, cancellationToken).ConfigureAwait(false);
+            HlsPlan plan;
+            if (source.Parts is { Count: > 1 } parts)
+            {
+                (plan, source) = await PartsPlanAsync(session, source, parts, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                plan = session.Decision.VideoCopy && source.VideoIndex is { } video
+                    ? HlsPlan.ForCopy(await keyframes.GetAsync(source.FileId, source.Path, source.MTime, video, cancellationToken).ConfigureAwait(false))
+                    : await TranscodePlanAsync(source, cancellationToken).ConfigureAwait(false);
+            }
             var state = new SessionState(session.SessionId, session.MediaVersionId, key, session.Decision, source, plan, Folder(session.SessionId))
             {
                 LastRequestAt = time.GetUtcNow(),
@@ -623,6 +633,39 @@ public sealed partial class TranscodeManager(
         {
             gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Mehrteilige Version (D88): Keyframes bzw. Längen je Teil auf der Zeitachse des Concat-Demuxers
+    /// (<see cref="KeyframeList.Concat"/>), dazu die Liste <see cref="ConcatList.FileName"/> im Ordner der Session mit
+    /// denselben Längen. Die Quelle zeigt danach auf die Liste.
+    /// </summary>
+    private async Task<(HlsPlan Plan, SourceInfo Source)> PartsPlanAsync(HlsSessionInfo session, SourceInfo source, IReadOnlyList<SourcePart> parts,
+        CancellationToken cancellationToken)
+    {
+        var lists = new List<KeyframeList>(parts.Count);
+        foreach (var part in parts)
+        {
+            if (session.Decision.VideoCopy && source.VideoIndex is { } video)
+            {
+                lists.Add(await keyframes.GetAsync(part.FileId, part.Path, part.MTime, video, cancellationToken).ConfigureAwait(false));
+            }
+            else
+            {
+                var (start, duration) = await KeyframeIndex.ProbeFormatAsync(part.Path, cancellationToken).ConfigureAwait(false);
+                lists.Add(new KeyframeList(start, duration, []));
+            }
+        }
+        var timeline = KeyframeList.Concat(lists);
+        var plan = session.Decision.VideoCopy && source.VideoIndex is not null
+            ? HlsPlan.ForCopy(timeline)
+            : HlsPlan.ForTranscode(0, timeline.Duration);
+        var folder = Folder(session.SessionId);
+        Directory.CreateDirectory(folder);
+        var list = Path.Combine(folder, ConcatList.FileName);
+        await File.WriteAllTextAsync(list, ConcatList.Build([.. parts.Select((p, i) => (p.Path, lists[i].Duration))]), cancellationToken)
+            .ConfigureAwait(false);
+        return (plan, source with { Path = list, Concat = true });
     }
 
     private static async Task<HlsPlan> TranscodePlanAsync(SourceInfo source, CancellationToken cancellationToken)
@@ -641,8 +684,12 @@ public sealed partial class TranscodeManager(
         if (version is null)
             return null;
         var decision = session.Decision;
+        var multiPart = MediaParts.IsMultiPart(version);
+        if (multiPart && (MediaParts.Problem(version) is not null || version.Files.Any(f => !File.Exists(f.Path))))
+            return null;
         var files = version.Files.Where(f => f.MissingSince is null).ToList();
-        var file = files.FirstOrDefault(f => f.Streams.Any(s => s.Id == decision.VideoStreamId)) ?? files.FirstOrDefault();
+        var file = multiPart ? MediaParts.Primary(version)
+            : files.FirstOrDefault(f => f.Streams.Any(s => s.Id == decision.VideoStreamId)) ?? files.FirstOrDefault();
         if (file is null || !File.Exists(file.Path))
             return null;
         var streams = file.Streams;
@@ -657,9 +704,17 @@ public sealed partial class TranscodeManager(
                 : image ? subtitle.Index
                 : streams.Count(s => s.Type == MediaStreamType.Subtitle && s.ExternalPath is null && s.Index < subtitle.Index);
             burn = new BurnSubtitle(image, subtitle.ExternalPath, index);
+            // Teile (D88): Text über die zusammengeführte WebVTT-Datei (libass liest keine ffconcat-Liste), Bild eingebettet
+            // läuft über den Concat-Demuxer mit, ein externes Bild-Untertitel deckt nur Teil 1 ab.
+            if (multiPart && !image)
+            {
+                var merged = await partSubtitles.GetAsync(subtitle.Id, PartSubtitles.PartsOf(version, subtitle), cancellationToken).ConfigureAwait(false);
+                burn = merged.Path is { } vtt ? new BurnSubtitle(false, vtt, 0) : null;
+            }
         }
         var hdr = !string.IsNullOrEmpty(version.VideoRange) && !string.Equals(version.VideoRange, VideoRanges.Sdr, StringComparison.OrdinalIgnoreCase);
-        return new SourceInfo(file.Id, file.Path, file.MTime, video?.Index, audio?.Index, burn, hdr, version.Height, version.Runtime);
+        IReadOnlyList<SourcePart>? parts = multiPart ? [.. MediaParts.Ordered(version).Select(p => new SourcePart(p.Id, p.Path, p.MTime))] : null;
+        return new SourceInfo(file.Id, file.Path, file.MTime, video?.Index, audio?.Index, burn, hdr, version.Height, version.Runtime) { Parts = parts };
     }
 
     private static string MasterPlaylist(PlaybackDecision decision)
@@ -797,7 +852,16 @@ public sealed partial class TranscodeManager(
     private static partial void LogMonitorFailed(ILogger logger, Exception exception, Guid sessionId);
 
     private sealed record SourceInfo(Guid FileId, string Path, DateTimeOffset MTime, int? VideoIndex, int? AudioIndex, BurnSubtitle? Burn, bool Hdr,
-        int? Height, TimeSpan? Runtime);
+        int? Height, TimeSpan? Runtime)
+    {
+        /// <summary>Teile einer mehrteiligen Version in Abspielreihenfolge (D88), sonst <c>null</c>.</summary>
+        public IReadOnlyList<SourcePart>? Parts { get; init; }
+
+        /// <summary><see cref="Path"/> ist die ffconcat-Liste der Teile.</summary>
+        public bool Concat { get; init; }
+    }
+
+    private sealed record SourcePart(Guid FileId, string Path, DateTimeOffset MTime);
 
     private sealed class SessionState(Guid sessionId, Guid mediaVersionId, string decisionKey, PlaybackDecision decision, SourceInfo source, HlsPlan plan, string folder)
     {

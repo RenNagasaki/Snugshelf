@@ -713,10 +713,16 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<DateTimeOffset?>("MissingSince")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("PartNumber")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Path")
                         .IsRequired()
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
+
+                    b.Property<TimeSpan?>("Runtime")
+                        .HasColumnType("interval");
 
                     b.Property<long>("Size")
                         .HasColumnType("bigint");
@@ -729,6 +735,10 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("Path")
                         .IsUnique();
+
+                    b.HasIndex("MediaVersionId", "PartNumber")
+                        .IsUnique()
+                        .HasFilter("\"PartNumber\" IS NOT NULL");
 
                     b.ToTable("MediaFile", (string)null);
                 });

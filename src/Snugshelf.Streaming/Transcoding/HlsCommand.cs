@@ -10,7 +10,10 @@ namespace Snugshelf.Streaming.Transcoding;
 /// <param name="StreamIndex">Eingebettet: absoluter Stream-Index (Overlay) bzw. Index unter den Untertiteln (<c>si</c>).</param>
 public sealed record BurnSubtitle(bool Image, string? ExternalPath, int StreamIndex);
 
-/// <summary>Ein FFmpeg-Lauf einer Session ab einem Segment (<see cref="HlsCommand.Build"/>).</summary>
+/// <summary>
+/// Ein FFmpeg-Lauf einer Session ab einem Segment (<see cref="HlsCommand.Build"/>). <see cref="ConcatInput"/>:
+/// <see cref="SourcePath"/> ist eine Liste für den Concat-Demuxer (<see cref="ConcatList"/>, D88).
+/// </summary>
 public sealed record HlsJob(
     string SourcePath,
     string Folder,
@@ -27,7 +30,8 @@ public sealed record HlsJob(
     IReadOnlySet<string>? Filters = null,
     int? Threads = null,
     double ReadRate = HlsCommand.DefaultReadRate,
-    int SegmentsAhead = 5);
+    int SegmentsAhead = 5,
+    bool ConcatInput = false);
 
 /// <summary>
 /// Kommandozeile für FFmpeg nach HLS-fMP4 (PLAYBACK „Transcoding“, Entscheidung H-5 in <see cref="HlsPlan"/>). Immer
@@ -68,10 +72,22 @@ public static class HlsCommand
         args.Add("-copyts");
         var firstFragment = segment.FirstFragment;
         var seek = plan.FragmentStart(firstFragment) - plan.StartTime;
-        if (seek > 0)
-            args.AddRange(["-ss", seek.ToString("0.######", inv)]);
+        var inputSeek = seek;
+        // Concat-Demuxer mit Copy (D88): Ein Seek genau auf einen Keyframe landet einen Keyframe zu früh (gemessen mit
+        // FFmpeg 8: -ss 12 → 10, -ss 12.03 → 12), die Fragmentnummern stimmten dann nicht. Ziel deshalb mitten zwischen
+        // diesem und dem nächsten Keyframe, Copy beginnt am Keyframe davor. Transcode dekodiert ab -ss genau.
+        if (job.ConcatInput && !transcode && seek > 0)
+        {
+            var next = firstFragment + 1 < plan.FragmentCount ? plan.FragmentStart(firstFragment + 1) : plan.StartTime + plan.Duration;
+            inputSeek = seek + ((next - plan.FragmentStart(firstFragment)) / 2);
+        }
+        if (inputSeek > 0)
+            args.AddRange(["-ss", inputSeek.ToString("0.######", inv)]);
         var burst = job.SegmentsAhead * HlsPlan.SegmentSeconds;
         args.AddRange(["-readrate", job.ReadRate.ToString("0.##", inv), "-readrate_initial_burst", burst.ToString("0.##", inv)]);
+        // Mehrteilige Version (D88): SourcePath ist eine ffconcat-Liste mit absoluten Pfaden, deshalb -safe 0.
+        if (job.ConcatInput)
+            args.AddRange(["-f", "concat", "-safe", "0"]);
         args.AddRange(["-i", job.SourcePath]);
         var external = job.Burn is { ExternalPath: { } path, Image: true } ? path : null;
         if (external is not null)
@@ -232,5 +248,28 @@ public static class HlsCommand
             graph.Append(c);
         }
         return graph.ToString();
+    }
+}
+
+/// <summary>Liste für den Concat-Demuxer von FFmpeg (<c>ffconcat version 1.0</c>, D88).</summary>
+public static class ConcatList
+{
+    public const string FileName = "parts.ffconcat";
+
+    /// <summary>
+    /// Je Teil <c>file</c> (in einfachen Anführungszeichen, <c>'</c> als <c>'\''</c>) und <c>duration</c>: Die Längen legen die
+    /// Versätze der Teile fest, dieselben wie in <see cref="KeyframeList.Concat"/>.
+    /// </summary>
+    public static string Build(IReadOnlyList<(string Path, double Duration)> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var inv = CultureInfo.InvariantCulture;
+        var builder = new StringBuilder("ffconcat version 1.0\n");
+        foreach (var (path, duration) in parts)
+        {
+            builder.Append("file '").Append(path.Replace("'", "'\\''", StringComparison.Ordinal)).Append("'\n");
+            builder.Append(inv, $"duration {duration:0.######}\n");
+        }
+        return builder.ToString();
     }
 }

@@ -112,17 +112,50 @@ public static class PlaybackHarness
         {
             MediaVersionId = version.Id, Path = generated.Path, MTime = info.LastWriteTimeUtc, Size = info.Length, LibraryFolderId = folderId,
         };
-        var streams = generated.Streams.Select(s => new MediaStream
-        {
-            MediaFileId = file.Id, Index = s.Index, Type = s.Type, Codec = s.Codec, Language = s.Language, Channels = s.Channels,
-            IsDefault = s.IsDefault, IsForced = s.IsForced, ExternalPath = s.ExternalPath, Profile = s.Profile, BitDepth = s.BitDepth,
-        }).ToList();
+        var streams = StreamsOf(file, generated);
         db.AddRange(item, version, file);
         db.AddRange(streams);
         await db.SaveChangesAsync(cancellationToken);
         Guid? Find(MediaStreamType type) => streams.FirstOrDefault(s => s.Type == type)?.Id;
         return new PlaybackMedia(item.Id, version.Id, file.Id, Guid.Empty, Find(MediaStreamType.Audio) ?? Guid.Empty,
             Find(MediaStreamType.Subtitle) ?? Guid.Empty, generated.Path);
+    }
+
+    /// <summary>
+    /// Ein Film aus mehreren erzeugten Teilen in einer Version (D88), <c>PartNumber</c> 1 bis n, Laufzeit als Summe wie beim
+    /// Scanner. Gibt Item, Version und die Dateien samt Spuren in Teil-Reihenfolge zurück.
+    /// </summary>
+    public static async Task<(Guid ItemId, Guid VersionId, IReadOnlyList<MediaFile> Files)> AddGeneratedPartsAsync(AuthHost host, AuthTokens admin,
+        IReadOnlyList<TestMediaSpec> parts, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var (libraryId, folder) = await AddMovieLibraryAsync(host, admin, cancellationToken);
+        var item = NewMovie(libraryId, DateTimeOffset.UtcNow);
+        var first = parts[0];
+        var version = new MediaVersion
+        {
+            ItemId = item.Id, Container = first.Container, Height = first.Height, Width = first.Width, VideoRange = "SDR",
+            Runtime = TimeSpan.FromSeconds(parts.Sum(p => p.Seconds)),
+        };
+        await using var db = await host.DbAsync(cancellationToken);
+        var folderId = await db.LibraryFolders.Where(f => f.LibraryId == libraryId).Select(f => (Guid?)f.Id).FirstOrDefaultAsync(cancellationToken);
+        var files = new List<MediaFile>();
+        foreach (var (spec, number) in parts.Select((p, i) => (p, i + 1)))
+        {
+            var generated = await TestMedia.CreateAsync(folder, spec, cancellationToken);
+            var info = new FileInfo(generated.Path);
+            var file = new MediaFile
+            {
+                MediaVersionId = version.Id, Path = generated.Path, MTime = info.LastWriteTimeUtc, Size = info.Length, LibraryFolderId = folderId,
+                PartNumber = number, Runtime = TimeSpan.FromSeconds(spec.Seconds),
+            };
+            file.Streams.AddRange(StreamsOf(file, generated));
+            files.Add(file);
+        }
+        db.AddRange(item, version);
+        db.AddRange(files);
+        await db.SaveChangesAsync(cancellationToken);
+        return (item.Id, version.Id, files);
     }
 
     /// <summary><c>POST /playback/decide</c>, erwartet 200. Ohne <paramref name="profile"/> <see cref="Profiles.Mkv"/>.</summary>
@@ -281,6 +314,13 @@ public static class PlaybackHarness
         Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
         return (await response.Content.ReadFromJsonAsync<SessionView>(Json, cancellationToken))!;
     }
+
+    /// <summary>Spuren einer erzeugten Datei, so wie der Scanner sie anlegen würde.</summary>
+    private static List<MediaStream> StreamsOf(MediaFile file, GeneratedMedia generated) => [.. generated.Streams.Select(s => new MediaStream
+    {
+        MediaFileId = file.Id, Index = s.Index, Type = s.Type, Codec = s.Codec, Language = s.Language, Channels = s.Channels,
+        IsDefault = s.IsDefault, IsForced = s.IsForced, ExternalPath = s.ExternalPath, Profile = s.Profile, BitDepth = s.BitDepth,
+    })];
 
     private static Item NewMovie(Guid libraryId, DateTimeOffset now) => new()
     {

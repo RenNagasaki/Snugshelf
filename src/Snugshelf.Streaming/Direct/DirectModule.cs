@@ -19,6 +19,7 @@ public static class DirectModule
         services.AddSingleton<IPlaybackDecider, PlaybackDecider>();
         services.AddSingleton<SubtitleCache>();
         services.AddSingleton<ISubtitleCache>(sp => sp.GetRequiredService<SubtitleCache>());
+        services.AddSingleton<IPartSubtitles, PartSubtitles>();
         services.AddSingleton<IHousekeepingStep, SubtitleCacheStep>();
         return services;
     }

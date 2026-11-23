@@ -120,6 +120,10 @@ internal sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFil
         builder.Property(f => f.Hash).HasMaxLength(128);
         builder.HasIndex(f => f.Path).IsUnique();
         builder.HasIndex(f => f.LibraryFolderId);
+        // Teile einer Version (D88): jede Nummer höchstens einmal, Dateien ohne Teil zählen nicht. Der Index des FK bleibt
+        // eigens bestehen: Der gefilterte deckt Dateien ohne Teil nicht ab.
+        builder.HasIndex(f => f.MediaVersionId);
+        builder.HasIndex(f => new { f.MediaVersionId, f.PartNumber }).IsUnique().HasFilter("\"PartNumber\" IS NOT NULL");
         // Ordner entfernt: Dateien bleiben mit MissingSince stehen (ARCHITECTURE §5), deshalb SET NULL statt CASCADE.
         builder.HasOne<LibraryFolder>().WithMany().HasForeignKey(f => f.LibraryFolderId).OnDelete(DeleteBehavior.SetNull);
         builder.HasMany(f => f.Streams).WithOne().HasForeignKey(s => s.MediaFileId).OnDelete(DeleteBehavior.Cascade);

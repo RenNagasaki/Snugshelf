@@ -22,6 +22,7 @@ public sealed class MediaVersion : Entity
     /// <summary><c>SDR</c>, <c>HDR10</c>, <c>HLG</c>, <c>DV</c> …</summary>
     public string? VideoRange { get; set; }
 
+    /// <summary>Bei mehreren Teilen die Summe ihrer Laufzeiten (D88).</summary>
     public TimeSpan? Runtime { get; set; }
 
     public DateTimeOffset? RemovedAt { get; set; }
@@ -51,6 +52,15 @@ public sealed class MediaFile : Entity
     public string? Hash { get; set; }
 
     public DateTimeOffset? MissingSince { get; set; }
+
+    /// <summary>
+    /// Teil einer mehrteiligen Version (<c>cd1</c>, <c>part2</c>, D88), <c>null</c> = die Datei ist die ganze Version. Je Version
+    /// eindeutig, abgespielt wird in dieser Reihenfolge.
+    /// </summary>
+    public int? PartNumber { get; set; }
+
+    /// <summary>Laufzeit dieser Datei (ffprobe). <see cref="MediaVersion.Runtime"/> ist die Summe über die Teile (D88).</summary>
+    public TimeSpan? Runtime { get; set; }
 
     public List<MediaStream> Streams { get; } = [];
 }

@@ -42,10 +42,16 @@ public static class PlaybackErrors
     /// <summary>400: Geräteprofil mit Werten außerhalb des Vokabulars (<see cref="DeviceProfile.Validate"/>).</summary>
     public const string ProfileInvalid = "playback.profile_invalid";
 
+    /// <summary>409: ein Teil der mehrteiligen Version fehlt (D88), abgespielt wird nur vollständig.</summary>
+    public const string PartsUnavailable = "playback.parts_unavailable";
+
+    /// <summary>409: die Teile der Version haben nicht dieselben Spuren (Art und Codec je Index, D88).</summary>
+    public const string PartsIncompatible = "playback.parts_incompatible";
+
     public static IReadOnlyList<string> All { get; } =
     [
         LimitReached, SessionNotReplaceable, SessionConflict, TranscodeSpace, SessionNotFound, SessionEnded, NotInSession,
-        VersionNotFound, StreamNotFound, NotPlayable, ProfileInvalid,
+        VersionNotFound, StreamNotFound, NotPlayable, ProfileInvalid, PartsUnavailable, PartsIncompatible,
     ];
 }
 

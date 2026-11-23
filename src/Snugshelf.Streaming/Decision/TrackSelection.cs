@@ -9,8 +9,8 @@ public sealed record SelectedTracks(MediaFile? File, IReadOnlyList<MediaStream> 
 /// <summary>
 /// Spurwahl (PLAYBACK „Spurwahl“, „Untertitel“, D81, D82): ausdrückliche Spur im Request &gt; <c>subtitleOff</c> &gt;
 /// <c>UserShowPrefs</c> der Serie (auch die Untertitelsprache, D83) &gt; <c>User.PlaybackPrefs</c> &gt; Default-/erste Spur. Sprachen nur über
-/// <see cref="PlaybackLanguages"/>. Abgespielt wird nur die erste vorhandene Datei der Version (nach Pfad, wie
-/// <c>DirectFileUrlFactory</c>, Review M-5), alle Spuren stammen aus ihr.
+/// <see cref="PlaybackLanguages"/>. Alle Spuren stammen aus <see cref="MediaParts.Primary"/>: der ersten vorhandenen Datei nach
+/// Pfad bzw. Teil 1 einer mehrteiligen Version (D88), wie <c>DirectFileUrlFactory</c>.
 /// </summary>
 public static class TrackSelection
 {
@@ -21,7 +21,7 @@ public static class TrackSelection
         var streams = file?.Streams.OrderBy(s => s.Index).ToList() ?? [];
         var video = streams.FirstOrDefault(s => s.Type == MediaStreamType.Video);
         // Eine ausdrücklich gewählte Spur prüft DecideFlow gegen alle vorhandenen Dateien der Version.
-        var all = input.Version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams).ToList();
+        var all = MediaParts.SelectableStreams(input.Version);
         var audio = input.AudioStreamId is { } audioId
             ? all.FirstOrDefault(s => s.Id == audioId)
             : ChooseAudio(input, streams);
@@ -31,12 +31,8 @@ public static class TrackSelection
         return new SelectedTracks(file, streams, video, audio, subtitle);
     }
 
-    /// <summary>Die abgespielte Datei: erste vorhandene nach Pfad (ordinal).</summary>
-    public static MediaFile? PrimaryFile(MediaVersion version)
-    {
-        ArgumentNullException.ThrowIfNull(version);
-        return version.Files.Where(f => f.MissingSince is null).OrderBy(f => f.Path, StringComparer.Ordinal).FirstOrDefault();
-    }
+    /// <summary>Die Datei der Spuren: <see cref="MediaParts.Primary"/>.</summary>
+    public static MediaFile? PrimaryFile(MediaVersion version) => MediaParts.Primary(version);
 
     /// <summary>Wirksamer Untertitelmodus: Serie vor User, leer = <see cref="SubtitleMode.Forced"/> (normale Untertitel aus).</summary>
     public static SubtitleMode EffectiveSubtitleMode(PlaybackContext context)

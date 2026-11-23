@@ -33,12 +33,13 @@ public class ParserTableTests
         var failures = new List<string>();
         foreach (var row in Rows())
         {
-            Assert.Equal(10, row.Length);
+            Assert.Equal(11, row.Length);
             var (type, path, title, year, season, episode, end, episodeTitle, version, ids) =
                 (row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9]);
+            var part = row[10];
             var parsed = handlers[type].ParsePath(path);
             var actual = Describe(type, parsed);
-            var expected = title == "<none>" ? "<none>" : $"{title}|{year}|{season}|{episode}|{end}|{episodeTitle}|{version}|{ids}";
+            var expected = title == "<none>" ? "<none>" : $"{title}|{year}|{season}|{episode}|{end}|{episodeTitle}|{version}|{ids}|{part}";
             if (actual != expected)
                 failures.Add($"{type}\t{path}\n    expected {expected}\n    actual   {actual}");
         }
@@ -59,6 +60,22 @@ public class ParserTableTests
         Assert.Equal(shows.ParsePath("Dark.S01E01.720p.HDTV.x264-GRP.mkv")!.AnchorKey, shows.ParsePath("Dark.S03E08.1080p.WEB.x264-GRP.mkv")!.AnchorKey);
     }
 
+    [Fact]
+    public void Parts_of_a_movie_share_anchor_and_stack_key_and_differ_from_other_versions()
+    {
+        var movies = new MoviesHandler();
+        var cd1 = movies.ParsePath("Inception (2010)/Inception (2010) - cd1.mkv")!;
+        var cd2 = movies.ParsePath("Inception (2010)/Inception (2010) - CD2.mkv")!;
+        var uhd = movies.ParsePath("Inception (2010)/Inception (2010) - 4K - cd1.mkv")!;
+        var other = movies.ParsePath("Inception (2010)/Inception (2010) - cd2.mp4")!;
+        Assert.Equal(cd1.AnchorKey, cd2.AnchorKey);
+        Assert.NotNull(cd1.StackKey);
+        Assert.Equal(cd1.StackKey, cd2.StackKey);
+        Assert.NotEqual(cd1.StackKey, uhd.StackKey);
+        Assert.NotEqual(cd1.StackKey, other.StackKey);
+        Assert.Null(movies.ParsePath("Inception (2010)/Inception (2010).mkv")!.StackKey);
+    }
+
     private static string Describe(string type, ParsedMediaPath? parsed)
     {
         if (parsed is null)
@@ -71,12 +88,12 @@ public class ParserTableTests
         {
             Assert.Single(parsed.Hierarchy);
             Assert.Equal(ItemKind.Movie, top.Kind);
-            return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}";
+            return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
         }
         Assert.Equal([ItemKind.Show, ItemKind.Season, ItemKind.Episode], parsed.Hierarchy.Select(h => h.Kind));
         Assert.Equal(leaf.ParentIndexNumber, parsed.Hierarchy[1].IndexNumber);
         var end = leaf.Extra is not null && leaf.Extra.TryGetValue(ShowsHandler.IndexNumberEnd, out var e) ? N(e) : string.Empty;
-        return $"{top.Title}|{N(top.Year)}|{N(leaf.ParentIndexNumber)}|{N(leaf.IndexNumber)}|{end}|{leaf.Title}|{parsed.VersionName}|{ids}";
+        return $"{top.Title}|{N(top.Year)}|{N(leaf.ParentIndexNumber)}|{N(leaf.IndexNumber)}|{end}|{leaf.Title}|{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
     }
 
     private static string N(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;

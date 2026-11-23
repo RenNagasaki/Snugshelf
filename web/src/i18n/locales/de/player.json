@@ -6,6 +6,8 @@
       "limit_reached": "Das Wiedergabe-Limit ist erreicht. Eine andere Wiedergabe beenden oder warten, bis sie eine Weile pausiert.",
       "not_in_session": "Diese Datei oder Spur gehört nicht zur laufenden Wiedergabe.",
       "not_playable": "Für diesen Eintrag gibt es nichts abzuspielen.",
+      "parts_incompatible": "Die Teile dieses Films passen nicht zusammen (unterschiedliche Spuren) und lassen sich nicht am Stück abspielen.",
+      "parts_unavailable": "Ein Teil dieses Films fehlt gerade. Abgespielt wird nur, wenn alle Teile da sind.",
       "profile_invalid": "Dieses Gerät hat ein nicht unterstütztes Wiedergabeprofil geschickt.",
       "selftest_failed": "Der Selbsttest fand keinen funktionierenden Encoder der eingestellten Hardware.",
       "session_conflict": "Auf diesem Gerät startete gerade gleichzeitig eine Wiedergabe. Bitte erneut versuchen.",
@@ -29,7 +31,8 @@
       "max_quality": "Qualitätsgrenze aus den Einstellungen",
       "subtitle_burn_in": "Untertitel eingebrannt",
       "hdr_tonemap": "HDR in SDR umgewandelt",
-      "unknown_codec": "Unbekannter Codec"
+      "unknown_codec": "Unbekannter Codec",
+      "multi_part": "Film aus mehreren Dateien"
     }
   },
   "player": {

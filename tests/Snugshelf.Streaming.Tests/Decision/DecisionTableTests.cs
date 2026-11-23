@@ -38,6 +38,8 @@ public sealed class DecisionTableTests
             Assert.Null(profile!.Validate());
             var (version, streams) = Version(versionText, streamsText);
             var context = Options(contextText);
+            if (context.TryGetValue("parts", out var parts))
+                AddParts(version, int.Parse(parts, CultureInfo.InvariantCulture));
             var input = Input(profile, version, streams, context);
             var decision = decider.Decide(input);
             var show = decider.ShowPrefsFor(input, decision);
@@ -132,6 +134,27 @@ public sealed class DecisionTableTests
             file.Streams.Add(stream);
         }
         return (version, streams);
+    }
+
+    /// <summary>Mehrteilige Version (D88): weitere Teile mit denselben Spuren, die erste Datei wird Teil 1.</summary>
+    private static void AddParts(MediaVersion version, int count)
+    {
+        var first = version.Files[0];
+        first.PartNumber = 1;
+        for (var part = 2; part <= count; part++)
+        {
+            var file = new MediaFile { MediaVersionId = version.Id, Path = $"/media/movie-cd{part}.{version.Container}", MTime = DateTimeOffset.UnixEpoch, PartNumber = part };
+            foreach (var stream in first.Streams)
+            {
+                file.Streams.Add(new MediaStream
+                {
+                    MediaFileId = file.Id, Index = stream.Index, Type = stream.Type, Codec = stream.Codec, Language = stream.Language,
+                    Channels = stream.Channels, IsDefault = stream.IsDefault, IsForced = stream.IsForced, Profile = stream.Profile,
+                    BitDepth = stream.BitDepth, Level = stream.Level,
+                });
+            }
+            version.Files.Add(file);
+        }
     }
 
     private static Dictionary<string, string> Describe(PlaybackDecision d, ShowPrefsChange? show, List<MediaStream> streams)

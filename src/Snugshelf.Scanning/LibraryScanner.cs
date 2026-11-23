@@ -11,8 +11,10 @@ using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Playback;
 using Snugshelf.Scanning.Discovery;
 using Snugshelf.Scanning.Probing;
 
@@ -23,6 +25,9 @@ public sealed record ScanSummary(int Added, int Changed, int Missing, int Reappe
 {
     /// <summary>Neue Grabsteine für Versionen (D75, <c>MediaVersionTombstones</c>).</summary>
     public int VersionsRemoved { get; init; }
+
+    /// <summary>Bestehende Versionen, die als Teil in eine andere eingegangen sind (D88) und dabei Grabstein wurden.</summary>
+    public int PartsJoined { get; init; }
 }
 
 /// <summary>Fehlercodes des Jobs <c>scan</c> in <c>Job.Error</c>.</summary>
@@ -117,6 +122,9 @@ public sealed partial class LibraryScanner(
         private readonly Dictionary<Guid, Item> _items = [];
         private readonly Dictionary<Guid, MediaVersion> _versions = [];
         private readonly Dictionary<string, MediaFile> _filesByPath = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, List<MediaFile>> _filesOfVersion = [];
+        private readonly Dictionary<Guid, ParsedMediaPath> _parsedKnown = [];
+        private readonly Dictionary<(Guid ItemId, string StackKey), Guid> _stacks = [];
         private readonly Dictionary<Guid, List<string>> _externalByFile = [];
         private readonly Dictionary<string, Guid> _anchors = new(StringComparer.Ordinal);
         private readonly Dictionary<(Guid Parent, ItemKind Kind, int Index), Guid> _children = [];
@@ -148,7 +156,10 @@ public sealed partial class LibraryScanner(
                 .Where(f => db.MediaVersions.Any(v => v.Id == f.MediaVersionId && db.Items.Any(i => i.Id == v.ItemId && i.LibraryId == libraryId)))
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var file in files)
+            {
                 _filesByPath[file.Path] = file;
+                FilesOf(file.MediaVersionId).Add(file);
+            }
             _presentBefore = files.Count(f => f.MissingSince is null);
             var external = await db.MediaStreams.AsNoTracking()
                 .Where(s => s.ExternalPath != null && db.MediaFiles.Any(f => f.Id == s.MediaFileId
@@ -175,7 +186,10 @@ public sealed partial class LibraryScanner(
                     || !_versions.TryGetValue(file.MediaVersionId, out var version) || !_items.TryGetValue(version.ItemId, out var leaf))
                     continue;
                 if (handler.ParsePath(Relative(folder, file.Path)) is { } parsed)
+                {
                     _anchors.TryAdd(AnchorKey(folder, parsed), Top(leaf).Id);
+                    _parsedKnown[file.Id] = parsed;
+                }
             }
         }
 
@@ -273,6 +287,13 @@ public sealed partial class LibraryScanner(
                 }
             }
 
+            var (joined, affected) = JoinParts();
+            if (joined > 0)
+            {
+                await CommitAsync(cancellationToken).ConfigureAwait(false);
+                await EndSessionsAsync(affected, cancellationToken).ConfigureAwait(false);
+            }
+
             var work = _new.Count + _changed.Count;
             var done = 0;
             foreach (var chunk in _new.Chunk(BatchSize))
@@ -327,6 +348,7 @@ public sealed partial class LibraryScanner(
             return new ScanSummary(_new.Count - _skipped, _changed.Count, _missing.Count, _reappeared, removed, reactivated, _skipped)
             {
                 VersionsRemoved = tombstones,
+                PartsJoined = joined,
             };
         }
 
@@ -373,8 +395,18 @@ public sealed partial class LibraryScanner(
             }
             var leaf = parent!;
 
-            var version = new MediaVersion { ItemId = leaf.Id, Name = parsed.VersionName };
-            Apply(version, probed);
+            // Teil einer mehrteiligen Version (D88): in die Version mit demselben Stapel-Schlüssel, solange die Nummer frei ist.
+            var version = StackOf(leaf.Id, parsed);
+            var joins = version is not null;
+            if (version is null)
+            {
+                version = new MediaVersion { ItemId = leaf.Id, Name = parsed.VersionName };
+                db.MediaVersions.Add(version);
+                _versions[version.Id] = version;
+                if (parsed.StackKey is { } stackKey)
+                    _stacks[(leaf.Id, stackKey)] = version.Id;
+            }
+            ApplyPart(version, parsed.PartNumber, probed);
             var mediaFile = new MediaFile
             {
                 MediaVersionId = version.Id,
@@ -382,13 +414,18 @@ public sealed partial class LibraryScanner(
                 Path = file.Path,
                 Size = file.Size,
                 MTime = file.MTime,
+                PartNumber = parsed.PartNumber,
+                Runtime = probed?.Runtime,
             };
             AddStreams(mediaFile, probed, ExternalSubtitles.Find(file.Path, siblings));
-            version.Files.Add(mediaFile);
-            db.MediaVersions.Add(version);
-            _versions[version.Id] = version;
+            if (joins)
+                db.MediaFiles.Add(mediaFile);
+            else
+                version.Files.Add(mediaFile);
+            FilesOf(version.Id).Add(mediaFile);
+            SumRuntime(version);
             _filesByPath[mediaFile.Path] = mediaFile;
-            if (leaf.Runtime is null && probed?.Runtime is { } runtime)
+            if (leaf.Runtime is null && version.Runtime is { } runtime)
                 leaf.Runtime = runtime;
             leaf.UpdatedAt = now;
             Touch(mediaFile);
@@ -425,8 +462,10 @@ public sealed partial class LibraryScanner(
         {
             file.Size = found.Size;
             file.MTime = found.MTime;
+            file.Runtime = probed?.Runtime;
             var version = _versions[file.MediaVersionId];
-            Apply(version, probed);
+            ApplyPart(version, file.PartNumber, probed);
+            SumRuntime(version);
             var old = await db.MediaStreams.Where(s => s.MediaFileId == file.Id && s.ExternalPath == null).ToListAsync(cancellationToken).ConfigureAwait(false);
             db.MediaStreams.RemoveRange(old);
             if (probed is not null)
@@ -515,6 +554,149 @@ public sealed partial class LibraryScanner(
             version.Height = probed.Height;
             version.VideoRange = probed.VideoRange;
             version.Runtime = probed.Runtime;
+        }
+
+        /// <summary>
+        /// Werte der Version aus dem Probe einer Datei (D88): Container, Auflösung und HDR von Teil 1 (bzw. der einzigen Datei),
+        /// die Bitrate ist die höchste über die Teile. Die Laufzeit setzt <see cref="SumRuntime"/>.
+        /// </summary>
+        private void ApplyPart(MediaVersion version, int? part, ProbeResult? probed)
+        {
+            if (probed is null)
+                return;
+            var others = FilesOf(version.Id).Where(f => f.PartNumber != part).ToList();
+            if (others.Count == 0 || part is not { } number || others.All(f => f.PartNumber is { } p && p > number))
+            {
+                var bitrate = others.Count > 0 ? version.Bitrate : null;
+                Apply(version, probed);
+                version.Bitrate = Max(bitrate, probed.Bitrate);
+            }
+            else
+            {
+                version.Bitrate = Max(version.Bitrate, probed.Bitrate);
+            }
+        }
+
+        private static long? Max(long? a, long? b) => a is null ? b : b is null ? a : Math.Max(a.Value, b.Value);
+
+        /// <summary>Laufzeit einer Version mit Teilen = Summe, sobald jede Datei ihre kennt (D88).</summary>
+        private void SumRuntime(MediaVersion version)
+        {
+            var files = FilesOf(version.Id);
+            if (files.Count < 2 || files.Any(f => f.Runtime is null))
+                return;
+            version.Runtime = TimeSpan.FromTicks(files.Sum(f => f.Runtime!.Value.Ticks));
+        }
+
+        private List<MediaFile> FilesOf(Guid versionId)
+        {
+            if (!_filesOfVersion.TryGetValue(versionId, out var files))
+                _filesOfVersion[versionId] = files = [];
+            return files;
+        }
+
+        /// <summary>Aktive Version desselben Stapels unter dem Item, in der die Teilnummer noch frei ist.</summary>
+        private MediaVersion? StackOf(Guid itemId, ParsedMediaPath parsed)
+        {
+            if (parsed.StackKey is not { } stackKey || parsed.PartNumber is not { } part
+                || !_stacks.TryGetValue((itemId, stackKey), out var versionId)
+                || !_versions.TryGetValue(versionId, out var version) || version.RemovedAt is not null)
+                return null;
+            return FilesOf(versionId).Any(f => f.PartNumber == part) ? null : version;
+        }
+
+        /// <summary>
+        /// Teile im Bestand (D88): Vor D88 bekam jede Datei eine eigene Version, „Film - cd1“ und „Film - cd2“ waren zwei.
+        /// Setzt <c>PartNumber</c> und den Versionsnamen nach dem Parser, füllt <c>MediaFile.Runtime</c> aus der Version (vor
+        /// D88 genau eine Datei je Version) und führt Versionen desselben Stapels zusammen: Ziel ist die mit dem kleinsten
+        /// Teil, die übrigen geben ihre Dateien ab und werden Grabsteine (D75), abgeschlossene Sessions behalten so ihre
+        /// Version. Eine Version, deren Nummer im Ziel schon belegt ist, bleibt eigenständig. Gibt die Zahl der Grabsteine
+        /// und alle beteiligten Versionen zurück (deren offene Sessions endet <see cref="EndSessionsAsync"/>).
+        /// </summary>
+        private (int Joined, List<Guid> Affected) JoinParts()
+        {
+            var stacks = new Dictionary<(Guid ItemId, string StackKey), List<MediaVersion>>();
+            foreach (var version in _versions.Values.Where(v => v.RemovedAt is null))
+            {
+                var files = FilesOf(version.Id);
+                if (files.Count == 0)
+                    continue;
+                if (files.Count == 1 && files[0].Runtime is null && version.Runtime is { } runtime)
+                    files[0].Runtime = runtime;
+                string? stackKey = null;
+                ParsedMediaPath? first = null;
+                var uniform = true;
+                foreach (var file in files)
+                {
+                    var parsed = _parsedKnown.GetValueOrDefault(file.Id);
+                    if (files.Count == 1 && file.PartNumber != parsed?.PartNumber)
+                        file.PartNumber = parsed?.PartNumber;
+                    if (first is null)
+                    {
+                        first = parsed;
+                        stackKey = parsed?.StackKey;
+                    }
+                    else if (!string.Equals(stackKey, parsed?.StackKey, StringComparison.Ordinal))
+                    {
+                        uniform = false;
+                    }
+                }
+                if (!uniform || stackKey is null)
+                    continue;
+                if (!string.Equals(version.Name, first!.VersionName, StringComparison.Ordinal))
+                    version.Name = first.VersionName;
+                var key = (version.ItemId, stackKey);
+                if (!stacks.TryGetValue(key, out var members))
+                    stacks[key] = members = [];
+                members.Add(version);
+            }
+
+            var joined = 0;
+            var affected = new List<Guid>();
+            foreach (var (key, members) in stacks)
+            {
+                var ordered = members.OrderBy(v => FilesOf(v.Id).Min(f => f.PartNumber ?? int.MaxValue)).ThenBy(v => v.Id).ToList();
+                var target = ordered[0];
+                _stacks[key] = target.Id;
+                if (ordered.Count == 1)
+                    continue;
+                var taken = FilesOf(target.Id).Select(f => f.PartNumber).ToHashSet();
+                foreach (var source in ordered.Skip(1))
+                {
+                    var moving = FilesOf(source.Id);
+                    if (moving.Any(f => taken.Contains(f.PartNumber)))
+                        continue;
+                    foreach (var file in moving)
+                    {
+                        file.MediaVersionId = target.Id;
+                        taken.Add(file.PartNumber);
+                    }
+                    FilesOf(target.Id).AddRange(moving);
+                    moving.Clear();
+                    target.Bitrate = Max(target.Bitrate, source.Bitrate);
+                    source.RemovedAt = now;
+                    affected.Add(source.Id);
+                    joined++;
+                }
+                if (affected.Count > 0 && !affected.Contains(target.Id))
+                    affected.Add(target.Id);
+                SumRuntime(target);
+                _touched.Add(target.ItemId);
+            }
+            return (joined, affected);
+        }
+
+        /// <summary>
+        /// Offene Sessions auf zusammengeführten Versionen enden (Widerruf): Ihre Entscheidung und Zeitachse galten einer Datei,
+        /// die jetzt ein Teil ist (D88). Nach dem Commit, damit das Register nur Beendetes verwirft.
+        /// </summary>
+        private async Task EndSessionsAsync(List<Guid> versionIds, CancellationToken cancellationToken)
+        {
+            var ended = await PlaybackSessionCleanup.CloseOpenAsync(db, db.PlaybackSessions.Where(s => versionIds.Contains(s.MediaVersionId)),
+                SessionEndReason.Revoked, now, cancellationToken).ConfigureAwait(false);
+            var endings = db.SessionEndings.Drain();
+            if (ended > 0)
+                owner.Services.GetService<ISessionRegistry>()?.ApplyEnded(endings);
         }
 
         /// <summary>Jeder Voll-Scan wendet die Rangfolge neu an (Review E-8): *arr verknüpft oder NFO dazugekommen.</summary>

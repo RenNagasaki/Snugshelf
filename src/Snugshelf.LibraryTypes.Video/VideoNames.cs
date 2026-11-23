@@ -55,6 +55,35 @@ internal static partial class VideoNames
     [GeneratedRegex(@"^\[[^\]]*\]\s*")]
     private static partial Regex LeadingGroup();
 
+    /// <summary>
+    /// Teil-Angabe am Ende eines Dateinamens wie bei Plex (D88): <c>cd</c>, <c>disc</c>, <c>disk</c>, <c>dvd</c>, <c>part</c>,
+    /// <c>pt</c> plus Nummer, davor ein Trenner (Leerzeichen, <c>-</c>, <c>_</c>, <c>.</c>), dazwischen optional einer.
+    /// </summary>
+    [GeneratedRegex(@"[ \-_.]+(?:cd|disc|disk|dvd|part|pt)[ \-_.]?(?<n>\d{1,2})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PartSuffix();
+
+    /// <summary>Größte Teilnummer (D88), größere gelten nicht als Teil.</summary>
+    public const int MaxPartNumber = 99;
+
+    /// <summary>
+    /// Trennt eine Teil-Angabe vom Dateinamen (ohne Endung): <c>Film (2010) - cd2</c> → (<c>Film (2010)</c>, 2). ID- und
+    /// Edition-Tags dahinter (<c>Film - cd1 {tmdb-1}</c>) bleiben im Namen und zählen nicht als Ende.
+    /// </summary>
+    public static (string Stem, int? Part) SplitPart(string stem)
+    {
+        var tail = EditionTag().Replace(IdTag().Replace(stem, string.Empty), string.Empty).TrimEnd();
+        var m = PartSuffix().Match(tail);
+        if (!m.Success)
+            return (stem, null);
+        var number = int.Parse(m.Groups["n"].Value, CultureInfo.InvariantCulture);
+        if (number is < 1 or > MaxPartNumber)
+            return (stem, null);
+        // Tags hinter der Teil-Angabe wieder anhängen, damit IDs im Namen erhalten bleiben.
+        var tags = string.Concat(IdTag().Matches(stem).Concat(EditionTag().Matches(stem)).Select(t => " " + t.Value));
+        var rest = tail[..m.Index].TrimEnd();
+        return rest.Length == 0 ? (stem, null) : (rest + tags, number);
+    }
+
     public static bool IsVideo(string fileName) => VideoExtensions.Contains(Path.GetExtension(fileName));
 
     /// <summary>Extras, Samples, Disc-Ordner und versteckte Ordner (Punkt-Ordner liest Discover gar nicht erst).</summary>

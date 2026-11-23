@@ -71,7 +71,7 @@ public static class MediaFileEndpoints
     }
 
     private static async Task<IResult> SubtitleAsync(Guid id, HttpContext context, IDbContextFactory<SnugshelfDbContext> contexts, ISubtitleCache subtitles,
-        CancellationToken cancellationToken)
+        IPartSubtitles partSubtitles, CancellationToken cancellationToken)
     {
         var session = MediaSessionFilter.Session(context)!;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
@@ -90,7 +90,9 @@ public static class MediaFileEndpoints
         if (await InLibraryAsync(db, stream.LibraryFolderId, external ? stream.ExternalPath! : stream.Path, cancellationToken) is not { } path)
             return SubtitleNotFound();
 
-        var result = await subtitles.GetAsync(new SubtitleSource(id, path, external ? null : stream.Index), cancellationToken);
+        var result = await db.MediaFiles.CountAsync(f => f.MediaVersionId == stream.MediaVersionId, cancellationToken) > 1
+            ? await PartsAsync(db, id, stream.MediaVersionId, partSubtitles, cancellationToken)
+            : await subtitles.GetAsync(new SubtitleSource(id, path, external ? null : stream.Index), cancellationToken);
         if (result.Path is null)
         {
             return result.Error == "source missing"
@@ -98,6 +100,33 @@ public static class MediaFileEndpoints
                 : ApiProblem.Create(StatusCodes.Status500InternalServerError, ProblemCodes.InternalError, "The subtitle could not be converted.");
         }
         return TypedResults.PhysicalFile(result.Path, VttContentType);
+    }
+
+    /// <summary>
+    /// Mehrteilige Version (D88): dieselbe Spur über alle Teile, jeder Pfad wie bei einer Datei gegen die Ordner der
+    /// Bibliothek geprüft. Ein Teil außerhalb gilt wie eine fehlende Quelle (404).
+    /// </summary>
+    private static async Task<SubtitleFile> PartsAsync(SnugshelfDbContext db, Guid streamId, Guid versionId, IPartSubtitles partSubtitles,
+        CancellationToken cancellationToken)
+    {
+        var version = await db.MediaVersions.AsNoTracking().Include(v => v.Files).ThenInclude(f => f.Streams)
+            .SingleAsync(v => v.Id == versionId, cancellationToken);
+        var stream = version.Files.SelectMany(f => f.Streams).Single(s => s.Id == streamId);
+        var parts = new List<SubtitlePart>();
+        foreach (var (part, file) in PartSubtitles.PartsOf(version, stream).Zip(MediaParts.Ordered(version)))
+        {
+            if (await InLibraryAsync(db, file.LibraryFolderId, part.MediaPath, cancellationToken) is not { } media)
+                return SubtitleFile.Fail("source missing");
+            SubtitleSource? source = null;
+            if (part.Source is { } raw)
+            {
+                if (await InLibraryAsync(db, file.LibraryFolderId, raw.Path, cancellationToken) is not { } checkedPath)
+                    return SubtitleFile.Fail("source missing");
+                source = raw with { Path = checkedPath };
+            }
+            parts.Add(new SubtitlePart(media, source));
+        }
+        return await partSubtitles.GetAsync(streamId, parts, cancellationToken);
     }
 
     /// <summary>

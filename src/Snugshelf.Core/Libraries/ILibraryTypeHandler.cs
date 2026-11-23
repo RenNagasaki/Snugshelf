@@ -40,7 +40,19 @@ public interface ILibraryTypeHandler
 /// Metadaten-Abgleich später ändert (z. B. der Ordner der Serie). Gleicher Schlüssel = gleiches oberstes Item.
 /// </param>
 /// <param name="VersionName">Name der <c>MediaVersion</c> aus dem Dateinamen (<c>Film (2010) - 4K.mkv</c> → <c>4K</c>).</param>
-public sealed record ParsedMediaPath(IReadOnlyList<ParsedItem> Hierarchy, string AnchorKey, string? VersionName = null);
+/// <param name="PartNumber">
+/// Teil einer mehrteiligen Version (<c>Film (2010) - cd2.mkv</c> → 2, D88), <c>null</c> = die Datei ist die ganze Version.
+/// </param>
+/// <param name="StackKey">
+/// Mit <see cref="PartNumber"/>: gleicher Schlüssel unter demselben Item = Teile derselben Version (Ordner, Dateiname ohne
+/// Teil-Angabe, Endung). Sonst <c>null</c>.
+/// </param>
+public sealed record ParsedMediaPath(
+    IReadOnlyList<ParsedItem> Hierarchy,
+    string AnchorKey,
+    string? VersionName = null,
+    int? PartNumber = null,
+    string? StackKey = null);
 
 /// <summary>Eine Ebene der Hierarchie, wie sie der Pfad nennt.</summary>
 /// <param name="Kind">Art des Items.</param>

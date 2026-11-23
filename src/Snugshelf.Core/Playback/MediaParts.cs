@@ -1,0 +1,86 @@
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Core.Playback;
+
+/// <summary>
+/// Mehrteilige Versionen (D88, <c>cd1</c>/<c>cd2</c>): Reihenfolge der Teile, Vollständigkeit, gleiche Spuren und das
+/// Gegenstück einer Spur in einem anderen Teil. Eine Stelle für Entscheidung, Transcode und Untertitel. Spuren und Spurwahl
+/// kommen immer aus Teil 1, die übrigen Teile müssen dieselben eingebetteten Spuren in derselben Reihenfolge haben (der
+/// Concat-Demuxer von FFmpeg ordnet sie nach Index zu).
+/// </summary>
+public static class MediaParts
+{
+    /// <summary>Mehr als eine Datei: wird verkettet abgespielt, nie Direct Play.</summary>
+    public static bool IsMultiPart(MediaVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return version.Files.Count > 1;
+    }
+
+    /// <summary>Alle Dateien in Abspielreihenfolge: Teilnummer, dann Pfad (ordinal).</summary>
+    public static IReadOnlyList<MediaFile> Ordered(MediaVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return [.. version.Files.OrderBy(f => f.PartNumber ?? 0).ThenBy(f => f.Path, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Die Datei, aus der Spuren und Spurwahl stammen: Teil 1, bei einer Datei die erste vorhandene. <c>null</c>, wenn
+    /// nichts abspielbar ist.
+    /// </summary>
+    public static MediaFile? Primary(MediaVersion version) =>
+        IsMultiPart(version)
+            ? Ordered(version).FirstOrDefault()
+            : version.Files.Where(f => f.MissingSince is null).OrderBy(f => f.Path, StringComparer.Ordinal).FirstOrDefault();
+
+    /// <summary>Spuren, aus denen ein Client wählen darf: bei Teilen nur die von Teil 1, sonst die aller vorhandenen Dateien.</summary>
+    public static IReadOnlyList<MediaStream> SelectableStreams(MediaVersion version) =>
+        IsMultiPart(version)
+            ? Primary(version)?.Streams ?? []
+            : [.. version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams)];
+
+    /// <summary>Abspielbar: eine vorhandene Datei bzw. bei Teilen alle vorhanden und mit gleichen Spuren.</summary>
+    public static bool Playable(MediaVersion version) =>
+        IsMultiPart(version) ? Problem(version) is null : version.Files.Any(f => f.MissingSince is null);
+
+    /// <summary>
+    /// Fehlercode, warum die mehrteilige Version nicht abspielbar ist (<see cref="PlaybackErrors.PartsUnavailable"/>,
+    /// <see cref="PlaybackErrors.PartsIncompatible"/>), sonst <c>null</c>. Bei einer Datei immer <c>null</c>.
+    /// </summary>
+    public static string? Problem(MediaVersion version)
+    {
+        if (!IsMultiPart(version))
+            return null;
+        var parts = Ordered(version);
+        if (parts.Any(f => f.MissingSince is not null))
+            return PlaybackErrors.PartsUnavailable;
+        var layout = Layout(parts[0]);
+        return parts.Skip(1).All(p => Layout(p).SequenceEqual(layout)) ? null : PlaybackErrors.PartsIncompatible;
+    }
+
+    /// <summary>
+    /// Die Spur in <paramref name="part"/>, die <paramref name="stream"/> aus Teil 1 entspricht: eingebettet über denselben
+    /// Index (gleiche Spuren vorausgesetzt), extern über Sprache, Forced und Codec. <c>null</c> = der Teil hat keine.
+    /// </summary>
+    public static MediaStream? Counterpart(MediaStream stream, MediaFile part)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(part);
+        if (stream.MediaFileId == part.Id)
+            return stream;
+        if (stream.ExternalPath is null)
+            return part.Streams.FirstOrDefault(s => s.ExternalPath is null && s.Index == stream.Index && s.Type == stream.Type);
+        return part.Streams.Where(s => s.ExternalPath is not null && s.Type == stream.Type)
+            .OrderBy(s => s.Index)
+            .FirstOrDefault(s => string.Equals(s.Language, stream.Language, StringComparison.OrdinalIgnoreCase)
+                && s.IsForced == stream.IsForced && string.Equals(s.Codec, stream.Codec, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Eingebettete Spuren als (Index, Art, Codec). Profil und Bittiefe zählen nicht: Sie fehlen im Bestand, bis
+    /// <c>stream-details</c> sie nachträgt, und unterscheiden sich zwischen Teilen eines Rips praktisch nie.
+    /// </summary>
+    private static List<(int Index, MediaStreamType Type, string? Codec)> Layout(MediaFile file) =>
+        [.. file.Streams.Where(s => s.ExternalPath is null).OrderBy(s => s.Index)
+            .Select(s => (s.Index, s.Type, s.Codec?.ToLowerInvariant()))];
+}

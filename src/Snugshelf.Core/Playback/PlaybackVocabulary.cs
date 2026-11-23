@@ -213,10 +213,13 @@ public static class PlaybackReasons
     public const string HdrTonemap = "hdr_tonemap";
     public const string UnknownCodec = "unknown_codec";
 
+    /// <summary>Mehrteilige Version (D88): nie Direct Play, die Teile laufen verkettet über Remux oder Transcode.</summary>
+    public const string MultiPart = "multi_part";
+
     public static IReadOnlySet<string> All { get; } = new[]
     {
         ContainerUnsupported, VideoCodecUnsupported, AudioCodecUnsupported, AudioChannelsExceeded, BitrateExceeded,
-        RemoteBitrateLimit, ResolutionExceeded, MaxQuality, SubtitleBurnIn, HdrTonemap, UnknownCodec,
+        RemoteBitrateLimit, ResolutionExceeded, MaxQuality, SubtitleBurnIn, HdrTonemap, UnknownCodec, MultiPart,
     }.ToFrozenSet(StringComparer.Ordinal);
 }
 
