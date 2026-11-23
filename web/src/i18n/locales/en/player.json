@@ -35,7 +35,54 @@
   "player": {
     "play": "Play",
     "title": "Playing {{title}}",
-    "pending": "The player is not available yet.",
-    "back": "Back to details"
+    "back": "Back to details",
+    "video": "Video: {{title}}",
+    "retry": "Try again",
+    "mode": "Playback: {{mode}}",
+    "modes": {
+      "directPlay": "Direct Play",
+      "remux": "Remux",
+      "transcode": "Transcode"
+    },
+    "status": {
+      "starting": "Starting playback…",
+      "recovering": "Playback interrupted, checking…",
+      "waiting": "The server is not reachable. Trying again in {{seconds}} s."
+    },
+    "messages": {
+      "replaced": "Playback continued on another device or tab.",
+      "stopped": "Playback was stopped.",
+      "limit": "The playback limit is reached. Stop another playback, then try again.",
+      "transcodeSpace": "The server has no space left for converting right now. Try again later.",
+      "unavailable": "This video is no longer available.",
+      "unsupported": "This browser cannot play this video.",
+      "revoked": "Your sign-in has ended. Please sign in again."
+    },
+    "tracks": {
+      "audio": "Audio",
+      "subtitles": "Subtitles",
+      "off": "Off",
+      "automatic": "Automatic",
+      "forced": "forced",
+      "burnedIn": "burned in",
+      "unknownLanguage": "Unknown language",
+      "burnHint": "Image subtitles are burned into the video, this needs a conversion on the server."
+    },
+    "showPrefs": {
+      "title": "Tracks for this show",
+      "text": "Applies to every episode of this show. Empty fields use the settings of your account.",
+      "audioLang": "Audio language",
+      "subtitleMode": "Subtitles",
+      "subtitleLang": "Subtitle language",
+      "asAccount": "as in my account",
+      "modes": {
+        "off": "off",
+        "forced": "forced only",
+        "always": "always",
+        "foreignAudio": "when the audio is in another language"
+      },
+      "save": "Save show tracks",
+      "saved": "Track settings for this show saved."
+    }
   }
 }

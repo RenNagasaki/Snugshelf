@@ -54,4 +54,4 @@ Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Qu
 |---|---|
 | Benutzerstatus (M2 Welle 1, Plan `m2-state`) | `src/item-state/CLAUDE.md` |
 | Metadaten-Editor (M2 Welle 2, Plan `m2-metadata-editor`) | `src/item-edit/CLAUDE.md` |
-| Wiedergabe (M3 Welle 0c) | `src/player/CLAUDE.md` |
+| Wiedergabe (M3 Welle 0c, Player, Aktivität und Limits M3 Welle 2) | `src/player/CLAUDE.md` |

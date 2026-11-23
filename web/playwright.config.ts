@@ -11,6 +11,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Die Admin-Abläufe (admin.spec.ts, M1) laufen je Lauf nach der Ersteinrichtung (Projekte `<lauf>-admin` mit
  * `dependencies`), weil sie den Admin aus onboarding.spec.ts brauchen. Abläufe auf den Medien der Admin-Abläufe
  * (item-state.spec.ts, search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
+ * Zuletzt `<lauf>-browse` und `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits).
  */
 function lanAddress(): string {
   for (const list of Object.values(networkInterfaces())) {
@@ -30,7 +31,7 @@ const prefixPort = process.env.E2E_PREFIX_PORT ?? '18421';
 const lanPort = process.env.E2E_LAN_PORT ?? '18422';
 
 // Medienordner der E2E (D66 Punkt 9): leere .mkv aus e2e/fixtures/media (`movies/` für admin.spec.ts, `browse/` für
-// browse.spec.ts). Lokal kopiert die Konfiguration sie einmal in einen Temp-Ordner und setzt E2E_MEDIA_PATH, das erben
+// browse.spec.ts, `player/` für player.spec.ts). Lokal kopiert die Konfiguration sie einmal in einen Temp-Ordner und setzt E2E_MEDIA_PATH, das erben
 // die Server (serve.mjs) und die Worker (die die Konfiguration erneut laden, mit gesetzter Variable aber nichts mehr
 // anlegen). Beide Läufe teilen ihn (getrennte DBs).
 // Die CI kopiert die Fixture per docker cp nach /media in die App-Container und setzt E2E_MEDIA_PATH=/media.
@@ -51,12 +52,16 @@ const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 // nicht die Traces löschen. Die CI nimmt den Standard (Artefakte unter web/e2e-results).
 const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
 
-const adminSpec = /admin\.spec\.ts$/;
+// Eng gefasst (H-5): `playback-admin.spec.ts` gehört nicht in die Admin-Projekte.
+const adminSpec = /(^|\/)admin\.spec\.ts$/;
 // account.spec.ts (M3, m3-direct) braucht nur den Admin der Ersteinrichtung und läuft deshalb ebenfalls hier (H-8).
 const itemSpec = /(a11y|account|age|item-edit|item-state|search)\.spec\.ts$/;
 // browse.spec.ts (M2) legt eigene Bibliotheken an und meldet sich an: erst nach admin.spec.ts (leere Bibliotheksliste,
 // Limit `auth` der Ersteinrichtung) und nach den Item-Specs, deren Treffer die eigenen Bibliotheken sonst verändern.
 const browseSpec = /browse\.spec\.ts$/;
+// Player und Admin-Seiten der Wiedergabe (M3 Welle 2, H-5): zuletzt, eigene Bibliothek auf `fixtures/media/player`, eine
+// Anmeldung je Datei. Braucht den User `bob` aus admin.spec.ts.
+const playbackSpec = /(player|playback-admin)\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 
@@ -71,14 +76,16 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec], use: prefixUse },
-    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec], use: lanUse },
+    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec], use: prefixUse },
+    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec], use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },
     { name: 'lan-items', testMatch: itemSpec, dependencies: ['lan-admin'], use: lanUse },
     { name: 'prefix-browse', testMatch: browseSpec, dependencies: ['prefix-items'], use: prefixUse },
     { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-items'], use: lanUse },
+    { name: 'prefix-playback', testMatch: playbackSpec, dependencies: ['prefix-browse'], use: prefixUse },
+    { name: 'lan-playback', testMatch: playbackSpec, dependencies: ['lan-browse'], use: lanUse },
   ],
   webServer: external
     ? []

@@ -80,6 +80,76 @@ function UserRestrictions({ user, onChange }: { readonly user: UserView; readonl
   );
 }
 
+/** Feldwert eines Limits: `0` und `null` (unbegrenzt) als leeres Feld, `maxRemoteBitrate` in Mbit/s. */
+export function limitValue(value: number | string | null | undefined, scale = 1): string {
+  const n = value == null ? 0 : Number(value);
+  return n > 0 ? String(n / scale) : '';
+}
+
+/**
+ * Body für `PATCH /users/{id}` aus den Feldern (M-4): leer sendet `0` (unbegrenzt), nicht `null` (= unverändert),
+ * `maxRemoteBitrate` kommt in Mbit/s und geht in bit/s. `null` bei einem negativen oder ungültigen Wert.
+ */
+export function limitsPatch(streams: string, transcodes: string, remoteMbit: string): UserPatch | null {
+  const parse = (value: string, scale = 1) => {
+    const trimmed = value.trim();
+    if (trimmed === '') return 0;
+    const n = Number(trimmed.replace(',', '.'));
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * scale) : null;
+  };
+  const maxStreams = parse(streams);
+  const maxTranscodes = parse(transcodes);
+  const maxRemoteBitrate = parse(remoteMbit, megabit);
+  if (maxStreams === null || maxTranscodes === null || maxRemoteBitrate === null) return null;
+  return { maxStreams, maxTranscodes, maxRemoteBitrate };
+}
+
+const megabit = 1_000_000;
+
+/** Wiedergabe-Limits eines Users (M3, `MaxStreams`, `MaxTranscodes`, `MaxRemoteBitrate`, D30), leer = unbegrenzt. */
+function UserLimits({ user, onSave }: { readonly user: UserView; readonly onSave: (body: UserPatch) => void }) {
+  const { t } = useTranslation();
+  const [streams, setStreams] = useState(limitValue(user.maxStreams));
+  const [transcodes, setTranscodes] = useState(limitValue(user.maxTranscodes));
+  const [remote, setRemote] = useState(limitValue(user.maxRemoteBitrate, megabit));
+  const [invalid, setInvalid] = useState(false);
+  const save = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const body = limitsPatch(streams, transcodes, remote);
+    setInvalid(body === null);
+    if (body !== null) onSave(body);
+  };
+  const input = (label: string, value: string, set: (v: string) => void, step = '1') => (
+    <input
+      type="number"
+      min="0"
+      step={step}
+      inputMode="decimal"
+      aria-label={t(label, { name: user.name })}
+      placeholder={t('admin.users.limits.unlimited')}
+      value={value}
+      onChange={(e) => {
+        set(e.target.value);
+      }}
+    />
+  );
+  return (
+    <form className="limits" noValidate aria-label={t('admin.users.limits.formFor', { name: user.name })} onSubmit={save}>
+      {input('admin.users.limits.streamsFor', streams, setStreams)}
+      {input('admin.users.limits.transcodesFor', transcodes, setTranscodes)}
+      {input('admin.users.limits.remoteFor', remote, setRemote, 'any')}
+      <button type="submit" aria-label={t('admin.users.limits.saveFor', { name: user.name })}>
+        {t('admin.users.limits.save')}
+      </button>
+      {invalid && (
+        <p className="error" role="alert">
+          {t('admin.users.limits.negative')}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function useCodeLink(kind: 'invite' | 'reset', code: string): string {
   const { baseUrl } = useServices();
   return codeLink(window.location.origin, baseUrl, kind, code);
@@ -222,6 +292,7 @@ export function AdminUsersPage() {
             <th scope="col">{t('admin.users.status')}</th>
             <th scope="col">{t('admin.users.lastLogin')}</th>
             <th scope="col">{t('admin.users.maxAge')}</th>
+            <th scope="col">{t('admin.users.limits.title')}</th>
             <th scope="col">{t('admin.users.actions')}</th>
           </tr>
         </thead>
@@ -237,6 +308,13 @@ export function AdminUsersPage() {
               <td>{formatDate(user.lastLoginAt, i18n.language)}</td>
               <td>
                 <UserRestrictions user={user} onChange={(body) => { restrict(user, body); }} />
+              </td>
+              <td>
+                <UserLimits
+                  key={`${String(user.maxStreams)}-${String(user.maxTranscodes)}-${String(user.maxRemoteBitrate)}`}
+                  user={user}
+                  onSave={(body) => { restrict(user, body); }}
+                />
               </td>
               <td className="actions">
                 <button type="button" onClick={() => { resetCode(user); }} aria-label={t('admin.users.resetCodeFor', { name: user.name })}>

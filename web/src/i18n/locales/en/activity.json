@@ -5,7 +5,38 @@
   "admin": {
     "activity": {
       "title": "Activity",
-      "pending": "The list of current playbacks is not available yet."
+      "empty": "Nothing is playing right now.",
+      "caption": "{{count}} current playbacks",
+      "columns": {
+        "user": "User",
+        "device": "Device",
+        "title": "Title",
+        "mode": "Mode",
+        "encoder": "Encoder",
+        "position": "Position",
+        "actions": "Actions"
+      },
+      "modes": {
+        "directPlay": "Direct Play",
+        "remux": "Remux",
+        "transcode": "Transcode"
+      },
+      "remote": "remote",
+      "paused": "paused",
+      "stop": "Stop",
+      "stopFor": "Stop {{title}} for {{user}}",
+      "transcoding": {
+        "title": "Transcoding",
+        "hardware": "Hardware",
+        "unavailable": "not available",
+        "encoders": "Video encoders",
+        "processes": "Running processes",
+        "space": "Space used",
+        "spaceOf": "{{used}} of {{max}}",
+        "selfTest": "Self-test",
+        "notTested": "not run yet",
+        "tested": "{{date}}, working: {{ok}}"
+      }
     }
   }
 }

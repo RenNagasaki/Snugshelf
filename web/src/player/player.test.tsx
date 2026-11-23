@@ -172,9 +172,57 @@ describe('PlayAction und PlayerPage', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('Seite zeigt den Titel und den Rückweg zur Detailseite', async () => {
-    renderRoutes(services(() => json(item('movie')), signedIn), '/play/item-1', (id) => <PlayerPage id={id} />);
+  it('Seite: Titel, decide mit Profil und UI-Sprache, Direct Play mit Untertitel, beim Verlassen letzter Progress und DELETE', async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    const decision = {
+      sessionId: 's-1',
+      mode: 'directPlay',
+      reasons: [],
+      streamUrl: 'api/v1/files/f-1?st=tok',
+      subtitles: [{ streamId: 't-1', language: 'en', url: 'api/v1/subtitles/t-1.vtt?st=tok', forced: false }],
+      startPositionTicks: 0,
+      audioTracks: [],
+      subtitleTracks: [{ streamId: 't-1', language: 'en', title: 'SDH', codec: 'srt', channels: null, forced: false, default: false, image: false }],
+      audioStreamId: null,
+      subtitleStreamId: 't-1',
+      subtitleBurned: false,
+    };
+    const fetch = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      const body: unknown = request.method === 'GET' || request.method === 'DELETE' ? undefined : await request.json();
+      calls.push({ method: request.method, path, body });
+      if (path === '/api/v1/system/info') return json({ stallSeconds: 10 });
+      if (path === '/api/v1/playback/decide') return json(decision);
+      if (path.startsWith('/api/v1/sessions/')) return json({ id: 's-1', itemId: 'item-1', mode: 'directPlay', state: 'active' });
+      return json(item('movie'));
+    };
+    const base = services(fetch, signedIn);
+    const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
+    const loadHls = vi.fn();
+    renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={loadHls} />);
     expect(await screen.findByRole('heading', { name: 'Playing Big Buck Bunny' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Back to details' }).getAttribute('href')).toBe('/item/item-1');
+    await screen.findByText('Playback: Direct Play');
+    const decide = calls.find((c) => c.path === '/api/v1/playback/decide')?.body as Record<string, unknown>;
+    expect(decide.itemId).toBe('item-1');
+    expect(decide.uiLanguage).toBe('en');
+    expect(decide.subtitleOff).toBe(false);
+    expect(decide.deviceProfile).toBeDefined();
+    expect('positionTicks' in decide).toBe(false);
+    const video = document.querySelector('video');
+    expect(video?.getAttribute('src')).toBe('http://test/api/v1/files/f-1?st=tok');
+    expect(video?.hasAttribute('loop')).toBe(false);
+    expect(video?.muted).toBe(false);
+    expect(document.querySelector('track')?.getAttribute('src')).toBe('http://test/api/v1/subtitles/t-1.vtt?st=tok');
+    expect(loadHls).not.toHaveBeenCalled();
+
+    cleanup();
+    await vi.waitFor(() => {
+      expect(calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`)).toEqual([
+        'POST /api/v1/playback/decide',
+        'POST /api/v1/sessions/s-1/progress',
+        'DELETE /api/v1/sessions/s-1',
+      ]);
+    });
   });
 });
