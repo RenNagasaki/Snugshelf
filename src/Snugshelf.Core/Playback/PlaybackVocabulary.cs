@@ -105,13 +105,37 @@ public static class SubtitleFormats
     public const string Pgs = "pgs";
     public const string VobSub = "vobsub";
     public const string DvbSub = "dvbsub";
+    public const string MicroDvd = "microdvd";
+    public const string SubViewer = "subviewer";
 
-    public static IReadOnlySet<string> All { get; } = new[] { Srt, Ass, WebVtt, MovText, Pgs, VobSub, DvbSub }.ToFrozenSet(StringComparer.Ordinal);
+    public static IReadOnlySet<string> All { get; } = new[] { Srt, Ass, WebVtt, MovText, Pgs, VobSub, DvbSub, MicroDvd, SubViewer }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>Bild-Untertitel: nur per Einbrennen (Transcode).</summary>
     public static IReadOnlySet<string> Image { get; } = new[] { Pgs, VobSub, DvbSub }.ToFrozenSet(StringComparer.Ordinal);
 
     public static bool IsImage(string? format) => format is not null && Image.Contains(format);
+}
+
+/// <summary>
+/// Codec-Namen externer Untertitel wie ffprobe sie nennt (<c>MediaStream.Codec</c>), soweit der Code sie selbst setzt oder
+/// auswertet. Eine <c>.sub</c> ohne <c>.idx</c> ist je nach Inhalt VobSub oder Text (D89).
+/// </summary>
+public static class SubtitleCodecs
+{
+    public const string DvdSubtitle = "dvd_subtitle";
+    public const string MicroDvd = "microdvd";
+    public const string SubViewer = "subviewer";
+
+    /// <summary>
+    /// FFmpeg-Demuxer, den die Umwandlung einer externen Datei mit diesem Codec erzwingen muss (<c>-f</c>), sonst
+    /// <c>null</c>: Die Erkennung von FFmpeg verlangt bei MicroDVD drei passende Zeilen, kurze Dateien öffnen sonst nicht.
+    /// </summary>
+    public static string? ForcedDemuxer(string? codec) => codec switch
+    {
+        MicroDvd => MicroDvd,
+        SubViewer => SubViewer,
+        _ => null,
+    };
 }
 
 /// <summary>
@@ -173,6 +197,8 @@ public static class MediaCodecNames
         ["hdmv_pgs_subtitle"] = SubtitleFormats.Pgs,
         ["dvd_subtitle"] = SubtitleFormats.VobSub,
         ["dvb_subtitle"] = SubtitleFormats.DvbSub,
+        [SubtitleCodecs.MicroDvd] = SubtitleFormats.MicroDvd,
+        [SubtitleCodecs.SubViewer] = SubtitleFormats.SubViewer,
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Container aus der Dateiendung (<c>MediaVersion.Container</c>), sonst <c>null</c>.</summary>

@@ -91,6 +91,35 @@ public sealed class DiscoveryTests : IDisposable
         Assert.Equal([("de", 0)], ExternalSubtitles.Find(Path.Combine(_root, "Film.mkv"), ["Film.de.idx", "Film.de.sub"]).Select(s => (s.Language, s.StreamIndex)));
     }
 
+    /// <summary>Eine <c>.sub</c> ohne <c>.idx</c> nach Inhalt (D89): VobSub, MicroDVD, SubViewer, sonst keine Spur.</summary>
+    [Fact]
+    public void Sub_without_index_is_classified_by_its_content()
+    {
+        File.WriteAllBytes(Path.Combine(_root, "Movie (2010).vob.sub"), [0x00, 0x00, 0x01, 0xBA, 0x44, 0x00, 0x04, 0x00]);
+        Write("Movie (2010).de.sub", "{1}{1}25\n{250}{300}Hallo|Welt\n");
+        Write("Movie (2010).en.sub", "\uFEFF\r\n{0}{}Start\r\n");
+        Write("Movie (2010).fr.sub", "[INFORMATION]\n[TITLE]Movie\n[END INFORMATION]\n[SUBTITLE]\n00:00:10.00,00:00:12.00\nSalut\n");
+        Write("Movie (2010).it.sub", "\n00:00:10.00,00:00:12.00\nCiao\n");
+        Write("Movie (2010).es.sub", "Hola, esto no es un subtitulo\n{1}{2}x\n");
+        Write("Movie (2010).nl.sub", "");
+        string[] names = ["Movie (2010).mkv", "Movie (2010).vob.sub", "Movie (2010).de.sub", "Movie (2010).en.sub", "Movie (2010).fr.sub",
+            "Movie (2010).it.sub", "Movie (2010).es.sub", "Movie (2010).nl.sub", "Movie (2010).pt.sub"];
+
+        var found = ExternalSubtitles.Find(Path.Combine(_root, "Movie (2010).mkv"), names);
+
+        Assert.Equal(
+            [
+                ("Movie (2010).de.sub", "microdvd"),
+                ("Movie (2010).en.sub", "microdvd"),
+                ("Movie (2010).fr.sub", "subviewer"),
+                ("Movie (2010).it.sub", "subviewer"),
+                // Nicht lesbar (fehlt): weiter VobSub, damit eine kurz fehlende Platte die Spur nicht ersetzt.
+                ("Movie (2010).pt.sub", "dvd_subtitle"),
+                ("Movie (2010).vob.sub", "dvd_subtitle"),
+            ],
+            found.Select(s => (Path.GetFileName(s.Path), s.Codec)));
+    }
+
     [Fact]
     public void Nfo_date_added_is_read_without_dtd()
     {

@@ -59,6 +59,7 @@ public sealed partial class TranscodeManager(
     FfmpegFeatures features,
     KeyframeIndex keyframes,
     IPartSubtitles partSubtitles,
+    ISubtitleCache subtitleCache,
     IAdminNotices notices,
     TranscodeProcessOptions options,
     TimeProvider time,
@@ -727,6 +728,12 @@ public sealed partial class TranscodeManager(
             {
                 var merged = await partSubtitles.GetAsync(subtitle.Id, PartSubtitles.PartsOf(version, subtitle), cancellationToken).ConfigureAwait(false);
                 burn = merged.Path is { } vtt ? new BurnSubtitle(false, vtt, 0) : null;
+            }
+            else if (!image && subtitle.ExternalPath is { } textPath && SubtitleCodecs.ForcedDemuxer(subtitle.Codec) is not null)
+            {
+                // MicroDVD/SubViewer (D89): libass erkennt sie nicht sicher und kennt keine Bildrate, deshalb über die WebVTT-Datei.
+                var converted = await subtitleCache.GetAsync(SubtitleSource.Of(subtitle, textPath, video), cancellationToken).ConfigureAwait(false);
+                burn = converted.Path is { } vtt ? new BurnSubtitle(false, vtt, 0) : null;
             }
             else if (multiPart && subtitle.ExternalPath is not null)
             {

@@ -106,7 +106,36 @@ public static class FfprobeOutput
             BitDepth: video ? BitDepth(stream) : null,
             Width: video && Int(stream, "width") is > 0 and var w ? w : null,
             Height: video && Int(stream, "height") is > 0 and var h ? h : null,
-            SampleRate: type == MediaStreamType.Audio && Int(stream, "sample_rate") is > 0 and var rate ? rate : null);
+            SampleRate: type == MediaStreamType.Audio && Int(stream, "sample_rate") is > 0 and var rate ? rate : null,
+            FrameRate: video ? FrameRate(stream) : null);
+    }
+
+    /// <summary>Bilder je Sekunde aus <c>avg_frame_rate</c>, sonst <c>r_frame_rate</c> (Bruch wie <c>24000/1001</c>), sonst <c>null</c>.</summary>
+    private static double? FrameRate(JsonElement stream)
+    {
+        foreach (var name in (string[])["avg_frame_rate", "r_frame_rate"])
+        {
+            if (Ratio(String(stream, name)) is { } rate)
+                return rate;
+        }
+        return null;
+    }
+
+    /// <summary>Bruch <c>a/b</c> mit Ergebnis in (0, 1000), sonst <c>null</c> (<c>0/0</c> bei unbekannter Rate).</summary>
+    internal static double? Ratio(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return null;
+        var slash = value.IndexOf('/', StringComparison.Ordinal);
+        if (!double.TryParse(slash < 0 ? value : value[..slash], NumberStyles.Float, CultureInfo.InvariantCulture, out var numerator))
+            return null;
+        var denominator = 1d;
+        if (slash >= 0 && !double.TryParse(value[(slash + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out denominator))
+            return null;
+        if (denominator <= 0)
+            return null;
+        var rate = numerator / denominator;
+        return rate is > 0 and < 1000 ? rate : null;
     }
 
     /// <summary><c>bits_per_raw_sample</c>, sonst aus <c>pix_fmt</c> (<c>yuv420p10le</c> → 10), sonst 8 bei bekanntem Format.</summary>

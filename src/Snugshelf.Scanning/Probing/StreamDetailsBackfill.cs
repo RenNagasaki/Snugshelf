@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 
 namespace Snugshelf.Scanning.Probing;
@@ -14,6 +15,8 @@ namespace Snugshelf.Scanning.Probing;
 /// <c>AddStreamDimensions</c>): Nur dort vergleicht <c>MediaParts</c> die Auflösung, alle übrigen Dateien bekommen sie
 /// erst beim nächsten Scan einer geänderten Datei. Ohne Wert steht <c>Width = 0</c>. Ebenso Audiospuren mehrteiliger
 /// Versionen ohne <c>SampleRate</c> (D88 Nachzug 2, Bestand vor <c>AddStreamSampleRate</c>), ohne Wert <c>SampleRate = 0</c>.
+/// Und Videospuren ohne <c>FrameRate</c> in Dateien mit externer MicroDVD-Spur (D89, Bestand vor <c>AddStreamFrameRate</c>,
+/// nur dort braucht die Umwandlung die Bildrate), ohne Wert <c>FrameRate = 0</c>.
 /// </summary>
 public static class StreamDetailsCandidates
 {
@@ -25,9 +28,11 @@ public static class StreamDetailsCandidates
         ArgumentNullException.ThrowIfNull(db);
         var files = db.MediaFiles.Where(f => f.MissingSince == null && f.LibraryFolderId != null);
         var multiPart = db.MediaFiles.Where(f => db.MediaFiles.Count(o => o.MediaVersionId == f.MediaVersionId) > 1);
+        var microDvd = db.MediaStreams.Where(m => m.ExternalPath != null && m.Codec == SubtitleCodecs.MicroDvd);
         return db.MediaStreams.Where(s => s.ExternalPath == null
             && ((s.Type == MediaStreamType.Video
-                    && ((s.Profile == null && s.Level == null && s.BitDepth == null) || (s.Width == null && multiPart.Any(f => f.Id == s.MediaFileId))))
+                    && ((s.Profile == null && s.Level == null && s.BitDepth == null) || (s.Width == null && multiPart.Any(f => f.Id == s.MediaFileId))
+                        || (s.FrameRate == null && microDvd.Any(m => m.MediaFileId == s.MediaFileId))))
                 || (s.Type == MediaStreamType.Audio && s.SampleRate == null && multiPart.Any(f => f.Id == s.MediaFileId)))
             && files.Any(f => f.Id == s.MediaFileId));
     }
@@ -36,7 +41,7 @@ public static class StreamDetailsCandidates
 /// <summary>
 /// Job <c>stream-details</c> (M3 Nachzug, Backfill von Review 2026-11-23 B-4): analysiert die Dateien der Kandidaten
 /// erneut und trägt nur <c>Profile</c>, <c>Level</c>, <c>BitDepth</c> und (bei Teilen, D88) <c>Width</c>/<c>Height</c> der
-/// Videospur bzw. <c>SampleRate</c> der Audiospur mit demselben Index nach. ffprobe
+/// Videospur, <c>FrameRate</c> (D89) bzw. <c>SampleRate</c> der Audiospur mit demselben Index nach. ffprobe
 /// läuft außerhalb jeder Transaktion (SQLite beginnt mit <c>BEGIN IMMEDIATE</c>, die Schreibsperre hielte sonst so lange
 /// wie die Analyse, vgl. B1-d), geschrieben wird je Datei per <c>ExecuteUpdate</c> mit der Bedingung „noch leer“. Kein
 /// Lock: Ein Scan ersetzt die Spuren nur bei geänderter Datei, das Update trifft dann keine Zeile mehr. Eine Datei, deren
@@ -111,6 +116,10 @@ public sealed partial class StreamDetailsJobHandler(
                     var height = probed?.Height;
                     var sized = await db.MediaStreams.Where(s => s.Id == stream.Id && s.Width == null)
                         .ExecuteUpdateAsync(u => u.SetProperty(s => s.Width, width).SetProperty(s => s.Height, height), cancellationToken)
+                        .ConfigureAwait(false);
+                    var frameRate = probed?.FrameRate ?? StreamDetailsCandidates.ProbedWithoutValues;
+                    sized += await db.MediaStreams.Where(s => s.Id == stream.Id && s.FrameRate == null)
+                        .ExecuteUpdateAsync(u => u.SetProperty(s => s.FrameRate, frameRate), cancellationToken)
                         .ConfigureAwait(false);
                     var rows = await db.MediaStreams
                         .Where(s => s.Id == stream.Id && s.Profile == null && s.Level == null && s.BitDepth == null)

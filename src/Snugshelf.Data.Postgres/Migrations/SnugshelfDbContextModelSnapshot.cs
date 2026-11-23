@@ -765,6 +765,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int?>("ExternalStreamIndex")
                         .HasColumnType("integer");
 
+                    b.Property<double?>("FrameRate")
+                        .HasColumnType("double precision");
+
                     b.Property<int?>("Height")
                         .HasColumnType("integer");
 

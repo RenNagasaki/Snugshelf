@@ -38,4 +38,6 @@ subtitle	mov_text	mov_text
 subtitle	hdmv_pgs_subtitle	pgs
 subtitle	dvd_subtitle	vobsub
 subtitle	dvb_subtitle	dvbsub
+subtitle	microdvd	microdvd
+subtitle	subviewer	subviewer
 subtitle	eia_608	-

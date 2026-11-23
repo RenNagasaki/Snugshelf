@@ -742,6 +742,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int?>("ExternalStreamIndex")
                         .HasColumnType("INTEGER");
 
+                    b.Property<double?>("FrameRate")
+                        .HasColumnType("REAL");
+
                     b.Property<int?>("Height")
                         .HasColumnType("INTEGER");
 

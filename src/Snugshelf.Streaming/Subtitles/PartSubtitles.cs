@@ -129,8 +129,10 @@ public sealed partial class PartSubtitles(ISubtitleCache cache, SnugshelfSetting
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(stream);
         return [.. MediaParts.Ordered(version).Select(part => MediaParts.Counterpart(stream, part) is { } counterpart
-            ? new SubtitlePart(part.Path, new SubtitleSource(counterpart.Id, counterpart.ExternalPath ?? part.Path,
-                counterpart.ExternalPath is null ? counterpart.Index : null))
+            ? new SubtitlePart(part.Path, SubtitleSource.Of(counterpart, counterpart.ExternalPath ?? part.Path, VideoOf(part)))
             : new SubtitlePart(part.Path, null))];
     }
+
+    private static MediaStream? VideoOf(MediaFile file) =>
+        file.Streams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath is null).MinBy(s => s.Index);
 }

@@ -59,6 +59,18 @@ public class ProbeTests
         Assert.Equal((profile, level, (int?)bitDepth), (video.Profile, video.Level, video.BitDepth));
     }
 
+    /// <summary>Bildrate der Videospur (D89) aus <c>avg_frame_rate</c>, sonst <c>r_frame_rate</c>, <c>0/0</c> = unbekannt.</summary>
+    [Theory]
+    [InlineData("""{ "codec_type": "video", "avg_frame_rate": "25/1", "r_frame_rate": "50/1" }""", 25d)]
+    [InlineData("""{ "codec_type": "video", "avg_frame_rate": "0/0", "r_frame_rate": "24000/1001" }""", 24000d / 1001)]
+    [InlineData("""{ "codec_type": "video", "avg_frame_rate": "0/0", "r_frame_rate": "0/0" }""", null)]
+    [InlineData("""{ "codec_type": "audio", "avg_frame_rate": "25/1" }""", null)]
+    public void Frame_rate_is_read_for_video_only(string stream, double? expected)
+    {
+        var parsed = Assert.Single(FfprobeOutput.Parse($$"""{ "streams": [ {{stream}} ], "format": {} }""", "a.mkv")!.Streams);
+        Assert.Equal(expected, parsed.FrameRate);
+    }
+
     [Fact]
     public void Audio_has_no_video_details()
     {

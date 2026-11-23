@@ -77,7 +77,7 @@ public static class MediaFileEndpoints
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var stream = await db.MediaStreams.AsNoTracking().Where(s => s.Id == id && s.Type == MediaStreamType.Subtitle)
             .Join(db.MediaFiles, s => s.MediaFileId, f => f.Id,
-                (s, f) => new { s.Index, s.Codec, s.ExternalPath, f.MediaVersionId, f.Path, f.MissingSince, f.LibraryFolderId })
+                (s, f) => new { Stream = s, s.Codec, s.ExternalPath, f.MediaVersionId, f.Path, f.MissingSince, f.LibraryFolderId })
             .SingleOrDefaultAsync(cancellationToken);
         if (stream is null || stream.MissingSince is not null)
             return SubtitleNotFound();
@@ -92,7 +92,7 @@ public static class MediaFileEndpoints
 
         var result = await db.MediaFiles.CountAsync(f => f.MediaVersionId == stream.MediaVersionId, cancellationToken) > 1
             ? await PartsAsync(db, id, stream.MediaVersionId, partSubtitles, cancellationToken)
-            : await subtitles.GetAsync(new SubtitleSource(id, path, external ? null : stream.Index), cancellationToken);
+            : await subtitles.GetAsync(SubtitleSource.Of(stream.Stream, path, await VideoOfAsync(db, stream.Stream.MediaFileId, cancellationToken)), cancellationToken);
         if (result.Path is null)
         {
             return result.Error == "source missing"
@@ -101,6 +101,11 @@ public static class MediaFileEndpoints
         }
         return TypedResults.PhysicalFile(result.Path, VttContentType);
     }
+
+    /// <summary>Erste Videospur der Datei (Bildrate für MicroDVD, D89), sonst <c>null</c>.</summary>
+    private static Task<MediaStream?> VideoOfAsync(SnugshelfDbContext db, Guid fileId, CancellationToken cancellationToken) =>
+        db.MediaStreams.AsNoTracking().Where(s => s.MediaFileId == fileId && s.Type == MediaStreamType.Video && s.ExternalPath == null)
+            .OrderBy(s => s.Index).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Mehrteilige Version (D88): dieselbe Spur über alle Teile, jeder Pfad wie bei einer Datei gegen die Ordner der

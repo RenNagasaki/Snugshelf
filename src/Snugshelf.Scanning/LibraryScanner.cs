@@ -164,13 +164,13 @@ public sealed partial class LibraryScanner(
             var external = await db.MediaStreams.AsNoTracking()
                 .Where(s => s.ExternalPath != null && db.MediaFiles.Any(f => f.Id == s.MediaFileId
                     && db.MediaVersions.Any(v => v.Id == f.MediaVersionId && db.Items.Any(i => i.Id == v.ItemId && i.LibraryId == libraryId))))
-                .Select(s => new { s.MediaFileId, s.ExternalPath })
+                .Select(s => new { s.MediaFileId, s.ExternalPath, s.Codec })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var stream in external)
             {
                 if (!_externalByFile.TryGetValue(stream.MediaFileId, out var paths))
                     _externalByFile[stream.MediaFileId] = paths = [];
-                paths.Add(stream.ExternalPath!);
+                paths.Add(ExternalKey(stream.ExternalPath!, stream.Codec));
             }
 
             foreach (var item in _items.Values.OrderBy(i => i.RemovedAt is null ? 0 : 1))
@@ -486,14 +486,15 @@ public sealed partial class LibraryScanner(
             siblings ??= _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
             var current = ExternalSubtitles.Find(file.Path, siblings);
             var known = _externalByFile.TryGetValue(file.Id, out var paths) ? paths : [];
-            if (current.Select(s => s.Path).Order(StringComparer.Ordinal).SequenceEqual(known.Order(StringComparer.Ordinal), StringComparer.Ordinal))
+            // Pfad und Codec: Eine .sub ohne .idx wechselt bei gleichem Pfad den Codec, wenn ihr Inhalt erkannt wird (D89).
+            if (current.Select(s => ExternalKey(s.Path, s.Codec)).Order(StringComparer.Ordinal).SequenceEqual(known.Order(StringComparer.Ordinal), StringComparer.Ordinal))
                 return;
             var old = await db.MediaStreams.Where(s => s.MediaFileId == file.Id && s.ExternalPath != null).ToListAsync(cancellationToken).ConfigureAwait(false);
             db.MediaStreams.RemoveRange(old);
             var index = ExternalIndexBase;
             foreach (var subtitle in current)
                 db.MediaStreams.Add(External(file.Id, subtitle, index++));
-            _externalByFile[file.Id] = [.. current.Select(s => s.Path)];
+            _externalByFile[file.Id] = [.. current.Select(s => ExternalKey(s.Path, s.Codec))];
             if (_versions.TryGetValue(file.MediaVersionId, out var version) && _items.TryGetValue(version.ItemId, out var leaf))
                 leaf.UpdatedAt = now;
         }
@@ -512,8 +513,11 @@ public sealed partial class LibraryScanner(
             foreach (var subtitle in subtitles)
                 file.Streams.Add(External(file.Id, subtitle, index++));
             if (subtitles.Count > 0)
-                _externalByFile[file.Id] = [.. subtitles.Select(s => s.Path)];
+                _externalByFile[file.Id] = [.. subtitles.Select(s => ExternalKey(s.Path, s.Codec))];
         }
+
+        /// <summary>Schlüssel einer externen Spur für den Abgleich in <see cref="SyncSubtitlesAsync"/>.</summary>
+        private static string ExternalKey(string path, string? codec) => path + "\0" + codec;
 
         private static MediaStream Stream(Guid fileId, ProbedStream stream) => new()
         {
@@ -532,6 +536,7 @@ public sealed partial class LibraryScanner(
             Width = stream.Width,
             Height = stream.Height,
             SampleRate = stream.SampleRate,
+            FrameRate = stream.FrameRate,
         };
 
         private static MediaStream External(Guid fileId, ExternalSubtitle subtitle, int index) => new()

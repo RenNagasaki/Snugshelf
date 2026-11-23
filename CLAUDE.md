@@ -46,7 +46,7 @@ Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme
 | Wellen, Regeln fürs parallele Arbeiten, Engpass-Dateien (vor jedem Plan lesen) | `docs/ROADMAP.md` › „Paralleles Arbeiten“ |
 | M0 in Schritten T0 bis T15 mit Fertig-Kriterien und M0-Sicherheitstests | `docs/M0_TASKS.md` |
 | Reviews (Befunde, nicht der Plan selbst) | `docs/reviews/` |
-| Entscheidungen D1 bis D88, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
+| Entscheidungen D1 bis D89, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
 
 ## Kernregeln des Projekts
 - **Produkt, kein Homelab-Setup (D16):** Entscheidungen gelten für beliebige Betreiber. Die eigene Umgebung (unten) ist nur Machbarkeitsprüfung, nie Begründung.

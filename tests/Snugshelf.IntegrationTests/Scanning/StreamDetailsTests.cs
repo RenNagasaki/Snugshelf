@@ -144,6 +144,60 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         Assert.Equal(0, await CandidatesAsync(h));
     }
 
+    /// <summary>
+    /// D89: Eine <c>.sub</c> mit MicroDVD-Text ist ein Text-Untertitel. Bestand mit <c>dvd_subtitle</c> ersetzt der nächste Scan
+    /// bei gleichem Pfad (neue Stream-ID), die Bildrate der Videospur trägt <c>stream-details</c> nur bei solchen Dateien nach.
+    /// </summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Microdvd_sub_is_text_replaces_old_rows_and_backfills_frame_rate(DatabaseKind kind)
+    {
+        await using var h = await ScanHarness.StartAsync(kind, postgres);
+        var root = h.Folder("films");
+        var a = ScanHarness.Write(root, "A (2001)/A (2001).mkv");
+        var sub = ScanHarness.Write(root, "A (2001)/A (2001).de.sub", "{250}{300}Hallo\n");
+        var b = ScanHarness.Write(root, "B (2002)/B (2002).mkv");
+        ProbeResult Probe(string path, double? fps) => new("mkv", 1_500_000, 720, 576, "SDR", TimeSpan.FromMinutes(90),
+            [new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High", 30, 8, 720, 576, FrameRate: fps)]);
+        h.Probe.Override = path => Probe(path, null);
+        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        await h.ScanAsync(library.Id);
+
+        Guid oldId;
+        await using (var db = await h.ContextAsync())
+        {
+            var external = await db.MediaStreams.SingleAsync(s => s.ExternalPath == sub, Ct);
+            Assert.Equal(("microdvd", "de"), (external.Codec, external.Language));
+            // Bestand vor D89: dieselbe Datei als VobSub.
+            await db.MediaStreams.Where(s => s.Id == external.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.Codec, "dvd_subtitle"), Ct);
+            oldId = external.Id;
+        }
+        // Als VobSub braucht die Datei keine Bildrate.
+        Assert.Equal(0, await CandidatesAsync(h));
+
+        await h.ScanAsync(library.Id);
+        await using (var db = await h.ContextAsync())
+        {
+            var replaced = await db.MediaStreams.SingleAsync(s => s.ExternalPath == sub, Ct);
+            Assert.Equal("microdvd", replaced.Codec);
+            Assert.NotEqual(oldId, replaced.Id);
+        }
+        Assert.Equal(1, await CandidatesAsync(h));
+
+        h.Probe.Override = path => Probe(path, 25);
+        h.Probe.Probed.Clear();
+        var job = await RunRecoveryAndWaitAsync(h);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        Assert.Equal([a], h.Probe.Probed);
+        await using var check = await h.ContextAsync();
+        var rates = await check.MediaStreams.AsNoTracking().Where(s => s.Type == MediaStreamType.Video)
+            .Join(check.MediaFiles, s => s.MediaFileId, f => f.Id, (s, f) => new { f.Path, s.FrameRate }).ToListAsync(Ct);
+        Assert.Equal(25, rates.Single(x => x.Path == a).FrameRate);
+        Assert.Null(rates.Single(x => x.Path == b).FrameRate);
+        Assert.Equal(0, await CandidatesAsync(h));
+    }
+
     private static StreamDetailsRecovery Recovery(ScanHarness h) =>
         h.Host.Services.GetServices<IModuleJobRecovery>().OfType<StreamDetailsRecovery>().Single();
 

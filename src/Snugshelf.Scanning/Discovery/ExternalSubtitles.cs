@@ -12,7 +12,8 @@ internal sealed record ExternalSubtitle(string Path, string Codec, string? Langu
 /// Findet Untertitel nach der Konvention von Plex, Jellyfin und Bazarr: <c>&lt;Video ohne Endung&gt;[.Sprache][.forced|.sdh|.cc|.default].Endung</c>.
 /// VobSub (D88 Nachzug 2): Liegt neben der <c>.sub</c> eine <c>.idx</c> gleichen Namens, ist die <c>.idx</c> die Spur
 /// (FFmpeg liest über sie Palette, Größe und Sprache, die <c>.sub</c> allein dekodiert mit geratenen Farben), je
-/// <c>id:</c>-Zeile eine Spur (<see cref="VobSubIndex"/>), die <c>.sub</c> fällt weg. Eine <c>.sub</c> ohne <c>.idx</c> bleibt Spur.
+/// <c>id:</c>-Zeile eine Spur (<see cref="VobSubIndex"/>), die <c>.sub</c> fällt weg. Eine <c>.sub</c> ohne <c>.idx</c> bleibt Spur,
+/// ihr Codec kommt aus dem Inhalt (<see cref="SubContent"/>, D89: VobSub, MicroDVD oder SubViewer, sonst keine Spur).
 /// </summary>
 internal static partial class ExternalSubtitles
 {
@@ -54,9 +55,17 @@ internal static partial class ExternalSubtitles
             var nameStem = Path.GetFileNameWithoutExtension(name);
             if (nameStem != stem && !nameStem.StartsWith(stem + ".", StringComparison.Ordinal))
                 continue;
-            if (extension.Equals(".sub", StringComparison.OrdinalIgnoreCase) && indexed.Contains(nameStem))
+            var sub = extension.Equals(".sub", StringComparison.OrdinalIgnoreCase);
+            if (sub && indexed.Contains(nameStem))
                 continue;
             var path = Path.Combine(directory, name);
+            // Ohne .idx entscheidet der Inhalt (D89): VobSub, MicroDVD, SubViewer oder keine Spur.
+            if (sub)
+            {
+                if (SubContent.Detect(path) is not { } detected)
+                    continue;
+                codec = detected;
+            }
             var subtitle = Describe(path, codec, nameStem.Length > stem.Length ? nameStem[(stem.Length + 1)..] : string.Empty);
             if (!extension.Equals(".idx", StringComparison.OrdinalIgnoreCase))
             {

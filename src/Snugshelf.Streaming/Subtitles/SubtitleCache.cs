@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Playback;
 using Snugshelf.Streaming.Ffmpeg;
 
 namespace Snugshelf.Streaming.Subtitles;
@@ -8,9 +10,25 @@ namespace Snugshelf.Streaming.Subtitles;
 /// <summary>
 /// Quelle einer Text-Untertitelspur: <see cref="Path"/> ist die Mediendatei (eingebettet, <see cref="StreamIndex"/> =
 /// ffprobe-Index) oder die externe Datei (<see cref="StreamIndex"/> leer). Der Aufrufer hat den Pfad gegen die
-/// Bibliotheksordner geprüft.
+/// Bibliotheksordner geprüft. <see cref="Demuxer"/> erzwingt das Eingabeformat (<c>-f</c>, externe MicroDVD/SubViewer,
+/// D89), <see cref="FrameRate"/> ist die Bildrate des Videos für MicroDVD (<c>-subfps</c>, eine Kopfzeile <c>{1}{1}25</c>
+/// in der Datei geht bei FFmpeg vor).
 /// </summary>
-public sealed record SubtitleSource(Guid StreamId, string Path, int? StreamIndex);
+public sealed record SubtitleSource(Guid StreamId, string Path, int? StreamIndex, string? Demuxer = null, double? FrameRate = null)
+{
+    /// <summary>
+    /// Quelle der Spur <paramref name="subtitle"/>: <paramref name="path"/> ist der geprüfte Pfad (externe Datei oder
+    /// Mediendatei), <paramref name="video"/> die Videospur derselben Datei (für die Bildrate), <c>null</c> = unbekannt.
+    /// </summary>
+    public static SubtitleSource Of(MediaStream subtitle, string path, MediaStream? video)
+    {
+        ArgumentNullException.ThrowIfNull(subtitle);
+        var external = !string.IsNullOrEmpty(subtitle.ExternalPath);
+        var demuxer = external ? SubtitleCodecs.ForcedDemuxer(subtitle.Codec) : null;
+        double? rate = demuxer == SubtitleCodecs.MicroDvd && video?.FrameRate is > 0 and var fps ? fps : null;
+        return new SubtitleSource(subtitle.Id, path, external ? null : subtitle.Index, demuxer, rate);
+    }
+}
 
 /// <summary>Ergebnis von <see cref="ISubtitleCache.GetAsync"/>: Pfad der fertigen WebVTT-Datei oder ein Fehler.</summary>
 public sealed record SubtitleFile(string? Path, string? Error)
@@ -59,6 +77,9 @@ public sealed partial class SubtitleCache(SnugshelfSettings settings, TimeProvid
         if (!info.Exists)
             return SubtitleFile.Fail("source missing");
         var key = $"{source.StreamId:N}-{info.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture)}";
+        // Die Bildrate kommt beim Bestand erst mit stream-details: dann eine neue Datei statt der mit 23,976 umgewandelten.
+        if (source.FrameRate is { } fps)
+            key += "-" + Math.Round(fps * 1000).ToString(CultureInfo.InvariantCulture);
         var target = System.IO.Path.Combine(Root, key + ".vtt");
         if (Hit(target))
             return SubtitleFile.Ok(target);
@@ -97,7 +118,12 @@ public sealed partial class SubtitleCache(SnugshelfSettings settings, TimeProvid
         Directory.CreateDirectory(Root);
         var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var map = source.StreamIndex is { } index ? $"0:{index.ToString(CultureInfo.InvariantCulture)}" : "0:s:0";
-        string[] args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-i", source.Path, "-map", map, "-c:s", "webvtt", "-f", "webvtt", temp];
+        List<string> args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2"];
+        if (source.Demuxer is { } demuxer)
+            args.AddRange(["-f", demuxer]);
+        if (source.FrameRate is { } fps)
+            args.AddRange(["-subfps", fps.ToString("R", CultureInfo.InvariantCulture)]);
+        args.AddRange(["-i", source.Path, "-map", map, "-c:s", "webvtt", "-f", "webvtt", temp]);
         Interlocked.Increment(ref _conversions);
         try
         {

@@ -122,6 +122,13 @@ public sealed class MediaStream : Entity
     /// Kanalzahl oder Abtastrate lassen sich nicht per Copy verketten). Bestand mehrteiliger Versionen trägt <c>stream-details</c> nach.
     /// </summary>
     public int? SampleRate { get; set; }
+
+    /// <summary>
+    /// Bildrate einer Videospur in Bildern je Sekunde (ffprobe <c>avg_frame_rate</c>, sonst <c>r_frame_rate</c>), leer =
+    /// unbekannt, <c>0</c> = analysiert ohne Wert (D89: MicroDVD-Untertitel zählen in Bildern, ohne Kopfzeile rechnet
+    /// FFmpeg sonst mit 23,976). Bestand mit externer MicroDVD-Datei trägt <c>stream-details</c> nach.
+    /// </summary>
+    public double? FrameRate { get; set; }
 }
 
 public enum MediaStreamType

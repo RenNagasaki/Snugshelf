@@ -63,6 +63,39 @@ public sealed class SubtitleCacheTests : IDisposable
         Assert.NotEqual(results[0].Path, changed.Path);
     }
 
+    /// <summary>
+    /// MicroDVD und SubViewer (D89) mit erzwungenem Demuxer: Zwei Zeilen erkennt FFmpeg allein nicht. Die Bildrate des Videos
+    /// rechnet die Bilder um, eine Kopfzeile <c>{1}{1}25</c> geht vor, eine spätere Bildrate gibt einen neuen Schlüssel.
+    /// </summary>
+    [Fact]
+    public async Task Microdvd_and_subviewer_are_converted_with_forced_demuxer_and_frame_rate()
+    {
+        RequireFfmpeg();
+        var cache = NewCache();
+        Directory.CreateDirectory(_root);
+        var micro = Path.Combine(_root, "movie.de.sub");
+        await File.WriteAllTextAsync(micro, "{250}{300}Hallo|Welt\n{500}{550}Zwei\n", Ct);
+        var headed = Path.Combine(_root, "movie.en.sub");
+        await File.WriteAllTextAsync(headed, "{1}{1}25\n{250}{300}Hello\n", Ct);
+        var viewer = Path.Combine(_root, "movie.fr.sub");
+        await File.WriteAllTextAsync(viewer, "[INFORMATION]\n[END INFORMATION]\n[SUBTITLE]\n00:00:10.00,00:00:12.00\nSalut\n", Ct);
+        var id = Guid.NewGuid();
+
+        var guessed = await cache.GetAsync(new SubtitleSource(id, micro, null, "microdvd"), Ct);
+        var pal = await cache.GetAsync(new SubtitleSource(id, micro, null, "microdvd", 25), Ct);
+        var header = await cache.GetAsync(new SubtitleSource(Guid.NewGuid(), headed, null, "microdvd", 24000d / 1001), Ct);
+        var viewed = await cache.GetAsync(new SubtitleSource(Guid.NewGuid(), viewer, null, "subviewer"), Ct);
+
+        Assert.Contains("00:10.427 --> 00:12.512", await File.ReadAllTextAsync(guessed.Path!, Ct), StringComparison.Ordinal);
+        var palText = await File.ReadAllTextAsync(pal.Path!, Ct);
+        Assert.Contains("00:10.000 --> 00:12.000", palText, StringComparison.Ordinal);
+        Assert.Contains("Hallo\nWelt", palText, StringComparison.Ordinal);
+        Assert.Contains("00:10.000 --> 00:12.000", await File.ReadAllTextAsync(header.Path!, Ct), StringComparison.Ordinal);
+        Assert.Contains("00:10.000 --> 00:12.000", await File.ReadAllTextAsync(viewed.Path!, Ct), StringComparison.Ordinal);
+        Assert.NotEqual(guessed.Path, pal.Path);
+        Assert.Equal(4, cache.Conversions);
+    }
+
     [Fact]
     public async Task A_missing_source_or_a_broken_file_fails_without_cache_entry()
     {

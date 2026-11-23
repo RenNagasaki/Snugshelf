@@ -47,7 +47,7 @@ Die Antwort enthält Modus, Begründung (für das Admin-Dashboard: „Transcode,
 
 | Quelle | Ziel |
 |---|---|
-| SRT, ASS, eingebettete Text-Subs | on-the-fly nach **WebVTT** (`/subtitles/{streamId}.vtt`). ASS optional später per JavaScript-Renderer (libass-wasm / JASSUB) mit Stil |
+| SRT, ASS, MicroDVD/SubViewer (`.sub` mit Text, D89), eingebettete Text-Subs | on-the-fly nach **WebVTT** (`/subtitles/{streamId}.vtt`). MicroDVD zählt in Bildern: Bildrate aus der Kopfzeile der Datei, sonst die des Videos (`MediaStream.FrameRate`), sonst 23,976. ASS optional später per JavaScript-Renderer (libass-wasm / JASSUB) mit Stil |
 | PGS, VobSub (Bild) | **einbrennen** (erzwingt Transcode), Hinweis im UI |
 | Forced-Subs | automatisch an, wenn die Audiosprache der UI-Sprache entspricht (UI-Sprache = `uiLanguage` aus `decide`, sonst `User.Locale`, D82) |
 
