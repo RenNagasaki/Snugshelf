@@ -193,7 +193,10 @@ public interface ISessionRegistry : ISessionLiveness, IActiveSessions
     /// <summary><c>GET /sessions/{id}</c>: eigene Session (Admins jede), auch beendet bis <c>Playback:StreamIdleHours</c>; sonst <c>null</c>.</summary>
     ValueTask<SessionView?> GetAsync(Guid sessionId, Guid userId, bool isAdmin, CancellationToken cancellationToken);
 
-    /// <summary>Timer <c>session-timeout</c>: schließt Sessions ohne Aktivität seit <c>Playback:StreamIdleHours</c>.</summary>
+    /// <summary>
+    /// Timer <c>session-timeout</c>: schließt Sessions ohne Aktivität seit <c>Playback:StreamIdleHours</c> und meldet Übergänge
+    /// aktiv ↔ ruhend als <c>SessionClientEvent</c> (SSE). Ergebnis: Zahl der geschlossenen Sessions.
+    /// </summary>
     Task<int> CloseIdleAsync(CancellationToken cancellationToken);
 }
 
