@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -101,13 +102,18 @@ public static class PlaybackHarness
             Runtime = TimeSpan.FromSeconds(spec.Seconds),
         };
         var info = new FileInfo(generated.Path);
-        var file = new MediaFile { MediaVersionId = version.Id, Path = generated.Path, MTime = info.LastWriteTimeUtc, Size = info.Length };
+        await using var db = await host.DbAsync(cancellationToken);
+        // Ordner der Datei wie beim Scanner: /files und /subtitles prüfen den Pfad gegen die Ordner der Bibliothek (m3-direct).
+        var folderId = await db.LibraryFolders.Where(f => f.LibraryId == libraryId).Select(f => (Guid?)f.Id).FirstOrDefaultAsync(cancellationToken);
+        var file = new MediaFile
+        {
+            MediaVersionId = version.Id, Path = generated.Path, MTime = info.LastWriteTimeUtc, Size = info.Length, LibraryFolderId = folderId,
+        };
         var streams = generated.Streams.Select(s => new MediaStream
         {
             MediaFileId = file.Id, Index = s.Index, Type = s.Type, Codec = s.Codec, Language = s.Language, Channels = s.Channels,
             IsDefault = s.IsDefault, IsForced = s.IsForced, ExternalPath = s.ExternalPath, Profile = s.Profile, BitDepth = s.BitDepth,
         }).ToList();
-        await using var db = await host.DbAsync(cancellationToken);
         db.AddRange(item, version, file);
         db.AddRange(streams);
         await db.SaveChangesAsync(cancellationToken);

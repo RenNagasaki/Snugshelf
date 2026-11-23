@@ -56,13 +56,14 @@ public sealed class PlaybackFlowTests(PostgresFixture postgres)
         var track = Assert.Single(decided.Subtitles);
         Assert.Equal(media.SubtitleId, track.StreamId);
         Assert.Equal("en", track.Language);
-        // Geprüft, bis zur Auslieferung (m3-direct) 501. Fremde Datei derselben Session: 403.
-        Assert.Equal(HttpStatusCode.NotImplemented, (await GetAnonymousAsync(host, decided.StreamUrl)).StatusCode);
+        // Die Testdatei gibt es nicht auf der Platte (AddMovieAsync): 404 nach bestandener Prüfung, Auslieferung mit Range in
+        // Direct/DirectPlayTests. Fremde Datei derselben Session: 403.
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAnonymousAsync(host, decided.StreamUrl)).StatusCode);
         var token = decided.StreamUrl[(decided.StreamUrl.IndexOf("st=", StringComparison.Ordinal) + 3)..];
         var foreign = await GetAnonymousAsync(host, $"api/v1/files/{media.OtherFileId}?st={token}");
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
         Assert.Equal(PlaybackErrors.NotInSession, await AuthHost.CodeAsync(foreign, Ct));
-        Assert.Equal(HttpStatusCode.NotImplemented, (await GetAnonymousAsync(host, track.Url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAnonymousAsync(host, track.Url)).StatusCode);
         var broken = await GetAnonymousAsync(host, $"api/v1/files/{media.FileId}?st=s1.broken");
         Assert.Equal(HttpStatusCode.Unauthorized, broken.StatusCode);
         Assert.Equal("media.token_invalid", await AuthHost.CodeAsync(broken, Ct));

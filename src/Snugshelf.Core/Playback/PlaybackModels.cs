@@ -102,22 +102,28 @@ public sealed record PlaybackPrefs(string? AudioLang = null, SubtitleMode? Subti
     /// <summary>Normalisiert die Sprachen und prüft alles. Fehlertext für 400 <c>request.invalid</c> oder <c>null</c>.</summary>
     public (PlaybackPrefs? Value, string? Error) Normalize()
     {
-        var audio = PlaybackLanguages.Normalize(AudioLang);
-        if (!string.IsNullOrWhiteSpace(AudioLang) && audio is null)
-            return (null, $"Unknown audio language '{AudioLang}'.");
-        var subtitle = PlaybackLanguages.Normalize(SubtitleLang);
-        if (!string.IsNullOrWhiteSpace(SubtitleLang) && subtitle is null)
-            return (null, $"Unknown subtitle language '{SubtitleLang}'.");
+        if (LanguageError(AudioLang, SubtitleMode, SubtitleLang, out var audio, out var subtitle) is { } error)
+            return (null, error);
         if (MaxQuality is not null && !MaxQualities.IsValid(MaxQuality))
             return (null, $"Unknown maxQuality '{MaxQuality}'.");
-        if (SubtitleMode is { } mode && !Enum.IsDefined(mode))
-            return (null, "Unknown subtitleMode.");
         return (new PlaybackPrefs(audio, SubtitleMode, subtitle, MaxQuality), null);
+    }
+
+    /// <summary>Gemeinsame Prüfung für User- und Serien-Präferenzen (<see cref="ShowPrefsView"/>): Sprachen normalisiert, Modus bekannt.</summary>
+    internal static string? LanguageError(string? audioLang, SubtitleMode? subtitleMode, string? subtitleLang, out string? audio, out string? subtitle)
+    {
+        audio = PlaybackLanguages.Normalize(audioLang);
+        subtitle = PlaybackLanguages.Normalize(subtitleLang);
+        if (!string.IsNullOrWhiteSpace(audioLang) && audio is null)
+            return $"Unknown audio language '{audioLang}'.";
+        if (!string.IsNullOrWhiteSpace(subtitleLang) && subtitle is null)
+            return $"Unknown subtitle language '{subtitleLang}'.";
+        return subtitleMode is { } mode && !Enum.IsDefined(mode) ? "Unknown subtitleMode." : null;
     }
 }
 
 /// <summary>Gemerkte Spurwahl je Serie (<c>UserShowPrefs</c>), nur die gesetzten Felder.</summary>
-public sealed record ShowPlaybackPrefs(Guid ShowId, string? AudioLang, SubtitleMode? SubtitleMode);
+public sealed record ShowPlaybackPrefs(Guid ShowId, string? AudioLang, SubtitleMode? SubtitleMode, string? SubtitleLang = null);
 
 /// <summary>
 /// Was der Server transkodieren kann (<see cref="ITranscodeCapabilities"/>, Selbsttest von <c>m3-transcode</c>).
@@ -187,7 +193,7 @@ public sealed record PlaybackDecisionInput(
 /// Was <c>DecideFlow</c> nach einer ausdrücklichen Spurwahl einer Episode an die Serie schreibt (<c>UserShowPrefs</c>), aus
 /// <see cref="IPlaybackDecider.ShowPrefsFor"/>. <c>null</c>-Felder bleiben unverändert (Welle 0b, H-6).
 /// </summary>
-public sealed record ShowPrefsChange(string? AudioLang, SubtitleMode? SubtitleMode);
+public sealed record ShowPrefsChange(string? AudioLang, SubtitleMode? SubtitleMode, string? SubtitleLang = null);
 
 /// <summary>Zustand einer Session aus Sicht der API (D30, D35).</summary>
 public enum SessionState

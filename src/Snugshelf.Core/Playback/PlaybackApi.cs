@@ -93,3 +93,19 @@ public sealed record TranscodingSelfTest(DateTimeOffset TestedAt, string? Sugges
 
 /// <summary>Ein Encoder im Selbsttest. <see cref="Error"/>: erste Zeile der FFmpeg-Meldung, ohne Pfade.</summary>
 public sealed record EncoderTest(string Encoder, bool Ok, string? Error = null);
+
+/// <summary>
+/// Spurwahl je Serie (<c>GET/PUT /items/{id}/playback-prefs</c>, D83): Audiosprache, Untertitelmodus und Untertitelsprache
+/// (ISO 639-2/B) des angemeldeten Users für eine Serie. <c>null</c> = es gilt die Präferenz des Users (<c>PlaybackPrefs</c>).
+/// Gemerkt wird auch ohne diesen Aufruf: eine ausdrückliche Spurwahl bei einer Episode schreibt dieselben Felder.
+/// </summary>
+public sealed record ShowPrefsView(string? AudioLang = null, SubtitleMode? SubtitleMode = null, string? SubtitleLang = null)
+{
+    /// <summary>Normalisiert die Sprachen und prüft alles. Fehlertext für 400 <c>request.invalid</c> oder <c>null</c>.</summary>
+    public (ShowPrefsView? Value, string? Error) Normalize()
+    {
+        return PlaybackPrefs.LanguageError(AudioLang, SubtitleMode, SubtitleLang, out var audio, out var subtitle) is { } error
+            ? (null, error)
+            : (new ShowPrefsView(audio, SubtitleMode, subtitle), null);
+    }
+}

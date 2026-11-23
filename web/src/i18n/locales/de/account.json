@@ -10,6 +10,31 @@
     "passwordChanged": "Passwort geändert. Andere Geräte müssen sich neu anmelden.",
     "logoutAll": "Abmelden auf allen Geräten",
     "logoutAllText": "Beendet alle Anmeldungen dieses Kontos, auch hier.",
-    "logoutAllConfirm": "Ja, überall abmelden"
+    "logoutAllConfirm": "Ja, überall abmelden",
+    "playback": {
+      "title": "Wiedergabe",
+      "text": "Gilt für jeden Film und jede Folge. Was du im Player für eine Serie wählst, merkt sich Snugshelf für diese Serie.",
+      "audioLang": "Audiosprache",
+      "original": "Original",
+      "subtitleMode": "Untertitel",
+      "subtitleLang": "Untertitelsprache",
+      "interfaceLanguage": "Sprache der Oberfläche",
+      "maxQuality": "Höchste Qualität",
+      "save": "Wiedergabe speichern",
+      "saved": "Wiedergabe-Einstellungen gespeichert.",
+      "modes": {
+        "forced": "Nur Forced (Übersetzung fremdsprachiger Stellen)",
+        "off": "Aus",
+        "always": "Immer",
+        "foreignAudio": "Wenn das Audio in einer anderen Sprache ist"
+      },
+      "qualities": {
+        "original": "Original",
+        "2160p": "4K (2160p)",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p"
+      }
+    }
   }
 }

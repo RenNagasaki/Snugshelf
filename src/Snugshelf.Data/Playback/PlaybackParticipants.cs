@@ -115,6 +115,7 @@ public sealed class PlaybackMergeParticipant : IItemMergeParticipant
                         ShowId = pair.IntoItemId,
                         AudioLang = source.AudioLang,
                         SubtitleMode = source.SubtitleMode,
+                        SubtitleLang = source.SubtitleLang,
                     });
                 }
                 db.UserShowPrefs.Remove(source);

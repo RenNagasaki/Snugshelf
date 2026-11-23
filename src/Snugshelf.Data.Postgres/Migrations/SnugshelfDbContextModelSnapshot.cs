@@ -1304,6 +1304,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
+                    b.Property<string>("SubtitleLang")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.Property<string>("SubtitleMode")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");

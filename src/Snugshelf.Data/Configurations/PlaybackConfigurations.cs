@@ -39,6 +39,7 @@ internal sealed class UserShowPrefsConfiguration : IEntityTypeConfiguration<User
         builder.HasKey(p => new { p.UserId, p.ShowId });
         builder.Property(p => p.AudioLang).HasMaxLength(UserShowPrefs.MaxLanguageLength);
         builder.Property(p => p.SubtitleMode).HasConversion<string>().HasMaxLength(16);
+        builder.Property(p => p.SubtitleLang).HasMaxLength(UserShowPrefs.MaxLanguageLength);
         builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(p => p.ShowId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(p => p.ShowId);

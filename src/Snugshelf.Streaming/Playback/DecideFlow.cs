@@ -89,7 +89,7 @@ public sealed class DecideFlow(
         if (showId is { } sid)
         {
             show = await db.UserShowPrefs.AsNoTracking().Where(p => p.UserId == userId && p.ShowId == sid)
-                .Select(p => new ShowPlaybackPrefs(p.ShowId, p.AudioLang, p.SubtitleMode)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+                .Select(p => new ShowPlaybackPrefs(p.ShowId, p.AudioLang, p.SubtitleMode, p.SubtitleLang)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var maxBitrate = PlaybackLimits.Min(request.MaxBitrate, request.DeviceProfile.MaxBitrate);
@@ -111,7 +111,7 @@ public sealed class DecideFlow(
             return PlaybackResult<DecideResponse>.Fail(started.Failure!);
 
         if (showId is { } target && decider.ShowPrefsFor(input, decision) is { } change)
-            await showPrefs.WriteAsync(userId, target, change.AudioLang, change.SubtitleMode, cancellationToken).ConfigureAwait(false);
+            await showPrefs.WriteAsync(userId, target, change, cancellationToken).ConfigureAwait(false);
 
         var token = signer.SignSession(session.SessionId, userId);
         var url = factory.CreateUrl(new StreamUrlRequest(session.SessionId, token, decision, version));

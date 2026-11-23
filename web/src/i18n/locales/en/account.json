@@ -10,6 +10,31 @@
     "passwordChanged": "Password changed. Other devices have to sign in again.",
     "logoutAll": "Sign out on all devices",
     "logoutAllText": "Ends every sign-in of this account, including this one.",
-    "logoutAllConfirm": "Yes, sign out everywhere"
+    "logoutAllConfirm": "Yes, sign out everywhere",
+    "playback": {
+      "title": "Playback",
+      "text": "Used for every movie and episode. Choices you make in the player for a show are remembered for that show.",
+      "audioLang": "Audio language",
+      "original": "Original",
+      "subtitleMode": "Subtitles",
+      "subtitleLang": "Subtitle language",
+      "interfaceLanguage": "Language of the interface",
+      "maxQuality": "Maximum quality",
+      "save": "Save playback settings",
+      "saved": "Playback settings saved.",
+      "modes": {
+        "forced": "Only forced (translations of foreign dialogue)",
+        "off": "Off",
+        "always": "Always",
+        "foreignAudio": "When the audio is in another language"
+      },
+      "qualities": {
+        "original": "Original",
+        "2160p": "4K (2160p)",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p"
+      }
+    }
   }
 }

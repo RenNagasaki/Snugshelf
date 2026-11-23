@@ -1281,6 +1281,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SubtitleLang")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SubtitleMode")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");

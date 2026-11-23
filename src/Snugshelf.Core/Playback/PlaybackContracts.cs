@@ -132,7 +132,13 @@ public sealed record StreamUrlRequest(Guid SessionId, string Token, PlaybackDeci
 /// </summary>
 public interface IShowPrefsWriter
 {
-    Task WriteAsync(Guid userId, Guid showId, string? audioLang, SubtitleMode? subtitleMode, CancellationToken cancellationToken);
+    Task WriteAsync(Guid userId, Guid showId, ShowPrefsChange change, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ersetzt die Präferenzen der Serie ganz (<c>PUT /items/{id}/playback-prefs</c>, D83). Alle Felder <c>null</c> löscht die
+    /// Zeile, dann gelten wieder die Präferenzen des Users. Sprachen sind schon normalisiert.
+    /// </summary>
+    Task ReplaceAsync(Guid userId, Guid showId, ShowPrefsView prefs, CancellationToken cancellationToken);
 }
 
 /// <summary>Offene Sessions im Speicher (eine Instanz, D26): Limits, Medien-Requests und <c>GET /activity</c>.</summary>

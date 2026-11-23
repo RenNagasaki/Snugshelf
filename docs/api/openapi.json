@@ -1092,6 +1092,140 @@
         }
       }
     },
+    "/api/v1/items/{id}/playback-prefs": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Track preferences of the signed-in user for a show: audio language, subtitle mode and subtitle language. Null fields fall back to the user's playbackPrefs.",
+        "description": "400 request.invalid (not a show). 404 item.not_found (also for items the user may not see).",
+        "operationId": "getShowPlaybackPrefs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowPrefsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Replace the track preferences of the signed-in user for a show. All fields null removes them, then the user's playbackPrefs apply.",
+        "description": "Choosing a track while playing an episode updates the same fields. 400 request.invalid (not a show, unknown language or mode). 404 item.not_found (also for items the user may not see).",
+        "operationId": "setShowPlaybackPrefs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowPrefsView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowPrefsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stream/{sessionId}/{st}/{path}": {
       "get": {
         "tags": [
@@ -4361,7 +4495,7 @@
           "Media"
         ],
         "summary": "A media file of the session's version for direct play, with range requests. Needs st from decide, no header.",
-        "description": "401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.",
+        "description": "200 or 206 with the bytes (Content-Type from the container, ETag from size and mtime, If-Range). 416 for a range outside the file. 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.",
         "operationId": "getMediaFile",
         "parameters": [
           {
@@ -4414,6 +4548,15 @@
                 }
               }
             }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "206": {
+            "description": "Partial Content"
+          },
+          "416": {
+            "description": "Range Not Satisfiable"
           }
         }
       }
@@ -4424,7 +4567,7 @@
           "Media"
         ],
         "summary": "A text subtitle track of the session's version as WebVTT. Needs st from decide, no header.",
-        "description": "401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.",
+        "description": "Image subtitles (PGS, VobSub) are burned in and answer 404 here. 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached. 500 server.internal_error when the conversion fails.",
         "operationId": "getSubtitle",
         "parameters": [
           {
@@ -4470,6 +4613,19 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "500": {
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7054,6 +7210,33 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ShowPrefsView": {
+        "type": "object",
+        "properties": {
+          "audioLang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitleMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubtitleMode"
+              }
+            ]
+          },
+          "subtitleLang": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
