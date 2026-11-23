@@ -70,6 +70,17 @@ Standard pro User: bevorzugte Audiosprache, sonst Original, und Untertitelmodus 
 - Daraus entstehen `UserItemState` und der Hub „Weiterschauen". Ein gesehenes Item, das erneut über `Playback:ResumeMinSeconds` angespielt wird, steht mit seiner Position wieder in „Weiterschauen“ (wie Plex), ab der Gesehen-Schwelle ist der Fortsetzen-Punkt wieder 0. „Nächste Folge" = erste ungesehene Episode nach der zuletzt gesehenen.
 - Überschreitet eine Session die Gesehen-Schwelle (auch per Seek), entsteht sofort ein `PlayEvent` (`Origin=Session`, D22/D28), höchstens eins pro Session. Event und `Watched` gehen am Fortschrittspuffer vorbei direkt in die DB. Die Position in `UserItemState` schreibt der Sink direkt je Meldung in einer kurzen Transaktion, ohne eigenen Puffer (M3 Welle 0d, D84). Nach dem Speichern sendet er `progress` (mit `watched`), beim Gesehen-Übergang zusätzlich `item-state` für Item, Staffel und Serie. Anspielen ab `Playback:ResumeMinSeconds` (2 min) setzt `UserItemState.LastResumedAt` und darüber `LastPlayedAt`. Genaue Regeln: [DATA_MODEL.md](DATA_MODEL.md). Die Wiedergabe-Historie (wer, was, wann; eigene per `GET /users/me/history`) und die Sessions (Modus, Gerät) bieten die Auswertungen, für die man sonst Tautulli braucht, und füttern die Lösch-Regeln („zuletzt gesehen").
 
+### Fortschritt unter Schreiblast (B1-p, Nachzug M3, 2026-11-23)
+
+Benchmark B1 aus M1 (`ScanWritersBenchmark`, Vollscan von 50.000 Dateien, danach `metadata-refresh` gegen ein langsames Fake-TMDB) mit 10 echten Wiedergabe-Sessions statt der synthetischen Schreiber: Jede meldet je Sekunde `POST /sessions/{id}/progress` über HTTP (Session-Register mit Schreibpuffer, `ProgressSink`, Anmeldung). Ein Player meldet alle 10 s, die Last entspricht also 100 Zuschauern. Referenzumgebung: Container mit 4 CPU/8 GB auf NVMe, SQLite, Release-Build, im selben Lauf B1 mit den synthetischen Schreibern zum Vergleich (27 min für beide).
+
+| | Scan (s) | Schreibvorgänge p95 / max / > 1 s | Refresh (s) | Schreibvorgänge p95 / max / > 1 s |
+|---|---|---|---|---|
+| B1-p (echte Meldungen) | 218,7 | 2.147: 7 ms / 4.106 ms / 1 | 605,0 | 6.050: 3 ms / 230 ms / 0 |
+| B1 (synthetisch) | 199,9 | 1.999: 4 ms / 34 ms / 0 | 602,6 | 6.024: 2 ms / 180 ms / 0 |
+
+In beiden Varianten kein `SQLITE_BUSY` (weder in den Antworten noch in den Logs), keine gescheiterte Meldung, Scan und beide Refresh-Jobs erfolgreich. Die erste Meldung je Session (Laufzeit laden, Anspielen mit Neuaufbau von `PlayCount`) brauchte höchstens 101 ms. Eine Meldung während des Scans wartete einmal 4,1 s auf die Schreibsperre (Grenze 30 s, DATABASE „Wartezeit auf die Schreibsperre“). Ein Player meldet 10 s später erneut, verloren geht dabei nichts. **Folge für D84:** Ein eigener Puffer für `UserItemState` ist nicht nötig. Test: `ScanWritersBenchmark.Full_scan_of_50000_files_with_10_playback_sessions` (`tools/bench.sh`).
+
 ## Spikes M3 (2026-11-22)
 
 Vor der Welle 0 von M3 (Regel „Recherche zuerst“). Gemessen auf einem Entwicklerrechner (macOS, 18 Kerne, NVMe), nicht auf der Referenz-Hardware: Die Remux-Zahlen dort sind Vorab-Werte, der Referenzlauf im Container mit 4 CPU/8 GB (Nachzug M3, 2026-11-23) steht unter „Durchsatz Direct Play und 4K-Remux“. Aussagen über fremde Player sind gegen Doku und Quellcode der Hersteller geprüft (Stand 2026-11-22), das Browser-Verhalten zusätzlich im eigenen Test.

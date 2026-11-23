@@ -20,6 +20,7 @@ namespace Snugshelf.IntegrationTests.Auth;
 /// <summary>
 /// Echter Host mit echter Anmeldung auf einer frischen DB, mit Fake-Clock (ab jetzt) und großzügiger Policy
 /// <c>auth</c>. <see cref="RestartAsync"/> startet einen neuen Host auf derselben DB und denselben Schlüsseln.
+/// <see cref="StartWithSystemClockAsync"/> läuft mit der echten Uhr (Benchmarks mit Scheduler und Timern).
 /// </summary>
 public sealed class AuthHost : IAsyncDisposable
 {
@@ -28,15 +29,18 @@ public sealed class AuthHost : IAsyncDisposable
     private readonly TestDatabase _db;
     private readonly (string Key, string? Value)[] _settings;
     private readonly Action<IServiceCollection>? _extra;
+    private readonly bool _systemClock;
 
-    private AuthHost(TestDatabase db, (string Key, string? Value)[] settings, Action<IServiceCollection>? extra, FakeTimeProvider clock)
+    private AuthHost(TestDatabase db, (string Key, string? Value)[] settings, Action<IServiceCollection>? extra, FakeTimeProvider clock, bool systemClock)
     {
         _db = db;
         _settings = settings;
         _extra = extra;
+        _systemClock = systemClock;
         Clock = clock;
     }
 
+    /// <summary>Uhr des Hosts. Nach <see cref="StartWithSystemClockAsync"/> ohne Wirkung (der Host nutzt die Systemuhr).</summary>
     public FakeTimeProvider Clock { get; }
 
     public TestHost Host { get; private set; } = null!;
@@ -45,11 +49,20 @@ public sealed class AuthHost : IAsyncDisposable
 
     public TestDatabase Database => _db;
 
-    public static async Task<AuthHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
-        Action<IServiceCollection>? extra = null, params (string Key, string? Value)[] settings)
+    public static Task<AuthHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
+        Action<IServiceCollection>? extra = null, params (string Key, string? Value)[] settings) =>
+        CreateAsync(kind, postgres, cancellationToken, extra, settings, systemClock: false);
+
+    /// <summary>Wie <see cref="StartAsync"/>, aber mit der Systemuhr: Scheduler, Timer und Puffer laufen in Echtzeit.</summary>
+    public static Task<AuthHost> StartWithSystemClockAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
+        Action<IServiceCollection>? extra = null, params (string Key, string? Value)[] settings) =>
+        CreateAsync(kind, postgres, cancellationToken, extra, settings, systemClock: true);
+
+    private static async Task<AuthHost> CreateAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
+        Action<IServiceCollection>? extra, (string Key, string? Value)[] settings, bool systemClock)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, cancellationToken);
-        var host = new AuthHost(db, settings, extra, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var host = new AuthHost(db, settings, extra, new FakeTimeProvider(DateTimeOffset.UtcNow), systemClock);
         await host.StartHostAsync(cancellationToken);
         return host;
     }
@@ -58,7 +71,8 @@ public sealed class AuthHost : IAsyncDisposable
     {
         Host = await _db.StartHostAsync(s =>
         {
-            s.AddSingleton<TimeProvider>(Clock);
+            if (!_systemClock)
+                s.AddSingleton<TimeProvider>(Clock);
             s.Configure<RateLimitOptions>(o => o.Auth.PermitLimit = 1000);
             _extra?.Invoke(s);
         }, cancellationToken, _settings);
@@ -97,7 +111,7 @@ public sealed class AuthHost : IAsyncDisposable
             NameKey = User.NormalizeName(name),
             PasswordHash = Service<IPasswordHasher>().Hash(password),
             Role = role,
-            CreatedAt = Clock.GetUtcNow(),
+            CreatedAt = _systemClock ? DateTimeOffset.UtcNow : Clock.GetUtcNow(),
         };
         await using var db = await DbAsync(cancellationToken);
         db.Users.Add(user);
