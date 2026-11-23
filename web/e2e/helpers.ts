@@ -37,6 +37,19 @@ export async function withBearer(page: Page, action: () => Promise<void>): Promi
   return bearer((await authorized).headers());
 }
 
+/**
+ * Führt eine Eingabe aus, die genau einen schreibenden API-Request auslöst (PUT, PATCH, POST, DELETE), und wartet auf
+ * seine erfolgreiche Antwort. Nötig vor `page.reload()`, wenn die Anzeige den Stand vorab zeigt (z. B. `useSetItemState`):
+ * Ein Reload bricht den laufenden Request ab, der Server verwirft die Änderung dann mit dem Abbruch des Requests.
+ * Nacheinander aufrufen, damit jede Antwort zu ihrer Eingabe gehört.
+ */
+export async function saved(page: Page, action: () => Promise<unknown>) {
+  const response = page.waitForResponse((r) => !['GET', 'HEAD'].includes(r.request().method()) && r.url().includes('/api/v1/'));
+  await action();
+  const done = await response;
+  expect(done.ok(), `${done.request().method()} ${done.url()} → ${String(done.status())}`).toBe(true);
+}
+
 /** Wartet, bis ein Job `succeeded` ist (`authorization` = `Bearer …` eines Admins). */
 export async function waitForJob(api: APIRequestContext, authorization: string, id: string) {
   await expect
