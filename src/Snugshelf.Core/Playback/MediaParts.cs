@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Core.Playback;
@@ -55,8 +56,40 @@ public static class MediaParts
         if (parts.Any(f => f.MissingSince is not null))
             return PlaybackErrors.PartsUnavailable;
         var layout = Layout(parts[0]);
-        return parts.Skip(1).All(p => Layout(p).SequenceEqual(layout)) ? null : PlaybackErrors.PartsIncompatible;
+        if (!parts.Skip(1).All(p => Layout(p).SequenceEqual(layout)))
+            return PlaybackErrors.PartsIncompatible;
+        // Abweichendes Audio, das sich hinter dem Concat-Demuxer nicht dekodieren lässt (D88 Nachzug 2).
+        var audio = parts[0].Streams.Where(s => s.Type == MediaStreamType.Audio && s.ExternalPath is null);
+        return audio.Any(a => AudioDiffers(version, a) && !SelfDescribing(a)) ? PlaybackErrors.PartsIncompatible : null;
     }
+
+    /// <summary>
+    /// Audio-Codecs, deren Frames Kanalzahl und Abtastrate selbst tragen (ffprobe-Namen). Nur sie dekodiert FFmpeg hinter
+    /// dem Concat-Demuxer über einen Wechsel hinweg. AAC, Opus, Vorbis, FLAC und PCM hängen an den Parametern von Teil 1
+    /// (Extradata bzw. Container), Teil 2 fällt dann aus (gemessen mit AAC 6 → 2 Kanäle, D88 Nachzug 2).
+    /// </summary>
+    private static readonly FrozenSet<string> SelfDescribingAudio =
+        new[] { "ac3", "eac3", "dts", "mp3", "mp2" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static bool SelfDescribing(MediaStream audio) => audio.Codec is { } codec && SelfDescribingAudio.Contains(codec);
+
+    /// <summary>
+    /// Die Audiospur <paramref name="audio"/> aus Teil 1 hat in einem anderen Teil eine andere Kanalzahl oder Abtastrate
+    /// (D88 Nachzug 2). Copy bräche (das fMP4-Init trägt nur eine Parameterliste), also neu kodieren mit festen Werten von
+    /// Teil 1. Lässt sich der Codec über den Wechsel nicht dekodieren, ist die Version schon über <see cref="Problem"/>
+    /// nicht abspielbar. Unbekannt (leer, <c>SampleRate = 0</c>) gilt als gleich. Bei einer Datei immer <c>false</c>.
+    /// </summary>
+    public static bool AudioDiffers(MediaVersion version, MediaStream audio)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(audio);
+        if (!IsMultiPart(version) || audio.Type != MediaStreamType.Audio || audio.ExternalPath is not null)
+            return false;
+        return Ordered(version).Skip(1).Any(part => Counterpart(audio, part) is { } other
+            && !(Same(audio.Channels, other.Channels) && Same(Known(audio.SampleRate), Known(other.SampleRate))));
+    }
+
+    private static int? Known(int? value) => value is > 0 ? value : null;
 
     /// <summary>
     /// Die Videospuren der Teile unterscheiden sich in Breite, Höhe, Profil oder Bittiefe (D88 Nachzug). Abspielbar bleibt

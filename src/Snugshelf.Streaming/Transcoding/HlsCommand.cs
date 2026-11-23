@@ -7,7 +7,10 @@ namespace Snugshelf.Streaming.Transcoding;
 /// <summary>Ein einzubrennender Untertitel: Bild (PGS, VobSub) per Overlay oder Text per <c>subtitles</c>-Filter (libass).</summary>
 /// <param name="Image">Bild-Untertitel (Overlay), sonst Text.</param>
 /// <param name="ExternalPath">Externe Datei, sonst eingebettet in der Quelle.</param>
-/// <param name="StreamIndex">Eingebettet: absoluter Stream-Index (Overlay) bzw. Index unter den Untertiteln (<c>si</c>).</param>
+/// <param name="StreamIndex">
+/// Eingebettet: absoluter Stream-Index (Overlay) bzw. Index unter den Untertiteln (<c>si</c>). Extern als Bild: Spur in der
+/// Datei (<c>MediaStream.ExternalStreamIndex</c>, eine <c>.idx</c> mit mehreren Sprachen), sonst 0.
+/// </param>
 /// <param name="Concat">
 /// <paramref name="ExternalPath"/> ist eine ffconcat-Liste der externen Bild-Untertitel aller Teile (D88 Nachzug), mit
 /// denselben Längen wie die Liste der Teile.
@@ -18,6 +21,8 @@ public sealed record BurnSubtitle(bool Image, string? ExternalPath, int StreamIn
 /// Ein FFmpeg-Lauf einer Session ab einem Segment (<see cref="HlsCommand.Build"/>). <see cref="ConcatInput"/>:
 /// <see cref="SourcePath"/> ist eine Liste für den Concat-Demuxer (<see cref="ConcatList"/>, D88). <see cref="FrameSize"/>:
 /// feste Ausgabegröße bei Teilen mit unterschiedlichem Video (D88 Nachzug), der Encoder verträgt keinen Größenwechsel.
+/// <see cref="AudioSampleRate"/>: feste Abtastrate beim Neukodieren, wenn das Audio der Teile abweicht (D88 Nachzug 2,
+/// die Kanäle stehen schon in <see cref="PlaybackDecision.AudioChannels"/>).
 /// </summary>
 public sealed record HlsJob(
     string SourcePath,
@@ -37,7 +42,8 @@ public sealed record HlsJob(
     double ReadRate = HlsCommand.DefaultReadRate,
     int SegmentsAhead = 5,
     bool ConcatInput = false,
-    (int Width, int Height)? FrameSize = null);
+    (int Width, int Height)? FrameSize = null,
+    int? AudioSampleRate = null);
 
 /// <summary>
 /// Kommandozeile für FFmpeg nach HLS-fMP4 (PLAYBACK „Transcoding“, Entscheidung H-5 in <see cref="HlsPlan"/>). Immer
@@ -133,7 +139,7 @@ public static class HlsCommand
                 args.AddRange(["-tag:v", "hvc1"]);
         }
         if (job.AudioIndex is not null)
-            args.AddRange(AudioEncoding(job.Decision));
+            args.AddRange(AudioEncoding(job.Decision, job.AudioSampleRate));
 
         args.AddRange(["-output_ts_offset", TimestampOffset.ToString("0.###", inv), "-max_muxing_queue_size", "2048",
             "-f", "hls", "-hls_time", job.VideoIndex is null ? HlsPlan.SegmentSeconds.ToString(inv) : "0",
@@ -188,7 +194,7 @@ public static class HlsCommand
         var source = $"[0:{video.ToString(inv)}]";
         if (job.Burn is { Image: true } image)
         {
-            var overlay = image.ExternalPath is not null ? "[1:0]" : $"[0:{image.StreamIndex.ToString(inv)}]";
+            var overlay = image.ExternalPath is not null ? $"[1:{image.StreamIndex.ToString(inv)}]" : $"[0:{image.StreamIndex.ToString(inv)}]";
             return $"{source}{overlay}overlay=eof_action=pass,{string.Join(',', chain)}[v]";
         }
         return $"{source}{string.Join(',', chain)}[v]";
@@ -230,7 +236,7 @@ public static class HlsCommand
         return args;
     }
 
-    private static IEnumerable<string> AudioEncoding(PlaybackDecision decision)
+    private static IEnumerable<string> AudioEncoding(PlaybackDecision decision, int? sampleRate)
     {
         if (decision.AudioCopy)
             return ["-c:a", "copy"];
@@ -246,6 +252,8 @@ public static class HlsCommand
         var args = new List<string> { "-c:a", encoder, "-b:a", Bits(AudioBitrate(decision)) };
         if (decision.AudioChannels is { } channels)
             args.AddRange(["-ac", channels.ToString(CultureInfo.InvariantCulture)]);
+        if (sampleRate is > 0 and var rate)
+            args.AddRange(["-ar", rate.ToString(CultureInfo.InvariantCulture)]);
         return args;
     }
 
@@ -291,8 +299,10 @@ public static class ConcatList
     /// Versätze der Teile fest, dieselben wie in <see cref="KeyframeList.Concat"/>. Mit <paramref name="inpoints"/> je Teil
     /// <c>inpoint</c>: Ohne zieht der Demuxer die eigene Startzeit der Datei ab, bei einer Untertitel-Datei ist das der erste
     /// Untertitel (gemessen: alle um diesen Wert zu früh). Für Untertitel deshalb die Startzeit des Video-Teils (D88 Nachzug).
+    /// Ein Eintrag <c>null</c> lässt <c>inpoint</c> weg: Eine VobSub-<c>.idx</c> beginnt schon bei 0, ein <c>inpoint</c> vor
+    /// ihrem ersten Untertitel bricht das Öffnen ab („Result too large“, gemessen, D88 Nachzug 2).
     /// </summary>
-    public static string Build(IReadOnlyList<(string Path, double Duration)> parts, IReadOnlyList<double>? inpoints = null)
+    public static string Build(IReadOnlyList<(string Path, double Duration)> parts, IReadOnlyList<double?>? inpoints = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
         if (inpoints is not null && inpoints.Count != parts.Count)
@@ -303,8 +313,8 @@ public static class ConcatList
         {
             var (path, duration) = parts[i];
             builder.Append("file '").Append(path.Replace("'", "'\\''", StringComparison.Ordinal)).Append("'\n");
-            if (inpoints is not null)
-                builder.Append(inv, $"inpoint {inpoints[i]:0.######}\n");
+            if (inpoints?[i] is { } inpoint)
+                builder.Append(inv, $"inpoint {inpoint:0.######}\n");
             builder.Append(inv, $"duration {duration:0.######}\n");
         }
         return builder.ToString();

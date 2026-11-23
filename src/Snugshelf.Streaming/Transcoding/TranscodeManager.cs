@@ -440,7 +440,8 @@ public sealed partial class TranscodeManager(
         var source = state.Source;
         var job = new HlsJob(source.Path, state.Folder, state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
             state.Decision.VideoCopy ? null : source.Burn, source.Hdr, source.Height, settings.Transcode.VaapiDevice, features.Filters, options.Threads,
-            options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat, state.Decision.VideoCopy ? null : source.FrameSize);
+            options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat, state.Decision.VideoCopy ? null : source.FrameSize,
+            state.Decision.AudioCopy ? null : source.AudioSampleRate);
         var (process, errors) = FfmpegTools.Start(ffmpeg, HlsCommand.Build(job));
         var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder);
         run.Monitor = Task.Run(() => MonitorAsync(run, state));
@@ -669,14 +670,18 @@ public sealed partial class TranscodeManager(
         if (source.BurnParts is { } subtitles && subtitles.Count == parts.Count && burn is { Image: true })
         {
             // Externe Bild-Untertitel aller Teile (D88 Nachzug): dieselben Längen, damit Teil k ab derselben Zeit beginnt,
-            // inpoint = Startzeit des Video-Teils, damit die Zeiten der Untertitel-Datei relativ zu ihm bleiben.
+            // inpoint = Startzeit des Video-Teils, damit die Zeiten der Untertitel-Datei relativ zu ihm bleiben. Nicht bei einer
+            // .idx (D88 Nachzug 2): Sie beginnt bei 0, ein inpoint vor dem ersten Untertitel bricht das Öffnen ab.
             var subtitleList = Path.Combine(folder, ConcatList.SubtitleFileName);
-            var subtitleText = ConcatList.Build([.. subtitles.Select((p, i) => (p, lists[i].Duration))], [.. lists.Select(l => l.StartTime)]);
+            var subtitleText = ConcatList.Build([.. subtitles.Select((p, i) => (p, lists[i].Duration))],
+                [.. lists.Select((l, i) => IsVobSubIndex(subtitles[i]) ? (double?)null : l.StartTime)]);
             await File.WriteAllTextAsync(subtitleList, subtitleText, cancellationToken).ConfigureAwait(false);
             burn = burn with { ExternalPath = subtitleList, Concat = true };
         }
         return (plan, source with { Path = list, Concat = true, Burn = burn });
     }
+
+    private static bool IsVobSubIndex(string path) => Path.GetExtension(path).Equals(".idx", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<HlsPlan> TranscodePlanAsync(SourceInfo source, CancellationToken cancellationToken)
     {
@@ -711,7 +716,7 @@ public sealed partial class TranscodeManager(
         if (decision.Burn && streams.FirstOrDefault(s => s.Id == decision.SubtitleStreamId && s.Type == MediaStreamType.Subtitle) is { } subtitle)
         {
             var image = SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, subtitle.Codec));
-            var index = subtitle.ExternalPath is not null ? 0
+            var index = subtitle.ExternalPath is not null ? subtitle.ExternalStreamIndex ?? 0
                 : image ? subtitle.Index
                 : streams.Count(s => s.Type == MediaStreamType.Subtitle && s.ExternalPath is null && s.Index < subtitle.Index);
             burn = new BurnSubtitle(image, subtitle.ExternalPath, index);
@@ -725,9 +730,10 @@ public sealed partial class TranscodeManager(
             }
             else if (multiPart && subtitle.ExternalPath is not null)
             {
-                var counterparts = MediaParts.Ordered(version).Select(p => MediaParts.Counterpart(subtitle, p)?.ExternalPath).ToList();
-                if (counterparts.All(p => p is not null && File.Exists(p)))
-                    burnParts = [.. counterparts.Select(p => p!)];
+                // Der Concat-Demuxer ordnet Spuren nach Index zu: Das Gegenstück muss in seiner Datei an derselben Stelle stehen.
+                var counterparts = MediaParts.Ordered(version).Select(p => MediaParts.Counterpart(subtitle, p)).ToList();
+                if (counterparts.All(c => c is { ExternalPath: { } path } && File.Exists(path) && c.ExternalStreamIndex == subtitle.ExternalStreamIndex))
+                    burnParts = [.. counterparts.Select(c => c!.ExternalPath!)];
             }
         }
         var hdr = !string.IsNullOrEmpty(version.VideoRange) && !string.Equals(version.VideoRange, VideoRanges.Sdr, StringComparison.OrdinalIgnoreCase);
@@ -735,11 +741,14 @@ public sealed partial class TranscodeManager(
         (int, int)? frame = null;
         if (video is not null && MediaParts.VideoDiffers(version))
             frame = MediaParts.FrameSize(version, video.Index) ?? (version is { Width: > 0 and var w, Height: > 0 and var h } ? (w, h) : null);
+        // Audio der Teile abweichend (D88 Nachzug 2): feste Abtastrate von Teil 1, unbekannt 48 kHz (-ac kommt aus der Entscheidung).
+        int? sampleRate = audio is not null && MediaParts.AudioDiffers(version, audio) ? audio.SampleRate is > 0 and var rate ? rate : 48_000 : null;
         return new SourceInfo(file.Id, file.Path, file.MTime, video?.Index, audio?.Index, burn, hdr, version.Height, version.Runtime)
         {
             Parts = parts,
             BurnParts = burnParts,
             FrameSize = frame,
+            AudioSampleRate = sampleRate,
         };
     }
 
@@ -894,6 +903,9 @@ public sealed partial class TranscodeManager(
 
         /// <summary>Feste Ausgabegröße, wenn das Video der Teile abweicht (<see cref="MediaParts.VideoDiffers"/>).</summary>
         public (int Width, int Height)? FrameSize { get; init; }
+
+        /// <summary>Feste Abtastrate beim Neukodieren, wenn das Audio der Teile abweicht (<see cref="MediaParts.AudioDiffers"/>).</summary>
+        public int? AudioSampleRate { get; init; }
     }
 
     private sealed record SourcePart(Guid FileId, string Path, DateTimeOffset MTime);

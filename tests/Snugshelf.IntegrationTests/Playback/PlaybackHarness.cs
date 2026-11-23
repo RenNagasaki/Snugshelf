@@ -320,7 +320,7 @@ public static class PlaybackHarness
     {
         MediaFileId = file.Id, Index = s.Index, Type = s.Type, Codec = s.Codec, Language = s.Language, Channels = s.Channels,
         IsDefault = s.IsDefault, IsForced = s.IsForced, ExternalPath = s.ExternalPath, Profile = s.Profile, BitDepth = s.BitDepth,
-        Width = s.Width, Height = s.Height,
+        Width = s.Width, Height = s.Height, SampleRate = s.SampleRate,
     })];
 
     private static Item NewMovie(Guid libraryId, DateTimeOffset now) => new()

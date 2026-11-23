@@ -531,6 +531,7 @@ public sealed partial class LibraryScanner(
             BitDepth = stream.BitDepth,
             Width = stream.Width,
             Height = stream.Height,
+            SampleRate = stream.SampleRate,
         };
 
         private static MediaStream External(Guid fileId, ExternalSubtitle subtitle, int index) => new()
@@ -544,6 +545,7 @@ public sealed partial class LibraryScanner(
             IsDefault = subtitle.IsDefault,
             IsForced = subtitle.IsForced,
             ExternalPath = subtitle.Path,
+            ExternalStreamIndex = subtitle.StreamIndex > 0 ? subtitle.StreamIndex : null,
         };
 
         private static void Apply(MediaVersion version, ProbeResult? probed)

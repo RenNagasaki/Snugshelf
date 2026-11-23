@@ -9,7 +9,8 @@
 #   showSubLang (UserShowPrefs), ui (UiLanguage), remote=1, maxRemote (User.MaxRemoteBitrate), maxBitrate (Anfrage/Profil),
 #   targets (TargetVideoCodecs, | getrennt), audio/sub (ausdrückliche Spur als Index), subOff=1, parts=N (D88: N Teile
 #   mit denselben Spuren, Indizes zählen nur Teil 1), size=BxH (Videospur von Teil 1), partSize=BxH (Videospuren der
-#   Teile ab 2, D88 Nachzug).
+#   Teile ab 2, D88 Nachzug), rate=Hz (Audiospuren von Teil 1), partRate=Hz, partChannels=N (Audiospuren der Teile ab 2,
+#   D88 Nachzug 2).
 # - Erwartung (Komma getrennt, nur genannte Felder werden verglichen): mode, video, audio, sub (Index oder -), burn,
 #   vcopy, acopy (0/1), achannels, acodec, vcodec, container, range, res, bitrate, reasons (| getrennt, - = keine),
 #   show (gemerkt an der Serie: Sprache/Modus[/Untertitelsprache], - = nichts).
@@ -95,3 +96,6 @@ case	drei Teile H.264 High 10 im Browser → Transcode (D88)	browser	mp4,1080,80
 case	zwei Teile, Teil 2 mit anderer Auflösung → Transcode (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	size=1920x1080,parts=2,partSize=1280x720	mode=transcode,vcopy=0,acopy=1,reasons=multi_part|parts_differ
 case	zwei Teile, Auflösung von Teil 2 unbekannt → Remux (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	size=1920x1080,parts=2	mode=remux,vcopy=1,reasons=multi_part
 case	zwei Teile gleicher Auflösung → Remux (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	size=1920x1080,parts=2,partSize=1920x1080	mode=remux,vcopy=1,reasons=multi_part
+case	zwei Teile, Teil 2 mit 6 statt 2 Kanälen → Remux, Audio neu (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:mp3:2:eng:default	parts=2,partChannels=6	mode=remux,vcopy=1,acopy=0,acodec=aac,achannels=2,reasons=multi_part|parts_differ
+case	zwei Teile, Teil 2 mit 44,1 statt 48 kHz → Remux, Audio neu (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:mp3:2:eng:default	rate=48000,parts=2,partRate=44100	mode=remux,vcopy=1,acopy=0,reasons=multi_part|parts_differ
+case	zwei Teile, Abtastrate von Teil 2 unbekannt → Remux mit Copy (D88)	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:mp3:2:eng:default	rate=48000,parts=2,partRate=0	mode=remux,vcopy=1,acopy=1,reasons=multi_part

@@ -5,7 +5,7 @@ using Snugshelf.Streaming.Transcoding;
 
 namespace Snugshelf.Streaming.Tests.Transcoding;
 
-/// <summary>Mehrteilige Versionen (D88): Zeitachse der Teile, Concat-Liste, Kommandozeile, zusammengeführte Untertitel, abweichendes Video und Bild-Untertitel je Teil (Nachzug).</summary>
+/// <summary>Mehrteilige Versionen (D88): Zeitachse der Teile, Concat-Liste, Kommandozeile, zusammengeführte Untertitel, abweichendes Video und Bild-Untertitel je Teil (Nachzug), abweichendes Audio und VobSub-.idx (Nachzug 2).</summary>
 public sealed class PartsTests
 {
     [Fact]
@@ -151,6 +151,67 @@ public sealed class PartsTests
         Assert.Contains("-ss 18 -i /m/F - cd1.sub", single, StringComparison.Ordinal);
         Assert.DoesNotContain("-ss", string.Join(' ', HlsCommand.Build(job with { StartSegment = 4 })).Split("-i /transcode/s/parts.ffconcat")[1],
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Concat_list_of_vobsub_index_files_has_no_inpoint() =>
+        Assert.Equal("ffconcat version 1.0\nfile '/m/a.idx'\nduration 20.5\nfile '/m/b.sub'\ninpoint 1.4\nduration 10\n",
+            ConcatList.Build([("/m/a.idx", 20.5), ("/m/b.sub", 10)], [null, 1.4]));
+
+    [Fact]
+    public void Audio_of_parts_differs_only_with_known_other_channels_or_sample_rate()
+    {
+        var version = new MediaVersion();
+        var cd1 = File(version, "/m/F - cd1.avi", 1);
+        var cd2 = File(version, "/m/F - cd2.avi", 2);
+        Add(cd1, 0, MediaStreamType.Video, "mpeg4", "und");
+        Add(cd2, 0, MediaStreamType.Video, "mpeg4", "und");
+        var first = Add(cd1, 1, MediaStreamType.Audio, "ac3", "ger");
+        var second = Add(cd2, 1, MediaStreamType.Audio, "ac3", "ger");
+        (first.Channels, first.SampleRate) = (2, 48_000);
+        Assert.False(MediaParts.AudioDiffers(version, first));
+
+        (second.Channels, second.SampleRate) = (null, 0);
+        Assert.False(MediaParts.AudioDiffers(version, first));
+        (second.Channels, second.SampleRate) = (2, 48_000);
+        Assert.False(MediaParts.AudioDiffers(version, first));
+        second.Channels = 6;
+        Assert.True(MediaParts.AudioDiffers(version, first));
+        // AC3 trägt Kanäle und Rate in jedem Frame: abspielbar, Audio wird neu kodiert.
+        Assert.Null(MediaParts.Problem(version));
+        (second.Channels, second.SampleRate) = (2, 44_100);
+        Assert.True(MediaParts.AudioDiffers(version, first));
+        Assert.False(MediaParts.AudioDiffers(new MediaVersion { Files = { cd1 } }, first));
+
+        // AAC hängt an der Extradata von Teil 1: Teil 2 dekodiert nicht, die Version ist nicht abspielbar.
+        (first.Codec, second.Codec) = ("aac", "aac");
+        Assert.Equal(PlaybackErrors.PartsIncompatible, MediaParts.Problem(version));
+        second.SampleRate = 48_000;
+        Assert.Null(MediaParts.Problem(version));
+    }
+
+    [Fact]
+    public void Audio_of_differing_parts_is_encoded_with_a_fixed_sample_rate()
+    {
+        var decision = new PlaybackDecision(PlaybackMode.Remux, [], Guid.NewGuid(), Guid.NewGuid(), null, false, MediaContainers.HlsFmp4,
+            VideoCodecs.H264, AudioCodecs.Aac, AudioCopy: false, AudioChannels: 2);
+        var job = new HlsJob("/transcode/s/parts.ffconcat", "/transcode/s", HlsPlan.ForCopy(new KeyframeList(0, 60, [0, 6, 12])), 0, decision, 0, 1, "copy",
+            ConcatInput: true, AudioSampleRate: 44_100);
+        var text = string.Join(' ', HlsCommand.Build(job));
+        Assert.Contains("-c:v copy", text, StringComparison.Ordinal);
+        Assert.Contains("-c:a aac -b:a 192000 -ac 2 -ar 44100", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("-ar", string.Join(' ', HlsCommand.Build(job with { AudioSampleRate = null })), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void External_image_subtitle_overlays_its_stream_in_the_file()
+    {
+        var decision = new PlaybackDecision(PlaybackMode.Transcode, [], Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), true, MediaContainers.HlsFmp4,
+            VideoCodecs.H264, AudioCodecs.Aac, VideoCopy: false);
+        var job = new HlsJob("/m/F.mkv", "/transcode/s", HlsPlan.ForTranscode(0, 120), 0, decision, 0, 1, "libx264",
+            new BurnSubtitle(true, "/m/F.idx", 1));
+        var args = HlsCommand.Build(job).ToList();
+        Assert.StartsWith("[0:0][1:1]overlay=eof_action=pass,", args[args.IndexOf("-filter_complex") + 1], StringComparison.Ordinal);
     }
 
     private static MediaFile File(MediaVersion version, string path, int part)

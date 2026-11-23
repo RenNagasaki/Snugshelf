@@ -44,6 +44,13 @@ public sealed class DecisionTableTests
                 AddParts(version, int.Parse(parts, CultureInfo.InvariantCulture));
             if (context.TryGetValue("partSize", out var partSize))
                 version.Files.Skip(1).ToList().ForEach(f => Resize(f, partSize));
+            // Audio der Teile (D88 Nachzug 2): rate = Abtastrate von Teil 1, partRate/partChannels = Teile ab 2.
+            if (context.TryGetValue("rate", out var rate))
+                Audio(version.Files[0]).ForEach(a => a.SampleRate = int.Parse(rate, CultureInfo.InvariantCulture));
+            if (context.TryGetValue("partRate", out var partRate))
+                version.Files.Skip(1).SelectMany(Audio).ToList().ForEach(a => a.SampleRate = int.Parse(partRate, CultureInfo.InvariantCulture));
+            if (context.TryGetValue("partChannels", out var partChannels))
+                version.Files.Skip(1).SelectMany(Audio).ToList().ForEach(a => a.Channels = int.Parse(partChannels, CultureInfo.InvariantCulture));
             var input = Input(profile, version, streams, context);
             var decision = decider.Decide(input);
             var show = decider.ShowPrefsFor(input, decision);
@@ -154,12 +161,14 @@ public sealed class DecisionTableTests
                 {
                     MediaFileId = file.Id, Index = stream.Index, Type = stream.Type, Codec = stream.Codec, Language = stream.Language,
                     Channels = stream.Channels, IsDefault = stream.IsDefault, IsForced = stream.IsForced, Profile = stream.Profile,
-                    BitDepth = stream.BitDepth, Level = stream.Level, Width = stream.Width, Height = stream.Height,
+                    BitDepth = stream.BitDepth, Level = stream.Level, Width = stream.Width, Height = stream.Height, SampleRate = stream.SampleRate,
                 });
             }
             version.Files.Add(file);
         }
     }
+
+    private static List<MediaStream> Audio(MediaFile file) => [.. file.Streams.Where(s => s.Type == MediaStreamType.Audio)];
 
     /// <summary>Breite x Höhe der Videospuren einer Datei (D88 Nachzug, Kontext <c>size</c>/<c>partSize</c>).</summary>
     private static void Resize(MediaFile file, string size)

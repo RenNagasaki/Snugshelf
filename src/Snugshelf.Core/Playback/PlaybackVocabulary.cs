@@ -218,7 +218,8 @@ public static class PlaybackReasons
 
     /// <summary>
     /// Die Teile einer mehrteiligen Version haben Video mit anderer Auflösung, anderem Profil oder anderer Bittiefe
-    /// (D88 Nachzug, <see cref="MediaParts.VideoDiffers"/>): Copy über den Concat-Demuxer bräche, also Transcode.
+    /// (D88 Nachzug, <see cref="MediaParts.VideoDiffers"/>): Copy über den Concat-Demuxer bräche, also Transcode. Ebenso
+    /// Audio mit anderer Kanalzahl oder Abtastrate (D88 Nachzug 2, <see cref="MediaParts.AudioDiffers"/>): Audio neu kodiert.
     /// </summary>
     public const string PartsDiffer = "parts_differ";
 

@@ -10,7 +10,7 @@ using Snugshelf.Scanning.Probing;
 
 namespace Snugshelf.IntegrationTests.Scanning;
 
-/// <summary>Job <c>stream-details</c> (M3 Nachzug): Backfill von Profile/Level/BitDepth (und Auflösung bei Teilen, D88) für den Bestand, beide Provider.</summary>
+/// <summary>Job <c>stream-details</c> (M3 Nachzug): Backfill von Profile/Level/BitDepth (und Auflösung bzw. Abtastrate bei Teilen, D88) für den Bestand, beide Provider.</summary>
 public sealed class StreamDetailsTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -101,6 +101,46 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         Assert.Equal(((int?)1920, (int?)1080), sizes.Where(x => x.Path == cd1).Select(x => (x.Width, x.Height)).Single());
         Assert.Equal(((int?)1280, (int?)720), sizes.Where(x => x.Path == cd2).Select(x => (x.Width, x.Height)).Single());
         Assert.Equal(((int?)null, (int?)null), sizes.Where(x => x.Path == single).Select(x => (x.Width, x.Height)).Single());
+        Assert.Equal(0, await CandidatesAsync(h));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Backfill_fills_sample_rate_only_for_parts(DatabaseKind kind)
+    {
+        await using var h = await ScanHarness.StartAsync(kind, postgres);
+        var root = h.Folder("films");
+        var cd1 = ScanHarness.Write(root, "A (2001)/A (2001) cd1.mkv");
+        var cd2 = ScanHarness.Write(root, "A (2001)/A (2001) cd2.mkv");
+        var single = ScanHarness.Write(root, "B (2002)/B (2002).mkv");
+        ProbeResult Probe(string path, int? rate) => new("avi", 1_500_000, 640, 352, "SDR", TimeSpan.FromMinutes(50),
+        [
+            new ProbedStream(0, MediaStreamType.Video, "mpeg4", null, null, null, true, false, "Advanced Simple Profile", 5, 8, 640, 352),
+            new ProbedStream(1, MediaStreamType.Audio, "mp3", null, null, 2, true, false, SampleRate: rate),
+        ]);
+        h.Probe.Override = path => Probe(path, 48_000);
+        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        await h.ScanAsync(library.Id);
+        Assert.Equal(0, await CandidatesAsync(h));
+
+        // Bestand vor AddStreamSampleRate: Abtastrate leer. cd2 mit 44,1 kHz, ohne Wert bei der Einzeldatei bliebe sie Kandidat.
+        await using (var db = await h.ContextAsync())
+            await db.MediaStreams.ExecuteUpdateAsync(u => u.SetProperty(s => s.SampleRate, (int?)null), Ct);
+        Assert.Equal(2, await CandidatesAsync(h));
+        h.Probe.Override = path => Probe(path, path == cd2 ? 44_100 : path == cd1 ? 48_000 : null);
+        h.Probe.Probed.Clear();
+
+        var job = await RunRecoveryAndWaitAsync(h);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        Assert.Equal(2, JobResults.Read(job.Result)!["streams-updated"]);
+        Assert.Equal([cd1, cd2], h.Probe.Probed.Order(StringComparer.Ordinal));
+        await using var check = await h.ContextAsync();
+        var rates = await check.MediaStreams.AsNoTracking().Where(s => s.Type == MediaStreamType.Audio)
+            .Join(check.MediaFiles, s => s.MediaFileId, f => f.Id, (s, f) => new { f.Path, s.SampleRate }).ToListAsync(Ct);
+        Assert.Equal(48_000, rates.Single(x => x.Path == cd1).SampleRate);
+        Assert.Equal(44_100, rates.Single(x => x.Path == cd2).SampleRate);
+        Assert.Null(rates.Single(x => x.Path == single).SampleRate);
         Assert.Equal(0, await CandidatesAsync(h));
     }
 

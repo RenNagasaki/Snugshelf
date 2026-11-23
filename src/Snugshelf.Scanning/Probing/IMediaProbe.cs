@@ -21,7 +21,7 @@ public sealed record ProbeResult(
 
 /// <summary>
 /// Eine Spur im Container. <see cref="Profile"/>, <see cref="Level"/>, <see cref="BitDepth"/> (M3 Welle 0b, B-4),
-/// <see cref="Width"/> und <see cref="Height"/> (D88 Nachzug) nur bei Video.
+/// <see cref="Width"/> und <see cref="Height"/> (D88 Nachzug) nur bei Video, <see cref="SampleRate"/> (D88 Nachzug 2) nur bei Audio.
 /// </summary>
 public sealed record ProbedStream(
     int Index,
@@ -36,4 +36,5 @@ public sealed record ProbedStream(
     int? Level = null,
     int? BitDepth = null,
     int? Width = null,
-    int? Height = null);
+    int? Height = null,
+    int? SampleRate = null);

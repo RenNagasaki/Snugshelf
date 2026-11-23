@@ -69,6 +69,29 @@ public sealed class DiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void Vobsub_index_replaces_its_sub_and_gives_one_track_per_language()
+    {
+        Write("Movie (2010).idx", "# VobSub index file, v7 (do not modify this line!)\nsize: 720x576\npalette: ff0000, 00ff00\nlangidx: 0\n"
+            + "id: de, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\nid: --, index: 1\nid: EN, index: 2\n");
+        string[] names = ["Movie (2010).mkv", "Movie (2010).idx", "Movie (2010).sub", "Movie (2010).fr.sub", "Other.idx"];
+
+        var found = ExternalSubtitles.Find(Path.Combine(_root, "Movie (2010).mkv"), names);
+
+        Assert.Equal(
+            [
+                ("Movie (2010).fr.sub", "dvd_subtitle", "fr", 0),
+                ("Movie (2010).idx", "dvd_subtitle", "de", 0),
+                ("Movie (2010).idx", "dvd_subtitle", null, 1),
+                ("Movie (2010).idx", "dvd_subtitle", "en", 2),
+            ],
+            found.Select(s => (Path.GetFileName(s.Path), s.Codec, s.Language, s.StreamIndex)).OrderBy(x => x.Item1, StringComparer.Ordinal).ThenBy(x => x.Item4));
+
+        // Unlesbar oder ohne id-Zeile: eine Spur mit der Sprache aus dem Namen.
+        Write("Film.de.idx", "kein VobSub");
+        Assert.Equal([("de", 0)], ExternalSubtitles.Find(Path.Combine(_root, "Film.mkv"), ["Film.de.idx", "Film.de.sub"]).Select(s => (s.Language, s.StreamIndex)));
+    }
+
+    [Fact]
     public void Nfo_date_added_is_read_without_dtd()
     {
         var nfo = Write("Movie (2010)/Movie (2010).nfo", "<?xml version=\"1.0\"?><movie><title>Movie</title><dateadded>2021-05-06 07:08:09</dateadded></movie>");

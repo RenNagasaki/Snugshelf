@@ -91,6 +91,12 @@ public sealed class MediaStream : Entity
     public string? ExternalPath { get; set; }
 
     /// <summary>
+    /// Index der Spur in der externen Datei (FFmpeg-Stream), leer = 0. Nur eine VobSub-<c>.idx</c> trägt mehrere Sprachen,
+    /// je <c>id:</c>-Zeile eine Spur (D88 Nachzug 2).
+    /// </summary>
+    public int? ExternalStreamIndex { get; set; }
+
+    /// <summary>
     /// Profil einer Videospur wie von ffprobe (<c>High</c>, <c>High 10</c>, <c>Main 10</c>), leer = unbekannt (M3 Welle 0b,
     /// Review 2026-11-23 B-4). Bestand vor der Migration bleibt leer, bis die Datei neu analysiert wird.
     /// </summary>
@@ -110,6 +116,12 @@ public sealed class MediaStream : Entity
 
     /// <summary>Höhe einer Videospur in Pixeln, leer = unbekannt.</summary>
     public int? Height { get; set; }
+
+    /// <summary>
+    /// Abtastrate einer Audiospur in Hz, leer = unbekannt, <c>0</c> = analysiert ohne Wert (D88 Nachzug 2: Teile mit anderer
+    /// Kanalzahl oder Abtastrate lassen sich nicht per Copy verketten). Bestand mehrteiliger Versionen trägt <c>stream-details</c> nach.
+    /// </summary>
+    public int? SampleRate { get; set; }
 }
 
 public enum MediaStreamType

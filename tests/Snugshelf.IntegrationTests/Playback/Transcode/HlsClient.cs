@@ -82,6 +82,28 @@ public static class HlsProbe
         return string.Join(";", result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
+    /// <summary>Codec, Kanäle und Abtastrate der ersten Audiospur (<c>aac,2,48000</c>).</summary>
+    public static async Task<string> AudioAsync(string path, CancellationToken cancellationToken)
+    {
+        var result = await FfmpegTools.RunAsync(FfmpegTools.Ffprobe!, ["-v", "error", "-select_streams", "a:0", "-show_entries",
+            "stream=codec_name,channels,sample_rate", "-of", "default=nw=1", path], TimeSpan.FromMinutes(1), cancellationToken);
+        Assert.True(result.ExitCode == 0, result.Errors);
+        var values = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
+        return $"{values.GetValueOrDefault("codec_name")},{values.GetValueOrDefault("channels")},{values.GetValueOrDefault("sample_rate")}";
+    }
+
+    /// <summary>Dekodierte Länge der ersten Audiospur in Sekunden (Samples durch Abtastrate), Dekodierfehler brechen den Test ab.</summary>
+    public static async Task<double> DecodedAudioSecondsAsync(string path, CancellationToken cancellationToken)
+    {
+        var rate = double.Parse((await AudioAsync(path, cancellationToken)).Split(',')[^1], CultureInfo.InvariantCulture);
+        var result = await FfmpegTools.RunAsync(FfmpegTools.Ffprobe!, ["-v", "error", "-select_streams", "a:0", "-show_entries",
+            "frame=nb_samples", "-of", "csv=p=0", path], TimeSpan.FromMinutes(1), cancellationToken);
+        Assert.True(result.ExitCode == 0 && result.Errors.Trim().Length == 0, result.Errors);
+        return result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Sum(l => double.Parse(l.Trim(','), CultureInfo.InvariantCulture)) / rate;
+    }
+
     /// <summary>Verschiedene Bildgrößen der dekodierten Videobilder (<c>BxH</c>), sortiert.</summary>
     public static async Task<IReadOnlyList<string>> FrameSizesAsync(string path, CancellationToken cancellationToken)
     {

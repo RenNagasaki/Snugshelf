@@ -133,6 +133,12 @@ public sealed class PlaybackDecider : IPlaybackDecider
         var partsDiffer = MediaParts.VideoDiffers(version);
         if (partsDiffer)
             reasons.Add(PlaybackReasons.PartsDiffer);
+        // Audio der Teile mit anderer Kanalzahl oder Abtastrate (D88 Nachzug 2): neu kodieren, das Video darf Copy bleiben.
+        if (audio is not null && MediaParts.AudioDiffers(version, audio))
+        {
+            reasons.Add(PlaybackReasons.PartsDiffer);
+            audioOk = false;
+        }
 
         var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn && !partsDiffer;
         var mode = videoOk && containerOk && audioOk && !multiPart ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;

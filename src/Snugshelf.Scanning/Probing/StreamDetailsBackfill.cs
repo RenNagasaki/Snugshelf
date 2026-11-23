@@ -12,7 +12,8 @@ namespace Snugshelf.Scanning.Probing;
 /// (ffprobe kennt sie für den Codec nicht), steht <c>Level = 0</c>: Das gilt in <c>VideoSupport</c> als unbekannt und
 /// fällt aus den Kandidaten. Dazu Videospuren mehrteiliger Versionen ohne <c>Width</c> (D88 Nachzug, Bestand vor
 /// <c>AddStreamDimensions</c>): Nur dort vergleicht <c>MediaParts</c> die Auflösung, alle übrigen Dateien bekommen sie
-/// erst beim nächsten Scan einer geänderten Datei. Ohne Wert steht <c>Width = 0</c>.
+/// erst beim nächsten Scan einer geänderten Datei. Ohne Wert steht <c>Width = 0</c>. Ebenso Audiospuren mehrteiliger
+/// Versionen ohne <c>SampleRate</c> (D88 Nachzug 2, Bestand vor <c>AddStreamSampleRate</c>), ohne Wert <c>SampleRate = 0</c>.
 /// </summary>
 public static class StreamDetailsCandidates
 {
@@ -24,8 +25,10 @@ public static class StreamDetailsCandidates
         ArgumentNullException.ThrowIfNull(db);
         var files = db.MediaFiles.Where(f => f.MissingSince == null && f.LibraryFolderId != null);
         var multiPart = db.MediaFiles.Where(f => db.MediaFiles.Count(o => o.MediaVersionId == f.MediaVersionId) > 1);
-        return db.MediaStreams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath == null
-            && ((s.Profile == null && s.Level == null && s.BitDepth == null) || (s.Width == null && multiPart.Any(f => f.Id == s.MediaFileId)))
+        return db.MediaStreams.Where(s => s.ExternalPath == null
+            && ((s.Type == MediaStreamType.Video
+                    && ((s.Profile == null && s.Level == null && s.BitDepth == null) || (s.Width == null && multiPart.Any(f => f.Id == s.MediaFileId))))
+                || (s.Type == MediaStreamType.Audio && s.SampleRate == null && multiPart.Any(f => f.Id == s.MediaFileId)))
             && files.Any(f => f.Id == s.MediaFileId));
     }
 }
@@ -33,7 +36,7 @@ public static class StreamDetailsCandidates
 /// <summary>
 /// Job <c>stream-details</c> (M3 Nachzug, Backfill von Review 2026-11-23 B-4): analysiert die Dateien der Kandidaten
 /// erneut und trägt nur <c>Profile</c>, <c>Level</c>, <c>BitDepth</c> und (bei Teilen, D88) <c>Width</c>/<c>Height</c> der
-/// Videospur mit demselben Index nach. ffprobe
+/// Videospur bzw. <c>SampleRate</c> der Audiospur mit demselben Index nach. ffprobe
 /// läuft außerhalb jeder Transaktion (SQLite beginnt mit <c>BEGIN IMMEDIATE</c>, die Schreibsperre hielte sonst so lange
 /// wie die Analyse, vgl. B1-d), geschrieben wird je Datei per <c>ExecuteUpdate</c> mit der Bedingung „noch leer“. Kein
 /// Lock: Ein Scan ersetzt die Spuren nur bei geänderter Datei, das Update trifft dann keine Zeile mehr. Eine Datei, deren
@@ -70,7 +73,7 @@ public sealed partial class StreamDetailsJobHandler(
                     break;
                 batch = await db.MediaFiles.AsNoTracking().Where(f => fileIds.Contains(f.Id))
                     .Select(f => new Candidate(f.Id, f.Path, f.Size, f.MTime,
-                        StreamDetailsCandidates.Query(db).Where(s => s.MediaFileId == f.Id).Select(s => new CandidateStream(s.Id, s.Index)).ToList()))
+                        StreamDetailsCandidates.Query(db).Where(s => s.MediaFileId == f.Id).Select(s => new CandidateStream(s.Id, s.Index, s.Type)).ToList()))
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -88,6 +91,18 @@ public sealed partial class StreamDetailsJobHandler(
                 await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var stream in file.Streams)
                 {
+                    if (stream.Type == MediaStreamType.Audio)
+                    {
+                        var rate = result?.Streams.FirstOrDefault(p => p.Index == stream.Index && p.Type == MediaStreamType.Audio)?.SampleRate;
+                        var rated = await db.MediaStreams.Where(s => s.Id == stream.Id && s.SampleRate == null)
+                            .ExecuteUpdateAsync(u => u.SetProperty(s => s.SampleRate, rate ?? StreamDetailsCandidates.ProbedWithoutValues), cancellationToken)
+                            .ConfigureAwait(false);
+                        if (rated > 0 && rate is not null)
+                            updated++;
+                        else if (rated > 0)
+                            unchanged++;
+                        continue;
+                    }
                     var probed = result?.Streams.FirstOrDefault(p => p.Index == stream.Index && p.Type == MediaStreamType.Video);
                     var profile = probed?.Profile;
                     var bitDepth = probed?.BitDepth;
@@ -150,9 +165,9 @@ public sealed partial class StreamDetailsJobHandler(
 
     private sealed record Candidate(Guid Id, string Path, long Size, DateTimeOffset MTime, List<CandidateStream> Streams);
 
-    private sealed record CandidateStream(Guid Id, int Index);
+    private sealed record CandidateStream(Guid Id, int Index, MediaStreamType Type);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "stream-details finished: {Updated} video streams updated, {WithoutValues} without values, {Changed} files changed since the last scan")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "stream-details finished: {Updated} streams updated, {WithoutValues} without values, {Changed} files changed since the last scan")]
     private static partial void LogFinished(ILogger logger, long updated, long withoutValues, long changed);
 }
 

@@ -21,7 +21,11 @@ public sealed record TestMediaSpec(
     string? EmbeddedSubtitleLanguage = null,
     string? ExternalSubtitleLanguage = null,
     string? ExternalVobSubLanguage = null,
-    string Pattern = "testsrc2")
+    string Pattern = "testsrc2",
+    string AudioCodec = "aac",
+    int AudioChannels = 2,
+    int SampleRate = 48_000,
+    bool VobSubIndex = false)
 {
     public IReadOnlyList<string> Audio => AudioLanguages ?? ["ger"];
 }
@@ -39,7 +43,8 @@ public sealed record TestMediaStream(
     string? Profile = null,
     int? BitDepth = null,
     int? Width = null,
-    int? Height = null);
+    int? Height = null,
+    int? SampleRate = null);
 
 /// <summary>Ergebnis von <see cref="TestMedia.CreateAsync"/>.</summary>
 public sealed record GeneratedMedia(string Path, IReadOnlyList<TestMediaStream> Streams);
@@ -74,7 +79,7 @@ public static class TestMedia
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-threads", "2",
             "-f", "lavfi", "-i", $"{spec.Pattern}{(spec.Pattern.Contains('=', StringComparison.Ordinal) ? ':' : '=')}size={spec.Width}x{spec.Height}:rate=24:duration={spec.Seconds.ToString(inv)}" };
         for (var i = 0; i < spec.Audio.Count; i++)
-            args.AddRange(["-f", "lavfi", "-i", $"sine=frequency={(440 + (110 * i)).ToString(inv)}:sample_rate=48000:duration={spec.Seconds.ToString(inv)}"]);
+            args.AddRange(["-f", "lavfi", "-i", $"sine=frequency={(440 + (110 * i)).ToString(inv)}:sample_rate={spec.SampleRate.ToString(inv)}:duration={spec.Seconds.ToString(inv)}"]);
         string? embedded = null;
         if (spec.EmbeddedSubtitleLanguage is not null)
         {
@@ -90,14 +95,15 @@ public static class TestMedia
             args.AddRange(["-map", $"{(spec.Audio.Count + 1).ToString(inv)}:s"]);
         args.AddRange(["-c:v", "libx264", "-preset", "ultrafast", "-profile:v", "high", "-pix_fmt", "yuv420p",
             "-g", (spec.GopSeconds * 24).ToString(inv), "-keyint_min", (spec.GopSeconds * 24).ToString(inv), "-sc_threshold", "0",
-            "-c:a", "aac", "-ac", "2", "-b:a", "96k"]);
+            "-c:a", spec.AudioCodec, "-ac", spec.AudioChannels.ToString(inv), "-b:a", spec.AudioChannels > 2 ? "192k" : "96k"]);
         if (embedded is not null)
             args.AddRange(["-c:s", "srt"]);
         var streams = new List<TestMediaStream> { new(0, MediaStreamType.Video, "h264", Profile: "High", BitDepth: 8, Width: spec.Width, Height: spec.Height) };
         for (var i = 0; i < spec.Audio.Count; i++)
         {
             args.AddRange([$"-metadata:s:a:{i.ToString(inv)}", $"language={spec.Audio[i]}"]);
-            streams.Add(new TestMediaStream(i + 1, MediaStreamType.Audio, "aac", spec.Audio[i], 2, IsDefault: i == 0));
+            streams.Add(new TestMediaStream(i + 1, MediaStreamType.Audio, spec.AudioCodec, spec.Audio[i], spec.AudioChannels, IsDefault: i == 0,
+                SampleRate: spec.SampleRate));
         }
         if (embedded is not null)
         {
@@ -124,7 +130,14 @@ public static class TestMedia
         {
             var sub = Path.Combine(folder, $"{name}.{vobsub}.sub");
             await WriteVobSubAsync(sub, spec.Seconds, cancellationToken);
-            streams.Add(new TestMediaStream(1001, MediaStreamType.Subtitle, "dvd_subtitle", vobsub, ExternalPath: sub));
+            // Mit .idx ist sie die Spur, wie beim Scanner (D88 Nachzug 2).
+            var track = sub;
+            if (spec.VobSubIndex)
+            {
+                track = Path.ChangeExtension(sub, ".idx");
+                await WriteVobSubIndexAsync(track, spec, vobsub, cancellationToken);
+            }
+            streams.Add(new TestMediaStream(1001, MediaStreamType.Subtitle, "dvd_subtitle", vobsub, ExternalPath: track));
         }
         return new GeneratedMedia(path, streams);
     }
@@ -186,6 +199,34 @@ public static class TestMedia
         output.Write(pack);
         output.Write([0x00, 0x00, 0x01, 0xBE, (byte)(padding >> 8), (byte)padding]);
         output.Write(Enumerable.Repeat((byte)0xFF, padding).ToArray());
+    }
+
+    /// <summary>Helligkeit von Farbe 1 der Palette aus <see cref="WriteVobSubIndexAsync"/> (grau 808080).</summary>
+    public const int VobSubIndexLuma = 128;
+
+    /// <summary>
+    /// Die <c>.idx</c> zu <see cref="WriteVobSubAsync"/>: Größe, Palette (Farbe 1 grau, ohne <c>.idx</c> rät der Decoder
+    /// weiß), Sprache und je Untertitel Zeit und Position des Packs (alle 2048 Byte).
+    /// </summary>
+    public static Task WriteVobSubIndexAsync(string path, TestMediaSpec spec, string language, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        var inv = CultureInfo.InvariantCulture;
+        var lines = new List<string>
+        {
+            "# VobSub index file, v7 (do not modify this line!)",
+            $"size: {spec.Width.ToString(inv)}x{spec.Height.ToString(inv)}",
+            "org: 0, 0", "scale: 100%, 100%", "alpha: 100%", "smooth: OFF", "fadein/out: 0, 0", "align: OFF at LEFT TOP", "time offset: 0",
+            "forced subs: OFF",
+            "palette: 000000, 808080, " + string.Join(", ", Enumerable.Repeat("000000", 14)),
+            "custom colors: OFF, tridx: 0000, colors: 000000, 000000, 000000, 000000",
+            "langidx: 0",
+            $"id: {language[..2]}, index: 0",
+        };
+        var pack = 0;
+        for (var start = 1; start + VobSubSeconds <= spec.Seconds; start += 4)
+            lines.Add($"timestamp: 00:00:{start.ToString("00", inv)}:000, filepos: {(pack++ * 2048).ToString("x9", inv)}");
+        return File.WriteAllLinesAsync(path, lines, cancellationToken);
     }
 
     /// <summary>Ein SRT mit einer Zeile je Sekunde.</summary>
