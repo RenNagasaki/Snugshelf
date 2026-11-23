@@ -20,8 +20,8 @@ export function languageName(bcp47: string, uiLanguage: string): string {
 }
 
 /**
- * Sprachliste aus `GET /playback/languages` (Schlüssel `['playback','languages']`, wie `/account`) mit Namen über
- * `Intl.DisplayNames`, sortiert nach Namen. `pages/account.tsx` hat noch eine eigene Kopie (Nachzug: darauf umstellen).
+ * Sprachliste aus `GET /playback/languages` (Schlüssel `['playback','languages']`) mit Namen über `Intl.DisplayNames`,
+ * sortiert nach Namen. Einzige Stelle für Sprachauswahlen (`/account`, Spurwahl je Serie).
  */
 export function useLanguageOptions(): readonly LanguageOption[] {
   const { api } = useServices();

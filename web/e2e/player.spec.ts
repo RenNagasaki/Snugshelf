@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page, type Route } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn, waitForJob } from './helpers';
+import { addScannedLibrary, admin, apiSignInAdmin, expectNoAxeViolations, removeLibrary, signIn } from './helpers';
 
 /**
  * M3 Welle 2 (Plan `m3-player-web`): Ablauf nach einem Abspielfehler (ARCHITECTURE §7, D35) und Spurwahl je Serie (D83).
@@ -13,7 +13,7 @@ const library = 'Player Shows';
 const media = `${process.env.E2E_MEDIA_PATH ?? ''}/player/shows`;
 const fakeSession = '00000000-0000-4000-8000-00000000e2e1';
 let api: APIRequestContext;
-let token = '';
+let authorization = '';
 let context: BrowserContext;
 let page: Page;
 let libraryId = '';
@@ -24,17 +24,9 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
   test.setTimeout(240_000);
   expect(process.env.E2E_MEDIA_PATH, 'E2E_MEDIA_PATH fehlt').toBeDefined();
   api = await playwright.request.newContext({ baseURL });
-  await expect(async () => {
-    const response = await api.post('api/v1/auth/login', { data: { username: admin.name, password: admin.password } });
-    expect(response.status()).toBe(200);
-    token = ((await response.json()) as { accessToken: string }).accessToken;
-  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 120_000 });
-  const headers = { Authorization: `Bearer ${token}` };
-  const created = await api.post('api/v1/libraries', { headers, data: { name: library, type: 'shows', folders: [media] } });
-  expect(created.status(), await created.text()).toBe(201);
-  libraryId = ((await created.json()) as { id: string }).id;
-  const scan = await api.post(`api/v1/libraries/${libraryId}/scan`, { headers, data: null });
-  await waitForJob(api, `Bearer ${token}`, ((await scan.json()) as { jobId: string }).jobId);
+  authorization = await apiSignInAdmin(api);
+  const headers = { authorization };
+  libraryId = await addScannedLibrary(api, authorization, library, 'shows', media);
   const first = async (kind: string) => {
     const list = await api.get(`api/v1/items?libraryId=${libraryId}&kind=${kind}`, { headers });
     const items = ((await list.json()) as { items: { id: string }[] }).items;
@@ -51,9 +43,7 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
 
 test.afterAll(async () => {
   await context.close();
-  const headers = { Authorization: `Bearer ${token}` };
-  const response = await api.delete(`api/v1/libraries/${libraryId}`, { headers });
-  if (response.status() === 202) await waitForJob(api, `Bearer ${token}`, ((await response.json()) as { jobId: string }).jobId);
+  await removeLibrary(api, authorization, libraryId);
   await api.dispose();
 });
 
@@ -145,7 +135,7 @@ test('Spurwahl je Serie: speichern, neu laden, zurücksetzen', async () => {
   await reloaded.getByLabel('Subtitles').selectOption({ label: 'as in my account' });
   await reloaded.getByRole('button', { name: 'Save show tracks' }).click();
   await expect(reloaded.getByText('Track settings for this show saved.')).toBeVisible();
-  const prefs = await api.get(`api/v1/items/${showId}/playback-prefs`, { headers: { Authorization: `Bearer ${token}` } });
+  const prefs = await api.get(`api/v1/items/${showId}/playback-prefs`, { headers: { authorization } });
   const stored = (await prefs.json()) as Record<string, unknown>;
   expect([stored.audioLang ?? null, stored.subtitleMode ?? null, stored.subtitleLang ?? null]).toEqual([null, null, null]);
 });

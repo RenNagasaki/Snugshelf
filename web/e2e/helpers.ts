@@ -48,3 +48,31 @@ export async function expectNoAxeViolations(page: Page) {
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
+
+/** Meldet den Admin per API an (nach 429 im nächsten Fenster erneut, Limit `auth`) und gibt `Bearer …` zurück. */
+export async function apiSignInAdmin(api: APIRequestContext): Promise<string> {
+  let authorization = '';
+  await expect(async () => {
+    const response = await api.post('api/v1/auth/login', { data: { username: admin.name, password: admin.password } });
+    expect(response.status()).toBe(200);
+    authorization = `Bearer ${((await response.json()) as { accessToken: string }).accessToken}`;
+  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 120_000 });
+  return authorization;
+}
+
+/** Legt eine Bibliothek an, scannt sie, wartet auf den Job und gibt ihre Id zurück. */
+export async function addScannedLibrary(api: APIRequestContext, authorization: string, name: string, type: 'movies' | 'shows', folder: string): Promise<string> {
+  const headers = { authorization };
+  const created = await api.post('api/v1/libraries', { headers, data: { name, type, folders: [folder] } });
+  expect(created.status(), await created.text()).toBe(201);
+  const id = ((await created.json()) as { id: string }).id;
+  const scan = await api.post(`api/v1/libraries/${id}/scan`, { headers, data: null });
+  await waitForJob(api, authorization, ((await scan.json()) as { jobId: string }).jobId);
+  return id;
+}
+
+/** Löscht eine Bibliothek und wartet auf den Job `library-delete`. */
+export async function removeLibrary(api: APIRequestContext, authorization: string, id: string) {
+  const response = await api.delete(`api/v1/libraries/${id}`, { headers: { authorization } });
+  if (response.status() === 202) await waitForJob(api, authorization, ((await response.json()) as { jobId: string }).jobId);
+}

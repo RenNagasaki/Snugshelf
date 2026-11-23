@@ -454,6 +454,8 @@ e2e:
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
       # Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv, gehören im Container root, Lesen (644/755) reicht dem Scan.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker cp web/e2e/fixtures/media/. "$app":/media; done
+      # Echte Testmedien (Nachzug M3, playback-media.spec.ts) mit dem jellyfin-ffmpeg des Images, als root wie die Fixture.
+      for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 0 -i "$app" sh -s -- /usr/lib/jellyfin-ffmpeg/ffmpeg /media/playback < web/e2e/make-media.sh; done
       wait_healthy "$APP_PREFIX"
       wait_healthy "$APP_LAN"
       port_of() { docker port "$1" 8420/tcp | head -n 1 | sed 's/.*://'; }
@@ -463,7 +465,7 @@ e2e:
       PW="$(grep -A1 '"node_modules/@playwright/test"' web/package-lock.json | sed -n 's/.*"version": "\(.*\)".*/\1/p')"
       echo "lan $LAN_IP:$LAN_PORT, prefix 127.0.0.1:$PREFIX_PORT, playwright $PW"
       docker run -d --name "$RUNNER" --network host --ipc host -w /e2e/web \
-        -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" -e E2E_MEDIA_PATH=/media \
+        -e CI=1 -e "E2E_SETUP_TOKEN=$E2E_SETUP_TOKEN" -e E2E_MEDIA_PATH=/media -e E2E_MEDIA_GENERATED=1 \
         -e "E2E_PREFIX_URL=http://127.0.0.1:$PREFIX_PORT/snug/" -e "E2E_LAN_URL=http://$LAN_IP:$LAN_PORT/" \
         "mcr.microsoft.com/playwright:v$PW-noble" sleep infinity
       tar -C web --exclude=node_modules --exclude=e2e-results -cf - . | docker exec -i "$RUNNER" sh -c 'mkdir -p /e2e/web && tar -C /e2e/web -xf -'

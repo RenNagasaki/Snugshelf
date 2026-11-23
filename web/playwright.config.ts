@@ -1,4 +1,5 @@
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
@@ -11,7 +12,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Die Admin-Abläufe (admin.spec.ts, M1) laufen je Lauf nach der Ersteinrichtung (Projekte `<lauf>-admin` mit
  * `dependencies`), weil sie den Admin aus onboarding.spec.ts brauchen. Abläufe auf den Medien der Admin-Abläufe
  * (item-state.spec.ts, search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
- * Zuletzt `<lauf>-browse` und `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits).
+ * Zuletzt `<lauf>-browse`, `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits) und `<lauf>-media` (echte Medien).
  */
 function lanAddress(): string {
   for (const list of Object.values(networkInterfaces())) {
@@ -38,6 +39,12 @@ const lanPort = process.env.E2E_LAN_PORT ?? '18422';
 if (process.env.E2E_MEDIA_PATH === undefined) {
   const media = mkdtempSync(join(tmpdir(), 'snugshelf-e2e-media-'));
   cpSync(join(import.meta.dirname, 'e2e/fixtures/media'), media, { recursive: true });
+  // Echte Testmedien (Nachzug M3) mit jellyfin-ffmpeg oder ffmpeg aus dem PATH. Ohne ffmpeg überspringt
+  // playback-media.spec.ts (der Server bräuchte es für Scan, Remux und Transcode ohnehin).
+  const jellyfin = '/usr/lib/jellyfin-ffmpeg/ffmpeg';
+  const ffmpeg = process.env.E2E_FFMPEG ?? (existsSync(jellyfin) ? jellyfin : 'ffmpeg');
+  const made = spawnSync('sh', [join(import.meta.dirname, 'e2e/make-media.sh'), ffmpeg, join(media, 'playback')], { encoding: 'utf8' });
+  if (made.status !== 0) console.warn(`E2E: keine Testmedien (${made.error?.message ?? made.stderr.trim()}), playback-media.spec.ts übersprungen`);
   process.env.E2E_MEDIA_PATH = media;
   process.on('exit', () => {
     rmSync(media, { recursive: true, force: true });
@@ -62,6 +69,8 @@ const browseSpec = /browse\.spec\.ts$/;
 // Player und Admin-Seiten der Wiedergabe (M3 Welle 2, H-5): zuletzt, eigene Bibliothek auf `fixtures/media/player`, eine
 // Anmeldung je Datei. Braucht den User `bob` aus admin.spec.ts.
 const playbackSpec = /(player|playback-admin)\.spec\.ts$/;
+// Echte Medien (Nachzug M3): nach `<lauf>-playback`, damit die echten Sessions die leere Aktivität dort nicht stören.
+const mediaSpec = /playback-media\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 
@@ -76,8 +85,8 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec], use: prefixUse },
-    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec], use: lanUse },
+    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec], use: prefixUse },
+    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec], use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },
@@ -86,6 +95,8 @@ export default defineConfig({
     { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-items'], use: lanUse },
     { name: 'prefix-playback', testMatch: playbackSpec, dependencies: ['prefix-browse'], use: prefixUse },
     { name: 'lan-playback', testMatch: playbackSpec, dependencies: ['lan-browse'], use: lanUse },
+    { name: 'prefix-media', testMatch: mediaSpec, dependencies: ['prefix-playback'], use: prefixUse },
+    { name: 'lan-media', testMatch: mediaSpec, dependencies: ['lan-playback'], use: lanUse },
   ],
   webServer: external
     ? []

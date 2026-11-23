@@ -1,6 +1,6 @@
 # CLAUDE.md: Fortschritt, Gesehen-Schwelle, Hubs, Historie (M3 Welle 2, Plan `m3-progress`)
 
-Gilt auch für `Server/Api/HistoryEndpoints.cs` und die Event-Pflege `progress` in `web/src/ui/items.ts`. Regeln: PLAYBACK „Fortschritt und Gesehen“, DATA_MODEL „Was ein `PlayEvent` ist“, D28, D31, D84, Review `docs/reviews/2026-11-23-m3-welle2-plans.md`.
+Gilt auch für `Server/Api/HistoryEndpoints.cs` und die Event-Pflege `progress` in `web/src/ui/items.ts`. Regeln: PLAYBACK „Fortschritt und Gesehen“, DATA_MODEL „Was ein `PlayEvent` ist“, D28, D31, D84, D85 (Festlegungen der Welle), Review `docs/reviews/2026-11-23-m3-welle2-plans.md`.
 
 ## Dateien
 - `ProgressModule.AddSnugshelfProgress`: einzige DI-Stelle (Sink, beide Hubs, `IPlayHistory`).
