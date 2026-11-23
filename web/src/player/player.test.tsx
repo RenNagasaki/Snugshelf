@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createApiClient } from '../api/client';
+import { ServicesProvider, type AppServices } from '../app/context';
+import type { AuthSession, AuthState } from '../auth/session';
+import type { EventHub } from '../events/eventHub';
+import { initI18n } from '../i18n';
+import { PlayerPage } from '../pages/player';
+import type { ItemDetail } from '../ui/items';
+import { PlayAction, isPlayable } from './PlayAction';
+import { startProgressReporter, secondsToTicks, type ProgressReason } from './progress';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** Ersatz für `document` und `window`: Listener je Ereignis, Takt über die Fake-Timer von vitest. */
+function fakeEnvironment() {
+  const listeners = new Map<string, Set<() => void>>();
+  const target = {
+    addEventListener: (type: string, fn: () => void) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)?.add(fn);
+    },
+    removeEventListener: (type: string, fn: () => void) => {
+      listeners.get(type)?.delete(fn);
+    },
+  };
+  const doc = { ...target, visibilityState: 'visible' as DocumentVisibilityState };
+  const win = {
+    ...target,
+    setInterval: (fn: () => void, ms: number) => setInterval(fn, ms),
+    clearInterval: (id: number) => {
+      clearInterval(id);
+    },
+  };
+  const fire = (type: string) => {
+    for (const fn of listeners.get(type) ?? []) fn();
+  };
+  return { doc, win, fire, count: () => [...listeners.values()].reduce((n, set) => n + set.size, 0) };
+}
+
+const sessionView = { id: 's-1', itemId: 'item-1', mode: 'directPlay', state: 'active' };
+
+describe('startProgressReporter', () => {
+  it('Takt 10 s, hidden, visible und pagehide mit keepalive; stop meldet ab', async () => {
+    vi.useFakeTimers();
+    const env = fakeEnvironment();
+    const sent: { url: string; body: unknown; keepalive: boolean; method: string }[] = [];
+    const reasons: ProgressReason[] = [];
+    let position = secondsToTicks(12.5);
+    const reporter = startProgressReporter({
+      fetch: async (request) => {
+        sent.push({ url: request.url, body: await request.json(), keepalive: request.keepalive, method: request.method });
+        return new Response(JSON.stringify(sessionView), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+      baseUrl: 'http://test/base',
+      sessionId: 's-1',
+      source: { positionTicks: () => position, paused: () => true },
+      onSession: (_, reason) => reasons.push(reason),
+      document: env.doc,
+      window: env.win,
+    });
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(sent).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent[0]).toEqual({ url: 'http://test/base/api/v1/sessions/s-1/progress', body: { positionTicks: 125_000_000, paused: true }, keepalive: false, method: 'POST' });
+
+    position = secondsToTicks(20);
+    env.doc.visibilityState = 'hidden';
+    env.fire('visibilitychange');
+    env.doc.visibilityState = 'visible';
+    env.fire('visibilitychange');
+    env.fire('pagehide');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent.slice(1).map((s) => s.keepalive)).toEqual([false, false, true]);
+    expect(reasons).toEqual(['interval', 'hidden', 'visible', 'pagehide']);
+
+    reporter.stop();
+    expect(env.count()).toBe(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await reporter.report();
+    expect(sent).toHaveLength(4);
+  });
+
+  it('Fehler gehen an onError (Antwort oder Netzfehler), der Takt läuft weiter', async () => {
+    const env = fakeEnvironment();
+    const errors: unknown[] = [];
+    let fail: 'status' | 'network' = 'status';
+    const reporter = startProgressReporter({
+      fetch: () => (fail === 'status' ? Promise.resolve(new Response(null, { status: 404 })) : Promise.reject(new TypeError('offline'))),
+      baseUrl: 'http://test',
+      sessionId: 's-1',
+      source: { positionTicks: () => 0, paused: () => false },
+      onError: (error) => errors.push(error),
+      document: env.doc,
+      window: env.win,
+    });
+    await reporter.report();
+    fail = 'network';
+    await reporter.report();
+    reporter.stop();
+    expect((errors[0] as Response).status).toBe(404);
+    expect(errors[1]).toBeInstanceOf(TypeError);
+  });
+});
+
+function services(fetch: (request: Request) => Promise<Response>, auth: AuthState): AppServices {
+  const session = { subscribe: () => () => undefined, getState: () => auth } as unknown as AuthSession;
+  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
+}
+
+function renderRoutes(app: AppServices, path: string, content: (id: string) => ReactNode) {
+  const root = createRootRoute({ component: () => <Outlet /> });
+  const make = (p: string) =>
+    createRoute({
+      getParentRoute: () => root,
+      path: p,
+      component: () => <>{content('item-1')}</>,
+    });
+  const router = createRouter({
+    routeTree: root.addChildren([make('/item/$id'), make('/play/$id')]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  render(
+    <ServicesProvider services={app}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ServicesProvider>,
+  );
+}
+
+const signedIn: AuthState = { status: 'signedIn', userId: 'u-1', role: 'user', deviceId: 'd-1' };
+const item = (kind: ItemDetail['kind']) => ({ id: 'item-1', title: 'Big Buck Bunny', kind }) as unknown as ItemDetail;
+const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+describe('PlayAction und PlayerPage', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  it('abspielbar sind Film und Episode', () => {
+    expect(['movie', 'show', 'season', 'episode'].filter((k) => isPlayable(k as ItemDetail['kind']))).toEqual(['movie', 'episode']);
+  });
+
+  it('Knopf verlinkt auf /play/$id, nicht bei Serien und nicht abgemeldet', async () => {
+    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => <PlayAction item={item('movie')} />);
+    expect((await screen.findByRole('link', { name: /Play/ })).getAttribute('href')).toBe('/play/item-1');
+    cleanup();
+    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => (
+      <>
+        <PlayAction item={item('show')} />
+        <span>loaded</span>
+      </>
+    ));
+    await screen.findByText('loaded');
+    expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+    renderRoutes(services(() => json({}), { status: 'signedOut', revoked: false }), '/item/item-1', () => (
+      <>
+        <PlayAction item={item('movie')} />
+        <span>loaded</span>
+      </>
+    ));
+    await screen.findByText('loaded');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('Seite zeigt den Titel und den Rückweg zur Detailseite', async () => {
+    renderRoutes(services(() => json(item('movie')), signedIn), '/play/item-1', (id) => <PlayerPage id={id} />);
+    expect(await screen.findByRole('heading', { name: 'Playing Big Buck Bunny' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Back to details' }).getAttribute('href')).toBe('/item/item-1');
+  });
+});

@@ -56,6 +56,7 @@
     "watched": "Gesehen",
     "favorite": "Favorit",
     "unwatched_one": "{{count}} ungesehene Episode",
-    "unwatched_other": "{{count}} ungesehene Episoden"
+    "unwatched_other": "{{count}} ungesehene Episoden",
+    "progress": "{{percent}} % gesehen"
   }
 }

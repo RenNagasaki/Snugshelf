@@ -28,5 +28,11 @@
       "hdr_tonemap": "HDR in SDR umgewandelt",
       "unknown_codec": "Unbekannter Codec"
     }
+  },
+  "player": {
+    "play": "Abspielen",
+    "title": "Wiedergabe: {{title}}",
+    "pending": "Der Player ist noch nicht verfügbar.",
+    "back": "Zurück zu den Details"
   }
 }

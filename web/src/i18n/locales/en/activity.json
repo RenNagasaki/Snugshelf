@@ -1,0 +1,11 @@
+{
+  "nav": {
+    "activity": "Activity"
+  },
+  "admin": {
+    "activity": {
+      "title": "Activity",
+      "pending": "The list of current playbacks is not available yet."
+    }
+  }
+}

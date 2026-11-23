@@ -1,6 +1,7 @@
 import { createRouter } from '@tanstack/react-router';
 import * as about from './routes/about';
 import * as account from './routes/account';
+import * as activity from './routes/activity';
 import { collectSlots } from './item/slots';
 import * as auth from './routes/auth';
 import * as browse from './routes/browse';
@@ -11,6 +12,7 @@ import * as itemState from './routes/item-state';
 import * as libraries from './routes/libraries';
 import * as metadata from './routes/metadata';
 import * as notices from './routes/notices';
+import * as player from './routes/player';
 import { rootRoute } from './routes/root';
 import * as search from './routes/search';
 import * as users from './routes/users';
@@ -20,11 +22,28 @@ import * as users from './routes/users';
  * `routes/<bereich>.tsx`.
  * Ein neuer Bereich kommt in einer Welle 0 hierher, Pläne ändern nur ihre Bereichsdatei.
  */
-const areas = [about, account, auth, browse, item, itemEdit, itemState, jobs, libraries, metadata, notices, search, users] as const;
+const areas = [
+  about,
+  account,
+  activity,
+  auth,
+  browse,
+  item,
+  itemEdit,
+  itemState,
+  jobs,
+  libraries,
+  metadata,
+  notices,
+  player,
+  search,
+  users,
+] as const;
 
 const routeTree = rootRoute.addChildren([
   ...about.routes,
   ...account.routes,
+  ...activity.routes,
   ...auth.routes,
   ...browse.routes,
   ...item.routes,
@@ -34,6 +53,7 @@ const routeTree = rootRoute.addChildren([
   ...libraries.routes,
   ...metadata.routes,
   ...notices.routes,
+  ...player.routes,
   ...search.routes,
   ...users.routes,
 ]);

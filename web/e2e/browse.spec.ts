@@ -102,6 +102,13 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await expect(page.getByText('1987')).toBeVisible();
   await expectNoAxeViolations(page);
 
+  // M3 0c: „Abspielen“ führt auf die Seite des Players (Stub bis m3-player-web).
+  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Playing Beta Browse' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Beta Browse' })).toBeVisible();
+
   await page.goBack();
   await expect(page).toHaveURL(/startAt=B/);
   await expect(page.getByRole('navigation', { name: 'Jump to letter' }).getByRole('link', { name: 'B, 1 item' })).toHaveAttribute('aria-current', 'page');
@@ -117,6 +124,7 @@ test('Serie → Staffel → Episode mit Brotkrumen', async () => {
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
   const tab = page.getByRole('tab').first();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0);
   const episodes = page.getByRole('tabpanel').getByRole('table');
   await expect(episodes.getByRole('row')).toHaveCount(3);
   await expectNoAxeViolations(page);
@@ -131,6 +139,7 @@ test('Serie → Staffel → Episode mit Brotkrumen', async () => {
   await expect(crumbs.getByRole('link', { name: 'Gamma Browse' })).toBeVisible();
   await expect(crumbs.getByRole('listitem').nth(1).getByRole('link')).toBeVisible();
   await expect(page.getByText('S01E01')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
   await expectNoAxeViolations(page);
 
   await page.goBack();

@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../api/client';
-import { useServerEvent, useServices } from '../app/context';
+import { useServerEvent } from '../app/context';
 import type { ServerEvent } from '../events/sse';
 import { ItemDetailView } from '../item/detail/ItemDetailView';
 import { useItemSlots } from '../item/slots';
 import { ErrorText } from '../ui/forms';
-import { ItemEventTypes, itemKeys } from '../ui/items';
+import { useItemDetail } from '../ui/itemDetail';
+import { ItemEventTypes } from '../ui/items';
 
 /** Leitet um, wenn das Item in ein anderes zusammengeführt wurde (`item-merged`, D67 Punkt 7). */
 function useItemMerged(id: string, onMerged: (into: string) => void): void {
@@ -35,13 +34,9 @@ function useItemMerged(id: string, onMerged: (into: string) => void): void {
  */
 export function ItemPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
-  const { api } = useServices();
   const navigate = useNavigate();
   const { actions, panels } = useItemSlots();
-  const item = useQuery({
-    queryKey: itemKeys.detail(id),
-    queryFn: async () => unwrap(await api.GET('/api/v1/items/{id}', { params: { path: { id } } })),
-  });
+  const item = useItemDetail(id);
   useItemMerged(
     id,
     useCallback(

@@ -28,5 +28,11 @@
       "hdr_tonemap": "HDR converted to SDR",
       "unknown_codec": "Unknown codec"
     }
+  },
+  "player": {
+    "play": "Play",
+    "title": "Playing {{title}}",
+    "pending": "The player is not available yet.",
+    "back": "Back to details"
   }
 }

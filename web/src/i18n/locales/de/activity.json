@@ -1,0 +1,11 @@
+{
+  "nav": {
+    "activity": "Aktivität"
+  },
+  "admin": {
+    "activity": {
+      "title": "Aktivität",
+      "pending": "Die Liste der laufenden Wiedergaben ist noch nicht verfügbar."
+    }
+  }
+}

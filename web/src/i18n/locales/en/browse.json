@@ -9,7 +9,9 @@
   },
   "browse": {
     "hubs": {
-      "recently-added": "Recently added in {{library}}"
+      "recently-added": "Recently added in {{library}}",
+      "continue-watching": "Continue watching",
+      "next-up": "Next up"
     },
     "grid": {
       "filters": "Filters and sorting",

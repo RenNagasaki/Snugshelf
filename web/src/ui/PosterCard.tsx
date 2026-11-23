@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useItemSlots } from '../item/slots';
+import { watchedPercent } from './format';
 import { Image } from './Image';
 import type { ItemCard } from './items';
 import './media.css';
@@ -30,7 +31,8 @@ function Mark({ kind, symbol, label }: { readonly kind: string; readonly symbol:
 
 /**
  * Karte eines Items in Rastern und Hubs (ROADMAP M2 „0c WebUI“): Poster, Titel, Untertitel und die eigenen Marken aus
- * `userState` (gesehen, Favorit, ungesehene Episoden; ab M3 Fortschritt). Bereiche hängen Knöpfe über den Slot
+ * `userState` (gesehen, Favorit, ungesehene Episoden) und den Fortschritt (`positionTicks` zu `runtimeSeconds`, nur
+ * angefangen und nicht gesehen, ROADMAP M3 0c). Bereiche hängen Knöpfe über den Slot
  * `cardActions` an (`item/slots.ts`).
  */
 export function PosterCard({ card }: { readonly card: ItemCard }) {
@@ -39,6 +41,7 @@ export function PosterCard({ card }: { readonly card: ItemCard }) {
   const state = card.userState;
   const unwatched = state.unwatchedCount === null ? 0 : Number(state.unwatchedCount);
   const subtitle = cardSubtitle(card);
+  const percent = state.watched || Number(state.positionTicks) <= 0 ? null : watchedPercent(state.positionTicks, card.runtimeSeconds);
   return (
     <article className="poster-card" aria-label={card.title}>
       <Link to="/item/$id" params={{ id: card.id }} className="poster-link">
@@ -46,6 +49,9 @@ export function PosterCard({ card }: { readonly card: ItemCard }) {
         <span className="poster-title">{card.title}</span>
         {subtitle !== null && <span className="poster-subtitle">{subtitle}</span>}
       </Link>
+      {percent !== null && (
+        <progress className="poster-progress" max={100} value={percent} aria-label={t('cards.progress', { percent })} />
+      )}
       {(state.watched || unwatched > 0 || state.favorite) && (
         <ul className="poster-marks" aria-label={t('cards.marks')}>
           {state.watched && <Mark kind="watched" symbol="✓" label={t('cards.watched')} />}

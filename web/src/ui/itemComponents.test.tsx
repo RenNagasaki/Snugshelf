@@ -112,6 +112,24 @@ describe('PosterCard', () => {
     expect(screen.queryByRole('img')).toBeNull();
     expect(document.querySelector('.media-empty')?.getAttribute('aria-hidden')).toBe('true');
   });
+
+  it('Fortschritt nur angefangen, nicht gesehen und mit Laufzeit (positionTicks zu runtimeSeconds)', async () => {
+    const started = { ...userState, positionTicks: 30 * 60 * 10_000_000 };
+    renderWithRouter(() => <PosterCard card={card({ runtimeSeconds: 7200, userState: started })} />, {}, services(() => json({})));
+    const bar = await screen.findByRole('progressbar', { name: '25 % watched' });
+    expect(bar.getAttribute('value')).toBe('25');
+    cleanup();
+    for (const over of [
+      { runtimeSeconds: 7200, userState: { ...started, watched: true } },
+      { runtimeSeconds: 7200, userState },
+      { runtimeSeconds: null, userState: started },
+    ]) {
+      renderWithRouter(() => <PosterCard card={card(over)} />, {}, services(() => json({})));
+      await screen.findByRole('link');
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      cleanup();
+    }
+  });
 });
 
 describe('VirtualGrid', () => {

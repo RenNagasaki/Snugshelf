@@ -2,3 +2,14 @@
 export function formatDate(value: string | null | undefined, locale: string): string {
   return value == null ? '–' : new Date(value).toLocaleString(locale);
 }
+
+/** 1 s = 10.000.000 Ticks (`PositionTicks` des Servers, wie .NET `TimeSpan`). */
+export const ticksPerSecond = 10_000_000;
+
+/** Anteil `positionTicks` an `runtimeSeconds` in ganzen Prozent (0 bis 100), `null` ohne Laufzeit. */
+export function watchedPercent(positionTicks: number | string, runtimeSeconds: number | string | null | undefined): number | null {
+  const runtime = runtimeSeconds == null ? 0 : Number(runtimeSeconds);
+  if (!(runtime > 0)) return null;
+  const percent = Math.round((Number(positionTicks) / (runtime * ticksPerSecond)) * 100);
+  return Math.min(100, Math.max(0, percent));
+}

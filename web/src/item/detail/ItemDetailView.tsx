@@ -1,24 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../../api/client';
-import { useServices } from '../../app/context';
 import { Image } from '../../ui/Image';
-import { itemKeys, type ItemDetail } from '../../ui/items';
+import { useItemDetail } from '../../ui/itemDetail';
+import type { ItemDetail } from '../../ui/items';
 import { EpisodeList, SeasonTabs } from './Episodes';
 import { episodeCode, formatResolution, formatRuntime, imageOf, listOf } from './format';
 import './detail.css';
 
 /** Ein Eltern-Item für die Brotkrumen (dieselbe Abfrage wie seine Detailseite). */
-function useParent(id: string | null | undefined) {
-  const { api } = useServices();
-  return useQuery({
-    queryKey: itemKeys.detail(id ?? ''),
-    enabled: typeof id === 'string',
-    queryFn: async () => unwrap(await api.GET('/api/v1/items/{id}', { params: { path: { id: id ?? '' } } })),
-  });
-}
+const useParent = useItemDetail;
 
 /** Brotkrumen Serie → Staffel → Episode, nur bei Staffel und Episode. */
 function Breadcrumbs({ item }: { readonly item: ItemDetail }) {
