@@ -16,5 +16,5 @@ Fachlich: `docs/features/DATABASE.md` „Backup und Restore“ (dort auch „Ums
 
 ## Tests
 - `tests/Snugshelf.IntegrationTests/Backup` (beide Provider), `tests/Snugshelf.Data.{Postgres,Sqlite}.Tests/*BackupTests`.
-- Postgres-Werkzeuge: `TestPostgresClient` nimmt `/usr/lib/postgresql/<major>/bin` (CI: `tools/install-postgresql-client.sh` in `.test-server`), sonst `docker run --network host postgres:<major>` (macOS/colima). Host und CLI bekommen den Provider dafür per DI bzw. `DbCommand.RunAsync(…, providers)`.
+- Postgres-Werkzeuge: `TestPostgresClient` nimmt `/usr/lib/postgresql/<major>/bin` (CI: `tools/install-postgresql-client.sh` in `.test-server`), sonst `docker run --network host postgres:<major>` (macOS: läuft auf dem entfernten Docker-Host, „Host-Netz“ ist dessen Netz, die Testcontainer-Ports liegen dort; Daten nur über stdin/stdout, keine Mounts). Host und CLI bekommen den Provider dafür per DI bzw. `DbCommand.RunAsync(…, providers)`.
 - Die Tests leeren am Ende die Npgsql-Pools ihrer DBs, sonst läuft der volle Lauf gegen `max_connections` (53300).

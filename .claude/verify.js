@@ -58,11 +58,38 @@ function fail(code, msg) {
 if (run("dotnet", ["--version"], root, true) !== 0) fail(2, "dotnet nicht gefunden (SDK laut global.json)");
 if (run("npm", ["--version"], root, true) !== 0) fail(2, "npm nicht gefunden (Node 24 LTS)");
 
+// Docker-Endpunkt (2026-11-23): ein entfernter Docker-Host per Docker-Context (tcp + mTLS) statt einer lokalen
+// VM. Die docker-CLI liest den aktiven Context selbst, Testcontainers nur die Umgebung: Ohne DOCKER_HOST übernimmt
+// verify deshalb Endpunkt und TLS-Ordner des aktiven Contexts (für alle Kindprozesse). Ports der Testcontainer
+// liegen dann auf dem Docker-Host, Tests nehmen sie nur über Hostname/GetMappedPublicPort.
+function useDockerContext() {
+  if (process.env.DOCKER_HOST) return;
+  const r = spawnSync("docker", ["context", "inspect"], { encoding: "utf8" });
+  if (r.status !== 0) return;
+  let context;
+  try {
+    [context] = JSON.parse(r.stdout);
+  } catch {
+    return;
+  }
+  const endpoint = context?.Endpoints?.docker;
+  if (!endpoint?.Host?.startsWith("tcp://")) return;
+  process.env.DOCKER_HOST = endpoint.Host;
+  const tls = context.Storage?.TLSPath && path.join(context.Storage.TLSPath, "docker");
+  if (tls && fs.existsSync(tls)) {
+    process.env.DOCKER_TLS_VERIFY = "1";
+    process.env.DOCKER_CERT_PATH = tls;
+  }
+  console.log(`verify: Docker über Context '${context.Name}' (${endpoint.Host}${tls ? ", TLS" : ""})`);
+}
+useDockerContext();
+
 if (run("docker", ["info"], root, true) !== 0) {
   fail(
     3,
     "kein Docker für die Integrationstests (Testcontainers: PgBouncer und postgres:17 für die Startprüfungen, " +
-      "ohne SNUGSHELF_TEST_PG auch postgres:18). Docker starten, lokal z. B. 'colima start'.",
+      "ohne SNUGSHELF_TEST_PG auch postgres:18). Docker-Context des Docker-Hosts aktivieren " +
+      "('docker context use <name>', DEPLOYMENT „Lokal prüfen“) oder DOCKER_HOST setzen.",
   );
 }
 
