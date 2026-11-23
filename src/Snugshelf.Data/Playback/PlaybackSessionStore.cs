@@ -73,23 +73,57 @@ public sealed class PlaybackSessionStore(IDbContextFactory<SnugshelfDbContext> c
         }
     }
 
-    /// <summary>Offene Sessions für den Start (Platz 11, D32).</summary>
-    public async Task<IReadOnlyList<PlaybackSession>> LoadOpenAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Offene Sessions für den Start (Platz 11, D32). Sessions mit <c>LastStreamedAt</c> vor <paramref name="idleBefore"/>
+    /// schließt es vorher mit <see cref="SessionEndReason.Timeout"/> (<c>EndedAt = LastStreamedAt</c>, M-2).
+    /// </summary>
+    public async Task<IReadOnlyList<PlaybackSession>> LoadOpenAsync(DateTimeOffset idleBefore, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var cutoff = SnugshelfDbContext.TruncateToMicroseconds(idleBefore);
+        await CloseTimedOut(db.PlaybackSessions.Where(s => s.EndedAt == null && s.LastStreamedAt < cutoff), cancellationToken).ConfigureAwait(false);
         return await db.PlaybackSessions.AsNoTracking().Where(s => s.EndedAt == null).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Schließt eine Session bedingt (<c>WHERE EndedAt IS NULL</c>, der erste Grund gewinnt). <c>true</c>, wenn dieser Aufruf sie schloss.</summary>
+    /// <summary>Beendete Sessions mit <c>EndedAt</c> ab <paramref name="since"/>, damit ihr Grund nach einem Neustart abfragbar bleibt (M-6).</summary>
+    public async Task<IReadOnlyList<PlaybackSession>> LoadEndedAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var cutoff = SnugshelfDbContext.TruncateToMicroseconds(since);
+        return await db.PlaybackSessions.AsNoTracking().Where(s => s.EndedAt != null && s.EndedAt >= cutoff)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Schließt eine Session bedingt (<c>WHERE EndedAt IS NULL</c>, der erste Grund gewinnt). <c>true</c>, wenn dieser Aufruf
+    /// sie schloss. <see cref="SessionEndReason.Timeout"/> setzt <c>EndedAt = LastStreamedAt</c> (M-2), alle anderen jetzt.
+    /// </summary>
     public async Task<bool> CloseAsync(Guid sessionId, SessionEndReason reason, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var open = db.PlaybackSessions.Where(s => s.Id == sessionId && s.EndedAt == null);
+        if (reason == SessionEndReason.Timeout)
+            return await CloseTimedOut(open, cancellationToken).ConfigureAwait(false) > 0;
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
-        return await db.PlaybackSessions.Where(s => s.Id == sessionId && s.EndedAt == null).ExecuteUpdateAsync(u => u
+        return await open.ExecuteUpdateAsync(u => u
             .SetProperty(s => s.EndedAt, now)
             .SetProperty(s => s.EndReason, reason)
             .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken).ConfigureAwait(false) > 0;
     }
+
+    /// <summary>Grund des Endes einer Session laut DB, <c>null</c> wenn offen oder unbekannt (nach einem verlorenen bedingten Schließen).</summary>
+    public async Task<SessionEndReason?> EndReasonOfAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await db.PlaybackSessions.AsNoTracking().Where(s => s.Id == sessionId && s.EndedAt != null)
+            .Select(s => s.EndReason).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Task<int> CloseTimedOut(IQueryable<PlaybackSession> open, CancellationToken cancellationToken) =>
+        open.ExecuteUpdateAsync(u => u
+            .SetProperty(s => s.EndedAt, s => (DateTimeOffset?)s.LastStreamedAt)
+            .SetProperty(s => s.EndReason, SessionEndReason.Timeout)
+            .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken);
 
     private async Task<PlaybackResult<StoredStart>> ReplaceDecisionAsync(Guid sessionId, PlaybackStart start, CancellationToken cancellationToken)
     {

@@ -89,12 +89,17 @@ public sealed partial class PlaybackWriteBuffer(IServiceProvider services, ILogg
     private static partial void LogFlushFailed(ILogger logger, Exception exception);
 }
 
-/// <summary>Timer <c>session-timeout</c> (kein <c>Job</c>, D54): schließt Sessions ohne Aktivität seit <c>Playback:StreamIdleHours</c>.</summary>
+/// <summary>
+/// Timer <c>session-timeout</c> (kein <c>Job</c>, D54, H-9), alle 30 s: meldet Übergänge aktiv ↔ ruhend als Client-Event
+/// <c>session</c> und schließt Sessions ohne Aktivität seit <c>Playback:StreamIdleHours</c> mit <c>Timeout</c>. Der Takt
+/// betrifft nur die Meldung, Limits rechnen den Zustand live.
+/// </summary>
 public sealed class SessionTimeoutTimer(IServiceProvider services) : IScheduledTimer
 {
     public string Name => "session-timeout";
 
-    public string Cron => "*/5 * * * *";
+    /// <summary>Alle 30 s (sechs Felder, Sekunden vorn), wie <c>progress-flush</c>.</summary>
+    public string Cron => "*/30 * * * * *";
 
     public Task RunAsync(CancellationToken cancellationToken) =>
         services.GetRequiredService<ISessionRegistry>().CloseIdleAsync(cancellationToken);
