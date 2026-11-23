@@ -117,7 +117,7 @@ public sealed record PlaybackPrefs(string? AudioLang = null, SubtitleMode? Subti
 }
 
 /// <summary>Gemerkte Spurwahl je Serie (<c>UserShowPrefs</c>), nur die gesetzten Felder.</summary>
-public sealed record ShowPlaybackPrefs(Guid ShowId, string? AudioLang, SubtitleMode? SubtitleMode);
+public sealed record ShowPlaybackPrefs(Guid ShowId, string? AudioLang, SubtitleMode? SubtitleMode, string? SubtitleLang = null);
 
 /// <summary>
 /// Was der Server transkodieren kann (<see cref="ITranscodeCapabilities"/>, Selbsttest von <c>m3-transcode</c>).
@@ -187,7 +187,7 @@ public sealed record PlaybackDecisionInput(
 /// Was <c>DecideFlow</c> nach einer ausdrücklichen Spurwahl einer Episode an die Serie schreibt (<c>UserShowPrefs</c>), aus
 /// <see cref="IPlaybackDecider.ShowPrefsFor"/>. <c>null</c>-Felder bleiben unverändert (Welle 0b, H-6).
 /// </summary>
-public sealed record ShowPrefsChange(string? AudioLang, SubtitleMode? SubtitleMode);
+public sealed record ShowPrefsChange(string? AudioLang, SubtitleMode? SubtitleMode, string? SubtitleLang = null);
 
 /// <summary>Zustand einer Session aus Sicht der API (D30, D35).</summary>
 public enum SessionState

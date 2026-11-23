@@ -39,11 +39,16 @@ public sealed class DirectPlayDecider : IPlaybackDecider
         var audio = input.AudioStreamId is { } audioId ? streams.FirstOrDefault(s => s.Id == audioId) : null;
         var subtitle = input.SubtitleStreamId is { } subtitleId ? streams.FirstOrDefault(s => s.Id == subtitleId) : null;
         SubtitleMode? mode = input.SubtitleOff ? SubtitleMode.Off : subtitle is null ? null : subtitle.IsForced ? SubtitleMode.Forced : SubtitleMode.Always;
-        return audio is null && mode is null ? null : new ShowPrefsChange(PlaybackLanguages.Normalize(audio?.Language), mode);
+        var subtitleLang = subtitle is { IsForced: false } ? PlaybackLanguages.Normalize(subtitle.Language) : null;
+        return audio is null && mode is null ? null : new ShowPrefsChange(PlaybackLanguages.Normalize(audio?.Language), mode, subtitleLang);
     }
 }
 
-/// <summary>Direct Play: URL der ersten vorhandenen Datei der Version unter <c>/files</c> (Auslieferung mit Range: <c>m3-direct</c>).</summary>
+/// <summary>
+/// Direct Play: URL der Datei unter <c>/files</c>, die die gewählte Videospur trägt, sonst der ersten vorhandenen nach Pfad
+/// (dieselbe, die <c>Decision/TrackSelection.PrimaryFile</c> wählt). Versionen mit mehreren Dateien (CD1/CD2) spielen nur
+/// diese eine (Review M-5, Nachzug). Auslieferung mit Range: <c>Server/Api/MediaFileEndpoints</c>.
+/// </summary>
 public sealed class DirectFileUrlFactory : IStreamUrlFactory
 {
     public IReadOnlySet<PlaybackMode> Modes { get; } = new HashSet<PlaybackMode> { PlaybackMode.DirectPlay };
@@ -51,7 +56,9 @@ public sealed class DirectFileUrlFactory : IStreamUrlFactory
     public string CreateUrl(StreamUrlRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var file = request.Version.Files.Where(f => f.MissingSince is null).OrderBy(f => f.Path, StringComparer.Ordinal).First();
+        var files = request.Version.Files.Where(f => f.MissingSince is null).OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
+        var file = request.Decision.VideoStreamId is { } videoId ? files.FirstOrDefault(f => f.Streams.Any(s => s.Id == videoId)) : null;
+        file ??= files.First();
         return MediaPaths.File(file.Id, request.Token);
     }
 }

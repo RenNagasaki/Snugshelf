@@ -1,0 +1,80 @@
+# Entscheidungstabelle (M3 Welle 1, Plan m3-direct, PLAYBACK „Entscheidungs-Engine“, „Spurwahl“). Gelesen von
+# tests/Snugshelf.Streaming.Tests/Decision/DecisionTableTests.cs, ein Lauf meldet alle abweichenden Zeilen.
+# Zeilen „profile“: Name, Geräteprofil als JSON (wie decide es schickt).
+# Zeilen „case“: Name, Profil, Version, Spuren, Kontext, Erwartung (Tabulator getrennt).
+# - Version: Container,Höhe,Bitrate,VideoRange (leer = unbekannt).
+# - Spuren (Leerzeichen getrennt, Index = Position): v:Codec[:Profil:Bittiefe:Level], a:Codec:Kanäle:Sprache[:default],
+#   s:Codec:Sprache[:forced][:default]. Codec wie ffprobe (subrip, hdmv_pgs_subtitle), Profil mit _ statt Leerzeichen.
+# - Kontext (Komma getrennt, - = leer): audioLang, subMode, subLang, maxQuality (PlaybackPrefs), showAudio, showSub,
+#   showSubLang (UserShowPrefs), ui (UiLanguage), remote=1, maxRemote (User.MaxRemoteBitrate), maxBitrate (Anfrage/Profil),
+#   targets (TargetVideoCodecs, | getrennt), audio/sub (ausdrückliche Spur als Index), subOff=1.
+# - Erwartung (Komma getrennt, nur genannte Felder werden verglichen): mode, video, audio, sub (Index oder -), burn,
+#   vcopy, acopy (0/1), achannels, acodec, vcodec, container, range, res, bitrate, reasons (| getrennt, - = keine),
+#   show (gemerkt an der Serie: Sprache/Modus[/Untertitelsprache], - = nichts).
+profile	browser	{"containers":["mp4","webm","hls-fmp4"],"video":[{"codec":"h264","maxLevel":"5.1"},{"codec":"vp9"},{"codec":"av1"}],"audio":[{"codec":"aac","maxChannels":6},{"codec":"opus"},{"codec":"mp3"}],"subtitles":{"text":["webvtt"],"image":false}}
+profile	browser-hevc	{"containers":["mp4","hls-fmp4"],"video":[{"codec":"h264"},{"codec":"hevc"}],"audio":[{"codec":"aac","maxChannels":2}],"subtitles":{"text":["webvtt"],"image":false}}
+profile	tv-hdr	{"containers":["mkv","mp4","hls-fmp4"],"video":[{"codec":"h264"},{"codec":"hevc","hdr":["hdr10","hlg"]}],"audio":[{"codec":"aac"},{"codec":"eac3"},{"codec":"truehd"}],"subtitles":{"text":["webvtt"],"image":true}}
+profile	tv-720	{"containers":["mkv","mp4","hls-fmp4"],"video":[{"codec":"h264"}],"audio":[{"codec":"aac"}],"maxResolution":"720p"}
+
+# Modus
+case	mp4 h264/aac im Browser → Direct Play	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	-	mode=directPlay,video=0,audio=1,sub=-,burn=0,vcopy=1,acopy=1,container=mp4,vcodec=h264,acodec=aac,range=sdr,res=1080p,reasons=-
+case	mkv h264/aac im Browser → Remux	browser	mkv,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng:default	-	mode=remux,vcopy=1,acopy=1,container=hls-fmp4,vcodec=h264,acodec=aac,reasons=container_unsupported
+case	H.264 High 10 im Browser → Transcode	browser	mp4,1080,8000000,sdr	v:h264:High_10:10:41 a:aac:2:eng	-	mode=transcode,vcopy=0,acopy=1,vcodec=h264,reasons=video_codec_unsupported
+case	H.264 10 Bit ohne Profil → Transcode	browser	mp4,1080,,sdr	v:h264::10: a:aac:2:eng	-	mode=transcode,reasons=video_codec_unsupported
+case	H.264 Level über maxLevel → Transcode	browser	mp4,2160,,sdr	v:h264:High:8:52 a:aac:2:eng	-	mode=transcode,reasons=video_codec_unsupported
+case	HEVC ohne Unterstützung im Profil → Transcode	browser	mp4,1080,,sdr	v:hevc:Main:8:120 a:aac:2:eng	-	mode=transcode,vcopy=0,vcodec=h264,reasons=video_codec_unsupported
+case	HEVC Rext (4:2:2) → Transcode	browser-hevc	mp4,1080,,sdr	v:hevc:Rext:10:120 a:aac:2:eng	-	mode=transcode,reasons=video_codec_unsupported
+case	HEVC Main 10 SDR mit HEVC-Profil → Direct Play	browser-hevc	mp4,1080,,sdr	v:hevc:Main_10:10:120 a:aac:2:eng	-	mode=directPlay,reasons=-
+case	TrueHD 7.1 im Browser → Remux mit Audio-Transcode	browser	mkv,1080,,sdr	v:h264:High:8:41 a:truehd:8:eng	-	mode=remux,vcopy=1,acopy=0,acodec=aac,achannels=6,reasons=container_unsupported|audio_codec_unsupported
+case	AAC 5.1 auf Stereo-Gerät, Container passt → Remux	browser-hevc	mp4,1080,,sdr	v:h264:High:8:41 a:aac:6:eng	-	mode=remux,vcopy=1,acopy=0,acodec=aac,achannels=2,reasons=audio_channels_exceeded
+case	TrueHD auf dem Fernseher → Direct Play	tv-hdr	mkv,2160,40000000,hdr10	v:hevc:Main_10:10:153 a:truehd:8:eng	-	mode=directPlay,achannels=8,range=hdr10,reasons=-
+case	unbekannter Audio-Codec → Remux	browser	mp4,1080,,sdr	v:h264:High:8:41 a:wmapro:2:eng	-	mode=remux,acopy=0,acodec=aac,reasons=unknown_codec
+case	unbekannter Video-Codec → Transcode	browser	mp4,1080,,sdr	v:rv40 a:aac:2:eng	-	mode=transcode,vcodec=h264,reasons=unknown_codec
+case	PGS gewählt → Transcode mit Burn	browser	mkv,1080,,sdr	v:h264:High:8:41 a:aac:2:eng s:hdmv_pgs_subtitle:eng	sub=2	mode=transcode,sub=2,burn=1,vcopy=0,reasons=container_unsupported|subtitle_burn_in
+case	PGS auf Gerät mit Bild-Untertiteln → Direct Play	tv-hdr	mkv,1080,,sdr	v:h264:High:8:41 a:aac:2:eng s:hdmv_pgs_subtitle:eng	sub=2	mode=directPlay,sub=2,burn=0,reasons=-
+case	SRT gewählt → Direct Play, WebVTT nebenher	browser	mp4,1080,,sdr	v:h264:High:8:41 a:aac:2:eng s:subrip:ger	sub=2	mode=directPlay,sub=2,burn=0,reasons=-
+case	HDR10 auf SDR-Gerät → Transcode mit Tonemapping	browser-hevc	mp4,2160,,hdr10	v:hevc:Main_10:10:153 a:aac:2:eng	-	mode=transcode,vcopy=0,range=sdr,reasons=hdr_tonemap
+case	HDR10 auf HDR-Gerät → Direct Play	tv-hdr	mp4,2160,,HDR10	v:hevc:Main_10:10:153 a:aac:2:eng	-	mode=directPlay,range=hdr10,reasons=-
+case	Dolby Vision auf HDR10-Gerät → Tonemapping	tv-hdr	mkv,2160,,dv	v:hevc:Main_10:10:153 a:aac:2:eng	-	mode=transcode,range=sdr,reasons=hdr_tonemap
+case	Remote mit MaxRemoteBitrate unter der Datei → Transcode, gleicher Codec umkodiert	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng	remote=1,maxRemote=4000000	mode=transcode,vcopy=0,acopy=1,vcodec=h264,bitrate=4000000,reasons=remote_bitrate_limit
+case	lokal gilt MaxRemoteBitrate nicht	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng	maxRemote=4000000	mode=directPlay,bitrate=8000000,reasons=-
+case	Anfrage-Bitrate enger als remote → bitrate_exceeded	browser	mp4,1080,8000000,sdr	v:h264:High:8:41 a:aac:2:eng	remote=1,maxRemote=6000000,maxBitrate=3000000	mode=transcode,bitrate=3000000,reasons=bitrate_exceeded
+case	maxQuality 720p bei 1080p → Transcode	browser	mp4,1080,,sdr	v:h264:High:8:41 a:aac:2:eng	maxQuality=720p	mode=transcode,vcopy=0,res=720p,reasons=max_quality
+case	Gerät 720p bei 1080p → Transcode	tv-720	mkv,1080,,sdr	v:h264:High:8:41 a:aac:2:eng	-	mode=transcode,res=720p,reasons=resolution_exceeded
+case	maxQuality 1080p bei 720p → Direct Play	browser	mp4,720,,sdr	v:h264:High:8:31 a:aac:2:eng	maxQuality=1080p	mode=directPlay,res=720p,reasons=-
+case	unbekanntes Profil, Level, Bittiefe → wie bisher	browser	mp4,1080,,	v:h264 a:aac:2:eng	-	mode=directPlay,range=-,reasons=-
+case	Ziel-Codec aus TargetVideoCodecs, den das Gerät kann	browser-hevc	mp4,1080,,sdr	v:vc1 a:aac:2:eng	targets=av1|hevc|h264	mode=transcode,vcodec=hevc,reasons=video_codec_unsupported
+
+# Spurwahl
+case	Audio: Default-Spur ohne Präferenz	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng a:aac:2:ger:default	-	audio=2,sub=-
+case	Audio: Präferenz des Users	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default a:aac:2:ger	audioLang=ger	audio=2
+case	Audio: gleiche Sprache, abspielbare Spur vor Default	browser	mp4,1080,,sdr	v:h264 a:truehd:8:eng:default a:aac:2:eng	audioLang=eng	mode=directPlay,audio=2
+case	Audio: Serien-Präferenz vor User-Präferenz	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default a:aac:2:ger a:aac:2:jpn	audioLang=ger,showAudio=jpn	audio=3
+case	Audio: ausdrückliche Spur vor Serie und Gemerktes	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default a:aac:2:ger	showAudio=ger,audio=1	audio=1,show=eng/-
+case	Audio: Sprache ohne Spur → Default	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng a:aac:2:ger:default	audioLang=fre	audio=2
+case	Untertitel: ohne Präferenz aus	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:eng s:subrip:ger	ui=ger	sub=-
+case	Untertitel: always in Untertitelsprache	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:eng s:subrip:ger	subMode=always,subLang=ger	sub=3
+case	Untertitel: always ohne Untertitelsprache → UI-Sprache	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:eng s:subrip:ger	subMode=always,ui=ger	sub=3
+case	Untertitel: always, normale vor Forced	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger:forced s:subrip:ger	subMode=always,subLang=ger	sub=3
+case	Untertitel: always, Text vor Bild	browser	mkv,1080,,sdr	v:h264 a:aac:2:eng:default s:hdmv_pgs_subtitle:ger s:subrip:ger	subMode=always,subLang=ger	sub=3,burn=0,mode=remux
+case	Untertitel: foreignAudio bei fremder Audiosprache an	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	subMode=foreignAudio,ui=ger	sub=2
+case	Untertitel: foreignAudio bei Audio in UI-Sprache aus	browser	mp4,1080,,sdr	v:h264 a:aac:2:ger:default s:subrip:ger	subMode=foreignAudio,ui=ger	sub=-
+case	Untertitel: foreignAudio mit uiLanguage, Audio in UI-Sprache → Forced-Spur	browser	mp4,1080,,sdr	v:h264 a:aac:2:ger:default s:subrip:ger s:subrip:ger:forced	subMode=foreignAudio,ui=ger	sub=3
+case	Untertitel: foreignAudio, unbekannte Audiosprache → aus	browser	mp4,1080,,sdr	v:h264 a:aac:2: s:subrip:ger	subMode=foreignAudio,ui=ger	sub=-
+case	Forced: Audio in UI-Sprache → Forced-Spur dieser Sprache	browser	mp4,1080,,sdr	v:h264 a:aac:2:ger:default s:subrip:eng:forced s:subrip:ger:forced	ui=ger	sub=3
+case	Forced: Audio fremd → keine Forced-Spur	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger:forced	subMode=forced,ui=ger	sub=-
+case	Forced: Modus off schaltet auch Forced aus	browser	mp4,1080,,sdr	v:h264 a:aac:2:ger:default s:subrip:ger:forced	subMode=off,ui=ger	sub=-
+case	Serie: Untertitelmodus der Serie vor dem des Users	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	subMode=off,showSub=always,ui=ger	sub=2
+case	Serie: off der Serie vor always des Users	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	subMode=always,subLang=ger,showSub=off	sub=-
+case	subtitleOff vor allen Präferenzen, gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	subMode=always,subLang=ger,subOff=1	sub=-,show=-/off
+case	subtitleOff, an der Serie schon off → nichts zu merken	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	showSub=off,subOff=1	sub=-,show=-
+case	ausdrücklicher Untertitel gemerkt als always mit Sprache	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	sub=2	sub=2,show=-/always/ger
+case	ausdrücklicher Untertitel, Modus und Sprache an der Serie schon so → nichts zu merken	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	showSub=always,showSubLang=ger,sub=2	sub=2,show=-
+case	ausdrücklicher Untertitel in anderer Sprache: nur die Sprache gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger s:subrip:fre	showSub=always,showSubLang=ger,sub=3	sub=3,show=-/-/fre
+case	ausdrückliche Forced-Spur: Modus forced, keine Sprache	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger s:subrip:eng:forced	sub=3	sub=3,show=-/forced
+case	Serie: Untertitelsprache der Serie vor der des Users	browser	mp4,1080,,sdr	v:h264 a:aac:2:jpn:default s:subrip:ger s:subrip:eng	subMode=always,subLang=ger,showSubLang=eng,ui=ger	sub=3
+case	Serie: Untertitelsprache der Serie vor der UI-Sprache	browser	mp4,1080,,sdr	v:h264 a:aac:2:jpn:default s:subrip:ger s:subrip:eng	showSub=foreignAudio,showSubLang=eng,ui=ger	sub=3
+case	Serie: Sprache der Serie fehlt in der Folge → kein normaler Untertitel	browser	mp4,1080,,sdr	v:h264 a:aac:2:jpn:default s:subrip:ger	subMode=always,showSubLang=eng,ui=ger	sub=-
+case	ausdrücklicher Forced-Untertitel gemerkt als forced	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:eng:forced	sub=2	sub=2,show=-/forced
+case	ausdrückliche Audio- und Untertitelspur gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default a:aac:2:jpn s:subrip:ger	audio=2,sub=3	audio=2,sub=3,show=jpn/always/ger
+case	ohne ausdrückliche Wahl nichts gemerkt	browser	mp4,1080,,sdr	v:h264 a:aac:2:eng:default s:subrip:ger	subMode=always,subLang=ger	sub=2,show=-

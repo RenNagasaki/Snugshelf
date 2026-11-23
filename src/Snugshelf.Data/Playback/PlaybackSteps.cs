@@ -28,11 +28,43 @@ public sealed class PlaybackRestoreStep(TimeProvider time) : IRestoreFollowUpSte
 /// <summary>Upsert von <c>UserShowPrefs</c> (D81, B-8), <c>null</c>-Felder bleiben. Ein paralleler Insert wird einmal wiederholt.</summary>
 public sealed class ShowPrefsWriter(IDbContextFactory<SnugshelfDbContext> contexts) : IShowPrefsWriter
 {
-    public async Task WriteAsync(Guid userId, Guid showId, string? audioLang, SubtitleMode? subtitleMode, CancellationToken cancellationToken)
+    public Task WriteAsync(Guid userId, Guid showId, ShowPrefsChange change, CancellationToken cancellationToken)
     {
-        var language = PlaybackLanguages.Normalize(audioLang);
-        if (language is null && subtitleMode is null)
+        ArgumentNullException.ThrowIfNull(change);
+        var audio = PlaybackLanguages.Normalize(change.AudioLang);
+        var subtitle = PlaybackLanguages.Normalize(change.SubtitleLang);
+        if (audio is null && change.SubtitleMode is null && subtitle is null)
+            return Task.CompletedTask;
+        return UpsertAsync(userId, showId, row =>
+        {
+            if (audio is not null)
+                row.AudioLang = audio;
+            if (change.SubtitleMode is { } mode)
+                row.SubtitleMode = mode;
+            if (subtitle is not null)
+                row.SubtitleLang = subtitle;
+        }, cancellationToken);
+    }
+
+    public async Task ReplaceAsync(Guid userId, Guid showId, ShowPrefsView prefs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prefs);
+        if (prefs.AudioLang is null && prefs.SubtitleMode is null && prefs.SubtitleLang is null)
+        {
+            await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            await db.UserShowPrefs.Where(p => p.UserId == userId && p.ShowId == showId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             return;
+        }
+        await UpsertAsync(userId, showId, row =>
+        {
+            row.AudioLang = prefs.AudioLang;
+            row.SubtitleMode = prefs.SubtitleMode;
+            row.SubtitleLang = prefs.SubtitleLang;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task UpsertAsync(Guid userId, Guid showId, Action<UserShowPrefs> apply, CancellationToken cancellationToken)
+    {
         for (var attempt = 1; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -42,10 +74,7 @@ public sealed class ShowPrefsWriter(IDbContextFactory<SnugshelfDbContext> contex
                 row = new UserShowPrefs { UserId = userId, ShowId = showId };
                 db.UserShowPrefs.Add(row);
             }
-            if (language is not null)
-                row.AudioLang = language;
-            if (subtitleMode is not null)
-                row.SubtitleMode = subtitleMode;
+            apply(row);
             try
             {
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

@@ -93,6 +93,9 @@ public sealed class UserShowPrefs
     public string? AudioLang { get; set; }
 
     public SubtitleMode? SubtitleMode { get; set; }
+
+    /// <summary>Untertitelsprache der Serie, ISO 639-2/B (D83).</summary>
+    public string? SubtitleLang { get; set; }
 }
 
 /// <summary>Untertitelmodus (PLAYBACK „Spurwahl“, D81, als Text gespeichert).</summary>

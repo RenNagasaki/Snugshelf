@@ -44,6 +44,10 @@ Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Qu
 - **Detailseite** `item/detail/`: `ItemDetailView` (Hintergrund, Poster, Eckdaten, Inhalt, Besetzung, Versionen als Tabelle), Brotkrumen über `itemKeys.detail` der Eltern, `Episodes.tsx` (`SeasonTabs` nach WAI-ARIA Tabs, `EpisodeList` als Tabelle aus `GET /items/{id}/children`). Slots `actions` (im Kopf) und `panels` (am Ende) rendert `pages/item.tsx`. Das DTO kann in Tests unvollständig sein (`listOf`, `imageOf`), der Welle-0-Test in `ui/itemComponents.test.tsx` rendert die Seite mit nur `id`/`title`.
 - **E2E** `e2e/browse.spec.ts` in eigenen Projekten `<lauf>-browse` nach `<lauf>-items` (danach, damit die eigenen Bibliotheken die Treffer der Item-Specs nicht verändern) (eigene Bibliotheken auf `fixtures/media/browse/{movies,shows}`, eigene Anmeldung, Limit `auth`), läuft auch gegen die CI-Container. axe über `expectNoAxeViolations` aus `helpers.ts` (der Bild-Platzhalter `.media-empty` ist seit dem Nachzug `aria-hidden`).
 
+## Konto (M3 Welle 1, Plan `m3-direct`)
+- `/account` zeigt die Spurwahl-Präferenzen (`PlaybackPreferences` in `pages/account.tsx`): Audiosprache (leer = Original), Untertitelmodus (`forced` vorbelegt, gilt wie leer), Untertitelsprache (leer = Sprache der Oberfläche), höchste Qualität (`original` = leer). Sprachen aus `GET /playback/languages` (Schlüssel `['playback','languages']`), Namen über `Intl.DisplayNames` zu `bcp47`. Speichern per `PUT /users/me`, Antwort per `setQueryData(['users','me'])`. Qualitäten ohne API-Quelle (`maxQualities`, wie `MaxQualities` im Server).
+- E2E `e2e/account.spec.ts` in `itemSpec` (`<lauf>-items`, nach der Ersteinrichtung), setzt am Ende auf Standard zurück.
+
 ## Unterdateien (vor Arbeit dort lesen)
 
 | Bereich | Datei |
