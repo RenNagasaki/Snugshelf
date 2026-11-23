@@ -64,6 +64,10 @@ ENV SNUGSHELF__Paths__Config=/config \
     ASPNETCORE_HTTP_PORTS= \
     DOTNET_CLI_TELEMETRY_OPTOUT=1
 
+# NVENC (M3, m3-transcode): Die NVIDIA-Container-Runtime bindet die Encoder-Bibliothek nur mit "video" ein (Standard ist
+# compute,utility). Ohne GPU wirkungslos.
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
+
 # Ordner vor VOLUME anlegen und UID 1000 geben, sonst übernehmen Named Volumes root als Besitzer
 RUN mkdir -p /config /cache /transcode \
  && chown 1000:1000 /config /cache /transcode \

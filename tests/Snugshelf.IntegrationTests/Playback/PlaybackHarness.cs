@@ -39,6 +39,15 @@ public static class PlaybackHarness
         return (host, await host.LoginAsync(AdminName, AdminPassword, cancellationToken));
     }
 
+    /// <summary>Wie <see cref="StartAsync"/>, mit Einstellungen (z. B. <c>Transcode:MaxSizeGb</c>, m3-transcode).</summary>
+    public static async Task<(AuthHost Host, AuthTokens Admin)> StartWithSettingsAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken,
+        Action<IServiceCollection>? extra, params (string Key, string? Value)[] settings)
+    {
+        var host = await AuthHost.StartAsync(kind, postgres, cancellationToken, extra, settings);
+        await host.CreateUserAsync(AdminName, AdminPassword, UserRole.Admin, cancellationToken);
+        return (host, await host.LoginAsync(AdminName, AdminPassword, cancellationToken));
+    }
+
     /// <summary>Legt eine Filmbibliothek an (Ordner unter dem Test-Root) und liefert ihre Id und den Ordner.</summary>
     public static async Task<(Guid LibraryId, string Folder)> AddMovieLibraryAsync(AuthHost host, AuthTokens admin, CancellationToken cancellationToken)
     {

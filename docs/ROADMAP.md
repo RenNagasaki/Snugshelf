@@ -222,7 +222,7 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 
 - [ ] Direct Play (Range), Geräteprofil im Browser, Entscheidungs-Engine mit Begründung
 - [ ] Remux und Transcode nach HLS-fMP4, Seek, Drosselung samt Löschen hinter dem Abspielpunkt, Aufräumen, Größenlimit `/transcode`, `MaxRemoteBitrate`
-- [ ] NVENC-Unterstützung + Software-Fallback (auch pro Session bei Encoder-Startfehler)
+- [x] NVENC-Unterstützung + Software-Fallback (auch pro Session bei Encoder-Startfehler)
 - [ ] Untertitel (WebVTT, Einbrennen), Spurwahl-Präferenzen
 - [ ] Fortschritt, Weiterschauen, Nächste Folge, Wiedergabe-Historie (`PlayEvent.PlaybackSessionId` mit `ON DELETE SET NULL`, noch ohne `ImportSourceId`), Admin „Aktivität"
 - [ ] Sessions: `ISessionLiveness` über `PlaybackSession` samt den Sicherheitstests der Session-Tokens (ARCHITECTURE §10), aktiv/ruhend und eine Session pro Device (D30), `EndReason` und `GET/DELETE /sessions/{id}` samt Client-Ablauf nach jedem Abspielfehler (D35), `PausedSince`, `decide` mit `sessionId` samt Prüfungen und allen Limits server-weit und pro User über aktive Sessions (D30), offene Sessions beim Start laden (D32), Timer `session-timeout` (D54)

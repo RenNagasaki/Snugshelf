@@ -1,31 +1,114 @@
+using Snugshelf.Core.Playback;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Playback;
+using Snugshelf.Streaming.Transcoding;
 
 namespace Snugshelf.Server.Api;
 
 /// <summary>
-/// <c>/stream/{sessionId}/{st}/…</c>: HLS-fMP4 für Remux und Transcode (Playlists, Init-Segment, Segmente), Eigentümer
-/// <c>m3-transcode</c> (D81, B-6). Das Token steht als Pfadsegment, damit relative URIs in Playlists funktionieren.
-/// Prüfung über <see cref="MediaSessionFilter"/>, Welle 0 danach 501.
+/// <c>/stream/{sessionId}/{st}/…</c>: HLS-fMP4 für Remux und Transcode, Eigentümer <c>m3-transcode</c> (D81, B-6). Das Token
+/// steht als Pfadsegment, damit relative URIs in Playlists funktionieren. Prüfung über <see cref="MediaSessionFilter"/>
+/// (fremde Session im Pfad → 401), dann <see cref="IHlsStreams"/>: <c>master.m3u8</c>, <c>main.m3u8</c> (VOD, alle
+/// Segmente), <c>init.mp4</c>, <c>{n}.m4s</c>. Playlists mit <c>Cache-Control: no-store</c> (gleiche URL nach einem
+/// Wechsel), Segmente <c>private, max-age</c>.
 /// </summary>
 public static class StreamEndpoints
 {
     public static RouteGroupBuilder MapStreamEndpoints(this RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        api.MapGet("/stream/{sessionId:guid}/{st}/{**path}", Stream)
+        api.MapGet("/stream/{sessionId:guid}/{st}/{**path}", StreamAsync)
             .WithTags("Media")
             .WithName("getStream")
             .WithSummary("HLS playlist or segment of a remux or transcode session. The token is a path segment, no header.")
-            .WithDescription("401 media.token_invalid, playback.session_ended. 429 playback.limit_reached, playback.transcode_space.")
+            .WithDescription("Paths: master.m3u8, main.m3u8, init.mp4, {n}.m4s. 401 media.token_invalid, playback.session_ended. "
+                + "404 request.not_found. 429 playback.limit_reached, playback.transcode_space. 503 server.unavailable.")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Media)
             .AddEndpointFilter<MediaSessionFilter>()
+            .Produces<string>(StatusCodes.Status200OK, "application/vnd.apple.mpegurl", "video/mp4")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         return api;
     }
 
-    private static IResult Stream(Guid sessionId, string st, string? path) => ApiProblem.NotImplemented();
+    private static async Task<IResult> StreamAsync(Guid sessionId, string st, string? path, HttpContext context, IHlsStreams streams,
+        CancellationToken cancellationToken)
+    {
+        var session = MediaSessionFilter.Session(context)!;
+        var response = await streams.GetAsync(new HlsSessionInfo(session.SessionId, session.MediaVersionId, session.Decision), path ?? string.Empty,
+            cancellationToken);
+        switch (response)
+        {
+            case HlsResponse.Playlist playlist:
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.Text(playlist.Content, "application/vnd.apple.mpegurl");
+            case HlsResponse.Files files:
+                return await FilesResult.OpenAsync(files.Paths) is { } result
+                    ? result
+                    : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Segment not found.");
+            case HlsResponse.NoSpace:
+                return ApiProblem.Create(StatusCodes.Status429TooManyRequests, PlaybackErrors.TranscodeSpace, "There is not enough space for a new transcode.");
+            case HlsResponse.Unavailable:
+                ApiProblem.SetRetryAfter(context.Response, TimeSpan.FromSeconds(2));
+                return ApiProblem.Create(StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable, "The segment is not available yet.");
+            default:
+                return ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Not found.");
+        }
+    }
+
+    /// <summary>
+    /// Init-Segment oder Segment aus einer oder mehreren Fragment-Dateien. Alle Dateien werden vor dem Antworten geöffnet:
+    /// Löscht das Fenster eine danach, liest der offene Handle weiter.
+    /// </summary>
+    private sealed class FilesResult : IResult, IAsyncDisposable
+    {
+        private readonly List<FileStream> _files;
+
+        private FilesResult(List<FileStream> files) => _files = files;
+
+        public static async Task<FilesResult?> OpenAsync(IReadOnlyList<string> paths)
+        {
+            var files = new List<FileStream>(paths.Count);
+            try
+            {
+                foreach (var path in paths)
+                    files.Add(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024, useAsync: true));
+                return new FilesResult(files);
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or IOException)
+            {
+                foreach (var file in files)
+                    await file.DisposeAsync();
+                return null;
+            }
+        }
+
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            ArgumentNullException.ThrowIfNull(httpContext);
+            try
+            {
+                var response = httpContext.Response;
+                response.ContentType = "video/mp4";
+                response.ContentLength = _files.Sum(f => f.Length);
+                response.Headers.CacheControl = "private, max-age=3600";
+                foreach (var file in _files)
+                    await file.CopyToAsync(response.Body, httpContext.RequestAborted);
+            }
+            finally
+            {
+                await DisposeAsync();
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (var file in _files)
+                await file.DisposeAsync();
+            _files.Clear();
+        }
+    }
 }

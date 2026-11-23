@@ -1,0 +1,854 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using System.Threading.Channels;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
+using Snugshelf.Core.Notices;
+using Snugshelf.Core.Playback;
+using Snugshelf.Data;
+using Snugshelf.Streaming.Ffmpeg;
+
+namespace Snugshelf.Streaming.Transcoding;
+
+/// <summary>Stellschrauben der FFmpeg-Prozesse ohne eigene Einstellung (Tests: <c>-threads 2</c>).</summary>
+public sealed class TranscodeProcessOptions
+{
+    /// <summary><c>-threads</c> je Prozess, leer = FFmpeg entscheidet.</summary>
+    public int? Threads { get; set; }
+
+    /// <summary><c>-readrate</c> nach dem Anfangs-Burst.</summary>
+    public double ReadRate { get; set; } = HlsCommand.DefaultReadRate;
+
+    /// <summary>So lange ohne Abruf, dann endet der Prozess (PLAYBACK „Aufräumen“).</summary>
+    public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>So lange wartet ein Segment-Abruf höchstens auf FFmpeg.</summary>
+    public TimeSpan SegmentTimeout { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+/// <summary>Zustand einer HLS-Session für Tests und Diagnose.</summary>
+public sealed record HlsSessionSnapshot(int? ProcessId, bool Running, bool Throttled, int RunStartSegment, string? Encoder, int HighestRequested);
+
+/// <summary>
+/// Remux und Transcode nach HLS-fMP4 (PLAYBACK „Transcoding“, D81, D82, Plan <c>m3-transcode</c>): ein FFmpeg-Prozess je
+/// Session nach <c>/transcode/{sessionId:D}/</c>, Segmentgrenzen nach <see cref="HlsPlan"/> (H-5).
+/// <list type="bullet">
+/// <item>Prozess startet beim ersten Abruf von Init oder Segment, ein Abruf außerhalb des laufenden Bereichs (Seek, auch
+/// rückwärts hinter das Fenster) startet an der Grenze dieses Segments neu.</item>
+/// <item>Drossel: höchstens <c>Transcode:SegmentsAhead</c> fertige Segmente vor dem Abspielpunkt (höchstes angefragtes
+/// Segment, ohne Pause abgeglichen mit <c>PositionTicks</c>), sonst <c>SIGSTOP</c>. Fenster: Segmente, die mehr als
+/// <c>Transcode:KeepBehindSeconds</c> vor dem Abspielpunkt enden, werden gelöscht.</item>
+/// <item>Platz (<c>Transcode:MaxSizeGb</c>) vor jedem neuen Prozess, sonst <see cref="ISessionRegistry.MarkBlocked"/>.</item>
+/// <item>60 s ohne Abruf → Prozess beenden (<see cref="SweepAsync"/>), der nächste Abruf startet neu wie ein Seek.</item>
+/// <item><see cref="PlaybackSessionChanged"/> legt nur einen Auftrag in <see cref="Commands"/> (M-3), den
+/// <see cref="TranscodeWorker"/> abarbeitet.</item>
+/// <item>Scheitert ein Hardware-Encoder beim Start, läuft diese Session mit Software weiter (Hinweis je Encoder).</item>
+/// </list>
+/// </summary>
+public sealed partial class TranscodeManager(
+    SnugshelfSettings settings,
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    ISessionRegistry sessions,
+    ITranscodeCapabilities capabilities,
+    FfmpegFeatures features,
+    KeyframeIndex keyframes,
+    IAdminNotices notices,
+    TranscodeProcessOptions options,
+    TimeProvider time,
+    ILogger<TranscodeManager> logger) : ITranscodeManager, IHlsStreams
+{
+    /// <summary>Ein Abruf höchstens so viele Segmente hinter dem laufenden Prozess wartet, weiter vorn startet er neu.</summary>
+    public const int SeekGapSegments = 2;
+
+    /// <summary>Fertige Kopie von <c>init.mp4</c>, nur diese wird ausgeliefert.</summary>
+    public const string ReadyInitFile = "init.ready.mp4";
+
+    private static readonly TimeSpan GracefulStop = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
+
+    private readonly ConcurrentDictionary<Guid, SessionState> _sessions = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
+    private readonly Channel<TranscodeCommand> _commands = Channel.CreateUnbounded<TranscodeCommand>(new UnboundedChannelOptions { SingleReader = true });
+    private volatile TranscodingSelfTest? _selfTest;
+    private int _hardwareNoticeRaised;
+
+    /// <summary>Aufträge für den <see cref="TranscodeWorker"/>.</summary>
+    public ChannelReader<TranscodeCommand> Commands => _commands.Reader;
+
+    private string Root => settings.Paths.Transcode;
+
+    // --- Verträge --------------------------------------------------------------------------------------------------
+
+    public ValueTask<bool> HasSpaceAsync(CancellationToken cancellationToken)
+    {
+        var used = UsedBytes();
+        if (MaxBytes() is { } max)
+            return ValueTask.FromResult(used < max);
+        try
+        {
+            Directory.CreateDirectory(Root);
+            var drive = new DriveInfo(Root);
+            return ValueTask.FromResult(used < drive.TotalSize * 0.8 && drive.AvailableFreeSpace > 0);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return ValueTask.FromResult(true);
+        }
+    }
+
+    public string? EncoderOf(Guid sessionId) =>
+        _sessions.TryGetValue(sessionId, out var state) && state.Run is { HasExited: false, Encoder: var encoder } && encoder != "copy" ? encoder : null;
+
+    public TranscodingStatus Status()
+    {
+        var current = capabilities.Current;
+        var processes = _sessions.Values.Count(s => s.Run is { HasExited: false });
+        return new TranscodingStatus(current.Hardware, current.VideoEncoders, current.HardwareAvailable, processes, UsedBytes(), MaxBytes(), _selfTest);
+    }
+
+    public async Task<TranscodingStatus> SelfTestAsync(CancellationToken cancellationToken)
+    {
+        var current = capabilities.Current;
+        var candidates = new List<string>();
+        foreach (var family in HardwareKinds.Hardware)
+        {
+            foreach (var codec in new[] { VideoCodecs.H264, VideoCodecs.Hevc })
+            {
+                if (HardwareKinds.Encoder(family, codec) is { } name && features.Encoders.Contains(name))
+                    candidates.Add(name);
+            }
+        }
+        candidates.Add("libx264");
+
+        var results = new List<EncoderTest>();
+        foreach (var encoder in candidates)
+            results.Add(await TestEncoderAsync(encoder, cancellationToken).ConfigureAwait(false));
+        var suggested = HardwareKinds.Hardware.FirstOrDefault(f => results.Any(r => r.Ok && HardwareKinds.FamilyOf(r.Encoder) == f)) ?? HardwareKinds.None;
+        _selfTest = new TranscodingSelfTest(time.GetUtcNow(), suggested, results);
+        if (current.Hardware != HardwareKinds.None && !results.Any(r => r.Ok && HardwareKinds.FamilyOf(r.Encoder) == current.Hardware))
+        {
+            await notices.RaiseAsync(AdminNoticeSeverity.Warning, PlaybackNotices.SelfTestFailed, current.Hardware,
+                $"No {current.Hardware} encoder passed the self-test. Suggested Transcode:Hardware: {suggested}.", cancellationToken).ConfigureAwait(false);
+        }
+        return Status();
+    }
+
+    // --- Events ----------------------------------------------------------------------------------------------------
+
+    /// <summary>Handler für <see cref="PlaybackSessionChanged"/> (synchron unter der Sperre des Registers): nur einreihen.</summary>
+    public void OnSessionChanged(PlaybackSessionChanged change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        if (change.Kind is PlaybackSessionChangeKind.Ended or PlaybackSessionChangeKind.Replaced or PlaybackSessionChangeKind.DecisionChanged)
+            _commands.Writer.TryWrite(new TranscodeCommand(change.SessionId, change.Kind));
+    }
+
+    /// <summary>Ein Auftrag aus <see cref="Commands"/>: Prozess beenden, Ordner löschen.</summary>
+    public async Task HandleAsync(TranscodeCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.Kind == PlaybackSessionChangeKind.DecisionChanged && _sessions.TryGetValue(command.SessionId, out var state)
+            && sessions.Find(command.SessionId) is { } active && DecisionKey(active.Decision) == state.DecisionKey)
+        {
+            return;
+        }
+        await StopSessionAsync(command.SessionId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Beendet den Prozess einer Session (SIGTERM, 5 s, dann Kill) und löscht ihren Ordner.</summary>
+    public async Task StopSessionAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var gate = Gate(sessionId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_sessions.TryRemove(sessionId, out var state) && state.Run is { } run)
+                await StopRunAsync(run, graceful: true).ConfigureAwait(false);
+            DeleteFolder(Folder(sessionId));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>Shutdown (ARCHITECTURE §9 Schritt 3): alle Prozesse beenden, <c>/transcode</c> leeren.</summary>
+    public async Task StopAllAsync(CancellationToken cancellationToken)
+    {
+        var runs = _sessions.Values.Select(s => s.Run).OfType<FfmpegRun>().ToList();
+        _sessions.Clear();
+        await Task.WhenAll(runs.Select(r => StopRunAsync(r, graceful: true))).ConfigureAwait(false);
+        if (!Directory.Exists(Root))
+            return;
+        foreach (var directory in Directory.EnumerateDirectories(Root))
+        {
+            if (Guid.TryParse(Path.GetFileName(directory), out _))
+                DeleteFolder(directory);
+        }
+    }
+
+    /// <summary>
+    /// Einmal je Sekunde (<see cref="TranscodeWorker"/>): Leerlauf (<see cref="TranscodeProcessOptions.IdleTimeout"/> nach
+    /// der Uhr des Hosts) beendet den Prozess, Segmente hinter dem Fenster werden gelöscht, Sessions ohne Eintrag im
+    /// Register verschwinden.
+    /// </summary>
+    public async Task SweepAsync(CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        foreach (var state in _sessions.Values.ToList())
+        {
+            if (sessions.Find(state.SessionId) is null)
+            {
+                await StopSessionAsync(state.SessionId, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            if (state.Run is { HasExited: false } run && now - state.LastRequestAt >= options.IdleTimeout)
+            {
+                var gate = Gate(state.SessionId);
+                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    if (state.Run == run)
+                    {
+                        LogIdle(logger, state.SessionId);
+                        await StopRunAsync(run, graceful: false).ConfigureAwait(false);
+                        state.Run = null;
+                    }
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }
+            DeleteBehind(state);
+        }
+    }
+
+    /// <summary>Zustand einer Session oder <c>null</c> (Tests, Diagnose).</summary>
+    public HlsSessionSnapshot? Inspect(Guid sessionId)
+    {
+        if (!_sessions.TryGetValue(sessionId, out var state))
+            return null;
+        var run = state.Run;
+        int? pid = null;
+        if (run is not null)
+        {
+            try
+            {
+                pid = run.Process.Id;
+            }
+            catch (InvalidOperationException)
+            {
+                pid = null;
+            }
+        }
+        return new HlsSessionSnapshot(pid, run is { HasExited: false }, run?.Paused ?? false, run?.StartSegment ?? -1, run?.Encoder, state.HighestRequested);
+    }
+
+    // --- Auslieferung ----------------------------------------------------------------------------------------------
+
+    public async Task<HlsResponse> GetAsync(HlsSessionInfo session, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.Decision.Mode == PlaybackMode.DirectPlay || string.IsNullOrEmpty(path))
+            return new HlsResponse.NotFound();
+        if (path == "master.m3u8")
+            return new HlsResponse.Playlist(MasterPlaylist(session.Decision));
+
+        var state = await StateAsync(session, cancellationToken).ConfigureAwait(false);
+        if (state is null)
+            return new HlsResponse.NotFound();
+        if (path == "main.m3u8")
+            return new HlsResponse.Playlist(state.Plan.MediaPlaylist());
+
+        state.LastRequestAt = time.GetUtcNow();
+        if (path == HlsCommand.InitFile)
+            return await InitAsync(state, cancellationToken).ConfigureAwait(false);
+        if (path.EndsWith(".m4s", StringComparison.Ordinal)
+            && int.TryParse(path.AsSpan(0, path.Length - 4), NumberStyles.None, CultureInfo.InvariantCulture, out var index)
+            && index < state.Plan.Segments.Count)
+        {
+            return await SegmentAsync(state, index, cancellationToken).ConfigureAwait(false);
+        }
+        return new HlsResponse.NotFound();
+    }
+
+    /// <summary>
+    /// Das Init-Segment. FFmpeg schreibt <c>init.mp4</c> nicht atomar und bei jedem Neustart neu, ausgeliefert wird deshalb
+    /// eine Kopie (<see cref="ReadyInitFile"/>), sobald das erste Fragment eines Laufs fertig ist (davor steht das Init fertig).
+    /// </summary>
+    private async Task<HlsResponse> InitAsync(SessionState state, CancellationToken cancellationToken)
+    {
+        var ready = Path.Combine(state.Folder, ReadyInitFile);
+        var started = Stopwatch.GetTimestamp();
+        var starts = 0;
+        while (true)
+        {
+            if (File.Exists(ready))
+                return new HlsResponse.Files([ready]);
+            var run = state.Run;
+            if (run is not null && (run.Produced >= run.StartFragment || run is { HasExited: true, ExitCode: 0 }))
+            {
+                CopyInit(state);
+                continue;
+            }
+            if (run is not { HasExited: false })
+            {
+                if (starts++ >= 2)
+                    return new HlsResponse.Unavailable();
+                var target = state.HighestRequested >= 0 ? state.HighestRequested : PositionSegment(state);
+                if (await EnsureRunAsync(state, target, cancellationToken).ConfigureAwait(false) is { } failure)
+                    return failure;
+            }
+            if (Stopwatch.GetElapsedTime(started) > options.SegmentTimeout)
+                return new HlsResponse.Unavailable();
+            await Task.Delay(Poll, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static void CopyInit(SessionState state)
+    {
+        var temp = Path.Combine(state.Folder, ReadyInitFile + ".tmp");
+        File.Copy(Path.Combine(state.Folder, HlsCommand.InitFile), temp, overwrite: true);
+        File.Move(temp, Path.Combine(state.Folder, ReadyInitFile), overwrite: true);
+    }
+
+    private async Task<HlsResponse> SegmentAsync(SessionState state, int index, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var starts = 0;
+        while (true)
+        {
+            if (Complete(state, index) is { } files)
+            {
+                Raise(state, index);
+                return new HlsResponse.Files(files);
+            }
+            var run = state.Run;
+            if (run is null || !Covers(run, state, index))
+            {
+                if (starts++ >= 2)
+                    return new HlsResponse.Unavailable();
+                if (await EnsureRunAsync(state, index, cancellationToken).ConfigureAwait(false) is { } failure)
+                    return failure;
+            }
+            else
+            {
+                Raise(state, index);
+            }
+            if (Stopwatch.GetElapsedTime(started) > options.SegmentTimeout)
+                return new HlsResponse.Unavailable();
+            await Task.Delay(Poll, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static void Raise(SessionState state, int index)
+    {
+        int current;
+        do
+        {
+            current = state.HighestRequested;
+            if (index <= current)
+                return;
+        }
+        while (Interlocked.CompareExchange(ref state.HighestRequested, index, current) != current);
+    }
+
+    /// <summary>Der laufende Prozess liefert <paramref name="index"/> bald: ab seinem Start und höchstens knapp vor ihm.</summary>
+    private static bool Covers(FfmpegRun run, SessionState state, int index)
+    {
+        if (run.HasExited)
+            return run.ExitCode == 0 && index >= run.StartSegment && index <= CompletedSegment(run, state.Plan);
+        return index >= run.StartSegment && index <= CompletedSegment(run, state.Plan) + 1 + SeekGapSegments;
+    }
+
+    /// <summary>Startet (oder ersetzt) den Prozess ab Segment <paramref name="index"/>, sofern nicht schon einer passt.</summary>
+    private async Task<HlsResponse?> EnsureRunAsync(SessionState state, int index, CancellationToken cancellationToken)
+    {
+        var gate = Gate(state.SessionId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_sessions.TryGetValue(state.SessionId, out var current) || current != state)
+                return new HlsResponse.NotFound();
+            if (state.Run is { } existing && Covers(existing, state, index) && !existing.HasExited)
+                return null;
+            if (state.Run is { } old)
+            {
+                await StopRunAsync(old, graceful: false).ConfigureAwait(false);
+                state.Run = null;
+            }
+            if (!await HasSpaceAsync(cancellationToken).ConfigureAwait(false))
+            {
+                sessions.MarkBlocked(state.SessionId, SessionView.BlockedByTranscodeSpace);
+                LogNoSpace(logger, state.SessionId);
+                return new HlsResponse.NoSpace();
+            }
+            sessions.MarkBlocked(state.SessionId, null);
+            Volatile.Write(ref state.HighestRequested, index);
+            Directory.CreateDirectory(state.Folder);
+
+            var encoder = VideoEncoder(state);
+            if (encoder != "copy" && HardwareKinds.FamilyOf(encoder) == HardwareKinds.None)
+                await NoticeHardwareUnavailableAsync(cancellationToken).ConfigureAwait(false);
+            var run = StartRun(state, index, encoder);
+            state.Run = run;
+            if (HardwareKinds.FamilyOf(encoder) != HardwareKinds.None && !await StartedAsync(run, state, cancellationToken).ConfigureAwait(false))
+            {
+                // Rückfall dieser Session auf Software (z. B. NVENC-Sitzungslimit), Hinweis je Encoder (dedupliziert).
+                LogEncoderFallback(logger, state.SessionId, encoder, LastLine(await run.Errors.ConfigureAwait(false)));
+                await notices.RaiseAsync(AdminNoticeSeverity.Warning, PlaybackNotices.EncoderFallback, encoder,
+                    $"The hardware encoder {encoder} failed to start, a session fell back to software.", cancellationToken).ConfigureAwait(false);
+                state.SoftwareOnly = true;
+                state.Run = StartRun(state, index, VideoEncoder(state));
+            }
+            return null;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>Wartet, bis der Prozess Ausgabe schreibt oder endet; <c>false</c> = Fehler vor der ersten Ausgabe.</summary>
+    private static async Task<bool> StartedAsync(FfmpegRun run, SessionState state, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var first = Path.Combine(state.Folder, HlsCommand.FragmentFile(run.StartFragment));
+        while (Stopwatch.GetElapsedTime(started) < StartupWait)
+        {
+            if (File.Exists(first))
+                return true;
+            if (run.HasExited)
+                return run.ExitCode == 0;
+            await Task.Delay(Poll, cancellationToken).ConfigureAwait(false);
+        }
+        return true;
+    }
+
+    private FfmpegRun StartRun(SessionState state, int index, string encoder)
+    {
+        var ffmpeg = FfmpegTools.Ffmpeg ?? throw new InvalidOperationException("ffmpeg not found.");
+        var source = state.Source;
+        var job = new HlsJob(source.Path, state.Folder, state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
+            state.Decision.VideoCopy ? null : source.Burn, source.Hdr, source.Height, settings.Transcode.VaapiDevice, features.Filters, options.Threads,
+            options.ReadRate, settings.Transcode.SegmentsAhead);
+        var (process, errors) = FfmpegTools.Start(ffmpeg, HlsCommand.Build(job));
+        var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder);
+        run.Monitor = Task.Run(() => MonitorAsync(run, state));
+        LogStarted(logger, state.SessionId, index, encoder);
+        return run;
+    }
+
+    /// <summary>Drossel und Fortschritt eines Prozesses bis zu seinem Ende.</summary>
+    private async Task MonitorAsync(FfmpegRun run, SessionState state)
+    {
+        try
+        {
+            while (!run.Process.HasExited)
+            {
+                UpdateProduced(run, state);
+                var completed = CompletedSegment(run, state.Plan);
+                var allowed = Reference(state) + settings.Transcode.SegmentsAhead;
+                if (!run.Stopping)
+                {
+                    if (completed >= allowed && !run.Paused && ProcessSignals.Pause(run.Process))
+                        run.Paused = true;
+                    else if (completed < allowed && run.Paused && ProcessSignals.Resume(run.Process))
+                        run.Paused = false;
+                }
+                await Task.Delay(Poll).ConfigureAwait(false);
+            }
+            UpdateProduced(run, state);
+            var errors = await run.Errors.ConfigureAwait(false);
+            run.ExitCode = run.Process.ExitCode;
+            run.HasExited = true;
+            if (run.ExitCode != 0 && !run.Stopping)
+                LogFailed(logger, state.SessionId, run.ExitCode, LastLine(errors));
+        }
+#pragma warning disable CA1031 // Der Wächter darf den Prozess nicht mitreißen, Fehler stehen im Log.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            run.HasExited = true;
+            LogMonitorFailed(logger, e, state.SessionId);
+        }
+    }
+
+    private static void UpdateProduced(FfmpegRun run, SessionState state)
+    {
+        while (run.Produced + 1 < state.Plan.FragmentCount && File.Exists(Path.Combine(state.Folder, HlsCommand.FragmentFile(run.Produced + 1))))
+            run.Produced++;
+    }
+
+    /// <summary>Letztes vollständiges Segment des Laufs (−1 = noch keins).</summary>
+    private static int CompletedSegment(FfmpegRun run, HlsPlan plan)
+    {
+        if (run.Produced < run.StartFragment)
+            return run.StartSegment - 1;
+        if (run.Produced + 1 >= plan.FragmentCount)
+            return plan.Segments.Count - 1;
+        return plan.SegmentOfFragment(run.Produced + 1) - 1;
+    }
+
+    /// <summary>Abspielpunkt: höchstes angefragtes Segment, ohne Pause mindestens die gemeldete Position (N-6).</summary>
+    private int Reference(SessionState state)
+    {
+        var reference = Math.Max(state.HighestRequested, state.Run?.StartSegment ?? 0);
+        if (sessions.Find(state.SessionId) is { PausedSince: null, PositionTicks: > 0 } active)
+            reference = Math.Max(reference, state.Plan.SegmentAt(TimeSpan.FromTicks(active.PositionTicks).TotalSeconds));
+        return reference;
+    }
+
+    private int PositionSegment(SessionState state) =>
+        sessions.Find(state.SessionId) is { PositionTicks: > 0 } active ? state.Plan.SegmentAt(TimeSpan.FromTicks(active.PositionTicks).TotalSeconds) : 0;
+
+    private static IReadOnlyList<string>? Complete(SessionState state, int index)
+    {
+        var segment = state.Plan.Segments[index];
+        var files = new List<string>(segment.LastFragment - segment.FirstFragment + 1);
+        for (var fragment = segment.FirstFragment; fragment <= segment.LastFragment; fragment++)
+        {
+            var file = Path.Combine(state.Folder, HlsCommand.FragmentFile(fragment));
+            if (!File.Exists(file))
+                return null;
+            files.Add(file);
+        }
+        return files;
+    }
+
+    private void DeleteBehind(SessionState state)
+    {
+        if (!Directory.Exists(state.Folder))
+            return;
+        var reference = Reference(state);
+        var cutoff = state.Plan.Segments[Math.Min(reference, state.Plan.Segments.Count - 1)].Start - settings.Transcode.KeepBehindSeconds;
+        foreach (var file in Directory.EnumerateFiles(state.Folder, "f*.m4s"))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            if (!int.TryParse(name.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var fragment) || fragment >= state.Plan.FragmentCount)
+                continue;
+            var segment = state.Plan.Segments[state.Plan.SegmentOfFragment(fragment)];
+            if (segment.Start + segment.Duration <= cutoff)
+                TryDelete(file);
+        }
+    }
+
+    private string VideoEncoder(SessionState state)
+    {
+        var decision = state.Decision;
+        if (decision.VideoCopy || state.Source.VideoIndex is null)
+            return "copy";
+        var codec = decision.VideoCodec ?? VideoCodecs.H264;
+        var current = capabilities.Current;
+        if (!state.SoftwareOnly && current.HardwareAvailable && HardwareKinds.Encoder(current.Hardware, codec) is { } hardware
+            && current.VideoEncoders.Contains(hardware))
+            return hardware;
+        return HardwareKinds.Encoder(HardwareKinds.None, codec) is { } software && features.Encoders.Contains(software) ? software : "libx264";
+    }
+
+    private async Task NoticeHardwareUnavailableAsync(CancellationToken cancellationToken)
+    {
+        var current = capabilities.Current;
+        if (current.Hardware == HardwareKinds.None || current.HardwareAvailable || Interlocked.Exchange(ref _hardwareNoticeRaised, 1) == 1)
+            return;
+        await notices.RaiseAsync(AdminNoticeSeverity.Warning, PlaybackNotices.HardwareUnavailable, current.Hardware,
+            $"Transcode:Hardware is {current.Hardware}, but no usable device or encoder was found. Transcoding uses software.", cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<EncoderTest> TestEncoderAsync(string encoder, CancellationToken cancellationToken)
+    {
+        if (FfmpegTools.Ffmpeg is not { } ffmpeg)
+            return new EncoderTest(encoder, false, "ffmpeg not found");
+        var family = HardwareKinds.FamilyOf(encoder);
+        var device = settings.Transcode.VaapiDevice;
+        var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error" };
+        if (family == HardwareKinds.Vaapi)
+            args.AddRange(["-vaapi_device", device]);
+        else if (family == HardwareKinds.Qsv)
+            args.AddRange(["-init_hw_device", $"vaapi=va:{device}", "-init_hw_device", "qsv=qs@va", "-filter_hw_device", "qs"]);
+        args.AddRange(["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=1"]);
+        var filter = family switch
+        {
+            HardwareKinds.Vaapi => "format=nv12,hwupload",
+            HardwareKinds.Qsv => "format=nv12,hwupload=extra_hw_frames=64",
+            _ => "format=yuv420p",
+        };
+        args.AddRange(["-vf", filter, "-frames:v", "10", "-c:v", encoder, "-f", "null", "-"]);
+        var result = await FfmpegTools.RunAsync(ffmpeg, args, TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0 ? new EncoderTest(encoder, true) : new EncoderTest(encoder, false, result.TimedOut ? "timeout" : CleanError(result.Errors));
+    }
+
+    // --- Zustand -----------------------------------------------------------------------------------------------------
+
+    private async Task<SessionState?> StateAsync(HlsSessionInfo session, CancellationToken cancellationToken)
+    {
+        var key = DecisionKey(session.Decision);
+        if (_sessions.TryGetValue(session.SessionId, out var existing) && existing.DecisionKey == key && existing.MediaVersionId == session.MediaVersionId)
+            return existing;
+
+        var gate = Gate(session.SessionId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_sessions.TryGetValue(session.SessionId, out existing))
+            {
+                if (existing.DecisionKey == key && existing.MediaVersionId == session.MediaVersionId)
+                    return existing;
+                _sessions.TryRemove(session.SessionId, out _);
+                if (existing.Run is { } run)
+                    await StopRunAsync(run, graceful: false).ConfigureAwait(false);
+                DeleteFolder(existing.Folder);
+            }
+            if (await SourceAsync(session, cancellationToken).ConfigureAwait(false) is not { } source)
+                return null;
+            var plan = session.Decision.VideoCopy && source.VideoIndex is { } video
+                ? HlsPlan.ForCopy(await keyframes.GetAsync(source.FileId, source.Path, source.MTime, video, cancellationToken).ConfigureAwait(false))
+                : await TranscodePlanAsync(source, cancellationToken).ConfigureAwait(false);
+            var state = new SessionState(session.SessionId, session.MediaVersionId, key, session.Decision, source, plan, Folder(session.SessionId))
+            {
+                LastRequestAt = time.GetUtcNow(),
+            };
+            _sessions[session.SessionId] = state;
+            return state;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static async Task<HlsPlan> TranscodePlanAsync(SourceInfo source, CancellationToken cancellationToken)
+    {
+        var (start, duration) = await KeyframeIndex.ProbeFormatAsync(source.Path, cancellationToken).ConfigureAwait(false);
+        if (duration <= 0 && source.Runtime is { } runtime)
+            duration = runtime.TotalSeconds;
+        return HlsPlan.ForTranscode(start, duration);
+    }
+
+    private async Task<SourceInfo?> SourceAsync(HlsSessionInfo session, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var version = await db.MediaVersions.AsNoTracking().Include(v => v.Files).ThenInclude(f => f.Streams)
+            .SingleOrDefaultAsync(v => v.Id == session.MediaVersionId, cancellationToken).ConfigureAwait(false);
+        if (version is null)
+            return null;
+        var decision = session.Decision;
+        var files = version.Files.Where(f => f.MissingSince is null).ToList();
+        var file = files.FirstOrDefault(f => f.Streams.Any(s => s.Id == decision.VideoStreamId)) ?? files.FirstOrDefault();
+        if (file is null || !File.Exists(file.Path))
+            return null;
+        var streams = file.Streams;
+        var video = streams.FirstOrDefault(s => s.Id == decision.VideoStreamId && s.Type == MediaStreamType.Video)
+            ?? streams.Where(s => s.Type == MediaStreamType.Video && s.ExternalPath is null).MinBy(s => s.Index);
+        var audio = streams.FirstOrDefault(s => s.Id == decision.AudioStreamId && s.Type == MediaStreamType.Audio && s.ExternalPath is null);
+        BurnSubtitle? burn = null;
+        if (decision.Burn && streams.FirstOrDefault(s => s.Id == decision.SubtitleStreamId && s.Type == MediaStreamType.Subtitle) is { } subtitle)
+        {
+            var image = SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, subtitle.Codec));
+            var index = subtitle.ExternalPath is not null ? 0
+                : image ? subtitle.Index
+                : streams.Count(s => s.Type == MediaStreamType.Subtitle && s.ExternalPath is null && s.Index < subtitle.Index);
+            burn = new BurnSubtitle(image, subtitle.ExternalPath, index);
+        }
+        var hdr = !string.IsNullOrEmpty(version.VideoRange) && !string.Equals(version.VideoRange, VideoRanges.Sdr, StringComparison.OrdinalIgnoreCase);
+        return new SourceInfo(file.Id, file.Path, file.MTime, video?.Index, audio?.Index, burn, hdr, version.Height, version.Runtime);
+    }
+
+    private static string MasterPlaylist(PlaybackDecision decision)
+    {
+        var bandwidth = decision.MaxBitrate is > 0 and var bitrate ? bitrate : 8_000_000;
+        return new StringBuilder()
+            .Append("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n")
+            .Append(CultureInfo.InvariantCulture, $"#EXT-X-STREAM-INF:BANDWIDTH={bandwidth}\n")
+            .Append("main.m3u8\n")
+            .ToString();
+    }
+
+    private static string DecisionKey(PlaybackDecision decision) => PlaybackJson.Serialize(decision);
+
+    private string Folder(Guid sessionId) => Path.Combine(Root, sessionId.ToString("D"));
+
+    private SemaphoreSlim Gate(Guid sessionId) => _gates.GetOrAdd(sessionId, _ => new SemaphoreSlim(1, 1));
+
+    private long UsedBytes()
+    {
+        if (!Directory.Exists(Root))
+            return 0;
+        long total = 0;
+        try
+        {
+            foreach (var file in new DirectoryInfo(Root).EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    total += file.Length;
+                }
+                catch (FileNotFoundException)
+                {
+                    // Gerade gelöscht.
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Ordner gerade weg.
+        }
+        return total;
+    }
+
+    private long? MaxBytes() => settings.Transcode.MaxSizeGb is > 0 and var gb ? (long)(gb * 1024 * 1024 * 1024) : null;
+
+    private static async Task StopRunAsync(FfmpegRun run, bool graceful)
+    {
+        run.Stopping = true;
+        if (run.Process.HasExited)
+        {
+            await WaitMonitorAsync(run).ConfigureAwait(false);
+            return;
+        }
+        if (graceful && ProcessSignals.Terminate(run.Process))
+        {
+            using var timeout = new CancellationTokenSource(GracefulStop);
+            try
+            {
+                await run.Process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Nach 5 s hart beenden.
+            }
+        }
+        FfmpegTools.Kill(run.Process);
+        await WaitMonitorAsync(run).ConfigureAwait(false);
+    }
+
+    private static async Task WaitMonitorAsync(FfmpegRun run)
+    {
+        if (run.Monitor is { } monitor)
+            await monitor.ConfigureAwait(false);
+        run.Process.Dispose();
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        for (var attempt = 0; attempt < 3 && Directory.Exists(folder); attempt++)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // FFmpeg schrieb gerade noch, erneut versuchen.
+                Thread.Sleep(50);
+            }
+        }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Beim nächsten Durchlauf.
+        }
+    }
+
+    private static string LastLine(string errors) =>
+        CleanError(errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? string.Empty);
+
+    /// <summary>Erste Zeile einer FFmpeg-Meldung ohne Pfade (Selbsttest, Logs).</summary>
+    public static string CleanError(string errors)
+    {
+        ArgumentNullException.ThrowIfNull(errors);
+        var line = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
+        var words = line.Split(' ').Select(w => w.Contains('/', StringComparison.Ordinal) ? "<path>" : w);
+        var clean = string.Join(' ', words);
+        return clean.Length > 300 ? clean[..300] : clean;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "FFmpeg started for session {SessionId} at segment {Segment} ({Encoder})")]
+    private static partial void LogStarted(ILogger logger, Guid sessionId, int segment, string encoder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FFmpeg for session {SessionId} exited with code {ExitCode}: {Error}")]
+    private static partial void LogFailed(ILogger logger, Guid sessionId, int exitCode, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hardware encoder {Encoder} failed for session {SessionId}, falling back to software: {Error}")]
+    private static partial void LogEncoderFallback(ILogger logger, Guid sessionId, string encoder, string error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No transcode space for session {SessionId}")]
+    private static partial void LogNoSpace(ILogger logger, Guid sessionId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "FFmpeg for session {SessionId} stopped after idle time")]
+    private static partial void LogIdle(ILogger logger, Guid sessionId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Transcode monitor failed for session {SessionId}")]
+    private static partial void LogMonitorFailed(ILogger logger, Exception exception, Guid sessionId);
+
+    private sealed record SourceInfo(Guid FileId, string Path, DateTimeOffset MTime, int? VideoIndex, int? AudioIndex, BurnSubtitle? Burn, bool Hdr,
+        int? Height, TimeSpan? Runtime);
+
+    private sealed class SessionState(Guid sessionId, Guid mediaVersionId, string decisionKey, PlaybackDecision decision, SourceInfo source, HlsPlan plan, string folder)
+    {
+        public int HighestRequested = -1;
+
+        public Guid SessionId { get; } = sessionId;
+
+        public Guid MediaVersionId { get; } = mediaVersionId;
+
+        public string DecisionKey { get; } = decisionKey;
+
+        public PlaybackDecision Decision { get; } = decision;
+
+        public SourceInfo Source { get; } = source;
+
+        public HlsPlan Plan { get; } = plan;
+
+        public string Folder { get; } = folder;
+
+        public FfmpegRun? Run { get; set; }
+
+        public DateTimeOffset LastRequestAt { get; set; }
+
+        public bool SoftwareOnly { get; set; }
+    }
+
+    private sealed class FfmpegRun(Process process, Task<string> errors, int startSegment, int startFragment, string encoder)
+    {
+        public Process Process { get; } = process;
+
+        public Task<string> Errors { get; } = errors;
+
+        public int StartSegment { get; } = startSegment;
+
+        public int StartFragment { get; } = startFragment;
+
+        public string Encoder { get; } = encoder;
+
+        public Task? Monitor { get; set; }
+
+        public int Produced { get; set; } = startFragment - 1;
+
+        public volatile bool Paused;
+
+        public volatile bool Stopping;
+
+        public volatile bool HasExited;
+
+        public int ExitCode { get; set; }
+    }
+}
+
+/// <summary>Ein Auftrag aus <see cref="PlaybackSessionChanged"/> an den <see cref="TranscodeWorker"/>.</summary>
+public sealed record TranscodeCommand(Guid SessionId, PlaybackSessionChangeKind Kind);

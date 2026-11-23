@@ -354,6 +354,28 @@ smoke:image:
       test "$(docker exec "$SNUG" cat /config/database.lock)" = sqlite
       docker exec "$SNUG" /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -n 1
       docker exec "$SNUG" sh -c 'for m in 18 19; do /usr/lib/postgresql/$m/bin/pg_dump --version; done'
+      # FFmpeg der Wiedergabe (M3 m3-transcode), je Plattform: HLS-fMP4 mit Fragment je Keyframe, -copyts und frag_discont,
+      # -readrate mit Burst, libx264, AAC, Tonemapping (tonemapx), Overlay, libass (subtitles). NVENC und VAAPI stecken im
+      # Build beider Plattformen (im Image geprüft 2026-11-23, auch arm64, Review M-9), QSV nur in amd64.
+      docker exec -i "$SNUG" sh -eu <<'SH'
+      F=/usr/lib/jellyfin-ffmpeg/ffmpeg
+      T=$(mktemp -d)
+      $F -hide_banner -nostdin -loglevel error -readrate 2 -readrate_initial_burst 4 \
+        -f lavfi -i testsrc2=size=320x180:rate=24:duration=2 -f lavfi -i sine=duration=2 \
+        -filter_complex "[0:v]format=yuv420p10le,setparams=color_trc=smpte2084:color_primaries=bt2020:colorspace=bt2020nc,tonemapx=tonemap=bt2390:transfer=bt709:matrix=bt709:primaries=bt709:range=tv:format=yuv420p[t];color=black@0.0:size=320x180:duration=2,format=yuva420p[o];[t][o]overlay=eof_action=pass[v]" \
+        -map "[v]" -map 1:a -c:v libx264 -preset veryfast -g 999999 -sc_threshold 0 -force_key_frames 0,1 -c:a aac -copyts -output_ts_offset 1 \
+        -f hls -hls_time 0 -hls_list_size 0 -hls_segment_type fmp4 -hls_fmp4_init_filename init.mp4 -hls_segment_options movflags=+frag_discont \
+        -hls_flags temp_file -hls_segment_filename "$T/f%06d.m4s" "$T/x.m3u8"
+      test -s "$T/init.mp4"
+      test -s "$T/f000001.m4s"
+      $F -hide_banner -filters > "$T/filters"
+      grep -qw subtitles "$T/filters"
+      $F -hide_banner -encoders > "$T/encoders"
+      for e in libx264 aac h264_nvenc hevc_nvenc h264_vaapi; do grep -qw "$e" "$T/encoders" || { echo "encoder $e missing"; exit 1; }; done
+      if [ "$(uname -m)" = x86_64 ]; then grep -qw h264_qsv "$T/encoders" || { echo "encoder h264_qsv missing"; exit 1; }; fi
+      rm -rf "$T"
+      echo "ffmpeg ok"
+      SH
       # SkiaSharp (Bilder-Cache, M1): Native-Lib der Plattform liegt im Image und findet alle Abhängigkeiten.
       docker exec "$SNUG" sh -c 'case "$(uname -m)" in x86_64) a=x64;; aarch64) a=arm64;; *) exit 1;; esac; ldd /app/runtimes/linux-$a/native/libSkiaSharp.so' > skia.log 2>&1
       cat skia.log; if grep -q "not found" skia.log; then echo "libSkiaSharp dependency missing"; exit 1; fi
