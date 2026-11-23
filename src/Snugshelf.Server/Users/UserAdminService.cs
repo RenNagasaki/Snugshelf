@@ -5,6 +5,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -17,6 +18,7 @@ namespace Snugshelf.Server.Users;
 /// <summary>
 /// Ein User, wie ihn <c>/users</c> zeigt. Systemuser erscheinen nie. <see cref="MaxAge"/> leer = keine Grenze,
 /// <see cref="UnratedPolicy"/> (<c>hide</c>, <c>show</c>) wirkt nur mit <see cref="MaxAge"/>, beides ohne Wirkung bei Admins (D66 Punkt 5).
+/// Limits der Wiedergabe (D30, D39): leer oder 0 = unbegrenzt. <see cref="PlaybackPrefs"/> nur bei <c>/users/me</c> (D81).
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -29,21 +31,34 @@ public sealed record UserView(
     DateTimeOffset? LastLoginAt,
     DateTimeOffset? LastActivityAt,
     int? MaxAge,
-    string UnratedPolicy)
+    string UnratedPolicy,
+    int? MaxStreams = null,
+    int? MaxTranscodes = null,
+    long? MaxRemoteBitrate = null,
+    PlaybackPrefs? PlaybackPrefs = null)
 {
-    public static UserView From(User user)
+    public static UserView From(User user, bool withPlaybackPrefs = false)
     {
         ArgumentNullException.ThrowIfNull(user);
         return new(user.Id, user.Name, AccessTokenService.RoleName(user.Role), user.IsGuest, user.Disabled, user.DisabledAt,
-            user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy));
+            user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy),
+            user.MaxStreams, user.MaxTranscodes, user.MaxRemoteBitrate,
+            withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null);
     }
 }
 
 /// <summary>
 /// Änderung durch einen Admin (<c>PATCH /users/{id}</c>), <c>null</c> = unverändert. <see cref="ClearMaxAge"/> entfernt die
-/// Altersgrenze, zusammen mit <see cref="MaxAge"/> → 400 (D66 Punkt 5).
+/// Altersgrenze, zusammen mit <see cref="MaxAge"/> → 400 (D66 Punkt 5). Limits: 0 = unbegrenzt, negativ → 400 (D39, D81 M-7).
 /// </summary>
-public sealed record UserUpdate(UserRole? Role, int? MaxAge, bool ClearMaxAge, UnratedPolicy? UnratedPolicy);
+public sealed record UserUpdate(
+    UserRole? Role,
+    int? MaxAge,
+    bool ClearMaxAge,
+    UnratedPolicy? UnratedPolicy,
+    int? MaxStreams = null,
+    int? MaxTranscodes = null,
+    long? MaxRemoteBitrate = null);
 
 /// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
 public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
@@ -82,7 +97,7 @@ public sealed class UserAdminService(
     {
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. users.OrderBy(u => u.NameKey, StringComparer.Ordinal).Select(UserView.From)];
+        return [.. users.OrderBy(u => u.NameKey, StringComparer.Ordinal).Select(u => UserView.From(u))];
     }
 
     public async Task<UserView?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -136,17 +151,18 @@ public sealed class UserAdminService(
     }
 
     public Task<UserResult<UserView>> DisableAsync(Guid actorId, Guid userId, string? ip, CancellationToken cancellationToken) =>
-        ChangeAdminSetAsync(actorId, userId, removesAdmin: true, selfForbidden: true, (db, user) =>
+        ChangeAdminSetAsync(actorId, userId, removesAdmin: true, selfForbidden: true, async (db, user) =>
             user.Disabled
                 ? null
-                : revocation.DisableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], user.Id, actorId, ip)),
+                : await revocation.DisableUserAsync(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], user.Id, actorId, ip), cancellationToken)
+                    .ConfigureAwait(false),
             cancellationToken);
 
     public Task<UserResult<UserView>> EnableAsync(Guid actorId, Guid userId, string? ip, CancellationToken cancellationToken) =>
         ChangeAdminSetAsync(actorId, userId, removesAdmin: false, selfForbidden: false, (db, user) =>
-            !user.Disabled
+            Task.FromResult(!user.Disabled
                 ? null
-                : revocation.EnableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserEnabled, [], user.Id, actorId, ip)),
+                : revocation.EnableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserEnabled, [], user.Id, actorId, ip))),
             cancellationToken);
 
     /// <summary>Rollenwechsel. Herabstufen des letzten aktiven Admins → 409 <c>user.last_admin</c>.</summary>
@@ -165,18 +181,21 @@ public sealed class UserAdminService(
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send either maxAge or clearMaxAge."));
         if (update.MaxAge is { } age && !AgeRatingStages.IsValid(age))
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid));
-        return ChangeAdminSetAsync(actorId, userId, removesAdmin: update.Role is { } target && target != UserRole.Admin, selfForbidden: false, (db, user) =>
+        if (update.MaxStreams is < 0 || update.MaxTranscodes is < 0 || update.MaxRemoteBitrate is < 0)
+            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
+                "maxStreams, maxTranscodes and maxRemoteBitrate must be 0 (unlimited) or greater."));
+        return ChangeAdminSetAsync(actorId, userId, removesAdmin: update.Role is { } target && target != UserRole.Admin, selfForbidden: false, async (db, user) =>
         {
             Action? committed = null;
             if (update.Role is { } role && user.Role != role)
             {
-                committed += revocation.ChangeRole(db, user, role, new SecurityAuditEntry(SecurityAuditKind.RoleChanged,
+                committed += (await revocation.ChangeRoleAsync(db, user, role, new SecurityAuditEntry(SecurityAuditKind.RoleChanged,
                     new JsonObject { ["from"] = AccessTokenService.RoleName(user.Role), ["to"] = AccessTokenService.RoleName(role) },
-                    user.Id, actorId, ip)).Committed;
+                    user.Id, actorId, ip), cancellationToken).ConfigureAwait(false)).Committed;
             }
             if (ApplyRestrictions(db, user, update, actorId, ip))
                 committed += () => visibility.InvalidateUser(user.Id);
-            return Task.FromResult(committed);
+            return committed;
         }, cancellationToken);
     }
 
@@ -184,17 +203,56 @@ public sealed class UserAdminService(
     {
         var maxAge = update.ClearMaxAge ? null : update.MaxAge ?? user.MaxAge;
         var unrated = update.UnratedPolicy ?? user.UnratedPolicy;
-        if (maxAge == user.MaxAge && unrated == user.UnratedPolicy)
-            return false;
+        var streams = update.MaxStreams ?? user.MaxStreams;
+        var transcodes = update.MaxTranscodes ?? user.MaxTranscodes;
+        var bitrate = update.MaxRemoteBitrate ?? user.MaxRemoteBitrate;
         var detail = new JsonObject();
         if (maxAge != user.MaxAge)
             detail["maxAge"] = new JsonObject { ["from"] = user.MaxAge, ["to"] = maxAge };
         if (unrated != user.UnratedPolicy)
             detail["unratedPolicy"] = new JsonObject { ["from"] = PolicyName(user.UnratedPolicy), ["to"] = PolicyName(unrated) };
+        // Limits der Wiedergabe sind Rechte des Users wie die Altersfreigabe (D81, M-7).
+        if (streams != user.MaxStreams)
+            detail["maxStreams"] = new JsonObject { ["from"] = user.MaxStreams, ["to"] = streams };
+        if (transcodes != user.MaxTranscodes)
+            detail["maxTranscodes"] = new JsonObject { ["from"] = user.MaxTranscodes, ["to"] = transcodes };
+        if (bitrate != user.MaxRemoteBitrate)
+            detail["maxRemoteBitrate"] = new JsonObject { ["from"] = user.MaxRemoteBitrate, ["to"] = bitrate };
+        if (detail.Count == 0)
+            return false;
         user.MaxAge = maxAge;
         user.UnratedPolicy = unrated;
+        user.MaxStreams = streams;
+        user.MaxTranscodes = transcodes;
+        user.MaxRemoteBitrate = bitrate;
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.UserRestrictionsChanged, detail, user.Id, actorId, ip), time.GetUtcNow());
         return true;
+    }
+
+    /// <summary><c>GET /users/me</c>: der eigene User samt <see cref="UserView.PlaybackPrefs"/>.</summary>
+    public async Task<UserView?> GetOwnAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem, cancellationToken).ConfigureAwait(false);
+        return user is null ? null : UserView.From(user, withPlaybackPrefs: true);
+    }
+
+    /// <summary>
+    /// <c>PUT /users/me</c> (D81, Review M-4): Präferenzen der Wiedergabe ersetzen. Sprachen werden auf ISO 639-2/B
+    /// normalisiert, ein unbekannter Wert → 400 <c>request.invalid</c>.
+    /// </summary>
+    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, PlaybackPrefs? prefs, CancellationToken cancellationToken)
+    {
+        var (normalized, error) = (prefs ?? PlaybackPrefs.Empty).Normalize();
+        if (normalized is null)
+            return UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!);
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<UserView>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+        user.PlaybackPrefs = PlaybackJson.Serialize(normalized);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return UserResult<UserView>.Ok(UserView.From(user, withPlaybackPrefs: true));
     }
 
     /// <summary>Wie in der API (camelCase).</summary>
@@ -221,14 +279,10 @@ public sealed class UserAdminService(
                 },
                 ActorId: actorId, Ip: ip), now);
             db.Users.Remove(user);
-            return revocation.UserDeleted(user.Id);
+            return revocation.UserDeleted(db, user.Id);
         }, cancellationToken).ConfigureAwait(false);
         return result.Code is null ? UserResult<bool>.Ok(true) : UserResult<bool>.Fail(result.Status, result.Code, result.Title!);
     }
-
-    private Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
-        Func<SnugshelfDbContext, User, AuthChange?> apply, CancellationToken cancellationToken) =>
-        ChangeAdminSetAsync(actorId, userId, removesAdmin, selfForbidden, (db, user) => Task.FromResult(Committed(apply(db, user))), cancellationToken);
 
     private Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
         Func<SnugshelfDbContext, User, Task<AuthChange?>> apply, CancellationToken cancellationToken) =>
@@ -259,10 +313,13 @@ public sealed class UserAdminService(
             && await db.Users.CountAsync(u => u.Role == UserRole.Admin && !u.Disabled && !u.IsSystem, cancellationToken).ConfigureAwait(false) <= 1)
             return UserResult<UserView>.Fail(StatusCodes.Status409Conflict, ProblemCodes.LastAdmin, "This is the last active admin.");
 
+        // Eine Transaktion: Schritte (Löschtabelle, IGenerationRaisedStep) schreiben teils per ExecuteUpdate vor SaveChanges.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var committed = await apply(db, user).ConfigureAwait(false);
         if (committed is not null)
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             committed();
         }
         return UserResult<UserView>.Ok(UserView.From(user));

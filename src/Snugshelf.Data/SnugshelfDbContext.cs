@@ -73,6 +73,12 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<PlaybackSession> PlaybackSessions => Set<PlaybackSession>();
 
+    /// <summary>
+    /// Meldungen über beendete, gelöschte oder umgehängte Sessions dieses Kontexts (D81, B-4). Teilnehmer und Schritte
+    /// schreiben hinein, der Aufrufer gibt sie nach dem Commit an <c>ISessionRegistry.ApplyEnded</c>.
+    /// </summary>
+    public Playback.ISessionEndings SessionEndings { get; } = new Playback.SessionEndings();
+
     public DbSet<UserShowPrefs> UserShowPrefs => Set<UserShowPrefs>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

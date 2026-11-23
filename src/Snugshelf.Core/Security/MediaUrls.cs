@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
 
 namespace Snugshelf.Core.Security;

@@ -976,6 +976,274 @@
         }
       }
     },
+    "/api/v1/playback/decide": {
+      "post": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Decide direct play, remux or transcode, start or change the session and return signed stream and subtitle URLs.",
+        "description": "With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). 400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.",
+        "operationId": "decidePlayback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stream/{sessionId}/{st}/{path}": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "HLS playlist or segment of a remux or transcode session. The token is a path segment, no header.",
+        "description": "401 media.token_invalid, playback.session_ended. 429 playback.limit_reached, playback.transcode_space.",
+        "operationId": "getStream",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "st",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{id}/progress": {
+      "post": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Report position and pause every 10 s, on pause, seek and before stop. Answers the session state.",
+        "description": "400 request.invalid: negative position. 404 playback.session_not_found.",
+        "operationId": "reportProgress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Open playback sessions (active and dormant) with mode, reasons and position, without client addresses.",
+        "operationId": "listActivity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/notices": {
       "get": {
         "tags": [
@@ -1096,6 +1364,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality).",
+        "description": "400 request.invalid: unknown language, subtitle mode or quality.",
+        "operationId": "updateOwnUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnUserUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1293,8 +1611,8 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Change role and age limit. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.",
-        "description": "maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. 400 request.bad_request: maxAge together with clearMaxAge, or an invalid value. 409 user.last_admin (D38).",
+        "summary": "Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.",
+        "description": "maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).",
         "operationId": "updateUser",
         "parameters": [
           {
@@ -3977,10 +4295,401 @@
           }
         }
       }
+    },
+    "/api/v1/files/{id}": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "A media file of the session's version for direct play, with range requests. Needs st from decide, no header.",
+        "description": "401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.",
+        "operationId": "getMediaFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subtitles/{id}.vtt": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "A text subtitle track of the session's version as WebVTT. Needs st from decide, no header.",
+        "description": "401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.",
+        "operationId": "getSubtitle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{id}": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "State of a playback session (active, dormant, ended with endReason, blockedBy=limit). Ask after every playback error.",
+        "description": "404 playback.session_not_found.",
+        "operationId": "getSession",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Stop a playback session (endReason stopped). Own sessions, admins any. Send a last progress first.",
+        "description": "404 playback.session_not_found.",
+        "operationId": "stopSession",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/transcoding": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Detected encoders, running transcode processes and space used under /transcode.",
+        "operationId": "getTranscodingStatus",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscodingStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/transcoding/selftest": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Test the configured hardware encoder and suggest a Transcode:Hardware value.",
+        "operationId": "runTranscodingSelftest",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscodingStatus"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActivityView": {
+        "required": [
+          "sessionId",
+          "userId",
+          "deviceId",
+          "itemId",
+          "mode",
+          "reasons",
+          "state",
+          "isRemote",
+          "positionTicks",
+          "paused",
+          "startedAt",
+          "lastStreamedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PlaybackMode"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "isRemote": {
+            "type": "boolean"
+          },
+          "positionTicks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastStreamedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AddedAtSource": {
         "enum": [
           "import",
@@ -4302,6 +5011,26 @@
           }
         }
       },
+      "AudioCodecProfile": {
+        "required": [
+          "codec"
+        ],
+        "type": "object",
+        "properties": {
+          "codec": {
+            "type": "string"
+          },
+          "maxChannels": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "AuthTokens": {
         "required": [
           "accessToken",
@@ -4392,6 +5121,168 @@
           "writer",
           "producer"
         ]
+      },
+      "DecideRequest": {
+        "required": [
+          "itemId",
+          "deviceProfile"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceProfile": {
+            "$ref": "#/components/schemas/DeviceProfile"
+          },
+          "mediaVersionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "positionTicks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "audioStreamId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "subtitleStreamId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "maxBitrate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "DecideResponse": {
+        "required": [
+          "sessionId",
+          "mode",
+          "reasons",
+          "streamUrl",
+          "subtitles",
+          "startPositionTicks"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PlaybackMode"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "streamUrl": {
+            "type": "string"
+          },
+          "subtitles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtitleTrack"
+            }
+          },
+          "startPositionTicks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "DeviceProfile": {
+        "type": "object",
+        "properties": {
+          "containers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "video": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VideoCodecProfile"
+            }
+          },
+          "audio": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AudioCodecProfile"
+            }
+          },
+          "subtitles": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubtitleProfile"
+              }
+            ]
+          },
+          "maxBitrate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "maxResolution": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "FacetCount": {
         "required": [
@@ -5695,6 +6586,24 @@
           }
         }
       },
+      "OwnUserUpdateRequest": {
+        "required": [
+          "playbackPrefs"
+        ],
+        "type": "object",
+        "properties": {
+          "playbackPrefs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlaybackPrefs"
+              }
+            ]
+          }
+        }
+      },
       "PathMapping": {
         "required": [
           "from",
@@ -5707,6 +6616,46 @@
           },
           "to": {
             "type": "string"
+          }
+        }
+      },
+      "PlaybackMode": {
+        "enum": [
+          "directPlay",
+          "remux",
+          "transcode"
+        ]
+      },
+      "PlaybackPrefs": {
+        "type": "object",
+        "properties": {
+          "audioLang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitleMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubtitleMode"
+              }
+            ]
+          },
+          "subtitleLang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxQuality": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5745,6 +6694,26 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ProgressRequest": {
+        "required": [
+          "positionTicks",
+          "paused"
+        ],
+        "type": "object",
+        "properties": {
+          "positionTicks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "paused": {
+            "type": "boolean"
           }
         }
       },
@@ -5878,6 +6847,63 @@
           }
         }
       },
+      "SessionEndReason": {
+        "enum": [
+          "stopped",
+          "timeout",
+          "replaced",
+          "revoked",
+          null
+        ]
+      },
+      "SessionState": {
+        "enum": [
+          "active",
+          "dormant",
+          "ended"
+        ]
+      },
+      "SessionView": {
+        "required": [
+          "id",
+          "itemId",
+          "mode",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PlaybackMode"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "endReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SessionEndReason"
+              }
+            ]
+          },
+          "blockedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetupRequest": {
         "required": [
           "setupToken",
@@ -5972,6 +6998,60 @@
           }
         }
       },
+      "SubtitleMode": {
+        "enum": [
+          "off",
+          "forced",
+          "always",
+          "foreignAudio",
+          null
+        ]
+      },
+      "SubtitleProfile": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "image": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SubtitleTrack": {
+        "required": [
+          "streamId",
+          "language",
+          "url",
+          "forced"
+        ],
+        "type": "object",
+        "properties": {
+          "streamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "forced": {
+            "type": "boolean"
+          }
+        }
+      },
       "SystemInfoResponse": {
         "required": [
           "version",
@@ -5996,6 +7076,15 @@
           },
           "setupRequired": {
             "type": "boolean"
+          },
+          "stallSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 10
           }
         }
       },
@@ -6017,6 +7106,56 @@
             "items": {
               "$ref": "#/components/schemas/BundledProgram"
             }
+          }
+        }
+      },
+      "TranscodingStatus": {
+        "required": [
+          "hardware",
+          "videoEncoders",
+          "hardwareAvailable",
+          "processes",
+          "usedBytes",
+          "maxSizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "hardware": {
+            "type": "string"
+          },
+          "videoEncoders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hardwareAvailable": {
+            "type": "boolean"
+          },
+          "processes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "usedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "maxSizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -6049,6 +7188,33 @@
               "null",
               "string"
             ]
+          },
+          "maxStreams": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxTranscodes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxRemoteBitrate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -6181,6 +7347,69 @@
           },
           "unratedPolicy": {
             "type": "string"
+          },
+          "maxStreams": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxTranscodes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxRemoteBitrate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "playbackPrefs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlaybackPrefs"
+              }
+            ]
+          }
+        }
+      },
+      "VideoCodecProfile": {
+        "required": [
+          "codec"
+        ],
+        "type": "object",
+        "properties": {
+          "codec": {
+            "type": "string"
+          },
+          "maxLevel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hdr": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -6210,6 +7439,12 @@
     },
     {
       "name": "Search"
+    },
+    {
+      "name": "Playback"
+    },
+    {
+      "name": "Media"
     },
     {
       "name": "Admin"

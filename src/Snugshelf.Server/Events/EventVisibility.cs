@@ -33,6 +33,9 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
             ClientEventTypes.ItemState => clientEvent is ItemStateChangedEvent state ? state.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.LibraryChanged => subscriber.IsAdmin
                 || (clientEvent is LibraryChangedEvent library && items.GetViewer(subscriber.UserId) is { } viewer && viewer.LibraryIds.Contains(library.LibraryId)),
+            // Sessions (M3): eigene und für Admins alle. Fortschritt nur der eigene User (D81 M-3), ohne User nur der Probe-Test.
+            ClientEventTypes.Session => subscriber.IsAdmin || (clientEvent is SessionClientEvent session && session.UserId == subscriber.UserId),
+            ClientEventTypes.Progress => clientEvent is ProgressClientEvent progress ? progress.UserId == subscriber.UserId : subscriber.IsAdmin,
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,
         };

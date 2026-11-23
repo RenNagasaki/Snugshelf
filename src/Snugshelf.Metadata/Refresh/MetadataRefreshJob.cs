@@ -9,6 +9,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Providers;
 
@@ -37,6 +38,7 @@ public sealed partial class MetadataRefreshJobHandler(
     IEventBus events,
     IAdminNotices notices,
     IItemVisibilityCache visibility,
+    ISessionRegistry sessions,
     ILogger<MetadataRefreshJobHandler> logger) : IJobHandler
 {
     public const string LibraryNotFoundCode = "library.not_found";
@@ -258,6 +260,8 @@ public sealed partial class MetadataRefreshJobHandler(
             return outcome;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        // Beim Zusammenführen umgehängte Sessions (D81, B-4, H-5) hängt das Register ebenfalls um.
+        sessions.ApplyEnded(db.SessionEndings.Drain());
         return outcome;
     }
 

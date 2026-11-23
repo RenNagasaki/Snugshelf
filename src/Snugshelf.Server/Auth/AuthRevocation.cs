@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Data.Playback;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Events;
 
@@ -10,37 +13,47 @@ namespace Snugshelf.Server.Auth;
 
 /// <summary>
 /// Die einzige Stelle, die <see cref="User.TokenGeneration"/> erhöht oder ein Device widerruft (ARCHITECTURE §7,
-/// D41, D45, D56). Die Änderung samt Audit-Zeile landet im Kontext des Aufrufers. Nach dessen Commit ruft er
+/// D41, D45, D56). Die Änderung samt Audit-Zeile landet im Kontext des Aufrufers, ebenso die Folgen der Module über
+/// <see cref="IGenerationRaisedStep"/> (D81, B-5: z. B. Sessions beenden). Nach dessen Commit ruft er
 /// <see cref="AuthChange.Committed"/>: Erst dann wird der Cache verworfen, der Klartext des Nachfolgers aus dem
-/// Speicher gelöscht und es werden die Event-Streams des Users geschlossen. Ein Rollback lässt alles unberührt.
-/// M3 hängt hier das Beenden der Sessions in derselben Transaktion ein (D41).
+/// Speicher gelöscht, es werden die Event-Streams des Users geschlossen und die beendeten Sessions ans Register gemeldet
+/// (<see cref="SnugshelfDbContext.SessionEndings"/>, B-4). Ein Rollback lässt alles unberührt.
 /// </summary>
 public sealed class AuthRevocation(
     IUserAuthStateCache cache,
     IItemVisibilityCache visibility,
     RefreshReuseCache reuse,
     EventHub events,
+    IEnumerable<IGenerationRaisedStep> steps,
+    ISessionRegistry sessions,
     IServiceProvider services,
     TimeProvider time)
 {
-    /// <summary>Erhöht die Generation und schreibt <paramref name="audit"/> in den Kontext (noch ohne Speichern).</summary>
-    public AuthChange RaiseGeneration(SnugshelfDbContext db, User user, SecurityAuditEntry audit)
+    private readonly IReadOnlyList<IGenerationRaisedStep> _steps = Ordered(steps);
+
+    /// <summary>
+    /// Erhöht die Generation, schreibt <paramref name="audit"/> und die Folgen der Module in den Kontext (noch ohne
+    /// Speichern). <paramref name="exceptDeviceId"/>: Dieses Device bleibt angemeldet (eigener Passwortwechsel).
+    /// </summary>
+    public async Task<AuthChange> RaiseGenerationAsync(SnugshelfDbContext db, User user, SecurityAuditEntry audit, CancellationToken cancellationToken,
+        Guid? exceptDeviceId = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(audit);
         user.TokenGeneration++;
         SecurityAuditService.Add(db, audit, time.GetUtcNow());
-        return new AuthChange(this, user.Id, null, GenerationRaised: true);
+        await RunStepsAsync(db, RevocationScope.User(user.Id, exceptDeviceId), _steps, cancellationToken).ConfigureAwait(false);
+        return new AuthChange(this, user.Id, null, GenerationRaised: true, db.SessionEndings);
     }
 
     /// <summary>Sperren (§7): <c>Disabled</c> plus neue Generation, damit enden alle Anmeldungen und Event-Streams.</summary>
-    public AuthChange DisableUser(SnugshelfDbContext db, User user, SecurityAuditEntry audit)
+    public Task<AuthChange> DisableUserAsync(SnugshelfDbContext db, User user, SecurityAuditEntry audit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
         user.Disabled = true;
         user.DisabledAt = time.GetUtcNow();
-        return RaiseGeneration(db, user, audit);
+        return RaiseGenerationAsync(db, user, audit, cancellationToken);
     }
 
     /// <summary>Entsperren (§7): ohne neue Generation, der User meldet sich neu an. Der Cache-Eintrag wird verworfen.</summary>
@@ -52,14 +65,14 @@ public sealed class AuthRevocation(
         user.Disabled = false;
         user.DisabledAt = null;
         SecurityAuditService.Add(db, audit, time.GetUtcNow());
-        return new AuthChange(this, user.Id, null, GenerationRaised: false);
+        return new AuthChange(this, user.Id, null, GenerationRaised: false, db.SessionEndings);
     }
 
     /// <summary>
     /// Rollenwechsel (D43): Herabstufen erhöht die Generation, sonst behielte das Access-Token bis zu 15 min die
     /// Admin-Rolle. Hochstufen wirkt ab dem nächsten Refresh.
     /// </summary>
-    public AuthChange ChangeRole(SnugshelfDbContext db, User user, UserRole role, SecurityAuditEntry audit)
+    public Task<AuthChange> ChangeRoleAsync(SnugshelfDbContext db, User user, UserRole role, SecurityAuditEntry audit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(user);
@@ -67,17 +80,24 @@ public sealed class AuthRevocation(
         var demoted = user.Role == UserRole.Admin && role != UserRole.Admin;
         user.Role = role;
         if (demoted)
-            return RaiseGeneration(db, user, audit);
+            return RaiseGenerationAsync(db, user, audit, cancellationToken);
         SecurityAuditService.Add(db, audit, time.GetUtcNow());
-        return new AuthChange(this, user.Id, null, GenerationRaised: false);
+        return Task.FromResult(new AuthChange(this, user.Id, null, GenerationRaised: false, db.SessionEndings));
     }
 
-    /// <summary>Der User wird gelöscht: nach dem Commit wie eine neue Generation (Cache, Klartext, Event-Streams).</summary>
-    public AuthChange UserDeleted(Guid userId) => new(this, userId, null, GenerationRaised: true);
+    /// <summary>
+    /// Der User wird gelöscht: nach dem Commit wie eine neue Generation (Cache, Klartext, Event-Streams). Ohne
+    /// <see cref="IGenerationRaisedStep"/>: Sessions räumt der Löschschritt ab und meldet sie über den Kontext (N-3).
+    /// </summary>
+    public AuthChange UserDeleted(SnugshelfDbContext db, Guid userId)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return new(this, userId, null, GenerationRaised: true, db.SessionEndings);
+    }
 
     /// <summary>
     /// Sperrt ein Device (Logout, Reuse-Erkennung, später Widerruf in M5): <c>AccessRevokedAt</c> = jetzt, alle seine
-    /// Refresh-Tokens widerrufen. Noch ohne Speichern.
+    /// Refresh-Tokens widerrufen, Folgen der Module mit der Reichweite dieses Devices. Noch ohne Speichern.
     /// </summary>
     public async Task<AuthChange> RevokeDeviceAsync(SnugshelfDbContext db, Device device, CancellationToken cancellationToken)
     {
@@ -89,7 +109,8 @@ public sealed class AuthRevocation(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var token in tokens)
             token.RevokedAt = now;
-        return new AuthChange(this, device.UserId, device.Id, GenerationRaised: false);
+        await RunStepsAsync(db, RevocationScope.Device(device.UserId, device.Id), _steps, cancellationToken).ConfigureAwait(false);
+        return new AuthChange(this, device.UserId, device.Id, GenerationRaised: false, db.SessionEndings);
     }
 
     /// <summary>Erhöht die Generation in einer eigenen Transaktion. <c>false</c>, wenn es den User nicht gibt.</summary>
@@ -97,45 +118,58 @@ public sealed class AuthRevocation(
     {
         var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.FindAsync([userId], cancellationToken).ConfigureAwait(false);
         if (user is null)
             return false;
-        var change = RaiseGeneration(db, user, audit);
+        var change = await RaiseGenerationAsync(db, user, audit, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         change.Committed();
         return true;
     }
 
     /// <summary>
-    /// Massen-Änderung (D33 <c>revokeLogins</c>): erhöht die Generation aller User per <c>ExecuteUpdate</c>. Das
-    /// schreibt sofort, der Aufrufer hält deshalb eine Transaktion offen, in der auch das Audit landet. Nach dem Commit
-    /// <see cref="AllUsersChange.Committed"/>: leert den ganzen Cache (§7) und schließt alle Event-Streams.
-    /// M3 beendet hier in derselben Transaktion alle offenen Sessions (D41).
+    /// Massen-Änderung (D33 <c>revokeLogins</c>): erhöht die Generation aller User per <c>ExecuteUpdate</c> und ruft die
+    /// Schritte mit <see cref="RevocationScope.Everyone"/>. Das schreibt sofort, der Aufrufer hält deshalb eine
+    /// Transaktion offen, in der auch das Audit landet. Nach dem Commit <see cref="AllUsersChange.Committed"/>: leert den
+    /// ganzen Cache (§7), schließt alle Event-Streams und meldet die Sessions ans Register.
+    /// <paramref name="runSteps"/> = <c>false</c> nur im Restore-Nachlauf, der Sessions mit eigenem Schritt schließt (M-2).
     /// </summary>
-    public async Task<AllUsersChange> RaiseAllGenerationsAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
+    public async Task<AllUsersChange> RaiseAllGenerationsAsync(SnugshelfDbContext db, bool runSteps, CancellationToken cancellationToken)
     {
-        var count = await RaiseAllGenerationsInDatabaseAsync(db, cancellationToken).ConfigureAwait(false);
-        return new AllUsersChange(this, count);
+        var count = await RaiseAllGenerationsInDatabaseAsync(db, runSteps ? _steps : [], cancellationToken).ConfigureAwait(false);
+        return new AllUsersChange(this, count, db.SessionEndings);
     }
+
+    /// <inheritdoc cref="RaiseAllGenerationsAsync(SnugshelfDbContext, bool, CancellationToken)"/>
+    public Task<AllUsersChange> RaiseAllGenerationsAsync(SnugshelfDbContext db, CancellationToken cancellationToken) =>
+        RaiseAllGenerationsAsync(db, runSteps: true, cancellationToken);
 
     /// <summary>
-    /// Nur der DB-Teil von <see cref="RaiseAllGenerationsAsync"/>, für das CLI <c>keys rotate --now</c> bei gestopptem
-    /// Server (kein Cache im Speicher, D45). <c>Version</c> steigt mit, wie beim Speichern über den Kontext.
+    /// Nur der DB-Teil von <see cref="RaiseAllGenerationsAsync(SnugshelfDbContext, bool, CancellationToken)"/> samt
+    /// Schritten, für das CLI <c>keys rotate --now</c> bei gestopptem Server (kein Cache im Speicher, D45). <c>Version</c>
+    /// steigt mit, wie beim Speichern über den Kontext.
     /// </summary>
-    public static Task<int> RaiseAllGenerationsInDatabaseAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
+    public static async Task<int> RaiseAllGenerationsInDatabaseAsync(SnugshelfDbContext db, IEnumerable<IGenerationRaisedStep> steps,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
-        return db.Users.ExecuteUpdateAsync(s => s
+        ArgumentNullException.ThrowIfNull(steps);
+        var count = await db.Users.ExecuteUpdateAsync(s => s
             .SetProperty(u => u.TokenGeneration, u => u.TokenGeneration + 1)
-            .SetProperty(u => u.Version, u => u.Version + 1), cancellationToken);
+            .SetProperty(u => u.Version, u => u.Version + 1), cancellationToken).ConfigureAwait(false);
+        await RunStepsAsync(db, RevocationScope.Everyone, Ordered(steps), cancellationToken).ConfigureAwait(false);
+        return count;
     }
 
-    internal void ApplyAll()
+    internal void ApplyAll(ISessionEndings endings)
     {
         reuse.Clear();
         cache.Clear();
         visibility.InvalidateAll();
         events.CloseAll();
+        sessions.ApplyEnded(endings.Drain());
     }
 
     internal void Apply(AuthChange change)
@@ -150,17 +184,28 @@ public sealed class AuthRevocation(
         // D17: Bei neuer Generation (dazu zählt auch die Sperre) schließt der Server offene Event-Streams.
         if (change.GenerationRaised)
             events.CloseUser(change.UserId);
+        sessions.ApplyEnded(change.Endings.Drain());
     }
+
+    private static async Task RunStepsAsync(SnugshelfDbContext db, RevocationScope scope, IReadOnlyList<IGenerationRaisedStep> steps,
+        CancellationToken cancellationToken)
+    {
+        foreach (var step in steps)
+            await step.ApplyAsync(db, scope, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static List<IGenerationRaisedStep> Ordered(IEnumerable<IGenerationRaisedStep> steps) =>
+        [.. steps.OrderBy(s => s.Name, StringComparer.Ordinal)];
 }
 
 /// <summary>Eine vorgemerkte Änderung. <see cref="Committed"/> genau nach dem erfolgreichen Speichern aufrufen.</summary>
-public sealed record AuthChange(AuthRevocation Owner, Guid UserId, Guid? DeviceId, bool GenerationRaised)
+public sealed record AuthChange(AuthRevocation Owner, Guid UserId, Guid? DeviceId, bool GenerationRaised, ISessionEndings Endings)
 {
     public void Committed() => Owner.Apply(this);
 }
 
 /// <summary>Vorgemerkte Massen-Änderung, <see cref="Committed"/> genau nach dem Commit aufrufen.</summary>
-public sealed record AllUsersChange(AuthRevocation Owner, int Users)
+public sealed record AllUsersChange(AuthRevocation Owner, int Users, ISessionEndings Endings)
 {
-    public void Committed() => Owner.ApplyAll();
+    public void Committed() => Owner.ApplyAll(Endings);
 }

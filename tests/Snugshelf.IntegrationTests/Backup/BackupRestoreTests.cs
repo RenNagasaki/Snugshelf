@@ -147,7 +147,10 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
             Assert.True(step.Committed);
             Assert.Equal(1, startup.Runs);
             await using var context = await ContextAsync(db);
-            Assert.Contains("\"steps\":{\"recorded\":7}", (await context.SecurityAudits.SingleAsync(a => a.Kind == SecurityAuditKind.DatabaseRestored, Ct)).Detail, StringComparison.Ordinal);
+            var steps = System.Text.Json.Nodes.JsonNode.Parse((await context.SecurityAudits.SingleAsync(a => a.Kind == SecurityAuditKind.DatabaseRestored, Ct)).Detail)!["steps"]!;
+            Assert.Equal(7, (int)steps["recorded"]!);
+            // Der Schritt der Wiedergabe (M3 0b) schließt offene Sessions immer, hier gab es keine.
+            Assert.Equal(0, (int)steps["closedSessions"]!);
             Assert.False(await context.Users.AnyAsync(u => u.Name == "later", Ct));
             // Nur die beiden aus dem Archiv (eine spätere Wiederaufnahme von library-delete, D53, zählt nicht mit).
             var jobs = await context.Jobs.AsNoTracking()

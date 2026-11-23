@@ -4,6 +4,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.Security;
 
@@ -12,6 +13,7 @@ namespace Snugshelf.Data.Items;
 /// <summary>
 /// Harte Löschung (D53, D60, D61). Löscht von den Blättern zur Wurzel, ruft je Batch alle
 /// <see cref="IItemPurgeParticipant"/>s in derselben Transaktion und löscht die Bilddateien erst nach dem Commit.
+/// Ebenfalls nach dem Commit je Batch: beendete und gelöschte Sessions ans Register (D81, B-4).
 /// Bestandteile (externe IDs, Bilder, Metadaten-Zuordnungen, Versionen, Dateien, Spuren) gehen per FK <c>CASCADE</c> mit.
 /// <para>Locks: <c>scan:{lib}</c> und <c>cleanup-run</c>, bei <c>library-delete</c> dazu <c>trash</c>, über alle Batches.
 /// <c>import-source:{id}</c> kommt mit dem Import (M3.5), bis dahin gibt es keine Quellen.</para>
@@ -21,6 +23,7 @@ public sealed class ItemPurger(
     IEnumerable<IItemPurgeParticipant> participants,
     IJobLock locks,
     IImageFiles images,
+    ISessionRegistry sessions,
     TimeProvider time) : IItemPurger
 {
     /// <summary>
@@ -108,6 +111,7 @@ public sealed class ItemPurger(
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.ItemPurged, detail, ActorId: actorId), time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        sessions.ApplyEnded(db.SessionEndings.Drain());
         images.Delete(paths);
         return new PurgeResult(null, counters);
     }
@@ -149,6 +153,7 @@ public sealed class ItemPurger(
             {
                 await db.Libraries.Where(l => l.Id == libraryId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                sessions.ApplyEnded(db.SessionEndings.Drain());
                 progress(1d);
                 return new PurgeResult(null, counters);
             }
@@ -156,6 +161,7 @@ public sealed class ItemPurger(
             var paths = await ImagePathsAsync(db, ids, cancellationToken).ConfigureAwait(false);
             await db.Items.Where(i => ids.Contains(i.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            sessions.ApplyEnded(db.SessionEndings.Drain());
             images.Delete(paths);
             deleted += ids.Count;
             progress(total == 0 ? 1d : Math.Min(0.99, (double)deleted / total));

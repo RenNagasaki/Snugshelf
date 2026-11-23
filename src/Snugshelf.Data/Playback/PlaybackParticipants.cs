@@ -55,7 +55,7 @@ public sealed class PlaybackPurgeParticipant : IItemPurgeParticipant
             return counters;
         var ids = batch.ItemIds.ToList();
         var sessions = db.PlaybackSessions.Where(s => ids.Contains(s.ItemId));
-        var ended = await PlaybackSessionCleanup.RevokeOpenAsync(sessions, cancellationToken).ConfigureAwait(false);
+        var ended = await PlaybackSessionCleanup.RevokeOpenAsync(db, sessions, cancellationToken).ConfigureAwait(false);
         var deleted = await PlaybackSessionCleanup.DeleteAsync(db, sessions, cancellationToken).ConfigureAwait(false);
         if (ended > 0)
             counters["streaming.revokedSessions"] = ended;
@@ -88,8 +88,16 @@ public sealed class PlaybackMergeParticipant : IItemMergeParticipant
         long prefs = 0;
         foreach (var pair in merge.Pairs)
         {
-            sessions += await db.PlaybackSessions.Where(s => s.ItemId == pair.FromItemId)
-                .ExecuteUpdateAsync(u => u.SetProperty(s => s.ItemId, pair.IntoItemId), cancellationToken).ConfigureAwait(false);
+            var moved = await db.PlaybackSessions.Where(s => s.ItemId == pair.FromItemId).Select(s => s.Id)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (moved.Count > 0)
+            {
+                sessions += await db.PlaybackSessions.Where(s => moved.Contains(s.Id))
+                    .ExecuteUpdateAsync(u => u.SetProperty(s => s.ItemId, pair.IntoItemId), cancellationToken).ConfigureAwait(false);
+                // Offene Sessions laufen weiter, das Register hängt sie nach dem Commit ebenfalls um (B-4, H-5).
+                foreach (var id in moved)
+                    db.SessionEndings.Moved(id, pair.IntoItemId);
+            }
 
             var from = await db.UserShowPrefs.Where(p => p.ShowId == pair.FromItemId).ToListAsync(cancellationToken).ConfigureAwait(false);
             if (from.Count == 0)
@@ -136,24 +144,42 @@ internal sealed class PlaybackUserDeletionStep : IUserDeletionStep
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(context);
         var sessions = db.PlaybackSessions.Where(s => s.UserId == context.UserId);
-        await PlaybackSessionCleanup.RevokeOpenAsync(sessions, cancellationToken).ConfigureAwait(false);
+        await PlaybackSessionCleanup.RevokeOpenAsync(db, sessions, cancellationToken).ConfigureAwait(false);
         await PlaybackSessionCleanup.DeleteAsync(db, sessions, cancellationToken).ConfigureAwait(false);
         await db.UserShowPrefs.Where(p => p.UserId == context.UserId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
     }
 }
 
-/// <summary>Gemeinsames Beenden und Löschen von Sessions der Teilnehmer und Schritte.</summary>
-internal static class PlaybackSessionCleanup
+/// <summary>
+/// Gemeinsames Beenden und Löschen von Sessions der Teilnehmer und Schritte. Jede betroffene Session landet in
+/// <see cref="SnugshelfDbContext.SessionEndings"/> (D81, B-4), der Aufrufer meldet sie nach dem Commit ans Register.
+/// </summary>
+public static class PlaybackSessionCleanup
 {
-    /// <summary>Beendet offene Sessions per bedingtem Update (der erste Grund gewinnt, PLAYBACK „Session ohne Stop“).</summary>
-    public static Task<int> RevokeOpenAsync(IQueryable<PlaybackSession> sessions, CancellationToken cancellationToken)
+    /// <summary>
+    /// Beendet offene Sessions per bedingtem Update (der erste Grund gewinnt, PLAYBACK „Session ohne Stop“).
+    /// </summary>
+    public static async Task<int> CloseOpenAsync(SnugshelfDbContext db, IQueryable<PlaybackSession> sessions, SessionEndReason reason,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var now = DateTimeOffset.UtcNow;
-        return sessions.Where(s => s.EndedAt == null).ExecuteUpdateAsync(u => u
-            .SetProperty(s => s.EndedAt, now)
-            .SetProperty(s => s.EndReason, SessionEndReason.Revoked)
-            .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken);
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(sessions);
+        var ids = await sessions.Where(s => s.EndedAt == null).Select(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (ids.Count == 0)
+            return 0;
+        var at = SnugshelfDbContext.TruncateToMicroseconds(now);
+        var closed = await db.PlaybackSessions.Where(s => ids.Contains(s.Id) && s.EndedAt == null).ExecuteUpdateAsync(u => u
+            .SetProperty(s => s.EndedAt, at)
+            .SetProperty(s => s.EndReason, reason)
+            .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken).ConfigureAwait(false);
+        foreach (var id in ids)
+            db.SessionEndings.Ended(id, reason);
+        return closed;
     }
+
+    /// <summary>Beendet offene Sessions mit <see cref="SessionEndReason.Revoked"/>.</summary>
+    public static Task<int> RevokeOpenAsync(SnugshelfDbContext db, IQueryable<PlaybackSession> sessions, CancellationToken cancellationToken) =>
+        CloseOpenAsync(db, sessions, SessionEndReason.Revoked, DateTimeOffset.UtcNow, cancellationToken);
 
     /// <summary>
     /// Löscht Sessions. <c>PlayEvent.PlaybackSessionId</c> setzt der Kontext vorher selbst auf <c>null</c>, weil
@@ -161,9 +187,17 @@ internal static class PlaybackSessionCleanup
     /// </summary>
     public static async Task<int> DeleteAsync(SnugshelfDbContext db, IQueryable<PlaybackSession> sessions, CancellationToken cancellationToken)
     {
-        var ids = sessions.Select(s => (Guid?)s.Id);
-        await db.PlayEvents.Where(e => ids.Contains(e.PlaybackSessionId))
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(sessions);
+        var ids = await sessions.Select(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (ids.Count == 0)
+            return 0;
+        var nullable = ids.Select(id => (Guid?)id).ToList();
+        await db.PlayEvents.Where(e => nullable.Contains(e.PlaybackSessionId))
             .ExecuteUpdateAsync(u => u.SetProperty(e => e.PlaybackSessionId, (Guid?)null), cancellationToken).ConfigureAwait(false);
-        return await sessions.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        var deleted = await db.PlaybackSessions.Where(s => ids.Contains(s.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var id in ids)
+            db.SessionEndings.Deleted(id);
+        return deleted;
     }
 }

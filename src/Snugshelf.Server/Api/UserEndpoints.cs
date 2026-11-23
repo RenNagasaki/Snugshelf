@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Playback;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Users;
@@ -14,8 +15,20 @@ public sealed record InviteRequest(string? Role, bool IsGuest, int? MaxAge, IRea
 /// Änderung eines Users durch einen Admin, fehlende Felder bleiben. <c>role</c>: <c>admin</c> oder <c>user</c>. <c>maxAge</c>
 /// (0/6/12/16/18) setzt die Altersgrenze, <c>clearMaxAge: true</c> entfernt sie (beides zusammen → 400),
 /// <c>unratedPolicy</c>: <c>show</c> oder <c>hide</c> (D66 Punkt 5).
+/// Limits der Wiedergabe (D30, D39): <c>maxStreams</c>, <c>maxTranscodes</c>, <c>maxRemoteBitrate</c> (bit/s), 0 = unbegrenzt,
+/// negativ → 400 (D81 M-7). Jede Änderung von Freigabe oder Limits schreibt <c>UserRestrictionsChanged</c>.
 /// </summary>
-public sealed record UserPatchRequest(string? Role = null, int? MaxAge = null, bool? ClearMaxAge = null, string? UnratedPolicy = null);
+public sealed record UserPatchRequest(
+    string? Role = null,
+    int? MaxAge = null,
+    bool? ClearMaxAge = null,
+    string? UnratedPolicy = null,
+    int? MaxStreams = null,
+    int? MaxTranscodes = null,
+    long? MaxRemoteBitrate = null);
+
+/// <summary><c>PUT /users/me</c>: eigene Präferenzen der Wiedergabe (D81), fehlend = Standard.</summary>
+public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
@@ -34,6 +47,13 @@ public static class UserEndpoints
             .WithName("getOwnUser")
             .WithSummary("The signed-in user.")
             .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapPut("", UpdateMeAsync)
+            .WithName("updateOwnUser")
+            .WithSummary("Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality).")
+            .WithDescription("400 request.invalid: unknown language, subtitle mode or quality.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapPut("/password", ChangePasswordAsync)
             .WithName("changeOwnPassword")
@@ -75,10 +95,11 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         users.MapPatch("/{id:guid}", PatchAsync)
             .WithName("updateUser")
-            .WithSummary("Change role and age limit. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
+            .WithSummary("Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
             .WithDescription("maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about "
-                + "items without age rating while a limit is set. Both are stored for admins but have no effect. 400 request.bad_request: "
-                + "maxAge together with clearMaxAge, or an invalid value. 409 user.last_admin (D38).")
+                + "items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and "
+                + "maxRemoteBitrate (bit/s) limit playback, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, "
+                + "an invalid value or a negative limit. 409 user.last_admin (D38).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -102,9 +123,18 @@ public static class UserEndpoints
     }
 
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetMeAsync(ClaimsPrincipal user, UserAdminService users, CancellationToken cancellationToken) =>
-        SnugshelfClaims.UserId(user) is { } userId && await users.GetAsync(userId, cancellationToken) is { } view
+        SnugshelfClaims.UserId(user) is { } userId && await users.GetOwnAsync(userId, cancellationToken) is { } view
             ? TypedResults.Ok(view)
             : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> UpdateMeAsync(OwnUserUpdateRequest request, ClaimsPrincipal user,
+        UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
+    }
 
     private static async Task<Ok<IReadOnlyList<UserView>>> ListAsync(UserAdminService users, CancellationToken cancellationToken) =>
         TypedResults.Ok(await users.ListAsync(cancellationToken));
@@ -147,7 +177,8 @@ public static class UserEndpoints
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> PatchAsync(
         Guid id, UserPatchRequest request, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
     {
-        if (request.Role is null && request.MaxAge is null && request.ClearMaxAge is not true && request.UnratedPolicy is null)
+        if (request.Role is null && request.MaxAge is null && request.ClearMaxAge is not true && request.UnratedPolicy is null
+            && request.MaxStreams is null && request.MaxTranscodes is null && request.MaxRemoteBitrate is null)
         {
             // Nichts zu ändern: den aktuellen Stand zurückgeben.
             return await users.GetAsync(id, cancellationToken) is { } view
@@ -160,7 +191,7 @@ public static class UserEndpoints
         UnratedPolicy? unrated = null;
         if (request.UnratedPolicy is not null && (unrated = ParsePolicy(request.UnratedPolicy)) is null)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "unratedPolicy must be 'show' or 'hide'.");
-        var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated);
+        var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated, request.MaxStreams, request.MaxTranscodes, request.MaxRemoteBitrate);
         return await RunAsync(user, actorId => users.UpdateAsync(actorId, id, update, Ip(context), cancellationToken));
     }
 

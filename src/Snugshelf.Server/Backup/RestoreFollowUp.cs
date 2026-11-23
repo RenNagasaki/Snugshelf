@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Backup;
@@ -27,6 +28,7 @@ public sealed partial class RestoreFollowUp(
     AuthRevocation revocation,
     IAdminNotices notices,
     IEnumerable<IRestoreFollowUpStep> steps,
+    ISessionRegistry sessions,
     TimeProvider time,
     ILogger<RestoreFollowUp> logger)
 {
@@ -45,11 +47,13 @@ public sealed partial class RestoreFollowUp(
         int interrupted;
         List<string> deleting;
         var afterCommit = new List<IAfterCommit>();
+        IReadOnlyList<SessionEnding> endings;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
+            // Ohne IGenerationRaisedStep: Sessions schließt der eigene Schritt immer, auch mit --keep-logins (D81, M-2).
             if (!marker.KeepLogins)
-                revoked = await revocation.RaiseAllGenerationsAsync(db, cancellationToken).ConfigureAwait(false);
+                revoked = await revocation.RaiseAllGenerationsAsync(db, runSteps: false, cancellationToken).ConfigureAwait(false);
 
             interrupted = await db.Jobs.Where(j => j.State == JobState.Queued || j.State == JobState.Running)
                 .ExecuteUpdateAsync(s => s
@@ -83,9 +87,11 @@ public sealed partial class RestoreFollowUp(
 
             await backup.DeleteMarkerAsync(db, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            endings = db.SessionEndings.Drain();
         }
 
         revoked?.Committed();
+        sessions.ApplyEnded(endings);
         foreach (var effect in afterCommit)
             effect.Committed();
         await notices.RaiseAsync(AdminNoticeSeverity.Warning, BackupErrors.Restored, string.Empty,

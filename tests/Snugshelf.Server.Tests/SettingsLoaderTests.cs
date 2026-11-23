@@ -43,7 +43,25 @@ public sealed class SettingsLoaderTests : IDisposable
         Assert.Equal(30, s.Auth.RefreshReuseSeconds);
         Assert.Equal("0 3 * * *", s.Jobs.NightlyCron);
         Assert.Equal(14, s.Logging.RetentionDays);
+        Assert.Equal(5, s.Transcode.SegmentsAhead);
+        Assert.Equal(120, s.Transcode.KeepBehindSeconds);
+        Assert.Equal(10, s.Playback.StallSeconds);
         Assert.Equal(TimeZoneInfo.Utc, result.TimeZone);
+    }
+
+    [Theory]
+    [InlineData("Transcode:SegmentsAhead", "1")]
+    [InlineData("Transcode:SegmentsAhead", "31")]
+    [InlineData("Transcode:KeepBehindSeconds", "29")]
+    [InlineData("Transcode:KeepBehindSeconds", "601")]
+    [InlineData("Playback:StallSeconds", "4")]
+    [InlineData("Playback:StallSeconds", "61")]
+    public void Playback_settings_out_of_range_are_errors(string key, string value)
+    {
+        var result = Load(new() { [key] = value });
+
+        var error = Assert.Single(result.Errors);
+        Assert.StartsWith(key + ":", error, StringComparison.Ordinal);
     }
 
     [Fact]

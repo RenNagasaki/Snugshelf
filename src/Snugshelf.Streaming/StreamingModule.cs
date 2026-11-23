@@ -1,0 +1,53 @@
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Playback;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Data.Playback;
+using Snugshelf.Streaming.Playback;
+using Snugshelf.Streaming.Sessions;
+using Snugshelf.Streaming.Transcoding;
+
+namespace Snugshelf.Streaming;
+
+/// <summary>
+/// DI des Moduls <c>Streaming</c> (M3, D81). Welle 0 registriert die Durchstich-Fassungen der Verträge (Decider immer
+/// Direct Play, Register ohne Limits, URL-Fabrik für <c>/files</c>, kein Transcode); die Pläne <c>m3-sessions</c>,
+/// <c>m3-direct</c> und <c>m3-transcode</c> ersetzen sie hier durch spätere Registrierungen (der zuletzt registrierte
+/// Dienst gewinnt, URL-Fabriken kommen dazu). Endpunkte, Schreibpuffer und Timer liegen im Host.
+/// </summary>
+public static class StreamingModule
+{
+    public static IServiceCollection AddSnugshelfStreaming(this IServiceCollection services)
+    {
+        services.AddSingleton<PlaybackSessionStore>();
+        services.AddSingleton<SessionRegistry>();
+        services.AddSingleton<ISessionRegistry>(sp => sp.GetRequiredService<SessionRegistry>());
+        services.AddSingleton<ISessionLiveness>(sp => sp.GetRequiredService<ISessionRegistry>());
+        services.AddSingleton<IActiveSessions>(sp => sp.GetRequiredService<ISessionRegistry>());
+        services.AddSingleton<IPlaybackDecider, DirectPlayDecider>();
+        services.AddSingleton<IStreamUrlFactory, DirectFileUrlFactory>();
+        services.AddSingleton<ITranscodeCapabilities, SoftwareTranscodeCapabilities>();
+        services.AddSingleton<ITranscodeManager, NoTranscodeManager>();
+        services.AddSingleton<IShowPrefsWriter, ShowPrefsWriter>();
+        services.AddSingleton<DecideFlow>();
+        services.AddSingleton<IStartupStep, SessionStartupStep>();
+        services.AddSingleton<IRestoreFollowUpStep, PlaybackRestoreStep>();
+        services.AddSnugshelfGenerationSteps();
+        return services;
+    }
+
+    /// <summary>
+    /// Folgen einer neuen Generation (<see cref="IGenerationRaisedStep"/>), in Host und CLI (<c>keys rotate --now</c>).
+    /// Welle 0 leer, <c>m3-sessions</c> trägt „Sessions schließen mit <c>Revoked</c>“ ein.
+    /// </summary>
+    public static IServiceCollection AddSnugshelfGenerationSteps(this IServiceCollection services) => services;
+}
+
+/// <summary>Startplatz 11 (D32, <see cref="StartupSlots.Sessions"/>): offene Sessions ins Register laden.</summary>
+public sealed class SessionStartupStep(ISessionRegistry sessions) : IStartupStep
+{
+    public int Slot => StartupSlots.Sessions;
+
+    public string Name => "sessions";
+
+    public Task RunAsync(CancellationToken cancellationToken) => sessions.LoadAsync(cancellationToken);
+}

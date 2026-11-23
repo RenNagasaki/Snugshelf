@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 

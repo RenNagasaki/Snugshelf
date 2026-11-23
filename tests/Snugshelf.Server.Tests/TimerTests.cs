@@ -34,6 +34,14 @@ public sealed class TimerTests
     }
 
     [Fact]
+    public void Six_fields_schedule_with_seconds()
+    {
+        var schedule = CronSchedule.Parse("*/30 * * * * *", TimeZoneInfo.Utc);
+
+        Assert.Equal(Utc(3, 28, 12, 0).AddSeconds(30), schedule.Next(Utc(3, 28, 12, 0)));
+    }
+
+    [Fact]
     public void Missing_hour_in_spring_runs_right_after_the_change()
     {
         var schedule = CronSchedule.Parse(NightlyInDstHour, Berlin);

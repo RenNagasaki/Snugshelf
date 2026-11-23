@@ -340,6 +340,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playback/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide direct play, remux or transcode, start or change the session and return signed stream and subtitle URLs.
+         * @description With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). 400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.
+         */
+        post: operations["decidePlayback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stream/{sessionId}/{st}/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS playlist or segment of a remux or transcode session. The token is a path segment, no header.
+         * @description 401 media.token_invalid, playback.session_ended. 429 playback.limit_reached, playback.transcode_space.
+         */
+        get: operations["getStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report position and pause every 10 s, on pause, seek and before stop. Answers the session state.
+         * @description 400 request.invalid: negative position. 404 playback.session_not_found.
+         */
+        post: operations["reportProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open playback sessions (active and dormant) with mode, reasons and position, without client addresses. */
+        get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/notices": {
         parameters: {
             query?: never;
@@ -383,7 +460,11 @@ export interface paths {
         };
         /** The signed-in user. */
         get: operations["getOwnUser"];
-        put?: never;
+        /**
+         * Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality).
+         * @description 400 request.invalid: unknown language, subtitle mode or quality.
+         */
+        put: operations["updateOwnUser"];
         post?: never;
         delete?: never;
         options?: never;
@@ -446,8 +527,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change role and age limit. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
-         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. 400 request.bad_request: maxAge together with clearMaxAge, or an invalid value. 409 user.last_admin (D38).
+         * Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
+         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -921,10 +1002,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A media file of the session's version for direct play, with range requests. Needs st from decide, no header.
+         * @description 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.
+         */
+        get: operations["getMediaFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subtitles/{id}.vtt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A text subtitle track of the session's version as WebVTT. Needs st from decide, no header.
+         * @description 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.
+         */
+        get: operations["getSubtitle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of a playback session (active, dormant, ended with endReason, blockedBy=limit). Ask after every playback error.
+         * @description 404 playback.session_not_found.
+         */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop a playback session (endReason stopped). Own sessions, admins any. Send a last progress first.
+         * @description 404 playback.session_not_found.
+         */
+        delete: operations["stopSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/transcoding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detected encoders, running transcode processes and space used under /transcode. */
+        get: operations["getTranscodingStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/transcoding/selftest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the configured hardware encoder and suggest a Transcode:Hardware value. */
+        post: operations["runTranscodingSelftest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityView: {
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            deviceId: string;
+            /** Format: uuid */
+            itemId: string;
+            mode: components["schemas"]["PlaybackMode"];
+            reasons: string[];
+            state: components["schemas"]["SessionState"];
+            isRemote: boolean;
+            /** Format: int64 */
+            positionTicks: number | string;
+            paused: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            lastStreamedAt: string;
+        };
         /** @enum {unknown} */
         AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
         /** @enum {unknown} */
@@ -998,6 +1198,11 @@ export interface components {
         ArrWebhookSecret: {
             webhookSecret: string;
         };
+        AudioCodecProfile: {
+            codec: string;
+            /** Format: int32 */
+            maxChannels?: null | number | string;
+        };
         AuthTokens: {
             accessToken: string;
             /** Format: date-time */
@@ -1023,6 +1228,42 @@ export interface components {
         };
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
+        DecideRequest: {
+            /** Format: uuid */
+            itemId: string;
+            deviceProfile: components["schemas"]["DeviceProfile"];
+            /** Format: uuid */
+            mediaVersionId?: null | string;
+            /** Format: uuid */
+            sessionId?: null | string;
+            /** Format: int64 */
+            positionTicks?: null | number | string;
+            /** Format: uuid */
+            audioStreamId?: null | string;
+            /** Format: uuid */
+            subtitleStreamId?: null | string;
+            /** Format: int64 */
+            maxBitrate?: null | number | string;
+        };
+        DecideResponse: {
+            /** Format: uuid */
+            sessionId: string;
+            mode: components["schemas"]["PlaybackMode"];
+            reasons: string[];
+            streamUrl: string;
+            subtitles: components["schemas"]["SubtitleTrack"][];
+            /** Format: int64 */
+            startPositionTicks: number | string;
+        };
+        DeviceProfile: {
+            containers?: null | string[];
+            video?: null | components["schemas"]["VideoCodecProfile"][];
+            audio?: null | components["schemas"]["AudioCodecProfile"][];
+            subtitles?: null | components["schemas"]["SubtitleProfile"];
+            /** Format: int64 */
+            maxBitrate?: null | number | string;
+            maxResolution?: null | string;
+        };
         FacetCount: {
             value: string;
             /** Format: int32 */
@@ -1301,9 +1542,20 @@ export interface components {
             height: null | number | string;
             videoRange: null | string;
         };
+        OwnUserUpdateRequest: {
+            playbackPrefs: null | components["schemas"]["PlaybackPrefs"];
+        };
         PathMapping: {
             from: string;
             to: string;
+        };
+        /** @enum {unknown} */
+        PlaybackMode: "directPlay" | "remux" | "transcode";
+        PlaybackPrefs: {
+            audioLang?: null | string;
+            subtitleMode?: null | components["schemas"]["SubtitleMode"];
+            subtitleLang?: null | string;
+            maxQuality?: null | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -1312,6 +1564,11 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProgressRequest: {
+            /** Format: int64 */
+            positionTicks: number | string;
+            paused: boolean;
         };
         RatingCountriesView: {
             countries: components["schemas"]["RatingCountryView"][];
@@ -1343,6 +1600,20 @@ export interface components {
         SearchResult: {
             items: components["schemas"]["ItemCard"][];
         };
+        /** @enum {unknown} */
+        SessionEndReason: "stopped" | "timeout" | "replaced" | "revoked" | null;
+        /** @enum {unknown} */
+        SessionState: "active" | "dormant" | "ended";
+        SessionView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            itemId: string;
+            mode: components["schemas"]["PlaybackMode"];
+            state: components["schemas"]["SessionState"];
+            endReason?: null | components["schemas"]["SessionEndReason"];
+            blockedBy?: null | string;
+        };
         SetupRequest: {
             setupToken: null | string;
             username: null | string;
@@ -1364,16 +1635,46 @@ export interface components {
             rating: null | number | string;
             clearRating: null | boolean;
         };
+        /** @enum {unknown} */
+        SubtitleMode: "off" | "forced" | "always" | "foreignAudio" | null;
+        SubtitleProfile: {
+            text?: null | string[];
+            /** @default false */
+            image: boolean;
+        };
+        SubtitleTrack: {
+            /** Format: uuid */
+            streamId: string;
+            language: null | string;
+            url: string;
+            forced: boolean;
+        };
         SystemInfoResponse: {
             version: string;
             minClientVersion: string;
             license: string;
             sourceUrl: string;
             setupRequired: boolean;
+            /**
+             * Format: int32
+             * @default 10
+             */
+            stallSeconds: number | string;
         };
         ThirdPartyLicensesResponse: {
             notices: null | string;
             programs: components["schemas"]["BundledProgram"][];
+        };
+        TranscodingStatus: {
+            hardware: string;
+            videoEncoders: string[];
+            hardwareAvailable: boolean;
+            /** Format: int32 */
+            processes: number | string;
+            /** Format: int64 */
+            usedBytes: number | string;
+            /** Format: int64 */
+            maxSizeBytes: null | number | string;
         };
         UserPatchRequest: {
             role?: null | string;
@@ -1381,6 +1682,12 @@ export interface components {
             maxAge?: null | number | string;
             clearMaxAge?: null | boolean;
             unratedPolicy?: null | string;
+            /** Format: int32 */
+            maxStreams?: null | number | string;
+            /** Format: int32 */
+            maxTranscodes?: null | number | string;
+            /** Format: int64 */
+            maxRemoteBitrate?: null | number | string;
         };
         UserStateView: {
             watched: boolean;
@@ -1414,6 +1721,18 @@ export interface components {
             /** Format: int32 */
             maxAge: null | number | string;
             unratedPolicy: string;
+            /** Format: int32 */
+            maxStreams?: null | number | string;
+            /** Format: int32 */
+            maxTranscodes?: null | number | string;
+            /** Format: int64 */
+            maxRemoteBitrate?: null | number | string;
+            playbackPrefs?: null | components["schemas"]["PlaybackPrefs"];
+        };
+        VideoCodecProfile: {
+            codec: string;
+            maxLevel?: null | string;
+            hdr?: null | string[];
         };
     };
     responses: never;
@@ -2216,6 +2535,208 @@ export interface operations {
             };
         };
     };
+    decidePlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecideResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+                st: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    reportProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     listAdminNotices: {
         parameters: {
             query?: {
@@ -2312,6 +2833,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateOwnUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnUserUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -4455,6 +5018,269 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getMediaFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSubtitle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    stopSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getTranscodingStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscodingStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    runTranscodingSelftest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscodingStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

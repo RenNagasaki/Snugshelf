@@ -69,8 +69,8 @@ public sealed record ItemPage(IReadOnlyList<ItemView> Items, string? NextCursor)
 
 /// <summary>
 /// Ein Item in Listen (<c>GET /items</c>, <c>/items/{id}/children</c>, <c>/home</c>, <c>/search</c>, M2 Welle 0b):
-/// Poster (sonst Vorschaubild), bei Staffel und Episode die Serie, der Benutzerstatus. <see cref="RuntimeSeconds"/> für
-/// Episodenlisten (Plan <c>m2-browse</c>).
+/// Poster (sonst Vorschaubild), bei Staffel und Episode die Serie, der Benutzerstatus. <see cref="RuntimeSeconds"/> in jeder
+/// Karte (D81, M-10: Fortschrittsbalken, „Weiterschauen“): <c>Item.Runtime</c>, sonst die längste Dauer seiner Versionen.
 /// </summary>
 public sealed record ItemCard(
     Guid Id,
@@ -582,6 +582,21 @@ public sealed partial class ItemService(
             .Where(id => !rows.ContainsKey(id)).Distinct().ToList();
         foreach (var (id, row) in await RowsAsync(db, viewer, showIds, cancellationToken).ConfigureAwait(false))
             rows[id] = row;
+        // Laufzeit ohne Metadaten: längste Dauer der Versionen (D81, M-10).
+        var withoutRuntime = items.Where(i => i.Runtime is null && i.Kind is ItemKind.Movie or ItemKind.Episode).Select(i => i.Id).ToList();
+        var versionRuntimes = new Dictionary<Guid, TimeSpan>();
+        if (withoutRuntime.Count > 0)
+        {
+            var versions = await db.MediaVersions.AsNoTracking().Where(v => withoutRuntime.Contains(v.ItemId) && v.RemovedAt == null && v.Runtime != null)
+                .Select(v => new { v.ItemId, v.Runtime }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var version in versions)
+            {
+                if (!versionRuntimes.TryGetValue(version.ItemId, out var known) || version.Runtime!.Value > known)
+                    versionRuntimes[version.ItemId] = version.Runtime!.Value;
+            }
+        }
+        long? RuntimeSeconds(Item item) =>
+            (item.Runtime ?? (versionRuntimes.TryGetValue(item.Id, out var length) ? length : null)) is { } runtime ? (long)runtime.TotalSeconds : null;
         (Guid? Id, string? Title) Show(Item item)
         {
             if (item.ParentId is not { } parentId || !rows.TryGetValue(parentId, out var parent))
@@ -597,7 +612,7 @@ public sealed partial class ItemService(
             var (showId, showTitle) = Show(i);
             return new ItemCard(i.Id, i.LibraryId, i.Kind, i.Title, i.Year, i.IndexNumber, i.ParentIndexNumber, showId, showTitle,
                 poster is null ? null : new ItemImageView(poster.Id, poster.Kind, ImageUrl(viewer.UserId, generation, poster.Id), poster.BlurHash),
-                states[i.Id], i.Runtime is { } runtime ? (long)runtime.TotalSeconds : null);
+                states[i.Id], RuntimeSeconds(i));
         })];
     }
 

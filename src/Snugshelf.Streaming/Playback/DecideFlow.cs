@@ -1,0 +1,136 @@
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
+using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Playback;
+using Snugshelf.Core.Security;
+using Snugshelf.Data;
+using Snugshelf.Data.Items;
+
+namespace Snugshelf.Streaming.Playback;
+
+/// <summary>
+/// Ablauf von <c>POST /playback/decide</c> mit drei Verträgen (D81, Review H-3, B-8): lädt vollständig den
+/// <see cref="PlaybackContext"/> (User und Device frisch, Präferenzen, Spurwahl der Serie, Fähigkeiten), prüft Item
+/// (über <c>VisibleItemsFor</c>), Version und gewünschte Spuren, fragt <see cref="IPlaybackDecider"/>, startet oder ersetzt
+/// die Session über <see cref="ISessionRegistry"/>, signiert und baut die URLs über <see cref="IStreamUrlFactory"/>.
+/// Eine ausdrückliche Spurwahl einer Episode geht über <see cref="IShowPrefsWriter"/> an die Serie. Pläne ändern diesen
+/// Ablauf nicht, sie liefern Umsetzungen der Verträge.
+/// </summary>
+public sealed class DecideFlow(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IItemVisibilityCache visibility,
+    IPlaybackDecider decider,
+    ISessionRegistry sessions,
+    IEnumerable<IStreamUrlFactory> urlFactories,
+    ITranscodeCapabilities capabilities,
+    IShowPrefsWriter showPrefs,
+    IMediaUrlSigner signer)
+{
+    private readonly IReadOnlyList<IStreamUrlFactory> _factories = [.. urlFactories];
+
+    /// <summary>Ein Aufruf: <paramref name="isRemote"/> bestimmt der Host über <c>Http/NetworkPolicy</c>.</summary>
+    public async Task<PlaybackResult<DecideResponse>> DecideAsync(Guid userId, Guid deviceId, bool isAdmin, bool isRemote, DecideRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.DeviceProfile is null)
+            return Fail(400, PlaybackErrors.ProfileInvalid, "deviceProfile is required.");
+        if (request.DeviceProfile.Validate() is { } profileError)
+            return Fail(400, PlaybackErrors.ProfileInvalid, profileError);
+        if (request.MaxBitrate is < 0 || request.PositionTicks is < 0)
+            return Fail(400, PlaybackErrors.ProfileInvalid, "maxBitrate and positionTicks must not be negative.");
+
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
+        var device = await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == deviceId, cancellationToken).ConfigureAwait(false);
+        if (user is null || user.Disabled || device is null || device.UserId != userId || device.AccessRevokedAt is not null)
+            return Fail(401, "auth.token_revoked", "The sign-in is no longer valid.");
+
+        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        if (viewer is null)
+            return Fail(401, "auth.token_revoked", "The sign-in is no longer valid.");
+        var item = await db.VisibleItemsFor(viewer).Where(i => i.Id == request.ItemId)
+            .Select(i => new { i.Id, i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (item is null)
+            return Fail(404, ItemErrors.NotFound, "Item not found.");
+        if (item.Kind is not (ItemKind.Movie or ItemKind.Episode))
+            return Fail(409, PlaybackErrors.NotPlayable, "Only movies and episodes can be played.");
+
+        var versions = db.MediaVersions.AsNoTracking().Include(v => v.Files).ThenInclude(f => f.Streams)
+            .Where(v => v.ItemId == item.Id && v.RemovedAt == null);
+        MediaVersion? version;
+        if (request.MediaVersionId is { } versionId)
+        {
+            version = await versions.SingleOrDefaultAsync(v => v.Id == versionId, cancellationToken).ConfigureAwait(false);
+            if (version is null)
+                return Fail(404, PlaybackErrors.VersionNotFound, "The version does not belong to this item.");
+        }
+        else
+        {
+            version = (await versions.ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Where(v => v.Files.Any(f => f.MissingSince is null))
+                .OrderByDescending(v => v.Height ?? 0).ThenBy(v => v.Id).FirstOrDefault();
+        }
+        if (version is null || !version.Files.Any(f => f.MissingSince is null))
+            return Fail(409, PlaybackErrors.NotPlayable, "The item has no playable file.");
+
+        var streams = version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams).ToList();
+        var audio = request.AudioStreamId is { } audioId ? streams.FirstOrDefault(s => s.Id == audioId && s.Type == MediaStreamType.Audio) : null;
+        var subtitle = request.SubtitleStreamId is { } subtitleId ? streams.FirstOrDefault(s => s.Id == subtitleId && s.Type == MediaStreamType.Subtitle) : null;
+        if ((request.AudioStreamId is not null && audio is null) || (request.SubtitleStreamId is not null && subtitle is null))
+            return Fail(400, PlaybackErrors.StreamNotFound, "The requested track does not belong to this version.");
+
+        var showId = item.Kind == ItemKind.Episode ? await ShowIdAsync(db, item.ParentId, cancellationToken).ConfigureAwait(false) : null;
+        ShowPlaybackPrefs? show = null;
+        if (showId is { } sid)
+        {
+            show = await db.UserShowPrefs.AsNoTracking().Where(p => p.UserId == userId && p.ShowId == sid)
+                .Select(p => new ShowPlaybackPrefs(p.ShowId, p.AudioLang, p.SubtitleMode)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var maxBitrate = PlaybackLimits.Min(request.MaxBitrate, request.DeviceProfile.MaxBitrate);
+        var context = new PlaybackContext(user, device, isRemote, maxBitrate, PlaybackJson.ReadPrefs(user.PlaybackPrefs), show, capabilities.Current);
+        var decision = decider.Decide(new PlaybackDecisionInput(context, version, request.DeviceProfile, audio?.Id, subtitle?.Id));
+        if (_factories.FirstOrDefault(f => f.Modes.Contains(decision.Mode)) is not { } factory)
+            return Fail(501, "request.not_implemented", $"Playback mode {decision.Mode} is not available yet.");
+
+        var started = await sessions.StartOrReplaceAsync(
+            new PlaybackStart(userId, deviceId, item.Id, version.Id, decision, isRemote, request.PositionTicks, request.SessionId), cancellationToken)
+            .ConfigureAwait(false);
+        if (started.Value is not { } session)
+            return PlaybackResult<DecideResponse>.Fail(started.Failure!);
+
+        if (showId is { } target && (audio is not null || subtitle is not null))
+        {
+            await showPrefs.WriteAsync(userId, target, audio?.Language,
+                subtitle is null ? null : subtitle.IsForced ? SubtitleMode.Forced : SubtitleMode.Always, cancellationToken).ConfigureAwait(false);
+        }
+
+        var token = signer.SignSession(session.SessionId, userId);
+        var url = factory.CreateUrl(new StreamUrlRequest(session.SessionId, token, decision, version));
+        var subtitles = streams
+            .Where(s => s.Type == MediaStreamType.Subtitle && !SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, s.Codec)))
+            .OrderBy(s => s.Index)
+            .Select(s => new SubtitleTrack(s.Id, PlaybackLanguages.ToBcp47(s.Language), MediaPaths.Subtitle(s.Id, token), s.IsForced))
+            .ToList();
+        return PlaybackResult<DecideResponse>.Ok(new DecideResponse(session.SessionId, decision.Mode, decision.Reasons, url, subtitles, session.StartPositionTicks));
+    }
+
+    /// <summary>Episode → Staffel → Serie (ARCHITECTURE §1), ohne Sichtbarkeitsprüfung: das Episoden-Item war sichtbar.</summary>
+    private static async Task<Guid?> ShowIdAsync(SnugshelfDbContext db, Guid? seasonId, CancellationToken cancellationToken)
+    {
+        if (seasonId is null)
+            return null;
+        var parent = await db.Items.AsNoTracking().Where(i => i.Id == seasonId).Select(i => new { i.Kind, i.ParentId })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return parent switch
+        {
+            { Kind: ItemKind.Show } => seasonId,
+            { Kind: ItemKind.Season, ParentId: { } showId } => showId,
+            _ => null,
+        };
+    }
+
+    private static PlaybackResult<DecideResponse> Fail(int status, string code, string message) => PlaybackResult<DecideResponse>.Fail(status, code, message);
+}

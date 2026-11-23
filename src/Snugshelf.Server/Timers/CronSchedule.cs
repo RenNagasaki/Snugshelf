@@ -27,7 +27,9 @@ public sealed class CronSchedule
     {
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(zone);
-        return new CronSchedule(CronExpression.Parse(expression, CronFormat.Standard), zone, expression);
+        // Fünf Felder, oder sechs mit Sekunden vorn (Timer unter einer Minute, z. B. progress-flush).
+        var format = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard;
+        return new CronSchedule(CronExpression.Parse(expression, format), zone, expression);
     }
 
     /// <summary>Nächster Zeitpunkt echt nach <paramref name="after"/>, in UTC. <c>null</c>, wenn keiner mehr kommt.</summary>

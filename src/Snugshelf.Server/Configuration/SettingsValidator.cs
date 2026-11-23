@@ -85,6 +85,7 @@ public static class SettingsValidator
             v.Add("Playback:ServerMaxTranscodes", "must be 0 (unlimited) or greater.");
         v.Range("Playback:WatchedPercent", s.Playback.WatchedPercent, 1, 100);
         v.Range("Playback:ResumeMinSeconds", s.Playback.ResumeMinSeconds, 0, 86400);
+        v.Range("Playback:StallSeconds", s.Playback.StallSeconds, 5, 60);
 
         // Transcode
         if (!HardwareModes.Contains(s.Transcode.Hardware, StringComparer.OrdinalIgnoreCase))
@@ -93,6 +94,8 @@ public static class SettingsValidator
             s.Transcode.Hardware = s.Transcode.Hardware.ToLowerInvariant();
         if (s.Transcode.MaxSizeGb is <= 0)
             v.Add("Transcode:MaxSizeGb", "must be greater than 0 or empty.");
+        v.Range("Transcode:SegmentsAhead", s.Transcode.SegmentsAhead, 2, 30);
+        v.Range("Transcode:KeepBehindSeconds", s.Transcode.KeepBehindSeconds, 30, 600);
 
         // Library
         v.Range("Library:MissingGraceDays", s.Library.MissingGraceDays, 0, 3650);

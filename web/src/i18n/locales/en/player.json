@@ -1,0 +1,32 @@
+{
+  "errors": {
+    "playback": {
+      "limit_reached": "The playback limit is reached. Stop another playback or wait until it pauses for a while.",
+      "session_not_replaceable": "This playback cannot be changed any more. Start it again.",
+      "session_conflict": "Playback started on this device at the same moment. Try again.",
+      "transcode_space": "The server has no space left for converting right now. Try again later.",
+      "session_not_found": "This playback no longer exists.",
+      "session_ended": "This playback has ended.",
+      "not_in_session": "This file or track does not belong to the current playback.",
+      "version_not_found": "This version is no longer available.",
+      "stream_not_found": "This audio or subtitle track is not available.",
+      "not_playable": "There is nothing to play for this entry.",
+      "profile_invalid": "This device sent an unsupported playback profile."
+    }
+  },
+  "playback": {
+    "reasons": {
+      "container_unsupported": "Container not supported",
+      "video_codec_unsupported": "Video codec not supported",
+      "audio_codec_unsupported": "Audio codec not supported",
+      "audio_channels_exceeded": "Too many audio channels",
+      "bitrate_exceeded": "Bitrate too high",
+      "remote_bitrate_limit": "Bitrate limit for remote playback",
+      "resolution_exceeded": "Resolution too high",
+      "max_quality": "Quality limit from the preferences",
+      "subtitle_burn_in": "Subtitles burned in",
+      "hdr_tonemap": "HDR converted to SDR",
+      "unknown_codec": "Unknown codec"
+    }
+  }
+}

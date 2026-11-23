@@ -26,6 +26,9 @@ using Snugshelf.Scanning;
 using Snugshelf.Server.Backup;
 using Snugshelf.Server.Jobs;
 using Snugshelf.Server.Libraries;
+using Snugshelf.Server.Playback;
+using Snugshelf.Streaming;
+using Snugshelf.Core.Playback;
 
 namespace Snugshelf.Server;
 
@@ -82,6 +85,14 @@ public static class SnugshelfHost
         services.AddSnugshelfMetadata();
         services.AddSnugshelfIntegrations();
         services.AddSnugshelfBackup();
+        services.AddSnugshelfStreaming();
+        // Wiedergabe im Host (M3 Welle 0b): Fortschrittspuffer (Timer und Shutdown-Schritt 20), Timer session-timeout, Medien-Filter.
+        services.AddSingleton<PlaybackWriteBuffer>();
+        services.AddSingleton<IPlaybackWriteBuffer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());
+        services.AddSingleton<IScheduledTimer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());
+        services.AddSingleton<IShutdownStep>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());
+        services.AddSingleton<IScheduledTimer, SessionTimeoutTimer>();
+        services.AddSingleton<MediaSessionFilter>();
 
         services.AddSingleton<ISystemInfo, SystemInfo>();
         services.AddSingleton<IThirdPartyLicenses>(_ => new ThirdPartyLicenses(AppContext.BaseDirectory));
@@ -150,6 +161,14 @@ public static class SnugshelfHost
         api.MapHomeEndpoints();
         api.MapItemStateEndpoints();
         api.MapSearchEndpoints();
+        // Andockstellen der M3-Pläne (Welle 0b, D81), jede in eigener Datei.
+        api.MapPlaybackEndpoints();
+        api.MapMediaFileEndpoints();
+        api.MapStreamEndpoints();
+        api.MapSessionEndpoints();
+        api.MapProgressEndpoints();
+        api.MapTranscodingEndpoints();
+        api.MapActivityEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

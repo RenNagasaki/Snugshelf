@@ -3,6 +3,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Playback;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Events;
 
@@ -212,6 +213,8 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.ItemMerged, true, false)]
     [InlineData(ClientEventTypes.ItemState, true, false)]
     [InlineData(ClientEventTypes.LibraryChanged, true, false)]
+    [InlineData(ClientEventTypes.Session, true, false)]
+    [InlineData(ClientEventTypes.Progress, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -240,6 +243,34 @@ public sealed class EventVisibilityTests
         Assert.False(_visibility.CanSeeItem(new EventSubscriber(Guid.CreateVersion7(), IsAdmin: false), new ItemProbe(library, Guid.CreateVersion7(), null)));
         // Ohne Regel im switch geht auch ein Item-Event an niemanden.
         Assert.False(_visibility.CanSee(User, new ItemProbe(library, Guid.CreateVersion7(), null)));
+    }
+}
+
+public sealed class PlaybackEventVisibilityTests
+{
+    private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
+    private static readonly EventSubscriber Owner = new(Guid.CreateVersion7(), IsAdmin: false);
+    private static readonly EventSubscriber Other = new(Guid.CreateVersion7(), IsAdmin: false);
+    private readonly EventVisibility _visibility = new(new FakeItemVisibilityCache());
+
+    [Fact]
+    public void Session_events_go_to_the_owner_and_admins()
+    {
+        var session = new SessionClientEvent(Owner.UserId, Guid.CreateVersion7(), Guid.CreateVersion7(), SessionState.Ended, SessionEndReason.Revoked);
+
+        Assert.True(_visibility.CanSee(Owner, session));
+        Assert.True(_visibility.CanSee(Admin, session));
+        Assert.False(_visibility.CanSee(Other, session));
+    }
+
+    [Fact]
+    public void Progress_events_go_only_to_the_owner()
+    {
+        var progress = new ProgressClientEvent(Owner.UserId, Guid.CreateVersion7(), Guid.CreateVersion7(), 42, Paused: false);
+
+        Assert.True(_visibility.CanSee(Owner, progress));
+        Assert.False(_visibility.CanSee(Admin, progress));
+        Assert.False(_visibility.CanSee(Other, progress));
     }
 }
 

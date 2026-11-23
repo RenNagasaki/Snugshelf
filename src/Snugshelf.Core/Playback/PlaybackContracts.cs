@@ -1,0 +1,188 @@
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Core.Playback;
+
+/// <summary>
+/// Fehlercodes der Wiedergabe (D81, N-1): nur <c>playback.*</c>, dazu <c>item.in_use</c> der Purge-Teilnehmer. Texte in
+/// der WebUI unter <c>errors.playback.*</c> (<c>player.json</c>). Ein ungültiges oder fremd signiertes <c>st</c> bleibt
+/// <c>media.token_invalid</c> wie bei Bildern.
+/// </summary>
+public static class PlaybackErrors
+{
+    /// <summary>429: <c>MaxStreams</c>, <c>MaxTranscodes</c> oder <c>Playback:ServerMaxTranscodes</c> erreicht (D30).</summary>
+    public const string LimitReached = "playback.limit_reached";
+
+    /// <summary>409: <c>decide</c> mit <c>sessionId</c> einer beendeten, fremden oder anderen Session (PLAYBACK „Wechsel“).</summary>
+    public const string SessionNotReplaceable = "playback.session_not_replaceable";
+
+    /// <summary>409: zwei gleichzeitige Starts desselben Devices, auch nach einer Wiederholung (D81, H-4).</summary>
+    public const string SessionConflict = "playback.session_conflict";
+
+    /// <summary>429: <c>Transcode:MaxSizeGb</c> erreicht, kein neuer FFmpeg-Prozess (D81, H-7).</summary>
+    public const string TranscodeSpace = "playback.transcode_space";
+
+    /// <summary>404: keine Session mit dieser Id für diesen User.</summary>
+    public const string SessionNotFound = "playback.session_not_found";
+
+    /// <summary>401 eines Medien-Requests: die Session ist beendet (Grund über <c>GET /sessions/{id}</c>).</summary>
+    public const string SessionEnded = "playback.session_ended";
+
+    /// <summary>403 eines Medien-Requests: Datei oder Spur gehört nicht zur Version der Session.</summary>
+    public const string NotInSession = "playback.not_in_session";
+
+    /// <summary>404: die Version gehört nicht zum Item oder ist ein Grabstein.</summary>
+    public const string VersionNotFound = "playback.version_not_found";
+
+    /// <summary>400: die gewünschte Audio- oder Untertitelspur gehört nicht zur Version.</summary>
+    public const string StreamNotFound = "playback.stream_not_found";
+
+    /// <summary>409: das Item hat keine abspielbare Version (Serie, Staffel, nur fehlende Dateien).</summary>
+    public const string NotPlayable = "playback.not_playable";
+
+    /// <summary>400: Geräteprofil mit Werten außerhalb des Vokabulars (<see cref="DeviceProfile.Validate"/>).</summary>
+    public const string ProfileInvalid = "playback.profile_invalid";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        LimitReached, SessionNotReplaceable, SessionConflict, TranscodeSpace, SessionNotFound, SessionEnded, NotInSession,
+        VersionNotFound, StreamNotFound, NotPlayable, ProfileInvalid,
+    ];
+}
+
+/// <summary>
+/// Pfade der Medien-URLs, die einzige Stelle für ihre Form (relativ zur Basis wie Bild-URLs). <c>/files</c> und
+/// <c>/subtitles</c> tragen <c>st</c> als Query, <c>/stream</c> als Pfadsegment (relative URIs in Playlists, PLAYBACK).
+/// </summary>
+public static class MediaPaths
+{
+    public static string File(Guid fileId, string token) => $"api/v1/files/{fileId}?st={Uri.EscapeDataString(token)}";
+
+    public static string Subtitle(Guid streamId, string token) => $"api/v1/subtitles/{streamId}.vtt?st={Uri.EscapeDataString(token)}";
+
+    public static string Stream(Guid sessionId, string token, string path) => $"api/v1/stream/{sessionId}/{Uri.EscapeDataString(token)}/{path}";
+}
+
+/// <summary>
+/// Entscheidung Direct Play, Remux oder Transcode (PLAYBACK „Entscheidungs-Engine“, D81). Rein rechnend, ohne DB: alle
+/// Eingaben lädt <c>DecideFlow</c> vorher (<see cref="PlaybackContext"/>). Umsetzung <c>m3-direct</c>, Welle 0 immer Direct Play.
+/// </summary>
+public interface IPlaybackDecider
+{
+    PlaybackDecision Decide(PlaybackDecisionInput input);
+}
+
+/// <summary>Fähigkeiten des Servers zum Transkodieren. Welle 0 nur Software, <c>m3-transcode</c> füllt Encoder und Selbsttest.</summary>
+public interface ITranscodeCapabilities
+{
+    TranscodeCapabilities Current { get; }
+}
+
+/// <summary>
+/// URL des Streams einer Session je Modus (D81): Direct Play <c>/files</c> (<c>m3-direct</c>), Remux und Transcode
+/// HLS unter <c>/stream</c> (<c>m3-transcode</c>). <c>DecideFlow</c> nimmt die Fabrik, deren <see cref="Modes"/> den Modus enthält.
+/// </summary>
+public interface IStreamUrlFactory
+{
+    IReadOnlySet<PlaybackMode> Modes { get; }
+
+    string CreateUrl(StreamUrlRequest request);
+}
+
+/// <summary>Eingabe einer <see cref="IStreamUrlFactory"/>. <see cref="Version"/> mit Dateien und Spuren.</summary>
+public sealed record StreamUrlRequest(Guid SessionId, string Token, PlaybackDecision Decision, MediaVersion Version);
+
+/// <summary>
+/// Schreibt eine ausdrückliche Spurwahl als Präferenz der Serie nach <c>UserShowPrefs</c> (PLAYBACK „Spurwahl“, D81 B-8).
+/// <c>null</c>-Felder bleiben unverändert. Welle 0 schreibt, die Regel „wann“ verfeinert <c>m3-direct</c>.
+/// </summary>
+public interface IShowPrefsWriter
+{
+    Task WriteAsync(Guid userId, Guid showId, string? audioLang, SubtitleMode? subtitleMode, CancellationToken cancellationToken);
+}
+
+/// <summary>Offene Sessions im Speicher (eine Instanz, D26): Limits, Medien-Requests und <c>GET /activity</c>.</summary>
+public interface IActiveSessions
+{
+    /// <summary>Offene Sessions (aktiv und ruhend), nach <see cref="ActiveSession.StartedAt"/>.</summary>
+    IReadOnlyList<ActiveSession> Snapshot();
+
+    /// <summary>Eine offene Session oder <c>null</c>.</summary>
+    ActiveSession? Find(Guid sessionId);
+}
+
+/// <summary>
+/// Das Session-Register (D30, D32, D35, D81): einzige Stelle für 409 <c>playback.session_not_replaceable</c>, 429
+/// <c>playback.limit_reached</c> und alle Limits (samt <c>MaxTranscodes</c> und <c>Playback:ServerMaxTranscodes</c>).
+/// Hält offene Sessions und beendete IDs mit Grund bis <c>Playback:StreamIdleHours</c> im Speicher, veröffentlicht
+/// <c>PlaybackSessionChanged</c> nach dem Commit. Welle 0 ist ein Durchstich ohne Limits, die Umsetzung ist <c>m3-sessions</c>.
+/// </summary>
+public interface ISessionRegistry : ISessionLiveness, IActiveSessions
+{
+    /// <summary>Startplatz 11 (D32): offene Sessions aus der DB laden.</summary>
+    Task LoadAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Neue Session oder Ersetzen der Session <see cref="PlaybackStart.SessionId"/> (gleiche Id, neue Entscheidung). Eine
+    /// offene Session desselben Devices endet mit <c>Replaced</c>: UPDATE vor INSERT in einer Transaktion, Indexverletzung
+    /// einmal wiederholt, sonst 409 <c>playback.session_conflict</c> (H-4).
+    /// </summary>
+    Task<PlaybackResult<SessionStarted>> StartOrReplaceAsync(PlaybackStart start, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Nach dem Commit eines Vorgangs, der Sessions in der DB beendet, gelöscht oder umgehängt hat (B-4). Nur Speicher,
+    /// deshalb synchron. Aufrufer: <c>ItemPurger</c>, Zusammenführen, User löschen, <c>AuthRevocation</c>, Restore, <c>housekeeping</c>.
+    /// </summary>
+    void ApplyEnded(IReadOnlyCollection<SessionEnding> endings);
+
+    /// <summary>Ein Medien-Request nach geprüftem Token zählt als Aktivität (Pausen-Regel D30 im Register).</summary>
+    void Touch(Guid sessionId);
+
+    /// <summary><c>POST /sessions/{id}/progress</c> eines Users: Position, Pause, Aktivität (über den Schreibpuffer).</summary>
+    Task<PlaybackResult<SessionView>> ReportProgressAsync(Guid sessionId, Guid userId, long positionTicks, bool paused, CancellationToken cancellationToken);
+
+    /// <summary><c>DELETE /sessions/{id}</c>: eigener User oder Admin, Ende <c>Stopped</c> (bedingt, der erste Grund gewinnt).</summary>
+    Task<PlaybackResult<SessionView>> StopAsync(Guid sessionId, Guid userId, bool isAdmin, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /sessions/{id}</c>: eigene Session (Admins jede), auch beendet bis <c>Playback:StreamIdleHours</c>; sonst <c>null</c>.</summary>
+    ValueTask<SessionView?> GetAsync(Guid sessionId, Guid userId, bool isAdmin, CancellationToken cancellationToken);
+
+    /// <summary>Timer <c>session-timeout</c>: schließt Sessions ohne Aktivität seit <c>Playback:StreamIdleHours</c>.</summary>
+    Task<int> CloseIdleAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Folge eines Fortschritts nach dem Register (D81, H-1): <c>UserItemState</c>, Gesehen-Schwelle, <c>PlayEvent</c>,
+/// Event <c>progress</c> (<c>m3-progress</c>). Aufgerufen von <c>POST /sessions/{id}/progress</c> und mit
+/// <see cref="PlaybackProgress.Stopped"/> von <c>DELETE /sessions/{id}</c>. Welle 0 registriert keinen.
+/// </summary>
+public interface IPlaybackProgressSink
+{
+    Task OnProgressAsync(PlaybackProgress progress, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Schreibpuffer für <c>PlaybackSession.LastStreamedAt</c>, <c>PausedSince</c> und <c>PositionTicks</c> (D81, H-1): Timer
+/// <c>progress-flush</c> alle 30 s und Shutdown-Schritt 20. Je Session gewinnt der letzte Wert. <c>PlayEvent</c> und
+/// <c>Watched</c> gehen nie hierüber, sondern direkt in die DB.
+/// </summary>
+public interface IPlaybackWriteBuffer
+{
+    void Write(PlaybackActivity activity);
+
+    Task FlushAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Ein Eintrag des Schreibpuffers. <see cref="PositionTicks"/> leer = unverändert. <see cref="PausedChanged"/>: dann wird
+/// <see cref="PausedSince"/> geschrieben (auch <c>null</c>).
+/// </summary>
+public sealed record PlaybackActivity(Guid SessionId, DateTimeOffset LastStreamedAt, long? PositionTicks = null, bool PausedChanged = false, DateTimeOffset? PausedSince = null);
+
+/// <summary>Art von <c>PlaybackSessionChanged</c> (D81, H-2).</summary>
+public enum PlaybackSessionChangeKind
+{
+    Started,
+    Replaced,
+    DecisionChanged,
+    Ended,
+}

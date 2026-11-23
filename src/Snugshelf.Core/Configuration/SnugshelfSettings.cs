@@ -123,6 +123,8 @@ public sealed class PlaybackSettings
     public int? ServerMaxTranscodes { get; set; }
     public int WatchedPercent { get; set; } = 90;
     public int ResumeMinSeconds { get; set; } = 120;
+    /// <summary>Stillstands-Wächter der Player (Spike M3, D81): so lange ohne Fortschritt im Bild gilt als Fehler, über <c>/system/info</c>.</summary>
+    public int StallSeconds { get; set; } = 10;
 }
 
 public sealed class TranscodeSettings
@@ -132,6 +134,10 @@ public sealed class TranscodeSettings
     public string VaapiDevice { get; set; } = "/dev/dri/renderD128";
     /// <summary>Leer heißt: höchstens 80 % des Dateisystems von <c>/transcode</c>.</summary>
     public double? MaxSizeGb { get; set; }
+    /// <summary>Drossel: so viele Segmente läuft FFmpeg dem Abspielpunkt höchstens voraus (Spike M3, D81).</summary>
+    public int SegmentsAhead { get; set; } = 5;
+    /// <summary>Segmente hinter dem Abspielpunkt werden nach dieser Zeit gelöscht (Spike M3, D81).</summary>
+    public int KeepBehindSeconds { get; set; } = 120;
 }
 
 public sealed class MetadataSettings

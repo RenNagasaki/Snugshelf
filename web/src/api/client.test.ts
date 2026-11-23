@@ -9,6 +9,7 @@ describe('createApiClient', () => {
       license: 'AGPL-3.0-only',
       sourceUrl: 'https://example.invalid/snugshelf',
       setupRequired: false,
+      stallSeconds: 10,
     };
     const seen: string[] = [];
     const client = createApiClient({

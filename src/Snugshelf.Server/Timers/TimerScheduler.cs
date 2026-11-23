@@ -12,7 +12,7 @@ public interface IScheduledTimer
     /// <summary>Name im Log, eindeutig.</summary>
     string Name { get; }
 
-    /// <summary>Cron-Ausdruck mit fünf Feldern in <c>Server:TimeZone</c>.</summary>
+    /// <summary>Cron-Ausdruck mit fünf Feldern in <c>Server:TimeZone</c>, mit sechs Feldern Sekunden vorn.</summary>
     string Cron { get; }
 
     Task RunAsync(CancellationToken cancellationToken);

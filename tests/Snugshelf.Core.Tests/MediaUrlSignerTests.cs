@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 

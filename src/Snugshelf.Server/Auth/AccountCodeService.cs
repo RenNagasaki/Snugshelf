@@ -55,11 +55,13 @@ public sealed partial class AccountCodeService(
 
         row.UsedAt = now;
         user.PasswordHash = hasher.Hash(password!);
-        var change = revocation.RaiseGeneration(db, user, new SecurityAuditEntry(SecurityAuditKind.ResetRedeemed,
-            new JsonObject { ["codeId"] = row.Id.ToString() }, user.Id, Ip: address?.ToString()));
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var change = await revocation.RaiseGenerationAsync(db, user, new SecurityAuditEntry(SecurityAuditKind.ResetRedeemed,
+            new JsonObject { ["codeId"] = row.Id.ToString() }, user.Id, Ip: address?.ToString()), cancellationToken).ConfigureAwait(false);
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {

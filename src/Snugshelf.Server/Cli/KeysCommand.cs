@@ -11,6 +11,8 @@ using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Database;
 using Snugshelf.Server.Keys;
 using Snugshelf.Server.Startup;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Streaming;
 
 namespace Snugshelf.Server.Cli;
 
@@ -52,6 +54,8 @@ public static class KeysCommand
         services.AddSingleton(time);
         services.AddSingleton<IJobLock, InProcessJobLock>();
         services.AddSnugshelfKeys();
+        // Dieselben Folgen einer neuen Generation wie im Host (IGenerationRaisedStep, D81 B-5).
+        services.AddSnugshelfGenerationSteps();
         await using var provider = services.BuildServiceProvider();
 
         KeyRotationResult rotated;
@@ -71,7 +75,7 @@ public static class KeysCommand
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             if (revokeLogins)
-                users = await AuthRevocation.RaiseAllGenerationsInDatabaseAsync(db, cancellationToken).ConfigureAwait(false);
+                users = await AuthRevocation.RaiseAllGenerationsInDatabaseAsync(db, provider.GetServices<IGenerationRaisedStep>(), cancellationToken).ConfigureAwait(false);
             SecurityAuditService.Add(db, KeyRotationService.AuditEntry("cli", revokeLogins, rotated, null, null), time.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

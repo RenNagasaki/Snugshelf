@@ -1,20 +1,6 @@
+using Snugshelf.Core.Entities;
+
 namespace Snugshelf.Core.Playback;
-
-/// <summary>Warum eine <c>PlaybackSession</c> endete (DATA_MODEL, D35). Der erste gesetzte Grund gewinnt.</summary>
-public enum SessionEndReason
-{
-    /// <summary><c>DELETE /sessions/{id}</c> (Player, anderes Device des Users oder Admin).</summary>
-    Stopped,
-
-    /// <summary>Keine Aktivität seit <c>Playback:StreamIdleHours</c>.</summary>
-    Timeout,
-
-    /// <summary>Neue Session auf demselben Device (D30).</summary>
-    Replaced,
-
-    /// <summary>Generation erhöht, Device widerrufen, Restore oder Löschen (D41).</summary>
-    Revoked,
-}
 
 /// <summary>Zustand einer Session aus Sicht eines Medien-Requests.</summary>
 public enum SessionLivenessState

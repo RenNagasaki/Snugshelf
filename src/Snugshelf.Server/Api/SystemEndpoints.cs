@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Configuration;
 using Snugshelf.Server.Auth;
 
 namespace Snugshelf.Server.Api;
@@ -21,8 +22,8 @@ public static class SystemEndpoints
         return api;
     }
 
-    private static Ok<SystemInfoResponse> GetInfo(ISystemInfo info, SetupTokenStore setup) =>
-        TypedResults.Ok(info.Get() with { SetupRequired = setup.IsOpen });
+    private static Ok<SystemInfoResponse> GetInfo(ISystemInfo info, SetupTokenStore setup, SnugshelfSettings settings) =>
+        TypedResults.Ok(info.Get() with { SetupRequired = setup.IsOpen, StallSeconds = settings.Playback.StallSeconds });
 
     private static Ok<ThirdPartyLicensesResponse> GetLicenses(IThirdPartyLicenses licenses) => TypedResults.Ok(licenses.Get());
 }

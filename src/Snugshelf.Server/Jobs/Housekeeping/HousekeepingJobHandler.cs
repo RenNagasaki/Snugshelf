@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Housekeeping;
 using Snugshelf.Data.Lifecycle;
@@ -20,6 +21,7 @@ public sealed partial class HousekeepingJobHandler(
     IEnumerable<IHousekeepingStep> steps,
     IDbContextFactory<SnugshelfDbContext> contexts,
     TimeProvider time,
+    ISessionRegistry sessions,
     ILogger<HousekeepingJobHandler> logger) : IJobHandler
 {
     public const string StepFailedCode = "housekeeping.step_failed";
@@ -91,13 +93,16 @@ public sealed partial class HousekeepingJobHandler(
     private async Task<HousekeepingStepResult> RunOnceAsync(IHousekeepingStep step, HousekeepingContext run, CancellationToken cancellationToken)
     {
         HousekeepingStepResult result;
+        IReadOnlyList<SessionEnding> endings;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             result = await step.RunAsync(db, run, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            endings = db.SessionEndings.Drain();
         }
+        sessions.ApplyEnded(endings);
         result.AfterCommit?.Committed();
         return result;
     }

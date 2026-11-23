@@ -8,7 +8,8 @@ namespace Snugshelf.Server.Api;
 /// <param name="License">SPDX-Kennung der Lizenz.</param>
 /// <param name="SourceUrl">Quellcode dieser Version (AGPL §13).</param>
 /// <param name="SetupRequired">Es gibt noch keinen Admin, <c>POST /setup</c> ist mit dem Setup-Token offen (D18).</param>
-public sealed record SystemInfoResponse(string Version, string MinClientVersion, string License, string SourceUrl, bool SetupRequired);
+/// <summary><c>GET /system/info</c>. <see cref="StallSeconds"/>: Stillstands-Wächter der Player (<c>Playback:StallSeconds</c>, D81).</summary>
+public sealed record SystemInfoResponse(string Version, string MinClientVersion, string License, string SourceUrl, bool SetupRequired, int StallSeconds = 10);
 
 public interface ISystemInfo
 {

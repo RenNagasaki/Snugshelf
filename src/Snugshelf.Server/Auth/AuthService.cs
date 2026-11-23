@@ -165,13 +165,16 @@ public sealed partial class AuthService(
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var token in family)
                 token.RevokedAt = now;
-            device.AccessRevokedAt = now;
+            // Das Device sperren nur über AuthRevocation (D81, B-5): dort enden auch seine Sessions.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var change = await revocation.RevokeDeviceAsync(db, device, cancellationToken).ConfigureAwait(false);
             SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.RefreshReuse,
                 new JsonObject { ["deviceId"] = device.Id.ToString(), ["familyId"] = row.FamilyId.ToString() },
                 user.Id, Ip: address?.ToString()), now);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             reuse.RemoveFamily(row.FamilyId);
-            cache.Invalidate(user.Id);
+            change.Committed();
             LogRefreshReuse(logger, user.Id, device.Id);
             await services.GetRequiredService<IAdminNotices>().RaiseAsync(AdminNoticeSeverity.Warning, RefreshReuseNoticeCode, device.Id.ToString(),
                 $"A replaced refresh token was presented again for device {device.Id} of user {user.Id}. All its sign-ins were revoked.",
@@ -191,8 +194,10 @@ public sealed partial class AuthService(
         var device = await db.Devices.FindAsync([deviceId], cancellationToken).ConfigureAwait(false);
         if (device is null || device.UserId != userId)
             return false;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var change = await revocation.RevokeDeviceAsync(db, device, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         change.Committed();
         return true;
     }
@@ -228,12 +233,16 @@ public sealed partial class AuthService(
 
         var now = time.GetUtcNow();
         user.PasswordHash = hasher.Hash(newPassword!);
-        var change = revocation.RaiseGeneration(db, user,
-            new SecurityAuditEntry(SecurityAuditKind.PasswordChanged, new JsonObject { ["deviceId"] = deviceId.ToString() }, userId, userId, address?.ToString()));
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // Das aufrufende Device bleibt angemeldet und spielt weiter (ARCHITECTURE §10, D81 B-5).
+        var change = await revocation.RaiseGenerationAsync(db, user,
+            new SecurityAuditEntry(SecurityAuditKind.PasswordChanged, new JsonObject { ["deviceId"] = deviceId.ToString() }, userId, userId, address?.ToString()),
+            cancellationToken, exceptDeviceId: deviceId).ConfigureAwait(false);
         // Neue Familie mit der neuen Generation, die alten Tokens gelten mit der alten Generation nicht mehr.
         var (refreshToken, refreshRow) = NewRefreshToken(device.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
         db.RefreshTokens.Add(refreshRow);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         change.Committed();
         return AuthResult.Ok(Tokens(user, device.Id, refreshToken, refreshRow.ExpiresAt));
     }

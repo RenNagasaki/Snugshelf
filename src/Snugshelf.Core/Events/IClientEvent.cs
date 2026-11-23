@@ -52,4 +52,10 @@ public static class ClientEventTypes
 
     /// <summary>Viele Items einer Bibliothek geändert (Drossel, M2). Wer Zugriff auf die Bibliothek hat.</summary>
     public const string LibraryChanged = "library-changed";
+
+    /// <summary>Session gestartet, aktiv/ruhend oder beendet mit <c>endReason</c> (D30, D35, M3). Der eigene User und Admins.</summary>
+    public const string Session = "session";
+
+    /// <summary>Fortschritt einer Session (Weiterschauen in anderen Tabs, M3, D81 M-3). Nur der eigene User, auch nicht Admins.</summary>
+    public const string Progress = "progress";
 }

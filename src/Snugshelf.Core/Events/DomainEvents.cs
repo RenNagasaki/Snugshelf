@@ -17,3 +17,10 @@ public sealed record ItemsRemoved(Guid LibraryId, IReadOnlyList<Guid> ItemIds) :
 /// (Match und Metadaten, ARCHITECTURE §5 Schritt 4), so kennen sich Scanner und Metadaten nicht.
 /// </summary>
 public sealed record ItemsScanned(Guid LibraryId, IReadOnlyList<Guid> ItemIds) : IDomainEvent;
+
+/// <summary>
+/// Eine Session wurde gestartet, ersetzt (Ende <c>Replaced</c> durch eine neue des Devices), hat eine neue Entscheidung
+/// (<c>decide</c> mit <c>sessionId</c>) oder endete (D81, H-2). Veröffentlicht vom Session-Register nach dem Commit,
+/// abonniert von <c>ITranscodeManager</c> (FFmpeg beenden oder neu starten, <c>/transcode/{sessionId}</c> löschen).
+/// </summary>
+public sealed record PlaybackSessionChanged(Guid SessionId, Snugshelf.Core.Playback.PlaybackSessionChangeKind Kind, Snugshelf.Core.Entities.SessionEndReason? EndReason = null) : IDomainEvent;

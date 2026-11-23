@@ -37,7 +37,7 @@ public sealed class AccessTokenTests(PostgresFixture postgres)
     {
         await using var db = await host.DbAsync(Ct);
         var user = await db.Users.SingleAsync(u => u.Id == userId, Ct);
-        var change = host.Service<AuthRevocation>().DisableUser(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], userId));
+        var change = await host.Service<AuthRevocation>().DisableUserAsync(db, user, new SecurityAuditEntry(SecurityAuditKind.UserDisabled, [], userId), Ct);
         await db.SaveChangesAsync(Ct);
         change.Committed();
     }

@@ -16,6 +16,7 @@ public class ItemVisibilityTests
         ["Snugshelf.Data.SnugshelfDbContext"] = "Modell",
         ["Snugshelf.Data.Items.ItemPurger"] = "harte Löschung (D53), Job",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",
+        ["Snugshelf.Streaming.Playback.DecideFlow"] = "nur Staffel → Serie einer schon über VisibleItemsFor gelesenen Episode (D81, Spurwahl je Serie)",
         ["Snugshelf.Scanning.LibraryScanner"] = "Scan, Job",
         ["Snugshelf.Metadata.Refresh.MetadataRefresher"] = "Refresh und Match, Job",
         ["Snugshelf.Metadata.Refresh.MetadataRefreshJobHandler"] = "Refresh, Job",
