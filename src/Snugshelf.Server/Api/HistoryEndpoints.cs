@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
+using Snugshelf.Streaming.Progress;
 
 namespace Snugshelf.Server.Api;
 
@@ -21,7 +22,8 @@ public sealed record HistoryPage(IReadOnlyList<HistoryEntry> Items, string? Next
 /// <c>manual</c>, Standard <c>session,import</c>: „Serie gesehen“ schreibt bis zu 5.000 <c>Manual</c>-Events).
 /// Sichtbarkeit per Join mit <c>VisibleItemsFor(viewer)</c> in der Abfrage, nicht nach dem Laden (sonst kurze Seiten).
 /// Fehler: 400 <c>item.cursor_invalid</c> (derselbe Code wie bei <c>/items</c>, Text in <c>metadata.json</c>), 400
-/// <c>request.bad_request</c> für ein unbekanntes <c>origin</c>. Welle 0d: 501.
+/// <c>request.invalid</c> (<see cref="ProblemCodes.BadRequest"/>) für ein unbekanntes <c>origin</c>. Lesen in
+/// <c>Streaming/Progress/PlayHistory</c>, Karten über <see cref="ItemService.CardsAsync(Snugshelf.Core.Items.ItemViewer, IReadOnlyList{Guid}, CancellationToken)"/>.
 /// </summary>
 public static class HistoryEndpoints
 {
@@ -36,20 +38,29 @@ public static class HistoryEndpoints
             .WithTags("Users")
             .WithName("getMyHistory")
             .WithSummary("Own watch history (play events), newest first, cursor paging. origin = comma list of session|import|manual (default session,import).")
-            .WithDescription("Only items the user may see. 400 item.cursor_invalid, request.bad_request (unknown origin).")
+            .WithDescription("Only items the user may see. 400 item.cursor_invalid, request.invalid (unknown origin).")
             .RequireAuthorization()
             .Produces<HistoryPage>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
 
-    private static Results<Ok<HistoryPage>, ProblemHttpResult> ListAsync(ClaimsPrincipal user, string? cursor, int? limit, string? origin)
+    private static async Task<Results<Ok<HistoryPage>, ProblemHttpResult>> ListAsync(ClaimsPrincipal user, ItemService items, IPlayHistory history,
+        string? cursor, int? limit, string? origin, CancellationToken cancellationToken)
     {
-        if (SnugshelfClaims.UserId(user) is null)
+        if (SnugshelfClaims.UserId(user) is not { } userId
+            || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        _ = (cursor, limit, origin);
-        return ApiProblem.NotImplemented();
+        if (PlayHistory.ParseOrigins(origin) is not { } origins)
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "origin is a comma list of session, import, manual.");
+        var page = await history.PageAsync(viewer, origins, cursor, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit), cancellationToken);
+        if (page.Rows is not { } rows)
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemService.CursorInvalidCode, "The cursor is not valid.");
+        var cards = (await items.CardsAsync(viewer, [.. rows.Select(r => r.ItemId)], cancellationToken)).ToDictionary(c => c.Id);
+        // Der Join in der Abfrage hat schon gefiltert, die Karten filtern noch einmal (z. B. gerade unsichtbar geworden).
+        var entries = rows.Where(r => cards.ContainsKey(r.ItemId))
+            .Select(r => new HistoryEntry(r.EventId, r.PlayedAt, r.Origin, cards[r.ItemId])).ToList();
+        return TypedResults.Ok(new HistoryPage(entries, page.NextCursor));
     }
 }

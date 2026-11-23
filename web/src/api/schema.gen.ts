@@ -467,7 +467,7 @@ export interface paths {
         };
         /**
          * Own watch history (play events), newest first, cursor paging. origin = comma list of session|import|manual (default session,import).
-         * @description Only items the user may see. 400 item.cursor_invalid, request.bad_request (unknown origin).
+         * @description Only items the user may see. 400 item.cursor_invalid, request.invalid (unknown origin).
          */
         get: operations["getMyHistory"];
         put?: never;
@@ -3050,15 +3050,6 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
