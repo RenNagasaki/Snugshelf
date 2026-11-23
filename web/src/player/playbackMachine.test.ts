@@ -1,0 +1,332 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/problem';
+import { backoffMs, PlaybackMachine, type DecideInput, type DecideResponse, type PlayerView } from './playbackMachine';
+import type { SessionView } from './progress';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function decision(overrides: Partial<DecideResponse> = {}): DecideResponse {
+  return {
+    sessionId: 's-1',
+    mode: 'directPlay',
+    reasons: [],
+    streamUrl: 'api/v1/files/f-1?st=a',
+    subtitles: [],
+    startPositionTicks: 0,
+    audioTracks: [],
+    subtitleTracks: [],
+    audioStreamId: null,
+    subtitleStreamId: null,
+    subtitleBurned: false,
+    ...overrides,
+  };
+}
+
+const session = (state: SessionView['state'], extra: Partial<SessionView> = {}): SessionView => ({ id: 's-1', itemId: 'i-1', mode: 'directPlay', state, ...extra });
+const apiError = (status: number, code: string) => new ApiError({ status, code });
+
+/** Automat mit Fälschungen: `decide` und `GET /sessions/{id}` per Warteschlange, `load` und Reporter protokolliert. */
+function harness(options: { decides?: (DecideResponse | Error)[]; sessions?: (SessionView | null | Error)[] } = {}) {
+  const decides = [...(options.decides ?? [decision()])];
+  const sessions = [...(options.sessions ?? [])];
+  const calls = {
+    decide: [] as DecideInput[],
+    get: [] as string[],
+    stop: [] as string[],
+    load: [] as { url: string; startTicks: number }[],
+    reports: [] as string[],
+    reporterStopped: 0,
+  };
+  const views: PlayerView[] = [];
+  let position = 0;
+  let reporter: { onSession: (s: SessionView) => void; onError: (e: unknown) => void } | undefined;
+  const machine = new PlaybackMachine({
+    decide: (input) => {
+      calls.decide.push(input);
+      const next = decides.shift() ?? decision();
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+    },
+    getSession: (id) => {
+      calls.get.push(id);
+      const next = sessions.shift();
+      if (next === undefined) return Promise.resolve(session('active'));
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+    },
+    stopSession: (id) => {
+      calls.stop.push(id);
+      return Promise.resolve();
+    },
+    load: (d, startTicks) => {
+      calls.load.push({ url: d.streamUrl, startTicks });
+    },
+    position: () => position,
+    startReporter: (sessionId, handlers) => {
+      reporter = handlers;
+      return {
+        report: (reason) => {
+          calls.reports.push(`${sessionId}:${reason ?? 'manual'}:${String(position)}`);
+          return Promise.resolve();
+        },
+        stop: () => {
+          calls.reporterStopped += 1;
+        },
+      };
+    },
+    onView: (view) => views.push(view),
+  });
+  return {
+    machine,
+    calls,
+    views,
+    last: () => views.at(-1),
+    setPosition: (ticks: number) => {
+      position = ticks;
+    },
+    reporter: () => reporter,
+  };
+}
+
+const settle = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
+describe('PlaybackMachine: Start', () => {
+  it('startet mit decide ab der gespeicherten Position und lädt ab startPositionTicks', async () => {
+    const h = harness({ decides: [decision({ startPositionTicks: 600_000_000 })] });
+    await h.machine.start(600_000_000);
+    expect(h.calls.decide).toEqual([{ positionTicks: 600_000_000 }]);
+    expect(h.calls.load).toEqual([{ url: 'api/v1/files/f-1?st=a', startTicks: 600_000_000 }]);
+    expect(h.last()?.kind).toBe('playing');
+  });
+
+  it('429 beim Start: Limit- bzw. Platz-Meldung mit erneutem Versuch, sonst failed', async () => {
+    const limit = harness({ decides: [apiError(429, 'playback.limit_reached')] });
+    await limit.machine.start();
+    expect(limit.last()).toEqual({ kind: 'message', message: 'limit', canRetry: true });
+    await limit.machine.retry();
+    expect(limit.calls.decide).toHaveLength(2);
+    expect(limit.last()?.kind).toBe('playing');
+
+    const space = harness({ decides: [apiError(429, 'playback.transcode_space')] });
+    await space.machine.start();
+    expect(space.last()).toEqual({ kind: 'message', message: 'transcodeSpace', canRetry: true });
+
+    const other = harness({ decides: [apiError(400, 'playback.profile_invalid')] });
+    await other.machine.start();
+    expect(other.last()?.kind).toBe('failed');
+  });
+});
+
+describe('PlaybackMachine: Ablauf nach einem Abspielfehler (ARCHITECTURE §7, D35)', () => {
+  it('active: einmal dieselbe URL ab der letzten Position, zweiter Fehler → decide mit sessionId, dritter → Backoff', async () => {
+    vi.useFakeTimers();
+    const h = harness({ decides: [decision(), decision({ streamUrl: 'api/v1/files/f-1?st=b' })] });
+    await h.machine.start();
+    h.setPosition(1_200_000_000);
+    h.machine.fail({ cause: 'http', status: 401 });
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/files/f-1?st=a', startTicks: 1_200_000_000 });
+    expect(h.calls.decide).toHaveLength(1);
+
+    h.machine.fail({ cause: 'media' });
+    await settle();
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 1_200_000_000 });
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/files/f-1?st=b', startTicks: 1_200_000_000 });
+
+    h.machine.fail({ cause: 'stall' });
+    await settle();
+    expect(h.last()).toEqual({ kind: 'waiting', delayMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle();
+    // Nach dem Warten: erneut GET, dann frische URLs.
+    expect(h.calls.get).toHaveLength(4);
+    expect(h.calls.decide).toHaveLength(3);
+  });
+
+  it('Neustart des Servers während Direct Play: GET scheitert, nach dem Backoff gleiche URL an gleicher Position (M-5)', async () => {
+    vi.useFakeTimers();
+    const h = harness({ sessions: [new TypeError('offline'), session('active')] });
+    await h.machine.start();
+    h.setPosition(3_000_000_000);
+    h.machine.fail({ cause: 'media' });
+    await settle();
+    expect(h.last()).toEqual({ kind: 'waiting', delayMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle();
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/files/f-1?st=a', startTicks: 3_000_000_000 });
+    expect(h.calls.decide).toHaveLength(1);
+    expect(h.last()?.kind).toBe('playing');
+  });
+
+  it('GET scheitert immer: Backoff wächst bis 60 s', async () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 10].map(backoffMs)).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 60000, 60000]);
+    vi.useFakeTimers();
+    const h = harness({ sessions: Array.from({ length: 8 }, () => new TypeError('offline')) });
+    await h.machine.start();
+    h.machine.fail({ cause: 'media' });
+    await settle();
+    for (let i = 0; i < 7; i++) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      await settle();
+    }
+    const delays = h.views.filter((v) => v.kind === 'waiting').map((v) => v.delayMs);
+    expect(delays).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 60000, 60000]);
+  });
+
+  it('weitere Fehler während der Prüfung zählen nicht', async () => {
+    const h = harness();
+    await h.machine.start();
+    h.machine.fail({ cause: 'http', status: 429 });
+    h.machine.fail({ cause: 'http', status: 429 });
+    h.machine.fail({ cause: 'stall' });
+    await settle();
+    expect(h.calls.get).toHaveLength(1);
+  });
+
+  it.each([
+    { name: 'dormant ohne blockedBy (N-7) → gleiche URL', session: session('dormant'), expect: 'reload' },
+    { name: 'dormant + limit → Limit-Meldung', session: session('dormant', { blockedBy: 'limit' }), expect: { kind: 'message', message: 'limit', canRetry: true } },
+    {
+      name: 'dormant + transcode_space → Platz-Meldung',
+      session: session('dormant', { blockedBy: 'transcode_space' }),
+      expect: { kind: 'message', message: 'transcodeSpace', canRetry: true },
+    },
+    { name: 'ended + replaced → Meldung ohne Neustart', session: session('ended', { endReason: 'replaced' }), expect: { kind: 'message', message: 'replaced', canRetry: false } },
+    { name: 'ended + stopped (Admin-Stopp) → Meldung', session: session('ended', { endReason: 'stopped' }), expect: { kind: 'message', message: 'stopped', canRetry: false } },
+    { name: 'ended + revoked → Anmeldung', session: session('ended', { endReason: 'revoked' }), expect: { kind: 'signIn' } },
+    { name: 'ended + timeout → decide mit Position', session: session('ended', { endReason: 'timeout' }), expect: 'restart' },
+    { name: 'unbekannte Session (404) → decide mit Position', session: null, expect: 'restart' },
+  ])('$name', async ({ session: found, expect: expected }) => {
+    const h = harness({ sessions: [found], decides: [decision(), decision({ sessionId: 's-2', streamUrl: 'api/v1/files/f-1?st=new' })] });
+    await h.machine.start();
+    h.setPosition(900_000_000);
+    h.machine.fail({ cause: 'http', status: 401 });
+    await settle();
+    if (expected === 'reload') {
+      expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/files/f-1?st=a', startTicks: 900_000_000 });
+      expect(h.calls.decide).toHaveLength(1);
+    } else if (expected === 'restart') {
+      expect(h.calls.decide.at(-1)).toEqual({ positionTicks: 900_000_000 });
+      expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/files/f-1?st=new', startTicks: 0 });
+      expect(h.machine.sessionId).toBe('s-2');
+    } else {
+      expect(h.last()).toEqual(expected);
+      expect(h.calls.decide).toHaveLength(1);
+      expect(h.calls.load).toHaveLength(1);
+    }
+  });
+
+  it('404 auf Medien (Grabstein) bei aktiver Session → decide mit sessionId, scheitert das → nicht mehr verfügbar', async () => {
+    const ok = harness({ decides: [decision(), decision({ streamUrl: 'api/v1/files/f-2?st=c' })] });
+    await ok.machine.start();
+    ok.machine.fail({ cause: 'http', status: 404 });
+    await settle();
+    expect(ok.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 0 });
+    expect(ok.calls.load.at(-1)?.url).toBe('api/v1/files/f-2?st=c');
+
+    const gone = harness({ decides: [decision(), apiError(409, 'playback.not_playable')] });
+    await gone.machine.start();
+    gone.machine.fail({ cause: 'http', status: 404 });
+    await settle();
+    expect(gone.last()).toEqual({ kind: 'message', message: 'unavailable', canRetry: true });
+  });
+
+  it('nach Fortschritt beginnt der Ablauf wieder mit derselben URL', async () => {
+    const h = harness();
+    await h.machine.start();
+    h.machine.fail({ cause: 'media' });
+    await settle();
+    h.machine.progressed();
+    h.machine.fail({ cause: 'media' });
+    await settle();
+    expect(h.calls.decide).toHaveLength(1);
+    expect(h.calls.load).toHaveLength(3);
+  });
+});
+
+describe('PlaybackMachine: SSE und Progress', () => {
+  it('SSE session beendet (replaced, stopped) → Meldung ohne Fehler und ohne GET; fremde Session zählt nicht', async () => {
+    const h = harness();
+    await h.machine.start();
+    h.machine.ended('other', 'replaced');
+    expect(h.last()?.kind).toBe('playing');
+    h.machine.ended('s-1', 'stopped');
+    await settle();
+    expect(h.last()).toEqual({ kind: 'message', message: 'stopped', canRetry: false });
+    expect(h.calls.get).toHaveLength(0);
+    expect(h.calls.decide).toHaveLength(1);
+    expect(h.calls.reporterStopped).toBe(1);
+
+    const replaced = harness();
+    await replaced.machine.start();
+    replaced.machine.ended('s-1', 'replaced');
+    await settle();
+    expect(replaced.last()).toEqual({ kind: 'message', message: 'replaced', canRetry: false });
+  });
+
+  it('SSE revoked → Anmeldung; timeout wartet auf den nächsten Fehler', async () => {
+    const h = harness();
+    await h.machine.start();
+    h.machine.ended('s-1', 'timeout');
+    expect(h.last()?.kind).toBe('playing');
+    h.machine.ended('s-1', 'revoked');
+    await settle();
+    expect(h.last()).toEqual({ kind: 'signIn' });
+  });
+
+  it('Progress meldet ended → wie SSE; abgelehnter Progress (404) → Ablauf nach dem Fehler', async () => {
+    const h = harness({ sessions: [null] });
+    await h.machine.start();
+    h.reporter()?.onError(new Response(null, { status: 404 }));
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.decide).toHaveLength(2);
+
+    const ended = harness();
+    await ended.machine.start();
+    ended.reporter()?.onSession(session('ended', { endReason: 'replaced' }));
+    await settle();
+    expect(ended.last()).toEqual({ kind: 'message', message: 'replaced', canRetry: false });
+  });
+});
+
+describe('PlaybackMachine: Spurwechsel und Verlassen', () => {
+  it('Spurwechsel ruft decide mit sessionId, Spur und Position; gleiche URL lädt nicht neu', async () => {
+    const h = harness({
+      decides: [decision(), decision({ subtitleStreamId: 'sub-1' }), decision({ mode: 'transcode', streamUrl: 'api/v1/stream/s-1/t/master.m3u8', subtitleBurned: true })],
+    });
+    await h.machine.start();
+    h.setPosition(500_000_000);
+    await h.machine.changeTracks({ subtitleStreamId: 'sub-1' });
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 500_000_000, subtitleStreamId: 'sub-1' });
+    expect(h.calls.load).toHaveLength(1);
+    expect(h.last()).toMatchObject({ kind: 'playing', decision: { subtitleStreamId: 'sub-1' } });
+
+    await h.machine.changeTracks({ subtitleStreamId: 'pgs-1' });
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/t/master.m3u8', startTicks: 500_000_000 });
+  });
+
+  it('Spurwechsel mit 429 wirft an den Aufrufer, die Wiedergabe läuft weiter', async () => {
+    const h = harness({ decides: [decision(), apiError(429, 'playback.limit_reached')] });
+    await h.machine.start();
+    await expect(h.machine.changeTracks({ subtitleOff: true })).rejects.toBeInstanceOf(ApiError);
+    expect(h.last()?.kind).toBe('playing');
+    expect(h.calls.load).toHaveLength(1);
+  });
+
+  it('Verlassen: letzter Progress, dann DELETE; danach keine Reaktion mehr', async () => {
+    const h = harness();
+    await h.machine.start();
+    h.setPosition(700_000_000);
+    await h.machine.leave();
+    expect(h.calls.reports).toEqual(['s-1:manual:700000000']);
+    expect(h.calls.stop).toEqual(['s-1']);
+    expect(h.calls.reporterStopped).toBe(1);
+    h.machine.fail({ cause: 'media' });
+    await settle();
+    expect(h.calls.get).toHaveLength(0);
+  });
+});

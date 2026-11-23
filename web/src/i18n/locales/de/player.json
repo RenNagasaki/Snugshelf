@@ -35,7 +35,54 @@
   "player": {
     "play": "Abspielen",
     "title": "Wiedergabe: {{title}}",
-    "pending": "Der Player ist noch nicht verfügbar.",
-    "back": "Zurück zu den Details"
+    "back": "Zurück zu den Details",
+    "video": "Video: {{title}}",
+    "retry": "Erneut versuchen",
+    "mode": "Wiedergabe: {{mode}}",
+    "modes": {
+      "directPlay": "Direct Play",
+      "remux": "Remux",
+      "transcode": "Transcode"
+    },
+    "status": {
+      "starting": "Wiedergabe startet …",
+      "recovering": "Wiedergabe unterbrochen, wird geprüft …",
+      "waiting": "Der Server ist nicht erreichbar. Neuer Versuch in {{seconds}} s."
+    },
+    "messages": {
+      "replaced": "Wiedergabe auf einem anderen Gerät oder Tab fortgesetzt.",
+      "stopped": "Wiedergabe wurde beendet.",
+      "limit": "Das Limit für Wiedergaben ist erreicht. Beende eine andere Wiedergabe und versuche es dann erneut.",
+      "transcodeSpace": "Der Server hat gerade keinen Platz zum Umwandeln. Versuche es später erneut.",
+      "unavailable": "Dieses Video ist nicht mehr verfügbar.",
+      "unsupported": "Dieser Browser kann dieses Video nicht abspielen.",
+      "revoked": "Deine Anmeldung ist beendet. Bitte melde dich erneut an."
+    },
+    "tracks": {
+      "audio": "Audio",
+      "subtitles": "Untertitel",
+      "off": "Aus",
+      "automatic": "Automatisch",
+      "forced": "erzwungen",
+      "burnedIn": "eingebrannt",
+      "unknownLanguage": "Unbekannte Sprache",
+      "burnHint": "Bild-Untertitel werden ins Video eingebrannt, dafür wandelt der Server das Video um."
+    },
+    "showPrefs": {
+      "title": "Spuren für diese Serie",
+      "text": "Gilt für jede Folge dieser Serie. Leere Felder nehmen die Einstellungen deines Kontos.",
+      "audioLang": "Audiosprache",
+      "subtitleMode": "Untertitel",
+      "subtitleLang": "Untertitelsprache",
+      "asAccount": "wie im Konto",
+      "modes": {
+        "off": "aus",
+        "forced": "nur erzwungene",
+        "always": "immer",
+        "foreignAudio": "wenn das Audio fremdsprachig ist"
+      },
+      "save": "Spuren der Serie speichern",
+      "saved": "Spuren für diese Serie gespeichert."
+    }
   }
 }

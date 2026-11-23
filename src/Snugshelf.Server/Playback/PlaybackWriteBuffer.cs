@@ -48,11 +48,13 @@ public sealed partial class PlaybackWriteBuffer(IServiceProvider services, ILogg
 
     public async Task FlushAsync(CancellationToken cancellationToken)
     {
-        if (_pending.IsEmpty)
-            return;
+        // Erst die Sperre, dann prüfen: Ein laufender Flush hat Einträge schon entnommen, aber noch nicht geschrieben.
+        // Wer danach liest (Timeout setzt EndedAt = LastStreamedAt), muss auf ihn warten (verify 2026-11-23, Postgres).
         await _flush.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (_pending.IsEmpty)
+                return;
             var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             foreach (var key in _pending.Keys)

@@ -36,7 +36,18 @@
       "unratedFor": "Unrated for {{name}}",
       "unratedShow": "show unrated",
       "unratedHide": "hide unrated",
-      "restrictionsAdmin": "does not apply to admins"
+      "restrictionsAdmin": "does not apply to admins",
+      "limits": {
+        "title": "Playback limits",
+        "unlimited": "unlimited",
+        "formFor": "Playback limits for {{name}}",
+        "streamsFor": "Max. streams for {{name}}",
+        "transcodesFor": "Max. transcodes for {{name}}",
+        "remoteFor": "Max. remote bitrate in Mbit/s for {{name}}",
+        "save": "Save",
+        "saveFor": "Save limits for {{name}}",
+        "negative": "Limits must be empty (unlimited) or 0 and higher."
+      }
     }
   },
   "nav": {

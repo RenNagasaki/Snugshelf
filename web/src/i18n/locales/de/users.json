@@ -36,7 +36,18 @@
       "unratedFor": "Ohne Freigabe für {{name}}",
       "unratedShow": "ohne Freigabe zeigen",
       "unratedHide": "ohne Freigabe verbergen",
-      "restrictionsAdmin": "gilt nicht für Admins"
+      "restrictionsAdmin": "gilt nicht für Admins",
+      "limits": {
+        "title": "Wiedergabe-Limits",
+        "unlimited": "unbegrenzt",
+        "formFor": "Wiedergabe-Limits für {{name}}",
+        "streamsFor": "Max. Streams für {{name}}",
+        "transcodesFor": "Max. Transcodes für {{name}}",
+        "remoteFor": "Max. Bitrate von extern in Mbit/s für {{name}}",
+        "save": "Speichern",
+        "saveFor": "Limits für {{name}} speichern",
+        "negative": "Limits müssen leer (unbegrenzt) oder 0 und größer sein."
+      }
     }
   },
   "nav": {

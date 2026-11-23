@@ -5,7 +5,38 @@
   "admin": {
     "activity": {
       "title": "Aktivität",
-      "pending": "Die Liste der laufenden Wiedergaben ist noch nicht verfügbar."
+      "empty": "Gerade läuft keine Wiedergabe.",
+      "caption": "{{count}} laufende Wiedergaben",
+      "columns": {
+        "user": "User",
+        "device": "Gerät",
+        "title": "Titel",
+        "mode": "Modus",
+        "encoder": "Encoder",
+        "position": "Position",
+        "actions": "Aktionen"
+      },
+      "modes": {
+        "directPlay": "Direct Play",
+        "remux": "Remux",
+        "transcode": "Transcode"
+      },
+      "remote": "extern",
+      "paused": "pausiert",
+      "stop": "Beenden",
+      "stopFor": "{{title}} für {{user}} beenden",
+      "transcoding": {
+        "title": "Transkodieren",
+        "hardware": "Hardware",
+        "unavailable": "nicht verfügbar",
+        "encoders": "Video-Encoder",
+        "processes": "Laufende Prozesse",
+        "space": "Belegter Platz",
+        "spaceOf": "{{used}} von {{max}}",
+        "selfTest": "Selbsttest",
+        "notTested": "noch nicht gelaufen",
+        "tested": "{{date}}, funktionieren: {{ok}}"
+      }
     }
   }
 }

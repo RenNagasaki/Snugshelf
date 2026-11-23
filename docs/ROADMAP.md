@@ -224,10 +224,10 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - [x] Direct Play (Range), Geräteprofil im Browser, Entscheidungs-Engine mit Begründung
 - [x] Remux und Transcode nach HLS-fMP4, Seek, Drosselung samt Löschen hinter dem Abspielpunkt, Aufräumen, Größenlimit `/transcode`, `MaxRemoteBitrate`
 - [x] NVENC-Unterstützung + Software-Fallback (auch pro Session bei Encoder-Startfehler)
-- [ ] Untertitel (WebVTT, Einbrennen), Spurwahl-Präferenzen
-- [ ] Fortschritt, Weiterschauen, Nächste Folge, Wiedergabe-Historie (`PlayEvent.PlaybackSessionId` mit `ON DELETE SET NULL`, noch ohne `ImportSourceId`), Admin „Aktivität"
+- [x] Untertitel (WebVTT, Einbrennen), Spurwahl-Präferenzen
+- [x] Fortschritt, Weiterschauen, Nächste Folge, Wiedergabe-Historie (`PlayEvent.PlaybackSessionId` mit `ON DELETE SET NULL`, noch ohne `ImportSourceId`), Admin „Aktivität"
 - [x] Sessions: `ISessionLiveness` über `PlaybackSession` samt den Sicherheitstests der Session-Tokens (ARCHITECTURE §10), aktiv/ruhend und eine Session pro Device (D30), `EndReason` und `GET/DELETE /sessions/{id}` samt Client-Ablauf nach jedem Abspielfehler (D35), `PausedSince`, `decide` mit `sessionId` samt Prüfungen und allen Limits server-weit und pro User über aktive Sessions (D30), offene Sessions beim Start laden (D32), Timer `session-timeout` (D54)
-- [ ] Player-Retry nach Netzabbruch (erst `GET /sessions/{id}`, dann gleiche URL, letzte Position, ARCHITECTURE §7)
+- [x] Player-Retry nach Netzabbruch (erst `GET /sessions/{id}`, dann gleiche URL, letzte Position, ARCHITECTURE §7)
 - [x] Spike: Durchsatz großer 4K-Dateien per Direct Play hinter Reverse Proxy, dazu N parallele 4K-Remux-Sessions (CPU, Lese- und Schreibrate auf `/transcode`, Größenlimit), Ergebnis in PLAYBACK (Annahme zu Remux, D30)
 - [x] Spike: Sieht der Player den HTTP-Status eines Medien-Requests (hls.js, AVPlayer, ExoPlayer)? Ergebnis je Player in PLAYBACK
 - [x] Spike: Progress im Pausenzustand je Plattform (Chrome/Firefox/Safari im versteckten Tab mit Timer-Drosselung, iOS/Android im Hintergrund), dazu je Plattform (Chrome Android, Safari iOS, Firefox), ob `<video>` ohne Secure Context den Bildschirm bei Wiedergabe wach hält (Annahme zu Screen Wake Lock, ARCHITECTURE §8), Ergebnis in PLAYBACK festhalten
