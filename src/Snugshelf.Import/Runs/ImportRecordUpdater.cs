@@ -118,6 +118,7 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
         }
 
         var plans = new Dictionary<string, SourceItemPlan>(StringComparer.Ordinal);
+        var moved = new List<(ImportSourceItem Row, Guid OldItem)>();
         foreach (var entry in work)
         {
             var plan = entry.Plan;
@@ -145,11 +146,18 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
                 row.SourcePath = snapshot.SourcePath;
                 row.Title = item.Title;
                 row.Year = item.Year;
-                row.IdentityHash = plan.IdentityHash ?? snapshot.IdentityHash();
+                // Manuell zugeordnet: der Hash bleibt der beim Zuordnen, die Liste zeigt so „Quelle geändert“ (D49).
+                if (row.MatchedBy != ImportMatchedBy.Manual)
+                    row.IdentityHash = plan.IdentityHash ?? snapshot.IdentityHash();
                 row.MissingSince = null;
                 SyncKeys(db, row, snapshot, storedKeys);
             }
-            if (row.MatchedBy != ImportMatchedBy.Manual)
+            if (plan.MatchedBy is { } matchedBy)
+            {
+                row.MatchedBy = matchedBy;
+                row.IdentityHash = StoredHash(row);
+            }
+            if (plan.MatchedBy is not null || row.MatchedBy != ImportMatchedBy.Manual)
             {
                 row.Status = plan.Status;
                 row.ItemId = plan.Status == ImportMatchStatus.Matched ? plan.ItemId : null;
@@ -160,7 +168,10 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
                 foreach (var record in records.Where(r => r.ImportSourceItemId == row.Id))
                     record.Hash = null;
                 if (before is { } old)
+                {
                     outcome.AffectedItems.Add(old);
+                    moved.Add((row, old));
+                }
             }
             if (row.ItemId is { } current)
                 outcome.AffectedItems.Add(current);
@@ -239,6 +250,10 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
                 await events.ExecuteUpdateAsync(u => u.SetProperty(e => e.ItemId, target), cancellationToken).ConfigureAwait(false);
             }
         }
+
+        // 3b. Altwerte am vorigen Item (IMPORT „Neuabgleich“): was nur aus einem umgezogenen Record stammt, fällt weg.
+        if (moved.Count > 0)
+            await CleanUpPreviousItemsAsync(db, moved, records, outcome, cancellationToken).ConfigureAwait(false);
 
         // 4. Records und Benutzerstatus nach den Merge-Regeln.
         var targetItems = work.Select(w => w.Plan.Target).OfType<Guid>().Distinct().ToList();
@@ -362,6 +377,68 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
         await rebuilder.RebuildAsync(db, null, outcome.AffectedItems, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return outcome;
+    }
+
+    /// <summary>Hash über das gespeicherte Abbild des Quell-Items (Stand beim manuellen Zuordnen, D49).</summary>
+    public static string StoredHash(ImportSourceItem row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return Matching.SourceSnapshot.FromStored(row.SourceLibraryKey, row.Kind, row.SourceExternalIds, row.SourcePath).IdentityHash();
+    }
+
+    private static async Task CleanUpPreviousItemsAsync(SnugshelfDbContext db, List<(ImportSourceItem Row, Guid OldItem)> moved,
+        List<ImportRecord> records, WriteOutcome outcome, CancellationToken cancellationToken)
+    {
+        var movedRows = moved.Select(m => m.Row.Id).ToHashSet();
+        var oldItems = moved.Select(m => m.OldItem).Distinct().ToList();
+        var users = records.Where(r => movedRows.Contains(r.ImportSourceItemId)).Select(r => r.UserId).Distinct().ToList();
+        if (users.Count == 0)
+            return;
+        var states = new List<UserItemState>();
+        var eventUsers = new HashSet<(Guid UserId, Guid ItemId)>();
+        var others = new List<(Guid UserId, Guid ItemId, string State)>();
+        foreach (var chunk in oldItems.Chunk(Chunk))
+        {
+            var list = chunk.ToList();
+            states.AddRange(await db.UserItemStates.Where(s => list.Contains(s.ItemId) && users.Contains(s.UserId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+            foreach (var e in await db.PlayEvents.AsNoTracking().Where(e => e.ItemId != null && list.Contains(e.ItemId.Value) && users.Contains(e.UserId))
+                .Select(e => new { e.UserId, e.ItemId }).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false))
+                eventUsers.Add((e.UserId, e.ItemId!.Value));
+            var rest = await (from r in db.ImportRecords.AsNoTracking()
+                              join s in db.ImportSourceItems.AsNoTracking() on r.ImportSourceItemId equals s.Id
+                              where s.ItemId != null && list.Contains(s.ItemId.Value) && s.Status == ImportMatchStatus.Matched && users.Contains(r.UserId)
+                              select new { r.UserId, ItemId = s.ItemId!.Value, r.SourceState })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            others.AddRange(rest.Select(r => (r.UserId, r.ItemId, r.SourceState)));
+        }
+        foreach (var (row, oldItem) in moved)
+        {
+            foreach (var record in records.Where(r => r.ImportSourceItemId == row.Id))
+            {
+                if (ImportedSourceState.FromJson(record.SourceState) is not { } source)
+                    continue;
+                var state = states.FirstOrDefault(s => s.UserId == record.UserId && s.ItemId == oldItem);
+                if (state is null)
+                    continue;
+                var remaining = others.Where(o => o.UserId == record.UserId && o.ItemId == oldItem)
+                    .Select(o => ImportedSourceState.FromJson(o.State)).OfType<ImportedSourceState>().ToList();
+                var support = new RemainingSupport(
+                    eventUsers.Contains((record.UserId, oldItem)) || remaining.Any(o => o.Watched),
+                    remaining.Any(o => o.Rating is not null && o.Rating == source.Rating));
+                var next = MovedStateRule.Apply(SnugshelfState.From(state), source, support);
+                if (next.Watched != state.Watched || next.WatchedChangedAt != state.WatchedChangedAt)
+                {
+                    state.Watched = next.Watched;
+                    state.WatchedChangedAt = next.WatchedChangedAt;
+                }
+                if (next.PositionTicks != state.PositionTicks)
+                    state.PositionTicks = next.PositionTicks;
+                if (next.Rating != state.Rating)
+                    state.Rating = next.Rating;
+                outcome.AddState(record.UserId, oldItem);
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static void SyncKeys(SnugshelfDbContext db, ImportSourceItem row, Matching.SourceSnapshot snapshot, List<ImportSourceItemKey> stored)

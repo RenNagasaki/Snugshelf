@@ -182,6 +182,9 @@ public sealed record ManualMatchRequest(Guid? ItemId);
 /// <summary><c>POST …/items/match</c>: höchstens 500, jede <c>sourceItemId</c> einmal, als ein Job.</summary>
 public sealed record ManualMatchBatch(IReadOnlyList<ManualMatchAssignment> Items);
 
+/// <summary>Ein ungültiger Eintrag der Sammel-Route (<c>errors</c> der 400-Antwort <c>import.batch_invalid</c>).</summary>
+public sealed record ManualMatchBatchError(Guid SourceItemId, string Code);
+
 /// <summary><c>POST /libraries/{id}/history-baseline</c>: „es gibt keine Vor-Historie“ (D19), ohne Zeitpunkt = jetzt.</summary>
 public sealed record HistoryBaselineRequest(DateTimeOffset? At = null);
 

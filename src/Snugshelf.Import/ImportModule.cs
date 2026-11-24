@@ -5,6 +5,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.Import.Export;
 using Snugshelf.Import.Matching;
 using Snugshelf.Import.Plex;
+using Snugshelf.Import.Rematch;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
 using Snugshelf.Import.Sources.Jobs;
@@ -51,6 +52,10 @@ public static class ImportModule
         services.AddSingleton<IWatchHistorySource, Testing.TestWatchHistorySource>();
         services.AddSingleton<UserExporter>();
         services.AddSingleton<WatchHistorySources>();
+        // m35-rematch: Job import-rematch, Abo auf ItemIdentityChanged, manuelle Zuordnung.
+        services.AddSingleton<IJobHandler, ImportRematchJob>();
+        services.AddSingleton<ImportMatchService>();
+        services.AddHostedService<ItemIdentitySubscriber>();
         return services;
     }
 }

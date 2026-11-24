@@ -19,10 +19,10 @@ Import der Wiedergabe-Historie (M3.5, IMPORT.md, D11, D13, D19, D21, D22, D28, D
 - **`Matching/IImportMatcher`** (Vertrag, Umsetzung `m35-merge`): `MatchAsync(db, snapshot, MatchScope)` → `MatchOutcome` (`Matched`/`Unmatched`/`Conflict`, Kandidaten, Weg). Eine Funktion für Lauf, Neuabgleich und `IHistorySync`.
 - `PlayCount` nur über `Data/History/IPlayCountRebuilder` (mit Offsets).
 - **`Sources/WatchHistorySources`** (Singleton, Welle 0b): `TryGet(type, out source)`, `Types`, zwei Handler eines Typs → Fehler beim Auflösen. Einzige Auflösung `ImportSource.Type` → `IWatchHistorySource` (Quellen-Dienst, Lauf, `IHistorySync`).
-- **Direktleser von `db.Items`** (stehen vorab in `ItemVisibilityTests`): nur `Matching/ImportMatcher`, `Runs/ImportRunJob`, `Sync/HistorySync`, `Export/UserExporter`. Braucht eine andere Klasse Items direkt, in eine dieser Klassen verlegen.
+- **Direktleser von `db.Items`** (stehen vorab in `ItemVisibilityTests`): nur `Matching/ImportMatcher`, `Runs/ImportRunJob`, `Sync/HistorySync`, `Export/UserExporter`, `Rematch/ImportRematchJob`, `Rematch/ImportMatchService`. Braucht eine andere Klasse Items direkt, in eine dieser Klassen verlegen.
 - **Tests:** `tests/Snugshelf.IntegrationTests/Import/ImportHarness.cs`: `SourceId` ist eine Quelle vom Typ `fake` mit Verbindung (`FakeConnection`) und Zuordnung `"1"`, weitere per `AddFakeSourceAsync` (eigene URL `http://fake-<instanceKey>.invalid/`, `FakeWatchHistorySource.InstanceKeys` je URL, damit die Instanz-Prüfung je Quelle stimmt), Accounts per `MapAccountAsync`. Lauf-Tests nie gegen eine Quelle vom Typ `plex` (Ausnahme: das Ausstiegskriterium unten mit dem Fake-Plex).
 - **Test-Quelle (D103):** `Testing/TestWatchHistorySource` (Typ `test`, fest: Bibliothek `1` „Test movies“ unter `/test-source/movies`, Filme „Alpha Import“ und „Omega Import“, Account `admin`), sichtbar nur mit `Import:TestSource=true` (Filter in `WatchHistorySources`). Für `web/e2e/import.spec.ts`, nie für Integrationstests (dort `fake`).
-- **Ausstiegskriterien M3.5:** zweimal = einmal `IntegrationTests/Import/Runs/ImportRunTests.Importing_twice_…` und mit echtem Plex-Handler `IntegrationTests/Import/Plex/PlexExitCriterionTests` (`PlexScenario(realLibrary: true)`, echter Scan, Quote < 2 % je Bibliothek, zweiter Lauf ohne `Imported`).
+- **Ausstiegskriterien M3.5:** zweimal = einmal `IntegrationTests/Import/Runs/ImportRunTests.Importing_twice_…` und mit echtem Plex-Handler `IntegrationTests/Import/Plex/PlexExitCriterionTests` (`PlexScenario(realLibrary: true)`, echter Scan, Quote < 2 % je Bibliothek, zweiter Lauf ohne `Imported`), Neuabgleich < 60 s `IntegrationTests/Benchmarks/RematchBenchmark` (nur mit `SNUGSHELF_BENCHMARK=1`).
 
 ## Andockstellen der Pläne
 | Plan | Dateien (nur dort) |
@@ -33,7 +33,7 @@ Import der Wiedergabe-Historie (M3.5, IMPORT.md, D11, D13, D19, D21, D22, D28, D
 | `m35-web` | `web/src/routes/import.tsx`, `web/src/pages/import*.tsx`, `web/src/i18n/locales/*/import.json` |
 | `m35-rematch` (Welle 2) | `Rematch/` (Job `import-rematch`, Abo `ItemIdentityChanged`), Endpunkte `ImportMatchEndpoints` |
 
-Seit Welle 1 antwortet nur noch `ImportMatchEndpoints` (`m35-rematch`) mit 501 (`ApiProblem.NotImplemented()`).
+Seit Welle 2 (`m35-rematch`) antwortet keine Import-Route mehr mit 501.
 
 ## Umsetzung der Pläne (vor Arbeit dort lesen)
 | Bereich | Datei |
@@ -41,3 +41,4 @@ Seit Welle 1 antwortet nur noch `ImportMatchEndpoints` (`m35-rematch`) mit 501 (
 | `Plex/` | `src/Snugshelf.Import/Plex/CLAUDE.md` |
 | `Sources/`, `Export/`, Jobs `import-purge`/`cleanup-import-orphans`/`rebuild-playcounts` | `src/Snugshelf.Import/Sources/CLAUDE.md` |
 | `Runs/`, `Matching/ImportMatcher`, `Sync/` | `src/Snugshelf.Import/Runs/CLAUDE.md` |
+| `Rematch/` (Neuabgleich, manuelle Zuordnung) | `src/Snugshelf.Import/Rematch/CLAUDE.md` |

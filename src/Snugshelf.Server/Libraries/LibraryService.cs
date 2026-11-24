@@ -181,11 +181,19 @@ public sealed partial class LibraryService(
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         // D48: Ob die neue Einstellung die Identität betrifft, sagt nur der Typ-Handler. RefreshThenRematch → erst die neue
-        // Zuordnung per metadata-refresh, danach das Event. Rematch (FileNumbering) braucht den Import (M3.5), bis dahin nichts.
+        // Zuordnung per metadata-refresh, danach das Event. Rematch (FileNumbering) stellt direkt einen import-rematch der Bibliothek ein.
         // D66 Punkt 4: Ein neues RatingCountry holt per metadata-refresh die Freigaben des neuen Landes und bewertet neu
         // (keine lokale Neuberechnung). Beides in einem Auftrag, der Scheduler führt wartende zusammen.
-        var orderingChanged = input.Settings is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
-            && handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings)) == IdentityImpact.RefreshThenRematch;
+        var impact = input.Settings is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
+            ? handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings))
+            : IdentityImpact.None;
+        var orderingChanged = impact == IdentityImpact.RefreshThenRematch;
+        if (impact == IdentityImpact.Rematch)
+        {
+            // FileNumbering (D48): kein Refresh, direkt ein gebündelter Neuabgleich der Bibliothek.
+            await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRematch, null, null,
+                new Snugshelf.Core.Import.ImportRematchJobParameters(LibraryIds: [library.Id])), cancellationToken).ConfigureAwait(false);
+        }
         if (orderingChanged || library.RatingCountry != countryBefore)
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library.Id,

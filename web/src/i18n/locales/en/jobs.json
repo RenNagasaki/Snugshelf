@@ -35,7 +35,15 @@
         "added-at": "Date added taken over",
         "missing-source-items": "Gone from the source",
         "plays-without-source-item": "Plays without source item",
-        "skipped-entries": "Skipped source entries"
+        "skipped-entries": "Skipped source entries",
+        "candidates": "Source items checked",
+        "rematched": "Matched to another item",
+        "same-item": "Still the same item",
+        "assignments-applied": "Assignments applied",
+        "assignments-skipped": "Assignments skipped",
+        "skipped-item-not-found": "Skipped: item no longer exists",
+        "skipped-kind-mismatch": "Skipped: other kind",
+        "skipped-item-not-eligible": "Skipped: item removed or outside the library"
       },
       "parked-events": "Parked plays removed",
       "source-items": "Source items removed",

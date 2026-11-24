@@ -29,6 +29,34 @@ public sealed record SourceSnapshot(
     }
 
     /// <summary>
+    /// Abbild aus einem gespeicherten <c>ImportSourceItem</c> (Neuabgleich ohne Quelle, D40): <c>SourceExternalIds</c> in der
+    /// Form von <see cref="ExternalIdsJson"/>, <c>SourcePath</c> schon als Vergleichsschlüssel. Unlesbares JSON → ohne IDs.
+    /// </summary>
+    public static SourceSnapshot FromStored(string sourceLibraryKey, ItemKind kind, string sourceExternalIds, string? sourcePath)
+    {
+        ArgumentNullException.ThrowIfNull(sourceLibraryKey);
+        StoredIds? stored = null;
+        try
+        {
+            stored = JsonSerializer.Deserialize<StoredIds>(sourceExternalIds ?? "{}", StoredOptions);
+        }
+        catch (JsonException)
+        {
+        }
+        var ids = stored?.Ids ?? new Dictionary<string, string>();
+        var episode = stored?.Episode is { } e
+            ? new SourceEpisode(e.ShowExternalIds ?? new Dictionary<string, string>(), e.Season, e.Episode, e.Numbering, e.Ordering)
+            : null;
+        return new(sourceLibraryKey, kind, ids, episode, sourcePath);
+    }
+
+    private static readonly JsonSerializerOptions StoredOptions = new() { PropertyNameCaseInsensitive = true };
+
+    private sealed record StoredIds(Dictionary<string, string>? Ids, StoredEpisode? Episode);
+
+    private sealed record StoredEpisode(Dictionary<string, string>? ShowExternalIds, int Season, int Episode, string? Numbering, string? Ordering);
+
+    /// <summary>
     /// Suchschlüssel für <c>ImportSourceItemKey</c> (DATA_MODEL, D48, D93): je eigene externe ID <c>(provider, wert)</c>, bei
     /// Episoden dazu <c>show-&lt;provider&gt;</c> mit <c>&lt;Serien-ID&gt;:&lt;Staffel&gt;:&lt;Episode&gt;:&lt;Nummerierung&gt;</c>
     /// (<see cref="SourceEpisode.Numbering"/>, also <c>file</c> oder ein Paar). Ohne bekannte Nummerierung keine

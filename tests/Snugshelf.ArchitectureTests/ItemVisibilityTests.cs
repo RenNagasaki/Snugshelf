@@ -20,6 +20,8 @@ public class ItemVisibilityTests
         ["Snugshelf.Import.Matching.ImportMatcher"] = "Matching-Kern für Lauf, Neuabgleich und IHistorySync (m35-merge), Job",
         ["Snugshelf.Import.Runs.ImportRunJob"] = "Lauf import-run: AddedAt übernehmen, Zustände zusammenführen (m35-merge), Job",
         ["Snugshelf.Import.Sync.HistorySync"] = "inkrementeller Abgleich vor dem Löschen (m35-merge, D21), Job",
+        ["Snugshelf.Import.Rematch.ImportRematchJob"] = "Neuabgleich import-rematch: Kandidaten, Nachkommen, Prüfung der Zuordnung (m35-rematch, D40, D49), Job",
+        ["Snugshelf.Import.Rematch.ImportMatchService"] = "Vorschläge Titel + Jahr für die manuelle Zuordnung, nur Admins (m35-rematch, D49)",
         ["Snugshelf.Import.Export.UserExporter"] = "Auskunft Art. 15, nur Items der eigenen Events und States, auch unsichtbare (m35-sources, D96)",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",
         ["Snugshelf.Streaming.Playback.DecideFlow"] = "nur Staffel → Serie einer schon über VisibleItemsFor gelesenen Episode (D81, Spurwahl je Serie)",

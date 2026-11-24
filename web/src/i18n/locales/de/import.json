@@ -220,7 +220,10 @@
       "item_not_eligible": "Das Item liegt nicht in einer zugeordneten Bibliothek oder ist entfernt.",
       "match_not_manual": "Diese Zuordnung ist nicht manuell.",
       "batch_too_large": "Höchstens 500 Zuordnungen auf einmal.",
-      "batch_duplicate": "Ein Quell-Item steht mehrfach in der Liste."
+      "batch_duplicate": "Ein Quell-Item steht mehrfach in der Liste.",
+      "batch_invalid": "Mindestens eine Zuordnung ist ungültig, keine wurde übernommen.",
+      "source_item_not_found": "Das Quell-Item gibt es in dieser Quelle nicht.",
+      "assignments_skipped": "Einige Zuordnungen wurden übersprungen, weil sich das Item seitdem geändert hat."
     }
   }
 }

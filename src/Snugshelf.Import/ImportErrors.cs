@@ -39,4 +39,13 @@ public static class ImportErrors
     public const string MatchNotManual = "import.match_not_manual";
     public const string BatchTooLarge = "import.batch_too_large";
     public const string BatchDuplicate = "import.batch_duplicate";
+
+    /// <summary>Sammel-Route: mindestens ein Eintrag ungültig, nichts angewandt (Fehler je Eintrag in <c>errors</c>).</summary>
+    public const string BatchInvalid = "import.batch_invalid";
+
+    /// <summary>Unbekanntes Quell-Item oder eines einer anderen Quelle (404).</summary>
+    public const string SourceItemNotFound = "import.source_item_not_found";
+
+    /// <summary><c>import-rematch</c>: Zuordnungen, die die erneute Prüfung im Job nicht bestanden, Gründe in der Meldung.</summary>
+    public const string AssignmentsSkipped = "import.assignments_skipped";
 }

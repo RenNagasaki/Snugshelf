@@ -220,7 +220,10 @@
       "item_not_eligible": "The item is not in a mapped library or has been removed.",
       "match_not_manual": "This match is not manual.",
       "batch_too_large": "At most 500 matches at once.",
-      "batch_duplicate": "A source item appears more than once in the list."
+      "batch_duplicate": "A source item appears more than once in the list.",
+      "batch_invalid": "At least one assignment is invalid, none was applied.",
+      "source_item_not_found": "This source has no such source item.",
+      "assignments_skipped": "Some assignments were skipped because the item changed in the meantime."
     }
   }
 }

@@ -35,7 +35,15 @@
         "added-at": "Hinzugefügt-Datum übernommen",
         "missing-source-items": "In der Quelle verschwunden",
         "plays-without-source-item": "Wiedergaben ohne Quell-Item",
-        "skipped-entries": "Übersprungene Einträge der Quelle"
+        "skipped-entries": "Übersprungene Einträge der Quelle",
+        "candidates": "Geprüfte Quell-Items",
+        "rematched": "Neu zugeordnet",
+        "same-item": "Weiter dasselbe Item",
+        "assignments-applied": "Zuordnungen übernommen",
+        "assignments-skipped": "Zuordnungen übersprungen",
+        "skipped-item-not-found": "Übersprungen: Item gibt es nicht mehr",
+        "skipped-kind-mismatch": "Übersprungen: andere Art",
+        "skipped-item-not-eligible": "Übersprungen: Item entfernt oder außerhalb der Bibliothek"
       },
       "parked-events": "Geparkte Wiedergaben entfernt",
       "source-items": "Quell-Items entfernt",

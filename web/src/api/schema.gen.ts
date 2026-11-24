@@ -1380,10 +1380,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Confirm a match (itemId) or mark as deliberately without match (itemId null), MatchedBy=Manual, as job import-rematch, 202 { jobId }. 400 import.item_not_found, 400 import.kind_mismatch, 409 import.item_not_eligible. */
+        /** Confirm a match (itemId) or mark as deliberately without match (itemId null), MatchedBy=Manual, as job import-rematch, 202 { jobId }. 404 import.source_item_not_found, 400 import.item_not_found, 400 import.kind_mismatch, 409 import.item_not_eligible. The job checks again and ends Failed (import.assignments_skipped) on a change. */
         put: operations["matchImportSourceItem"];
         post?: never;
-        /** Release a manual match and rematch the source item locally, 202 { jobId }. 409 import.match_not_manual. */
+        /** Release a manual match and rematch the source item locally, 202 { jobId }. 404 import.source_item_not_found, 409 import.match_not_manual. */
         delete: operations["unmatchImportSourceItem"];
         options?: never;
         head?: never;
@@ -1399,7 +1399,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Many manual matches as one job, all or nothing synchronously, 202 { jobId }. 400 import.batch_too_large (over 500), 400 import.batch_duplicate. */
+        /** Many manual matches as one job, all or nothing synchronously, 202 { jobId }. 400 import.batch_too_large (over 500), 400 import.batch_duplicate, 400 import.batch_invalid with errors per entry (sourceItemId, code). In the job each assignment is checked again, skipped ones end the job Failed (import.assignments_skipped). */
         post: operations["matchImportSourceItems"];
         delete?: never;
         options?: never;
@@ -7151,6 +7151,15 @@ export interface operations {
                     "application/json": components["schemas"]["ImportSourceItemPage"];
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -7171,15 +7180,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7259,15 +7259,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     unmatchImportSourceItem: {
@@ -7320,15 +7311,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7391,15 +7373,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

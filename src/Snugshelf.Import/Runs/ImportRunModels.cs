@@ -27,6 +27,9 @@ public sealed class ImportRunOptions
 /// Was mit einem Quell-Item passiert (Ergebnis des Matchings im Lauf oder der gespeicherte Stand im Abgleich).
 /// <see cref="Part"/>: Teil einer Doppelfolge nach D97 (<c>Matched</c>, Offset 0, Plays geparkt).
 /// <see cref="Snapshot"/> gesetzt = Abbild aus der Bibliotheksabfrage dieses Laufs schreiben (sonst bleibt das gespeicherte).
+/// <see cref="MatchedBy"/> gesetzt = manuelle Zuordnung setzen (<c>Manual</c>, D49) oder lösen (<c>Auto</c>, Neuabgleich
+/// nach <c>DELETE …/match</c>), dann gilt das Ergebnis auch für ein <c>Manual</c>-Quell-Item. Ohne bleibt ein
+/// <c>Manual</c>-Quell-Item unverändert.
 /// </summary>
 public sealed record SourceItemPlan(
     string SourceItemKey,
@@ -35,7 +38,8 @@ public sealed record SourceItemPlan(
     bool Part,
     SourceItem? Item = null,
     SourceSnapshot? Snapshot = null,
-    string? IdentityHash = null)
+    string? IdentityHash = null,
+    ImportMatchedBy? MatchedBy = null)
 {
     /// <summary>Item, an das Plays und Zustand gehen: nur das Haupt-Quell-Item eines Treffers, sonst geparkt.</summary>
     public Guid? Target => Status == ImportMatchStatus.Matched && !Part ? ItemId : null;
