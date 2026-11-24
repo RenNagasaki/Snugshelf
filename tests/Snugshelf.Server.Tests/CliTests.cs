@@ -99,6 +99,19 @@ public sealed class CliTests
         Assert.Equal(ExitCodes.Unhealthy, await HealthcheckCommand.RunAsync(Config(("Http:Port", "x")), output, error, Ct));
     }
 
+    /// <summary><c>db rebuild-playcounts</c> nimmt keine Argumente und steht in der Hilfe (Plan <c>m35-sources</c>).</summary>
+    [Fact]
+    public async Task Rebuild_playcounts_with_arguments_shows_the_usage()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliDispatcher.RunAsync(["db", "rebuild-playcounts", "--all"], output, error, Ct);
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("rebuild-playcounts", error.ToString(), StringComparison.Ordinal);
+    }
+
     private static async Task<string> AnswerOnceAsync(TcpListener listener, string status, CancellationToken ct)
     {
         using var client = await listener.AcceptTcpClientAsync(ct);

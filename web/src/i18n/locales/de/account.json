@@ -11,6 +11,16 @@
     "logoutAll": "Abmelden auf allen Geräten",
     "logoutAllText": "Beendet alle Anmeldungen dieses Kontos, auch hier.",
     "logoutAllConfirm": "Ja, überall abmelden",
+    "export": {
+      "title": "Daten exportieren",
+      "text": "Lädt deine Historie als JSON-Datei herunter: Gesehen-Status, Fortschritt, Bewertungen und Wiedergaben, auch übernommene ohne Treffer. Ohne Dateipfade und ohne Daten anderer.",
+      "scope": "Umfang",
+      "scopes": {
+        "history": "Historie",
+        "full": "Alles (mit Geräten, Sitzungen und Sicherheitsprotokoll)"
+      },
+      "download": "Daten exportieren"
+    },
     "playback": {
       "title": "Wiedergabe",
       "text": "Gilt für jeden Film und jede Folge. Was du im Player für eine Serie wählst, merkt sich Snugshelf für diese Serie.",

@@ -1519,7 +1519,7 @@
             "name": "scope",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/UserExportScope"
+              "type": "string"
             }
           }
         ],
@@ -1534,8 +1534,8 @@
               }
             }
           },
-          "401": {
-            "description": "Unauthorized",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1544,8 +1544,8 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1578,7 +1578,7 @@
             "name": "scope",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/UserExportScope"
+              "type": "string"
             }
           }
         ],
@@ -1589,6 +1589,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1615,16 +1625,6 @@
           },
           "404": {
             "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5148,16 +5148,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
@@ -5177,23 +5167,17 @@
         "tags": [
           "Import"
         ],
-        "summary": "Add a source after a successful test. 400 import.source_unreachable, 400 import.source_type_unknown, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.",
+        "summary": "Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.",
         "operationId": "createImportSource",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImportSourceCreate"
-                  }
-                ]
+                "$ref": "#/components/schemas/ImportSourceCreate"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "401": {
@@ -5208,16 +5192,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5297,16 +5271,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
@@ -5333,7 +5297,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.",
+        "summary": "Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.",
         "operationId": "updateImportSource",
         "parameters": [
           {
@@ -5350,17 +5314,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImportSourceUpdate"
-                  }
-                ]
+                "$ref": "#/components/schemas/ImportSourceUpdate"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "401": {
@@ -5375,16 +5333,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5480,16 +5428,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "204": {
             "description": "No Content"
           },
@@ -5521,7 +5459,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Reactivate an archived source with a new connection, same id (D46). 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.",
+        "summary": "Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.",
         "operationId": "reactivateImportSource",
         "parameters": [
           {
@@ -5538,17 +5476,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImportSourceReactivate"
-                  }
-                ]
+                "$ref": "#/components/schemas/ImportSourceReactivate"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "401": {
@@ -5571,22 +5503,22 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportSourceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -5619,7 +5551,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 409 import.source_archived.",
+        "summary": "Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 400 import.source_unauthorized, 409 import.source_archived.",
         "operationId": "testImportSource",
         "parameters": [
           {
@@ -5645,16 +5577,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5745,16 +5667,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
@@ -5764,6 +5676,16 @@
                   "items": {
                     "$ref": "#/components/schemas/ImportAccountView"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -5811,17 +5733,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImportAccountMapUpdate"
-                  }
-                ]
+                "$ref": "#/components/schemas/ImportAccountMapUpdate"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "401": {
@@ -5836,16 +5752,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10719,13 +10625,6 @@
             "$ref": "#/components/schemas/PlayOrigin"
           }
         }
-      },
-      "UserExportScope": {
-        "enum": [
-          "history",
-          "full",
-          null
-        ]
       },
       "UserExportUser": {
         "required": [
