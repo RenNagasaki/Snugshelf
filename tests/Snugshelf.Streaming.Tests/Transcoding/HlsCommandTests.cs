@@ -15,10 +15,11 @@ public sealed class HlsCommandTests
         Mode = PlaybackMode.Transcode, VideoCopy = false, AudioCopy = false, MaxBitrate = 4_000_000, Resolution = "720p", AudioChannels = 2,
     };
 
-    private static HlsJob Job(PlaybackDecision decision, string encoder, int start = 0, BurnSubtitle? burn = null, bool hdr = false) =>
+    private static HlsJob Job(PlaybackDecision decision, string encoder, int start = 0, BurnSubtitle? burn = null, bool hdr = false,
+        int sourceHeight = 1080, bool hardwareDecode = false) =>
         new("/media/a b.mkv", "/transcode/s", decision.VideoCopy ? HlsPlan.ForCopy(new KeyframeList(0, 60, [0, 2, 4, 6, 8, 10, 12, 14, 16]))
-            : HlsPlan.ForTranscode(0, 60), start, decision, 0, 1, encoder, burn, hdr, 1080,
-            Filters: new HashSet<string> { "tonemapx", "subtitles" }, Threads: 2);
+            : HlsPlan.ForTranscode(0, 60), start, decision, 0, 1, encoder, burn, hdr, sourceHeight,
+            Filters: new HashSet<string> { "tonemapx", "subtitles" }, Threads: 2, HardwareDecode: hardwareDecode);
 
     [Fact]
     public void Remux_copies_with_source_timestamps_and_seeks_to_the_segment_keyframe()
@@ -55,8 +56,37 @@ public sealed class HlsCommandTests
         var hdr = Transcode with { VideoRange = VideoRanges.Sdr };
         var args = HlsCommand.Build(Job(hdr, "h264_nvenc", burn: new BurnSubtitle(true, null, 3), hdr: true)).ToList();
         var filter = args[args.IndexOf("-filter_complex") + 1];
-        Assert.StartsWith("[0:0][0:3]overlay=eof_action=pass,tonemapx=", filter, StringComparison.Ordinal);
+        Assert.StartsWith("[0:0][0:3]overlay=eof_action=pass,scale=-2:720,tonemapx=", filter, StringComparison.Ordinal);
         Assert.Contains("-forced-idr", args);
+    }
+
+    [Fact]
+    public void Hdr_scales_before_tonemapping_and_text_subtitles_render_at_the_target_size()
+    {
+        var hdr = Transcode with { VideoRange = VideoRanges.Sdr, Resolution = "1080p" };
+        var args = HlsCommand.Build(Job(hdr, "libx264", burn: new BurnSubtitle(false, "/m/x.srt", 0), hdr: true, sourceHeight: 2160)).ToList();
+        var filter = args[args.IndexOf("-filter_complex") + 1];
+        Assert.StartsWith("[0:0]scale=-2:1080,tonemapx=", filter, StringComparison.Ordinal);
+        Assert.True(filter.IndexOf("tonemapx=", StringComparison.Ordinal) < filter.IndexOf("subtitles=", StringComparison.Ordinal), filter);
+        Assert.EndsWith("format=yuv420p[v]", filter, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hardware_decode_adds_cuda_before_the_source_only_with_nvenc()
+    {
+        var hdr = Transcode with { VideoRange = VideoRanges.Sdr };
+        var nvenc = HlsCommand.Build(Job(hdr, "h264_nvenc", start: 2, hdr: true, sourceHeight: 2160, hardwareDecode: true)).ToList();
+        var accel = nvenc.IndexOf("-hwaccel");
+        Assert.Equal("cuda", nvenc[accel + 1]);
+        Assert.True(accel < nvenc.IndexOf("-i"));
+        Assert.DoesNotContain("-hwaccel_output_format", nvenc);
+        Assert.StartsWith("[0:0]scale=-2:720,tonemapx=", nvenc[nvenc.IndexOf("-filter_complex") + 1], StringComparison.Ordinal);
+        Assert.Contains("-forced-idr", nvenc);
+        Assert.Equal("12,18,24,30,36,42,48,54", nvenc[nvenc.IndexOf("-force_key_frames") + 1]);
+
+        Assert.DoesNotContain("-hwaccel", HlsCommand.Build(Job(hdr, "libx264", hardwareDecode: true)));
+        Assert.DoesNotContain("-hwaccel", HlsCommand.Build(Job(Remux, "copy", hardwareDecode: true)));
+        Assert.DoesNotContain("-hwaccel", HlsCommand.Build(Job(hdr, "h264_nvenc")));
     }
 
     [Fact]

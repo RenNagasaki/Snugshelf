@@ -42,17 +42,29 @@ public static class HardwareKinds
 /// <summary>Was das installierte FFmpeg kann (<c>-encoders</c>, <c>-filters</c>), einmal je Prozess gelesen.</summary>
 public sealed class FfmpegFeatures
 {
-    private readonly Lazy<(HashSet<string> Encoders, HashSet<string> Filters)> _features = new(Read);
+    private readonly Lazy<(HashSet<string> Encoders, HashSet<string> Filters, HashSet<string> HwAccels)> _features = new(Read);
 
     public IReadOnlySet<string> Encoders => _features.Value.Encoders;
 
     public IReadOnlySet<string> Filters => _features.Value.Filters;
 
-    private static (HashSet<string>, HashSet<string>) Read()
+    /// <summary>Namen aus <c>-hwaccels</c> (<c>cuda</c>, <c>vaapi</c>, <c>qsv</c> …).</summary>
+    public IReadOnlySet<string> HwAccels => _features.Value.HwAccels;
+
+    private static (HashSet<string>, HashSet<string>, HashSet<string>) Read()
     {
         if (FfmpegTools.Ffmpeg is not { } ffmpeg)
-            return ([], []);
-        return (Names(ffmpeg, "-encoders"), Names(ffmpeg, "-filters"));
+            return ([], [], []);
+        return (Names(ffmpeg, "-encoders"), Names(ffmpeg, "-filters"), HwAccelNames(ffmpeg));
+    }
+
+    /// <summary>Eine Zeile je Name nach der Überschrift „Hardware acceleration methods:“.</summary>
+    private static HashSet<string> HwAccelNames(string ffmpeg)
+    {
+        var result = FfmpegTools.RunAsync(ffmpeg, ["-hide_banner", "-hwaccels"], TimeSpan.FromSeconds(30), CancellationToken.None).GetAwaiter().GetResult();
+        return result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(l => !l.Contains(' ', StringComparison.Ordinal) && !l.EndsWith(':'))
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     private static HashSet<string> Names(string ffmpeg, string list)
@@ -105,7 +117,8 @@ public sealed class TranscodeCapabilitiesProvider(SnugshelfSettings settings, Ff
             }
         }
         video.Add("libx264");
-        return new TranscodeCapabilities(hardware, video, available, targets);
+        var decode = available && hardware == HardwareKinds.Nvenc && features.HwAccels.Contains("cuda");
+        return new TranscodeCapabilities(hardware, video, available, targets, decode);
     }
 
     private static bool DevicePresent(string hardware, string vaapiDevice) => hardware switch

@@ -34,10 +34,11 @@ public sealed class TranscodeProcessOptions
 
 /// <summary>
 /// Zustand einer HLS-Session für Tests und Diagnose. <paramref name="Produced"/> = letztes fertige Fragment des Laufs,
-/// <paramref name="ExitCode"/> nur nach dem Ende, <paramref name="RunSeconds"/> = Laufzeit des Prozesses (ohne Lauf <c>null</c>).
+/// <paramref name="ExitCode"/> nur nach dem Ende, <paramref name="RunSeconds"/> = Laufzeit des Prozesses (ohne Lauf <c>null</c>),
+/// <paramref name="HardwareDecode"/> = der Lauf dekodiert per NVDEC.
 /// </summary>
 public sealed record HlsSessionSnapshot(int? ProcessId, bool Running, bool Throttled, int RunStartSegment, string? Encoder, int HighestRequested,
-    int Produced, int? ExitCode, double? RunSeconds);
+    int Produced, int? ExitCode, double? RunSeconds, bool HardwareDecode = false);
 
 /// <summary>
 /// Remux und Transcode nach HLS-fMP4 (PLAYBACK „Transcoding“, D81, D82, Plan <c>m3-transcode</c>): ein FFmpeg-Prozess je
@@ -52,7 +53,8 @@ public sealed record HlsSessionSnapshot(int? ProcessId, bool Running, bool Throt
 /// <item>60 s ohne Abruf → Prozess beenden (<see cref="SweepAsync"/>), der nächste Abruf startet neu wie ein Seek.</item>
 /// <item><see cref="PlaybackSessionChanged"/> legt nur einen Auftrag in <see cref="Commands"/> (M-3), den
 /// <see cref="TranscodeWorker"/> abarbeitet.</item>
-/// <item>Scheitert ein Hardware-Encoder beim Start, läuft diese Session mit Software weiter (Hinweis je Encoder).</item>
+/// <item>Scheitert NVDEC beim Start, dekodiert diese Session in Software (Hinweis <c>cuda</c>), scheitert danach der
+/// Hardware-Encoder, läuft sie ganz mit Software weiter (Hinweis je Encoder).</item>
 /// </list>
 /// </summary>
 public sealed partial class TranscodeManager(
@@ -80,6 +82,9 @@ public sealed partial class TranscodeManager(
 
     private static readonly TimeSpan GracefulStop = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(20);
+
+    /// <summary>Scope des Hinweises <see cref="PlaybackNotices.DecoderFallback"/>: Name der Beschleunigung in FFmpeg.</summary>
+    public const string HardwareDecodeAccel = "cuda";
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
 
     private readonly ConcurrentDictionary<Guid, SessionState> _sessions = new();
@@ -259,7 +264,7 @@ public sealed partial class TranscodeManager(
             }
         }
         return new HlsSessionSnapshot(pid, run is { HasExited: false }, run?.Paused ?? false, run?.StartSegment ?? -1, run?.Encoder, state.HighestRequested,
-            run?.Produced ?? -1, run is { HasExited: true } ? run.ExitCode : null, run?.RunSeconds);
+            run?.Produced ?? -1, run is { HasExited: true } ? run.ExitCode : null, run?.RunSeconds, run?.HardwareDecode ?? false);
     }
 
     // --- Auslieferung ----------------------------------------------------------------------------------------------
@@ -423,6 +428,16 @@ public sealed partial class TranscodeManager(
                 await NoticeHardwareUnavailableAsync(cancellationToken).ConfigureAwait(false);
             var run = StartRun(state, index, encoder);
             state.Run = run;
+            if (run.HardwareDecode && !await StartedAsync(run, state, cancellationToken).ConfigureAwait(false))
+            {
+                // Rückfall dieser Session auf Software-Dekodieren (z. B. Treiber ohne NVDEC), der Encoder bleibt.
+                LogDecoderFallback(logger, state.SessionId, encoder, LastLine(await run.Errors.ConfigureAwait(false)));
+                await notices.RaiseAsync(AdminNoticeSeverity.Warning, PlaybackNotices.DecoderFallback, HardwareDecodeAccel,
+                    "Hardware decoding (cuda) failed to start, a session fell back to software decoding.", cancellationToken).ConfigureAwait(false);
+                state.SoftwareDecode = true;
+                run = StartRun(state, index, encoder);
+                state.Run = run;
+            }
             if (HardwareKinds.FamilyOf(encoder) != HardwareKinds.None && !await StartedAsync(run, state, cancellationToken).ConfigureAwait(false))
             {
                 // Rückfall dieser Session auf Software (z. B. NVENC-Sitzungslimit), Hinweis je Encoder (dedupliziert).
@@ -463,9 +478,10 @@ public sealed partial class TranscodeManager(
         var job = new HlsJob(source.Path, state.Folder, state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
             state.Decision.VideoCopy ? null : source.Burn, source.Hdr, source.Height, settings.Transcode.VaapiDevice, features.Filters, options.Threads,
             options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat, state.Decision.VideoCopy ? null : source.FrameSize,
-            state.Decision.AudioCopy ? null : source.AudioSampleRate);
+            state.Decision.AudioCopy ? null : source.AudioSampleRate,
+            HardwareDecode: !state.SoftwareDecode && capabilities.Current.HardwareDecode && HardwareKinds.FamilyOf(encoder) == HardwareKinds.Nvenc);
         var (process, errors) = FfmpegTools.Start(ffmpeg, HlsCommand.Build(job));
-        var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder);
+        var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder, job.HardwareDecode);
         run.Monitor = Task.Run(() => MonitorAsync(run, state));
         LogStarted(logger, state.SessionId, index, encoder);
         return run;
@@ -902,6 +918,9 @@ public sealed partial class TranscodeManager(
     [LoggerMessage(Level = LogLevel.Warning, Message = "FFmpeg for session {SessionId} exited with code {ExitCode}: {Error}")]
     private static partial void LogFailed(ILogger logger, Guid sessionId, int exitCode, string error);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hardware decoding failed for session {SessionId} ({Encoder}), falling back to software decoding: {Error}")]
+    private static partial void LogDecoderFallback(ILogger logger, Guid sessionId, string encoder, string error);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Hardware encoder {Encoder} failed for session {SessionId}, falling back to software: {Error}")]
     private static partial void LogEncoderFallback(ILogger logger, Guid sessionId, string encoder, string error);
 
@@ -967,10 +986,15 @@ public sealed partial class TranscodeManager(
         public DateTimeOffset LastRequestAt { get; set; }
 
         public bool SoftwareOnly { get; set; }
+
+        /// <summary>NVDEC ist für diese Session gescheitert, sie dekodiert in Software.</summary>
+        public bool SoftwareDecode { get; set; }
     }
 
-    private sealed class FfmpegRun(Process process, Task<string> errors, int startSegment, int startFragment, string encoder)
+    private sealed class FfmpegRun(Process process, Task<string> errors, int startSegment, int startFragment, string encoder, bool hardwareDecode)
     {
+        public bool HardwareDecode { get; } = hardwareDecode;
+
         public Process Process { get; } = process;
 
         public Task<string> Errors { get; } = errors;

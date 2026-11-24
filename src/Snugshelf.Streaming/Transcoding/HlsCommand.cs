@@ -22,7 +22,9 @@ public sealed record BurnSubtitle(bool Image, string? ExternalPath, int StreamIn
 /// <see cref="SourcePath"/> ist eine Liste für den Concat-Demuxer (<see cref="ConcatList"/>, D88). <see cref="FrameSize"/>:
 /// feste Ausgabegröße bei Teilen mit unterschiedlichem Video (D88 Nachzug), der Encoder verträgt keinen Größenwechsel.
 /// <see cref="AudioSampleRate"/>: feste Abtastrate beim Neukodieren, wenn das Audio der Teile abweicht (D88 Nachzug 2,
-/// die Kanäle stehen schon in <see cref="PlaybackDecision.AudioChannels"/>).
+/// die Kanäle stehen schon in <see cref="PlaybackDecision.AudioChannels"/>). <see cref="HardwareDecode"/>: Dekodieren per NVDEC
+/// (<c>-hwaccel cuda</c>, nur mit NVENC), die Bilder kommen zurück in den Speicher, die Filter bleiben auf der CPU (PLAYBACK
+/// „Transcode-Start mit NVENC“).
 /// </summary>
 public sealed record HlsJob(
     string SourcePath,
@@ -43,7 +45,8 @@ public sealed record HlsJob(
     int SegmentsAhead = 5,
     bool ConcatInput = false,
     (int Width, int Height)? FrameSize = null,
-    int? AudioSampleRate = null);
+    int? AudioSampleRate = null,
+    bool HardwareDecode = false);
 
 /// <summary>
 /// Kommandozeile für FFmpeg nach HLS-fMP4 (PLAYBACK „Transcoding“, Entscheidung H-5 in <see cref="HlsPlan"/>). Immer
@@ -83,6 +86,10 @@ public static class HlsCommand
             args.AddRange(["-vaapi_device", job.VaapiDevice ?? "/dev/dri/renderD128"]);
         else if (family == HardwareKinds.Qsv)
             args.AddRange(["-init_hw_device", $"vaapi=va:{job.VaapiDevice ?? "/dev/dri/renderD128"}", "-init_hw_device", "qsv=qs@va", "-filter_hw_device", "qs"]);
+        // Nur für die Quelle (Eingabe-Option vor dem ersten -i). Ohne -hwaccel_output_format landen die Bilder wieder im
+        // Speicher; kann NVDEC das Profil nicht (z. B. H.264 High 10), dekodiert FFmpeg selbst weiter (gemessen 2026-11-24).
+        if (job.HardwareDecode && family == HardwareKinds.Nvenc)
+            args.AddRange(["-hwaccel", "cuda"]);
 
         args.Add("-copyts");
         var firstFragment = segment.FirstFragment;
@@ -151,12 +158,28 @@ public static class HlsCommand
         return args;
     }
 
-    /// <summary>Filterkette für Transcode: Tonemapping, Einbrennen, Skalieren, Format; <c>null</c> = keine nötig.</summary>
+    /// <summary>
+    /// Filterkette für Transcode: Skalieren, Tonemapping, Einbrennen, Format; <c>null</c> = keine nötig. Skaliert wird zuerst,
+    /// damit Tonemapping und Untertitel nur noch die Zielgröße rechnen (4K HDR → 1080p: ein Drittel schneller, PLAYBACK
+    /// „Transcode-Start mit NVENC“). Bild-Untertitel liegen davor auf der Quelle (Overlay in Quellgröße).
+    /// </summary>
     private static string? VideoFilter(HlsJob job, int video)
     {
         var inv = CultureInfo.InvariantCulture;
         var filters = job.Filters ?? new HashSet<string>();
         var chain = new List<string>();
+        var cap = MaxQualities.Height(job.Decision.Resolution);
+        if (job.FrameSize is { Width: > 0, Height: > 0 } frame)
+        {
+            // Teile mit anderer Größe (D88 Nachzug): alle auf die Größe von Teil 1 (gedeckelt), Seitenverhältnis mit Rand.
+            var (w, h) = cap is { } c && frame.Height > c ? (Even((double)frame.Width * c / frame.Height), Even(c)) : (Even(frame.Width), Even(frame.Height));
+            var size = $"{w.ToString(inv)}:{h.ToString(inv)}";
+            chain.Add($"scale={size}:force_original_aspect_ratio=decrease,pad={size}:-1:-1,setsar=1");
+        }
+        else if (cap is { } height && (job.SourceHeight is null || job.SourceHeight > height))
+        {
+            chain.Add($"scale=-2:{height.ToString(inv)}");
+        }
         if (job.SourceHdr && job.Decision.VideoRange == VideoRanges.Sdr)
         {
             if (filters.Contains("tonemapx"))
@@ -171,18 +194,6 @@ public static class HlsCommand
             if (text.ExternalPath is null)
                 subtitle += $":si={text.StreamIndex.ToString(inv)}";
             chain.Add(subtitle);
-        }
-        var cap = MaxQualities.Height(job.Decision.Resolution);
-        if (job.FrameSize is { Width: > 0, Height: > 0 } frame)
-        {
-            // Teile mit anderer Größe (D88 Nachzug): alle auf die Größe von Teil 1 (gedeckelt), Seitenverhältnis mit Rand.
-            var (w, h) = cap is { } c && frame.Height > c ? (Even((double)frame.Width * c / frame.Height), Even(c)) : (Even(frame.Width), Even(frame.Height));
-            var size = $"{w.ToString(inv)}:{h.ToString(inv)}";
-            chain.Add($"scale={size}:force_original_aspect_ratio=decrease,pad={size}:-1:-1,setsar=1");
-        }
-        else if (cap is { } height && (job.SourceHeight is null || job.SourceHeight > height))
-        {
-            chain.Add($"scale=-2:{height.ToString(inv)}");
         }
         var family = HardwareKinds.FamilyOf(job.VideoEncoder);
         chain.Add(family is HardwareKinds.Vaapi or HardwareKinds.Qsv ? "format=nv12" : "format=yuv420p");

@@ -373,6 +373,8 @@ smoke:image:
       $F -hide_banner -encoders > "$T/encoders"
       for e in libx264 aac h264_nvenc hevc_nvenc h264_vaapi; do grep -qw "$e" "$T/encoders" || { echo "encoder $e missing"; exit 1; }; done
       if [ "$(uname -m)" = x86_64 ]; then grep -qw h264_qsv "$T/encoders" || { echo "encoder h264_qsv missing"; exit 1; }; fi
+      # NVDEC vor NVENC (TranscodeCapabilities.HardwareDecode, 2026-11-24), geprüft nur für amd64 (Referenzumgebung).
+      if [ "$(uname -m)" = x86_64 ]; then $F -hide_banner -hwaccels | grep -qx cuda || { echo "hwaccel cuda missing"; exit 1; }; fi
       rm -rf "$T"
       echo "ffmpeg ok"
       SH

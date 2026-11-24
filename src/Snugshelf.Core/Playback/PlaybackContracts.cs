@@ -96,7 +96,8 @@ public interface ITranscodeSpace
 
 /// <summary>
 /// Codes der Admin-Hinweise der Wiedergabe (<c>IAdminNotices</c>, Texte <c>errors.playback.*</c> in <c>player.json</c>,
-/// Welle 0b B-7). Scope: konfigurierte Hardware (<see cref="HardwareUnavailable"/>) bzw. Encoder (<see cref="EncoderFallback"/>).
+/// Welle 0b B-7). Scope: konfigurierte Hardware (<see cref="HardwareUnavailable"/>), Encoder (<see cref="EncoderFallback"/>) bzw.
+/// Hardware-Beschleunigung von FFmpeg (<see cref="DecoderFallback"/>, <c>cuda</c>).
 /// </summary>
 public static class PlaybackNotices
 {
@@ -106,10 +107,13 @@ public static class PlaybackNotices
     /// <summary>Der Hardware-Encoder scheiterte beim Start einer Session, diese Session läuft mit Software.</summary>
     public const string EncoderFallback = "playback.encoder_fallback";
 
+    /// <summary>Hardware-Dekodieren (NVDEC) scheiterte beim Start einer Session, diese Session dekodiert in Software.</summary>
+    public const string DecoderFallback = "playback.decoder_fallback";
+
     /// <summary><c>POST /system/transcoding/selftest</c> fand keinen funktionierenden Encoder der gewählten Hardware.</summary>
     public const string SelfTestFailed = "playback.selftest_failed";
 
-    public static IReadOnlyList<string> All { get; } = [EncoderFallback, HardwareUnavailable, SelfTestFailed];
+    public static IReadOnlyList<string> All { get; } = [EncoderFallback, DecoderFallback, HardwareUnavailable, SelfTestFailed];
 }
 
 /// <summary>Fähigkeiten des Servers zum Transkodieren. Welle 0 nur Software, <c>m3-transcode</c> füllt Encoder und Selbsttest.</summary>

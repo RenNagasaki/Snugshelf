@@ -492,6 +492,39 @@ public sealed class TranscodeTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Failing_hardware_decode_falls_back_to_software_decoding_then_encoder_with_one_notice_each(DatabaseKind kind)
+    {
+        // Ohne GPU scheitert -hwaccel cuda beim Öffnen („Device creation failed“), danach der NVENC-Encoder (kein Gerät).
+        var (host, admin) = await StartAsync(kind, services =>
+        {
+            TestDoubles.UseMode(PlaybackMode.Transcode)(services);
+            services.AddSingleton<ITranscodeCapabilities>(new FakeNvenc(hardwareDecode: true));
+        });
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 12), Ct);
+        var second = await host.LoginAsync(PlaybackHarness.AdminName, PlaybackHarness.AdminPassword, Ct, Guid.NewGuid());
+        var manager = host.Service<TranscodeManager>();
+
+        foreach (var tokens in new[] { admin, second })
+        {
+            var hls = new HlsClient(host, await PlaybackHarness.DecideAsync(host, tokens, media.ItemId, Ct));
+            await hls.BytesAsync("0.m4s", Ct);
+            var snapshot = manager.Inspect(hls.SessionId)!;
+            Assert.Equal("libx264", snapshot.Encoder);
+            Assert.False(snapshot.HardwareDecode);
+        }
+
+        var notices = (await (await host.SendAsync(HttpMethod.Get, "/api/v1/admin/notices", admin.AccessToken, Ct))
+            .Content.ReadFromJsonAsync<List<AdminNoticeView>>(PlaybackHarness.Json, Ct))!;
+        var decoder = Assert.Single(notices, n => n.Code == PlaybackNotices.DecoderFallback);
+        Assert.Equal(TranscodeManager.HardwareDecodeAccel, decoder.Scope);
+        Assert.Equal(2, decoder.Count);
+        Assert.Equal(2, Assert.Single(notices, n => n.Code == PlaybackNotices.EncoderFallback).Count);
+        Assert.Contains(host.Host.Logs.Events, e => e.MessageTemplate.Text.StartsWith("Hardware decoding failed", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Stream_checks_token_and_session_and_never_logs_the_token(DatabaseKind kind)
     {
         var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux));
@@ -548,8 +581,8 @@ public sealed class TranscodeTests(PostgresFixture postgres)
     }
 
     /// <summary>Behauptet NVENC (Gerät und Encoder da), der Start scheitert dann echt (kein CUDA bzw. Encoder fehlt).</summary>
-    private sealed class FakeNvenc : ITranscodeCapabilities
+    private sealed class FakeNvenc(bool hardwareDecode = false) : ITranscodeCapabilities
     {
-        public TranscodeCapabilities Current { get; } = new("nvenc", ["h264_nvenc", "libx264"], true, [VideoCodecs.H264]);
+        public TranscodeCapabilities Current { get; } = new("nvenc", ["h264_nvenc", "libx264"], true, [VideoCodecs.H264], hardwareDecode);
     }
 }

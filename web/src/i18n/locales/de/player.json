@@ -1,6 +1,7 @@
 {
   "errors": {
     "playback": {
+      "decoder_fallback": "Das Hardware-Dekodieren ist für eine Wiedergabe nicht gestartet. Diese Wiedergabe dekodiert in Software.",
       "encoder_fallback": "Der Hardware-Encoder ist für eine Wiedergabe nicht gestartet. Diese Wiedergabe kodiert in Software.",
       "hardware_unavailable": "Die eingestellte Hardware fürs Transkodieren ist nicht verfügbar. Es wird in Software transkodiert.",
       "limit_reached": "Das Wiedergabe-Limit ist erreicht. Eine andere Wiedergabe beenden oder warten, bis sie eine Weile pausiert.",

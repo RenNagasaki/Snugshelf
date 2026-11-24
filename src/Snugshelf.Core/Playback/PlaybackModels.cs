@@ -143,9 +143,11 @@ public sealed record ShowPlaybackPrefs(Guid ShowId, string? AudioLang, SubtitleM
 /// Was der Server transkodieren kann (<see cref="ITranscodeCapabilities"/>, Selbsttest von <c>m3-transcode</c>).
 /// <see cref="VideoEncoders"/> sind FFmpeg-Namen (<c>libx264</c>, <c>h264_nvenc</c>) für Status und Selbsttest,
 /// <see cref="TargetVideoCodecs"/> die Ziel-Codecs aus dem Vokabular (<see cref="VideoCodecs"/>), die der Decider wählen darf
-/// (Welle 0b, B-3).
+/// (Welle 0b, B-3). <see cref="HardwareDecode"/>: Hardware-Dekodieren vor dem Hardware-Encoder (NVDEC bei NVENC, wenn FFmpeg
+/// <c>-hwaccel cuda</c> kennt), scheitert es, dekodiert die Session in Software (<see cref="PlaybackNotices.DecoderFallback"/>).
 /// </summary>
-public sealed record TranscodeCapabilities(string Hardware, IReadOnlyList<string> VideoEncoders, bool HardwareAvailable, IReadOnlyList<string> TargetVideoCodecs)
+public sealed record TranscodeCapabilities(
+    string Hardware, IReadOnlyList<string> VideoEncoders, bool HardwareAvailable, IReadOnlyList<string> TargetVideoCodecs, bool HardwareDecode = false)
 {
     /// <summary>Welle 0: nur Software, Ziel H.264.</summary>
     public static TranscodeCapabilities Software { get; } = new("none", ["libx264"], false, [VideoCodecs.H264]);

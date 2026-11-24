@@ -1,6 +1,7 @@
 {
   "errors": {
     "playback": {
+      "decoder_fallback": "Hardware decoding failed to start for a playback. That playback decodes in software.",
       "encoder_fallback": "The hardware encoder failed to start for a playback. That playback uses software encoding.",
       "hardware_unavailable": "The configured transcoding hardware is not available. Transcoding uses software instead.",
       "limit_reached": "The playback limit is reached. Stop another playback or wait until it pauses for a while.",
