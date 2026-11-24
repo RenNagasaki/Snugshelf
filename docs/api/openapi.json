@@ -1641,7 +1641,7 @@
         "tags": [
           "Libraries"
         ],
-        "summary": "Confirm that the library has no earlier history; sets HistoryBaselineAt (default now, never later than now). 404 library.not_found, 409 library.deleting.",
+        "summary": "Confirm that the library has no earlier history; sets HistoryBaselineAt (default now, never later than now). 400 request.invalid, 404 library.not_found, 409 library.deleting.",
         "operationId": "setLibraryHistoryBaseline",
         "parameters": [
           {
@@ -1681,6 +1681,16 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -1713,16 +1723,6 @@
           },
           "409": {
             "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5906,22 +5906,17 @@
           "Import"
         ],
         "summary": "Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.",
+        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.",
         "operationId": "startImportRun",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImportRunCreate"
-                  }
-                ]
+                "$ref": "#/components/schemas/ImportRunCreate"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "401": {
@@ -5936,16 +5931,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5990,7 +5975,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Runs, newest first, optionally of one source.",
+        "summary": "Runs, newest first, optionally of one source. Without report (report = null), the report comes with GET /import/runs/{id}.",
         "operationId": "listImportRuns",
         "parameters": [
           {
@@ -6023,16 +6008,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
@@ -6054,7 +6029,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "A run with its report. format=csv returns the report as CSV (text/csv).",
+        "summary": "A run with its report (at most 500 unmatched items, unmatchedItemsTruncated). format=csv returns the whole report as CSV (text/csv). 404 import.run_not_found.",
         "operationId": "getImportRun",
         "parameters": [
           {
@@ -6095,22 +6070,22 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -6133,7 +6108,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Confirm accounts with read gaps and set HistoryBaselineAt for the libraries of the run (D19). 409 import.baseline_not_eligible.",
+        "summary": "Confirm accounts with read gaps and set HistoryBaselineAt for the libraries of the run's source (D19, D95). Only the newest executed run; idempotent once set. 404 import.run_not_found, 409 import.baseline_not_eligible.",
         "operationId": "confirmImportBaseline",
         "parameters": [
           {
@@ -6159,16 +6134,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {

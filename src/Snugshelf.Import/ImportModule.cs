@@ -1,5 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Import;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Import.Matching;
+using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
+using Snugshelf.Import.Sync;
 
 namespace Snugshelf.Import;
 
@@ -19,6 +25,17 @@ public static class ImportModule
 {
     public static IServiceCollection AddSnugshelfImport(this IServiceCollection services)
     {
+        services.AddSingleton<IHistorySync, HistorySync>();
+        services.AddSingleton<IHousekeepingStep, ImportRunRetentionStep>();
+        // m35-merge: Matcher transient (Cache der Bibliothek je Lauf), Lauf-Optionen per DI überschreibbar (Tests).
+        services.AddTransient<IImportMatcher, ImportMatcher>();
+        services.AddSingleton<IJobHandler, ImportRunJob>();
+        services.AddSingleton<IModuleJobRecovery, ImportRunRecovery>();
+        services.AddSingleton(new ImportRunOptions());
+        services.AddSingleton<ImportRecordUpdater>();
+        services.AddSingleton<ImportRunService>();
+        services.AddSingleton<ImportScheduleService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ImportScheduleService>());
         services.AddSingleton<ImportSourceConnections>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
         services.AddSingleton<WatchHistorySources>();
