@@ -35,10 +35,11 @@ public sealed class TranscodeProcessOptions
 /// <summary>
 /// Zustand einer HLS-Session für Tests und Diagnose. <paramref name="Produced"/> = letztes fertige Fragment des Laufs,
 /// <paramref name="ExitCode"/> nur nach dem Ende, <paramref name="RunSeconds"/> = Laufzeit des Prozesses (ohne Lauf <c>null</c>),
-/// <paramref name="HardwareDecode"/> = der Lauf dekodiert per NVDEC.
+/// <paramref name="HardwareDecode"/> = der Lauf dekodiert per NVDEC. Diagnose eines Hängens: <paramref name="Pauses"/>/<paramref name="Resumes"/>
+/// = Signale der Drossel, <paramref name="FragmentAgeSeconds"/> = Sekunden seit dem letzten neuen Fragment (bzw. seit dem Start).
 /// </summary>
 public sealed record HlsSessionSnapshot(int? ProcessId, bool Running, bool Throttled, int RunStartSegment, string? Encoder, int HighestRequested,
-    int Produced, int? ExitCode, double? RunSeconds, bool HardwareDecode = false);
+    int Produced, int? ExitCode, double? RunSeconds, bool HardwareDecode = false, int Pauses = 0, int Resumes = 0, double? FragmentAgeSeconds = null);
 
 /// <summary>
 /// Remux und Transcode nach HLS-fMP4 (PLAYBACK „Transcoding“, D81, D82, Plan <c>m3-transcode</c>): ein FFmpeg-Prozess je
@@ -264,7 +265,8 @@ public sealed partial class TranscodeManager(
             }
         }
         return new HlsSessionSnapshot(pid, run is { HasExited: false }, run?.Paused ?? false, run?.StartSegment ?? -1, run?.Encoder, state.HighestRequested,
-            run?.Produced ?? -1, run is { HasExited: true } ? run.ExitCode : null, run?.RunSeconds, run?.HardwareDecode ?? false);
+            run?.Produced ?? -1, run is { HasExited: true } ? run.ExitCode : null, run?.RunSeconds, run?.HardwareDecode ?? false,
+            run?.Pauses ?? 0, run?.Resumes ?? 0, run is null ? null : Math.Round(run.FragmentAgeSeconds, 1));
     }
 
     // --- Auslieferung ----------------------------------------------------------------------------------------------
@@ -337,7 +339,8 @@ public sealed partial class TranscodeManager(
         var run = state.Run;
         LogUnavailable(logger, segment, state.SessionId, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, reason,
             run?.StartSegment ?? -1, run?.Produced ?? -1, run?.Paused ?? false, run?.HasExited ?? false,
-            run is { HasExited: true } ? run.ExitCode : null, run is null ? null : Math.Round(run.RunSeconds, 1), Volatile.Read(ref state.HighestRequested));
+            run is { HasExited: true } ? run.ExitCode : null, run is null ? null : Math.Round(run.RunSeconds, 1), Volatile.Read(ref state.HighestRequested),
+            run?.Pauses ?? 0, run?.Resumes ?? 0, run is null ? null : Math.Round(run.FragmentAgeSeconds, 1));
         return new HlsResponse.Unavailable();
     }
 
@@ -500,9 +503,15 @@ public sealed partial class TranscodeManager(
                 if (!run.Stopping)
                 {
                     if (completed >= allowed && !run.Paused && ProcessSignals.Pause(run.Process))
+                    {
                         run.Paused = true;
+                        run.Pauses++;
+                    }
                     else if (completed < allowed && run.Paused && ProcessSignals.Resume(run.Process))
+                    {
                         run.Paused = false;
+                        run.Resumes++;
+                    }
                 }
                 await Task.Delay(Poll).ConfigureAwait(false);
             }
@@ -524,8 +533,11 @@ public sealed partial class TranscodeManager(
 
     private static void UpdateProduced(FfmpegRun run, SessionState state)
     {
+        var before = run.Produced;
         while (run.Produced + 1 < state.Plan.FragmentCount && File.Exists(Path.Combine(state.Folder, HlsCommand.FragmentFile(run.Produced + 1))))
             run.Produced++;
+        if (run.Produced != before)
+            run.FragmentProduced();
     }
 
     /// <summary>Letztes vollständiges Segment des Laufs (−1 = noch keins).</summary>
@@ -926,9 +938,10 @@ public sealed partial class TranscodeManager(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Segment {Segment} for session {SessionId} unavailable after {WaitMs} ms ({Reason}): "
         + "run from segment {RunStartSegment}, produced fragment {Produced}, paused {Paused}, exited {HasExited} (code {ExitCode}), "
-        + "process age {RunSeconds} s, highest requested {HighestRequested}")]
+        + "process age {RunSeconds} s, highest requested {HighestRequested}, pauses {Pauses}, resumes {Resumes}, "
+        + "last fragment {FragmentAgeSeconds} s ago")]
     private static partial void LogUnavailable(ILogger logger, int segment, Guid sessionId, long waitMs, string reason, int runStartSegment, int produced,
-        bool paused, bool hasExited, int? exitCode, double? runSeconds, int highestRequested);
+        bool paused, bool hasExited, int? exitCode, double? runSeconds, int highestRequested, int pauses, int resumes, double? fragmentAgeSeconds);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No transcode space for session {SessionId}")]
     private static partial void LogNoSpace(ILogger logger, Guid sessionId);
@@ -1013,6 +1026,18 @@ public sealed partial class TranscodeManager(
         public Task? Monitor { get; set; }
 
         public int Produced { get; set; } = startFragment - 1;
+
+        private long _lastFragmentAt = Stopwatch.GetTimestamp();
+
+        /// <summary>Sekunden seit dem letzten neuen Fragment, ohne eins seit dem Start (Diagnose).</summary>
+        public double FragmentAgeSeconds => Stopwatch.GetElapsedTime(Interlocked.Read(ref _lastFragmentAt)).TotalSeconds;
+
+        public void FragmentProduced() => Interlocked.Exchange(ref _lastFragmentAt, Stopwatch.GetTimestamp());
+
+        /// <summary>Gesendete <c>SIGSTOP</c>/<c>SIGCONT</c> der Drossel (nur der Wächter schreibt).</summary>
+        public int Pauses { get; set; }
+
+        public int Resumes { get; set; }
 
         public volatile bool Paused;
 

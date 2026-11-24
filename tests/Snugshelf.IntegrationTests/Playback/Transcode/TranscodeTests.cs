@@ -339,14 +339,23 @@ public sealed class TranscodeTests(PostgresFixture postgres)
         await hls.SegmentsAsync(Ct);
         await hls.BytesAsync("init.mp4", Ct);
         await hls.BytesAsync("0.m4s", Ct);
-        var throttled = await WaitAsync(() => manager.Inspect(decided.SessionId) is { Throttled: true }, TimeSpan.FromSeconds(15));
-        Assert.True(throttled, "FFmpeg was never paused");
-        var produced = Fragments(folder);
-        // 2-s-GOP: drei Fragmente je Segment; Abspielpunkt 0 + SegmentsAhead 2 → höchstens Segment 2 fertig, Segment 3 angefangen.
-        Assert.InRange(produced, 3, 4 * 3);
-        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
-        Assert.Equal(produced, Fragments(folder));
-        Assert.True(produced < 45, "the whole file was written");
+        if (ProcessSignals.CanThrottle)
+        {
+            var throttled = await WaitAsync(() => manager.Inspect(decided.SessionId) is { Throttled: true }, TimeSpan.FromSeconds(15));
+            Assert.True(throttled, "FFmpeg was never paused");
+            var produced = Fragments(folder);
+            // 2-s-GOP: drei Fragmente je Segment; Abspielpunkt 0 + SegmentsAhead 2 → höchstens Segment 2 fertig, Segment 3 angefangen.
+            Assert.InRange(produced, 3, 4 * 3);
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            Assert.Equal(produced, Fragments(folder));
+        }
+        else
+        {
+            // macOS (ProcessSignals): kein SIGSTOP, es bremst nur -readrate 2 nach dem Burst von 12 s.
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            Assert.False(manager.Inspect(decided.SessionId)!.Throttled);
+        }
+        Assert.True(Fragments(folder) < 45, "the whole file was written");
 
         // Abspielpunkt weit vorn (Seek): Fenster löscht alles, was mehr als 30 s davor endet.
         await hls.BytesAsync("10.m4s", Ct);
@@ -454,7 +463,8 @@ public sealed class TranscodeTests(PostgresFixture postgres)
         Assert.Equal(hls.SessionId.ToString(), warning.Properties["SessionId"].ToString().Trim('"'));
         Assert.Equal("\"timeout\"", warning.Properties["Reason"].ToString());
         Assert.Equal("1", warning.Properties["RunStartSegment"].ToString());
-        foreach (var name in new[] { "Produced", "Paused", "HasExited", "ExitCode", "RunSeconds", "HighestRequested", "WaitMs" })
+        foreach (var name in new[] { "Produced", "Paused", "HasExited", "ExitCode", "RunSeconds", "HighestRequested", "WaitMs", "Pauses", "Resumes",
+            "FragmentAgeSeconds" })
             Assert.True(warning.Properties.ContainsKey(name), name);
         var rendered = warning.RenderMessage();
         Assert.DoesNotContain('/', rendered);
