@@ -92,12 +92,34 @@ public sealed record ImportRunUserReport(
     long Plays,
     long ParkedPlays);
 
-/// <summary>Zahlen je Quell-Bibliothek, Quote der Ungematchten für das Ausstiegskriterium (&lt; 2 %).</summary>
+/// <summary>
+/// Zahlen je Quell-Bibliothek, Quote der Ungematchten für das Ausstiegskriterium (&lt; 2 %): <see cref="Items"/> = alle
+/// gelesenen Quell-Items der Bibliothek (auch ohne Zustand), <see cref="UnmatchedRatio"/> = (Ungematchte + Konflikte) / Items.
+/// </summary>
 public sealed record ImportRunLibraryReport(string SourceLibraryKey, Guid? LibraryId, long Items, long Unmatched, long Conflicts, double UnmatchedRatio);
 
 /// <summary>
+/// Ein ungematchtes Quell-Item im Bericht (Review M3.5 H-7), auch beim DryRun, der keine <c>ImportSourceItem</c>s schreibt.
+/// <see cref="Reason"/>: <c>noMatch</c> (keine Stufe trifft), <c>multiple</c> (mehrere Kandidaten, siehe
+/// <see cref="Candidates"/>), <c>orderingMismatch</c> (eigene Episoden-IDs übersprungen, Nummern und Pfad treffen nicht, D93).
+/// </summary>
+public sealed record ImportRunUnmatchedItem(
+    string SourceItemKey,
+    string SourceLibraryKey,
+    ItemKind Kind,
+    string? Title,
+    int? Year,
+    ImportMatchStatus Status,
+    IReadOnlyList<Guid> Candidates,
+    string Reason);
+
+/// <summary>
 /// Bericht eines Laufs (<c>ImportRun.Report</c>). <see cref="SourceResetSuspected"/>: bekannte Historie-IDs mit anderem
-/// Zeitpunkt (D90). <see cref="PlaysWithoutSourceItem"/>: Einträge ohne Quell-Item, z. B. gelöschte Items (D91).
+/// Zeitpunkt (D90). <see cref="PlaysWithoutSourceItem"/>: Einträge ohne Quell-Item, z. B. gelöschte Items (D91), aus
+/// <c>SourceReadCounters</c>. <see cref="AccountsWithReadGaps"/>: Accounts mit <c>HistoryOnly</c> oder <c>Unavailable</c>,
+/// <see cref="AccountsUnavailable"/> davon die vorübergehend nicht lesbaren (keine Bestätigung möglich).
+/// <see cref="UnmatchedItems"/>: gespeichert vollständig, in der JSON-Antwort höchstens 500
+/// (<see cref="UnmatchedItemsTruncated"/>), die CSV (<c>format=csv</c>) enthält alle.
 /// </summary>
 public sealed record ImportRunReport(
     IReadOnlyList<ImportRunUserReport> Users,
@@ -107,7 +129,14 @@ public sealed record ImportRunReport(
     bool BaselineNeedsConfirmation,
     bool SourceResetSuspected,
     long PlaysWithoutSourceItem,
-    long MissingSourceItems);
+    long MissingSourceItems,
+    IReadOnlyList<string> AccountsUnavailable,
+    IReadOnlyList<ImportRunUnmatchedItem> UnmatchedItems,
+    bool UnmatchedItemsTruncated)
+{
+    /// <summary>Höchstzahl der <see cref="UnmatchedItems"/> in der JSON-Antwort.</summary>
+    public const int MaxUnmatchedInResponse = 500;
+}
 
 public sealed record ImportRunView(
     Guid Id,

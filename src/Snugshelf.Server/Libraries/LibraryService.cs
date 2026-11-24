@@ -13,7 +13,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Configuration;
-using Snugshelf.Server.Timers;
+using Snugshelf.Core.Scheduling;
 
 namespace Snugshelf.Server.Libraries;
 
@@ -75,7 +75,6 @@ public sealed partial class LibraryService(
     IJobLock locks,
     IRatingCountryCatalog ratingCountries,
     IItemVisibilityCache visibility,
-    SettingsLoadResult settings,
     TimeProvider time)
 {
     public const string NotFoundCode = "library.not_found";
@@ -314,17 +313,10 @@ public sealed partial class LibraryService(
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, RatingCountryUnsupportedCode, $"There is no age rating table for {country}.");
 
         var schedule = string.IsNullOrWhiteSpace(input.ScanSchedule) ? null : input.ScanSchedule.Trim();
-        if (schedule is not null)
-        {
-            try
-            {
-                CronSchedule.Parse(schedule, settings.TimeZone ?? TimeZoneInfo.Utc);
-            }
-            catch (Cronos.CronFormatException)
-            {
-                return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
-            }
-        }
+        // Fünf Felder wie jeder Zeitplan, den ein Admin eingibt (CronPlan). Sekunden nahm die alte Prüfung an, der Scan
+        // wertete sie aber nie aus.
+        if (schedule is not null && !CronPlan.TryParse(schedule, out _, out _))
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
 
         if (input.ArrInstanceId is { } arrId && !await db.ArrInstances.AnyAsync(a => a.Id == arrId, cancellationToken).ConfigureAwait(false))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ArrInstanceNotFoundCode, "Unknown *arr instance.");

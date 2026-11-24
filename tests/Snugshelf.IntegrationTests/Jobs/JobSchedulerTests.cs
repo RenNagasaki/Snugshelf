@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
@@ -262,7 +263,13 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
     public async Task Jobs_api_is_admin_only_and_starts_only_allowed_kinds()
     {
         using var db = await TestDatabase.CreateAsync(DatabaseKind.Sqlite, postgres, Ct);
-        await using var host = await StartAsync(db, WithProbe(new Probe()));
+        // Ohne die Handler der Module: So bleibt eine startbare Art ohne Handler (kind_unavailable), auch wenn spätere
+        // Pläne cleanup-import-orphans umsetzen (Review M3.5 H-8).
+        await using var host = await StartAsync(db, services =>
+        {
+            services.RemoveAll<IJobHandler>();
+            WithProbe(new Probe())(services);
+        });
         using var client = host.CreateClient();
         var admin = Guid.CreateVersion7();
 
@@ -283,7 +290,7 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         var jobId = (await accepted.Content.ReadFromJsonAsync<JobAccepted>(Ct))!.JobId;
         Assert.Contains("jobs.kind_not_allowed", await (await PostAsync(JobKinds.Scan)).Content.ReadAsStringAsync(Ct));
-        // cleanup-import-orphans hat bis M3.5 keinen Handler.
+        // Im Test-Host ohne Handler (siehe oben).
         var unavailable = await PostAsync(JobKinds.CleanupImportOrphans);
         Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
         Assert.Contains("jobs.kind_unavailable", await unavailable.Content.ReadAsStringAsync(Ct));

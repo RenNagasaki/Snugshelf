@@ -7,7 +7,8 @@ namespace Snugshelf.Server.Api;
 
 /// <summary>
 /// Import-Läufe unter <c>/import/runs</c> (ARCHITECTURE §7 „Import“, IMPORT „Ablauf“). Nur Admins. Andockstelle M3.5
-/// Welle 0, Umsetzung Plan <c>m35-merge</c>, bis dahin 501.
+/// Welle 0, Umsetzung Plan <c>m35-merge</c>, bis dahin 501. Kein Abbrechen eines laufenden Laufs (D94): Ein Lauf ist
+/// wiederholbar, DryRun ist Standard, ein Job-Abbruch kommt frühestens mit M4.
 /// </summary>
 public static class ImportRunEndpoints
 {
@@ -35,11 +36,6 @@ public static class ImportRunEndpoints
             .Produces<ImportRunView>()
             .Produces<string>(StatusCodes.Status200OK, "text/csv")
             .ProducesProblem(StatusCodes.Status404NotFound);
-        runs.MapPost("/{id:guid}/cancel", NotYetFor)
-            .WithName("cancelImportRun")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
         runs.MapPost("/{id:guid}/confirm-baseline", NotYetFor)
             .WithName("confirmImportBaseline")
             .WithSummary("Confirm accounts with read gaps and set HistoryBaselineAt for the libraries of the run (D19). 409 import.baseline_not_eligible.")

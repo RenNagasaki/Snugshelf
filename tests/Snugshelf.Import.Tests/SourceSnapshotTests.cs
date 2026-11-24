@@ -7,27 +7,28 @@ namespace Snugshelf.Import.Tests;
 /// <summary>Suchschlüssel (DATA_MODEL <c>ImportSourceItemKey</c>, D48) und <c>IdentityHash</c> des Quell-Abbilds (D40).</summary>
 public class SourceSnapshotTests
 {
-    private static SourceSnapshot Episode(string? ordering, params (string, string)[] ids) => new(
+    private static SourceSnapshot Episode(string? numbering, string? ordering = "tmdb.aired", params (string, string)[] ids) => new(
         "2",
         ItemKind.Episode,
         ids.ToDictionary(i => i.Item1, i => i.Item2),
-        new SourceEpisode(new Dictionary<string, string> { ["TVDB"] = "78874", ["tmdb"] = "1437" }, 1, 2, ordering),
+        new SourceEpisode(new Dictionary<string, string> { ["TVDB"] = "78874", ["tmdb"] = "1437" }, 1, 2, numbering, ordering),
         "/data/tv/firefly/s01e02.mkv");
 
     [Fact]
-    public void Episode_keys_cover_own_ids_and_show_numbering_with_ordering()
+    public void Episode_keys_cover_own_ids_and_show_keys_with_the_numbering()
     {
-        var keys = Episode("tvdb.aired", ("tvdb", "297989")).SearchKeys();
+        // D93: Plex meldet Dateinummern (file), die Ordnung der eigenen IDs (tvdb.dvd) steckt nicht im Serien-Schlüssel.
+        var keys = Episode("file", "tvdb.dvd", ("tvdb", "297999")).SearchKeys();
 
         Assert.Equal(
-            [new SearchKey("show-tmdb", "1437:1:2:tvdb.aired"), new SearchKey("show-tvdb", "78874:1:2:tvdb.aired"), new SearchKey("tvdb", "297989")],
+            [new SearchKey("show-tmdb", "1437:1:2:file"), new SearchKey("show-tvdb", "78874:1:2:file"), new SearchKey("tvdb", "297999")],
             keys);
     }
 
     [Fact]
-    public void Unmappable_ordering_gives_no_show_keys()
+    public void Unknown_numbering_gives_no_show_keys()
     {
-        var keys = Episode(null, ("imdb", "tt0579539")).SearchKeys();
+        var keys = Episode(null, null, ("imdb", "tt0579539")).SearchKeys();
 
         Assert.Equal([new SearchKey("imdb", "tt0579539")], keys);
     }
@@ -42,8 +43,10 @@ public class SourceSnapshotTests
         Assert.NotEqual(a.IdentityHash(), (a with { SourcePath = "/m/y.mkv" }).IdentityHash());
         Assert.NotEqual(a.IdentityHash(), (a with { Kind = ItemKind.Show }).IdentityHash());
         Assert.NotEqual(a.IdentityHash(), (a with { SourceLibraryKey = "2" }).IdentityHash());
-        Assert.NotEqual(Episode("tvdb.aired").IdentityHash(), Episode("tvdb.dvd").IdentityHash());
-        Assert.NotEqual(Episode("tvdb.aired").IdentityHash(), Episode(null).IdentityHash());
+        Assert.NotEqual(Episode("file").IdentityHash(), Episode("tvdb.aired").IdentityHash());
+        Assert.NotEqual(Episode("file").IdentityHash(), Episode(null).IdentityHash());
+        Assert.NotEqual(Episode("file", "tmdb.aired").IdentityHash(), Episode("file", "tvdb.dvd").IdentityHash());
+        Assert.NotEqual(Episode("file", "tmdb.aired").IdentityHash(), Episode("file", null).IdentityHash());
     }
 
     [Fact]

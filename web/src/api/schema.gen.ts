@@ -1335,22 +1335,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/import/runs/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelImportRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/import/runs/{id}/confirm-baseline": {
         parameters: {
             query?: never;
@@ -1717,11 +1701,25 @@ export interface components {
             playsWithoutSourceItem: number | string;
             /** Format: int64 */
             missingSourceItems: number | string;
+            accountsUnavailable: string[];
+            unmatchedItems: components["schemas"]["ImportRunUnmatchedItem"][];
+            unmatchedItemsTruncated: boolean;
         };
         /** @enum {unknown} */
-        ImportRunStatus: "running" | "succeeded" | "failed" | "cancelled";
+        ImportRunStatus: "running" | "succeeded" | "failed";
         /** @enum {unknown} */
         ImportRunTrigger: "manual" | "schedule" | "historySync";
+        ImportRunUnmatchedItem: {
+            sourceItemKey: string;
+            sourceLibraryKey: string;
+            kind: components["schemas"]["ItemKind"];
+            title: null | string;
+            /** Format: int32 */
+            year: null | number | string;
+            status: components["schemas"]["ImportMatchStatus"];
+            candidates: string[];
+            reason: string;
+        };
         ImportRunUserReport: {
             sourceAccountKey: string;
             /** Format: uuid */
@@ -2219,7 +2217,7 @@ export interface components {
             url: string;
         };
         /** @enum {unknown} */
-        SourceAccountAccess: "full" | "historyOnly";
+        SourceAccountAccess: "full" | "historyOnly" | "unavailable";
         SourceLibraryView: {
             key: string;
             name: string;
@@ -7136,71 +7134,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    cancelImportRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

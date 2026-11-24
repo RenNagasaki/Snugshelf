@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Scheduling;
 using Snugshelf.Scanning.Triggers;
 
 namespace Snugshelf.Scanning.Tests;
@@ -50,18 +51,18 @@ public class TriggerTests
     {
         var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
         var at = new DateTimeOffset(2026, 11, 20, 2, 59, 0, TimeSpan.Zero); // 03:59 in Berlin
-        Assert.True(ScanSchedule.IsDue("0 4 * * *", berlin, at, at.AddMinutes(1)));
-        Assert.False(ScanSchedule.IsDue("0 4 * * *", berlin, at.AddMinutes(1), at.AddMinutes(2)));
-        Assert.False(ScanSchedule.IsDue("0 4 * * *", TimeZoneInfo.Utc, at, at.AddMinutes(1)));
-        Assert.False(ScanSchedule.IsDue(null, berlin, at, at.AddDays(1)));
-        Assert.False(ScanSchedule.IsDue("not cron", berlin, at, at.AddDays(1)));
+        Assert.True(CronPlan.IsDue("0 4 * * *", berlin, at, at.AddMinutes(1)));
+        Assert.False(CronPlan.IsDue("0 4 * * *", berlin, at.AddMinutes(1), at.AddMinutes(2)));
+        Assert.False(CronPlan.IsDue("0 4 * * *", TimeZoneInfo.Utc, at, at.AddMinutes(1)));
+        Assert.False(CronPlan.IsDue(null, berlin, at, at.AddDays(1)));
+        Assert.False(CronPlan.IsDue("not cron", berlin, at, at.AddDays(1)));
     }
 
     [Fact]
     public void Time_zone_falls_back_to_utc()
     {
-        Assert.Equal("Europe/Berlin", ScanSchedule.Zone("Europe/Berlin").Id);
-        Assert.Equal(TimeZoneInfo.Utc, ScanSchedule.Zone("Not/AZone"));
+        Assert.Equal("Europe/Berlin", CronPlan.Zone("Europe/Berlin").Id);
+        Assert.Equal(TimeZoneInfo.Utc, CronPlan.Zone("Not/AZone"));
     }
 
     [Fact]

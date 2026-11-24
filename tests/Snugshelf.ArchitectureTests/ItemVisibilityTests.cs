@@ -16,6 +16,11 @@ public class ItemVisibilityTests
         ["Snugshelf.Data.SnugshelfDbContext"] = "Modell",
         ["Snugshelf.Data.Items.ItemPurger"] = "harte Löschung (D53), Job",
         ["Snugshelf.Data.Import.ImportRows"] = "Locks der Quellen vor einer harten Löschung, auch an entfernten Items (D53, M3.5 Welle 0), Job",
+        // M3.5 Welle 0b (Review H-8): Namen für die Pläne der Welle 1 vorab festgelegt, damit kein Plan diese Datei ändert.
+        ["Snugshelf.Import.Matching.ImportMatcher"] = "Matching-Kern für Lauf, Neuabgleich und IHistorySync (m35-merge), Job",
+        ["Snugshelf.Import.Runs.ImportRunJob"] = "Lauf import-run: AddedAt übernehmen, Zustände zusammenführen (m35-merge), Job",
+        ["Snugshelf.Import.Sync.HistorySync"] = "inkrementeller Abgleich vor dem Löschen (m35-merge, D21), Job",
+        ["Snugshelf.Import.Export.UserExporter"] = "Auskunft Art. 15, nur Items der eigenen Events und States, auch unsichtbare (m35-sources, D96)",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",
         ["Snugshelf.Streaming.Playback.DecideFlow"] = "nur Staffel → Serie einer schon über VisibleItemsFor gelesenen Episode (D81, Spurwahl je Serie)",
         ["Snugshelf.Scanning.LibraryScanner"] = "Scan, Job",

@@ -97,7 +97,10 @@
         "contentHash": "NjzLiZ1/bYx8VwLqHxNnCfDTQQbCY7P1dwT7JM5FiANiaSfI6UKHi0/sla+jyRbOIbPAMJkhWQ/9pH3tMf+IrQ=="
       },
       "snugshelf.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Cronos": "[0.13.0, )"
+        }
       },
       "snugshelf.data": {
         "type": "Project",
@@ -105,6 +108,12 @@
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
           "Snugshelf.Core": "[0.1.0-dev, )"
         }
+      },
+      "Cronos": {
+        "type": "CentralTransitive",
+        "requested": "[0.13.0, )",
+        "resolved": "0.13.0",
+        "contentHash": "Nkve+Yi0+ol3ntSBRHeW0ka9cJQ8vndSUvvkXqF9LVqwpoqWueyxu/HS275r98RDOmF7/mzRnZW5XXUBXob+TA=="
       },
       "Microsoft.EntityFrameworkCore.Relational": {
         "type": "CentralTransitive",

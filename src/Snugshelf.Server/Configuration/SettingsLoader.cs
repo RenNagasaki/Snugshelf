@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Scheduling;
 
 namespace Snugshelf.Server.Configuration;
 
@@ -57,7 +58,7 @@ public static class SettingsLoader
 
         ApplyDerivedDefaults(settings, resolved);
         SettingsValidator.Validate(settings, errors);
-        var timeZone = ServerTimeZone.Resolve(settings.Server.TimeZone, tzEnvironment ?? Environment.GetEnvironmentVariable("TZ"), errors);
+        var timeZone = CronPlan.ResolveZone(settings.Server.TimeZone, tzEnvironment ?? Environment.GetEnvironmentVariable("TZ"), errors);
 
         return errors.Count == 0 && timeZone is not null
             ? SettingsLoadResult.Valid(settings, timeZone)

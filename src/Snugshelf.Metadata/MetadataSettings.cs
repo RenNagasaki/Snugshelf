@@ -14,8 +14,8 @@ namespace Snugshelf.Metadata;
 /// </summary>
 public static partial class LibrarySettingKeys
 {
-    public const string EpisodeOrdering = "EpisodeOrdering";
-    public const string FileNumbering = "FileNumbering";
+    public const string EpisodeOrdering = EpisodeOrderingRules.EpisodeOrderingKey;
+    public const string FileNumbering = EpisodeOrderingRules.FileNumberingKey;
 
     /// <summary>Sprache der Metadaten (TMDB <c>language</c>), z. B. <c>de-DE</c>. Standard <c>en-US</c>.</summary>
     public const string Language = "Language";
@@ -23,10 +23,9 @@ public static partial class LibrarySettingKeys
     public const string DefaultLanguage = "en-US";
 
     /// <summary>Standard der Datei-Nummerierung (D48, Sonarr nummeriert nach TVDB).</summary>
-    public const string DefaultFileNumbering = "tvdb.aired";
+    public const string DefaultFileNumbering = EpisodeOrderingRules.DefaultFileNumbering;
 
-    public static string? ReadString(JsonObject? settings, string key) =>
-        settings?[key] is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;
+    public static string? ReadString(JsonObject? settings, string key) => EpisodeOrderingRules.ReadString(settings, key);
 
     public static JsonObject? Parse(string? json)
     {
@@ -53,20 +52,18 @@ public static partial class LibrarySettingKeys
 
 /// <summary>
 /// Episodenordnungen, die Snugshelf ohne TVDB-Provider anbietet (D48): <c>tmdb.aired</c> (Standard) und <c>file</c>
-/// (die Nummerierung der Dateien, ohne Zuordnung zu TMDB-Folgen). Ein späterer Provider meldet weitere.
+/// (die Nummerierung der Dateien, ohne Zuordnung zu TMDB-Folgen). Ein späterer Provider meldet weitere. Regeln in
+/// <see cref="EpisodeOrderingRules"/> (Core, auch für den Import, D93).
 /// </summary>
 public static class EpisodeOrderings
 {
-    public const string TmdbAired = "tmdb.aired";
-    public const string File = "file";
+    public const string TmdbAired = EpisodeOrderingRules.TmdbAired;
+    public const string File = EpisodeOrderingRules.File;
 
     public static IReadOnlyList<string> All { get; } = [TmdbAired, File];
 
-    /// <summary>Wirksame Ordnung einer Serie: eigene in <c>Item.ExtraJson</c>, sonst die der Bibliothek, sonst <see cref="TmdbAired"/>.</summary>
-    public static string Effective(JsonObject? librarySettings, JsonObject? showExtra) =>
-        LibrarySettingKeys.ReadString(showExtra, LibrarySettingKeys.EpisodeOrdering)
-        ?? LibrarySettingKeys.ReadString(librarySettings, LibrarySettingKeys.EpisodeOrdering)
-        ?? TmdbAired;
+    /// <inheritdoc cref="EpisodeOrderingRules.Effective"/>
+    public static string Effective(JsonObject? librarySettings, JsonObject? showExtra) => EpisodeOrderingRules.Effective(librarySettings, showExtra);
 }
 
 /// <summary>Prüft die Einstellungen aus <see cref="LibrarySettingKeys"/> (400 <c>item.ordering_unavailable</c> bzw. <c>item.setting_invalid</c>).</summary>

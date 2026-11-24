@@ -29,10 +29,11 @@ public sealed record SourceSnapshot(
     }
 
     /// <summary>
-    /// Suchschlüssel für <c>ImportSourceItemKey</c> (DATA_MODEL, D48): je eigene externe ID <c>(provider, wert)</c>, bei
-    /// Episoden dazu <c>show-&lt;provider&gt;</c> mit <c>&lt;Serien-ID&gt;:&lt;Staffel&gt;:&lt;Episode&gt;:&lt;Ordnung&gt;</c>.
-    /// Ohne abbildbare Ordnung keine Serien-Schlüssel (Treffer nur über eigene IDs oder Pfad, sonst <c>Conflict</c>).
-    /// Provider in Kleinbuchstaben, sortiert, ohne Duplikate.
+    /// Suchschlüssel für <c>ImportSourceItemKey</c> (DATA_MODEL, D48, D93): je eigene externe ID <c>(provider, wert)</c>, bei
+    /// Episoden dazu <c>show-&lt;provider&gt;</c> mit <c>&lt;Serien-ID&gt;:&lt;Staffel&gt;:&lt;Episode&gt;:&lt;Nummerierung&gt;</c>
+    /// (<see cref="SourceEpisode.Numbering"/>, also <c>file</c> oder ein Paar). Ohne bekannte Nummerierung keine
+    /// Serien-Schlüssel. Die eigenen IDs stehen immer drin, ob sie zählen, entscheidet der Matcher über
+    /// <see cref="SourceEpisode.Ordering"/>. Provider in Kleinbuchstaben, sortiert, ohne Duplikate.
     /// </summary>
     public IReadOnlyList<SearchKey> SearchKeys()
     {
@@ -42,14 +43,14 @@ public sealed record SourceSnapshot(
             if (value is { Length: > 0 })
                 found.Add((provider.ToLowerInvariant(), value));
         }
-        if (Episode is { Ordering: { Length: > 0 } ordering } episode)
+        if (Episode is { Numbering: { Length: > 0 } numbering } episode)
         {
             foreach (var (provider, value) in episode.ShowExternalIds)
             {
                 if (value is { Length: > 0 })
                 {
                     found.Add(("show-" + provider.ToLowerInvariant(),
-                        $"{value}:{SourcePaths.Invariant(episode.Season)}:{SourcePaths.Invariant(episode.Episode)}:{ordering}"));
+                        $"{value}:{SourcePaths.Invariant(episode.Season)}:{SourcePaths.Invariant(episode.Episode)}:{numbering}"));
                 }
             }
         }
@@ -57,8 +58,8 @@ public sealed record SourceSnapshot(
     }
 
     /// <summary>
-    /// <c>IdentityHash</c>: SHA-256 (hex) über Bibliothek, Art, Suchschlüssel und Pfad in fester Form. Gleiches Abbild →
-    /// gleicher Hash, unabhängig von der Reihenfolge der IDs.
+    /// <c>IdentityHash</c>: SHA-256 (hex) über Bibliothek, Art, Suchschlüssel, Ordnung der eigenen Episoden-IDs und Pfad in
+    /// fester Form. Gleiches Abbild → gleicher Hash, unabhängig von der Reihenfolge der IDs.
     /// </summary>
     public string IdentityHash()
     {
@@ -68,7 +69,7 @@ public sealed record SourceSnapshot(
             kind = Kind.ToString(),
             keys = SearchKeys().Select(k => k.Provider + "=" + k.Value).ToArray(),
             path = SourcePath,
-            unmappedOrdering = Episode is { Ordering: null },
+            ordering = Episode is null ? null : Episode.Ordering ?? "",
         });
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }

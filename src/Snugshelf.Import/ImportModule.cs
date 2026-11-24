@@ -21,6 +21,7 @@ public static class ImportModule
     {
         services.AddSingleton<ImportSourceConnections>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
+        services.AddSingleton<WatchHistorySources>();
         return services;
     }
 }

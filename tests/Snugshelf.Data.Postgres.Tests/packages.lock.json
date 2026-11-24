@@ -232,7 +232,10 @@
         }
       },
       "snugshelf.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Cronos": "[0.13.0, )"
+        }
       },
       "snugshelf.data": {
         "type": "Project",
@@ -247,6 +250,12 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
+      },
+      "Cronos": {
+        "type": "CentralTransitive",
+        "requested": "[0.13.0, )",
+        "resolved": "0.13.0",
+        "contentHash": "Nkve+Yi0+ol3ntSBRHeW0ka9cJQ8vndSUvvkXqF9LVqwpoqWueyxu/HS275r98RDOmF7/mzRnZW5XXUBXob+TA=="
       },
       "Microsoft.EntityFrameworkCore.Relational": {
         "type": "CentralTransitive",

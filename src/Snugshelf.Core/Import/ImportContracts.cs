@@ -41,16 +41,39 @@ public enum SourceAccountAccess
     /// <summary>Eigener Zustand und Historie lesbar.</summary>
     Full,
 
-    /// <summary>Nur die Historie über den Besitzer, Zustand fehlt (Lese-Lücke, <c>confirm-baseline</c>).</summary>
+    /// <summary>
+    /// Dauerhaft nur die Historie über den Besitzer, Zustand fehlt (z. B. ehemaliger Freund ohne Token): Lese-Lücke, der
+    /// Lauf setzt <c>HistoryBaselineAt</c> erst nach <c>confirm-baseline</c>. <c>IHistorySync</c> meldet dafür nichts Eigenes.
+    /// </summary>
     HistoryOnly,
+
+    /// <summary>
+    /// Heute nicht voll lesbar, die Quelle selbst ist erreichbar (z. B. plex.tv für die Tokens der Home-User aus). Der
+    /// Handler liefert wie bei <see cref="HistoryOnly"/>, was über den Besitzer geht. Der Lauf zählt eine Lese-Lücke und
+    /// setzt <c>HistoryBaselineAt</c> nicht, auch nicht per Bestätigung (der nächste Lauf holt es nach).
+    /// <c>IHistorySync</c> meldet <see cref="HistorySyncOutcome.Unreachable"/>, sobald ein zugeordneter Account so steht (D21).
+    /// </summary>
+    Unavailable,
 }
 
 /// <summary>Ein Account der Quelle für die User-Zuordnung. Name und Mail nur für den Vorschlag, nie gespeichert.</summary>
 public sealed record SourceAccount(string Key, string Name, string? Email, SourceAccountAccess Access);
 
-/// <summary>Staffel und Episode einer Episode samt Serien-IDs und Episodenordnung der Quelle (D48).</summary>
-/// <param name="Ordering">Neutrales Paar <c>&lt;Anbieter&gt;.&lt;Typ&gt;</c> (z. B. <c>tvdb.aired</c>), <c>null</c> = nicht abbildbar → <c>Conflict</c>.</param>
-public sealed record SourceEpisode(IReadOnlyDictionary<string, string> ShowExternalIds, int Season, int Episode, string? Ordering);
+/// <summary>
+/// Staffel und Episode einer Episode samt Serien-IDs (D48, D93). Zwei Ordnungen, weil eine Quelle Nummern und eigene
+/// Episoden-IDs verschieden zählen kann (Plex: Nummern immer aus dem Dateinamen, IDs nach der Plex-Ordnung).
+/// </summary>
+/// <param name="Numbering">
+/// Wem <see cref="Season"/>/<see cref="Episode"/> folgen: <c>file</c> (<c>EpisodeOrderingRules.File</c>, Dateinummern der
+/// Quelle, gleichgesetzt mit <c>FileNumbering</c> der Bibliothek) oder ein Paar wie <c>tvdb.aired</c>. <c>null</c> = unbekannt,
+/// dann keine Serien-Schlüssel.
+/// </param>
+/// <param name="Ordering">
+/// Wem die eigenen Episoden-IDs in <see cref="SourceItem.ExternalIds"/> folgen, Paar <c>&lt;Anbieter&gt;.&lt;Typ&gt;</c>.
+/// <c>null</c> = nicht abbildbar. Eine eigene ID zählt beim Matching nur, wenn das Paar gleich
+/// <c>EpisodeOrderingRules.IdsFollow</c> der Serie ist, sonst zeigte sie auf eine andere Folge als die Datei.
+/// </param>
+public sealed record SourceEpisode(IReadOnlyDictionary<string, string> ShowExternalIds, int Season, int Episode, string? Numbering, string? Ordering);
 
 /// <summary>
 /// Ein Item aus der Bibliotheksabfrage (<see cref="IWatchHistorySource.GetItemsAsync"/>), das Quell-Abbild (D40). Nur
@@ -93,7 +116,32 @@ public sealed record ImportedState(
 /// <summary>Filter für <see cref="IWatchHistorySource.GetStatesAsync"/> (inkrementell, D21).</summary>
 /// <param name="Since">Nur Änderungen und Plays danach, <c>null</c> = alles.</param>
 /// <param name="SourceItemKeys">Nur diese Quell-Items (<c>IHistorySync</c>), <c>null</c> = alle der Bibliotheken.</param>
-public sealed record StateQuery(IReadOnlyCollection<string> LibraryKeys, DateTimeOffset? Since = null, IReadOnlyCollection<string>? SourceItemKeys = null);
+/// <param name="Counters">Zähler dieser Abfrage für den Bericht, vom Aufrufer angelegt, vom Handler gefüllt (<c>null</c> = keine).</param>
+public sealed record StateQuery(
+    IReadOnlyCollection<string> LibraryKeys,
+    DateTimeOffset? Since = null,
+    IReadOnlyCollection<string>? SourceItemKeys = null,
+    SourceReadCounters? Counters = null);
+
+/// <summary>
+/// Zähler einer Abfrage an die Quelle mit neutralen Namen (Review M3.5 H-3). Je Aufruf ein eigenes Objekt, nie ein
+/// Zustand am Handler (Singleton, mehrere Läufe verschiedener Quellen zugleich). Threadsicher.
+/// </summary>
+public sealed class SourceReadCounters
+{
+    private long _playsWithoutSourceItem;
+    private long _skippedEntries;
+
+    /// <summary>Wiedergaben ohne Quell-Item (z. B. zu gelöschten Items, D91). Kommen nicht in <see cref="ImportedState.Plays"/>.</summary>
+    public long PlaysWithoutSourceItem => Interlocked.Read(ref _playsWithoutSourceItem);
+
+    /// <summary>Einträge der Quelle, die der Handler bewusst nicht abbildet (unbekannte Art, fehlende Pflichtfelder).</summary>
+    public long SkippedEntries => Interlocked.Read(ref _skippedEntries);
+
+    public void AddPlaysWithoutSourceItem(long count = 1) => Interlocked.Add(ref _playsWithoutSourceItem, count);
+
+    public void AddSkippedEntries(long count = 1) => Interlocked.Add(ref _skippedEntries, count);
+}
 
 /// <summary>Eine laufende Wiedergabe in der Quelle (D21).</summary>
 public sealed record SourceActivity(string AccountKey, string SourceItemKey, long PositionTicks);
@@ -113,6 +161,16 @@ public interface IWatchHistorySource
 
     IAsyncEnumerable<SourceItem> GetItemsAsync(SourceConnection connection, SourceLibrary library, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Zustände eines Accounts. <paramref name="account"/> stammt immer aus <see cref="GetAccountsAsync"/> derselben
+    /// Verbindung im selben Lauf (nie aus <c>ImportAccountMap</c> nachgebaut, sonst fehlt <see cref="SourceAccount.Access"/>).
+    /// Zugangsdaten je Account (z. B. Server-Token eines Home-Users) hält der Handler nur im Speicher (Cache je Verbindung mit kurzem Ablauf, z. B. 1 h), nie
+    /// in <see cref="SourceAccount"/> und nie im Log. Der Handler verlässt sich nicht auf einen vorherigen
+    /// <see cref="GetItemsAsync"/> (Re-Review M3.5 R-H1, <c>IHistorySync</c> nach einem Neustart): Fehlt ihm eine Abbildung
+    /// eigener IDs auf <see cref="ImportedState.SourceItemKey"/> für <see cref="StateQuery.LibraryKeys"/> oder
+    /// <see cref="StateQuery.SourceItemKeys"/>, holt er sie selbst (Cache je Verbindung erlaubt). Kann er sie nicht holen, wirft
+    /// er <see cref="SourceUnavailableException"/>, er meldet nie still weniger Plays.
+    /// </summary>
     IAsyncEnumerable<ImportedState> GetStatesAsync(SourceConnection connection, SourceAccount account, StateQuery query, CancellationToken cancellationToken);
 
     /// <summary>Laufende Wiedergaben, <c>null</c> = von der Quelle nicht unterstützt (D21).</summary>

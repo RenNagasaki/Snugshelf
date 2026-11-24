@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 
 namespace Snugshelf.Scanning.Triggers;
@@ -49,7 +50,7 @@ public sealed partial class ScanTriggerService(IServiceProvider services, TimePr
         {
             return;
         }
-        var zone = ScanSchedule.Zone(settings.Server.TimeZone);
+        var zone = CronPlan.Zone(settings.Server.TimeZone);
         var checkedUntil = time.GetUtcNow();
         var lastSync = DateTimeOffset.MinValue;
         using var timer = new PeriodicTimer(Tick, time);
@@ -103,7 +104,7 @@ public sealed partial class ScanTriggerService(IServiceProvider services, TimePr
         }
         _synced = true;
 
-        foreach (var library in libraries.Where(l => ScanSchedule.IsDue(l.Schedule, zone, checkedUntil, now)))
+        foreach (var library in libraries.Where(l => CronPlan.IsDue(l.Schedule, zone, checkedUntil, now)))
             await EnqueueAsync(library.Id, null, ScanTriggers.Schedule, cancellationToken).ConfigureAwait(false);
 
         var wanted = settings.Library.FileWatcher

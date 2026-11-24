@@ -98,7 +98,7 @@ public sealed class ImportSourceItem : Entity
     /// </summary>
     public string SourceExternalIds { get; set; } = "{}";
 
-    /// <summary>Roher Pfad, wie die Quelle ihn sieht. Abgleich über das aktuelle Pfad-Mapping der Quelle.</summary>
+    /// <summary>Vergleichsschlüssel des Quellpfads (normalisiert, bei Windows/macOS in Großbuchstaben, <c>SourcePaths</c>). Abgleich rückwärts über das aktuelle Pfad-Mapping der Quelle.</summary>
     public string? SourcePath { get; set; }
 
     /// <summary>Titel und Jahr der Quelle, nur für Bericht, Vorschlag und Export (nicht im <see cref="IdentityHash"/>).</summary>
@@ -202,5 +202,4 @@ public enum ImportRunStatus
     Running,
     Succeeded,
     Failed,
-    Cancelled,
 }

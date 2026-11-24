@@ -1,5 +1,5 @@
 using System.Net;
-using Cronos;
+using Snugshelf.Core.Scheduling;
 using Serilog.Events;
 using Snugshelf.Core.Configuration;
 
@@ -110,14 +110,8 @@ public static class SettingsValidator
         v.Range("Cleanup:AuditRetentionDays", s.Cleanup.AuditRetentionDays, 1, 36500);
 
         // Jobs
-        try
-        {
-            CronExpression.Parse(s.Jobs.NightlyCron, CronFormat.Standard);
-        }
-        catch (CronFormatException e)
-        {
-            v.Add("Jobs:NightlyCron", $"'{s.Jobs.NightlyCron}' is not a cron expression with five fields ({e.Message}).");
-        }
+        if (!CronPlan.TryParse(s.Jobs.NightlyCron, out _, out var cronError))
+            v.Add("Jobs:NightlyCron", cronError);
         v.Range("Jobs:RetentionDays", s.Jobs.RetentionDays, 1, 3650);
 
         // Backup

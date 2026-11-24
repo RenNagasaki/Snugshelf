@@ -8,6 +8,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Jobs;
 using Snugshelf.Server.Jobs.Nightly;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
@@ -20,7 +21,14 @@ public sealed class NightlyChainTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Handler für die Glieder mit Handler (<c>backup</c>, <c>housekeeping</c>, <c>db-maintenance</c>), gesteuert vom Test.</summary>
+    /// <summary>
+    /// Glieder mit Test-Handler, gesteuert vom Test. Der zuletzt registrierte Handler einer Art gewinnt, also ersetzen sie
+    /// echte Handler der Module (<c>cleanup-import-orphans</c> ab M3.5, Review M3.5 H-8). <c>trash-purge</c> bleibt ohne
+    /// Test-Handler: Bis M4 hat es keinen, danach läuft der echte.
+    /// </summary>
+    private static readonly string[] Controlled = [JobKinds.Backup, JobKinds.Housekeeping, JobKinds.CleanupImportOrphans, JobKinds.DbMaintenance];
+
+    /// <summary>Handler für die Glieder aus <see cref="Controlled"/>.</summary>
     private sealed class Links
     {
         public ConcurrentQueue<string> Ran { get; } = new();
@@ -45,7 +53,7 @@ public sealed class NightlyChainTests(PostgresFixture postgres)
         var host = await db.StartHostAsync(s =>
         {
             s.AddTestAuth();
-            foreach (var kind in new[] { JobKinds.Backup, JobKinds.Housekeeping, JobKinds.DbMaintenance })
+            foreach (var kind in Controlled)
                 s.AddSingleton<IJobHandler>(new LinkHandler(kind, links));
         }, Ct, settings);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
@@ -77,12 +85,16 @@ public sealed class NightlyChainTests(PostgresFixture postgres)
         await Chain(host).RunAsync(Ct);
 
         var jobs = await JobsAsync(host);
-        Assert.Equal([JobKinds.Backup, JobKinds.Housekeeping, JobKinds.DbMaintenance], jobs.Select(j => j.Kind).ToArray());
+        // Erwartet: die Glieder in Kettenfolge, für die der Host einen Handler hat. Glieder ohne Handler hinterlassen keine Zeile.
+        var scheduler = host.Services.GetRequiredService<JobScheduler>();
+        var expected = NightlyChain.Links.Where(scheduler.CanRun).ToArray();
+        Assert.Equal([JobKinds.Backup, JobKinds.Housekeeping, JobKinds.CleanupImportOrphans, JobKinds.DbMaintenance], expected.Where(Controlled.Contains));
+        Assert.Equal(expected, jobs.Select(j => j.Kind).ToArray());
         Assert.All(jobs, j => Assert.Equal(JobState.Succeeded, j.State));
         // Jedes Glied erst nach dem Ende des vorigen eingestellt (kein Queued-Vorrat).
         for (var i = 1; i < jobs.Count; i++)
             Assert.True(jobs[i].CreatedAt >= jobs[i - 1].FinishedAt, $"{jobs[i].Kind} was queued before {jobs[i - 1].Kind} ended");
-        Assert.Equal(jobs.Select(j => j.Kind), links.Ran);
+        Assert.Equal(jobs.Select(j => j.Kind).Where(Controlled.Contains), links.Ran);
         Assert.Null(await NoticeAsync(host));
     }
 

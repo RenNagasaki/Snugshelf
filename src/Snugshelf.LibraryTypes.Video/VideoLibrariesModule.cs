@@ -30,8 +30,8 @@ public sealed class MoviesHandler : ILibraryTypeHandler
 /// <summary>Serien (D48): <c>EpisodeOrdering</c> braucht einen Refresh, <c>FileNumbering</c> nur einen Neuabgleich.</summary>
 public sealed class ShowsHandler : ILibraryTypeHandler
 {
-    public const string EpisodeOrdering = "EpisodeOrdering";
-    public const string FileNumbering = "FileNumbering";
+    public const string EpisodeOrdering = EpisodeOrderingRules.EpisodeOrderingKey;
+    public const string FileNumbering = EpisodeOrderingRules.FileNumberingKey;
 
     /// <summary>Folgenummer-Ende einer Doppelfolge (<c>S01E01-E02</c>) in <c>Item.ExtraJson</c>.</summary>
     public const string IndexNumberEnd = "IndexNumberEnd";

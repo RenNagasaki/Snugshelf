@@ -1,39 +1,35 @@
-using Cronos;
+using Snugshelf.Core.Scheduling;
 
 namespace Snugshelf.Server.Timers;
 
 /// <summary>
-/// Cron-Ausdruck mit fünf Feldern in <c>Server:TimeZone</c> (ARCHITECTURE §9 „Zeitzone“). Cronos löst die Zeitumstellung
-/// auf: Eine Zeit in der doppelten Stunde (Winterzeit) kommt genau einmal, eine in der fehlenden Stunde (Sommerzeit)
-/// direkt nach der Umstellung.
+/// Zeitplan eines Timers des Hosts in <c>Server:TimeZone</c> (ARCHITECTURE §9 „Zeitzone“): <see cref="CronPlan"/> mit fünf
+/// Feldern oder sechs mit Sekunden vorn (Timer unter einer Minute, z. B. <c>progress-flush</c>), samt Zeitzone.
 /// </summary>
 public sealed class CronSchedule
 {
-    private readonly CronExpression _expression;
+    private readonly CronPlan _plan;
 
-    private CronSchedule(CronExpression expression, TimeZoneInfo zone, string text)
+    private CronSchedule(CronPlan plan, TimeZoneInfo zone)
     {
-        _expression = expression;
+        _plan = plan;
         Zone = zone;
-        Text = text;
     }
 
     public TimeZoneInfo Zone { get; }
 
-    public string Text { get; }
+    public string Text => _plan.Text;
 
-    /// <summary>Wirft <see cref="CronFormatException"/> bei einem ungültigen Ausdruck.</summary>
+    /// <summary>Wirft <see cref="FormatException"/> bei einem ungültigen Ausdruck.</summary>
     public static CronSchedule Parse(string expression, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(zone);
-        // Fünf Felder, oder sechs mit Sekunden vorn (Timer unter einer Minute, z. B. progress-flush).
-        var format = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard;
-        return new CronSchedule(CronExpression.Parse(expression, format), zone, expression);
+        return new CronSchedule(CronPlan.Parse(expression, allowSeconds: true), zone);
     }
 
     /// <summary>Nächster Zeitpunkt echt nach <paramref name="after"/>, in UTC. <c>null</c>, wenn keiner mehr kommt.</summary>
-    public DateTimeOffset? Next(DateTimeOffset after) => _expression.GetNextOccurrence(after, Zone)?.ToUniversalTime();
+    public DateTimeOffset? Next(DateTimeOffset after) => _plan.Next(after, Zone);
 
     public override string ToString() => $"{Text} ({Zone.Id})";
 }
