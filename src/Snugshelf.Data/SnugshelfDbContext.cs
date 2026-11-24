@@ -81,6 +81,20 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<UserShowPrefs> UserShowPrefs => Set<UserShowPrefs>();
 
+    public DbSet<ImportSource> ImportSources => Set<ImportSource>();
+
+    public DbSet<ImportSourceLibrary> ImportSourceLibraries => Set<ImportSourceLibrary>();
+
+    public DbSet<ImportAccountMap> ImportAccountMaps => Set<ImportAccountMap>();
+
+    public DbSet<ImportSourceItem> ImportSourceItems => Set<ImportSourceItem>();
+
+    public DbSet<ImportSourceItemKey> ImportSourceItemKeys => Set<ImportSourceItemKey>();
+
+    public DbSet<ImportRecord> ImportRecords => Set<ImportRecord>();
+
+    public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

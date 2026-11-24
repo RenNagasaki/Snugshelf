@@ -177,7 +177,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
         Assert.True(state.Favorite);
         Assert.False(state.Watched);
         var events = await EventsAsync(host, kid);
-        Assert.Equal(new[] { e1.Id, e2.Id, e3.Id }.Order(), events.Select(e => e.ItemId).Order());
+        Assert.Equal(new[] { e1.Id, e2.Id, e3.Id }.Order(), events.Select(e => e.ItemId!.Value).Order());
         Assert.All(events, e => Assert.Equal(PlayOrigin.Manual, e.Origin));
         Assert.Equal(new[] { show.Id, s1.Id, s2.Id, e1.Id, e2.Id, e3.Id }.Order(), Assert.Single(received).ItemIds.Order());
         await using (var db = await host.ContextAsync())

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Security;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Users;
 
@@ -14,6 +15,9 @@ public sealed class HistoryPurgeParticipant : IItemPurgeParticipant
 {
     public string Module => "history";
 
+    public Task<IReadOnlyList<string>> LockKeysAsync(SnugshelfDbContext db, PurgeReason reason, Guid libraryId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
     public Task<PurgeRefusal?> CheckAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken) =>
         Task.FromResult<PurgeRefusal?>(null);
 
@@ -26,7 +30,7 @@ public sealed class HistoryPurgeParticipant : IItemPurgeParticipant
             return counters;
         var ids = batch.ItemIds.ToList();
         var events = await db.PlayEvents
-            .Where(e => ids.Contains(e.ItemId) && (e.Origin == PlayOrigin.Session || e.Origin == PlayOrigin.Manual))
+            .Where(e => e.ItemId != null && ids.Contains(e.ItemId.Value) && (e.Origin == PlayOrigin.Session || e.Origin == PlayOrigin.Manual))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var states = await db.UserItemStates.Where(s => ids.Contains(s.ItemId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         if (events > 0)
@@ -137,7 +141,8 @@ public sealed class HistoryMergeParticipant(IPlayCountRebuilder rebuilder) : IIt
 
 /// <summary>
 /// Löschtabelle (ARCHITECTURE §7, D37): <c>UserItemState</c> löschen, <c>PlayEvent</c> an den Systemuser <c>deleted</c>
-/// (anonymisieren) oder mit <c>purgeHistory=true</c> löschen.
+/// (anonymisieren, Import-Events mit <c>{SourceKey}#{Pseudonym}</c>) oder mit <c>purgeHistory=true</c> löschen, geparkte
+/// Import-Events immer löschen.
 /// </summary>
 internal sealed class HistoryUserDeletionStep : IUserDeletionStep
 {
@@ -151,9 +156,18 @@ internal sealed class HistoryUserDeletionStep : IUserDeletionStep
         ArgumentNullException.ThrowIfNull(context);
         await db.UserItemStates.Where(s => s.UserId == context.UserId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var events = db.PlayEvents.Where(e => e.UserId == context.UserId);
+        // Geparkte Import-Events zählen nirgends, sie fallen immer weg (§7).
+        await events.Where(e => e.ItemId == null).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         if (context.PurgeHistory)
+        {
             await events.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        else
-            await events.ExecuteUpdateAsync(u => u.SetProperty(e => e.UserId, SystemUsers.DeletedId), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        // Import-Events behalten ihren Schlüssel mit Pseudonym, damit (Quelle, deleted, SourceKey) eindeutig bleibt, wenn
+        // mehrere gelöschte User denselben Eintrag der Quelle hatten (§7).
+        var suffix = "#" + context.Pseudonymizer.Pseudonymize(PseudonymPurpose.PlayEvent, context.UserId);
+        await events.Where(e => e.SourceKey != null)
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.SourceKey, e => e.SourceKey + suffix), cancellationToken).ConfigureAwait(false);
+        await events.ExecuteUpdateAsync(u => u.SetProperty(e => e.UserId, SystemUsers.DeletedId), cancellationToken).ConfigureAwait(false);
     }
 }

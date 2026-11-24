@@ -1,0 +1,34 @@
+{
+  "nav": {
+    "import": "Import"
+  },
+  "admin": {
+    "import": {
+      "title": "Import",
+      "pending": "Importing the watch history follows."
+    }
+  },
+  "errors": {
+    "import": {
+      "source_not_found": "This import source does not exist.",
+      "source_type_unknown": "This kind of source is not supported.",
+      "source_unreachable": "The source is not reachable. Check the address and the credentials.",
+      "source_exists": "There already is a source for this server.",
+      "source_archived": "The source is archived. Reactivate it instead of adding it again.",
+      "source_archived_readonly": "An archived source only takes path mappings and library mappings.",
+      "source_not_archived": "The source is not archived.",
+      "source_instance_mismatch": "A different server answers at this address. If the old server moved, confirm the new one.",
+      "source_library_mapped": "This source library is already mapped to a library.",
+      "run_active": "An import of this source is already running.",
+      "run_not_found": "This import run does not exist.",
+      "scan_wait_expired": "The import waited too long for the library scans.",
+      "baseline_not_eligible": "This run cannot confirm the history as complete.",
+      "kind_mismatch": "The item is of a different kind than the source item.",
+      "item_not_found": "This item does not exist.",
+      "item_not_eligible": "The item is not in a mapped library or has been removed.",
+      "match_not_manual": "This match is not manual.",
+      "batch_too_large": "At most 500 matches at once.",
+      "batch_duplicate": "A source item appears more than once in the list."
+    }
+  }
+}

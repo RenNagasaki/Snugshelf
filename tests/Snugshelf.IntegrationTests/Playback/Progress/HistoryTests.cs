@@ -45,10 +45,19 @@ public sealed class HistoryTests(PostgresFixture postgres)
         var manual = new List<PlayEvent>();
         await using (var db = await host.DbAsync(Ct))
         {
+            // Import-Events brauchen seit M3.5 eine Quelle und beide Schlüssel (CHECK CK_PlayEvent_ImportKeys).
+            var source = new ImportSource { Type = "plex", Name = "Plex", SourceInstanceKey = "history-test", CreatedAt = t0 };
+            db.ImportSources.Add(source);
             for (var i = 0; i < 6; i++)
             {
                 var episode = show.Episodes[i % 3].ItemId;
                 var played = new PlayEvent { UserId = userId, ItemId = episode, PlayedAt = t0.AddHours(i * 2), Origin = i % 2 == 0 ? PlayOrigin.Session : PlayOrigin.Import };
+                if (played.Origin == PlayOrigin.Import)
+                {
+                    played.ImportSourceId = source.Id;
+                    played.SourceKey = $"{i}:{played.PlayedAt.ToUnixTimeSeconds()}";
+                    played.SourceItemKey = $"rk:{i % 3}";
+                }
                 visible.Add(played);
                 // Dazwischen Events des Users auf dem unsichtbaren Film: sie dürfen keine Seite verkürzen.
                 db.PlayEvents.Add(new PlayEvent { UserId = userId, ItemId = movie.ItemId, PlayedAt = t0.AddHours(i * 2 + 1), Origin = PlayOrigin.Session });

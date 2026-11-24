@@ -13,6 +13,14 @@ public interface IItemPurgeParticipant
     string Module { get; }
 
     /// <summary>
+    /// Lock-Schlüssel aus <c>JobLockKeys</c> über <c>scan:{lib}</c> und <c>cleanup-run</c> hinaus, die die Löschung in
+    /// <paramref name="libraryId"/> für die eigenen Zeilen braucht (ab M3.5 <c>import-source:{id}</c> jeder Quelle mit
+    /// Quell-Items in der Bibliothek oder einer Bibliotheks-Zuordnung auf sie). Eine Obermenge ist erlaubt. Nur lesen, der
+    /// Purger holt alle vor der Transaktion bzw. dem ersten Batch und hält sie bis zum Ende.
+    /// </summary>
+    Task<IReadOnlyList<string>> LockKeysAsync(SnugshelfDbContext db, PurgeReason reason, Guid libraryId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Darf nur bei <see cref="PurgeReason.ItemPurge"/> ablehnen (synchron in der Route und im Job erneut) und bei
     /// <see cref="PurgeReason.LibraryDelete"/> nur in der Route (Batch ohne Items = ganze Bibliothek, nur <c>item.in_use</c>).
     /// Im Job von <c>library-delete</c> fragt der Purger nicht.

@@ -2,15 +2,18 @@ namespace Snugshelf.Core.Entities;
 
 /// <summary>
 /// Eine Wiedergabe, die die Gesehen-Schwelle erreicht hat, ein importierter View oder eine manuelle Markierung
-/// (DATA_MODEL „Was ein <c>PlayEvent</c> ist“, D22, D28). Historie ist nie <c>PlaybackSession</c>. Ohne Import-Schlüssel
-/// bis M3.5 (DATA_MODEL „Migrationsreihenfolge“).
+/// (DATA_MODEL „Was ein <c>PlayEvent</c> ist“, D22, D28). Historie ist nie <c>PlaybackSession</c>. Import-Events tragen
+/// <see cref="ImportSourceId"/>, <see cref="SourceKey"/> und <see cref="SourceItemKey"/> (M3.5, D28, D90, D91).
 /// </summary>
 public sealed class PlayEvent : Entity
 {
     public Guid UserId { get; set; }
 
-    /// <summary>FK <c>RESTRICT</c>: Harte Löschung nur über die Teilnehmer, ab M3.5 nullbar für geparkte Import-Events.</summary>
-    public Guid ItemId { get; set; }
+    /// <summary>
+    /// FK <c>RESTRICT</c>: Harte Löschung nur über die Teilnehmer. <c>null</c> nur bei <see cref="PlayOrigin.Import"/>
+    /// (geparkt: Quell-Item ohne Treffer, zählt nirgends, D31, D47), als CHECK in beiden Providern.
+    /// </summary>
+    public Guid? ItemId { get; set; }
 
     public DateTimeOffset PlayedAt { get; set; }
 
@@ -23,6 +26,15 @@ public sealed class PlayEvent : Entity
     /// ein Event je Session. FK <c>SET NULL</c>, das Aufräumen der Sessions löscht nie Historie.
     /// </summary>
     public Guid? PlaybackSessionId { get; set; }
+
+    /// <summary>Quelle eines Import-Events, FK <c>RESTRICT</c> (Quellen werden nur archiviert, D44).</summary>
+    public Guid? ImportSourceId { get; set; }
+
+    /// <summary>Eintrag der Quelle samt Zeitpunkt (Plex <c>&lt;historyKey&gt;:&lt;viewedAt&gt;</c>, D90). Unique mit Quelle und User.</summary>
+    public string? SourceKey { get; set; }
+
+    /// <summary>Quell-Item, dem der Offset zugeordnet wird (D31, D91). Kein FK, gematchte Events überleben ein <c>purge</c> (D44).</summary>
+    public string? SourceItemKey { get; set; }
 }
 
 /// <summary>Herkunft eines <see cref="PlayEvent"/> (als Text gespeichert).</summary>

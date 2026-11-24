@@ -4,4 +4,8 @@
     <ProjectReference Include="../../src/Snugshelf.Import/Snugshelf.Import.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../fixtures/plex/paths/*.json" LinkBase="fixtures/plex/paths" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

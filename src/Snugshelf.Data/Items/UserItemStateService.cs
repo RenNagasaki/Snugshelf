@@ -111,7 +111,7 @@ public sealed class UserItemStateService(
             if (watchedChanged.Count > 0)
             {
                 var manual = await db.PlayEvents.AsNoTracking()
-                    .Where(e => e.UserId == userId && watchedChanged.Contains(e.ItemId) && e.Origin == PlayOrigin.Manual)
+                    .Where(e => e.UserId == userId && e.ItemId != null && watchedChanged.Contains(e.ItemId.Value) && e.Origin == PlayOrigin.Manual)
                     .Select(e => new { e.Id, e.ItemId, e.PlayedAt })
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
                 var last = manual.GroupBy(e => e.ItemId)

@@ -9,6 +9,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Notices;
+using Snugshelf.Import;
 using Snugshelf.Integrations;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata;
@@ -87,6 +88,7 @@ public static class SnugshelfHost
         services.AddSnugshelfIntegrations();
         services.AddSnugshelfBackup();
         services.AddSnugshelfStreaming();
+        services.AddSnugshelfImport();
         // Wiedergabe im Host (M3 Welle 0b): Fortschrittspuffer (Timer und Shutdown-Schritt 20), Timer session-timeout, Medien-Filter.
         services.AddSingleton<PlaybackWriteBuffer>();
         services.AddSingleton<IPlaybackWriteBuffer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());
@@ -171,6 +173,12 @@ public static class SnugshelfHost
         api.MapTranscodingEndpoints();
         api.MapActivityEndpoints();
         api.MapHistoryEndpoints();
+        // Andockstellen der M3.5-Pläne (Welle 0), jede in eigener Datei.
+        api.MapImportSourceEndpoints();
+        api.MapImportRunEndpoints();
+        api.MapImportMatchEndpoints();
+        api.MapUserExportEndpoints();
+        api.MapLibraryHistoryEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

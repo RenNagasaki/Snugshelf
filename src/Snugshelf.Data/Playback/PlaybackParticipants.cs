@@ -23,6 +23,9 @@ public sealed class PlaybackPurgeParticipant : IItemPurgeParticipant
 {
     public string Module => "streaming";
 
+    public Task<IReadOnlyList<string>> LockKeysAsync(SnugshelfDbContext db, PurgeReason reason, Guid libraryId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
     public async Task<PurgeRefusal?> CheckAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);

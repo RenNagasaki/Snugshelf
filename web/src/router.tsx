@@ -5,6 +5,7 @@ import * as activity from './routes/activity';
 import { collectSlots } from './item/slots';
 import * as auth from './routes/auth';
 import * as browse from './routes/browse';
+import * as importArea from './routes/import';
 import * as jobs from './routes/jobs';
 import * as item from './routes/item';
 import * as itemEdit from './routes/item-edit';
@@ -28,6 +29,7 @@ const areas = [
   activity,
   auth,
   browse,
+  importArea,
   item,
   itemEdit,
   itemState,
@@ -46,6 +48,7 @@ const routeTree = rootRoute.addChildren([
   ...activity.routes,
   ...auth.routes,
   ...browse.routes,
+  ...importArea.routes,
   ...item.routes,
   ...itemEdit.routes,
   ...itemState.routes,

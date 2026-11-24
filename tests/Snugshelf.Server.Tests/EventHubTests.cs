@@ -215,6 +215,7 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.LibraryChanged, true, false)]
     [InlineData(ClientEventTypes.Session, true, false)]
     [InlineData(ClientEventTypes.Progress, true, false)]
+    [InlineData(ClientEventTypes.ImportProgress, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));

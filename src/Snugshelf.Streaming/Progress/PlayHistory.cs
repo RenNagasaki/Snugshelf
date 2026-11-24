@@ -66,7 +66,7 @@ public sealed class PlayHistory(IDbContextFactory<SnugshelfDbContext> contexts) 
         var wanted = origins.ToList();
         var visible = db.VisibleItemsFor(viewer);
         var events = from e in db.PlayEvents.AsNoTracking()
-                     join i in visible on e.ItemId equals i.Id
+                     join i in visible on e.ItemId equals (Guid?)i.Id
                      where e.UserId == userId && wanted.Contains(e.Origin)
                      select e;
         if (after is { } c)
@@ -76,7 +76,7 @@ public sealed class PlayHistory(IDbContextFactory<SnugshelfDbContext> contexts) 
             events = events.Where(e => e.PlayedAt < at || (e.PlayedAt == at && e.Id.CompareTo(id) < 0));
         }
         var rows = await events.OrderByDescending(e => e.PlayedAt).ThenByDescending(e => e.Id)
-            .Select(e => new PlayHistoryRow(e.Id, e.PlayedAt, e.Origin, e.ItemId))
+            .Select(e => new PlayHistoryRow(e.Id, e.PlayedAt, e.Origin, e.ItemId!.Value))
             .Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
         string? next = null;
         if (rows.Count > limit)

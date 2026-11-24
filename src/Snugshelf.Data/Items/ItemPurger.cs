@@ -16,7 +16,7 @@ namespace Snugshelf.Data.Items;
 /// Ebenfalls nach dem Commit je Batch: beendete und gelöschte Sessions ans Register (D81, B-4).
 /// Bestandteile (externe IDs, Bilder, Metadaten-Zuordnungen, Versionen, Dateien, Spuren) gehen per FK <c>CASCADE</c> mit.
 /// <para>Locks: <c>scan:{lib}</c> und <c>cleanup-run</c>, bei <c>library-delete</c> dazu <c>trash</c>, über alle Batches.
-/// <c>import-source:{id}</c> kommt mit dem Import (M3.5), bis dahin gibt es keine Quellen.</para>
+/// Dazu die Schlüssel der Teilnehmer (<see cref="IItemPurgeParticipant.LockKeysAsync"/>, ab M3.5 <c>import-source:{id}</c>).</para>
 /// </summary>
 public sealed class ItemPurger(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -75,7 +75,8 @@ public sealed class ItemPurger(
             libraryId = found.Value;
         }
 
-        await using var held = await locks.AcquireAllAsync([JobLockKeys.Scan(libraryId), JobLockKeys.CleanupRun], cancellationToken).ConfigureAwait(false);
+        var keys = await ParticipantLockKeysAsync(PurgeReason.ItemPurge, libraryId, cancellationToken).ConfigureAwait(false);
+        await using var held = await locks.AcquireAllAsync([JobLockKeys.Scan(libraryId), JobLockKeys.CleanupRun, .. keys], cancellationToken).ConfigureAwait(false);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
@@ -116,11 +117,25 @@ public sealed class ItemPurger(
         return new PurgeResult(null, counters);
     }
 
+    /// <summary>
+    /// Locks der Teilnehmer (ab M3.5 die Quellen des Imports), vor dem Warten gelesen. Eine Quelle, die erst während des
+    /// Wartens dazukommt, scheitert danach am FK (<c>RESTRICT</c>) statt still mitgelöscht zu werden, der Job endet dann mit <c>Failed</c>.
+    /// </summary>
+    private async Task<List<string>> ParticipantLockKeysAsync(PurgeReason reason, Guid libraryId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var keys = new List<string>();
+        foreach (var participant in _participants)
+            keys.AddRange(await participant.LockKeysAsync(db, reason, libraryId, cancellationToken).ConfigureAwait(false));
+        return keys;
+    }
+
     public async Task<PurgeResult> DeleteLibraryAsync(Guid libraryId, Action<double> progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(progress);
+        var keys = await ParticipantLockKeysAsync(PurgeReason.LibraryDelete, libraryId, cancellationToken).ConfigureAwait(false);
         await using var held = await locks.AcquireAllAsync(
-            [JobLockKeys.Scan(libraryId), JobLockKeys.CleanupRun, JobLockKeys.Trash], cancellationToken).ConfigureAwait(false);
+            [JobLockKeys.Scan(libraryId), JobLockKeys.CleanupRun, JobLockKeys.Trash, .. keys], cancellationToken).ConfigureAwait(false);
 
         int total;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))

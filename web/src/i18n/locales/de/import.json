@@ -1,0 +1,34 @@
+{
+  "nav": {
+    "import": "Import"
+  },
+  "admin": {
+    "import": {
+      "title": "Import",
+      "pending": "Der Import der Wiedergabe-Historie folgt."
+    }
+  },
+  "errors": {
+    "import": {
+      "source_not_found": "Die Import-Quelle gibt es nicht.",
+      "source_type_unknown": "Diese Art von Quelle wird nicht unterstützt.",
+      "source_unreachable": "Die Quelle ist nicht erreichbar. Prüfe Adresse und Zugangsdaten.",
+      "source_exists": "Für diesen Server gibt es schon eine Quelle.",
+      "source_archived": "Die Quelle ist archiviert. Reaktiviere sie, statt sie neu anzulegen.",
+      "source_archived_readonly": "Bei einer archivierten Quelle lassen sich nur Pfad-Mapping und Bibliotheks-Zuordnung ändern.",
+      "source_not_archived": "Die Quelle ist nicht archiviert.",
+      "source_instance_mismatch": "Hinter der Adresse antwortet ein anderer Server. Ist der alte Server umgezogen, bestätige den neuen.",
+      "source_library_mapped": "Diese Quell-Bibliothek ist schon einer Bibliothek zugeordnet.",
+      "run_active": "Für diese Quelle läuft schon ein Import.",
+      "run_not_found": "Den Import-Lauf gibt es nicht.",
+      "scan_wait_expired": "Der Import hat zu lange auf den Scan der Bibliotheken gewartet.",
+      "baseline_not_eligible": "Dieser Lauf kann die Historie nicht als vollständig bestätigen.",
+      "kind_mismatch": "Das Item hat eine andere Art als das Quell-Item.",
+      "item_not_found": "Das Item gibt es nicht.",
+      "item_not_eligible": "Das Item liegt nicht in einer zugeordneten Bibliothek oder ist entfernt.",
+      "match_not_manual": "Diese Zuordnung ist nicht manuell.",
+      "batch_too_large": "Höchstens 500 Zuordnungen auf einmal.",
+      "batch_duplicate": "Ein Quell-Item steht mehrfach in der Liste."
+    }
+  }
+}

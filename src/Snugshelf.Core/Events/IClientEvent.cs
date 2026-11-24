@@ -58,4 +58,7 @@ public static class ClientEventTypes
 
     /// <summary>Fortschritt einer Session (Weiterschauen in anderen Tabs, M3, D81 M-3). Nur der eigene User, auch nicht Admins.</summary>
     public const string Progress = "progress";
+
+    /// <summary>Fortschritt und Zähler eines Import-Laufs oder Neuabgleichs (M3.5, ARCHITECTURE §7 „Import-Fortschritt“). Nur Admins.</summary>
+    public const string ImportProgress = "import-progress";
 }

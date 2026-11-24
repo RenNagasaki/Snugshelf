@@ -1,11 +1,12 @@
 using Snugshelf.Core.Entities;
 
-namespace Snugshelf.Scanning;
+namespace Snugshelf.Core.Items;
 
 /// <summary>
 /// <c>AddedAt</c> nach Rangfolge statt Minimum (D19, ARCHITECTURE §5): belastbare Quellen (*arr-<c>dateAdded</c>, NFO
 /// <c>&lt;dateadded&gt;</c>, ein Import) vor der MTime, die nur beim Erst-Scan eines Ordners zählt, sonst der Fundzeitpunkt.
 /// Entpacker (SABnzbd, NZBGet über unrar/7z), <c>rsync -a</c> und <c>cp -p</c> erhalten alte MTimes, deshalb nie das Minimum.
+/// Liegt in Core, weil Scan und Import (D92) dieselbe Rangfolge brauchen (Review Restplan H-6).
 /// </summary>
 public static class AddedAtRules
 {
@@ -43,6 +44,24 @@ public static class AddedAtRules
         if (current is not (AddedAtSource.MTime or AddedAtSource.Scan))
             return null;
         return Reliable(now, arrDateAdded, nfoDateAdded);
+    }
+
+    /// <summary>
+    /// <c>AddedAt</c> aus einem Import (D19, D92). Belastbar (Fundzeitpunkt der Quelle) wirkt wie <see cref="AddedAtSource.Import"/>:
+    /// ersetzt <c>MTime</c>/<c>Scan</c> in beide Richtungen, <c>Arr</c>/<c>Nfo</c>/<c>Import</c> nur, wenn früher. Nicht
+    /// belastbar (Dateizeit, die die Quelle übernommen hat) wirkt wie die eigene MTime: ersetzt nur einen <c>Scan</c>-Wert
+    /// und nur, wenn früher. Unplausible Werte (vor 1990, in der Zukunft) ändern nie etwas. <c>null</c> = unverändert.
+    /// </summary>
+    public static (DateTimeOffset At, AddedAtSource Source)? ApplyImport(
+        DateTimeOffset current, AddedAtSource currentSource, DateTimeOffset imported, bool reliable, DateTimeOffset now)
+    {
+        if (!IsPlausible(imported, now))
+            return null;
+        if (!reliable)
+            return currentSource == AddedAtSource.Scan && imported < current ? (imported, AddedAtSource.MTime) : null;
+        if (currentSource is AddedAtSource.MTime or AddedAtSource.Scan)
+            return (imported, AddedAtSource.Import);
+        return imported < current ? (imported, AddedAtSource.Import) : null;
     }
 
     /// <summary>Das Minimum der plausiblen belastbaren Quellen, bei Gleichstand *arr.</summary>

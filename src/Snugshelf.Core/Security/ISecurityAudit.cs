@@ -38,6 +38,21 @@ public enum SecurityAuditKind
 
     /// <summary>Webhook-Secret einer *arr-Instanz ausgegeben (Anlegen oder Neusetzen), <c>Detail.renewed</c> unterscheidet.</summary>
     ArrWebhookSecretIssued,
+
+    /// <summary>Import-Quelle archiviert (<c>DELETE /import/sources/{id}</c>, D44), <c>Detail</c> mit Quell-Id und Typ.</summary>
+    ImportSourceArchived,
+
+    /// <summary>Archivierte Quelle endgültig bereinigt (<c>?purge=true</c>, Job <c>import-purge</c>, D44), <c>Detail</c> mit Zählern (Review Restplan N-7).</summary>
+    ImportSourcePurged,
+
+    /// <summary>Quelle reaktiviert (D46), <c>Detail.newInstance</c> bei <c>acceptNewInstance</c>.</summary>
+    ImportSourceReactivated,
+
+    /// <summary><c>HistoryBaselineAt</c> gesetzt (Lauf, <c>confirm-baseline</c> oder <c>POST /libraries/{id}/history-baseline</c>, D19), <c>Detail</c> mit Bibliotheks-Ids und Weg.</summary>
+    HistoryBaselineSet,
+
+    /// <summary>Ein Admin hat die Daten eines anderen Users exportiert (<c>GET /users/{id}/export</c>, Review Restplan N-7), <c>Detail.scope</c>.</summary>
+    UserDataExported,
 }
 
 /// <summary>

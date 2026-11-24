@@ -295,6 +295,285 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("Genre", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportAccountMap", b =>
+                {
+                    b.Property<Guid>("ImportSourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceAccountKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ImportSourceId", "SourceAccountKey");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ImportAccountMap", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportRecord", b =>
+                {
+                    b.Property<Guid>("ImportSourceItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Hash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ImportedPlayOffset")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastPlayedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceState")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("ImportSourceItemId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ImportRecord", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DryRun")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ImportSourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Report")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("ImportSourceId", "StartedAt");
+
+                    b.ToTable("ImportRun", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ConfigEncrypted")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastSuccessAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaxImportAgeHours")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("ParallelMode")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PathMappings")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Schedule")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("SourceInstanceKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Type", "SourceInstanceKey")
+                        .IsUnique();
+
+                    b.ToTable("ImportSource", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSourceItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IdentityHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("ImportSourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("MatchedBy")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("MissingSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceExternalIds")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<string>("SourceItemKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("SourceLibraryKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("SourcePath")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("ImportSourceId", "SourceItemKey")
+                        .IsUnique();
+
+                    b.HasIndex("ImportSourceId", "SourcePath");
+
+                    b.HasIndex("ImportSourceId", "Status");
+
+                    b.ToTable("ImportSourceItem", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ImportSourceItem_MatchedHasItem", "(\"Status\" = 'Matched' AND \"ItemId\" IS NOT NULL) OR (\"Status\" <> 'Matched' AND \"ItemId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSourceItemKey", b =>
+                {
+                    b.Property<Guid>("ImportSourceItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Value")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("ImportSourceItemId", "Provider", "Value");
+
+                    b.HasIndex("Provider", "Value");
+
+                    b.ToTable("ImportSourceItemKey", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSourceLibrary", b =>
+                {
+                    b.Property<Guid>("ImportSourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceLibraryKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ImportSourceId", "SourceLibraryKey");
+
+                    b.HasIndex("LibraryId");
+
+                    b.ToTable("ImportSourceLibrary", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.Invitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -931,7 +1210,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<long?>("DurationTicks")
                         .HasColumnType("bigint");
 
-                    b.Property<Guid>("ItemId")
+                    b.Property<Guid?>("ImportSourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ItemId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Origin")
@@ -945,6 +1227,14 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<DateTimeOffset>("PlayedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("SourceItemKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("SourceKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -957,11 +1247,24 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("ItemId", "PlayedAt");
 
+                    b.HasIndex("ImportSourceId", "SourceItemKey", "UserId")
+                        .HasDatabaseName("IX_PlayEvent_ImportSourceItem");
+
+                    b.HasIndex("ImportSourceId", "UserId", "SourceKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PlayEvent_ImportKey")
+                        .HasFilter("\"ImportSourceId\" IS NOT NULL");
+
                     b.HasIndex("UserId", "ItemId", "PlayedAt");
 
                     b.HasIndex("UserId", "PlayedAt", "Id");
 
-                    b.ToTable("PlayEvent", (string)null);
+                    b.ToTable("PlayEvent", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlayEvent_ImportKeys", "(\"Origin\" = 'Import' AND \"ImportSourceId\" IS NOT NULL AND \"SourceKey\" IS NOT NULL AND \"SourceItemKey\" IS NOT NULL) OR (\"Origin\" <> 'Import' AND \"ImportSourceId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_PlayEvent_ItemOnlyParkedForImport", "\"ItemId\" IS NOT NULL OR \"Origin\" = 'Import'");
+                        });
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.PlaybackSession", b =>
@@ -1379,6 +1682,87 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportAccountMap", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSource", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportRecord", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSourceItem", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportRun", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSource", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSourceItem", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSource", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSourceItemKey", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSourceItem", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ImportSourceLibrary", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSource", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.Invitation", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.User", null)
@@ -1515,11 +1899,15 @@ namespace Snugshelf.Data.Postgres.Migrations
 
             modelBuilder.Entity("Snugshelf.Core.Entities.PlayEvent", b =>
                 {
+                    b.HasOne("Snugshelf.Core.Entities.ImportSource", null)
+                        .WithMany()
+                        .HasForeignKey("ImportSourceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Snugshelf.Core.Entities.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Snugshelf.Core.Entities.PlaybackSession", null)
                         .WithMany()

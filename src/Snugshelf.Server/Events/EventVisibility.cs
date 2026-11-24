@@ -25,7 +25,7 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
         ArgumentNullException.ThrowIfNull(clientEvent);
         return clientEvent.EventType switch
         {
-            ClientEventTypes.Notice or ClientEventTypes.Job => subscriber.IsAdmin,
+            ClientEventTypes.Notice or ClientEventTypes.Job or ClientEventTypes.ImportProgress => subscriber.IsAdmin,
             ClientEventTypes.ServerUpdated or ClientEventTypes.Resync => true,
             ClientEventTypes.Item or ClientEventTypes.ItemMerged =>
                 clientEvent is IItemClientEvent item ? CanSeeItem(subscriber, item) : subscriber.IsAdmin,

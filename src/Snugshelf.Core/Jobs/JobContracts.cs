@@ -51,6 +51,7 @@ public static class JobKinds
         new Dictionary<string, Func<string, string, string>>(StringComparer.Ordinal)
         {
             [Scan] = ScanJobParameters.MergeJson,
+            [ImportRematch] = Import.ImportRematchJobParameters.MergeJson,
             [MetadataRefresh] = Metadata.MetadataRefreshJobParameters.MergeJson,
         };
 }

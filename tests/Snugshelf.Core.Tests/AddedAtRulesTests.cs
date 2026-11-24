@@ -1,6 +1,7 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 
-namespace Snugshelf.Scanning.Tests;
+namespace Snugshelf.Core.Tests;
 
 /// <summary>
 /// <c>AddedAt</c>-Rangfolge (D19, ARCHITECTURE §5) mit den beiden Pflichtfällen der Roadmap und Belegen für alte MTimes:
@@ -64,5 +65,40 @@ public class AddedAtRulesTests
         Assert.Null(AddedAtRules.Reapply(AddedAtSource.Nfo, Today, arr, null));
         Assert.Null(AddedAtRules.Reapply(AddedAtSource.Import, Today, arr, null));
         Assert.Null(AddedAtRules.Reapply(AddedAtSource.Scan, Today, null, null));
+    }
+
+    [Fact]
+    public void Reliable_import_replaces_mtime_and_scan_in_both_directions()
+    {
+        var plex = new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal((plex, AddedAtSource.Import), AddedAtRules.ApplyImport(MTime2019, AddedAtSource.MTime, plex, reliable: true, Today));
+        Assert.Equal((plex, AddedAtSource.Import), AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, plex, reliable: true, Today));
+    }
+
+    [Fact]
+    public void Reliable_import_moves_reliable_values_only_earlier()
+    {
+        var arr = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var earlier = arr.AddDays(-10);
+        Assert.Equal((earlier, AddedAtSource.Import), AddedAtRules.ApplyImport(arr, AddedAtSource.Arr, earlier, reliable: true, Today));
+        Assert.Null(AddedAtRules.ApplyImport(arr, AddedAtSource.Arr, arr.AddDays(10), reliable: true, Today));
+        Assert.Null(AddedAtRules.ApplyImport(arr, AddedAtSource.Import, arr, reliable: true, Today));
+    }
+
+    [Fact]
+    public void File_time_from_the_source_only_replaces_a_later_scan_value()
+    {
+        Assert.Equal((MTime2019, AddedAtSource.MTime), AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, MTime2019, reliable: false, Today));
+        Assert.Null(AddedAtRules.ApplyImport(MTime2019.AddDays(1), AddedAtSource.MTime, MTime2019, reliable: false, Today));
+        Assert.Null(AddedAtRules.ApplyImport(Today, AddedAtSource.Arr, MTime2019, reliable: false, Today));
+        Assert.Null(AddedAtRules.ApplyImport(MTime2019.AddDays(-1), AddedAtSource.Scan, MTime2019, reliable: false, Today));
+    }
+
+    [Fact]
+    public void Implausible_import_values_change_nothing()
+    {
+        var ancient = new DateTimeOffset(1985, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Null(AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, ancient, reliable: true, Today));
+        Assert.Null(AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, Today.AddDays(2), reliable: true, Today));
     }
 }

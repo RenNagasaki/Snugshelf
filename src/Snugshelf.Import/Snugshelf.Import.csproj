@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- Data Protection (Verbindung der Quellen), IHttpClientFactory und Hosting aus dem Shared Framework, keine Pakete. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
   </ItemGroup>
 

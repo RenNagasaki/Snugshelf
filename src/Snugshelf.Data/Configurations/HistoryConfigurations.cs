@@ -11,7 +11,15 @@ internal sealed class PlayEventConfiguration : IEntityTypeConfiguration<PlayEven
 {
     public void Configure(EntityTypeBuilder<PlayEvent> builder)
     {
-        builder.ToTable("PlayEvent");
+        // M3.5 (D31, D47): ItemId nur bei Import-Events leer (geparkt).
+        builder.ToTable("PlayEvent", t =>
+        {
+            t.HasCheckConstraint("CK_PlayEvent_ItemOnlyParkedForImport", "\"ItemId\" IS NOT NULL OR \"Origin\" = 'Import'");
+            // Import-Events immer mit Quelle und beiden Schlüsseln, sonst greift der Dedupe-Index nicht (D28).
+            t.HasCheckConstraint("CK_PlayEvent_ImportKeys",
+                "(\"Origin\" = 'Import' AND \"ImportSourceId\" IS NOT NULL AND \"SourceKey\" IS NOT NULL AND \"SourceItemKey\" IS NOT NULL)"
+                + " OR (\"Origin\" <> 'Import' AND \"ImportSourceId\" IS NULL)");
+        });
         builder.Property(e => e.Origin).HasConversion<string>().HasMaxLength(16);
         builder.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Restrict);
@@ -23,6 +31,13 @@ internal sealed class PlayEventConfiguration : IEntityTypeConfiguration<PlayEven
         builder.HasOne<PlaybackSession>().WithMany().HasForeignKey(e => e.PlaybackSessionId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(e => e.PlaybackSessionId).IsUnique().HasFilter("\"PlaybackSessionId\" IS NOT NULL")
             .HasDatabaseName("IX_PlayEvent_PerSession");
+        // M3.5 (D28, D90): Dedupe der Import-Events, partiell (beide Provider), dazu Offset und Mitziehen geparkter Events.
+        builder.Property(e => e.SourceKey).HasMaxLength(512);
+        builder.Property(e => e.SourceItemKey).HasMaxLength(512);
+        builder.HasOne<ImportSource>().WithMany().HasForeignKey(e => e.ImportSourceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.ImportSourceId, e.UserId, e.SourceKey }).IsUnique()
+            .HasFilter("\"ImportSourceId\" IS NOT NULL").HasDatabaseName("IX_PlayEvent_ImportKey");
+        builder.HasIndex(e => new { e.ImportSourceId, e.SourceItemKey, e.UserId }).HasDatabaseName("IX_PlayEvent_ImportSourceItem");
     }
 }
 
