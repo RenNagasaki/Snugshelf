@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import {
+  accountChoice,
+  canConfirmBaseline,
+  draftFromSource,
+  latestExecutedRunId,
+  parseImportProgress,
+  toAccountAssignments,
+  toSourceUpdate,
+  type ImportRunView,
+} from './model';
+import { report, run, source } from './testData';
+
+describe('parseImportProgress', () => {
+  it('liest das Event und begrenzt den Fortschritt', () => {
+    const parsed = parseImportProgress(
+      JSON.stringify({ jobId: 'j', runId: 'r', importSourceId: 's', phase: 'states', progress: 1.5, counters: { imported: 3, bad: 'x', parked: '4' } }),
+    );
+    expect(parsed).toEqual({ jobId: 'j', runId: 'r', importSourceId: 's', phase: 'states', progress: 1, counters: { imported: 3, parked: 4 } });
+  });
+
+  it('nimmt Neuabgleiche ohne Lauf und verwirft Unbrauchbares', () => {
+    expect(parseImportProgress(JSON.stringify({ jobId: 'j', runId: null, importSourceId: null, phase: 'p', progress: 0.5, counters: {} }))?.runId).toBeNull();
+    expect(parseImportProgress('kein json')).toBeNull();
+    expect(parseImportProgress(JSON.stringify({ phase: 'p' }))).toBeNull();
+  });
+});
+
+describe('toSourceUpdate', () => {
+  it('schickt ohne Änderung nur die Pflichtfelder', () => {
+    expect(toSourceUpdate(draftFromSource(source), source)).toEqual({ clearSchedule: false, acceptNewInstance: false });
+  });
+
+  it('schickt nur geänderte Felder, ein geleerter Zeitplan wird clearSchedule', () => {
+    const draft = { ...draftFromSource(source), name: ' Neu ', schedule: '', token: 'secret', parallelMode: true, maxImportAgeHours: '12' };
+    expect(toSourceUpdate(draft, source, true)).toEqual({
+      clearSchedule: true,
+      acceptNewInstance: true,
+      name: 'Neu',
+      token: 'secret',
+      parallelMode: true,
+      maxImportAgeHours: 12,
+    });
+  });
+
+  it('nimmt Zuordnung und Pfad-Mapping, leere Zeilen und „nicht importieren“ fallen weg', () => {
+    const draft = {
+      ...draftFromSource(source),
+      mappings: [{ from: ' /data/tv ', to: '/media/tv' }, { from: '', to: '' }],
+      libraries: { '1': '', '2': 'lib-2' },
+    };
+    expect(toSourceUpdate(draft, source)).toEqual({
+      clearSchedule: false,
+      acceptNewInstance: false,
+      pathMappings: [{ from: '/data/tv', to: '/media/tv' }],
+      libraries: [{ sourceLibraryKey: '2', libraryId: 'lib-2' }],
+    });
+  });
+
+  it('schickt bei archivierten Quellen nur Pfad-Mapping und Zuordnung (D44)', () => {
+    const archived = { ...source, archivedAt: '2026-11-24T11:00:00Z', url: null };
+    const draft = { ...draftFromSource(archived), name: 'Anders', schedule: '', mappings: [] };
+    expect(toSourceUpdate(draft, archived)).toEqual({ clearSchedule: false, acceptNewInstance: false, pathMappings: [] });
+  });
+});
+
+describe('Baseline bestätigen', () => {
+  it('nur am jüngsten ausgeführten Lauf, nicht bei vorübergehend nicht lesbaren Accounts', () => {
+    const runs = [run('dry', { dryRun: true }), run('new', { report }), run('old', { report })];
+    const latest = latestExecutedRunId(runs);
+    expect(latest).toBe('new');
+    expect(canConfirmBaseline(runs[1] as ImportRunView, latest)).toBe(true);
+    expect(canConfirmBaseline(runs[2] as ImportRunView, latest)).toBe(false);
+    expect(canConfirmBaseline(run('new', { report: { ...report, accountsUnavailable: ['acc-3'] } }), latest)).toBe(false);
+    expect(canConfirmBaseline(run('new', { report: { ...report, baselineSet: true } }), latest)).toBe(false);
+    expect(canConfirmBaseline(run('new', { report, status: 'failed' }), latest)).toBe(false);
+  });
+});
+
+describe('Account-Zuordnung', () => {
+  it('belegt mit Zuordnung oder Vorschlag vor und schickt nur Entschiedenes', () => {
+    expect(accountChoice({ sourceAccountKey: 'a', name: 'A', access: 'full', mapped: true, userId: null, suggestedUserId: 'u1' })).toBe('skip');
+    expect(accountChoice({ sourceAccountKey: 'a', name: 'A', access: 'full', mapped: false, userId: null, suggestedUserId: 'u1' })).toBe('u1');
+    expect(accountChoice({ sourceAccountKey: 'a', name: 'A', access: 'full', mapped: false, userId: null, suggestedUserId: null })).toBe('');
+    expect(toAccountAssignments({ a: 'u1', b: 'skip', c: '' })).toEqual([
+      { sourceAccountKey: 'a', userId: 'u1' },
+      { sourceAccountKey: 'b', userId: null },
+    ]);
+  });
+});
