@@ -521,7 +521,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm that the library has no earlier history; sets HistoryBaselineAt (default now, never later than now). 404 library.not_found, 409 library.deleting. */
+        /** Confirm that the library has no earlier history; sets HistoryBaselineAt (default now, never later than now). 400 request.invalid, 404 library.not_found, 409 library.deleting. */
         post: operations["setLibraryHistoryBaseline"];
         delete?: never;
         options?: never;
@@ -1307,10 +1307,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Runs, newest first, optionally of one source. */
+        /** Runs, newest first, optionally of one source. Without report (report = null), the report comes with GET /import/runs/{id}. */
         get: operations["listImportRuns"];
         put?: never;
-        /** Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active. */
+        /**
+         * Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.
+         * @description Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.
+         */
         post: operations["startImportRun"];
         delete?: never;
         options?: never;
@@ -1325,7 +1328,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A run with its report. format=csv returns the report as CSV (text/csv). */
+        /** A run with its report (at most 500 unmatched items, unmatchedItemsTruncated). format=csv returns the whole report as CSV (text/csv). 404 import.run_not_found. */
         get: operations["getImportRun"];
         put?: never;
         post?: never;
@@ -1344,7 +1347,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm accounts with read gaps and set HistoryBaselineAt for the libraries of the run (D19). 409 import.baseline_not_eligible. */
+        /** Confirm accounts with read gaps and set HistoryBaselineAt for the libraries of the run's source (D19, D95). Only the newest executed run; idempotent once set. 404 import.run_not_found, 409 import.baseline_not_eligible. */
         post: operations["confirmImportBaseline"];
         delete?: never;
         options?: never;
@@ -3729,6 +3732,15 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryBaselineView"];
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -3758,15 +3770,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6947,15 +6950,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     startImportRun: {
@@ -6965,9 +6959,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["ImportRunCreate"];
+                "application/json": components["schemas"]["ImportRunCreate"];
             };
         };
         responses: {
@@ -7016,15 +7010,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     getImportRun: {
@@ -7049,6 +7034,15 @@ export interface operations {
                     "text/csv": string;
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -7069,15 +7063,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7136,15 +7121,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
