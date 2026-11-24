@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- synthetisch (2026-11-24, m35-plex): Form von plex.tv GET /api/servers/{machineIdentifier}/shared_servers nach python-plexapi
+     (MyPlexUser.get_token liest SharedServer@accessToken je userID). 1001 Home-User, 1002 Freund; 1003 fehlt (ehemaliger Freund).
+     Tokens, Namen und Mails erfunden. -->
+<MediaContainer friendlyName="myPlex" identifier="com.plexapp.plugins.myplex" machineIdentifier="8a65ef3e7f42e27a47b33e5aeb894562a5e40640" size="2">
+  <SharedServer id="501" username="heim" email="heim@example.org" userID="1001" accessToken="synthetic-home-token-1001" name="Server" acceptedAt="1700000000" invitedAt="1700000000" allowSync="0" owned="0" home="1">
+    <Section id="1" key="1" title="Filme" type="movie" shared="1"/>
+    <Section id="2" key="2" title="Serien" type="show" shared="1"/>
+  </SharedServer>
+  <SharedServer id="502" username="freundin" email="freundin@example.org" userID="1002" accessToken="synthetic-friend-token-1002" name="Server" acceptedAt="1700000000" invitedAt="1700000000" allowSync="0" owned="0" home="0">
+    <Section id="3" key="3" title="Serien Freund" type="show" shared="1"/>
+  </SharedServer>
+</MediaContainer>

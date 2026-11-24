@@ -5,7 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../fixtures/plex/paths/*.json" LinkBase="fixtures/plex/paths" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/plex/**/*" LinkBase="fixtures/plex" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

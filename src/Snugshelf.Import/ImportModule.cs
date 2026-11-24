@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Import.Plex;
 using Snugshelf.Import.Sources;
 
 namespace Snugshelf.Import;
@@ -21,6 +22,7 @@ public static class ImportModule
     {
         services.AddSingleton<ImportSourceConnections>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
+        services.AddSnugshelfPlexSource();
         services.AddSingleton<WatchHistorySources>();
         return services;
     }

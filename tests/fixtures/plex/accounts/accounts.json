@@ -1,0 +1,14 @@
+{
+  "_source": "synthetisch (2026-11-24, m35-plex) in der Form von fresh-servers/a-accounts.json: die vier Accounts aus real-anonymized/history-all-three-accounts.json (1 Owner, 1001 Home-User, 1002 Freund, 1003 ehemaliger Freund ohne Token) plus der System-Eintrag 0. Namen erfunden.",
+  "MediaContainer": {
+    "size": 5,
+    "identifier": "com.plexapp.system.accounts",
+    "Account": [
+      { "id": 0, "key": "/accounts/0", "name": "", "thumb": "" },
+      { "id": 1, "key": "/accounts/1", "name": "Besitzer", "thumb": "" },
+      { "id": 1001, "key": "/accounts/1001", "name": "Heim", "thumb": "" },
+      { "id": 1002, "key": "/accounts/1002", "name": "Freundin", "thumb": "" },
+      { "id": 1003, "key": "/accounts/1003", "name": "Ehemalig", "thumb": "" }
+    ]
+  }
+}
