@@ -1,0 +1,24 @@
+{
+  "_source": "synthetisch (2026-11-24, m35-plex): Form von GET /status/sessions (offizielle Spec 1.2.3: Metadata mit ratingKey, guid, librarySectionID, viewOffset in ms, User.id). Eine Wiedergabe des Home-Users 1001, ein Eintrag ohne User (übersprungen).",
+  "MediaContainer": {
+    "size": 2,
+    "Metadata": [
+      {
+        "ratingKey": "304",
+        "guid": "plex://synthetic/304",
+        "librarySectionID": "1",
+        "type": "movie",
+        "viewOffset": 125000,
+        "User": { "id": "1001", "title": "Heim" },
+        "Player": { "state": "playing" }
+      },
+      {
+        "ratingKey": "315",
+        "guid": "plex://synthetic/315",
+        "librarySectionID": "1",
+        "type": "movie",
+        "viewOffset": 1000
+      }
+    ]
+  }
+}

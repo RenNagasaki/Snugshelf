@@ -1,0 +1,823 @@
+{
+  "_source": "synthetisch (2026-11-24, m35-plex): Bibliotheken zu den ratingKeys aus real-anonymized/history-all-three-accounts.json, damit die History der drei Accounts abbildbar ist. guid und IDs erfunden. Abschnitt 6 ist leer (gelöschte Items, History ohne ratingKey). 'states' = eigener Zustand je Account (Liste mit dessen Token), 'visibleSections' = Bibliotheken je Token.",
+  "sections": [
+    {
+      "key": "1",
+      "type": "movie",
+      "title": "Filme",
+      "createdAt": 1600000000,
+      "Metadata": [
+        {
+          "ratingKey": "46730",
+          "type": "movie",
+          "guid": "plex://synthetic/46730",
+          "title": "movie 46730",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5046730"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/movies/S1/46730.mkv"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ratingKey": "304",
+          "type": "movie",
+          "guid": "plex://synthetic/304",
+          "title": "movie 304",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5000304"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/movies/S1/304.mkv"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ratingKey": "315",
+          "type": "movie",
+          "guid": "plex://synthetic/315",
+          "title": "movie 315",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5000315"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/movies/S1/315.mkv"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ratingKey": "76197",
+          "type": "movie",
+          "guid": "plex://synthetic/76197",
+          "title": "movie 76197",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5076197"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/movies/S1/76197.mkv"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ratingKey": "885",
+          "type": "movie",
+          "guid": "plex://synthetic/885",
+          "title": "movie 885",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5000885"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/movies/S1/885.mkv"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "2",
+      "type": "show",
+      "title": "Serien",
+      "createdAt": 1600000000,
+      "Metadata": [
+        {
+          "ratingKey": "15338",
+          "type": "episode",
+          "guid": "plex://synthetic/15338",
+          "title": "episode 15338",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5015338"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/15338.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 13,
+          "index": 8
+        },
+        {
+          "ratingKey": "9509",
+          "type": "episode",
+          "guid": "plex://synthetic/9509",
+          "title": "episode 9509",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5009509"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/9509.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 7,
+          "index": 1
+        },
+        {
+          "ratingKey": "80178",
+          "type": "episode",
+          "guid": "plex://synthetic/80178",
+          "title": "episode 80178",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5080178"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/80178.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 2,
+          "index": 1
+        },
+        {
+          "ratingKey": "80179",
+          "type": "episode",
+          "guid": "plex://synthetic/80179",
+          "title": "episode 80179",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5080179"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/80179.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 2,
+          "index": 2
+        },
+        {
+          "ratingKey": "80390",
+          "type": "episode",
+          "guid": "plex://synthetic/80390",
+          "title": "episode 80390",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5080390"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/80390.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 2,
+          "index": 3
+        },
+        {
+          "ratingKey": "12465",
+          "type": "episode",
+          "guid": "plex://synthetic/12465",
+          "title": "episode 12465",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5012465"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/12465.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 1,
+          "index": 1
+        },
+        {
+          "ratingKey": "12466",
+          "type": "episode",
+          "guid": "plex://synthetic/12466",
+          "title": "episode 12466",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5012466"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/12466.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 1,
+          "index": 2
+        },
+        {
+          "ratingKey": "12467",
+          "type": "episode",
+          "guid": "plex://synthetic/12467",
+          "title": "episode 12467",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5012467"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/12467.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 1,
+          "index": 3
+        },
+        {
+          "ratingKey": "12468",
+          "type": "episode",
+          "guid": "plex://synthetic/12468",
+          "title": "episode 12468",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5012468"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/12468.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 1,
+          "index": 4
+        },
+        {
+          "ratingKey": "12469",
+          "type": "episode",
+          "guid": "plex://synthetic/12469",
+          "title": "episode 12469",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5012469"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/12469.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 1,
+          "index": 5
+        },
+        {
+          "ratingKey": "9510",
+          "type": "episode",
+          "guid": "plex://synthetic/9510",
+          "title": "episode 9510",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5009510"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/9510.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 7,
+          "index": 2
+        },
+        {
+          "ratingKey": "9511",
+          "type": "episode",
+          "guid": "plex://synthetic/9511",
+          "title": "episode 9511",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5009511"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/9511.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 7,
+          "index": 3
+        },
+        {
+          "ratingKey": "9512",
+          "type": "episode",
+          "guid": "plex://synthetic/9512",
+          "title": "episode 9512",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5009512"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/9512.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 7,
+          "index": 4
+        },
+        {
+          "ratingKey": "9513",
+          "type": "episode",
+          "guid": "plex://synthetic/9513",
+          "title": "episode 9513",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5009513"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S2/9513.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "2000",
+          "parentIndex": 7,
+          "index": 5
+        }
+      ]
+    },
+    {
+      "key": "3",
+      "type": "show",
+      "title": "Serien Freund",
+      "createdAt": 1600000000,
+      "Metadata": [
+        {
+          "ratingKey": "80163",
+          "type": "episode",
+          "guid": "plex://synthetic/80163",
+          "title": "episode 80163",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5080163"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/80163.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 4
+        },
+        {
+          "ratingKey": "199416",
+          "type": "episode",
+          "guid": "plex://synthetic/199416",
+          "title": "episode 199416",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5199416"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/199416.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 2
+        },
+        {
+          "ratingKey": "199417",
+          "type": "episode",
+          "guid": "plex://synthetic/199417",
+          "title": "episode 199417",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5199417"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/199417.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 3
+        },
+        {
+          "ratingKey": "199418",
+          "type": "episode",
+          "guid": "plex://synthetic/199418",
+          "title": "episode 199418",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5199418"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/199418.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 4
+        },
+        {
+          "ratingKey": "28040",
+          "type": "episode",
+          "guid": "plex://synthetic/28040",
+          "title": "episode 28040",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5028040"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/28040.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 1
+        },
+        {
+          "ratingKey": "28041",
+          "type": "episode",
+          "guid": "plex://synthetic/28041",
+          "title": "episode 28041",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5028041"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/28041.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 2
+        },
+        {
+          "ratingKey": "28042",
+          "type": "episode",
+          "guid": "plex://synthetic/28042",
+          "title": "episode 28042",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5028042"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/28042.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 3
+        },
+        {
+          "ratingKey": "25363",
+          "type": "episode",
+          "guid": "plex://synthetic/25363",
+          "title": "episode 25363",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5025363"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/25363.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 1
+        },
+        {
+          "ratingKey": "25364",
+          "type": "episode",
+          "guid": "plex://synthetic/25364",
+          "title": "episode 25364",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5025364"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/25364.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 2
+        },
+        {
+          "ratingKey": "25365",
+          "type": "episode",
+          "guid": "plex://synthetic/25365",
+          "title": "episode 25365",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5025365"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/25365.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 3
+        },
+        {
+          "ratingKey": "25366",
+          "type": "episode",
+          "guid": "plex://synthetic/25366",
+          "title": "episode 25366",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5025366"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/25366.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 4
+        },
+        {
+          "ratingKey": "25367",
+          "type": "episode",
+          "guid": "plex://synthetic/25367",
+          "title": "episode 25367",
+          "addedAt": 1650000000,
+          "Guid": [
+            {
+              "id": "tmdb://5025367"
+            }
+          ],
+          "Media": [
+            {
+              "Part": [
+                {
+                  "file": "/data/tv/S3/25367.mkv"
+                }
+              ]
+            }
+          ],
+          "grandparentRatingKey": "3000",
+          "parentIndex": 1,
+          "index": 5
+        }
+      ]
+    },
+    {
+      "key": "6",
+      "type": "show",
+      "title": "Serien alt",
+      "createdAt": 1600000000,
+      "Metadata": []
+    }
+  ],
+  "states": {
+    "1": {
+      "76197": {
+        "viewCount": 2,
+        "lastViewedAt": 1731830005,
+        "userRating": 8.0
+      },
+      "885": {
+        "viewCount": 3,
+        "lastViewedAt": 1732013899
+      },
+      "9509": {
+        "viewCount": 0,
+        "viewOffset": 600000,
+        "lastViewedAt": 1760000000
+      },
+      "15338": {
+        "viewCount": 1,
+        "lastViewedAt": 1728135229
+      }
+    },
+    "1001": {
+      "304": {
+        "viewCount": 4,
+        "lastViewedAt": 1730929361,
+        "userRating": 9.0
+      },
+      "315": {
+        "viewCount": 1,
+        "lastViewedAt": 1730852192
+      }
+    },
+    "1002": {
+      "80163": {
+        "viewCount": 1,
+        "lastViewedAt": 1727166691
+      },
+      "28040": {
+        "viewCount": 0,
+        "userRating": 6.5
+      }
+    }
+  },
+  "visibleSections": {
+    "1": [
+      "1",
+      "2",
+      "3",
+      "6"
+    ],
+    "1001": [
+      "1",
+      "2"
+    ],
+    "1002": [
+      "3"
+    ]
+  }
+}

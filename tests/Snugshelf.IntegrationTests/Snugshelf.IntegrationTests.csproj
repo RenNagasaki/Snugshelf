@@ -15,6 +15,13 @@
     <Compile Include="../Snugshelf.Server.Tests/CapturingSink.cs" Link="Shared/CapturingSink.cs" />
     <Compile Include="../Snugshelf.Server.Tests/TestAuth.cs" Link="Shared/TestAuth.cs" />
     <Compile Include="../Snugshelf.Server.Tests/SseReader.cs" Link="Shared/SseReader.cs" />
+    <!-- Fake-Plex aus Snugshelf.Import.Tests (m35-plex), nicht kopiert. -->
+    <Compile Include="../Snugshelf.Import.Tests/Plex/PlexFakeServer.cs" Link="Shared/Plex/PlexFakeServer.cs" />
+    <Compile Include="../Snugshelf.Import.Tests/Plex/PlexScenario.cs" Link="Shared/Plex/PlexScenario.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../fixtures/plex/**/*" LinkBase="fixtures/plex" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
