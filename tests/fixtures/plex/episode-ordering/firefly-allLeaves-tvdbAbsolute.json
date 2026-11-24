@@ -1,0 +1,411 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "allowSync": true,
+    "art": "/library/metadata/1/art/1795518005",
+    "identifier": "com.plexapp.plugins.library",
+    "key": "1",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Serien",
+    "librarySectionUUID": "36442f95-3936-46c5-b46b-b4e8c5347649",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "mediaTagVersion": 1792751798,
+    "mixedParents": true,
+    "nocache": true,
+    "parentIndex": 1,
+    "parentTitle": "Firefly",
+    "parentYear": 2002,
+    "theme": "/library/metadata/1/theme/1795518005",
+    "title1": "Serien",
+    "title2": "Firefly",
+    "viewGroup": "episode",
+    "viewMode": 65592,
+    "Metadata": [
+      {
+        "ratingKey": "3",
+        "key": "/library/metadata/3",
+        "parentRatingKey": "2",
+        "grandparentRatingKey": "1",
+        "guid": "plex://episode/5d9c127e7d06d9001fff83bc",
+        "parentGuid": "plex://season/602e67e866dfdb002c0a1b6e",
+        "grandparentGuid": "plex://show/5d9c086c7d06d9001ffd27aa",
+        "grandparentSlug": "firefly",
+        "studio": "Mutant Enemy Productions",
+        "type": "episode",
+        "title": "Serenity",
+        "grandparentKey": "/library/metadata/1",
+        "parentKey": "/library/metadata/2",
+        "grandparentTitle": "Firefly",
+        "parentTitle": "Season 1",
+        "contentRating": "TV-14",
+        "summary": "Malcolm Reynolds is a veteran and the captain of Serenity. He and his crew are smuggling goods, but they need to pick up some passengers for extra money. However, not all the passengers are what they seem.",
+        "index": 1,
+        "parentIndex": 1,
+        "audienceRating": 7.9,
+        "year": 2002,
+        "thumb": "/library/metadata/3/thumb/1795518097",
+        "art": "/library/metadata/1/art/1795517936",
+        "parentThumb": "/library/metadata/2/thumb/1795518097",
+        "grandparentThumb": "/library/metadata/1/thumb/1795517936",
+        "grandparentArt": "/library/metadata/1/art/1795517936",
+        "grandparentTheme": "/library/metadata/1/theme/1795517936",
+        "duration": 60023,
+        "originallyAvailableAt": "2002-12-20",
+        "addedAt": 1795517936,
+        "updatedAt": 1795518097,
+        "audienceRatingImage": "themoviedb://image.rating",
+        "Media": [
+          {
+            "id": 1,
+            "duration": 60023,
+            "bitrate": 169,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 1,
+                "key": "/library/parts/1/1795517936/file.mkv",
+                "duration": 60023,
+                "file": "/data/tv/Firefly (2002)/Season 01/Firefly (2002) - S01E01.mkv",
+                "size": 1264530,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Serenity",
+            "type": "coverPoster",
+            "url": "/library/metadata/1/thumb/1795517936"
+          },
+          {
+            "alt": "Serenity",
+            "type": "snapshot",
+            "url": "/library/metadata/3/thumb/1795518097"
+          },
+          {
+            "alt": "Serenity",
+            "type": "background",
+            "url": "/library/metadata/1/art/1795517936"
+          },
+          {
+            "alt": "Serenity",
+            "type": "clearLogo",
+            "url": "/library/metadata/1/clearLogo/1795517936"
+          },
+          {
+            "alt": "Serenity",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/1/squareArt/1795517936"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "4e172a",
+          "topRight": "1b3161",
+          "bottomRight": "3a5b9d",
+          "bottomLeft": "1f3661"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0579535"
+          },
+          {
+            "id": "tmdb://1048593"
+          },
+          {
+            "id": "tvdb://297999"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Joss Whedon"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Joss Whedon"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Nathan Fillion"
+          },
+          {
+            "tag": "Gina Torres"
+          },
+          {
+            "tag": "Alan Tudyk"
+          }
+        ]
+      },
+      {
+        "ratingKey": "4",
+        "key": "/library/metadata/4",
+        "parentRatingKey": "2",
+        "grandparentRatingKey": "1",
+        "guid": "plex://episode/5d9c127e4eefaa001f6449c2",
+        "parentGuid": "plex://season/602e67e866dfdb002c0a1b6e",
+        "grandparentGuid": "plex://show/5d9c086c7d06d9001ffd27aa",
+        "grandparentSlug": "firefly",
+        "studio": "Mutant Enemy Productions",
+        "type": "episode",
+        "title": "The Train Job",
+        "titleSort": "Train Job",
+        "grandparentKey": "/library/metadata/1",
+        "parentKey": "/library/metadata/2",
+        "grandparentTitle": "Firefly",
+        "parentTitle": "Season 1",
+        "contentRating": "TV-14",
+        "summary": "The crew of Serenity take on a train heist commissioned by a crime lord. They steal the goods, only to find it is medicine that's desperately needed by the town.",
+        "index": 2,
+        "parentIndex": 1,
+        "audienceRating": 7.6,
+        "year": 2002,
+        "thumb": "/library/metadata/4/thumb/1795518097",
+        "art": "/library/metadata/1/art/1795517936",
+        "parentThumb": "/library/metadata/2/thumb/1795518097",
+        "grandparentThumb": "/library/metadata/1/thumb/1795517936",
+        "grandparentArt": "/library/metadata/1/art/1795517936",
+        "grandparentTheme": "/library/metadata/1/theme/1795517936",
+        "duration": 60023,
+        "originallyAvailableAt": "2002-09-20",
+        "addedAt": 1795517936,
+        "updatedAt": 1795518097,
+        "audienceRatingImage": "themoviedb://image.rating",
+        "Media": [
+          {
+            "id": 2,
+            "duration": 60023,
+            "bitrate": 169,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 2,
+                "key": "/library/parts/2/1795517936/file.mkv",
+                "duration": 60023,
+                "file": "/data/tv/Firefly (2002)/Season 01/Firefly (2002) - S01E02.mkv",
+                "size": 1264530,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "The Train Job",
+            "type": "coverPoster",
+            "url": "/library/metadata/1/thumb/1795517936"
+          },
+          {
+            "alt": "The Train Job",
+            "type": "snapshot",
+            "url": "/library/metadata/4/thumb/1795518097"
+          },
+          {
+            "alt": "The Train Job",
+            "type": "background",
+            "url": "/library/metadata/1/art/1795517936"
+          },
+          {
+            "alt": "The Train Job",
+            "type": "clearLogo",
+            "url": "/library/metadata/1/clearLogo/1795517936"
+          },
+          {
+            "alt": "The Train Job",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/1/squareArt/1795517936"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "4e172a",
+          "topRight": "1b3161",
+          "bottomRight": "3a5b9d",
+          "bottomLeft": "1f3661"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0579539"
+          },
+          {
+            "id": "tmdb://1048594"
+          },
+          {
+            "id": "tvdb://297989"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Joss Whedon"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Tim Minear"
+          },
+          {
+            "tag": "Joss Whedon"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Nathan Fillion"
+          },
+          {
+            "tag": "Gina Torres"
+          },
+          {
+            "tag": "Alan Tudyk"
+          }
+        ]
+      },
+      {
+        "ratingKey": "5",
+        "key": "/library/metadata/5",
+        "parentRatingKey": "2",
+        "grandparentRatingKey": "1",
+        "guid": "plex://episode/5d9c127e4eefaa001f6449b6",
+        "parentGuid": "plex://season/602e67e866dfdb002c0a1b6e",
+        "grandparentGuid": "plex://show/5d9c086c7d06d9001ffd27aa",
+        "grandparentSlug": "firefly",
+        "studio": "Mutant Enemy Productions",
+        "type": "episode",
+        "title": "Bushwhacked",
+        "grandparentKey": "/library/metadata/1",
+        "parentKey": "/library/metadata/2",
+        "grandparentTitle": "Firefly",
+        "parentTitle": "Season 1",
+        "contentRating": "TV-14",
+        "summary": "Serenity is pulled in by a Tohoku-class cruiser while investigating a spaceship that was attacked by Reavers. Simon and River must hide to prevent capture, while something is wrong with the lone survivor of the attacked spaceship.",
+        "index": 3,
+        "parentIndex": 1,
+        "audienceRating": 7.8,
+        "year": 2002,
+        "thumb": "/library/metadata/5/thumb/1795518097",
+        "art": "/library/metadata/1/art/1795517936",
+        "parentThumb": "/library/metadata/2/thumb/1795518097",
+        "grandparentThumb": "/library/metadata/1/thumb/1795517936",
+        "grandparentArt": "/library/metadata/1/art/1795517936",
+        "grandparentTheme": "/library/metadata/1/theme/1795517936",
+        "duration": 60023,
+        "originallyAvailableAt": "2002-09-27",
+        "addedAt": 1795517936,
+        "updatedAt": 1795518097,
+        "audienceRatingImage": "themoviedb://image.rating",
+        "Media": [
+          {
+            "id": 3,
+            "duration": 60023,
+            "bitrate": 169,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 3,
+                "key": "/library/parts/3/1795517936/file.mkv",
+                "duration": 60023,
+                "file": "/data/tv/Firefly (2002)/Season 01/Firefly (2002) - S01E03.mkv",
+                "size": 1264530,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Bushwhacked",
+            "type": "coverPoster",
+            "url": "/library/metadata/1/thumb/1795517936"
+          },
+          {
+            "alt": "Bushwhacked",
+            "type": "snapshot",
+            "url": "/library/metadata/5/thumb/1795518097"
+          },
+          {
+            "alt": "Bushwhacked",
+            "type": "background",
+            "url": "/library/metadata/1/art/1795517936"
+          },
+          {
+            "alt": "Bushwhacked",
+            "type": "clearLogo",
+            "url": "/library/metadata/1/clearLogo/1795517936"
+          },
+          {
+            "alt": "Bushwhacked",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/1/squareArt/1795517936"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "4e172a",
+          "topRight": "1b3161",
+          "bottomRight": "3a5b9d",
+          "bottomLeft": "1f3661"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0579528"
+          },
+          {
+            "id": "tmdb://1048595"
+          },
+          {
+            "id": "tvdb://297990"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Tim Minear"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Tim Minear"
+          },
+          {
+            "tag": "Joss Whedon"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Nathan Fillion"
+          },
+          {
+            "tag": "Gina Torres"
+          },
+          {
+            "tag": "Alan Tudyk"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1140 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "allowSync": true,
+    "identifier": "com.plexapp.plugins.library",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Serien",
+    "librarySectionUUID": "36442f95-3936-46c5-b46b-b4e8c5347649",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "mediaTagVersion": 1792751798,
+    "Metadata": [
+      {
+        "ratingKey": "1",
+        "key": "/library/metadata/1/children",
+        "guid": "plex://show/5d9c086c7d06d9001ffd27aa",
+        "slug": "firefly",
+        "studio": "Mutant Enemy Productions",
+        "type": "show",
+        "title": "Firefly",
+        "librarySectionTitle": "Serien",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "TV-14",
+        "contentRatingAge": 13,
+        "summary": "In the year 2517, the universe is a vast frontier where lawlessness reigns and adventure awaits! Join Captain Malcolm Reynolds and his ragtag crew aboard the spaceship Serenity as they navigate the fringes of society, battling the oppressive Alliance and facing off against ruthless bounty hunters.",
+        "index": 1,
+        "audienceRating": 8.4,
+        "year": 2002,
+        "tagline": "Meet the most spaced-out crew in the galaxy.",
+        "thumb": "/library/metadata/1/thumb/1795518005",
+        "art": "/library/metadata/1/art/1795518005",
+        "theme": "/library/metadata/1/theme/1795518005",
+        "duration": 2700000,
+        "originallyAvailableAt": "2002-09-20",
+        "leafCount": 3,
+        "viewedLeafCount": 0,
+        "childCount": 1,
+        "addedAt": 1795518003,
+        "updatedAt": 1795518005,
+        "audienceRatingImage": "themoviedb://image.rating",
+        "showOrdering": "tvdbAbsolute",
+        "Image": [
+          {
+            "alt": "Firefly",
+            "type": "coverPoster",
+            "url": "/library/metadata/1/thumb/1795518005"
+          },
+          {
+            "alt": "Firefly",
+            "type": "background",
+            "url": "/library/metadata/1/art/1795518005"
+          },
+          {
+            "alt": "Firefly",
+            "type": "clearLogo",
+            "url": "/library/metadata/1/clearLogo/1795518005"
+          },
+          {
+            "alt": "Firefly",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/1/squareArt/1795518005"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "4e172a",
+          "topRight": "1b3161",
+          "bottomRight": "3a5b9d",
+          "bottomLeft": "1f3661"
+        },
+        "Genre": [
+          {
+            "id": 7,
+            "filter": "genre=7",
+            "tag": "Drama"
+          },
+          {
+            "id": 8,
+            "filter": "genre=8",
+            "tag": "Science Fiction"
+          },
+          {
+            "id": 9,
+            "filter": "genre=9",
+            "tag": "Adventure"
+          },
+          {
+            "id": 10,
+            "filter": "genre=10",
+            "tag": "Sci-Fi & Fantasy"
+          }
+        ],
+        "Country": [
+          {
+            "id": 123,
+            "filter": "country=123",
+            "tag": "United States of America"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0303461"
+          },
+          {
+            "id": "tmdb://1437"
+          },
+          {
+            "id": "tvdb://78874"
+          }
+        ],
+        "Rating": [
+          {
+            "image": "imdb://image.rating",
+            "value": 8.9,
+            "type": "audience"
+          },
+          {
+            "image": "rottentomatoes://image.rating.ripe",
+            "value": 7.7,
+            "type": "critic"
+          },
+          {
+            "image": "rottentomatoes://image.rating.upright",
+            "value": 9.6,
+            "type": "audience"
+          },
+          {
+            "image": "themoviedb://image.rating",
+            "value": 8.4,
+            "type": "audience"
+          }
+        ],
+        "Role": [
+          {
+            "id": 11,
+            "filter": "actor=11",
+            "tag": "Nathan Fillion",
+            "tagKey": "5d7768286f4521001ea9945c",
+            "role": "Mal Reynolds",
+            "thumb": "https://metadata-static.plex.tv/8/people/8e60c5a6412557c52b32ab5e85a2ce34.jpg"
+          },
+          {
+            "id": 12,
+            "filter": "actor=12",
+            "tag": "Gina Torres",
+            "tagKey": "5d776827eb5d26001f1dd912",
+            "role": "Zoë Washburne",
+            "thumb": "https://metadata-static.plex.tv/2/people/26bf93701cab6ff4d2f41c1827f5b927.jpg"
+          },
+          {
+            "id": 13,
+            "filter": "actor=13",
+            "tag": "Alan Tudyk",
+            "tagKey": "5d776826eb5d26001f1dd578",
+            "role": "Hoban Washburne",
+            "thumb": "https://metadata-static.plex.tv/0/people/0f92021d49ee0e6cae1e939480e88e6e.jpg"
+          },
+          {
+            "id": 14,
+            "filter": "actor=14",
+            "tag": "Morena Baccarin",
+            "tagKey": "5d77683a85719b001f3a4ce4",
+            "role": "Inara Serra",
+            "thumb": "https://metadata-static.plex.tv/e/people/edf22c1f1824209f6a6bf9f84041fc00.jpg"
+          },
+          {
+            "id": 15,
+            "filter": "actor=15",
+            "tag": "Adam Baldwin",
+            "tagKey": "5d77682585719b001f3a05e3",
+            "role": "Jayne Cobb",
+            "thumb": "https://metadata-static.plex.tv/6/people/6f9025460345b381f41a38d6c771bf2d.jpg"
+          },
+          {
+            "id": 16,
+            "filter": "actor=16",
+            "tag": "Jewel Staite",
+            "tagKey": "5d77683f6f4521001ea9dced",
+            "role": "Kaylee Frye",
+            "thumb": "https://metadata-static.plex.tv/f/people/fee66163823b52bcf3bcef31097d4e0c.jpg"
+          },
+          {
+            "id": 17,
+            "filter": "actor=17",
+            "tag": "Sean Maher",
+            "tagKey": "5d77683f6f4521001ea9dcee",
+            "role": "Simon Tam",
+            "thumb": "https://metadata-static.plex.tv/2/people/2e7061151c60eb5bdb900736f3d71472.jpg"
+          },
+          {
+            "id": 18,
+            "filter": "actor=18",
+            "tag": "Summer Glau",
+            "tagKey": "5d77683f6f4521001ea9dcec",
+            "role": "River Tam",
+            "thumb": "https://metadata-static.plex.tv/c/people/caf83f1c50da149c1f6931ef3ea83b42.jpg"
+          },
+          {
+            "id": 19,
+            "filter": "actor=19",
+            "tag": "Ron Glass",
+            "tagKey": "5d77683a961905001eb95063",
+            "role": "Derrial Book",
+            "thumb": "https://metadata-static.plex.tv/6/people/683d28edb6c360f695fa1b9a055a8b68.jpg"
+          },
+          {
+            "id": 20,
+            "filter": "actor=20",
+            "tag": "Michael Fairman",
+            "tagKey": "5d776829961905001eb91b0d",
+            "role": "Adelai Niska",
+            "thumb": "https://metadata-static.plex.tv/f/people/f64df07695a7d96d61de138bb6d111d9.jpg"
+          },
+          {
+            "id": 21,
+            "filter": "actor=21",
+            "tag": "Jeff Ricketts",
+            "tagKey": "5d7768396f4521001ea9cff5",
+            "role": "Man",
+            "thumb": "https://metadata-static.plex.tv/people/5d7768396f4521001ea9cff5.jpg"
+          },
+          {
+            "id": 22,
+            "filter": "actor=22",
+            "tag": "Dennis Cockrum",
+            "tagKey": "5d77682c151a60001f24bf5a",
+            "role": "Other Man",
+            "thumb": "https://metadata-static.plex.tv/people/5d77682c151a60001f24bf5a.jpg"
+          },
+          {
+            "id": 23,
+            "filter": "actor=23",
+            "tag": "Mark Sheppard",
+            "tagKey": "5d77684c85719b001f3a7b0f",
+            "role": "Badger",
+            "thumb": "https://metadata-static.plex.tv/people/5d77684c85719b001f3a7b0f.jpg"
+          },
+          {
+            "id": 24,
+            "filter": "actor=24",
+            "tag": "Gregory Itzin",
+            "tagKey": "5d77682a5af944001f1f778b",
+            "role": "Magistrate Higgins",
+            "thumb": "https://metadata-static.plex.tv/f/people/fbd7973f474aac8e039b46227db83471.jpg"
+          },
+          {
+            "id": 25,
+            "filter": "actor=25",
+            "tag": "Isabella Hofmann",
+            "tagKey": "5d77685d0ea56a001e2a3885",
+            "role": "Regan Tam",
+            "thumb": "https://metadata-static.plex.tv/1/people/15071f14df3ba072d46e7b3915eb59a4.jpg"
+          },
+          {
+            "id": 26,
+            "filter": "actor=26",
+            "tag": "Carlos Jacott",
+            "tagKey": "5d776826103a2d001f564282",
+            "role": "Lawrence Dobson",
+            "thumb": "https://metadata-static.plex.tv/0/people/05cca0f0fa7d6a780c90ee76336e9073.jpg"
+          },
+          {
+            "id": 27,
+            "filter": "actor=27",
+            "tag": "Damion Poitier",
+            "tagKey": "5d7768262ec6b5001f6ba299",
+            "role": "Henchman",
+            "thumb": "https://metadata-static.plex.tv/b/people/bf6d0b9734afb32a0e53ad2ac9e5bc2d.jpg"
+          },
+          {
+            "id": 28,
+            "filter": "actor=28",
+            "tag": "Tom Towles",
+            "tagKey": "5d77682485719b001f3a04e8",
+            "role": "Lund",
+            "thumb": "https://metadata-static.plex.tv/7/people/776835ac17545486b7ae7d23a947424b.jpg"
+          },
+          {
+            "id": 29,
+            "filter": "actor=29",
+            "tag": "Andrew Bryniarski",
+            "tagKey": "5d776826999c64001ec2c378",
+            "role": "Crow",
+            "thumb": "https://metadata-static.plex.tv/4/people/4ffa741062f5ff131a04f0c1e8b5e359.jpg"
+          },
+          {
+            "id": 30,
+            "filter": "actor=30",
+            "tag": "Gregg Henry",
+            "tagKey": "5d7768262e80df001ebdce33",
+            "role": "Sheriff Bourne",
+            "thumb": "https://metadata-static.plex.tv/5/people/55dd0b4369301cf8772905128d84b905.jpg"
+          },
+          {
+            "id": 31,
+            "filter": "actor=31",
+            "tag": "Doug Savant",
+            "tagKey": "5d7768285af944001f1f7225",
+            "role": "Commander Harken",
+            "thumb": "https://metadata-static.plex.tv/b/people/b78ab1b658b4e542c927ae0dcaede540.jpg"
+          },
+          {
+            "id": 32,
+            "filter": "actor=32",
+            "tag": "Branden Morgan",
+            "tagKey": "5d776833e6d55c002040c9ec",
+            "role": "Survivor",
+            "thumb": "https://metadata-static.plex.tv/4/people/4eaee94325fc9d22d9e22818b596520f.jpg"
+          },
+          {
+            "id": 33,
+            "filter": "actor=33",
+            "tag": "Lancer Dean Shull",
+            "tagKey": "5d77683d8718ba001e316690",
+            "role": "Radio Operator"
+          },
+          {
+            "id": 34,
+            "filter": "actor=34",
+            "tag": "Benito Martinez",
+            "tagKey": "5d776824151a60001f24a325",
+            "role": "Boss",
+            "thumb": "https://metadata-static.plex.tv/c/people/cb01debc96f930add55651e65797fa2d.jpg"
+          },
+          {
+            "id": 35,
+            "filter": "actor=35",
+            "tag": "Erik Passoja",
+            "tagKey": "5d77691947dd6e001f6c3301",
+            "role": "Bree",
+            "thumb": "https://metadata-static.plex.tv/5/people/51db52f6f1bf6f57db10fcce0b7e0cdc.jpg"
+          },
+          {
+            "id": 36,
+            "filter": "actor=36",
+            "tag": "Bob Fimiani",
+            "tagKey": "5d776b6396b655001fe0f301",
+            "role": "Elder Gommen"
+          },
+          {
+            "id": 37,
+            "filter": "actor=37",
+            "tag": "Daniel Bess",
+            "tagKey": "5d7768378a7581001f12d98e",
+            "role": "Mudder",
+            "thumb": "https://metadata-static.plex.tv/people/5d7768378a7581001f12d98e.jpg"
+          },
+          {
+            "id": 38,
+            "filter": "actor=38",
+            "tag": "Kevin Gage",
+            "tagKey": "5d7768285af944001f1f71e0",
+            "role": "Stitch Hessian",
+            "thumb": "https://metadata-static.plex.tv/c/people/c72e7738f14529d8e66270f6ac66ebca.jpg"
+          },
+          {
+            "id": 39,
+            "filter": "actor=39",
+            "tag": "Zachary Kranzler",
+            "tagKey": "5d7768b107c4a5001e67b654",
+            "role": "Fess Higgins"
+          },
+          {
+            "id": 40,
+            "filter": "actor=40",
+            "tag": "Edward Atterton",
+            "tagKey": "5d77683385719b001f3a336c",
+            "role": "Atherton Wing",
+            "thumb": "https://metadata-static.plex.tv/9/people/9e29539b35dbdf0d01ada0eed079bb05.jpg"
+          },
+          {
+            "id": 41,
+            "filter": "actor=41",
+            "tag": "Larry Drake",
+            "tagKey": "5d7768298718ba001e3123c3",
+            "role": "Sir Warwick Harrow",
+            "thumb": "https://metadata-static.plex.tv/5/people/5ffbfa30356b44a522b3d6708bc71d91.jpg"
+          },
+          {
+            "id": 42,
+            "filter": "actor=42",
+            "tag": "Carl Bresk",
+            "tagKey": "5ec4247b3173800041d57e21",
+            "role": "Wright"
+          },
+          {
+            "id": 43,
+            "filter": "actor=43",
+            "tag": "Larry Pennell",
+            "tagKey": "5d77684154c0f0001f304e56",
+            "role": "Murphy",
+            "thumb": "https://metadata-static.plex.tv/8/people/8a9ee7dec9e0948ed50749f5e2ea063b.jpg"
+          },
+          {
+            "id": 44,
+            "filter": "actor=44",
+            "tag": "William Converse-Roberts",
+            "tagKey": "5d77682d54c0f0001f302815",
+            "role": "Gabriel Tam",
+            "thumb": "https://metadata-static.plex.tv/7/people/78868a6739a489dbfe406e7edbbfa04d.jpg"
+          },
+          {
+            "id": 45,
+            "filter": "actor=45",
+            "tag": "John Thaddeus",
+            "tagKey": "5d776878374a5b001fec692c",
+            "role": "Stark",
+            "thumb": "https://metadata-static.plex.tv/a/people/a60e56084ddf2eafd560bdc3e2342237.jpg"
+          },
+          {
+            "id": 46,
+            "filter": "actor=46",
+            "tag": "Gary Werntz",
+            "tagKey": "5d776831961905001eb931e1",
+            "role": "Patron",
+            "thumb": "https://metadata-static.plex.tv/0/people/05d63ed14b1d0929dbd9afea343be2c4.jpg"
+          },
+          {
+            "id": 47,
+            "filter": "actor=47",
+            "tag": "Andy Rolfes",
+            "tagKey": "5d776834eb5d26001f1e04c9",
+            "role": "Marcus Grange / Older Grange"
+          },
+          {
+            "id": 48,
+            "filter": "actor=48",
+            "tag": "Matthew Ferreira",
+            "tagKey": "5f3fa5fe864225004278b30b",
+            "role": "Nathaniel Grange / Younger Grange"
+          },
+          {
+            "id": 49,
+            "filter": "actor=49",
+            "tag": "Blake Robbins",
+            "tagKey": "5d7768472e80df001ebe0897",
+            "role": "Agent McGuinness",
+            "thumb": "https://metadata-static.plex.tv/4/people/48b4c53828f1f98ce7b9602f0e2894e6.jpg"
+          },
+          {
+            "id": 50,
+            "filter": "actor=50",
+            "tag": "Tom Virtue",
+            "tagKey": "5d77682e5af944001f1f8759",
+            "role": "Pompous Doctor",
+            "thumb": "https://metadata-static.plex.tv/5/people/561c4c88f0c1ac8dc5061d14a6e6984e.jpg"
+          },
+          {
+            "id": 51,
+            "filter": "actor=51",
+            "tag": "Roma Chugani",
+            "tagKey": "5d77698496b655001fdd0eb0",
+            "role": "Receiving Doctor",
+            "thumb": "https://metadata-static.plex.tv/3/people/3ad46be6ee209b293013779289c4f651.jpg"
+          },
+          {
+            "id": 52,
+            "filter": "actor=52",
+            "tag": "Katherine Kendall",
+            "tagKey": "5d77684885719b001f3a74db",
+            "role": "The Councillor",
+            "thumb": "https://metadata-static.plex.tv/people/5d77684885719b001f3a74db.jpg"
+          },
+          {
+            "id": 53,
+            "filter": "actor=53",
+            "tag": "Rolando Molina",
+            "tagKey": "5d7768264de0ee001fcc85e9",
+            "role": "Bolles",
+            "thumb": "https://metadata-static.plex.tv/7/people/7087387d9910ce15e24b712e883c7c3f.jpg"
+          },
+          {
+            "id": 54,
+            "filter": "actor=54",
+            "tag": "Michael Bentt",
+            "tagKey": "5d776824151a60001f24a340",
+            "role": "Viktor",
+            "thumb": "https://metadata-static.plex.tv/1/people/103a44838476a445f202ca5eb3573c01.jpg"
+          },
+          {
+            "id": 55,
+            "filter": "actor=55",
+            "tag": "Richard Brooks",
+            "tagKey": "62fb7cb4cc979dad53ed89e4",
+            "role": "Jubal Early",
+            "thumb": "https://metadata-static.plex.tv/e/people/ea9352e0eb3bab582417078d2afb936f.jpg"
+          },
+          {
+            "id": 56,
+            "filter": "actor=56",
+            "tag": "Andy Umberger",
+            "tagKey": "5d7768317e9a3c0020c6bfbf",
+            "role": "Dortmunder Captain",
+            "thumb": "https://metadata-static.plex.tv/a/people/a074cd9cf1a0ccda43d828861a5f9c60.jpg"
+          },
+          {
+            "id": 57,
+            "filter": "actor=57",
+            "tag": "Philip Sternberg",
+            "tagKey": "5d9f34f26fc551001ef7f500",
+            "role": "Inara's Client",
+            "thumb": "https://metadata-static.plex.tv/d/people/d2c0dae921fca0cf04754ea7ec684b1d.jpg"
+          },
+          {
+            "id": 58,
+            "filter": "actor=58",
+            "tag": "Colin Patrick Lynch",
+            "tagKey": "5d7768258718ba001e3118e3",
+            "role": "Radio Operator",
+            "thumb": "https://metadata-static.plex.tv/people/5d7768258718ba001e3118e3.jpg"
+          },
+          {
+            "id": 59,
+            "filter": "actor=59",
+            "tag": "Bonnie Bartlett",
+            "tagKey": "5d77682d7228e5001f1dd99a",
+            "role": "Patience",
+            "thumb": "https://metadata-static.plex.tv/9/people/954ef5303bd7a553baf9074b17c65f65.jpg"
+          },
+          {
+            "id": 60,
+            "filter": "actor=60",
+            "tag": "Domingo Vara",
+            "tagKey": "5d776c8b96b655001fe344ed",
+            "role": "Ensign"
+          },
+          {
+            "id": 61,
+            "filter": "actor=61",
+            "tag": "Stephen O'Mahoney",
+            "tagKey": "5d7768557228e5001f1e27b3",
+            "role": "Dortmunder Man",
+            "thumb": "https://metadata-static.plex.tv/a/people/aab1100df18199108f2f5d87235221b3.jpg"
+          },
+          {
+            "id": 62,
+            "filter": "actor=62",
+            "tag": "John F. Kearney",
+            "tagKey": "5d776893ad5437001f749b0b",
+            "role": "Old Man"
+          },
+          {
+            "id": 63,
+            "filter": "actor=63",
+            "tag": "Gabrielle Wagner",
+            "tagKey": "5d776833f59e580021898848",
+            "role": "Slave",
+            "thumb": "https://metadata-static.plex.tv/people/5d776833f59e580021898848.jpg"
+          },
+          {
+            "id": 64,
+            "filter": "actor=64",
+            "tag": "Valerie Red-Horse",
+            "tagKey": "5d776b407a53e9001e71f57d",
+            "role": "Deputy",
+            "thumb": "https://metadata-static.plex.tv/people/5d776b407a53e9001e71f57d.jpg"
+          },
+          {
+            "id": 65,
+            "filter": "actor=65",
+            "tag": "Lina Patel",
+            "tagKey": "5d776e567a53e9001e773c02",
+            "role": "Ensign",
+            "thumb": "https://metadata-static.plex.tv/c/people/c9834f88628c019069bba0d688b0ad51.jpg"
+          },
+          {
+            "id": 66,
+            "filter": "actor=66",
+            "tag": "Kevin Will",
+            "tagKey": "5d776829999c64001ec2cf05",
+            "role": "Officer",
+            "thumb": "https://metadata-static.plex.tv/e/people/ee21bf4af8451f8948f676247355011b.jpg"
+          },
+          {
+            "id": 67,
+            "filter": "actor=67",
+            "tag": "Eric Lange",
+            "tagKey": "5d776858961905001eb998fc",
+            "role": "Fed",
+            "thumb": "https://metadata-static.plex.tv/0/people/0cbf24b70683c1c46346eb41923f8f7f.jpg"
+          },
+          {
+            "id": 68,
+            "filter": "actor=68",
+            "tag": "David Reynolds",
+            "tagKey": "62fb7cb4aa71b877e94f7981",
+            "role": "Henchman",
+            "thumb": "https://metadata-static.plex.tv/7/people/752dbb16506514674cf95307ef51fb0b.jpg"
+          },
+          {
+            "id": 69,
+            "filter": "actor=69",
+            "tag": "Rene Hamilton",
+            "tagKey": "5d776c84fb0d55001f589ddf",
+            "role": "Immigrant Woman"
+          },
+          {
+            "id": 70,
+            "filter": "actor=70",
+            "tag": "Michelle Ferrara",
+            "tagKey": "5f3fdf14bf3e560040b27aa1",
+            "role": "Immigrant Woman #2"
+          },
+          {
+            "id": 71,
+            "filter": "actor=71",
+            "tag": "Alex Stemkovsky",
+            "tagKey": "5e1646a827d563003ed61392",
+            "role": "Bandit"
+          },
+          {
+            "id": 72,
+            "filter": "actor=72",
+            "tag": "Clement Blake",
+            "tagKey": "5d7768253c3c2a001fbcac77",
+            "role": "Mudder Elder",
+            "thumb": "https://metadata-static.plex.tv/8/people/8d7c7db3c6fcd3444fa94e007a209e7b.jpg"
+          },
+          {
+            "id": 73,
+            "filter": "actor=73",
+            "tag": "John Jabaley",
+            "tagKey": "5d7768307e9a3c0020c6bd4a",
+            "role": "Bartender",
+            "thumb": "https://metadata-static.plex.tv/people/5d7768307e9a3c0020c6bd4a.jpg"
+          },
+          {
+            "id": 74,
+            "filter": "actor=74",
+            "tag": "Jordan Lund",
+            "tagKey": "5d77682a999c64001ec2d20a",
+            "role": "Foreman",
+            "thumb": "https://metadata-static.plex.tv/8/people/8392f36a5ccab3810e3805b3dee48892.jpg"
+          },
+          {
+            "id": 75,
+            "filter": "actor=75",
+            "tag": "Ronald Craig Williams",
+            "tagKey": "5e164c2efef2d4003e8ade95",
+            "role": "Busker"
+          },
+          {
+            "id": 76,
+            "filter": "actor=76",
+            "tag": "Bob McCracken",
+            "tagKey": "5d776869eb5d26001f1ea2d3",
+            "role": "Well-Dressed Man",
+            "thumb": "https://metadata-static.plex.tv/6/people/63ff312bcbc6e2e606d74fb930729058.jpg"
+          },
+          {
+            "id": 77,
+            "filter": "actor=77",
+            "tag": "Laura Niemi",
+            "tagKey": "5d776840999c64001ec31864",
+            "role": "Woman",
+            "thumb": "https://metadata-static.plex.tv/2/people/2293c11def948eeec0cd21fbc1611bad.jpg"
+          },
+          {
+            "id": 78,
+            "filter": "actor=78",
+            "tag": "Simon Brooke",
+            "tagKey": "5d776866eb5d26001f1e9c34",
+            "role": "Prod"
+          },
+          {
+            "id": 79,
+            "filter": "actor=79",
+            "tag": "Michael McMillian",
+            "tagKey": "5d776833151a60001f24d674",
+            "role": "Younger Hopeful",
+            "thumb": "https://metadata-static.plex.tv/9/people/955dd53e87eabcb18bb4b8ae379e5cb3.jpg"
+          },
+          {
+            "id": 80,
+            "filter": "actor=80",
+            "tag": "Kim Onasch",
+            "tagKey": "5d77687d594b2b001e68db62",
+            "role": "Banning"
+          },
+          {
+            "id": 81,
+            "filter": "actor=81",
+            "tag": "Janora McDuffie",
+            "tagKey": "5d7768742e80df001ebe42c6",
+            "role": "Cabott",
+            "thumb": "https://metadata-static.plex.tv/1/people/1b3d3d17f523a38e190c841fbf8123f3.jpg"
+          },
+          {
+            "id": 82,
+            "filter": "actor=82",
+            "tag": "Casey Piotrowski",
+            "tagKey": "5d776e81f617c9002019323f",
+            "role": "Older Farmer",
+            "thumb": "https://metadata-static.plex.tv/4/people/49f00125aa9b2a91566c6df60b1f5f9a.jpg"
+          },
+          {
+            "id": 83,
+            "filter": "actor=83",
+            "tag": "Hunter Cochran",
+            "tagKey": "5f3fe69b52f20000414b98a8",
+            "role": "Younger Farmer"
+          },
+          {
+            "id": 84,
+            "filter": "actor=84",
+            "tag": "Roy Werner",
+            "tagKey": "5d77683d8718ba001e316685",
+            "role": "Gentleman",
+            "thumb": "https://metadata-static.plex.tv/0/people/0d71ee91a174ad70840c77b9184c5789.jpg"
+          },
+          {
+            "id": 85,
+            "filter": "actor=85",
+            "tag": "Erica Tazel",
+            "tagKey": "5d7768518718ba001e318b1f",
+            "role": "Doralee",
+            "thumb": "https://metadata-static.plex.tv/d/people/d78ffb95b17e7065825605305b03f0d7.jpg"
+          },
+          {
+            "id": 86,
+            "filter": "actor=86",
+            "tag": "Michael Nagy",
+            "tagKey": "5f3fe314bf3e560040b2c284",
+            "role": "Particularly Dressed Man"
+          },
+          {
+            "id": 87,
+            "filter": "actor=87",
+            "tag": "Cate Cohen",
+            "tagKey": "5d77686fe6d55c0020412fc4",
+            "role": "Crash Team Nurse",
+            "thumb": "https://metadata-static.plex.tv/people/5d77686fe6d55c0020412fc4.jpg"
+          },
+          {
+            "id": 88,
+            "filter": "actor=88",
+            "tag": "Ira Steck",
+            "tagKey": "5f3fb6bb1ae7100041fbd6ca",
+            "role": "Young Intern"
+          },
+          {
+            "id": 89,
+            "filter": "actor=89",
+            "tag": "Alex Connie",
+            "tagKey": "5e164c4591c2030041228534",
+            "role": "Patient"
+          },
+          {
+            "id": 90,
+            "filter": "actor=90",
+            "tag": "John Dunn",
+            "tagKey": "5d77688b33f255001e8594c1",
+            "role": "The Torturer"
+          },
+          {
+            "id": 91,
+            "filter": "actor=91",
+            "tag": "Skylar Roberge",
+            "tagKey": "5e164c454c78f7003e80b05e",
+            "role": "Young River",
+            "thumb": "https://metadata-static.plex.tv/f/people/f267bca259fed05d3195ad7fe5285cfa.jpg"
+          },
+          {
+            "id": 92,
+            "filter": "actor=92",
+            "tag": "Eddie Adams",
+            "tagKey": "5d776828961905001eb91711",
+            "role": "Bendis"
+          },
+          {
+            "id": 93,
+            "filter": "actor=93",
+            "tag": "Zac Efron",
+            "tagKey": "5d77682ceb5d26001f1dedf0",
+            "role": "Young Simon",
+            "thumb": "https://metadata-static.plex.tv/c/people/cbe61e16c949752795d4ccd5dec19ece.jpg"
+          },
+          {
+            "id": 94,
+            "filter": "actor=94",
+            "tag": "Melody White",
+            "tagKey": "5f4005f903883a0040b0d577",
+            "role": "Bellydancer (uncredited)"
+          },
+          {
+            "id": 95,
+            "filter": "actor=95",
+            "tag": "Rick Williamson",
+            "tagKey": "5d77683f6f4521001ea9dd05",
+            "role": "Bar Guy, Henchman (uncredited)",
+            "thumb": "https://metadata-static.plex.tv/f/people/fbfff8e0d29e74ee43818f90b1d47e83.jpg"
+          },
+          {
+            "id": 96,
+            "filter": "actor=96",
+            "tag": "Jared Poe",
+            "tagKey": "5f3fdf06bf3e560040b279d7",
+            "role": "Ensign"
+          },
+          {
+            "id": 97,
+            "filter": "actor=97",
+            "tag": "Gary J. Wayton",
+            "tagKey": "5d77690996b655001fdc8c89",
+            "role": "Rebel Soldier (uncredited)",
+            "thumb": "https://metadata-static.plex.tv/people/5d77690996b655001fdc8c89.jpg"
+          },
+          {
+            "id": 98,
+            "filter": "actor=98",
+            "tag": "Heath Russell",
+            "tagKey": "694c7940ad5b8676d7c4fbe7",
+            "role": "Background (uncredited)"
+          },
+          {
+            "id": 99,
+            "filter": "actor=99",
+            "tag": "Heather Crawford",
+            "tagKey": "5d77704851dd69001fe574d1",
+            "role": "Mud Man (uncredited)"
+          },
+          {
+            "id": 100,
+            "filter": "actor=100",
+            "tag": "Tiffany Michelle",
+            "tagKey": "5f3fea6ece2564003f88c6ab",
+            "role": "Mudwoman (uncredited)"
+          },
+          {
+            "id": 101,
+            "filter": "actor=101",
+            "tag": "Lon Moriarty",
+            "tagKey": "5f3fe8e286422500427df011",
+            "role": "Mudder (uncredited)"
+          },
+          {
+            "id": 102,
+            "filter": "actor=102",
+            "tag": "Stephen Silberkraus",
+            "tagKey": "5d7769a2ad5437001f762bde",
+            "role": "Mud Farmer (uncredited)"
+          },
+          {
+            "id": 103,
+            "filter": "actor=103",
+            "tag": "Joshua Grenrock",
+            "tagKey": "5d77687861141d001fb1b745",
+            "role": "Porter"
+          },
+          {
+            "id": 104,
+            "filter": "actor=104",
+            "tag": "Joel Steingold",
+            "tagKey": "5d77685585719b001f3a92d0",
+            "role": "Head Cop",
+            "thumb": "https://metadata-static.plex.tv/0/people/065d5fa09af10f3dd053f7fc1663369a.jpg"
+          },
+          {
+            "id": 105,
+            "filter": "actor=105",
+            "tag": "Ron Ostrow",
+            "tagKey": "5d776843103a2d001f56b30c",
+            "role": "Commander",
+            "thumb": "https://metadata-static.plex.tv/people/5d776843103a2d001f56b30c.jpg"
+          },
+          {
+            "id": 106,
+            "filter": "actor=106",
+            "tag": "Morina Pierce",
+            "tagKey": "5f3fe6a4cae2c60042ea7c4f",
+            "role": "Ruby"
+          },
+          {
+            "id": 107,
+            "filter": "actor=107",
+            "tag": "Kelli Wheeler",
+            "tagKey": "5d77696247dd6e001f6c4be4",
+            "role": "Blue Sun Spokesmodel (uncredited)"
+          },
+          {
+            "id": 108,
+            "filter": "actor=108",
+            "tag": "Adam Pilver",
+            "tagKey": "5d776b6ead5437001f79f541",
+            "role": "Vanilla Husband (scenes deleted)",
+            "thumb": "https://metadata-static.plex.tv/7/people/7ea9d60a081c3644b7b4572d8dd21cd0.jpg"
+          },
+          {
+            "id": 109,
+            "filter": "actor=109",
+            "tag": "Johnny Shakespeare",
+            "tagKey": "5f3fe69cc63b480040d958cf",
+            "role": "Torture Victim"
+          },
+          {
+            "id": 110,
+            "filter": "actor=110",
+            "tag": "Jason Van",
+            "tagKey": "5ec4151f24bfc80041c3751d",
+            "role": "Man"
+          },
+          {
+            "id": 111,
+            "filter": "actor=111",
+            "tag": "Jamie McShane",
+            "tagKey": "5d77683254f42c001f8c3c81",
+            "role": "Man",
+            "thumb": "https://metadata-static.plex.tv/2/people/28b331b002bacda6d4476e482af88c0a.jpg"
+          },
+          {
+            "id": 112,
+            "filter": "actor=112",
+            "tag": "Michael Keyes",
+            "tagKey": "5d77704ebbb697001f65054e",
+            "role": "Sleeping Soldier (uncredited)"
+          },
+          {
+            "id": 113,
+            "filter": "actor=113",
+            "tag": "Greg Wendell Reid",
+            "tagKey": "5dce6ae6124dfe001fcca0a0",
+            "role": "Crying Soldier (uncredited)",
+            "thumb": "https://metadata-static.plex.tv/5/people/5759e8fa259ead5914b9fb97bcc8b612.jpg"
+          },
+          {
+            "id": 114,
+            "filter": "actor=114",
+            "tag": "Rabatan Salem",
+            "tagKey": "5d776c8e96b655001fe3492e",
+            "role": "Hoodlum (uncredited)"
+          },
+          {
+            "id": 115,
+            "filter": "actor=115",
+            "tag": "Brian J. Williams",
+            "tagKey": "5d7768328718ba001e313dc4",
+            "role": "Two Fry (uncredited)",
+            "thumb": "https://metadata-static.plex.tv/9/people/97b1b529fd4ef1b353fa8bff80c0c7a1.jpg"
+          },
+          {
+            "id": 116,
+            "filter": "actor=116",
+            "tag": "Gerard J. Reyes",
+            "tagKey": "5d776825999c64001ec2c019",
+            "role": "Bodyguard / Shopper (uncredited)"
+          },
+          {
+            "id": 117,
+            "filter": "actor=117",
+            "tag": "Steven Flynn",
+            "tagKey": "5d77688bebdf2200209c1f5f",
+            "role": "Captain Sash",
+            "thumb": "https://metadata-static.plex.tv/3/people/31e5c011721512ee26c41e3a037daa20.jpg"
+          },
+          {
+            "id": 118,
+            "filter": "actor=118",
+            "tag": "Ilia Volok",
+            "tagKey": "5d776825880197001ec902f1",
+            "role": "Marco",
+            "thumb": "https://metadata-static.plex.tv/8/people/806af00b79d9ccc90a10f5704619ef26.jpg"
+          },
+          {
+            "id": 119,
+            "filter": "actor=119",
+            "tag": "Lyle Kanouse",
+            "tagKey": "5d77683c6f4521001ea9d46e",
+            "role": "Salesman",
+            "thumb": "https://metadata-static.plex.tv/a/people/a2137588b59911a050e6daaa1d168e1f.jpg"
+          },
+          {
+            "id": 120,
+            "filter": "actor=120",
+            "tag": "Dax Griffin",
+            "tagKey": "5d77688996b655001fdbaf91",
+            "role": "Bester",
+            "thumb": "https://metadata-static.plex.tv/6/people/64e53325927fe099510db92cd3903e73.jpg"
+          },
+          {
+            "id": 121,
+            "filter": "actor=121",
+            "tag": "Roderick McCarthy",
+            "tagKey": "5dd8747aedf40c001de9737f",
+            "role": "Lacey #1",
+            "thumb": "https://metadata-static.plex.tv/6/people/67ae2692f530b39e3d46dd586e109d2d.jpg"
+          },
+          {
+            "id": 122,
+            "filter": "actor=122",
+            "tag": "Christina Hendricks",
+            "tagKey": "5d776862f59e58002189cb5b",
+            "role": "Saffron",
+            "thumb": "https://metadata-static.plex.tv/4/people/4ee0c988d3d9fdeb77314918a1c4fcc5.jpg"
+          }
+        ],
+        "CommonSenseMedia": [
+          {
+            "id": 142,
+            "oneLiner": "Buffy creator's space Western entertains.",
+            "AgeRating": [
+              {
+                "type": "official",
+                "rating": 4,
+                "age": 13
+              }
+            ]
+          }
+        ],
+        "Location": [
+          {
+            "path": "/data/tv/Firefly (2002)"
+          }
+        ],
+        "Preferences": {
+          "Setting": [
+            {
+              "id": "episodeSort",
+              "label": "Episode sorting",
+              "summary": "How to sort the episodes for this show.",
+              "type": "text",
+              "default": "-1",
+              "value": "-1",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": "-1:Library default|0:Oldest first|1:Newest first"
+            },
+            {
+              "id": "autoDeletionItemPolicyUnwatchedLibrary",
+              "label": "Keep",
+              "summary": "Set the maximum number of unplayed episodes to keep for the show.",
+              "type": "int",
+              "default": "0",
+              "value": "0",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": "0:All episodes|5:5 latest episodes|3:3 latest episodes|1:Latest episode|-3:Episodes added in the past 3 days|-7:Episodes added in the past 7 days|-30:Episodes added in the past 30 days"
+            },
+            {
+              "id": "autoDeletionItemPolicyWatchedLibrary",
+              "label": "Delete episodes after playing",
+              "summary": "Choose how quickly episodes are removed after the server admin has watched them.",
+              "type": "int",
+              "default": "0",
+              "value": "0",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": "0:Never|1:After a day|7:After a week|30:After a month|100:On next refresh"
+            },
+            {
+              "id": "flattenSeasons",
+              "label": "Seasons",
+              "summary": "Choose whether to display seasons.",
+              "type": "int",
+              "default": "-1",
+              "value": "-1",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": "-1:Library default|0:Show|1:Hide"
+            },
+            {
+              "id": "showOrdering",
+              "label": "Episode ordering",
+              "summary": "How the episodes are named on disk.",
+              "type": "text",
+              "default": "",
+              "value": "tvdbAbsolute",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": ":Library default|tmdbAiring:The Movie Database (Aired)|tvdbAiring:TheTVDB (Aired)|tvdbDvd:TheTVDB (DVD)|tvdbAbsolute:TheTVDB (Absolute)|tmdbGroup-5acfb484c3a368738a004068:The Movie Database (Intended Order)|tmdbGroup-6463b4890f3655011907aac2:The Movie Database (DVD Order)"
+            },
+            {
+              "id": "languageOverride",
+              "label": "Metadata language",
+              "summary": "Language to use for item metadata such as synopsis and title.",
+              "type": "text",
+              "default": "",
+              "value": "",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": ":Library default|ca-ES:català|cs-CZ:Čeština|da-DK:Dansk|de-DE:Deutsch|et-EE:eesti|en-US:English|en-AU:English (Australia)|en-CA:English (Canada)|en-GB:English (UK)|es-ES:Español|es-MX:Español (México)|fr-FR:Français|fr-CA:Français (Canada)|hr-HR:Hrvatski|id-ID:Indonesia|is-IS:íslenska|it-IT:Italiano|lv-LV:latviešu|lt-LT:lietuvių|hu-HU:magyar|nl-NL:Nederlands|nb-NO:norsk bokmål|pl-PL:polski|pt-BR:Português|pt-PT:Português (Portugal)|ro-RO:română|sk-SK:Slovenčina|fi-FI:Suomi|sv-SE:Svenska|vi-VN:Tiếng Việt|tr-TR:Türkçe|el-GR:Ελληνικά|bg-BG:български|ru-RU:Русский|uk-UA:Українська|he-IL:עברית|ar-SA:العربية (المملكة العربية السعودية)|fa-IR:فارسی|hi-IN:हिन्दी|th-TH:ไทย|ko-KR:한국어|zh-CN:中文|zh-HK:中文（中國香港）|zh-TW:中文（台灣）|ja-JP:日本語"
+            },
+            {
+              "id": "useOriginalTitle",
+              "label": "Use original title",
+              "summary": "Use the original title for this item regardless of the library language.",
+              "type": "int",
+              "default": "-1",
+              "value": "-1",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": "-1:Library default|0:No|1:Yes"
+            },
+            {
+              "id": "audioLanguage",
+              "label": "Preferred audio language",
+              "summary": "",
+              "type": "text",
+              "default": "",
+              "value": "",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": ":Account default|en:English|ca-ES:català|cs-CZ:Čeština|da-DK:Dansk|de-DE:Deutsch|et-EE:eesti|en-US:English|en-AU:English (Australia)|en-CA:English (Canada)|en-GB:English (UK)|es-ES:Español|es-MX:Español (México)|fr-FR:Français|fr-CA:Français (Canada)|hr-HR:Hrvatski|id-ID:Indonesia|is-IS:íslenska|it-IT:Italiano|lv-LV:latviešu|lt-LT:lietuvių|hu-HU:magyar|nl-NL:Nederlands|nb-NO:norsk bokmål|pl-PL:polski|pt-BR:Português|pt-PT:Português (Portugal)|ro-RO:română|sk-SK:Slovenčina|fi-FI:Suomi|sv-SE:Svenska|vi-VN:Tiếng Việt|tr-TR:Türkçe|el-GR:Ελληνικά|bg-BG:български|ru-RU:Русский|uk-UA:Українська|he-IL:עברית|ar-SA:العربية (المملكة العربية السعودية)|fa-IR:فارسی|hi-IN:हिन्दी|th-TH:ไทย|ko-KR:한국어|zh-CN:中文|zh-HK:中文（中國香港）|zh-TW:中文（台灣）|ja-JP:日本語"
+            },
+            {
+              "id": "subtitleLanguage",
+              "label": "Preferred subtitle language",
+              "summary": "",
+              "type": "text",
+              "default": "",
+              "value": "",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": ":Account default|en:English|ca-ES:català|cs-CZ:Čeština|da-DK:Dansk|de-DE:Deutsch|et-EE:eesti|en-US:English|en-AU:English (Australia)|en-CA:English (Canada)|en-GB:English (UK)|es-ES:Español|es-MX:Español (México)|fr-FR:Français|fr-CA:Français (Canada)|hr-HR:Hrvatski|id-ID:Indonesia|is-IS:íslenska|it-IT:Italiano|lv-LV:latviešu|lt-LT:lietuvių|hu-HU:magyar|nl-NL:Nederlands|nb-NO:norsk bokmål|pl-PL:polski|pt-BR:Português|pt-PT:Português (Portugal)|ro-RO:română|sk-SK:Slovenčina|fi-FI:Suomi|sv-SE:Svenska|vi-VN:Tiếng Việt|tr-TR:Türkçe|el-GR:Ελληνικά|bg-BG:български|ru-RU:Русский|uk-UA:Українська|he-IL:עברית|ar-SA:العربية (المملكة العربية السعودية)|fa-IR:فارسی|hi-IN:हिन्दी|th-TH:ไทย|ko-KR:한국어|zh-CN:中文|zh-HK:中文（中國香港）|zh-TW:中文（台灣）|ja-JP:日本語"
+            },
+            {
+              "id": "subtitleMode",
+              "label": "Auto-select subtitle mode",
+              "summary": "",
+              "type": "int",
+              "default": "-1",
+              "value": "-1",
+              "hidden": false,
+              "advanced": false,
+              "group": "",
+              "enumValues": "-1:Account default|0:Manually selected|1:Shown with foreign audio|2:Always enabled"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

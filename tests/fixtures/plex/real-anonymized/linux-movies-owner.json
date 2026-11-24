@@ -1,0 +1,502 @@
+{
+  "MediaContainer": {
+    "librarySectionID": 1,
+    "Metadata": [
+      {
+        "ratingKey": "46",
+        "key": "/library/metadata/46",
+        "type": "movie",
+        "addedAt": 1477291760,
+        "duration": 6455872,
+        "title": "movie Leuchtturm",
+        "guid": "plex://1000000",
+        "Guid": [
+          {
+            "id": "imdb://1000001"
+          },
+          {
+            "id": "tmdb://1000002"
+          },
+          {
+            "id": "tvdb://1000003"
+          }
+        ],
+        "Media": [
+          {
+            "id": 83,
+            "Part": [
+              {
+                "id": 83,
+                "file": "/data/movies/2 Basalt89 2 Distel51 (2003)/2 Basalt89 2 Distel51 (2003).mkv",
+                "size": 3037237584
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "49183",
+        "key": "/library/metadata/49183",
+        "type": "movie",
+        "addedAt": 1744190258,
+        "duration": 6559553,
+        "title": "movie Weide82",
+        "guid": "plex://1000004",
+        "Guid": [
+          {
+            "id": "imdb://1000005"
+          },
+          {
+            "id": "tmdb://1000006"
+          },
+          {
+            "id": "tvdb://1000007"
+          }
+        ],
+        "Media": [
+          {
+            "id": 48410,
+            "Part": [
+              {
+                "id": 48423,
+                "file": "/data/movies/2 Fichte50 (2013)/2 Fichte50 (2013).mkv",
+                "size": 4259964785
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "210824",
+        "key": "/library/metadata/210824",
+        "type": "movie",
+        "addedAt": 1783710725,
+        "duration": 5627574,
+        "title": "movie Fichte38",
+        "guid": "plex://1000008",
+        "Guid": [
+          {
+            "id": "imdb://1000009"
+          },
+          {
+            "id": "tmdb://1000010"
+          },
+          {
+            "id": "tvdb://1000011"
+          }
+        ],
+        "Media": [
+          {
+            "id": 205665,
+            "Part": [
+              {
+                "id": 205678,
+                "file": "/data/movies/7 Basalt43 - Kranich6 kranich11 bernstein Kranich93 (2004)/7 Basalt43 - Kranich6 kranich11 bernstein Kranich93 (2004).mkv",
+                "size": 6011424211
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "58966",
+        "key": "/library/metadata/58966",
+        "type": "movie",
+        "addedAt": 1745647659,
+        "duration": 8060000,
+        "title": "movie Mohn38",
+        "guid": "plex://1000012",
+        "Guid": [
+          {
+            "id": "imdb://1000013"
+          },
+          {
+            "id": "tmdb://1000014"
+          },
+          {
+            "id": "tvdb://1000015"
+          }
+        ],
+        "Media": [
+          {
+            "id": 74947,
+            "Part": [
+              {
+                "id": 74960,
+                "file": "/data/movies/Granit Nebel27 2 (2025)/Granit Fichte37 (2025).mkv",
+                "size": 2622114208
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "88433",
+        "key": "/library/metadata/88433",
+        "type": "movie",
+        "addedAt": 1772917865,
+        "userRating": 6.0,
+        "duration": 7026656,
+        "lastRatedAt": 1690062579,
+        "title": "movie Nebel11",
+        "guid": "plex://1000016",
+        "Guid": [
+          {
+            "id": "imdb://1000017"
+          },
+          {
+            "id": "tmdb://1000018"
+          },
+          {
+            "id": "tvdb://1000019"
+          }
+        ],
+        "Media": [
+          {
+            "id": 87752,
+            "Part": [
+              {
+                "id": 87765,
+                "file": "/data/movies/Granit-Basalt (2015)/Granit-Basalt (2015).mkv",
+                "size": 2971231816
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "46717",
+        "key": "/library/metadata/46717",
+        "type": "movie",
+        "addedAt": 1742437098,
+        "userRating": 7.0,
+        "duration": 9425625,
+        "lastRatedAt": 1654186794,
+        "title": "movie Weide19",
+        "guid": "plex://1000020",
+        "Guid": [
+          {
+            "id": "imdb://1000021"
+          },
+          {
+            "id": "tmdb://1000022"
+          },
+          {
+            "id": "tvdb://1000023"
+          }
+        ],
+        "Media": [
+          {
+            "id": 49185,
+            "Part": [
+              {
+                "id": 49198,
+                "file": "/data/movies/Distel77 Quelle25 leuchtturm quelle Nebel65 quelle Basalt17 (2005)/Distel77 Quelle25 leuchtturm quelle Nebel65 quelle Basalt17 (2005).mkv",
+                "size": 23129022654
+              }
+            ]
+          },
+          {
+            "id": 202138,
+            "Part": [
+              {
+                "id": 202151,
+                "file": "/data/movies/Distel77 Quelle25 leuchtturm quelle Nebel65 quelle Basalt17 (2005)/Distel77 Quelle25 leuchtturm quelle Nebel65 quelle Basalt17 (2005).mkv",
+                "size": 3164169944
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "88943",
+        "key": "/library/metadata/88943",
+        "type": "movie",
+        "addedAt": 1773607164,
+        "viewCount": 1,
+        "userRating": 8.0,
+        "duration": 7086560,
+        "lastViewedAt": 1693512690,
+        "lastRatedAt": 1694172490,
+        "title": "movie Holunder60",
+        "guid": "plex://1000024",
+        "Guid": [
+          {
+            "id": "imdb://1000025"
+          },
+          {
+            "id": "tmdb://1000026"
+          },
+          {
+            "id": "tvdb://1000027"
+          }
+        ],
+        "Media": [
+          {
+            "id": 88375,
+            "Part": [
+              {
+                "id": 88388,
+                "file": "/data/movies/Granit-Basalt leuchtturm quelle Leuchtturm33 (2018)/Granit-Basalt leuchtturm quelle Leuchtturm33 (2018).mkv",
+                "size": 3084933469
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "114",
+        "key": "/library/metadata/114",
+        "type": "movie",
+        "addedAt": 1740158334,
+        "viewCount": 1,
+        "userRating": 1.0,
+        "duration": 7469300,
+        "lastViewedAt": 1694172044,
+        "lastRatedAt": 1694172438,
+        "title": "movie Ginster",
+        "guid": "plex://1000028",
+        "Guid": [
+          {
+            "id": "imdb://1000029"
+          },
+          {
+            "id": "tmdb://1000030"
+          },
+          {
+            "id": "tvdb://1000031"
+          }
+        ],
+        "Media": [
+          {
+            "id": 245,
+            "Part": [
+              {
+                "id": 245,
+                "file": "/data/movies/Granit-Basalt leuchtturm quelle Leuchtturm33 Holunder11 (2023)/Granit-Basalt leuchtturm quelle Leuchtturm33 Holunder11 (2023).mkv",
+                "size": 2040764410
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "18",
+        "key": "/library/metadata/18",
+        "type": "movie",
+        "addedAt": 1647191521,
+        "viewCount": 1,
+        "duration": 4813952,
+        "lastViewedAt": 1681501450,
+        "title": "movie Sturmvogel",
+        "guid": "plex://1000032",
+        "Guid": [
+          {
+            "id": "imdb://1000033"
+          },
+          {
+            "id": "tmdb://1000034"
+          },
+          {
+            "id": "tvdb://1000035"
+          }
+        ],
+        "Media": [
+          {
+            "id": 42,
+            "Part": [
+              {
+                "id": 42,
+                "file": "/data/movies/Bernstein21 leuchtturm quelle Moor Distel28 (1989)/Bernstein21 leuchtturm quelle Moor Distel28 (1989).mkv",
+                "size": 2834993906
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "38",
+        "key": "/library/metadata/38",
+        "type": "movie",
+        "addedAt": 1647191424,
+        "viewCount": 1,
+        "duration": 4590925,
+        "lastViewedAt": 1681498468,
+        "title": "movie Leuchtturm",
+        "guid": "plex://1000036",
+        "Guid": [
+          {
+            "id": "imdb://1000037"
+          },
+          {
+            "id": "tmdb://1000038"
+          },
+          {
+            "id": "tvdb://1000039"
+          }
+        ],
+        "Media": [
+          {
+            "id": 71,
+            "Part": [
+              {
+                "id": 71,
+                "file": "/data/movies/Bernstein21 distel. Kranich21 (1985)/Bernstein21 distel. Kranich21 (1985).mkv",
+                "size": 2221193537
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "1448",
+        "key": "/library/metadata/1448",
+        "type": "movie",
+        "addedAt": 1484126514,
+        "viewCount": 1,
+        "duration": 5106117,
+        "lastViewedAt": 1650052681,
+        "title": "movie Granit17",
+        "guid": "plex://1000040",
+        "Guid": [
+          {
+            "id": "imdb://1000041"
+          },
+          {
+            "id": "tmdb://1000042"
+          },
+          {
+            "id": "tvdb://1000043"
+          }
+        ],
+        "Media": [
+          {
+            "id": 3191,
+            "Part": [
+              {
+                "id": 3191,
+                "file": "/data/movies/Granit Nebel21 Mohn Bernstein Granit Nordlicht46 quelle Holunder29 (1991)/Granit Nebel21 Mohn Bernstein Granit Nordlicht46 quelle Holunder29 (1991).mkv",
+                "size": 2786056955
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "883",
+        "key": "/library/metadata/883",
+        "type": "movie",
+        "addedAt": 1484126267,
+        "viewCount": 1,
+        "duration": 4956229,
+        "lastViewedAt": 1650057531,
+        "title": "movie Moor",
+        "guid": "plex://1000044",
+        "Guid": [
+          {
+            "id": "imdb://1000045"
+          },
+          {
+            "id": "tmdb://1000046"
+          },
+          {
+            "id": "tvdb://1000047"
+          }
+        ],
+        "Media": [
+          {
+            "id": 1928,
+            "Part": [
+              {
+                "id": 1928,
+                "file": "/data/movies/Nebel21 Mohn Kupfer Granit Basalt81 Quelle34 (1994)/Nebel21 Mohn Kupfer Granit Basalt81 Quelle34 (1994).mkv",
+                "size": 2466517747
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "237",
+        "key": "/library/metadata/237",
+        "type": "movie",
+        "addedAt": 1646810283,
+        "viewCount": 1,
+        "viewOffset": 4132000,
+        "duration": 5861964,
+        "lastViewedAt": 1759842410,
+        "title": "movie Basalt",
+        "guid": "plex://1000048",
+        "Guid": [
+          {
+            "id": "imdb://1000049"
+          },
+          {
+            "id": "tmdb://1000050"
+          },
+          {
+            "id": "tvdb://1000051"
+          }
+        ],
+        "Media": [
+          {
+            "id": 518,
+            "Part": [
+              {
+                "id": 518,
+                "file": "/data/movies/Ginster38 Fichte46 Nordlicht80 (1981)/Ginster38 Fichte46 Nordlicht80 (1981).mkv",
+                "size": 2900807739
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "47126",
+        "key": "/library/metadata/47126",
+        "type": "movie",
+        "addedAt": 1742522655,
+        "duration": 5957206,
+        "title": "movie Moor27",
+        "guid": "plex://1000052",
+        "Guid": [
+          {
+            "id": "imdb://1000053"
+          },
+          {
+            "id": "tmdb://1000054"
+          },
+          {
+            "id": "tvdb://1000055"
+          }
+        ],
+        "Media": [
+          {
+            "id": 46359,
+            "Part": [
+              {
+                "id": 46372,
+                "file": "/data/movies/Granit40 Falter Mohn59 (2016)/Granit40 Falter Mohn59 (2016).mkv",
+                "size": 5647179755
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 1
+      }
+    ]
+  }
+}

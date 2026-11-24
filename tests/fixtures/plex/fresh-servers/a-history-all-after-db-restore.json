@@ -1,0 +1,33 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "Metadata": [
+      {
+        "historyKey": "/status/sessions/history/3",
+        "key": "/library/metadata/2",
+        "ratingKey": "2",
+        "librarySectionID": "1",
+        "title": "The Matrix",
+        "type": "movie",
+        "thumb": "/library/metadata/2/thumb/1795514547",
+        "originallyAvailableAt": "1999-03-31",
+        "viewedAt": 1795514629,
+        "accountID": 1,
+        "deviceID": 2
+      },
+      {
+        "historyKey": "/status/sessions/history/4",
+        "key": "/library/metadata/21",
+        "ratingKey": "21",
+        "librarySectionID": "1",
+        "title": "Up",
+        "type": "movie",
+        "thumb": "/library/metadata/21/thumb/1795514672",
+        "originallyAvailableAt": "2009-05-28",
+        "viewedAt": 1795514958,
+        "accountID": 1,
+        "deviceID": 2
+      }
+    ]
+  }
+}

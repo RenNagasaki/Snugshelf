@@ -1,0 +1,409 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "allowSync": true,
+    "art": "/:/resources/movie-fanart.jpg",
+    "identifier": "com.plexapp.plugins.library",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Filme",
+    "librarySectionUUID": "e8def3ce-bd51-485c-b11c-96afccd99455",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "mediaTagVersion": 1792751798,
+    "thumb": "/:/resources/movie.png",
+    "title1": "Filme",
+    "title2": "All Filme",
+    "viewGroup": "movie",
+    "viewMode": 65592,
+    "Metadata": [
+      {
+        "ratingKey": "1",
+        "key": "/library/metadata/1",
+        "guid": "plex://movie/5d7768254de0ee001fcc83a5",
+        "slug": "alien-1979",
+        "studio": "Brandywine Productions",
+        "type": "movie",
+        "title": "Alien",
+        "contentRating": "R",
+        "contentRatingAge": 15,
+        "summary": "During its return to the earth, commercial spaceship Nostromo intercepts a distress signal from a distant planet. When a three-member team of the crew discovers a chamber containing thousands of eggs on the planet, a creature inside one of the eggs attacks an explorer. The entire crew is unaware of the impending nightmare set to descend upon them when the alien parasite planted inside its unfortunate host is birthed.",
+        "rating": 9.3,
+        "audienceRating": 9.4,
+        "year": 1979,
+        "tagline": "In space no one can hear you scream.",
+        "thumb": "/library/metadata/1/thumb/1795514552",
+        "art": "/library/metadata/1/art/1795514552",
+        "duration": 120023,
+        "originallyAvailableAt": "1979-05-25",
+        "addedAt": 1795514471,
+        "updatedAt": 1795514552,
+        "audienceRatingImage": "rottentomatoes://image.rating.upright",
+        "hasPremiumExtras": "1",
+        "hasPremiumPrimaryExtra": "1",
+        "ratingImage": "rottentomatoes://image.rating.ripe",
+        "Media": [
+          {
+            "id": 1,
+            "duration": 120023,
+            "bitrate": 168,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 1,
+                "key": "/library/parts/1/1795514471/file.mkv",
+                "duration": 120023,
+                "file": "/data/movies/Alien (1979)/Alien (1979).mkv",
+                "size": 2518541,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Alien",
+            "type": "coverPoster",
+            "url": "/library/metadata/1/thumb/1795514552"
+          },
+          {
+            "alt": "Alien",
+            "type": "background",
+            "url": "/library/metadata/1/art/1795514552"
+          },
+          {
+            "alt": "Alien",
+            "type": "clearLogo",
+            "url": "/library/metadata/1/clearLogo/1795514552"
+          },
+          {
+            "alt": "Alien",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/1/squareArt/1795514552"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "282e36",
+          "topRight": "1b1c23",
+          "bottomRight": "1a244d",
+          "bottomLeft": "2c657f"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0078748"
+          },
+          {
+            "id": "tmdb://348"
+          },
+          {
+            "id": "tvdb://264"
+          }
+        ],
+        "Genre": [
+          {
+            "tag": "Science Fiction"
+          },
+          {
+            "tag": "Horror"
+          }
+        ],
+        "Country": [
+          {
+            "tag": "United States of America"
+          },
+          {
+            "tag": "United Kingdom"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Ridley Scott"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Dan O'Bannon"
+          },
+          {
+            "tag": "Ronald Shusett"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Tom Skerritt"
+          },
+          {
+            "tag": "Sigourney Weaver"
+          },
+          {
+            "tag": "Veronica Cartwright"
+          }
+        ]
+      },
+      {
+        "ratingKey": "58",
+        "key": "/library/metadata/58",
+        "guid": "plex://movie/5d7768285af944001f1f708d",
+        "slug": "heat-1995",
+        "studio": "Warner Bros. Pictures",
+        "type": "movie",
+        "title": "Heat",
+        "contentRating": "R",
+        "contentRatingAge": 16,
+        "summary": "Neil McCauley, an expert thief with an obsession for his craft, orchestrates a series of bold robberies across Los Angeles. On his trail is relentless detective Vincent Hanna, who admires McCauley's skill and commitment. Even with mutual respect between them, both men understand their intense chase could culminate in a violent confrontation.",
+        "rating": 8.4,
+        "audienceRating": 9.4,
+        "year": 1995,
+        "tagline": "A Los Angeles crime saga.",
+        "thumb": "/library/metadata/58/thumb/1795514999",
+        "art": "/library/metadata/58/art/1795514999",
+        "duration": 120023,
+        "originallyAvailableAt": "1995-12-15",
+        "addedAt": 1795514999,
+        "updatedAt": 1795514999,
+        "audienceRatingImage": "rottentomatoes://image.rating.upright",
+        "hasPremiumExtras": "1",
+        "hasPremiumPrimaryExtra": "1",
+        "ratingImage": "rottentomatoes://image.rating.ripe",
+        "Media": [
+          {
+            "id": 148,
+            "duration": 120023,
+            "bitrate": 168,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 148,
+                "key": "/library/parts/148/1433152800/file.mkv",
+                "duration": 120023,
+                "file": "/data/movies/Heat (1995)/Heat (1995).mkv",
+                "size": 2518541,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Heat",
+            "type": "coverPoster",
+            "url": "/library/metadata/58/thumb/1795514999"
+          },
+          {
+            "alt": "Heat",
+            "type": "background",
+            "url": "/library/metadata/58/art/1795514999"
+          },
+          {
+            "alt": "Heat",
+            "type": "clearLogo",
+            "url": "/library/metadata/58/clearLogo/1795514999"
+          },
+          {
+            "alt": "Heat",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/58/squareArt/1795514999"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "2c2d33",
+          "topRight": "0b0209",
+          "bottomRight": "0b090b",
+          "bottomLeft": "19191b"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0113277"
+          },
+          {
+            "id": "tmdb://949"
+          },
+          {
+            "id": "tvdb://1305"
+          }
+        ],
+        "Genre": [
+          {
+            "tag": "Action"
+          },
+          {
+            "tag": "Crime"
+          }
+        ],
+        "Country": [
+          {
+            "tag": "United States of America"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Michael Mann"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Michael Mann"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Al Pacino"
+          },
+          {
+            "tag": "Robert De Niro"
+          },
+          {
+            "tag": "Val Kilmer"
+          }
+        ]
+      },
+      {
+        "ratingKey": "32",
+        "key": "/library/metadata/32",
+        "guid": "plex://movie/5d77683b151a60001f24f132",
+        "slug": "up-2009",
+        "studio": "Pixar",
+        "type": "movie",
+        "title": "Up",
+        "contentRating": "PG",
+        "contentRatingAge": 6,
+        "summary": "As a boy, Carl Fredricksen wanted to explore South America and find the forbidden Paradise Falls. About 64 years later he gets to begin his journey along with Boy Scout Russell by lifting his house with thousands of balloons. On their journey, they make many new friends including a talking dog, and figure out that someone has evil plans. Carl soon realizes that this evildoer is his childhood idol.",
+        "rating": 9.8,
+        "audienceRating": 9.0,
+        "viewCount": 1,
+        "lastViewedAt": 1795514977,
+        "year": 2009,
+        "tagline": "Change is in the air.",
+        "thumb": "/library/metadata/32/thumb/1795514978",
+        "art": "/library/metadata/32/art/1795514978",
+        "duration": 120023,
+        "originallyAvailableAt": "2009-05-28",
+        "addedAt": 1795514978,
+        "updatedAt": 1795514978,
+        "audienceRatingImage": "rottentomatoes://image.rating.upright",
+        "hasPremiumExtras": "1",
+        "hasPremiumPrimaryExtra": "1",
+        "ratingImage": "rottentomatoes://image.rating.ripe",
+        "Media": [
+          {
+            "id": 81,
+            "duration": 120023,
+            "bitrate": 168,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 81,
+                "key": "/library/parts/81/1795514472/file.mkv",
+                "duration": 120023,
+                "file": "/data/movies/Up (2009)/Up (2009).mkv",
+                "size": 2518541,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Up",
+            "type": "coverPoster",
+            "url": "/library/metadata/32/thumb/1795514978"
+          },
+          {
+            "alt": "Up",
+            "type": "background",
+            "url": "/library/metadata/32/art/1795514978"
+          },
+          {
+            "alt": "Up",
+            "type": "clearLogo",
+            "url": "/library/metadata/32/clearLogo/1795514978"
+          },
+          {
+            "alt": "Up",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/32/squareArt/1795514978"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "0d3805",
+          "topRight": "284e06",
+          "bottomRight": "9b3b09",
+          "bottomLeft": "234206"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt1049413"
+          },
+          {
+            "id": "tmdb://14160"
+          },
+          {
+            "id": "tvdb://315"
+          }
+        ],
+        "Genre": [
+          {
+            "tag": "Family"
+          },
+          {
+            "tag": "Animation"
+          }
+        ],
+        "Country": [
+          {
+            "tag": "United States of America"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Pete Docter"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Bob Peterson"
+          },
+          {
+            "tag": "Pete Docter"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Ed Asner"
+          },
+          {
+            "tag": "Christopher Plummer"
+          },
+          {
+            "tag": "Jordan Nagai"
+          }
+        ]
+      }
+    ]
+  }
+}
