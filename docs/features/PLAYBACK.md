@@ -149,7 +149,7 @@ Test `tools/spikes/m3-player-status.mjs`: eigener Server, Szenarien 401/403/404/
 
 ### Progress im Pausenzustand und Bildschirm wach
 
-Aus Doku und Quellcode der Browser (Chromium, Gecko, WebKit), auf Geräten nicht geprüft.
+Aus Doku und Quellcode der Browser (Chromium, Gecko, WebKit). Auf einem Gerät geprüft ist bisher nur Safari iOS, teilweise (unten „Geräte-Spike iOS“), die Android-Zeilen nicht.
 
 | Plattform | Progress alle 10 s, Tab versteckt, spielend | … versteckt, pausiert | Hintergrund (mobil) | spielendes `<video>` hält den Bildschirm wach |
 |---|---|---|---|---|
@@ -157,7 +157,7 @@ Aus Doku und Quellcode der Browser (Chromium, Gecko, WebKit), auf Geräten nicht
 | Firefox Desktop | ~10 s (hörbare Medien = aktiv) | ~10 s (mindestens 1 s, Budget-Drosselung höchstens 15 s Verzug) | – | ja, mit Video und Ton, nur im Vordergrund |
 | Safari macOS | ~10 s (1-s-Raster) | 1-s-Raster, weitere Drosselung nicht belegt | – | ja, mit Ton, nicht bei `loop` |
 | Chrome Android | ~10 s (hörbar wird nicht eingefroren) | 1 min nach dem Verstecken eingefroren, danach nichts mehr | wie versteckt | ja, wie Desktop |
-| Safari iOS | Video mit Ton wird im Hintergrund und bei Sperre angehalten, dann wie pausiert | JS ohne hörbare Wiedergabe angehalten (nicht belegt) | angehalten | ja, inline und Vollbild, nicht bei `loop` |
+| Safari iOS | Video mit Ton wird im Hintergrund und bei Sperre angehalten, dann wie pausiert (auf dem Gerät bestätigt). Play über Sperrbildschirm oder Kontrollzentrum setzt es im Hintergrund fort, Progress dabei nicht belegt | JS ohne hörbare Wiedergabe angehalten (nicht belegt) | angehalten, fortsetzbar wie links | ja, im nativen Vollbild auch **in der Pause** (Gerät), inline nicht belegt, nicht bei `loop` |
 | Firefox Android | nicht belegt | inaktive Tabs höchstens alle 15 min | wie versteckt | ja, mit Video und Ton, nur im Vordergrund |
 
 `navigator.wakeLock` gibt es nur im Secure Context (Spezifikation `[SecureContext]`, MDN).
@@ -166,7 +166,22 @@ Aus Doku und Quellcode der Browser (Chromium, Gecko, WebKit), auf Geräten nicht
 1. **Annahme ARCHITECTURE §8 bestätigt:** Ein spielendes `<video>` mit Ton hält den Bildschirm überall wach, auch ohne Secure Context. Bedingungen für den Player: kein `loop`, Ton nicht stumm, Video sichtbar. In der Pause hält nichts den Bildschirm wach, das ist gewollt. Die WebUI nutzt `navigator.wakeLock` deshalb gar nicht, auch nicht im Secure Context.
 2. **Progress-Takt passt zu D30:** Desktop meldet versteckt und pausiert mindestens 1×/min, also innerhalb von `Playback:ActiveStreamSeconds` (120), die Pause bleibt aktiv bis `Playback:PausedActiveMinutes`. Mobil im Hintergrund (Chrome Android nach 1 min, Firefox Android, iOS) kommt kein Progress mehr, die Session wird nach 120 s ruhend, so wie für Apps im Hintergrund schon vorgesehen. Kein Web Worker und kein anderer Trick gegen das Einfrieren.
 3. **Zusätzliche Meldungen außer dem Takt:** Die WebUI sendet Progress auch bei `visibilitychange` nach `hidden`, bei `pagehide` (`fetch` mit `keepalive: true`) und beim Wiedersichtbarwerden. So stehen Position und Pausenbeginn vor dem Einfrieren in der DB, und eine ruhende Session wird sofort wieder aktiv.
-4. **Offen, von Hand auf Geräten:** iOS Safari (JS in der Pause im Hintergrund, PWA im Standalone-Modus), Chrome Android mit spielendem Video im Hintergrund, Firefox Android. Ein anderes Ergebnis ändert nur die Tabelle, nicht den Vertrag (Ruhen nach 120 s ist der ungünstige Fall, und der ist vorgesehen).
+4. **Offen, von Hand auf Geräten:** iOS Safari (JS in der Pause im Hintergrund, auch als Web-App vom Home-Bildschirm, Progress bei Wiedergabe im Hintergrund nach Play auf dem Sperrbildschirm, Bildschirm inline in der Pause; Ablauf unter „Geräte-Spike iOS“), Chrome Android mit spielendem Video im Hintergrund, Firefox Android. Ein anderes Ergebnis ändert nur die Tabelle, nicht den Vertrag (Ruhen nach 120 s ist der ungünstige Fall, und der ist vorgesehen).
+
+### Geräte-Spike iOS (2026-11-24, teilweise)
+
+iPhone 16 Pro Max, Safari (iOS-Version nicht notiert), WebUI per `http://<LAN-IP>:8420` ohne Secure Context (D36), Server mit SQLite, Testmedien per lavfi (1280x720, 10 min: H.264/AAC in MP4 und MKV, MPEG-4 Part 2 in MKV, dazu HEVC/AAC in MP4 mit `hvc1`, 3 min). Ausgewertet über `PlaybackSession.Decision` und das Request-Log. Android-Geräte standen nicht zur Verfügung.
+
+- **Anmelden ohne Secure Context:** geht (D36, Web-Locks-Rückfall).
+- **Modi:** H.264/MP4 → Direct Play, HEVC/MP4 → Direct Play (Safari meldet HEVC im Geräteprofil, `/files` mit 206), H.264/MKV → Remux (`container_unsupported`), MPEG-4/MKV → Transcode (`container_unsupported`, `video_codec_unsupported`). Bild, Ton, Sprünge und Vollbild in allen vier Fällen in Ordnung.
+- **hls.js auf iOS:** Remux und Transcode liefen über hls.js mit MSE (`hls-*.js` geladen, Segmente einzeln), nicht über natives HLS. Folge 3 aus „Sieht der Player den HTTP-Status?“ greift also auf dem Gerät.
+- **Drossel:** Remux lieferte nach dem Anfangs-Burst alle 24 s vier Segmente (6 s je Segment), also Echtzeit, wie in Folge 1 der Durchsatz-Spikes vorgesehen.
+- **Bildschirm:** Im Vollbild (nativer Player von `<video controls playsInline>`) bleibt der Bildschirm **auch pausiert** an, anders als die Annahme „in der Pause hält nichts wach“. Für den Server folgt daraus nichts (kein Progress-Unterschied). Inline nicht geprüft.
+- **Hintergrund spielend:** iOS hält das Video beim Wechsel in den Hintergrund an. Play auf dem Sperrbildschirm oder im Kontrollzentrum setzt es im Hintergrund fort. Ob dann Progress kommt, ist offen. Kommt keiner, wird die Session nach `Playback:ActiveStreamSeconds` ruhend, obwohl sie weiter Segmente lädt: der einzige Fall, der Folge 4 („ändert nur die Tabelle“) widerlegen könnte.
+- **Pause:** Pausiert kam Progress über 6 min exakt alle 10 s, ohne Segmente. Ob die Seite in dieser Zeit im Vorder- oder im Hintergrund war, ist ohne Zeitprotokoll nicht zuzuordnen, deshalb steht „JS in der Pause im Hintergrund“ weiter als nicht belegt in der Tabelle.
+- **Fortsetzen:** Zurück aus dem Hintergrund und als Web-App vom Home-Bildschirm (ohne Manifest, startet ohne Safari-Leiste) setzt die Wiedergabe sauber fort (`GET /sessions/{id}`, gleiche Session).
+- **Nebenbefund, behoben:** Beim Scrubben bricht hls.js wartende und laufende Segment-Requests ab. Das Request-Log schrieb jeden Abbruch als Error mit 500 (26 in zwei Minuten, die meisten aus dem Warten im `TranscodeManager`). Seit 2026-11-24 fängt `RequestLogging.IgnoreClientAbortAsync` den Abbruch durch den Client ab: 499 auf Information, solange die Antwort nicht begonnen hat (`RequestLoggingTests`).
+- **Noch zu messen (mit Uhrzeit je Schritt, Request-Log daneben):** pausiert im Hintergrund 3 min (Safari und Web-App), gesperrt pausiert 3 min, spielend im Hintergrund nach Play auf dem Sperrbildschirm 2 min (kommt Progress, stimmt die Position danach?), Bildschirm inline pausiert und spielend.
 
 ## Später
 
