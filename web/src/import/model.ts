@@ -1,4 +1,5 @@
 import type { components } from '../api/schema.gen';
+import { EventTypes } from '../events/eventHub';
 
 /** DTOs der Import-API (`src/Snugshelf.Import/ImportViews.cs`, M3.5). */
 export type ImportSourceView = components['schemas']['ImportSourceView'];
@@ -31,7 +32,10 @@ export const unmatchedReasons = ['noMatch', 'multiple', 'orderingMismatch'] as c
 export const unmatchedRatioLimit = 0.02;
 
 /** Client-Event `import-progress` (`ImportProgressEvent` in Core, steht nicht in OpenAPI). */
-export const importProgressEvent = 'import-progress';
+export const importProgressEvent = EventTypes.importProgress;
+
+/** Phasen von `ImportProgressEvent.Phase` (Server `ImportProgressPhases`, D98), Texte unter `admin.import.phases.*`. */
+export const importPhases = ['waiting', 'read', 'match', 'write', 'done', 'failed'] as const;
 
 export interface ImportProgress {
   readonly jobId: string;
@@ -209,4 +213,17 @@ export function toAccountAssignments(choices: Readonly<Record<string, string>>):
   return Object.entries(choices)
     .filter(([, choice]) => choice !== '')
     .map(([sourceAccountKey, choice]) => ({ sourceAccountKey, userId: choice === skipAccount ? null : choice }));
+}
+
+/**
+ * Name eines Accounts im Bericht: aus `accountNames` des Laufs (D100, auch ohne erreichbare Quelle), sonst aus der
+ * aktuellen Account-Liste, sonst der Schlüssel.
+ */
+export function reportAccountName(report: ImportRunReport, key: string, accounts: readonly ImportAccountView[] = []): string {
+  return report.accountNames[key] ?? accounts.find((a) => a.sourceAccountKey === key)?.name ?? key;
+}
+
+/** Name einer Quell-Bibliothek im Bericht (`sourceLibraryName` des Laufs, D100), sonst der Schlüssel. */
+export function reportLibraryName(report: ImportRunReport, key: string): string {
+  return report.libraries.find((l) => l.sourceLibraryKey === key)?.sourceLibraryName ?? key;
 }

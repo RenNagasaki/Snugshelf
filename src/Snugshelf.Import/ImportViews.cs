@@ -95,8 +95,11 @@ public sealed record ImportRunUserReport(
 /// <summary>
 /// Zahlen je Quell-Bibliothek, Quote der Ungematchten für das Ausstiegskriterium (&lt; 2 %): <see cref="Items"/> = alle
 /// gelesenen Quell-Items der Bibliothek (auch ohne Zustand), <see cref="UnmatchedRatio"/> = (Ungematchte + Konflikte) / Items.
+/// <see cref="SourceLibraryName"/>: Name in der Quelle zur Zeit des Laufs, <c>null</c>, wenn die Quelle die Bibliothek nicht
+/// mehr meldet oder der Bericht älter ist (D100).
 /// </summary>
-public sealed record ImportRunLibraryReport(string SourceLibraryKey, Guid? LibraryId, long Items, long Unmatched, long Conflicts, double UnmatchedRatio);
+public sealed record ImportRunLibraryReport(string SourceLibraryKey, Guid? LibraryId, long Items, long Unmatched, long Conflicts, double UnmatchedRatio,
+    string? SourceLibraryName = null);
 
 /// <summary>
 /// Ein ungematchtes Quell-Item im Bericht (Review M3.5 H-7), auch beim DryRun, der keine <c>ImportSourceItem</c>s schreibt.
@@ -119,7 +122,9 @@ public sealed record ImportRunUnmatchedItem(
 /// <c>SourceReadCounters</c>. <see cref="AccountsWithReadGaps"/>: Accounts mit <c>HistoryOnly</c> oder <c>Unavailable</c>,
 /// <see cref="AccountsUnavailable"/> davon die vorübergehend nicht lesbaren (keine Bestätigung möglich).
 /// <see cref="UnmatchedItems"/>: gespeichert vollständig, in der JSON-Antwort höchstens 500
-/// (<see cref="UnmatchedItemsTruncated"/>), die CSV (<c>format=csv</c>) enthält alle.
+/// (<see cref="UnmatchedItemsTruncated"/>), die CSV (<c>format=csv</c>) enthält alle. <see cref="AccountNames"/>: Schlüssel →
+/// Name aller Accounts, die die Quelle im Lauf gemeldet hat (D100), damit der Bericht ohne erreichbare Quelle lesbar bleibt;
+/// ein nicht gemeldeter Account (<see cref="AccountsUnavailable"/>) fehlt darin. Ältere Berichte: leer.
 /// </summary>
 public sealed record ImportRunReport(
     IReadOnlyList<ImportRunUserReport> Users,
@@ -132,7 +137,8 @@ public sealed record ImportRunReport(
     long MissingSourceItems,
     IReadOnlyList<string> AccountsUnavailable,
     IReadOnlyList<ImportRunUnmatchedItem> UnmatchedItems,
-    bool UnmatchedItemsTruncated)
+    bool UnmatchedItemsTruncated,
+    IReadOnlyDictionary<string, string> AccountNames)
 {
     /// <summary>Höchstzahl der <see cref="UnmatchedItems"/> in der JSON-Antwort.</summary>
     public const int MaxUnmatchedInResponse = 500;
@@ -191,9 +197,13 @@ public enum UserExportScope
 /// <summary>Ein Wiedergabe-Eintrag im Export.</summary>
 public sealed record UserExportPlay(DateTimeOffset PlayedAt, PlayOrigin Origin);
 
-/// <summary>Ein Item im Export. <see cref="Matchable"/> <c>false</c> für Items ohne externe ID und für ungematchte Quell-Items.</summary>
+/// <summary>
+/// Ein Item im Export. <see cref="Matchable"/> <c>false</c> für Items ohne externe ID und für ungematchte Quell-Items.
+/// <see cref="Kind"/> <c>null</c> nur bei geparkten Events, deren Quell-Item es nicht mehr gibt (bis
+/// <c>cleanup-import-orphans</c> sie löscht, D101): dann nur die Plays, <see cref="SourceExternalIds"/> leer.
+/// </summary>
 public sealed record UserExportItem(
-    ItemKind Kind,
+    ItemKind? Kind,
     IReadOnlyDictionary<string, string>? ExternalIds,
     JsonObject? Show,
     int? Season,
@@ -212,19 +222,25 @@ public sealed record UserExportItem(
 
 public sealed record UserExportUser(string Name, string? Locale);
 
-public sealed record UserExportKeep(IReadOnlyDictionary<string, string> ExternalIds, DateTimeOffset? ExpiresAt, string? Reason);
-
 /// <summary>
 /// Datenexport im Format aus IMPORT „Datei-Format“ (<c>formatVersion</c> 1). <see cref="Devices"/>, <see cref="Sessions"/>
 /// und <see cref="SecurityAudit"/> nur bei <see cref="UserExportScope.Full"/> (Auskunft, nie importiert). Nie Pfade, nie
-/// andere User.
+/// andere User. <see cref="Parts"/>: Beiträge der Module über <c>Data/Export/IUserExportPart</c> auf oberster Ebene
+/// (D101), mindestens <c>keeps</c> (bis M4 leer).
 /// </summary>
 public sealed record UserExport(
     int FormatVersion,
     DateTimeOffset ExportedAt,
     UserExportUser User,
     IReadOnlyList<UserExportItem> Items,
-    IReadOnlyList<UserExportKeep> Keeps,
     IReadOnlyList<JsonObject>? Devices,
     IReadOnlyList<JsonObject>? Sessions,
-    IReadOnlyList<JsonObject>? SecurityAudit);
+    IReadOnlyList<JsonObject>? SecurityAudit)
+{
+    /// <summary>Schlüssel, den der Export ohne Teil selbst schreibt (<c>formatVersion</c> 1).</summary>
+    public const string KeepsKey = "keeps";
+
+    /// <remarks><c>JsonObject</c> als Extension-Data schrieb hier ungültiges JSON (Objekt ohne Namen), deshalb Elemente.</remarks>
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement> Parts { get; init; } = new(StringComparer.Ordinal);
+}

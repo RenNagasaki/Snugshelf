@@ -32,6 +32,7 @@ export const report: ImportRunReport = {
   accountsUnavailable: [],
   unmatchedItems: [],
   unmatchedItemsTruncated: false,
+  accountNames: {},
 };
 
 export function run(id: string, patch: Partial<ImportRunView> = {}): ImportRunView {

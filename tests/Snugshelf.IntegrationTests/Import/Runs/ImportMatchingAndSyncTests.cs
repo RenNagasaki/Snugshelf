@@ -157,6 +157,51 @@ public sealed class ImportMatchingAndSyncTests(PostgresFixture postgres)
         await h.Host.WaitForJobAsync(job.Id);
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Schedule_defers_a_due_run_until_the_scans_are_done_instead_of_taking_a_job_slot(DatabaseKind kind)
+    {
+        await using var h = await RunHarness.StartAsync(kind, postgres);
+        await using (var db = await h.Host.ContextAsync())
+            await db.ImportSources.ExecuteUpdateAsync(u => u.SetProperty(s => s.Schedule, "0 3 * * *"), Ct);
+        var schedule = h.Host.Host.Services.GetRequiredService<ImportScheduleService>();
+        var due = new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero);
+
+        // Fällig, aber die Bibliothek ist noch nie ganz gescannt: kein Job, zurückgestellt.
+        Assert.Empty(await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, due.AddMinutes(-1), due, Ct));
+        Assert.Equal([h.SourceId], schedule.Deferred);
+        await using (var check = await h.Host.ContextAsync())
+            Assert.False(await check.Jobs.AnyAsync(j => j.Kind == JobKinds.ImportRun, Ct));
+
+        // Nach dem Scan in der nächsten Runde (nicht mehr fällig) eingestellt.
+        await h.MarkScannedAsync();
+        Assert.Equal([h.SourceId], await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, due, due.AddMinutes(1), Ct));
+        Assert.Empty(schedule.Deferred);
+        await using var after = await h.Host.ContextAsync();
+        var job = await after.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.ImportRun, Ct);
+        await h.Host.WaitForJobAsync(job.Id);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Schedule_queues_a_deferred_run_after_the_scan_wait_so_the_job_reports_it(DatabaseKind kind)
+    {
+        await using var h = await RunHarness.StartAsync(kind, postgres);
+        await using (var db = await h.Host.ContextAsync())
+            await db.ImportSources.ExecuteUpdateAsync(u => u.SetProperty(s => s.Schedule, "0 3 * * *"), Ct);
+        var schedule = h.Host.Host.Services.GetRequiredService<ImportScheduleService>();
+        var due = new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero);
+        var waitHours = h.Host.Host.Services.GetRequiredService<Snugshelf.Core.Configuration.SnugshelfSettings>().Import.ScanWaitHours;
+
+        Assert.Empty(await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, due.AddMinutes(-1), due, Ct));
+        Assert.Equal([h.SourceId], await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, due, due.AddHours(waitHours), Ct));
+        Assert.Empty(schedule.Deferred);
+        // Der Job wartet jetzt selbst (Frist ab Jobstart); fertig scannen, damit er endet.
+        await h.MarkScannedAsync();
+        await using var after = await h.Host.ContextAsync();
+        await h.Host.WaitForJobAsync((await after.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.ImportRun, Ct)).Id);
+    }
+
     private static ImportRunJobParameters ImportRunJobParametersOf(Job job) =>
         System.Text.Json.JsonSerializer.Deserialize<ImportRunJobParameters>(job.Parameters, JobJson.Options)!;
 

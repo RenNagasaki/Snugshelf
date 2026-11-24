@@ -268,7 +268,11 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
                     recordByKey[(row.Id, state.UserId)] = record;
                     records.Add(record);
                 }
-                var changed = record.Hash != hash;
+                // Ohne Ziel bleibt der Hash leer (unten), verglichen wird dann das gespeicherte Abbild: Sonst zählte jeder Lauf
+                // einen Doppelfolgen-Teil (D97) erneut als übernommen und schriebe ImportedAt neu (Ausstiegskriterium M3.5).
+                var hasTarget = entry.Plan.Target is { } target && row.ItemId == target;
+                var json = imported.ToJson();
+                var changed = hasTarget ? record.Hash != hash : record.SourceState != json;
                 switch (row.Status)
                 {
                     case ImportMatchStatus.Unmatched:
@@ -285,16 +289,21 @@ public sealed class ImportRecordUpdater(IDbContextFactory<SnugshelfDbContext> co
                         break;
                 }
                 if (!changed)
+                {
+                    if (!hasTarget)
+                        record.Hash = null;
                     continue;
-                record.SourceState = imported.ToJson();
+                }
+                record.SourceState = json;
                 record.LastPlayedAt = imported.LastPlayedAt;
                 record.ImportedAt = now;
                 // Ohne Ziel (ungematcht, Doppelfolgen-Teil) bleibt der Hash leer: Der nächste Lauf führt zusammen, sobald es ein Ziel gibt.
-                if (entry.Plan.Target is not { } itemId || row.ItemId != itemId)
+                if (!hasTarget)
                 {
                     record.Hash = null;
                     continue;
                 }
+                var itemId = entry.Plan.Target!.Value;
                 record.Hash = hash;
                 var userState = db.UserItemStates.Local.FirstOrDefault(s => s.UserId == state.UserId && s.ItemId == itemId);
                 if (userState is null)

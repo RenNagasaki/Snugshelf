@@ -6,7 +6,10 @@ namespace Snugshelf.Import;
 /// neuen Code, ist das ein Befund für den Nachzug: Texte schreibt nie ein Server-Plan (sie liegen beim Bereich <c>import</c>).
 /// <see cref="SourceUnauthorized"/>: Quelle erreichbar, lehnt das Token ab (Plex 401). <see cref="TokenRequired"/>:
 /// Reaktivieren ohne Token, obwohl die Token-Datei nicht greift (IMPORT „Reaktivieren“). <see cref="ScheduleInvalid"/>:
-/// <c>Schedule</c> besteht <c>CronPlan.TryParse</c> nicht.
+/// <c>Schedule</c> besteht <c>CronPlan.TryParse</c> nicht. <see cref="SourceBadResponse"/>: Quelle erreichbar, die Antwort
+/// ist aber kein erwartetes Format oder ein HTTP-Fehler außer 401/403 (wie <c>arr.bad_response</c>, D99).
+/// <see cref="NameInvalid"/>, <see cref="UrlInvalid"/>, <see cref="PathMappingInvalid"/>: Eingabefehler der Quelle (D99),
+/// übrige Eingabefehler bleiben <c>request.invalid</c>.
 /// </summary>
 public static class ImportErrors
 {
@@ -14,6 +17,7 @@ public static class ImportErrors
     public const string SourceTypeUnknown = "import.source_type_unknown";
     public const string SourceUnreachable = "import.source_unreachable";
     public const string SourceUnauthorized = "import.source_unauthorized";
+    public const string SourceBadResponse = "import.source_bad_response";
     public const string SourceExists = "import.source_exists";
     public const string SourceArchived = "import.source_archived";
     public const string SourceArchivedReadonly = "import.source_archived_readonly";
@@ -21,6 +25,9 @@ public static class ImportErrors
     public const string SourceInstanceMismatch = "import.source_instance_mismatch";
     public const string SourceLibraryMapped = "import.source_library_mapped";
     public const string TokenRequired = "import.token_required";
+    public const string NameInvalid = "import.name_invalid";
+    public const string UrlInvalid = "import.url_invalid";
+    public const string PathMappingInvalid = "import.path_mapping_invalid";
     public const string RunActive = "import.run_active";
     public const string RunNotFound = "import.run_not_found";
     public const string ScanWaitExpired = "import.scan_wait_expired";

@@ -38,7 +38,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         var identity = await _client.GetJsonAsync(connection.Url, connection.Token, "identity", cancellationToken).ConfigureAwait(false);
         var machine = PlexJson.Str(identity, "machineIdentifier");
         if (string.IsNullOrEmpty(machine))
-            throw new SourceUnavailableException(ImportErrors.SourceUnreachable, "The server sent no machineIdentifier.");
+            throw new SourceUnavailableException(ImportErrors.SourceBadResponse, "The server sent no machineIdentifier.");
         var root = await _client.GetJsonAsync(connection.Url, connection.Token, "", cancellationToken).ConfigureAwait(false);
         var libraries = await GetLibrariesAsync(connection, connection.Token, cancellationToken).ConfigureAwait(false);
         return new SourceInfo(machine, PlexJson.Str(identity, "version"), PlexMapping.Platform(PlexJson.Str(root, "platform")), libraries);
@@ -422,7 +422,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
     {
         var identity = await _client.GetJsonAsync(connection.Url, connection.Token, "identity", cancellationToken).ConfigureAwait(false);
         var machine = PlexJson.Str(identity, "machineIdentifier")
-            ?? throw new SourceUnavailableException(ImportErrors.SourceUnreachable, "The server sent no machineIdentifier.");
+            ?? throw new SourceUnavailableException(ImportErrors.SourceBadResponse, "The server sent no machineIdentifier.");
         var shared = await _client.GetSharedServersAsync(connection.Token ?? string.Empty, machine, cancellationToken).ConfigureAwait(false);
         cache.SetAccountTokens(connection, shared.ToDictionary(p => p.Key, p => p.Value.Token, StringComparer.Ordinal));
         return shared;

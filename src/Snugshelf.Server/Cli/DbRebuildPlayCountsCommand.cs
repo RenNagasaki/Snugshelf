@@ -18,7 +18,7 @@ public static class DbRebuildPlayCountsCommand
             async cli =>
             {
                 var counters = await PlayCountRebuild.RunAsync(cli.Contexts, new PlayCountRebuilder(), null, cancellationToken).ConfigureAwait(false);
-                await output.WriteLineAsync($"Play counts rebuilt for {counters["items"]} items in {counters["blocks"]} blocks.").ConfigureAwait(false);
+                await output.WriteLineAsync($"Play counts rebuilt for {counters["items-rebuilt"]} items in {counters["blocks"]} blocks.").ConfigureAwait(false);
                 return Startup.ExitCodes.Ok;
             }, providers);
 }

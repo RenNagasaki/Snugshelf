@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using Snugshelf.Import;
 using Snugshelf.Import.Runs;
 using Snugshelf.Server.Auth;
@@ -26,7 +28,7 @@ public static class ImportRunEndpoints
         runs.MapPost("/", StartAsync)
             .WithName("startImportRun")
             .WithSummary("Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.")
-            .WithDescription("Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.")
+            .WithDescription("Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         runs.MapGet("/", ListAsync)
@@ -35,7 +37,9 @@ public static class ImportRunEndpoints
         runs.MapGet("/{id:guid}", GetAsync)
             .WithName("getImportRun")
             .WithSummary("A run with its report (at most 500 unmatched items, unmatchedItemsTruncated). format=csv returns the whole report as CSV (text/csv). 404 import.run_not_found.")
-            .Produces<string>(StatusCodes.Status200OK, "text/csv")
+            // Ein zweites Produces für 200 ersetzte Produces<ImportRunView> (OpenAPI nannte nur text/csv), deshalb trägt
+            // der Transformer CSV neben dem JSON des Typed Results ein.
+            .AddOpenApiOperationTransformer(AddCsvResponse)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
         runs.MapPost("/{id:guid}/confirm-baseline", ConfirmBaselineAsync)
@@ -44,6 +48,13 @@ public static class ImportRunEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         return api;
+    }
+
+    private static Task AddCsvResponse(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (operation.Responses?.TryGetValue("200", out var ok) == true && ok.Content is { } content)
+            content["text/csv"] = new OpenApiMediaType { Schema = new OpenApiSchema { Type = JsonSchemaType.String } };
+        return Task.CompletedTask;
     }
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> StartAsync(

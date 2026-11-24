@@ -137,7 +137,7 @@ public class PlexStatesTests
         var error = await Assert.ThrowsAsync<SourceUnavailableException>(async () =>
             await source.GetStatesAsync(scenario.Connection, owner, new StateQuery(Libraries), Ct).ToListAsync());
 
-        Assert.Equal(ImportErrors.SourceUnreachable, error.Code);
+        Assert.Equal(ImportErrors.SourceBadResponse, error.Code);
     }
 
     [Fact]

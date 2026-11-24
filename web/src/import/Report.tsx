@@ -12,6 +12,8 @@ import {
   formatRatio,
   importKeys,
   num,
+  reportAccountName,
+  reportLibraryName,
   unmatchedRatioLimit,
   unmatchedReasons,
   type ImportAccountView,
@@ -19,15 +21,17 @@ import {
   type ImportRunView,
 } from './model';
 
-/**
- * `GET /import/runs/{id}` mit Bericht. Die OpenAPI nennt für 200 nur `text/csv` (zweites `Produces` überschreibt
- * `ImportRunView`, Nachzug), die JSON-Antwort ist ein `ImportRunView`.
- */
+/** `GET /import/runs/{id}` mit Bericht (JSON; dieselbe Route liefert mit `format=csv` die CSV, `useCsvDownload`). */
 function useRun(id: string) {
   const { api } = useServices();
   return useQuery({
     queryKey: importKeys.run(id),
-    queryFn: async () => unwrap(await api.GET('/api/v1/import/runs/{id}', { params: { path: { id } } })) as unknown as ImportRunView,
+    queryFn: async (): Promise<ImportRunView> => {
+      // Die Route nennt JSON und text/csv; ohne format=csv antwortet sie immer mit JSON.
+      const run = unwrap(await api.GET('/api/v1/import/runs/{id}', { params: { path: { id } } }));
+      if (typeof run === 'string') throw new TypeError('getImportRun answered with CSV without format=csv');
+      return run;
+    },
   });
 }
 
@@ -57,7 +61,6 @@ function count(value: number | string, locale: string): string {
 /** Hinweise des Berichts: Baseline, Lese-Lücken, „Quelle zurückgesetzt?“, Plays ohne Quell-Item. */
 function ReportNotes({ report, accounts }: { readonly report: ImportRunReport; readonly accounts: readonly ImportAccountView[] }) {
   const { t, i18n } = useTranslation();
-  const accountName = (key: string) => accounts.find((a) => a.sourceAccountKey === key)?.name ?? key;
   const unavailable = new Set(report.accountsUnavailable);
   return (
     <>
@@ -75,7 +78,7 @@ function ReportNotes({ report, accounts }: { readonly report: ImportRunReport; r
           <ul>
             {report.accountsWithReadGaps.map((key) => (
               <li key={key}>
-                {accountName(key)}
+                {reportAccountName(report, key, accounts)}
                 {unavailable.has(key) ? ` – ${t('admin.import.accessHints.unavailable')}` : ` – ${t('admin.import.accessHints.historyOnly')}`}
               </li>
             ))}
@@ -98,6 +101,7 @@ function UserTable({ report }: { readonly report: ImportRunReport }) {
       <thead>
         <tr>
           <th scope="col">{t('admin.import.user')}</th>
+          <th scope="col">{t('admin.import.account')}</th>
           {columns.map((c) => (
             <th key={c} scope="col">
               {t(`admin.import.report.columns.${c}`)}
@@ -109,6 +113,7 @@ function UserTable({ report }: { readonly report: ImportRunReport }) {
         {report.users.map((u) => (
           <tr key={`${u.sourceAccountKey}-${u.userId}`}>
             <th scope="row">{userName.get(u.userId) ?? u.userId}</th>
+            <td>{reportAccountName(report, u.sourceAccountKey)}</td>
             {columns.map((c) => (
               <td key={c}>{count(u[c], i18n.language)}</td>
             ))}
@@ -141,7 +146,7 @@ function LibraryTable({ report }: { readonly report: ImportRunReport }) {
           const high = num(l.unmatchedRatio) >= unmatchedRatioLimit;
           return (
             <tr key={l.sourceLibraryKey}>
-              <th scope="row">{l.sourceLibraryKey}</th>
+              <th scope="row">{l.sourceLibraryName ?? l.sourceLibraryKey}</th>
               <td>{l.libraryId === null ? '–' : (libraryName.get(l.libraryId) ?? l.libraryId)}</td>
               <td>{count(l.items, i18n.language)}</td>
               <td>{count(l.unmatched, i18n.language)}</td>
@@ -185,7 +190,7 @@ function UnmatchedTable({ report }: { readonly report: ImportRunReport }) {
               <th scope="row">{item.title ?? item.sourceItemKey}</th>
               <td>{item.year ?? '–'}</td>
               <td>{t(`admin.import.kinds.${item.kind}`, { defaultValue: item.kind })}</td>
-              <td>{item.sourceLibraryKey}</td>
+              <td>{reportLibraryName(report, item.sourceLibraryKey)}</td>
               <td>{t(`admin.import.matchStatus.${item.status}`)}</td>
               <td>{reason(item.reason)}</td>
               <td>{item.candidates.length}</td>

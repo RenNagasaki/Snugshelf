@@ -67,7 +67,7 @@ public sealed class ImportMaintenanceJobTests(PostgresFixture postgres)
         var accepted = await h.Host.ReadAsync<JobAccepted>(await h.Host.SendAsync(HttpMethod.Post, "/jobs", new { kind = JobKinds.RebuildPlayCounts }), HttpStatusCode.Accepted);
         var job = await h.Host.WaitForJobAsync(accepted.JobId);
 
-        Assert.Equal(2, JobResults.Read(job.Result)!["items"]);
+        Assert.Equal(2, JobResults.Read(job.Result)!["items-rebuilt"]);
         await using var check = await h.Host.ContextAsync();
         Assert.Equal(5, (await check.UserItemStates.SingleAsync(s => s.ItemId == movie.Id, Ct)).PlayCount);
         Assert.Equal(0, (await check.UserItemStates.SingleAsync(s => s.ItemId == other.Id, Ct)).PlayCount);

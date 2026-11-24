@@ -117,7 +117,7 @@ export function AdminImportPage() {
                   <button
                     type="button"
                     aria-expanded={source.id === selected}
-                    aria-label={t('admin.import.manageFor', { name: source.name })}
+                    aria-label={t(source.id === selected ? 'admin.import.closeFor' : 'admin.import.manageFor', { name: source.name })}
                     onClick={() => { setSaved(null); setSelected(source.id === selected ? null : source.id); }}
                   >
                     {source.id === selected ? t('admin.import.close') : t('admin.import.manage')}

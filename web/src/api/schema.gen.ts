@@ -1222,7 +1222,7 @@ export interface paths {
         /** Import sources, archived ones included (archivedAt). Tokens never leave the server. */
         get: operations["listImportSources"];
         put?: never;
-        /** Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped. */
+        /** Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped. */
         post: operations["createImportSource"];
         delete?: never;
         options?: never;
@@ -1274,7 +1274,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 400 import.source_unauthorized, 409 import.source_archived. */
+        /** Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived. */
         post: operations["testImportSource"];
         delete?: never;
         options?: never;
@@ -1312,7 +1312,7 @@ export interface paths {
         put?: never;
         /**
          * Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.
-         * @description Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.
+         * @description Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.
          */
         post: operations["startImportRun"];
         delete?: never;
@@ -1692,6 +1692,7 @@ export interface components {
             conflicts: number | string;
             /** Format: double */
             unmatchedRatio: number | string;
+            sourceLibraryName?: null | string;
         };
         ImportRunReport: {
             users: components["schemas"]["ImportRunUserReport"][];
@@ -1707,6 +1708,9 @@ export interface components {
             accountsUnavailable: string[];
             unmatchedItems: components["schemas"]["ImportRunUnmatchedItem"][];
             unmatchedItemsTruncated: boolean;
+            accountNames: {
+                [key: string]: string;
+            };
         };
         /** @enum {unknown} */
         ImportRunStatus: "running" | "succeeded" | "failed";
@@ -2304,13 +2308,12 @@ export interface components {
             exportedAt: string;
             user: components["schemas"]["UserExportUser"];
             items: components["schemas"]["UserExportItem"][];
-            keeps: components["schemas"]["UserExportKeep"][];
             devices: null | components["schemas"]["JsonObject"][];
             sessions: null | components["schemas"]["JsonObject"][];
             securityAudit: null | components["schemas"]["JsonObject"][];
         };
         UserExportItem: {
-            kind: components["schemas"]["ItemKind"];
+            kind: null | components["schemas"]["ItemKind"];
             externalIds: null | {
                 [key: string]: string;
             };
@@ -2334,14 +2337,6 @@ export interface components {
             sourceExternalIds: null | components["schemas"]["JsonObject"];
             sourceState: null | components["schemas"]["ImportedSourceState"];
             plays: components["schemas"]["UserExportPlay"][];
-        };
-        UserExportKeep: {
-            externalIds: {
-                [key: string]: string;
-            };
-            /** Format: date-time */
-            expiresAt: null | string;
-            reason: null | string;
         };
         UserExportPlay: {
             /** Format: date-time */
@@ -7031,6 +7026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ImportRunView"];
                     "text/csv": string;
                 };
             };

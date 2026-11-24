@@ -54,6 +54,19 @@ public sealed class WatchHistorySourcesTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public void The_test_source_counts_only_with_the_setting()
+    {
+        var test = new Snugshelf.Import.Testing.TestWatchHistorySource();
+        var off = new Snugshelf.Core.Configuration.SnugshelfSettings();
+        var on = new Snugshelf.Core.Configuration.SnugshelfSettings();
+        on.Import.TestSource = true;
+
+        Assert.False(new WatchHistorySources([test], off).TryGet("test", out _));
+        Assert.False(new WatchHistorySources([test]).TryGet("test", out _));
+        Assert.Same(test, new WatchHistorySources([test], on).TryGet("test", out var found) ? found : null);
+    }
+
+    [Fact]
     public async Task Counters_of_a_query_belong_to_that_query()
     {
         var fake = new FakeWatchHistorySource { PlaysWithoutSourceItem = 2 };

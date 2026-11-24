@@ -165,7 +165,7 @@ public sealed class ImportSourceService(
         {
             if (!sources.TryGet(source.Type, out var handler))
                 return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{source.Type}'.");
-            var current = await StoredConnectionAsync(db, source, cancellationToken).ConfigureAwait(false);
+            var current = connections.ReadStored(source);
             Uri? url = current?.Url;
             if (input.Url is not null && (url = ParseUrl(input.Url)) is null)
                 return BadUrl<ImportSourceView>();
@@ -407,19 +407,11 @@ public sealed class ImportSourceService(
 
     /// <summary>
     /// Test mit einer neuen Verbindung (Anlegen, <c>PUT</c>, Reaktivieren): wirksames Token über
-    /// <see cref="ImportSourceConnections.ResolveAsync"/> an einem Abbild der Quelle, damit die Regel der Token-Datei nur dort steht.
+    /// <see cref="ImportSourceConnections.EffectiveAsync"/>, damit die Regel der Token-Datei nur dort steht.
     /// </summary>
     private async Task<Tested> TestConnectionAsync(SnugshelfDbContext db, ImportSource source, IWatchHistorySource handler, SourceConnection stored, CancellationToken cancellationToken)
     {
-        var probe = new ImportSource
-        {
-            Id = source.Id,
-            Type = source.Type,
-            Name = source.Name,
-            SourceInstanceKey = source.SourceInstanceKey,
-            ConfigEncrypted = connections.Protect(stored),
-        };
-        var effective = await connections.ResolveAsync(db, probe, cancellationToken).ConfigureAwait(false) ?? stored;
+        var effective = await connections.EffectiveAsync(db, source, stored, cancellationToken).ConfigureAwait(false);
         try
         {
             return new(await handler.TestAsync(effective, cancellationToken).ConfigureAwait(false), null);
@@ -429,20 +421,6 @@ public sealed class ImportSourceService(
             return new(null, new(StatusCodes.Status400BadRequest, e.Code, e.Message));
         }
     }
-
-    /// <summary>
-    /// Die gespeicherte Verbindung ohne die Token-Datei (zum Weiterverwenden beim <c>PUT</c>): <see cref="ImportSourceConnections.ResolveAsync"/>
-    /// an einem Abbild mit einem Typ, für den die Token-Datei nie gilt, sonst landete deren Token in der DB.
-    /// </summary>
-    private async Task<SourceConnection?> StoredConnectionAsync(SnugshelfDbContext db, ImportSource source, CancellationToken cancellationToken) =>
-        await connections.ResolveAsync(db, new ImportSource
-        {
-            Id = source.Id,
-            Type = "\0stored",
-            Name = source.Name,
-            SourceInstanceKey = source.SourceInstanceKey,
-            ConfigEncrypted = source.ConfigEncrypted,
-        }, cancellationToken).ConfigureAwait(false);
 
     private async Task<ImportSourceView> ViewAsync(SnugshelfDbContext db, ImportSource source, CancellationToken cancellationToken)
     {
@@ -553,12 +531,12 @@ public sealed class ImportSourceService(
         where T : class => Fail<T>(StatusCodes.Status404NotFound, ImportErrors.SourceNotFound, "Import source not found.");
 
     private static ImportResult<T> BadName<T>()
-        where T : class => Fail<T>(StatusCodes.Status400BadRequest, BadRequestCode, "The name needs 1 to 200 characters.");
+        where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.NameInvalid, "The name needs 1 to 200 characters.");
 
     private static ImportResult<T> BadUrl<T>()
-        where T : class => Fail<T>(StatusCodes.Status400BadRequest, BadRequestCode, "url is an absolute http(s) URL without credentials.");
+        where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.UrlInvalid, "url is an absolute http(s) URL without credentials.");
 
     private static ImportResult<T> BadMappings<T>()
-        where T : class => Fail<T>(StatusCodes.Status400BadRequest, BadRequestCode,
+        where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.PathMappingInvalid,
             $"Each path mapping needs a source path (from) and an absolute Snugshelf path (to), every source path once, at most {MaxPathMappings}.");
 }

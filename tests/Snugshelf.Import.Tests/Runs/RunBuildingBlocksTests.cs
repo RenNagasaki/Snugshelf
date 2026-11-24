@@ -71,7 +71,7 @@ public class RunBuildingBlocksTests
 
     private static ImportRunReport Report(int unmatched) => new([], [], [], false, false, false, 0, 0, [],
         [.. Enumerable.Range(0, unmatched).Select(i => new ImportRunUnmatchedItem($"k{i}", "1", ItemKind.Movie, $"=Titel, \"{i}\"", 2000, ImportMatchStatus.Unmatched, [], "noMatch"))],
-        false);
+        false, new Dictionary<string, string>());
 
     [Fact]
     public void Response_is_truncated_but_the_csv_has_every_item()

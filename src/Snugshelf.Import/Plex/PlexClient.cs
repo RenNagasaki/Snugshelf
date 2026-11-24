@@ -9,8 +9,9 @@ namespace Snugshelf.Import.Plex;
 /// <summary>
 /// Einziger HTTP-Zugriff auf einen Plex Media Server und plex.tv (IMPORT „Endpunkte gegen die Specs“, D34). Token nur
 /// als Header <c>X-Plex-Token</c>, nie in einer URL (Review M-8). Paginierung über <c>X-Plex-Container-Start</c>/<c>-Size</c>.
-/// Fehler → <see cref="SourceUnavailableException"/>: nicht erreichbar oder keine Plex-Antwort →
-/// <see cref="ImportErrors.SourceUnreachable"/>, 401/403 → <see cref="ImportErrors.SourceUnauthorized"/>. Nur lesend.
+/// Fehler → <see cref="SourceUnavailableException"/>: nicht erreichbar oder Zeitüberschreitung →
+/// <see cref="ImportErrors.SourceUnreachable"/>, 401/403 → <see cref="ImportErrors.SourceUnauthorized"/>, anderer HTTP-Fehler
+/// oder keine Plex-Antwort → <see cref="ImportErrors.SourceBadResponse"/> (D99). Nur lesend.
 /// </summary>
 internal sealed class PlexClient(IHttpClientFactory clients)
 {
@@ -26,12 +27,12 @@ internal sealed class PlexClient(IHttpClientFactory clients)
         {
             using var doc = JsonDocument.Parse(text);
             if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("MediaContainer", out var container))
-                throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"The server sent no Plex answer for {PathOf(relative)}.");
+                throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"The server sent no Plex answer for {PathOf(relative)}.");
             return container.Clone();
         }
         catch (JsonException e)
         {
-            throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"The server sent no Plex JSON for {PathOf(relative)}.", e);
+            throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"The server sent no Plex JSON for {PathOf(relative)}.", e);
         }
     }
 
@@ -86,7 +87,7 @@ internal sealed class PlexClient(IHttpClientFactory clients)
         }
         catch (Exception e) when (e is JsonException or System.Xml.XmlException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new SourceUnavailableException(ImportErrors.SourceUnreachable, "plex.tv sent no readable list of shared servers.", e);
+            throw new SourceUnavailableException(ImportErrors.SourceBadResponse, "plex.tv sent no readable list of shared servers.", e);
         }
         return result;
 
@@ -131,7 +132,7 @@ internal sealed class PlexClient(IHttpClientFactory clients)
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 throw new SourceUnavailableException(ImportErrors.SourceUnauthorized, $"{server.Host} rejected the token for {PathOf(relative)}.");
             if (!response.IsSuccessStatusCode)
-                throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"{server.Host} answered {(int)response.StatusCode} for {PathOf(relative)}.");
+                throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"{server.Host} answered {(int)response.StatusCode} for {PathOf(relative)}.");
             return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
     }

@@ -6,6 +6,7 @@ using Snugshelf.Core.Import;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Data.Export;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Security;
 
@@ -17,12 +18,32 @@ namespace Snugshelf.Import.Export;
 /// sieht (Zugriff entzogen, Altersfreigabe, entfernt), nur mit Art, externen IDs und <c>matchable: false</c>, ohne Titel.
 /// Geparkte Events und der <c>SourceState</c> ungematchter Quell-Items kommen mit den <c>SourceExternalIds</c> des
 /// Quell-Items und <c>matchable: false</c>. Nie Pfade, nie andere User. Geräte, Sessions und Sicherheits-Audit nur bei
-/// <see cref="UserExportScope.Full"/>. Behalten-Markierungen gibt es erst mit M4 (<c>keeps</c> leer, Vorschlag
-/// <c>IUserExportPart</c> in <c>src/Snugshelf.Import/CLAUDE.md</c>).
+/// <see cref="UserExportScope.Full"/>. Weitere Schlüssel tragen Module über <see cref="IUserExportPart"/> bei (D101),
+/// Behalten-Markierungen erst mit M4 (bis dahin <c>keeps: []</c>).
 /// </summary>
-public sealed class UserExporter(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, TimeProvider time)
+public sealed class UserExporter
 {
     public const int FormatVersion = 1;
+
+    /// <summary>Schlüssel des Formats, die kein <see cref="IUserExportPart"/> belegen darf.</summary>
+    public static IReadOnlyList<string> ReservedKeys { get; } = ["formatVersion", "exportedAt", "user", "items", "devices", "sessions", "securityAudit"];
+
+    private readonly IDbContextFactory<SnugshelfDbContext> contexts;
+    private readonly IItemVisibilityCache visibility;
+    private readonly TimeProvider time;
+    private readonly IReadOnlyList<IUserExportPart> parts;
+
+    public UserExporter(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, TimeProvider time, IEnumerable<IUserExportPart> parts)
+    {
+        this.contexts = contexts;
+        this.visibility = visibility;
+        this.time = time;
+        this.parts = [.. parts];
+        if (this.parts.Select(p => p.Key).FirstOrDefault(k => ReservedKeys.Contains(k, StringComparer.OrdinalIgnoreCase)) is { } reserved)
+            throw new InvalidOperationException($"The export key '{reserved}' is reserved by the export format.");
+        if (this.parts.GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new InvalidOperationException($"Two export parts use the key '{twice.Key}'.");
+    }
 
     private const int Chunk = 500;
 
@@ -44,15 +65,19 @@ public sealed class UserExporter(IDbContextFactory<SnugshelfDbContext> contexts,
         items.AddRange(await SourceEntriesAsync(db, userId, events.Where(e => e.ItemId is null).ToList(), cancellationToken).ConfigureAwait(false));
 
         var full = scope == UserExportScope.Full;
+        var extra = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var part in parts.Where(p => full || p.Scope == UserExportPartScope.History).OrderBy(p => p.Key, StringComparer.Ordinal))
+            extra[part.Key] = JsonSerializer.SerializeToElement(await part.ExportAsync(db, userId, cancellationToken).ConfigureAwait(false));
+        extra.TryAdd(UserExport.KeepsKey, JsonSerializer.SerializeToElement(new JsonArray()));
         return new UserExport(
             FormatVersion,
             time.GetUtcNow(),
             new UserExportUser(user.Name, user.Locale),
             items,
-            [],
             full ? await DevicesAsync(db, userId, cancellationToken).ConfigureAwait(false) : null,
             full ? await SessionsAsync(db, userId, cancellationToken).ConfigureAwait(false) : null,
-            full ? await AuditAsync(db, userId, cancellationToken).ConfigureAwait(false) : null);
+            full ? await AuditAsync(db, userId, cancellationToken).ConfigureAwait(false) : null)
+        { Parts = extra };
     }
 
     /// <summary>Export durch einen Admin: wie <see cref="ExportAsync"/>, dazu Audit <c>UserDataExported</c> (Review Restplan N-7).</summary>
@@ -136,7 +161,10 @@ public sealed class UserExporter(IDbContextFactory<SnugshelfDbContext> contexts,
         return result;
     }
 
-    /// <summary>Geparkte Events und Records ungematchter Quell-Items, je Quell-Item ein Eintrag mit <c>matchable: false</c>.</summary>
+    /// <summary>
+    /// Geparkte Events und Records ungematchter Quell-Items, je Quell-Item ein Eintrag mit <c>matchable: false</c>. Geparkte
+    /// Events, deren Quell-Item fehlt, je Quelle und Schlüssel ein Eintrag ohne <c>kind</c> (D101), der Schlüssel selbst nie.
+    /// </summary>
     private static async Task<List<UserExportItem>> SourceEntriesAsync(SnugshelfDbContext db, Guid userId, List<PlayEvent> parked, CancellationToken cancellationToken)
     {
         var records = await (from r in db.ImportRecords.AsNoTracking()
@@ -185,6 +213,12 @@ public sealed class UserExporter(IDbContextFactory<SnugshelfDbContext> contexts,
                 null,
                 JsonNode.Parse(item.SourceExternalIds) as JsonObject ?? [],
                 state,
+                [.. plays.Select(e => new UserExportPlay(e.PlayedAt, e.Origin))]));
+        }
+        var known = sourceItems.Values.Select(s => (s.ImportSourceId, s.SourceItemKey)).ToHashSet();
+        foreach (var (_, plays) in bySource.Where(g => !known.Contains(g.Key)).OrderBy(g => g.Value[0].PlayedAt).ThenBy(g => g.Value[0].Id))
+        {
+            result.Add(new UserExportItem(null, null, null, null, null, null, null, false, null, null, null, null, null, [], null,
                 [.. plays.Select(e => new UserExportPlay(e.PlayedAt, e.Origin))]));
         }
         return result;

@@ -71,6 +71,8 @@ const browseSpec = /browse\.spec\.ts$/;
 const playbackSpec = /(player|playback-admin)\.spec\.ts$/;
 // Echte Medien (Nachzug M3): nach `<lauf>-playback`, damit die echten Sessions die leere Aktivität dort nicht stören.
 const mediaSpec = /playback-media\.spec\.ts$/;
+// Admin-Seite Import (Nachzug M3.5): ganz zuletzt, ein DryRun gegen die Quelle vom Typ `test` (D103) mit eigener Bibliothek.
+const importSpec = /(^|\/)import\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 
@@ -85,8 +87,8 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec], use: prefixUse },
-    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec], use: lanUse },
+    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec], use: prefixUse },
+    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec], use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },
@@ -97,6 +99,8 @@ export default defineConfig({
     { name: 'lan-playback', testMatch: playbackSpec, dependencies: ['lan-browse'], use: lanUse },
     { name: 'prefix-media', testMatch: mediaSpec, dependencies: ['prefix-playback'], use: prefixUse },
     { name: 'lan-media', testMatch: mediaSpec, dependencies: ['lan-playback'], use: lanUse },
+    { name: 'prefix-import', testMatch: importSpec, dependencies: ['prefix-media'], use: prefixUse },
+    { name: 'lan-import', testMatch: importSpec, dependencies: ['lan-media'], use: lanUse },
   ],
   webServer: external
     ? []

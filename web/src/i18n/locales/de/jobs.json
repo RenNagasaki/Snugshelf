@@ -23,7 +23,26 @@
       "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
       "reactivated": "Zusammengeführt",
       "versions-ambiguous": "Versionen nicht eindeutig",
-      "versions-merged": "Versionen zusammengeführt"
+      "versions-merged": "Versionen zusammengeführt",
+      "import": {
+        "items": "Quell-Items",
+        "imported": "Übernommen",
+        "unchanged": "Unverändert",
+        "plays": "Wiedergaben",
+        "parked-plays": "Geparkte Wiedergaben",
+        "unmatched": "Ungematcht",
+        "conflicts": "Konflikte",
+        "added-at": "Hinzugefügt-Datum übernommen",
+        "missing-source-items": "In der Quelle verschwunden",
+        "plays-without-source-item": "Wiedergaben ohne Quell-Item",
+        "skipped-entries": "Übersprungene Einträge der Quelle"
+      },
+      "parked-events": "Geparkte Wiedergaben entfernt",
+      "source-items": "Quell-Items entfernt",
+      "records": "Import-Datensätze entfernt",
+      "items-rebuilt": "Wiedergabezähler neu berechnet",
+      "blocks": "Blöcke",
+      "import-runs": "Alte Import-Läufe entfernt"
     }
   },
   "admin": {

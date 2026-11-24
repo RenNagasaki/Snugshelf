@@ -47,6 +47,8 @@ public static class ImportModule
         services.AddSingleton<IJobHandler, RebuildPlayCountsJobHandler>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
         services.AddSnugshelfPlexSource();
+        // Nur für E2E, sichtbar erst mit Import:TestSource=true (WatchHistorySources, D103).
+        services.AddSingleton<IWatchHistorySource, Testing.TestWatchHistorySource>();
         services.AddSingleton<UserExporter>();
         services.AddSingleton<WatchHistorySources>();
         return services;

@@ -34,8 +34,27 @@ public sealed class PlexScenario
         [FriendToken] = "1002",
     };
 
-    public PlexScenario()
+    /// <param name="realLibrary">
+    /// Bibliotheken 1 (Filme) und 2 (Serien) mit den aufgezeichneten Antworten aus <c>real-anonymized/</c> statt der
+    /// synthetischen (Ausstiegskriterium M3.5 „&lt; 2 % Ungematchte“, Review N-9). Die History der Fixture zeigt dann auf
+    /// unbekannte <c>ratingKey</c>s (zählt als <c>PlaysWithoutSourceItem</c>).
+    /// </param>
+    public PlexScenario(bool realLibrary = false)
     {
+        if (realLibrary)
+        {
+            foreach (var section in _library["sections"]!.AsArray().Select(x => x!.AsObject()))
+            {
+                var fixture = (string?)section["key"] switch
+                {
+                    "1" => "linux-movies-owner.json",
+                    "2" => "linux-episodes-owner.json",
+                    _ => null,
+                };
+                if (fixture is not null)
+                    section["Metadata"] = JsonNode.Parse(PlexFakeServer.Fixture("real-anonymized", fixture))!["MediaContainer"]!["Metadata"]!.DeepClone();
+            }
+        }
         var s = Server;
         s.On("identity", PlexFakeServer.Fixture("fresh-servers", "a-identity-after-db-restore.json"));
         s.On("", """{"MediaContainer":{"size":0,"platform":"Linux","platformVersion":"6.1","version":"1.43.5.11079-b3b13e506"}}""");

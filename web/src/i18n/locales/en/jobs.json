@@ -23,7 +23,26 @@
       "reactivate-ambiguous": "Not merged (ambiguous)",
       "reactivated": "Merged",
       "versions-ambiguous": "Versions ambiguous",
-      "versions-merged": "Versions merged"
+      "versions-merged": "Versions merged",
+      "import": {
+        "items": "Source items",
+        "imported": "Imported",
+        "unchanged": "Unchanged",
+        "plays": "Plays",
+        "parked-plays": "Parked plays",
+        "unmatched": "Unmatched",
+        "conflicts": "Conflicts",
+        "added-at": "Date added taken over",
+        "missing-source-items": "Gone from the source",
+        "plays-without-source-item": "Plays without source item",
+        "skipped-entries": "Skipped source entries"
+      },
+      "parked-events": "Parked plays removed",
+      "source-items": "Source items removed",
+      "records": "Import records removed",
+      "items-rebuilt": "Play counts rebuilt",
+      "blocks": "Blocks",
+      "import-runs": "Old import runs removed"
     }
   },
   "admin": {

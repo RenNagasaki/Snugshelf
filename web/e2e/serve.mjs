@@ -30,6 +30,8 @@ const child = spawn('dotnet', [dll], {
     SNUGSHELF__Paths__Cache: join(root, 'cache'),
     SNUGSHELF__Paths__Transcode: join(root, 'transcode'),
     SNUGSHELF__Database__Provider: 'sqlite',
+    // Quelle vom Typ test für import.spec.ts (D103), im Image nie gesetzt.
+    SNUGSHELF__Import__TestSource: 'true',
     SNUGSHELF__Database__SqlitePath: join(root, 'config/data/snugshelf.db'),
     SNUGSHELF__Setup__Token: process.env.E2E_SETUP_TOKEN ?? 'e2e-setup-token-0123456789',
   },

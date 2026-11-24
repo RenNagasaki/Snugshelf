@@ -87,7 +87,7 @@ public sealed partial class ImportRunJob(
         catch (Exception e)
         {
             await FinishFailedAsync(runId, sourceId, parameters.DryRun).ConfigureAwait(false);
-            progress.Report("failed", 1, new Dictionary<string, long>());
+            progress.Report(ImportProgressPhases.Failed, 1, new Dictionary<string, long>());
             if (e is SourceUnavailableException unavailable)
                 throw new JobFailedException(unavailable.Code, unavailable.Message);
             throw;
@@ -104,7 +104,7 @@ public sealed partial class ImportRunJob(
         await (await locks.AcquireAsync(JobLockKeys.Backup, cancellationToken).ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
 
         var deadline = time.GetUtcNow() + TimeSpan.FromHours(settings.Import.ScanWaitHours);
-        progress.Report("waiting", 0, new Dictionary<string, long>());
+        progress.Report(ImportProgressPhases.Waiting, 0, new Dictionary<string, long>());
         await using var held = await AcquireAfterScansAsync(sourceId, deadline, cancellationToken).ConfigureAwait(false);
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -142,7 +142,7 @@ public sealed partial class ImportRunJob(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         // Lesen (Review M-2): Bibliotheksabfrage jeder zugeordneten Bibliothek, Accounts, Zustände je Account mit eigenen Zählern.
-        progress.Report("read", 0.05, new Dictionary<string, long>());
+        progress.Report(ImportProgressPhases.Read, 0.05, new Dictionary<string, long>());
         var fullRead = true;
         var read = new List<(ImportSourceLibrary Mapping, SourceItem Item)>();
         var readLibraries = new List<string>();
@@ -195,7 +195,7 @@ public sealed partial class ImportRunJob(
         }
 
         // Match: jedes gelesene Quell-Item einmal je Lauf.
-        progress.Report("match", 0.2, new Dictionary<string, long> { ["items"] = read.Count });
+        progress.Report(ImportProgressPhases.Match, 0.2, new Dictionary<string, long> { ["import.items"] = read.Count });
         var stored = (await db.ImportSourceItems.AsNoTracking().Where(s => s.ImportSourceId == sourceId)
             .Select(s => new { s.SourceItemKey, s.Status, s.ItemId, s.MatchedBy, s.IdentityHash })
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(s => s.SourceItemKey, StringComparer.Ordinal);
@@ -238,7 +238,8 @@ public sealed partial class ImportRunJob(
             var unmatchedCount = mine.LongCount(d => d.Outcome.Status == ImportMatchStatus.Unmatched);
             var conflictCount = mine.LongCount(d => d.Outcome.Status == ImportMatchStatus.Conflict);
             libraryReports.Add(new ImportRunLibraryReport(mapping.SourceLibraryKey, mapping.LibraryId, mine.Count, unmatchedCount, conflictCount,
-                mine.Count == 0 ? 0 : (double)(unmatchedCount + conflictCount) / mine.Count));
+                mine.Count == 0 ? 0 : (double)(unmatchedCount + conflictCount) / mine.Count,
+                info.Libraries.FirstOrDefault(l => l.Key == mapping.SourceLibraryKey)?.Name));
         }
         var unmatchedItems = decided.Where(d => d.Outcome.Status != ImportMatchStatus.Matched)
             .Select(d => new ImportRunUnmatchedItem(d.Item.Key, d.Item.LibraryKey, d.Item.Kind, d.Item.Title, d.Item.Year, d.Outcome.Status,
@@ -269,7 +270,7 @@ public sealed partial class ImportRunJob(
         {
             var batch = work.GetRange(i, Math.Min(batchSize, work.Count - i));
             (await updater.WriteAsync(sourceId, batch, known, dryRun, cancellationToken).ConfigureAwait(false)).MergeInto(total);
-            progress.Report("write", 0.3 + (0.6 * (i + batch.Count) / work.Count), Totals(total));
+            progress.Report(ImportProgressPhases.Write, 0.3 + (0.6 * (i + batch.Count) / work.Count), Totals(total));
         }
 
         long missing = 0;
@@ -302,7 +303,7 @@ public sealed partial class ImportRunJob(
         }).ToList();
         var report = new ImportRunReport(userReports, libraryReports, [.. historyOnly.Concat(unavailable).Distinct().Order(StringComparer.Ordinal)],
             baselineSet, needsConfirmation, total.SourceResetSuspected, counters.Sum(c => c.PlaysWithoutSourceItem), missing,
-            [.. unavailable.Distinct().Order(StringComparer.Ordinal)], unmatchedItems, false);
+            [.. unavailable.Distinct().Order(StringComparer.Ordinal)], unmatchedItems, false, ImportRunReports.AccountNames(accounts));
 
         var now = time.GetUtcNow();
         var run = await db.ImportRuns.SingleAsync(r => r.Id == runId, cancellationToken).ConfigureAwait(false);
@@ -335,7 +336,7 @@ public sealed partial class ImportRunJob(
             ["import.plays-without-source-item"] = report.PlaysWithoutSourceItem,
             ["import.skipped-entries"] = counters.Sum(c => c.SkippedEntries),
         };
-        progress.Report("done", 1, result);
+        progress.Report(ImportProgressPhases.Done, 1, result);
         return result;
     }
 
@@ -355,7 +356,7 @@ public sealed partial class ImportRunJob(
     {
         while (true)
         {
-            while (!await ScansReadyAsync(sourceId, cancellationToken).ConfigureAwait(false))
+            while (!await ScansReadyAsync(contexts, sourceId, cancellationToken).ConfigureAwait(false))
             {
                 if (time.GetUtcNow() >= deadline)
                 {
@@ -367,14 +368,17 @@ public sealed partial class ImportRunJob(
                 await Task.Delay(options.ScanPollInterval, time, cancellationToken).ConfigureAwait(false);
             }
             var held = await locks.AcquireAsync(JobLockKeys.ImportSource(sourceId), cancellationToken).ConfigureAwait(false);
-            if (await ScansReadyAsync(sourceId, cancellationToken).ConfigureAwait(false))
+            if (await ScansReadyAsync(contexts, sourceId, cancellationToken).ConfigureAwait(false))
                 return held;
             await held.DisposeAsync().ConfigureAwait(false);
         }
     }
 
-    /// <summary>Jede zugeordnete Bibliothek ist einmal ganz gescannt (jeder Ordner mit <c>InitialScanCompletedAt</c>), kein Scan läuft.</summary>
-    private async Task<bool> ScansReadyAsync(Guid sourceId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Jede zugeordnete Bibliothek ist einmal ganz gescannt (jeder Ordner mit <c>InitialScanCompletedAt</c>), kein Scan läuft.
+    /// Auch der Zeitplan fragt das vor dem Einstellen (D102).
+    /// </summary>
+    internal static async Task<bool> ScansReadyAsync(IDbContextFactory<SnugshelfDbContext> contexts, Guid sourceId, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var libraries = await db.ImportSourceLibraries.AsNoTracking().Where(l => l.ImportSourceId == sourceId).Select(l => l.LibraryId)

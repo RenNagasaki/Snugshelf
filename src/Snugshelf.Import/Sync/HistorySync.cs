@@ -213,7 +213,7 @@ public sealed partial class HistorySync(
         tracked.Status = ImportRunStatus.Succeeded;
         tracked.FinishedAt = time.GetUtcNow();
         tracked.Report = ImportRunReports.Write(new ImportRunReport(users, [], [], false, false, outcome.SourceResetSuspected,
-            readCounters.PlaysWithoutSourceItem, 0, [], [], false));
+            readCounters.PlaysWithoutSourceItem, 0, [], [], false, ImportRunReports.AccountNames(accounts)));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         foreach (var (user, items) in outcome.StateItems)
             bus.Publish(new ItemStateChangedEvent(user, [.. items]));

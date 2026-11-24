@@ -3,6 +3,7 @@ import {
   accountChoice,
   canConfirmBaseline,
   draftFromSource,
+  importPhases,
   latestExecutedRunId,
   parseImportProgress,
   toAccountAssignments,
@@ -10,6 +11,20 @@ import {
   type ImportRunView,
 } from './model';
 import { report, run, source } from './testData';
+import { supportedLanguages } from '../i18n/index';
+import { messagesFor, type Messages } from '../i18n/resources';
+
+function text(messages: Messages, path: string): unknown {
+  return path.split('.').reduce<unknown>((node, key) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[key] : undefined), messages);
+}
+
+describe('Phasen von import-progress', () => {
+  it('jede Phase hat einen Text in jeder Sprache', () => {
+    for (const language of supportedLanguages) {
+      for (const phase of importPhases) expect({ language, phase, text: typeof text(messagesFor(language), `admin.import.phases.${phase}`) }).toEqual({ language, phase, text: 'string' });
+    }
+  });
+});
 
 describe('parseImportProgress', () => {
   it('liest das Event und begrenzt den Fortschritt', () => {

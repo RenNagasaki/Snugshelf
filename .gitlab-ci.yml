@@ -441,6 +441,8 @@ e2e:
     RUNNER: e2e-runner-$CI_JOB_ID
     E2E_SETUP_TOKEN: e2e-setup-token-$CI_JOB_ID
     APP_ENV: SNUGSHELF__Database__Provider=sqlite
+    # Quelle vom Typ test für import.spec.ts (D103): nur hier per Env, das Image setzt sie nie.
+    APP_TEST_SOURCE: SNUGSHELF__Import__TestSource=true
     # amd64 ist die Hauptplattform (arm64 prüft smoke:image mit). Der Runner ist amd64, also ohne Emulation.
     APP_PLATFORM: linux/amd64
     PLATFORM: linux/amd64
@@ -451,8 +453,8 @@ e2e:
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
       # Plattform ausdrücklich und eigener Tag ($LOCAL_IMAGE): nach smoke:image [linux/arm64] zeigte `$IMAGE_TAG` sonst auf
       # die arm64-Variante, die unter QEMU läuft (zwei Pipelines am 2026-11-19: POST /setup > 5 s, Abbruch).
-      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
-      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
+      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "$APP_TEST_SOURCE" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
+      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "$APP_TEST_SOURCE" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
       # Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv, gehören im Container root, Lesen (644/755) reicht dem Scan.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker cp web/e2e/fixtures/media/. "$app":/media; done

@@ -211,7 +211,8 @@ describe('Import-Seite', () => {
       report: {
         ...report,
         users: [{ sourceAccountKey: 'acc-1', userId: 'u1', imported: 12, unchanged: 3, unmatched: 1, conflicts: 0, plays: 40, parkedPlays: 2 }],
-        libraries: [{ sourceLibraryKey: '1', libraryId: 'lib-1', items: 200, unmatched: 5, conflicts: 1, unmatchedRatio: 0.03 }],
+        libraries: [{ sourceLibraryKey: '1', libraryId: 'lib-1', items: 200, unmatched: 5, conflicts: 1, unmatchedRatio: 0.03, sourceLibraryName: 'Filme' }],
+        accountNames: { 'acc-1': 'Anna (Plex)', 'acc-3': 'Gast' },
         sourceResetSuspected: true,
         playsWithoutSourceItem: 2,
         accountsWithReadGaps: ['acc-2', 'acc-3'],
@@ -231,16 +232,19 @@ describe('Import-Seite', () => {
     expect(screen.getByText('2 plays have no source item (e.g. deleted in the source) and were skipped.')).toBeDefined();
     const users = screen.getByRole('table', { name: 'Per user' });
     await waitFor(() => { expect(within(users).getByRole('rowheader').textContent).toBe('anna'); });
-    expect(within(users).getAllByRole('cell').map((c) => c.textContent)).toEqual(['12', '3', '1', '0', '40', '2']);
+    expect(within(users).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Anna (Plex)', '12', '3', '1', '0', '40', '2']);
     const libs = screen.getByRole('table', { name: 'Per library' });
+    expect(within(libs).getByRole('rowheader').textContent).toBe('Filme');
     expect(within(libs).getByText(/3\.0\s?%/)).toBeDefined();
     expect(within(libs).getByText(/above 2 %/)).toBeDefined();
     expect(screen.getByText('Kind – read gap: only the history can be read, you confirm it at the run')).toBeDefined();
-    expect(screen.getByText('acc-3 – not readable today, the next run tries again')).toBeDefined();
+    // Name aus dem Bericht, obwohl die Quelle den Account heute nicht meldet (D100).
+    expect(screen.getByText('Gast – not readable today, the next run tries again')).toBeDefined();
     // Vorübergehend nicht lesbar: kein Bestätigen (D19).
     expect(screen.queryByRole('button', { name: 'Confirm read gaps' })).toBeNull();
     const unmatched = screen.getByRole('table', { name: 'Unmatched items' });
     const rows = within(unmatched).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    expect(rows.map((r) => r[2])).toEqual(['Filme', 'Filme', 'Filme', 'Filme']);
     expect(rows.map((r) => r[4])).toEqual(['No match', 'Several candidates', 'Episode ordering does not match', 'somethingNew']);
     expect(rows[1]?.[5]).toBe('2');
     expect(within(unmatched).getByRole('rowheader', { name: '1:c' })).toBeDefined();
@@ -292,8 +296,8 @@ describe('Import-Seite', () => {
     // Kein Abbrechen (D94).
     expect(screen.queryByRole('button', { name: /cancel|abort/i })).toBeNull();
 
-    send('import-progress', { jobId: 'job-r1', runId: 'r1', importSourceId: 'src-1', phase: 'states', progress: 0.25, counters: { imported: 7 } });
-    send('import-progress', { jobId: 'job-x', runId: 'rx', importSourceId: 'other', phase: 'items', progress: 0.9, counters: {} });
+    send('import-progress', { jobId: 'job-r1', runId: 'r1', importSourceId: 'src-1', phase: 'write', progress: 0.25, counters: { 'import.imported': 7 } });
+    send('import-progress', { jobId: 'job-x', runId: 'rx', importSourceId: 'other', phase: 'match', progress: 0.9, counters: {} });
     expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('value')).toBe('25');
     expect(screen.getByText('Imported: 7')).toBeDefined();
     expect(screen.getAllByRole('progressbar')).toHaveLength(1);

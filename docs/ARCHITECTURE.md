@@ -301,6 +301,7 @@ Standard-Port ist **8420** (`SNUGSHELF__Http__Port`, D15). Einstellungen kommen 
 | `Library:MissingGraceDays` | 7 | Frist von `MissingSince` bis `RemovedAt` (§5) |
 | `Library:MassLossPercent` / `Library:MassLossFiles` | 10 / 50 | Scan-Abbruch bei Massenverlust, beide Grenzen müssen überschritten sein (§5) |
 | `Import:ScanWaitHours` | 6 | so lange wartet ein Import höchstens auf den Scan |
+| `Import:TestSource` | `false` | nur für E2E: macht die feste Quelle vom Typ `test` sichtbar (D103), im Betrieb nie setzen |
 | `Cleanup:ActiveUserDays` | 90 | Aktivitätsgrenze der automatischen Zählmenge (D27), global |
 | `Cleanup:TrashRetentionDays` | 30 | danach wird der Papierkorb geleert (Job `trash-purge`, DELETION_RULES) |
 | `Cleanup:AuditRetentionDays` | 365 | Aufbewahrung des Lösch-Audits (`CleanupAuditEntry`), beendeter `CleanupRun`s und erledigter `TrashEntry`-Zeilen (Job `housekeeping`) |

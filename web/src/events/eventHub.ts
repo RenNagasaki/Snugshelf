@@ -9,6 +9,8 @@ export const EventTypes = {
   notice: 'notice',
   serverUpdated: 'server-updated',
   resync: 'resync',
+  /** Fortschritt eines Import-Laufs oder Neuabgleichs (nur Admins, `ImportProgressEvent`), Auswertung in `import/model.ts`. */
+  importProgress: 'import-progress',
 } as const;
 
 type HubMessage = { readonly type: 'event'; readonly event: ServerEvent };

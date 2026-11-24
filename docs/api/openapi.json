@@ -5167,7 +5167,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.",
+        "summary": "Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.",
         "operationId": "createImportSource",
         "requestBody": {
           "content": {
@@ -5551,7 +5551,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 400 import.source_unauthorized, 409 import.source_archived.",
+        "summary": "Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived.",
         "operationId": "testImportSource",
         "parameters": [
           {
@@ -5812,7 +5812,7 @@
           "Import"
         ],
         "summary": "Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.",
-        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.",
+        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.",
         "operationId": "startImportRun",
         "requestBody": {
           "content": {
@@ -5979,6 +5979,11 @@
           "200": {
             "description": "OK",
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunView"
+                }
+              },
               "text/csv": {
                 "schema": {
                   "type": "string"
@@ -7623,6 +7628,12 @@
               "string"
             ],
             "format": "double"
+          },
+          "sourceLibraryName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7638,7 +7649,8 @@
           "missingSourceItems",
           "accountsUnavailable",
           "unmatchedItems",
-          "unmatchedItemsTruncated"
+          "unmatchedItemsTruncated",
+          "accountNames"
         ],
         "type": "object",
         "properties": {
@@ -7699,6 +7711,12 @@
           },
           "unmatchedItemsTruncated": {
             "type": "boolean"
+          },
+          "accountNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -10339,7 +10357,6 @@
           "exportedAt",
           "user",
           "items",
-          "keeps",
           "devices",
           "sessions",
           "securityAudit"
@@ -10365,12 +10382,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UserExportItem"
-            }
-          },
-          "keeps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserExportKeep"
             }
           },
           "devices": {
@@ -10424,7 +10435,14 @@
         "type": "object",
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/ItemKind"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemKind"
+              }
+            ]
           },
           "externalIds": {
             "type": [
@@ -10543,35 +10561,6 @@
             "items": {
               "$ref": "#/components/schemas/UserExportPlay"
             }
-          }
-        }
-      },
-      "UserExportKeep": {
-        "required": [
-          "externalIds",
-          "expiresAt",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "externalIds": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

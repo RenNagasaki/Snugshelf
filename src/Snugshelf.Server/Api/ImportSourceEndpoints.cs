@@ -30,7 +30,7 @@ public static class ImportSourceEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         sources.MapPost("/", CreateAsync)
             .WithName("createImportSource")
-            .WithSummary("Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.")
+            .WithSummary("Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.")
             .Produces<ImportSourceView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -56,7 +56,7 @@ public static class ImportSourceEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapPost("/{id:guid}/test", TestAsync)
             .WithName("testImportSource")
-            .WithSummary("Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 400 import.source_unauthorized, 409 import.source_archived.")
+            .WithSummary("Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived.")
             .Produces<ImportSourceTestView>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)

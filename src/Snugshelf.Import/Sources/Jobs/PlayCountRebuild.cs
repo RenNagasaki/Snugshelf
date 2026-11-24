@@ -57,7 +57,7 @@ public static class PlayCountRebuild
             progress?.Invoke(Math.Min(1d, (double)blocks * BlockSize / itemIds.Count));
         }
         progress?.Invoke(1);
-        return new Dictionary<string, long> { ["items"] = itemIds.Count, ["blocks"] = blocks };
+        return new Dictionary<string, long> { ["items-rebuilt"] = itemIds.Count, ["blocks"] = blocks };
     }
 }
 

@@ -94,15 +94,18 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
     public async Task<SnugshelfDbContext> ContextAsync() =>
         await host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct);
 
-    /// <summary>Ein Item mit Version und Datei (falls <paramref name="file"/>), wie der Scanner es anlegen würde.</summary>
+    /// <summary>
+    /// Ein Item mit Version und Datei (falls <paramref name="file"/>), wie der Scanner es anlegen würde, also mit
+    /// <see cref="AddedAtSource.Scan"/> (der Enum-Standard wäre <see cref="AddedAtSource.Import"/>).
+    /// </summary>
     public async Task<Item> AddItemAsync(Guid libraryId, ItemKind kind, string title, Guid? parentId = null, string? file = null, int? index = null,
-        Guid? folderId = null, DateTimeOffset? removedAt = null)
+        Guid? folderId = null, DateTimeOffset? removedAt = null, AddedAtSource addedAtSource = AddedAtSource.Scan)
     {
         var now = DateTimeOffset.UtcNow;
         var item = new Item
         {
             LibraryId = libraryId, ParentId = parentId, Kind = kind, Title = title, SortTitle = title, IndexNumber = index,
-            AddedAt = now, CreatedAt = now, UpdatedAt = now, RemovedAt = removedAt,
+            AddedAt = now, AddedAtSource = addedAtSource, CreatedAt = now, UpdatedAt = now, RemovedAt = removedAt,
         };
         await using var context = await ContextAsync();
         context.Items.Add(item);

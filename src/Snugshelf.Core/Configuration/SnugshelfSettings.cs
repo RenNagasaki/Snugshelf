@@ -156,6 +156,10 @@ public sealed class LibrarySettings
 public sealed class ImportSettings
 {
     public int ScanWaitHours { get; set; } = 6;
+
+    /// <summary>Quelle vom Typ <c>test</c> sichtbar machen (nur E2E, D103). Standard aus, im Image nie gesetzt.</summary>
+    public bool TestSource { get; set; }
+
     public PlexImportSettings Plex { get; set; } = new();
 }
 

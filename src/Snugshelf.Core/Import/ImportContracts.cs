@@ -307,8 +307,8 @@ public sealed record ManualMatchAssignment(Guid SourceItemId, Guid? ItemId);
 
 /// <summary>
 /// Client-Event <c>import-progress</c> (nur Admins): Phase und Zähler eines Laufs (<see cref="RunId"/> gesetzt) oder eines
-/// Neuabgleichs (nur <see cref="JobId"/>). <see cref="Counters"/> mit neutralen Namen (<c>imported</c>, <c>unchanged</c>,
-/// <c>unmatched</c>, <c>conflicts</c>, <c>parkedEvents</c> …), <see cref="Progress"/> 0 bis 1.
+/// Neuabgleichs (nur <see cref="JobId"/>). <see cref="Phase"/> aus <see cref="ImportProgressPhases"/>, <see cref="Counters"/>
+/// mit denselben Schlüsseln wie <c>Job.Result</c> des Jobs (Texte <c>jobs.result.*</c>, D98), <see cref="Progress"/> 0 bis 1.
 /// </summary>
 public sealed record ImportProgressEvent(
     Guid JobId,
@@ -321,4 +321,22 @@ public sealed record ImportProgressEvent(
     public string EventType => Events.ClientEventTypes.ImportProgress;
 
     public object Data => new { jobId = JobId, runId = RunId, importSourceId = ImportSourceId, phase = Phase, progress = Progress, counters = Counters };
+}
+
+/// <summary>
+/// Phasen von <see cref="ImportProgressEvent.Phase"/> (D98), Texte unter <c>admin.import.phases.*</c>. Lauf: <see cref="Waiting"/>
+/// (Backup, Scans, Lock), <see cref="Read"/> (Quelle lesen), <see cref="Match"/>, <see cref="Write"/> (Batches, auch DryRun),
+/// <see cref="Done"/> oder <see cref="Failed"/>. Der Neuabgleich (<c>m35-rematch</c>) nimmt dieselben ab <see cref="Match"/>,
+/// eine neue Phase braucht einen Text in beiden Sprachen.
+/// </summary>
+public static class ImportProgressPhases
+{
+    public const string Waiting = "waiting";
+    public const string Read = "read";
+    public const string Match = "match";
+    public const string Write = "write";
+    public const string Done = "done";
+    public const string Failed = "failed";
+
+    public static IReadOnlyList<string> All { get; } = [Waiting, Read, Match, Write, Done, Failed];
 }

@@ -54,7 +54,7 @@ export function ImportProgressView({ progress }: { readonly progress: ImportProg
         <ul className="job-result">
           {counters.map(([name, value]) => (
             <li key={name}>
-              {t(`admin.import.counters.${name}`, { defaultValue: name })}: {format.format(value)}
+              {t(`jobs.result.${name}`, { defaultValue: name })}: {format.format(value)}
             </li>
           ))}
         </ul>

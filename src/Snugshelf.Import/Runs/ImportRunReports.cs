@@ -27,12 +27,23 @@ public static class ImportRunReports
         try
         {
             var report = JsonSerializer.Deserialize<ImportRunReport>(json, Json);
-            return report?.Users is null ? null : report;
+            // Berichte vor D100 haben keine Namen.
+            return report?.Users is null ? null : report with { AccountNames = report.AccountNames ?? new Dictionary<string, string>() };
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    /// <summary>Namen der Accounts für den Bericht (D100), bei doppeltem Schlüssel der erste.</summary>
+    public static Dictionary<string, string> AccountNames(IEnumerable<Snugshelf.Core.Import.SourceAccount> accounts)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var account in accounts)
+            names.TryAdd(account.Key, account.Name);
+        return names;
     }
 
     /// <summary>Für die JSON-Antwort: höchstens <see cref="ImportRunReport.MaxUnmatchedInResponse"/> ungematchte Quell-Items.</summary>
@@ -55,6 +66,7 @@ public static class ImportRunReports
     [
         "row", "sourceAccountKey", "userId", "sourceLibraryKey", "libraryId", "items", "imported", "unchanged", "unmatched",
         "conflicts", "plays", "parkedPlays", "unmatchedRatio", "sourceItemKey", "kind", "title", "year", "status", "reason", "candidates",
+        "sourceAccountName", "sourceLibraryName",
     ];
 
     /// <summary>
@@ -68,25 +80,32 @@ public static class ImportRunReports
         Line(csv, Header);
         if (report is null)
             return csv.ToString();
+        var libraryNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var library in report.Libraries)
+        {
+            if (library.SourceLibraryName is { } name)
+                libraryNames.TryAdd(library.SourceLibraryKey, name);
+        }
         Line(csv, ["summary", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", run.Status.ToString(),
             $"baselineSet={Bool(report.BaselineSet)};baselineNeedsConfirmation={Bool(report.BaselineNeedsConfirmation)};sourceResetSuspected={Bool(report.SourceResetSuspected)};playsWithoutSourceItem={Num(report.PlaysWithoutSourceItem)};missingSourceItems={Num(report.MissingSourceItems)};accountsWithReadGaps={string.Join(' ', report.AccountsWithReadGaps)};accountsUnavailable={string.Join(' ', report.AccountsUnavailable)}",
-            ""]);
+            "", "", ""]);
         foreach (var user in report.Users)
         {
             Line(csv, ["user", user.SourceAccountKey, user.UserId.ToString(), "", "", "", Num(user.Imported), Num(user.Unchanged),
-                Num(user.Unmatched), Num(user.Conflicts), Num(user.Plays), Num(user.ParkedPlays), "", "", "", "", "", "", "", ""]);
+                Num(user.Unmatched), Num(user.Conflicts), Num(user.Plays), Num(user.ParkedPlays), "", "", "", "", "", "", "", "",
+                report.AccountNames.GetValueOrDefault(user.SourceAccountKey) ?? "", ""]);
         }
         foreach (var library in report.Libraries)
         {
             Line(csv, ["library", "", "", library.SourceLibraryKey, library.LibraryId?.ToString() ?? "", Num(library.Items), "", "",
                 Num(library.Unmatched), Num(library.Conflicts), "", "", library.UnmatchedRatio.ToString("0.####", CultureInfo.InvariantCulture),
-                "", "", "", "", "", "", ""]);
+                "", "", "", "", "", "", "", "", library.SourceLibraryName ?? ""]);
         }
         foreach (var item in report.UnmatchedItems)
         {
             Line(csv, ["unmatched", "", "", item.SourceLibraryKey, "", "", "", "", "", "", "", "", "", item.SourceItemKey,
                 item.Kind.ToString(), item.Title ?? "", item.Year?.ToString(CultureInfo.InvariantCulture) ?? "", item.Status.ToString(),
-                item.Reason, string.Join(' ', item.Candidates)]);
+                item.Reason, string.Join(' ', item.Candidates), "", libraryNames.GetValueOrDefault(item.SourceLibraryKey) ?? ""]);
         }
         return csv.ToString();
     }
