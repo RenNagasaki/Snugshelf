@@ -1222,7 +1222,7 @@ export interface paths {
         /** Import sources, archived ones included (archivedAt). Tokens never leave the server. */
         get: operations["listImportSources"];
         put?: never;
-        /** Add a source after a successful test. 400 import.source_unreachable, 400 import.source_type_unknown, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped. */
+        /** Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped. */
         post: operations["createImportSource"];
         delete?: never;
         options?: never;
@@ -1238,7 +1238,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getImportSource"];
-        /** Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists. */
+        /** Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists. */
         put: operations["updateImportSource"];
         post?: never;
         /** Archive the source (connection and schedule removed, history stays, D44). With purge=true remove source items, records, parked events and offsets as job import-purge, 202 { jobId }. */
@@ -1257,7 +1257,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reactivate an archived source with a new connection, same id (D46). 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists. */
+        /** Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists. */
         post: operations["reactivateImportSource"];
         delete?: never;
         options?: never;
@@ -1274,7 +1274,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 409 import.source_archived. */
+        /** Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 400 import.source_unauthorized, 409 import.source_archived. */
         post: operations["testImportSource"];
         delete?: never;
         options?: never;
@@ -2345,8 +2345,6 @@ export interface components {
             playedAt: string;
             origin: components["schemas"]["PlayOrigin"];
         };
-        /** @enum {unknown} */
-        UserExportScope: "history" | "full" | null;
         UserExportUser: {
             name: string;
             locale: null | string;
@@ -3610,7 +3608,7 @@ export interface operations {
     exportMyData: {
         parameters: {
             query?: {
-                scope?: components["schemas"]["UserExportScope"];
+                scope?: string;
             };
             header?: never;
             path?: never;
@@ -3627,8 +3625,8 @@ export interface operations {
                     "application/json": components["schemas"]["UserExport"];
                 };
             };
-            /** @description Unauthorized */
-            401: {
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3636,8 +3634,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3650,7 +3648,7 @@ export interface operations {
     exportUserData: {
         parameters: {
             query?: {
-                scope?: components["schemas"]["UserExportScope"];
+                scope?: string;
             };
             header?: never;
             path: {
@@ -3667,6 +3665,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserExport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -3689,15 +3696,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6395,15 +6393,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     createImportSource: {
@@ -6413,9 +6402,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["ImportSourceCreate"];
+                "application/json": components["schemas"]["ImportSourceCreate"];
             };
         };
         responses: {
@@ -6457,15 +6446,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6522,15 +6502,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     updateImportSource: {
@@ -6542,9 +6513,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["ImportSourceUpdate"];
+                "application/json": components["schemas"]["ImportSourceUpdate"];
             };
         };
         responses: {
@@ -6595,15 +6566,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6669,15 +6631,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     reactivateImportSource: {
@@ -6689,9 +6642,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["ImportSourceReactivate"];
+                "application/json": components["schemas"]["ImportSourceReactivate"];
             };
         };
         responses: {
@@ -6702,6 +6655,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportSourceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -6733,15 +6695,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6816,15 +6769,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     listImportAccounts: {
@@ -6837,77 +6781,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportAccountView"][];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    updateImportAccounts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": null | components["schemas"]["ImportAccountMapUpdate"];
-            };
-        };
         responses: {
             /** @description OK */
             200: {
@@ -6963,8 +6836,70 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+        };
+    };
+    updateImportAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAccountMapUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportAccountView"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

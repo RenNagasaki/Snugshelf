@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Import;
+using Snugshelf.Import.Sources;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -7,7 +9,7 @@ namespace Snugshelf.Server.Api;
 
 /// <summary>
 /// Import-Quellen unter <c>/import/sources</c> (ARCHITECTURE §7 „Import“, IMPORT „Quelle entfernen“, D44, D46). Nur
-/// Admins. Andockstelle M3.5 Welle 0, Umsetzung Plan <c>m35-sources</c>, bis dahin 501.
+/// Admins. Logik in <see cref="ImportSourceService"/> (Plan <c>m35-sources</c>).
 /// </summary>
 public static class ImportSourceEndpoints
 {
@@ -17,55 +19,56 @@ public static class ImportSourceEndpoints
         var sources = api.MapGroup("/import/sources").WithTags("Import")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
-        sources.MapGet("/", NotYet)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        sources.MapGet("/", ListAsync)
             .WithName("listImportSources")
             .WithSummary("Import sources, archived ones included (archivedAt). Tokens never leave the server.")
             .Produces<IReadOnlyList<ImportSourceView>>();
-        sources.MapGet("/{id:guid}", NotYetFor)
+        sources.MapGet("/{id:guid}", GetAsync)
             .WithName("getImportSource")
             .Produces<ImportSourceView>()
             .ProducesProblem(StatusCodes.Status404NotFound);
-        sources.MapPost("/", NotYetWith<ImportSourceCreate>)
+        sources.MapPost("/", CreateAsync)
             .WithName("createImportSource")
-            .WithSummary("Add a source after a successful test. 400 import.source_unreachable, 400 import.source_type_unknown, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.")
+            .WithSummary("Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.")
             .Produces<ImportSourceView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        sources.MapPut("/{id:guid}", NotYetForWith<ImportSourceUpdate>)
+        sources.MapPut("/{id:guid}", UpdateAsync)
             .WithName("updateImportSource")
-            .WithSummary("Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.")
+            .WithSummary("Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.")
             .Produces<ImportSourceView>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        sources.MapDelete("/{id:guid}", NotYetForPurge)
+        sources.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("deleteImportSource")
             .WithSummary("Archive the source (connection and schedule removed, history stays, D44). With purge=true remove source items, records, parked events and offsets as job import-purge, 202 { jobId }.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<JobAccepted>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        sources.MapPost("/{id:guid}/reactivate", NotYetForWith<ImportSourceReactivate>)
+        sources.MapPost("/{id:guid}/reactivate", ReactivateAsync)
             .WithName("reactivateImportSource")
-            .WithSummary("Reactivate an archived source with a new connection, same id (D46). 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.")
+            .WithSummary("Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.")
             .Produces<ImportSourceView>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        sources.MapPost("/{id:guid}/test", NotYetFor)
+        sources.MapPost("/{id:guid}/test", TestAsync)
             .WithName("testImportSource")
-            .WithSummary("Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 409 import.source_archived.")
+            .WithSummary("Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, 400 import.source_unauthorized, 409 import.source_archived.")
             .Produces<ImportSourceTestView>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        sources.MapGet("/{id:guid}/accounts", NotYetFor)
+        sources.MapGet("/{id:guid}/accounts", AccountsAsync)
             .WithName("listImportAccounts")
             .WithSummary("Accounts of the source with the stored mapping and a suggestion (same name or mail). 409 import.source_archived.")
             .Produces<IReadOnlyList<ImportAccountView>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        sources.MapPut("/{id:guid}/accounts", NotYetForWith<ImportAccountMapUpdate>)
+        sources.MapPut("/{id:guid}/accounts", UpdateAccountsAsync)
             .WithName("updateImportAccounts")
             .WithSummary("Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived.")
             .Produces<IReadOnlyList<ImportAccountView>>()
@@ -75,13 +78,54 @@ public static class ImportSourceEndpoints
         return api;
     }
 
-    private static ProblemHttpResult NotYet() => ApiProblem.NotImplemented();
+    private static async Task<IResult> ListAsync(ImportSourceService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListAsync(cancellationToken));
 
-    private static ProblemHttpResult NotYetFor(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<IResult> GetAsync(Guid id, ImportSourceService service, CancellationToken cancellationToken) =>
+        await service.GetAsync(id, cancellationToken) is { } view
+            ? TypedResults.Ok(view)
+            : ApiProblem.Create(StatusCodes.Status404NotFound, ImportErrors.SourceNotFound, "Import source not found.");
 
-    private static ProblemHttpResult NotYetForPurge(Guid id, bool? purge) => ApiProblem.NotImplemented();
+    private static async Task<IResult> CreateAsync(ImportSourceCreate input, ImportSourceService service, CancellationToken cancellationToken)
+    {
+        var result = await service.CreateAsync(input, cancellationToken);
+        return result.Value is { } view ? TypedResults.Created($"import/sources/{view.Id}", view) : Problem(result);
+    }
 
-    private static ProblemHttpResult NotYetWith<T>(T body) => ApiProblem.NotImplemented();
+    private static async Task<IResult> UpdateAsync(Guid id, ImportSourceUpdate input, ImportSourceService service, CancellationToken cancellationToken) =>
+        Respond(await service.UpdateAsync(id, input, cancellationToken));
 
-    private static ProblemHttpResult NotYetForWith<T>(Guid id, T body) => ApiProblem.NotImplemented();
+    private static async Task<IResult> DeleteAsync(
+        Guid id, bool? purge, ClaimsPrincipal user, HttpContext context, ImportSourceService service, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return ApiProblem.NotSignedIn();
+        var result = await service.ArchiveAsync(id, purge == true, actorId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        if (result.Value is not { } removal)
+            return Problem(result);
+        return removal.JobId is { } jobId ? TypedResults.Accepted($"jobs/{jobId}", new JobAccepted(jobId)) : TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> ReactivateAsync(
+        Guid id, ImportSourceReactivate input, ClaimsPrincipal user, HttpContext context, ImportSourceService service, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return ApiProblem.NotSignedIn();
+        return Respond(await service.ReactivateAsync(id, input, actorId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken));
+    }
+
+    private static async Task<IResult> TestAsync(Guid id, ImportSourceService service, CancellationToken cancellationToken) =>
+        Respond(await service.TestAsync(id, cancellationToken));
+
+    private static async Task<IResult> AccountsAsync(Guid id, ImportSourceService service, CancellationToken cancellationToken) =>
+        Respond(await service.GetAccountsAsync(id, cancellationToken));
+
+    private static async Task<IResult> UpdateAccountsAsync(Guid id, ImportAccountMapUpdate input, ImportSourceService service, CancellationToken cancellationToken) =>
+        Respond(await service.UpdateAccountsAsync(id, input, cancellationToken));
+
+    private static IResult Respond<T>(ImportResult<T> result)
+        where T : class => result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
+
+    private static ProblemHttpResult Problem<T>(ImportResult<T> result)
+        where T : class => ApiProblem.Create(result.Status, result.Code!, result.Message!);
 }

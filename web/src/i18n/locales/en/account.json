@@ -11,6 +11,16 @@
     "logoutAll": "Sign out on all devices",
     "logoutAllText": "Ends every sign-in of this account, including this one.",
     "logoutAllConfirm": "Yes, sign out everywhere",
+    "export": {
+      "title": "Export data",
+      "text": "Downloads your history as a JSON file: watched state, progress, ratings and plays, imported ones without a match included. No file paths and nothing about other people.",
+      "scope": "Scope",
+      "scopes": {
+        "history": "History",
+        "full": "Everything (with devices, sessions and security log)"
+      },
+      "download": "Export data"
+    },
     "playback": {
       "title": "Playback",
       "text": "Used for every movie and episode. Choices you make in the player for a show are remembered for that show.",

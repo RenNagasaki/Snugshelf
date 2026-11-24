@@ -71,6 +71,8 @@ public static class DbCommand
                         return await cli.Restore(output, error).RunAsync(
                             new RestoreRequest(restore.Archive, restore.KeepLogins, restore.NoSafetyBackup, passphrase), cancellationToken).ConfigureAwait(false);
                     }, providers).ConfigureAwait(false);
+            case "rebuild-playcounts" when rest.Count == 0:
+                return await DbRebuildPlayCountsCommand.RunAsync(configuration, output, error, cancellationToken, providers).ConfigureAwait(false);
             case "restore":
                 await error.WriteLineAsync("snugshelf db restore: give exactly one archive and only known options.").ConfigureAwait(false);
                 await error.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -145,6 +147,9 @@ public static class DbCommand
           upgrade [--no-backup]
                     Apply pending database migrations while the server is stopped (for Database:AutoMigrate=false).
                     Takes a backup first, like the server start does.
+          rebuild-playcounts
+                    Rebuild play counts and last played times of all items while the server is stopped
+                    (while it runs, use POST /api/v1/jobs with kind rebuild-playcounts).
           backup    Write a backup archive (database and /config/keys) to Backup:Path while the server is stopped.
           restore <archive> [--keep-logins] [--no-safety-backup] [--passphrase-file <file>]
                     Restore an archive while the server is stopped. Saves the current state first as a pre-restore

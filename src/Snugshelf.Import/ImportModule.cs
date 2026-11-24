@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Import.Export;
 using Snugshelf.Import.Plex;
 using Snugshelf.Import.Sources;
+using Snugshelf.Import.Sources.Jobs;
 
 namespace Snugshelf.Import;
 
@@ -21,8 +24,14 @@ public static class ImportModule
     public static IServiceCollection AddSnugshelfImport(this IServiceCollection services)
     {
         services.AddSingleton<ImportSourceConnections>();
+        // m35-sources: Quellen-Dienst, Export, Jobs import-purge, cleanup-import-orphans, rebuild-playcounts.
+        services.AddSingleton<IJobHandler, CleanupImportOrphansJobHandler>();
+        services.AddSingleton<IJobHandler, ImportPurgeJobHandler>();
+        services.AddSingleton<ImportSourceService>();
+        services.AddSingleton<IJobHandler, RebuildPlayCountsJobHandler>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
         services.AddSnugshelfPlexSource();
+        services.AddSingleton<UserExporter>();
         services.AddSingleton<WatchHistorySources>();
         return services;
     }

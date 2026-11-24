@@ -97,6 +97,59 @@ function PlaybackPreferences({ prefs }: { readonly prefs: PlaybackPrefs | null |
   );
 }
 
+type ExportScope = 'history' | 'full';
+
+/** Datenexport (`GET /users/me/export`, IMPORT „Datei-Format“): lädt die JSON-Datei herunter, nie Pfade, nie andere User. */
+function DataExport() {
+  const { t } = useTranslation();
+  const { api } = useServices();
+  const [scope, setScope] = useState<ExportScope>('history');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const id = useId();
+
+  const download = () => {
+    setError(null);
+    setBusy(true);
+    void (async () => {
+      try {
+        const data = unwrap(await api.GET('/api/v1/users/me/export', { params: { query: { scope } } }));
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `snugshelf-export-${scope}-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (e: unknown) {
+        setError(e);
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  return (
+    <div className="card">
+      <h3>{t('account.export.title')}</h3>
+      <p>{t('account.export.text')}</p>
+      <div className="field">
+        <label htmlFor={`${id}-scope`}>{t('account.export.scope')}</label>
+        <select id={`${id}-scope`} value={scope} onChange={(e) => { setScope(e.target.value as ExportScope); }}>
+          <option value="history">{t('account.export.scopes.history')}</option>
+          <option value="full">{t('account.export.scopes.full')}</option>
+        </select>
+      </div>
+      <ErrorText error={error} />
+      <button type="button" onClick={download} disabled={busy}>
+        {t('account.export.download')}
+      </button>
+    </div>
+  );
+}
+
 export function AccountPage() {
   const { t } = useTranslation();
   const { api, session } = useServices();
@@ -160,6 +213,7 @@ export function AccountPage() {
           {t('account.changePassword')}
         </button>
       </form>
+      <DataExport />
       <div className="card">
         <h3>{t('account.logoutAll')}</h3>
         <p>{t('account.logoutAllText')}</p>
