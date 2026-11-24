@@ -48,13 +48,6 @@ Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Qu
 - `/account` zeigt die Spurwahl-Präferenzen (`PlaybackPreferences` in `pages/account.tsx`): Audiosprache (leer = Original), Untertitelmodus (`forced` vorbelegt, gilt wie leer), Untertitelsprache (leer = Sprache der Oberfläche), höchste Qualität (`original` = leer). Sprachen aus `GET /playback/languages` (Schlüssel `['playback','languages']`), Namen über `Intl.DisplayNames` zu `bcp47`, beides über `LanguageSelect` aus `player/languages.tsx` (wie die Spurwahl je Serie). Speichern per `PUT /users/me`, Antwort per `setQueryData(['users','me'])`. Qualitäten ohne API-Quelle (`maxQualities`, wie `MaxQualities` im Server).
 - E2E `e2e/account.spec.ts` in `itemSpec` (`<lauf>-items`, nach der Ersteinrichtung), setzt am Ende auf Standard zurück.
 
-## Import (M3.5 Welle 1, Plan `m35-web`)
-- `/admin/import`: `pages/import.tsx` setzt nur zusammen (Liste der Quellen, „Verwalten“ öffnet eine), Bausteine in `src/import/`: `model.ts` (DTO-Typen, `importKeys` unter `['import', …]`, `ImportProgress` + `parseImportProgress` für das Event `import-progress` (steht nicht in OpenAPI), `toSourceUpdate` = nur geänderte Felder, archiviert nur Pfad-Mapping und Zuordnung, geleerter Zeitplan → `clearSchedule`, `canConfirmBaseline`), `SourceForms.tsx` (Anlegen Schritt 1 `POST`, Einstellungen Schritt 2 mit `POST …/test` als Query `importKeys.test` mit `staleTime: Infinity`), `SourceActions.tsx` (Archivieren, `purge`, Reaktivieren), `Accounts.tsx`, `Runs.tsx`, `Report.tsx`, Styles `import.css`, Tests `model.test.ts`/`components.test.tsx` mit Daten aus `testData.ts`.
-- Rückfragen statt `window.confirm`: `import.source_instance_mismatch` → Knopf „Neuen Server bestätigen“ schickt dasselbe mit `acceptNewInstance`; Reaktivieren zeigt das Token-Feld erst nach `import.token_required`; `import.schedule_invalid` steht am Feld (`aria-invalid`/`aria-describedby`), nicht als allgemeiner Fehler.
-- Bericht erst beim Öffnen (`GET /import/runs/{id}`, R-M7), Bestätigen der Lese-Lücken nur am jüngsten Lauf ohne DryRun und nie mit `accountsUnavailable`. CSV per `parseAs: 'blob'` über den angemeldeten Client, dann `URL.createObjectURL` (in Tests per `Object.assign(URL, …)` gemockt). Die OpenAPI von `getImportRun` nennt JSON (`ImportRunView`) und `text/csv`. Nach dem Ende eines Jobs `import-run`/`import-purge`/`import-rematch` (SSE `job`) verwirft die Seite alles unter `['import']` außer dem Test. Kein Abbrechen-Knopf (D94), Fix-Match erst mit `m35-rematch` (bis dahin Hinweis).
-- Nachzug (D98, D100): `import-progress` steht in `EventTypes`, Phasen in `importPhases` (Texte `admin.import.phases.*`, Test je Sprache), Zähler im Event und in `Job.Result` haben dieselben Schlüssel, Texte nur unter `jobs.result.*` (`jobs.json`). Namen im Bericht aus `report.accountNames`/`sourceLibraryName` (`reportAccountName`, `reportLibraryName`), erst danach die aktuelle Account-Liste.
-- E2E `e2e/import.spec.ts` im Projekt `<lauf>-import` (nach `<lauf>-media`): Quelle vom Typ `test` per API (D103, `serve.mjs` und CI setzen `SNUGSHELF__Import__TestSource`), Bibliothek `fixtures/media/import/movies`, Zuordnung in der WebUI, DryRun, Bericht.
-
 ## Unterdateien (vor Arbeit dort lesen)
 
 | Bereich | Datei |
@@ -62,3 +55,4 @@ Aus der Root-`CLAUDE.md` verschoben (M1 Welle 2.0). Regeln, Prüfkommando und Qu
 | Benutzerstatus (M2 Welle 1, Plan `m2-state`) | `src/item-state/CLAUDE.md` |
 | Metadaten-Editor (M2 Welle 2, Plan `m2-metadata-editor`) | `src/item-edit/CLAUDE.md` |
 | Wiedergabe (M3 Welle 0c, Player, Aktivität und Limits M3 Welle 2) | `src/player/CLAUDE.md` |
+| Import (M3.5: Quellen, Läufe, Bericht, manuelle Zuordnung) | `src/import/CLAUDE.md` |

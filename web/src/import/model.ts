@@ -84,6 +84,10 @@ export const importKeys = {
   accounts: (id: string) => ['import', 'sources', id, 'accounts'] as const,
   runs: (sourceId: string) => ['import', 'runs', sourceId] as const,
   run: (id: string) => ['import', 'run', id] as const,
+  /** Quell-Items einer Quelle je Filter (`GET …/items`, Seiten per Cursor). */
+  items: (sourceId: string, status: string, matchedBy: string) => ['import', 'items', sourceId, status, matchedBy] as const,
+  /** Suche nach einem Ziel-Item für die Zuordnung (`GET /search`). */
+  itemSearch: (term: string) => ['import', 'item-search', term] as const,
 };
 
 /** Zahl aus einem int64/double der OpenAPI (Zahl oder Text). */

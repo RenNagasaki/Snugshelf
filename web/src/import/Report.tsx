@@ -163,7 +163,7 @@ function LibraryTable({ report }: { readonly report: ImportRunReport }) {
   );
 }
 
-/** Liste `unmatchedItems` mit Grund (`noMatch`, `multiple`, `orderingMismatch`). Fix-Match folgt mit `m35-rematch`. */
+/** Liste `unmatchedItems` mit Grund (`noMatch`, `multiple`, `orderingMismatch`). Zuordnen von Hand unter „Quell-Items“ (`SourceItems.tsx`). */
 function UnmatchedTable({ report }: { readonly report: ImportRunReport }) {
   const { t } = useTranslation();
   const reason = (r: string) => ((unmatchedReasons as readonly string[]).includes(r) ? t(`admin.import.report.reasons.${r}`) : r);
@@ -171,7 +171,7 @@ function UnmatchedTable({ report }: { readonly report: ImportRunReport }) {
   return (
     <>
       {report.unmatchedItemsTruncated && <p className="hint">{t('admin.import.report.truncated', { count: report.unmatchedItems.length })}</p>}
-      <p className="hint">{t('admin.import.report.fixMatchLater')}</p>
+      <p className="hint">{t('admin.import.report.fixMatch')}</p>
       <table aria-label={t('admin.import.report.unmatched')}>
         <thead>
           <tr>

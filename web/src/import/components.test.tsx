@@ -1,12 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../api/client';
-import { ServicesProvider, type AppServices } from '../app/context';
-import type { AuthSession } from '../auth/session';
-import type { EventHub } from '../events/eventHub';
-import type { ServerEvent } from '../events/sse';
 import { initI18n } from '../i18n';
 import { AdminImportPage } from '../pages/import';
 import { AccountMapping } from './Accounts';
@@ -15,62 +8,7 @@ import { RunReport } from './Report';
 import { ImportRuns } from './Runs';
 import { SourceCreateForm, SourceSettings } from './SourceForms';
 import { report, run, source } from './testData';
-
-const json = (body: unknown, status = 200) =>
-  new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const problem = (code: string, status: number) => json({ status, code, title: code }, status);
-
-type Handler = (request: Request, body: unknown) => Response | undefined;
-
-interface Call {
-  readonly method: string;
-  readonly path: string;
-  readonly search: string;
-  readonly body: unknown;
-}
-
-const users = [
-  { id: 'u1', name: 'anna', role: 'user', isGuest: false, disabled: false, disabledAt: null, createdAt: '', lastLoginAt: null, lastActivityAt: null },
-  { id: 'u2', name: 'ben', role: 'user', isGuest: false, disabled: false, disabledAt: null, createdAt: '', lastLoginAt: null, lastActivityAt: null },
-];
-const libraries = [{ id: 'lib-1', name: 'Movies', deletingAt: null }, { id: 'lib-2', name: 'Shows', deletingAt: null }];
-
-/** Gemockte API: Handler je Aufruf, sonst Benutzer und Bibliotheken, sonst 501 wie heute der Server. */
-function setup(handler: Handler, ui: ReactNode) {
-  const calls: Call[] = [];
-  const listeners = new Set<(event: ServerEvent) => void>();
-  const fetch = async (request: Request) => {
-    const url = new URL(request.url);
-    const text = request.method === 'GET' ? '' : await request.text();
-    const body: unknown = text === '' ? undefined : JSON.parse(text);
-    calls.push({ method: request.method, path: url.pathname, search: url.search, body });
-    const answer = handler(request, body);
-    if (answer !== undefined) return answer;
-    if (url.pathname === '/api/v1/users') return json(users);
-    if (url.pathname === '/api/v1/libraries') return json(libraries);
-    return problem('request.not_implemented', 501);
-  };
-  const events = {
-    subscribe: (listener: (event: ServerEvent) => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
-  render(
-    <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
-    </ServicesProvider>,
-  );
-  const send = (type: string, data: unknown) => {
-    act(() => {
-      for (const l of listeners) l({ id: undefined, type, data: JSON.stringify(data) });
-    });
-  };
-  return { calls, send };
-}
-
-const route = (request: Request, method: string, path: string) => request.method === method && new URL(request.url).pathname === path;
+import { json, problem, route, setup } from './testHarness';
 
 const testView = {
   sourceInstanceKey: 'abc',
@@ -249,7 +187,7 @@ describe('Import-Seite', () => {
     expect(rows[1]?.[5]).toBe('2');
     expect(within(unmatched).getByRole('rowheader', { name: '1:c' })).toBeDefined();
     expect(screen.getByText('Only the first 4 items are shown. The CSV contains all of them.')).toBeDefined();
-    expect(screen.getByText('Matching items by hand follows in a later version.')).toBeDefined();
+    expect(screen.getByText('Match them by hand under “Source items” below.')).toBeDefined();
   });
 
   it('Bericht: Bestätigen der Lese-Lücken nur am jüngsten ausgeführten Lauf, CSV über den Client', async () => {

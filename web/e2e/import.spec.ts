@@ -5,8 +5,10 @@ import { addScannedLibrary, admin, expectNoAxeViolations, removeLibrary, signInF
  * Admin-Seite Import gegen die echten Endpunkte (Nachzug M3.5, Review M-5): Quelle vom Typ `test` (D103, nur mit
  * `Import:TestSource=true`, gesetzt von serve.mjs und im CI-Job e2e, nie im Image), Bibliothek aus
  * e2e/fixtures/media/import/movies. Zuordnung von Bibliothek, Pfad und Account in der WebUI, dann ein DryRun mit
- * Bericht: ein Film trifft per Pfad, einer fehlt (50 % ungematcht, über der Grenze von 2 %). Läuft zuletzt
- * (`<lauf>-import`, braucht den Admin aus admin.spec.ts) und löscht am Ende ihre Bibliothek; ein DryRun schreibt nichts.
+ * Bericht: ein Film trifft per Pfad, einer fehlt (50 % ungematcht, über der Grenze von 2 %). Danach ein ausgeführter
+ * Lauf und die manuelle Zuordnung (D49, D104) des fehlenden Films: Die Bibliothek hat ihn unter einem anderen Pfad
+ * (Release-Name), also nur als Vorschlag über Titel und Jahr. Läuft zuletzt (`<lauf>-import`, braucht den Admin aus
+ * admin.spec.ts) und löscht am Ende ihre Bibliothek.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -97,4 +99,66 @@ test('Quelle zuordnen, DryRun starten, Bericht mit Quote und ungematchtem Film',
   expect(alpha).toBeDefined();
   const history = await page.request.get('api/v1/users/me/history', { headers: { authorization } });
   expect(JSON.stringify(await history.json())).not.toContain(alpha?.id ?? 'none');
+});
+
+/** Wartet, bis der zuletzt gestartete Neuabgleich (Job `import-rematch`) fertig ist. */
+async function rematchDone() {
+  await expect(page.getByText('Re-match started.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Import re-match:' })).toContainText('Succeeded', { timeout: 60_000 });
+}
+
+test('Ausgeführter Lauf, dann manuelle Zuordnung: Vorschlag, Lösen, ohne Treffer, Suche', async () => {
+  test.setTimeout(180_000);
+  await page.getByLabel('Dry run (report only, writes nothing)').uncheck();
+  await page.getByRole('button', { name: 'Start import' }).click();
+  await expect(page.getByText('Import started.')).toBeVisible();
+  const runs = page.getByRole('table', { name: 'Runs' });
+  await expect(runs.getByRole('row').filter({ hasNotText: 'Dry run' }).filter({ hasText: 'Succeeded' })).toHaveCount(1, { timeout: 60_000 });
+
+  const items = page.getByRole('table', { name: 'Source items' });
+  const omega = 'Omega Import (1999)';
+  await expect(items.getByRole('rowheader', { name: omega })).toBeVisible({ timeout: 30_000 });
+  await expect(items.getByRole('rowheader')).toHaveCount(1);
+
+  // Vorschlag (gleicher Titel und gleiches Jahr) bestätigen.
+  await page.getByRole('button', { name: `Match ${omega}` }).click();
+  const panel = page.getByRole('region', { name: `Match ${omega}` });
+  await panel.getByRole('button', { name: `Confirm ${omega}` }).click();
+  await rematchDone();
+  await expect(page.getByText('No source items for this filter.')).toBeVisible();
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Matched' });
+  await page.getByLabel('Matched by').selectOption({ label: 'Manual' });
+  await expect(items.getByRole('row').filter({ hasText: omega })).toContainText('Matched · Manual');
+  await expect(items.getByText(`Item: ${omega}`)).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  // Lösen: der lokale Neuabgleich findet über den Pfad nichts, Omega ist wieder offen.
+  await page.getByRole('button', { name: `Match ${omega}` }).click();
+  await panel.getByRole('button', { name: 'Release manual match' }).click();
+  await rematchDone();
+  await expect(page.getByText('No source items for this filter.')).toBeVisible();
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Unmatched' });
+  await page.getByLabel('Matched by').selectOption({ label: 'All' });
+  await expect(items.getByRole('row').filter({ hasText: omega })).toContainText('Unmatched · Automatic');
+
+  // Mehrfachauswahl über die Sammel-Route: bewusst ohne Treffer.
+  await items.getByRole('checkbox', { name: `Select ${omega}` }).check();
+  await page.getByRole('button', { name: 'Mark selection as no match' }).click();
+  await rematchDone();
+  await expect(items.getByRole('row').filter({ hasText: omega })).toContainText('Unmatched · Manual');
+
+  // Suchen und zuordnen: die Wiedergabe aus der Quelle landet am Film.
+  await page.getByRole('button', { name: `Match ${omega}` }).click();
+  await expect(panel.getByLabel('Search title')).toHaveValue('Omega Import');
+  await panel.getByRole('button', { name: 'Search', exact: true }).click();
+  await panel.getByRole('button', { name: `Assign ${omega}` }).click();
+  await rematchDone();
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Matched' });
+  await expect(items.getByRole('row').filter({ hasText: omega })).toContainText('Matched · Manual');
+
+  const list = await page.request.get(`api/v1/items?libraryId=${libraryId}&kind=movie`, { headers: { authorization } });
+  const target = ((await list.json()) as { items: { id: string; title: string }[] }).items.find((i) => i.title === 'Omega Import');
+  expect(target).toBeDefined();
+  const history = await page.request.get('api/v1/users/me/history', { headers: { authorization } });
+  expect(JSON.stringify(await history.json())).toContain(target?.id ?? 'none');
 });

@@ -5,6 +5,7 @@ import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { AccountMapping } from '../import/Accounts';
 import { importKeys, type ImportSourceView } from '../import/model';
+import { SourceItems } from '../import/SourceItems';
 import { ImportRuns } from '../import/Runs';
 import { ArchiveSource, PurgeSource, ReactivateSource } from '../import/SourceActions';
 import { SourceCreateForm, SourceSettings } from '../import/SourceForms';
@@ -34,6 +35,7 @@ function SourceDetail({ source, onSaved }: { readonly source: ImportSourceView; 
         </>
       )}
       <ImportRuns source={source} />
+      <SourceItems source={source} />
     </div>
   );
 }
