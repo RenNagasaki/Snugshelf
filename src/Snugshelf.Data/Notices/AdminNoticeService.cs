@@ -29,23 +29,7 @@ public sealed class AdminNoticeService(IDbContextFactory<SnugshelfDbContext> con
         try
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var now = time.GetUtcNow();
-            var notice = await db.AdminNotices
-                .SingleOrDefaultAsync(n => n.Code == code && n.Scope == scope, cancellationToken).ConfigureAwait(false);
-            if (notice is null)
-            {
-                notice = new AdminNotice { Severity = severity, Code = code, Scope = scope, Message = message, CreatedAt = now, LastSeenAt = now };
-                db.Add(notice);
-            }
-            else
-            {
-                notice.Severity = severity;
-                notice.Message = message;
-                notice.Count++;
-                notice.LastSeenAt = now;
-                notice.AcknowledgedAt = null;
-                notice.AcknowledgedBy = null;
-            }
+            var notice = await UpsertAsync(db, severity, code, scope, message, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             view = AdminNoticeView.From(notice);
         }
@@ -56,6 +40,40 @@ public sealed class AdminNoticeService(IDbContextFactory<SnugshelfDbContext> con
 
         events.Publish(new AdminNoticeChanged(view));
         return view;
+    }
+
+    /// <summary>
+    /// Legt den Hinweis im Kontext des Aufrufers an oder zählt ihn hoch, ohne zu speichern und ohne Event <c>notice</c>
+    /// (wie beim CLI, D38: Er erscheint beim nächsten Laden von <c>/admin/notices</c>). Für Teilnehmer und Löschschritte,
+    /// die in einer fremden Transaktion arbeiten (M4 Welle 0a). Nicht serialisiert: Zwei gleichzeitige neue Hinweise mit
+    /// demselben Code und Scope scheitern am Unique-Index, dann rollt der Aufrufer zurück.
+    /// </summary>
+    public static async Task<AdminNotice> UpsertAsync(SnugshelfDbContext db, AdminNoticeSeverity severity, string code, string scope, string message,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(message);
+        if (message.Length > MaxMessageLength)
+            message = message[..MaxMessageLength];
+        var notice = db.AdminNotices.Local.SingleOrDefault(n => n.Code == code && n.Scope == scope)
+            ?? await db.AdminNotices.SingleOrDefaultAsync(n => n.Code == code && n.Scope == scope, cancellationToken).ConfigureAwait(false);
+        if (notice is null)
+        {
+            notice = new AdminNotice { Severity = severity, Code = code, Scope = scope, Message = message, CreatedAt = now, LastSeenAt = now };
+            db.Add(notice);
+        }
+        else
+        {
+            notice.Severity = severity;
+            notice.Message = message;
+            notice.Count++;
+            notice.LastSeenAt = now;
+            notice.AcknowledgedAt = null;
+            notice.AcknowledgedBy = null;
+        }
+        return notice;
     }
 
     /// <summary>Offene Hinweise zuerst, darin der zuletzt gesehene oben.</summary>

@@ -14,7 +14,7 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
     /// Scheduler, der unter einem Lock erst nach dem vorhandenen Job sucht.
     /// </summary>
     internal const string ActivePerTargetFilter =
-        "(\"State\" IN ('Queued', 'WaitingForApproval', 'Running') AND \"Kind\" IN ('library-delete', 'item-purge')) OR (\"State\" = 'Queued' AND \"Kind\" = 'scan')";
+        "(\"State\" IN ('Queued', 'WaitingForApproval', 'Running') AND \"Kind\" IN ('cleanup-run', 'item-purge', 'library-delete')) OR (\"State\" = 'Queued' AND \"Kind\" = 'scan')";
 
     public void Configure(EntityTypeBuilder<Job> builder)
     {

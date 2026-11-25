@@ -39,6 +39,7 @@ public static class CoreUserDeletionSteps
         new DevicesStep(),
         new PasswordResetCodesStep(),
         new InvitationsStep(),
+        new Cleanup.CleanupUserDeletionStep(),
         new AdminNoticesStep(),
         new LibraryAccessStep(),
         new SecurityAuditStep(),

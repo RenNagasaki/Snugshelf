@@ -40,7 +40,7 @@ public static class JobKinds
     /// </summary>
     public static IReadOnlySet<string> OnePerTarget { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        LibraryDelete, ItemPurge,
+        CleanupRun, ItemPurge, LibraryDelete,
     };
 
     /// <summary>
@@ -59,10 +59,26 @@ public static class JobKinds
 /// <summary>Werte für <see cref="Job.TargetType"/>.</summary>
 public static class JobTargetTypes
 {
+    /// <summary>Lauf einer Lösch-Regel (<c>cleanup-run</c>, D106 (1)).</summary>
+    public const string CleanupRule = "CleanupRule";
+
+    /// <summary>Lauf ohne Regel (<c>cleanup-run</c> mit <c>Resume</c> bzw. <c>UnmonitorOnly</c>), Ziel-IDs in <see cref="CleanupTriggerTargets"/>.</summary>
+    public const string CleanupTrigger = "CleanupTrigger";
+
     public const string Library = "Library";
     public const string Item = "Item";
     public const string ImportSource = "ImportSource";
     public const string TrashEntry = "TrashEntry";
+}
+
+/// <summary>
+/// Feste Ziel-IDs der <c>cleanup-run</c> ohne Regel (Re-Review R-B1): Jeder Auslöser ist höchstens einmal aktiv, und
+/// <c>Resume</c> und <c>UnmonitorOnly</c> verschlucken sich nicht gegenseitig in <see cref="JobKinds.OnePerTarget"/>.
+/// </summary>
+public static class CleanupTriggerTargets
+{
+    public static readonly Guid Resume = new("00000000-0000-7000-8000-00000000c1e1");
+    public static readonly Guid UnmonitorOnly = new("00000000-0000-7000-8000-00000000c1e2");
 }
 
 /// <summary>Auftrag an den Scheduler.</summary>

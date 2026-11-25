@@ -84,7 +84,17 @@ public sealed class Item : Entity, IVersioned
 
     public DateTimeOffset? ReactivatedAt { get; set; }
 
+    /// <summary>Nur Serien, aus TMDB (Ausnahme „Laufende Serie“ der Lösch-Regeln, D106). Leer = unbekannt.</summary>
+    public SeriesStatus? SeriesStatus { get; set; }
+
     public long Version { get; set; }
+}
+
+/// <summary>Status einer Serie (als Text gespeichert).</summary>
+public enum SeriesStatus
+{
+    Continuing,
+    Ended,
 }
 
 /// <summary>Phase 1: Filme und Serien. Spätere Typen hängen Werte an (als Text gespeichert, keine Migration nötig).</summary>

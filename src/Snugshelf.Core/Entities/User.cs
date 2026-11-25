@@ -4,6 +4,13 @@ namespace Snugshelf.Core.Entities;
 /// Ein Konto (DATA_MODEL „Benutzerbezogen“). Felder der späteren Meilensteine (Altersfreigabe, Limits, Spurwahl)
 /// kommen mit ihnen. <see cref="TokenGeneration"/> erhöht nur der zentrale Dienst im Host (ARCHITECTURE §7, D41, D45).
 /// </summary>
+/// <summary>Standardwerte neuer User.</summary>
+public static class UserDefaults
+{
+    /// <summary>Kontingent der Behalten-Markierungen für Gäste (DELETION_RULES §Ausnahmen, D106 (9)).</summary>
+    public const int GuestMaxKeepMarks = 20;
+}
+
 public sealed class User : Entity, IVersioned
 {
     public const int MaxNameLength = 64;
@@ -42,6 +49,9 @@ public sealed class User : Entity, IVersioned
 
     /// <summary>Höchste Bitrate in bit/s für Remote-Clients (PLAYBACK „Limit“, D39).</summary>
     public long? MaxRemoteBitrate { get; set; }
+
+    /// <summary>Höchstzahl aktiver Behalten-Markierungen ohne <c>Locked</c> (DELETION_RULES §Ausnahmen, D39), Gäste beim Anlegen 20 (D106 (9)).</summary>
+    public int? MaxKeepMarks { get; set; }
 
     /// <summary>Spurwahl und Qualität als JSON (Schema M3 Welle 0b, D81), leer = Standard.</summary>
     public string? PlaybackPrefs { get; set; }

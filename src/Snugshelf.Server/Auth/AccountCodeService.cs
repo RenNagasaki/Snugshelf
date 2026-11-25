@@ -109,6 +109,7 @@ public sealed partial class AccountCodeService(
             Role = invitation.Role,
             IsGuest = invitation.IsGuest,
             MaxAge = invitation.MaxAge,
+            MaxKeepMarks = invitation.IsGuest ? UserDefaults.GuestMaxKeepMarks : null,
             CreatedAt = now,
         };
         db.Users.Add(user);

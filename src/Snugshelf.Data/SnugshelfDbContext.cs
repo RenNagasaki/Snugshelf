@@ -95,6 +95,28 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
 
+    public DbSet<CleanupRule> CleanupRules => Set<CleanupRule>();
+
+    public DbSet<CleanupRuleLibrary> CleanupRuleLibraries => Set<CleanupRuleLibrary>();
+
+    public DbSet<CleanupRuleUser> CleanupRuleUsers => Set<CleanupRuleUser>();
+
+    public DbSet<CleanupRun> CleanupRuns => Set<CleanupRun>();
+
+    public DbSet<CleanupRunItem> CleanupRunItems => Set<CleanupRunItem>();
+
+    public DbSet<CleanupCandidate> CleanupCandidates => Set<CleanupCandidate>();
+
+    public DbSet<CleanupCandidateRule> CleanupCandidateRules => Set<CleanupCandidateRule>();
+
+    public DbSet<CleanupAuditEntry> CleanupAuditEntries => Set<CleanupAuditEntry>();
+
+    public DbSet<KeepMark> KeepMarks => Set<KeepMark>();
+
+    public DbSet<TrashEntry> TrashEntries => Set<TrashEntry>();
+
+    public DbSet<ArrUnmonitorPending> ArrUnmonitorPending => Set<ArrUnmonitorPending>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

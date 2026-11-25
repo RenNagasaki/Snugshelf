@@ -62,6 +62,7 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.ContentRating).HasMaxLength(64);
         builder.Property(i => i.LockedFields).HasMaxLength(4000);
         builder.Property(i => i.ExtraJson).HasMaxLength(20000);
+        builder.Property(i => i.SeriesStatus).HasConversion<string>().HasMaxLength(16);
         builder.HasOne<Library>().WithMany().HasForeignKey(i => i.LibraryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ParentId).OnDelete(DeleteBehavior.Restrict);
         // Sortierung `title`, Cursor und A–Z laufen auf SortKey (M2 Welle 0a), Id als letzter Teil des Keysets.

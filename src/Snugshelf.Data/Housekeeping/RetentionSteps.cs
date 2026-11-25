@@ -14,7 +14,7 @@ namespace Snugshelf.Data.Housekeeping;
 
 // Aufbewahrungsfristen der Tabellen aus M0/M1 (D57, D66, DATA_MODEL Block `Job`, Zeile `housekeeping`). Jeder Schritt
 // löscht per ExecuteDeleteAsync in Batches, die Bedingung steht im selben DELETE. Tabellen späterer Meilensteine bringen
-// ihre Schritte mit, ebenso die Anpassung von `devices` (ApiKey M5) und `media-version-tombstones` (Kandidaten M4).
+// ihre Schritte mit, ebenso die Anpassung von `devices` (ApiKey M5). `media-version-tombstones` lässt seit M4 Versionen mit Kandidat stehen.
 // Sessions (M3, D80): `playback-sessions` läuft vor `devices`, beide anderen lassen Zeilen stehen, auf die eine zeigt.
 
 /// <summary>Feste Fristen aus DATA_MODEL (nicht einstellbar).</summary>
@@ -265,7 +265,9 @@ public sealed class MediaVersionTombstoneStep(IJobLock locks, HousekeepingOption
             return new HousekeepingStepResult(0);
         await using var held = await HousekeepingLocks.TryAcquireEachScanAsync(db, locks, cancellationToken).ConfigureAwait(false);
         var sessions = db.PlaybackSessions;
-        return await HousekeepingDelete.BatchAsync(db.MediaVersions, v => v.RemovedAt != null && !sessions.Any(s => s.MediaVersionId == v.Id),
+        var candidates = db.CleanupCandidates;
+        return await HousekeepingDelete.BatchAsync(db.MediaVersions,
+            v => v.RemovedAt != null && !sessions.Any(s => s.MediaVersionId == v.Id) && !candidates.Any(c => c.MediaVersionId == v.Id),
             options.BatchSize, cancellationToken).ConfigureAwait(false);
     }
 }

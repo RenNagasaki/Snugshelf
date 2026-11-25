@@ -1,0 +1,76 @@
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Core.Cleanup;
+
+/// <summary>Rangfolge der Aktionen (DELETION_RULES „Ein Kandidat pro Item“): <c>NotifyOnly</c> &lt; <c>MoveToTrash</c> &lt; <c>DeleteViaArr</c> &lt; <c>DeleteFiles</c>.</summary>
+public static class CleanupActions
+{
+    /// <summary>Kleiner = sanfter. Einzige Stelle für den Vergleich, nie über den Zahlenwert des Enums.</summary>
+    public static int Gentleness(CleanupAction action) => action switch
+    {
+        CleanupAction.NotifyOnly => 0,
+        CleanupAction.MoveToTrash => 1,
+        CleanupAction.DeleteViaArr => 2,
+        CleanupAction.DeleteFiles => 3,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+    };
+
+    /// <summary>Die sanfteste der Aktionen.</summary>
+    public static CleanupAction Gentlest(IEnumerable<CleanupAction> actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        return actions.MinBy(Gentleness);
+    }
+}
+
+/// <summary>Ordnung der Schritte eines Kandidaten (DELETION_RULES §EXECUTING). Vergleiche nur hier.</summary>
+public static class CleanupSteps
+{
+    public static int Order(CleanupStep step) => step switch
+    {
+        CleanupStep.None => 0,
+        CleanupStep.Verified => 1,
+        CleanupStep.FilesDeleting => 2,
+        CleanupStep.FilesDeleted => 3,
+        CleanupStep.Unmonitored => 4,
+        CleanupStep.EntryRemoved => 5,
+        CleanupStep.Done => 6,
+        _ => throw new ArgumentOutOfRangeException(nameof(step), step, null),
+    };
+
+    public static bool IsBefore(CleanupStep step, CleanupStep other) => Order(step) < Order(other);
+}
+
+/// <summary>Gründe von <see cref="CleanupCandidate.ReleasedReason"/>.</summary>
+public static class CleanupReleaseReasons
+{
+    /// <summary>Keine scharfe Regel trifft mehr (Regel geändert, in den DryRun, erneut geschaut).</summary>
+    public const string Rule = "rule";
+
+    /// <summary>Ein Kandidat einer höheren Ebene oder mit späterem <c>DeleteAt</c> hat ihn verdrängt (D106 (4), (5)).</summary>
+    public const string Superseded = "superseded";
+
+    /// <summary>Das Item ist nicht mehr da.</summary>
+    public const string Removed = "removed";
+}
+
+/// <summary>Werte für <see cref="CleanupRule.DryRunReason"/> (Codes mit Text in <c>cleanup.json</c>).</summary>
+public static class CleanupDryRunReasons
+{
+    public const string NoLibrary = "cleanup.rule.no_library";
+    public const string UserSetChanged = "cleanup.rule.user_set_changed";
+    public const string ArrChanged = "cleanup.rule.arr_changed";
+    public const string Changed = "cleanup.rule.changed";
+}
+
+/// <summary>Aktive Zustände eines Kandidaten (partielle Unique-Indexe).</summary>
+public static class CleanupCandidateStates
+{
+    public static bool IsActive(CleanupCandidateState state) =>
+        state is CleanupCandidateState.Pending or CleanupCandidateState.Executing;
+
+    public static readonly IReadOnlyList<CleanupCandidateState> Final =
+    [
+        CleanupCandidateState.Kept, CleanupCandidateState.Released, CleanupCandidateState.Deleted, CleanupCandidateState.Failed,
+    ];
+}

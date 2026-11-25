@@ -5,6 +5,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
+using Snugshelf.Data.Cleanup;
 
 namespace Snugshelf.Data.Items;
 
@@ -122,6 +123,8 @@ public static class ItemPurgeServices
         // Wiedergabe (M3 Welle 0a, D80): Sessions und Spurwahl je Serie.
         services.AddSingleton<IItemPurgeParticipant, Playback.PlaybackPurgeParticipant>();
         services.AddSingleton<IItemMergeParticipant, Playback.PlaybackMergeParticipant>();
+        // Lösch-Regeln (M4 Welle 0a, D106): Kandidaten, Behalten-Markierungen, Papierkorb-Zeilen, Aufbewahrung, Export.
+        services.AddSnugshelfCleanupData();
         services.AddSingleton<IUserItemStateService, UserItemStateService>();
         services.AddSingleton<IJobHandler, ItemPurgeJobHandler>();
         services.AddSingleton<IJobHandler, LibraryDeleteJobHandler>();
