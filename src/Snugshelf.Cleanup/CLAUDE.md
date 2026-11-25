@@ -38,3 +38,9 @@ Entities, Vokabular, Indexe, Job-Index, Teilnehmer, Löschschritt, Aufbewahrung 
 - **Jobs** (H-6): Der `JobScheduler` lässt einen Job, den sein Handler selbst auf `WaitingForApproval` gesetzt hat (bedingtes Update `Running` → `WaitingForApproval`), so stehen: `FinishedAt` nur bei Endzuständen, `Progress` 1 nur bei `Succeeded`. Test `JobSchedulerTests.A_handler_that_parks_its_own_job_…`.
 - **Code** `cleanup.file_access_denied` (EACCES/EPERM, `.snugshelf-trash` nicht anlegbar, N-6) samt Texten de/en.
 - Die Platzhalter-Prüfungen (501 in `CleanupApiTests`, `NotSupportedException` in `ArrTests`) sind entfernt, die Pläne ersetzen ihre Platzhalter ohne fremde Testdateien.
+
+## m4-rules
+- **Auswertung** `Rules/CleanupEvaluator` (rein, dreiwertig: *arr down/Platz unbekannt = kein Treffer, Code in `Reasons`), Eingaben `CleanupSnapshots.cs`, Zählmenge `CleanupUserSetBuilder` (leere Menge: jede `watchedBy` falsch, auch `noUser`). `Reasons` = Felder der tragenden Bedingungen.
+- **Matcher** `CleanupMatcher` (einziger `db.Items`-Leser): Batches zu `BatchSize` 500, `EvaluateAsync` für die Vorschau (auch Gehaltene/Unbekannte). Platz über `ILibraryVolumeSpace` (Nachzug: `ILibraryVolumes`, N-1).
+- **Dienst** `CleanupRuleService` (Ergebnis ohne Code: 400 → `request.invalid`, 409 → `item.conflict` im Endpunkt), `arm` mit gesperrtem User der festen Auswahl → 409 `cleanup.rule.user_invalid`. Vorlagen `CleanupRuleTemplates`.
+- Tests `Cleanup.Tests/Rules`, `IntegrationTests/Cleanup/Rules`.

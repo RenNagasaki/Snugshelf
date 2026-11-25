@@ -133,7 +133,7 @@ Die Ausführung prüft **unmittelbar vor dem Löschen erneut** Regel, Ausnahmen 
 
 ## UI
 
-- **Admin › Lösch-Regeln:** Editor mit Bedingungsbaum, Live-Vorschau (Anzahl, GB, Liste), Verlauf der Läufe und Papierkorb.
+- **Admin › Lösch-Regeln:** Editor mit Bedingungsbaum, Live-Vorschau (Anzahl, GB, Liste), Verlauf der Läufe und Papierkorb. Vorschau gibt es nur für gespeicherte Regeln (`POST /cleanup/rules/{id}/preview`, ein ungespeicherter Entwurf geht als Body über die gespeicherte Regel): Eine neue Regel wird erst angelegt (immer im DryRun), dann in der Vorschau verfeinert.
 - **Für alle User:** Hub „Bald gelöscht" auf Home, Badge „wird am 24.11. gelöscht" am Poster (die API liefert `deleteAt` als UTC, der Client formatiert lokal), Behalten-Knopf auf Detailseiten und eine eigene Liste „Meine Behalten-Markierungen".
 - **Admin-Hinweise** ab M0 über `AdminNotice`. **Benachrichtigung** (später) über denselben Kanal: täglicher Digest per Mail, Discord-Webhook oder Push in den Apps.
 

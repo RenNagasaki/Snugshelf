@@ -312,9 +312,9 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - **Welle 2:** `m4-web` (Regeln mit Vorschau, Kandidaten, Papierkorb, Behalten-Schalter auf den Detailseiten).
 - **Nachzug:** DELETION_RULES §Tests vollständig, Testlauf gegen aufgezeichnete *arr-Antworten (Ausstiegskriterien). Ende-zu-Ende-Fälle ohne Besitzer in Welle 1 (Review M-11): echter Lauf mit echter Aktion und echtem temporärem Dateisystem (Pending → Keep → kein Löschen, Pending → Delete, Mount fehlt → Abbruch), echter Neustart nach `DELETE episodefile` (Startschritt 12 + `DeleteViaArr`), Restore über `db restore` + `TestHost`. Dazu D-Nummern aus den Plänen (`NotifyOnly` ohne Fälligkeit, Wiederholbarkeit je Fehlercode), `ILibraryVolumes` aus den drei Dateisystem-Prüfungen (N-1), ungenutzte Direktleser-Zeilen streichen, ROADMAP-Text Welle 1 angleichen (N-9).
 
-- [ ] Regel-Engine + Vorschau + DryRun ([features/DELETION_RULES.md](features/DELETION_RULES.md)), Historien-Regeln erst nach `HistoryBaselineAt` scharf (D19), Scope `MediaVersion`
+- [x] Regel-Engine + Vorschau + DryRun ([features/DELETION_RULES.md](features/DELETION_RULES.md)), Historien-Regeln erst nach `HistoryBaselineAt` scharf (D19), Scope `MediaVersion`
 - [ ] Vor dem Löschen im Parallelbetrieb: inkrementeller Import + Sessions der Quelle prüfen (D21), User mit zugeordnetem Account zählen als aktiv (D27) (`m4-candidates` nach dem Merge von `m4-rules`, Review M-10)
-- [ ] Zählmenge pro Regel: automatisch oder feste User-Auswahl (D27), `ExcludeGuests`, Vorschau mit „wartet auf“, `POST /cleanup/rules/{id}/arm`
+- [x] Zählmenge pro Regel: automatisch oder feste User-Auswahl (D27), `ExcludeGuests`, Vorschau mit „wartet auf“, `POST /cleanup/rules/{id}/arm`
 - [ ] Kandidaten-Lebenszyklus mit Schonfrist, ein Kandidat pro Item, Hub „Bald gelöscht" (Server, `IHomeHub`), Behalten-Markierungen (Kontingent für Gäste) (`m4-candidates`)
 - [ ] WebUI: Regel-Editor mit Vorschau, Kandidaten, Hub „Bald gelöscht", Behalten-Schalter auf den Detailseiten (Slots aus `web/src/item/slots.ts`), Papierkorb-UI (`m4-web`)
 - [ ] Aktionen: NotifyOnly, MoveToTrash (`TrashEntry`, Restore ohne Überschreiben, Job `trash-purge` nächtlich und je Eintrag unter `IJobLock` `trash`, D54), DeleteFiles (`m4-actions`; Papierkorb-UI siehe WebUI)
@@ -322,7 +322,7 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [ ] Prüfen und dokumentieren, ob Plex/Jellyfin und Sonarr/Radarr `.snugshelf-trash` ignorieren ([DEPLOYMENT.md](DEPLOYMENT.md) §Parallelbetrieb), und zu Beginn von M4, vor `RemoveEntryAfterDelete`, ob *arr-Import-Listen unmonitored Einträge in Ruhe lassen
 - [ ] Lösch-Audit (`CleanupAuditEntry`), Limits mit angehaltenem Lauf (`PausedReason=Limits|Restore`, `approve`), Nachlauf eines Restores für Kandidaten (D52) (`m4-candidates`)
 - [ ] Sicherheitsnetze inkl. Tests (`m4-candidates` nach dem Merge aller vier Pläne, Review M-10)
-- [ ] Regel-Vorlagen für typische Maintainerr-Szenarien (gesehen + X Tage, nie gesehen + X Tage, Speicher knapp)
+- [x] Regel-Vorlagen für typische Maintainerr-Szenarien (gesehen + X Tage, nie gesehen + X Tage, Speicher knapp)
 
 **Ausstiegskriterien:** Alle Testfälle aus DELETION_RULES §Tests grün. Ein Testlauf gegen aufgezeichnete Sonarr-/Radarr-Antworten sendet nie `deleteFiles=true` an `/movie` oder `/series`.
 

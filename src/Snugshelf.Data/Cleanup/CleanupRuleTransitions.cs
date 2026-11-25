@@ -18,12 +18,25 @@ public static class CleanupRuleTransitions
     /// <c>Pending</c>-Kandidaten frei (<see cref="CleanupCandidateRelease.ForRulesAsync"/>) und legt je Regel einen
     /// Admin-Hinweis an. Regeln schon im DryRun bleiben unverändert. Gibt die Zahl der zurückgesetzten Regeln zurück.
     /// </summary>
-    public static async Task<int> ToDryRunAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> ruleIds, string reason, DateTimeOffset now,
+    public static Task<int> ToDryRunAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> ruleIds, string reason, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        return ToDryRunAsync(db, ruleIds, reason, notify: true, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Wie oben, für Admin-Aktionen (Review M-4, <c>m4-rules</c>): <paramref name="reason"/> darf leer sein (<c>disarm</c>),
+    /// ohne <paramref name="notify"/> entsteht kein Admin-Hinweis (wer <c>disarm</c> oder <c>PUT</c> schickt, weiß es schon).
+    /// Server-seitige Gründe nehmen die Überladung mit Hinweis.
+    /// </summary>
+    public static async Task<int> ToDryRunAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> ruleIds, string? reason, bool notify, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(ruleIds);
-        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (notify)
+            ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (ruleIds.Count == 0)
             return 0;
         var ids = ruleIds.Distinct().ToList();
@@ -36,7 +49,9 @@ public static class CleanupRuleTransitions
             rule.DryRunReason = reason;
             rule.ArmedAt = null;
             rule.ChangedAt = now;
-            await AdminNoticeService.UpsertAsync(db, AdminNoticeSeverity.Warning, reason, NoticeScope(rule.Id),
+            if (!notify)
+                continue;
+            await AdminNoticeService.UpsertAsync(db, AdminNoticeSeverity.Warning, reason!, NoticeScope(rule.Id),
                 $"Cleanup rule '{rule.Name}' was switched back to dry run ({reason}). Check it and arm it again.", now, cancellationToken)
                 .ConfigureAwait(false);
         }

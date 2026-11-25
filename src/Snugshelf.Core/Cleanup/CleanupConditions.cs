@@ -138,6 +138,16 @@ public static class CleanupConditions
         }
     }
 
+    /// <summary>
+    /// Kommt <paramref name="field"/> irgendwo im Baum vor? Für Prüfungen über Aktion und Bedingungen hinweg (Review N-2:
+    /// <c>MoveToTrash</c> mit <c>diskFreePercent</c>, Historien-Felder D19), eine Stelle für Regel-Dienst und Aktionen.
+    /// </summary>
+    public static bool UsesField(CleanupConditionNode node, string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return Fields(node).Contains(field, StringComparer.Ordinal);
+    }
+
     /// <summary>Prüft Aufbau, Felder, Operatoren und Werte. <c>null</c> = gültig.</summary>
     public static CleanupConditionError? Validate(CleanupConditionNode? node)
     {
