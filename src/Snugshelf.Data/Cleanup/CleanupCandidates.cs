@@ -20,7 +20,7 @@ public sealed class CandidateChange(IEventBus events) : IAfterCommit
     public int Skipped { get; internal set; }
 
     internal void Add(CleanupCandidate candidate) => _changed.Add(new CleanupCandidateChanged(candidate.Id, candidate.ItemId, candidate.LibraryId,
-        candidate.State, CleanupCandidateStates.IsActive(candidate.State) ? candidate.DeleteAt : null));
+        candidate.State, CleanupCandidateStates.IsActive(candidate.State) && candidate.Action != CleanupAction.NotifyOnly ? candidate.DeleteAt : null));
 
     public void Committed()
     {
@@ -71,6 +71,52 @@ public interface ICleanupCandidates
 
     /// <summary>Nachlauf eines Restores (D52): jeder <c>Executing</c> → <c>Pending</c>, nur <c>Step</c> zurück, <c>FilesDeleted</c> bleibt.</summary>
     Task<CandidateChange> ResetExecutingAsync(SnugshelfDbContext db, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Eine Regel trifft ihre <c>Pending</c>-Kandidaten unter <paramref name="candidateIds"/> nicht mehr (m4-candidates, Review H-9):
+    /// nur die Zeile der Regel fällt weg. Ohne übrige scharfe Regel → <c>Released</c>/<c>rule</c>, sonst die sanfteste Aktion
+    /// der übrigen. <c>DeleteAt</c> bleibt (es ist schon die längste Schonfrist); wird die Aktion dadurch härter, gilt sie als
+    /// neu angekündigt: <c>DeleteAt</c> frühestens <paramref name="now"/> + längste Schonfrist der übrigen (nie härter ohne Frist).
+    /// </summary>
+    Task<CandidateChange> DetachRuleAsync(SnugshelfDbContext db, Guid ruleId, IReadOnlyCollection<Guid> candidateIds, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <c>Failed</c> → <c>Pending</c> für einen neuen Versuch (Review H-4, R-M3): nur mit wiederholbarem Code
+    /// (<see cref="CleanupRetryPolicy"/>), <c>Attempts</c> unter dem Höchstwert, <c>NextAttemptAt</c> erreicht und ohne anderen
+    /// aktiven Kandidaten am selben Ziel. <c>Step</c> und <c>FilesDeleted</c> bleiben. <c>Count</c> 0, wenn nicht.
+    /// </summary>
+    Task<CandidateChange> RetryAsync(SnugshelfDbContext db, Guid candidateId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <c>Executing</c> → <paramref name="state"/> (<c>Released</c> mit <paramref name="reason"/> oder <c>Kept</c>), wenn die
+    /// erneute Prüfung beim Fortsetzen nicht mehr trifft. <c>FilesDeleted</c> und offene <c>ArrUnmonitorPending</c> bleiben.
+    /// </summary>
+    Task<CandidateChange> AbortExecutingAsync(SnugshelfDbContext db, Guid candidateId, CleanupCandidateState state, string? reason, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary><c>Pending</c> → <c>Failed</c> (Plan-Fehler vor den Limits, Re-Review R-H2), sonst wie <see cref="FailAsync"/>.</summary>
+    Task<CandidateChange> FailPendingAsync(SnugshelfDbContext db, Guid candidateId, string code, string message, DateTimeOffset now,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Wiederholen gescheiterter Kandidaten (m4-candidates): höchstens <see cref="MaxAttempts"/> Versuche (<c>Attempts</c> zählt
+/// <c>BeginExecutingAsync</c>), der Abstand verdoppelt sich ab einer Stunde. Wiederholbar ist nur, was von selbst vergehen
+/// kann (*arr nicht erreichbar); bei <c>cleanup.source_unreachable</c> bleibt der Kandidat ohnehin <c>Pending</c> (R-N7).
+/// </summary>
+public static class CleanupRetryPolicy
+{
+    public const int MaxAttempts = 5;
+
+    public static bool IsRetryable(string? code) => code == CleanupErrors.ArrUnavailable;
+
+    /// <summary>Abstand nach dem <paramref name="attempts"/>-ten Versuch: 1 h, 2 h, 4 h, 8 h.</summary>
+    public static TimeSpan Backoff(int attempts) => TimeSpan.FromHours(Math.Pow(2, Math.Clamp(attempts, 1, MaxAttempts) - 1));
+
+    /// <summary>Wann der nächste Versuch frühestens läuft, <c>null</c> = keiner mehr.</summary>
+    public static DateTimeOffset? NextAttempt(string code, int attempts, DateTimeOffset now) =>
+        IsRetryable(code) && attempts < MaxAttempts ? now + Backoff(attempts) : null;
 }
 
 public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
@@ -237,10 +283,116 @@ public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        var candidate = await Executing(db, candidateId, cancellationToken).ConfigureAwait(false);
+        return await FailCoreAsync(db, candidate, code, message, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CandidateChange> FailPendingAsync(SnugshelfDbContext db, Guid candidateId, string code, string message, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        var candidate = await db.CleanupCandidates.SingleAsync(c => c.Id == candidateId, cancellationToken).ConfigureAwait(false);
+        if (candidate.State != CleanupCandidateState.Pending)
+            throw new InvalidOperationException($"Candidate {candidateId} is {candidate.State}, not Pending.");
+        return await FailCoreAsync(db, candidate, code, message, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CandidateChange> DetachRuleAsync(SnugshelfDbContext db, Guid ruleId, IReadOnlyCollection<Guid> candidateIds, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(candidateIds);
+        var change = new CandidateChange(events);
+        if (candidateIds.Count == 0)
+            return change;
+        var ids = candidateIds.Distinct().ToList();
+        var linked = await db.CleanupCandidateRules.Where(l => l.RuleId == ruleId && ids.Contains(l.CandidateId)).Select(l => l.CandidateId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var pending = await db.CleanupCandidates.Where(c => linked.Contains(c.Id) && c.State == CleanupCandidateState.Pending)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (pending.Count == 0)
+            return change;
+        var pendingIds = pending.Select(c => c.Id).ToList();
+        await db.CleanupCandidateRules.Where(l => l.RuleId == ruleId && pendingIds.Contains(l.CandidateId))
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        var remaining = await (from link in db.CleanupCandidateRules
+                               join rule in db.CleanupRules on link.RuleId equals rule.Id
+                               where pendingIds.Contains(link.CandidateId) && !rule.DryRun && rule.Enabled
+                               select new { link.CandidateId, rule.Action, rule.GraceDays })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var candidate in pending)
+        {
+            var others = remaining.Where(r => r.CandidateId == candidate.Id).ToList();
+            if (others.Count == 0)
+            {
+                Release(db, change, candidate, CleanupReleaseReasons.Rule, now);
+                continue;
+            }
+            var action = CleanupActions.Gentlest(others.Select(o => o.Action));
+            if (CleanupActions.Gentleness(action) > CleanupActions.Gentleness(candidate.Action))
+            {
+                var announced = now.AddDays(others.Max(o => o.GraceDays));
+                if (announced > candidate.DeleteAt)
+                    candidate.DeleteAt = announced;
+            }
+            candidate.Action = action;
+            candidate.ChangedAt = now;
+            change.Add(candidate);
+        }
+        return change;
+    }
+
+    public async Task<CandidateChange> RetryAsync(SnugshelfDbContext db, Guid candidateId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var change = new CandidateChange(events);
+        var candidate = await db.CleanupCandidates.SingleOrDefaultAsync(c => c.Id == candidateId && c.State == CleanupCandidateState.Failed, cancellationToken)
+            .ConfigureAwait(false);
+        if (candidate is null || !CleanupRetryPolicy.IsRetryable(candidate.LastError) || candidate.Attempts >= CleanupRetryPolicy.MaxAttempts
+            || candidate.NextAttemptAt is not { } next || next > now)
+            return change;
+        var itemId = candidate.ItemId;
+        var versionId = candidate.MediaVersionId;
+        var occupied = await db.CleanupCandidates.AnyAsync(c => c.Id != candidateId && c.ItemId == itemId && c.MediaVersionId == versionId
+            && (c.State == CleanupCandidateState.Pending || c.State == CleanupCandidateState.Executing), cancellationToken).ConfigureAwait(false);
+        if (occupied)
+            return change;
+        candidate.State = CleanupCandidateState.Pending;
+        candidate.NextAttemptAt = null;
+        candidate.ChangedAt = now;
+        change.Add(candidate);
+        return change;
+    }
+
+    public async Task<CandidateChange> AbortExecutingAsync(SnugshelfDbContext db, Guid candidateId, CleanupCandidateState state, string? reason, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        if (state is not (CleanupCandidateState.Released or CleanupCandidateState.Kept))
+            throw new ArgumentOutOfRangeException(nameof(state), state, "Only Released or Kept.");
         var change = new CandidateChange(events);
         var candidate = await Executing(db, candidateId, cancellationToken).ConfigureAwait(false);
+        if (state == CleanupCandidateState.Released)
+        {
+            Release(db, change, candidate, reason ?? CleanupReleaseReasons.Rule, now);
+            return change;
+        }
+        candidate.State = CleanupCandidateState.Kept;
+        candidate.ChangedAt = now;
+        CleanupAudit.Add(db, CleanupAuditAction.Kept, candidate, null, now);
+        change.Add(candidate);
+        return change;
+    }
+
+    /// <summary>Gemeinsamer Teil von <see cref="FailAsync"/> und <see cref="FailPendingAsync"/> (R-H2): Zustand, nächster Versuch, Audit, Hinweis.</summary>
+    private async Task<CandidateChange> FailCoreAsync(SnugshelfDbContext db, CleanupCandidate candidate, string code, string message, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var change = new CandidateChange(events);
         candidate.State = CleanupCandidateState.Failed;
         candidate.LastError = code;
+        candidate.NextAttemptAt = CleanupRetryPolicy.NextAttempt(code, candidate.Attempts, now);
         candidate.ChangedAt = now;
         CleanupAudit.Add(db, CleanupAuditAction.Failed, candidate, null, now, new JsonObject { ["code"] = code });
         await AdminNoticeService.UpsertAsync(db, AdminNoticeSeverity.Error, CleanupErrors.CandidateFailed, "cleanup-candidate:" + candidate.Id.ToString("D"),

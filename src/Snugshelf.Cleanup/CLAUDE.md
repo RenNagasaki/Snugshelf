@@ -38,3 +38,8 @@ Entities, Vokabular, Indexe, Job-Index, Teilnehmer, Löschschritt, Aufbewahrung 
 - **Jobs** (H-6): Der `JobScheduler` lässt einen Job, den sein Handler selbst auf `WaitingForApproval` gesetzt hat (bedingtes Update `Running` → `WaitingForApproval`), so stehen: `FinishedAt` nur bei Endzuständen, `Progress` 1 nur bei `Succeeded`. Test `JobSchedulerTests.A_handler_that_parks_its_own_job_…`.
 - **Code** `cleanup.file_access_denied` (EACCES/EPERM, `.snugshelf-trash` nicht anlegbar, N-6) samt Texten de/en.
 - Die Platzhalter-Prüfungen (501 in `CleanupApiTests`, `NotSupportedException` in `ArrTests`) sind entfernt, die Pläne ersetzen ihre Platzhalter ohne fremde Testdateien.
+
+## m4-candidates
+- **Lauf** `Runs/CleanupRunner` (Handler `cleanup-run`, `CandidatesModule`): verzweigt nach Ziel; Unmonitors zuerst, Mount-Check, DryRun → `CleanupRunItem`, scharf → `CreateOrMergeAsync` (ohne Items mit Markierung oder blockierendem `Failed`) und `DetachRuleAsync`; dann Retry, eigene `Executing`, Fällige mit D21 ohne Lauf-Lock, erneute Prüfung, Plan (`FailPendingAsync`), Limits (Job parkt sich selbst), `CleanupStepLoop`. Zähler in `Job.Result` (`cleanup.*`).
+- `CleanupRetryPolicy` (`Data/Cleanup/CleanupCandidates.cs`): nur `arr_unavailable`, 5 Versuche, 1/2/4/8 h. `approve` über `Runs/CleanupRunApproval`, Zeitplan `Runs/CleanupScheduleService`, Behalten `Candidates/KeepService`, Hub `Candidates/SoonDeletedHub` (Order 25).
+- Tests `IntegrationTests/Cleanup/Candidates/` (`CandidateHost`: Fake-Uhr, -Matcher, -Aktionen, -Unmonitors, -Import; Regeln mit Zeitplan nur am 29.2.).
