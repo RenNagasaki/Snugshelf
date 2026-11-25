@@ -134,3 +134,9 @@ public sealed record KeepMarkView(
 
 /// <summary>Body von <c>POST /items/{id}/keep</c>. <see cref="Locked"/> nur für Admins (Admin-Schutz).</summary>
 public sealed record KeepRequest(bool? Locked = null, string? Reason = null, DateTimeOffset? ExpiresAt = null);
+
+/// <summary>
+/// Vorlage einer Regel (<c>GET /cleanup/rules/templates</c>, <c>m4-rules</c>, Review M-9): <see cref="Key"/> für den Text
+/// <c>cleanup.templates.&lt;key&gt;</c>, <see cref="Rule"/> als Eingabe für <c>POST /cleanup/rules</c> ohne Bibliotheken.
+/// </summary>
+public sealed record CleanupRuleTemplate(string Key, CleanupRuleInput Rule);

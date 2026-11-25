@@ -6761,6 +6761,30 @@
         }
       }
     },
+    "/api/v1/cleanup/rules/templates": {
+      "get": {
+        "tags": [
+          "Cleanup"
+        ],
+        "summary": "Rule templates for typical scenarios (watched-days, never-watched-days, disk-low), as input for POST without libraries.",
+        "operationId": "listCleanupRuleTemplates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CleanupRuleTemplate"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cleanup/rules/{id}": {
       "get": {
         "tags": [
@@ -8708,6 +8732,21 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "CleanupRuleTemplate": {
+        "required": [
+          "key",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/CleanupRuleInput"
           }
         }
       },

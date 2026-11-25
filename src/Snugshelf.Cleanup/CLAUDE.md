@@ -48,3 +48,9 @@ Entities, Vokabular, Indexe, Job-Index, Teilnehmer, Löschschritt, Aufbewahrung 
 - `Actions/Files`: `ILibraryFileSystem` (einzige Stelle zum Löschen/Verschieben, `RenameNoReplace` = `renameat2`/`renamex_np`, Rückfall `lstat`+`rename`, nie `File.Move`, Architekturtest `CleanupFileMoveTests`; Tests ersetzen es per DI), `CleanupFileSet` (Dateien ohne `FilesDeleted`, `path_outside`/`mount_missing`), `DeleteFilesAction`, `CleanupArmChecks` (Ordner da + Schreibtest).
 - `Actions/Trash`: `TrashLayout` (`.snugshelf-trash/<Tag>/<CandidateId:N>-<MediaFileId:N>/<Datei>`, Retry sucht in allen Tagen), `MoveToTrashAction` (`StepLockKeys` `trash`, `diskFreePercent` → `action_invalid`), `TrashService` (Restore, `DELETE` → Job), `TrashPurgeJobHandler` (fehlender Ordner wird übersprungen, Datei ohne Zeile → `cleanup.trash_left`).
 - Tests: `Cleanup.Tests/Actions`, `IntegrationTests/Cleanup/Actions` (`ActionFixture` mit `FaultyFileSystem`, Scan ohne Wirkung).
+
+## m4-rules
+- **Auswertung** `Rules/CleanupEvaluator` (rein, dreiwertig: *arr down/Platz unbekannt = kein Treffer, Code in `Reasons`), Eingaben `CleanupSnapshots.cs`, Zählmenge `CleanupUserSetBuilder` (leere Menge: jede `watchedBy` falsch, auch `noUser`). `Reasons` = Felder der tragenden Bedingungen.
+- **Matcher** `CleanupMatcher` (einziger `db.Items`-Leser): Batches zu `BatchSize` 500, `EvaluateAsync` für die Vorschau (auch Gehaltene/Unbekannte). Platz über `ILibraryVolumeSpace` (Nachzug: `ILibraryVolumes`, N-1).
+- **Dienst** `CleanupRuleService` (Ergebnis ohne Code: 400 → `request.invalid`, 409 → `item.conflict` im Endpunkt), `arm` mit gesperrtem User der festen Auswahl → 409 `cleanup.rule.user_invalid`. Vorlagen `CleanupRuleTemplates`.
+- Tests `Cleanup.Tests/Rules`, `IntegrationTests/Cleanup/Rules`.

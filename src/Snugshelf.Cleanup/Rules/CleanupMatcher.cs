@@ -1,0 +1,467 @@
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Cleanup;
+using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items;
+using Snugshelf.Core.Playback;
+using Snugshelf.Data;
+using Snugshelf.Data.Cleanup;
+
+namespace Snugshelf.Cleanup.Rules;
+
+/// <summary>Eine Regel, wie der Matcher sie auswertet: gespeichert oder als Entwurf (Vorschau), mit Bibliotheken und Usern.</summary>
+public sealed record CleanupRuleShape(CleanupRule Rule, CleanupConditionNode Conditions, IReadOnlyList<Guid> LibraryIds, IReadOnlyList<CleanupRuleUser> Users);
+
+/// <summary>Eine ausgewertete Einheit.</summary>
+public sealed record CleanupEvaluated(CleanupUnit Unit, CleanupVerdict Verdict)
+{
+    public CleanupMatch ToMatch() => new(Unit.Item.Id, Unit.Version?.Id, Unit.Item.LibraryId, Unit.Item.Title, Unit.Bytes, Verdict.Reasons, Verdict.WaitingFor);
+}
+
+/// <summary>
+/// <see cref="ICleanupMatcher"/> (Plan <c>m4-rules</c>): lädt die Einheiten der Regel-Bibliotheken in Batches (nicht
+/// entfernte Items, Bibliothek nicht im Löschen, Versionen mit Dateigrößen, Historie der Zählmenge, Ausnahmen über
+/// <see cref="IKeepExceptions"/>) und wertet sie mit <see cref="CleanupEvaluator"/> aus. Liest <c>Item</c> direkt (Zeile in
+/// <c>ItemVisibilityTests</c>), die Sicht je User kommt aus <see cref="IItemVisibilityCache"/>, nie je User eine Abfrage
+/// auf die Items. Abfragen wachsen mit der Zahl der Batches, nicht der Items (Lasttest). *arr: <c>ListEntriesAsync</c>
+/// einmal je Instanz und Aufruf, Episoden über <c>GetEpisodesAsync</c> einmal je Serie, Staffeln über
+/// <c>GetMonitoredAsync</c> einmal je Serie und Batch (Re-Review R-M5).
+/// </summary>
+public sealed class CleanupMatcher(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IItemVisibilityCache visibility,
+    IKeepExceptions keeps,
+    IActiveSessions sessions,
+    IArrClient arr,
+    ILibraryVolumeSpace volumes,
+    SnugshelfSettings settings,
+    TimeProvider time) : ICleanupMatcher
+{
+    /// <summary>Einheiten je Batch der obersten Abfrage, zugleich Blockgröße jeder <c>Contains</c>-Liste (SQLite-Variablen).</summary>
+    public const int BatchSize = 500;
+
+    public async Task<IReadOnlyList<CleanupMatch>> MatchAsync(CleanupRule rule, IReadOnlyCollection<Guid>? itemIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        var conditions = CleanupConditions.Parse(rule.Conditions);
+        if (CleanupConditions.Validate(conditions) is not null)
+            return [];
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var libraries = await db.CleanupRuleLibraries.AsNoTracking().Where(l => l.RuleId == rule.Id).Select(l => l.LibraryId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var users = await db.CleanupRuleUsers.AsNoTracking().Where(u => u.RuleId == rule.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var evaluated = await EvaluateAsync(db, new CleanupRuleShape(rule, conditions, libraries, users), itemIds, v => v.Matched, cancellationToken)
+            .ConfigureAwait(false);
+        return [.. evaluated.Select(e => e.ToMatch())];
+    }
+
+    /// <summary>Wertet die Regel aus und behält die Einheiten, für die <paramref name="keep"/> gilt (Vorschau: auch gehaltene und unbekannte).</summary>
+    public async Task<IReadOnlyList<CleanupEvaluated>> EvaluateAsync(CleanupRuleShape shape, IReadOnlyCollection<Guid>? itemIds, Func<CleanupVerdict, bool> keep,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await EvaluateAsync(db, shape, itemIds, keep, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<CleanupEvaluated>> EvaluateAsync(SnugshelfDbContext db, CleanupRuleShape shape, IReadOnlyCollection<Guid>? itemIds,
+        Func<CleanupVerdict, bool> keep, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        ArgumentNullException.ThrowIfNull(keep);
+        var now = time.GetUtcNow();
+        var rule = shape.Rule;
+        var libraryIds = shape.LibraryIds.Distinct().ToList();
+        if (libraryIds.Count == 0 || (shape.Conditions.Children is { Count: 0 } && shape.Conditions.Field is null))
+            return [];
+        var libraries = await db.Libraries.AsNoTracking().Where(l => libraryIds.Contains(l.Id) && l.DeletingAt == null)
+            .Select(l => new { l.Id, l.ArrInstanceId }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var liveLibraries = libraries.Select(l => l.Id).ToList();
+        if (liveLibraries.Count == 0)
+            return [];
+        var arrByLibrary = libraries.ToDictionary(l => l.Id, l => l.ArrInstanceId);
+
+        var users = await CountedUsersAsync(db, shape, liveLibraries, now, cancellationToken).ConfigureAwait(false);
+        var fields = CleanupConditions.Fields(shape.Conditions).ToHashSet(StringComparer.Ordinal);
+        Dictionary<Guid, double?>? free = null;
+        if (fields.Contains(CleanupConditionFields.DiskFreePercent))
+        {
+            var folders = await db.LibraryFolders.AsNoTracking().Where(f => liveLibraries.Contains(f.LibraryId)).Select(f => new { f.Id, f.Path })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            free = folders.ToDictionary(f => f.Id, f => volumes.FreePercent(f.Path));
+        }
+        var context = new CleanupEvaluationContext(rule, shape.Conditions, users, now, free);
+        var active = sessions.Snapshot().Where(s => s.State == SessionState.Active).Select(s => s.ItemId).ToHashSet();
+        var arrLookup = fields.Contains(CleanupConditionFields.InArrMonitored) ? new ArrLookup(arr) : null;
+
+        var result = new List<CleanupEvaluated>();
+        await foreach (var batch in UnitBatchesAsync(db, rule.Scope, liveLibraries, itemIds, cancellationToken).ConfigureAwait(false))
+        {
+            var loaded = await LoadBatchAsync(db, rule.Scope, batch, fields, users, now, rule.ActivePlaybackDays, cancellationToken).ConfigureAwait(false);
+            var keepExceptions = await keeps.FindAsync(db, [.. loaded.Units.Select(u => u.Item.Id).Distinct()], now, cancellationToken).ConfigureAwait(false);
+            var arrStates = arrLookup is null
+                ? null
+                : await arrLookup.ResolveAsync(db, loaded, arrByLibrary, cancellationToken).ConfigureAwait(false);
+            foreach (var unit in loaded.Units)
+            {
+                var keepException = keepExceptions.GetValueOrDefault(unit.Item.Id);
+                var playing = active.Contains(unit.Item.Id) || loaded.Recent.Contains(unit.Item.Id)
+                    || unit.Leaves.Any(l => active.Contains(l.Id) || loaded.Recent.Contains(l.Id));
+                var facts = new CleanupUnitFacts(loaded.States,
+                    keepException is null ? null : new CleanupKeep(keepException.Locked, keepException.UserIds),
+                    playing,
+                    arrStates?.GetValueOrDefault(unit.Item.Id) ?? CleanupArrState.Unknown);
+                var verdict = CleanupEvaluator.Evaluate(context, unit, facts);
+                if (keep(verdict))
+                    result.Add(new CleanupEvaluated(unit, verdict));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Zählmenge (D27) mit der Sicht je User aus dem Cache. Gesperrte und Systemuser nie.</summary>
+    private async Task<IReadOnlyList<CleanupCountedUser>> CountedUsersAsync(SnugshelfDbContext db, CleanupRuleShape shape, List<Guid> libraryIds,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem && !u.Disabled)
+            .Select(u => new CleanupUserFacts(u.Id, u.Name, u.IsGuest, u.Disabled, u.LastActivityAt)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var parallel = shape.Rule.UserSet == CleanupUserSet.Automatic
+            ? await (from map in db.ImportAccountMaps.AsNoTracking()
+                     join source in db.ImportSources on map.ImportSourceId equals source.Id
+                     join library in db.ImportSourceLibraries on source.Id equals library.ImportSourceId
+                     where map.UserId != null && source.ParallelMode && source.ArchivedAt == null && libraryIds.Contains(library.LibraryId)
+                     select new { library.LibraryId, UserId = map.UserId!.Value }).ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        var parallelByLibrary = parallel.GroupBy(p => p.LibraryId)
+            .ToDictionary(g => g.Key, g => (IReadOnlySet<Guid>)g.Select(p => p.UserId).ToHashSet());
+        var counted = CleanupUserSetBuilder.Build(shape.Rule, libraryIds, users, shape.Users, parallelByLibrary, now, settings.Cleanup.ActiveUserDays);
+        var result = new List<CleanupCountedUser>(counted.Count);
+        foreach (var (userId, libraries) in counted)
+        {
+            if (await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false) is { } viewer)
+                result.Add(new CleanupCountedUser(userId, viewer, libraries));
+        }
+        return result;
+    }
+
+    private static ItemKind[] KindsFor(CleanupScope scope) => scope switch
+    {
+        CleanupScope.Movie => [ItemKind.Movie],
+        CleanupScope.Show => [ItemKind.Show],
+        CleanupScope.Season => [ItemKind.Season],
+        CleanupScope.Episode => [ItemKind.Episode],
+        CleanupScope.MediaVersion => [ItemKind.Movie, ItemKind.Episode],
+        _ => [],
+    };
+
+    private sealed record ItemRow(Guid Id, Guid LibraryId, Guid? ParentId, ItemKind Kind, string Title, DateTimeOffset AddedAt, DateTimeOffset? ReactivatedAt,
+        int? Year, int? Rating, int? EffectiveAgeRating, SeriesStatus? SeriesStatus, int? IndexNumber, int? ParentIndexNumber);
+
+    private static IQueryable<ItemRow> Rows(IQueryable<Item> items) => items.Select(i => new ItemRow(i.Id, i.LibraryId, i.ParentId, i.Kind, i.Title, i.AddedAt,
+        i.ReactivatedAt, i.Year, i.Rating, i.EffectiveAgeRating, i.SeriesStatus, i.IndexNumber, i.ParentIndexNumber));
+
+    private static async IAsyncEnumerable<List<ItemRow>> UnitBatchesAsync(SnugshelfDbContext db, CleanupScope scope, List<Guid> libraryIds,
+        IReadOnlyCollection<Guid>? itemIds, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var kinds = KindsFor(scope);
+        var units = db.Items.AsNoTracking().Where(i => libraryIds.Contains(i.LibraryId) && i.RemovedAt == null && kinds.Contains(i.Kind));
+        if (itemIds is not null)
+        {
+            foreach (var chunk in itemIds.Distinct().Chunk(BatchSize))
+            {
+                var ids = chunk.ToList();
+                var rows = await Rows(units.Where(i => ids.Contains(i.Id)).OrderBy(i => i.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (rows.Count > 0)
+                    yield return rows;
+            }
+            yield break;
+        }
+        Guid? last = null;
+        while (true)
+        {
+            var page = last is { } after ? units.Where(i => i.Id.CompareTo(after) > 0) : units;
+            var rows = await Rows(page.OrderBy(i => i.Id).Take(BatchSize)).ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (rows.Count == 0)
+                yield break;
+            yield return rows;
+            if (rows.Count < BatchSize)
+                yield break;
+            last = rows[^1].Id;
+        }
+    }
+
+    /// <summary>Was ein Batch geladen hat: Einheiten, Historie, kürzlicher Fortschritt (beliebiger User), Zeilen für *arr.</summary>
+    private sealed record Batch(
+        IReadOnlyList<CleanupUnit> Units,
+        IReadOnlyDictionary<(Guid ItemId, Guid UserId), CleanupUserState> States,
+        IReadOnlySet<Guid> Recent,
+        IReadOnlyDictionary<Guid, ItemRow> Rows);
+
+    private static async Task<Batch> LoadBatchAsync(SnugshelfDbContext db, CleanupScope scope, List<ItemRow> unitRows, HashSet<string> fields,
+        IReadOnlyList<CleanupCountedUser> users, DateTimeOffset now, int activePlaybackDays, CancellationToken cancellationToken)
+    {
+        var rows = unitRows.ToDictionary(r => r.Id);
+        // Vorfahren (Staffel → Serie), höchstens zwei Ebenen.
+        var up = unitRows.Where(r => r.ParentId is not null).Select(r => r.ParentId!.Value).Distinct().ToList();
+        for (var level = 0; level < 2 && up.Count > 0; level++)
+        {
+            var parents = await ChunkedAsync(up, ids => Rows(db.Items.AsNoTracking().Where(i => ids.Contains(i.Id))), cancellationToken).ConfigureAwait(false);
+            foreach (var parent in parents)
+                rows.TryAdd(parent.Id, parent);
+            up = [.. parents.Where(p => p.ParentId is { } id && !rows.ContainsKey(id)).Select(p => p.ParentId!.Value).Distinct()];
+        }
+        // Nachkommen (Serie → Staffel → Episode), nur nicht entfernte.
+        var children = new Dictionary<Guid, List<ItemRow>>();
+        if (scope is CleanupScope.Show or CleanupScope.Season)
+        {
+            var down = unitRows.Select(r => r.Id).ToList();
+            for (var level = 0; level < 2 && down.Count > 0; level++)
+            {
+                var found = await ChunkedAsync(down, ids => Rows(db.Items.AsNoTracking().Where(i => i.ParentId != null && ids.Contains(i.ParentId.Value) && i.RemovedAt == null)),
+                    cancellationToken).ConfigureAwait(false);
+                foreach (var child in found)
+                {
+                    rows.TryAdd(child.Id, child);
+                    if (!children.TryGetValue(child.ParentId!.Value, out var list))
+                        children[child.ParentId.Value] = list = [];
+                    list.Add(child);
+                }
+                down = [.. found.Select(f => f.Id)];
+            }
+        }
+        List<ItemRow> LeavesOf(ItemRow unit) => scope switch
+        {
+            CleanupScope.Show => [.. children.GetValueOrDefault(unit.Id, []).SelectMany(s => s.Kind == ItemKind.Episode ? [s] : children.GetValueOrDefault(s.Id, []))
+                .Where(e => e.Kind == ItemKind.Episode)],
+            CleanupScope.Season => [.. children.GetValueOrDefault(unit.Id, []).Where(e => e.Kind == ItemKind.Episode)],
+            _ => [unit],
+        };
+        var leafRows = unitRows.ToDictionary(u => u.Id, LeavesOf);
+        var leafIds = leafRows.Values.SelectMany(l => l).Select(l => l.Id).Distinct().ToList();
+
+        // Versionen der Blätter mit Dateien.
+        var versionRows = await ChunkedAsync(leafIds, ids => db.MediaVersions.AsNoTracking().Where(v => ids.Contains(v.ItemId) && v.RemovedAt == null)
+            .Select(v => new { v.Id, v.ItemId, v.Width, v.Height, v.Bitrate, Files = v.Files.Select(f => new { f.Size, f.LibraryFolderId }).ToList() }),
+            cancellationToken).ConfigureAwait(false);
+        var versions = versionRows.GroupBy(v => v.ItemId).ToDictionary(g => g.Key, g => g.Select(v => new CleanupVersionSnapshot(v.Id, v.ItemId,
+            v.Files.Sum(f => f.Size), v.Width, v.Height, v.Bitrate,
+            [.. v.Files.Where(f => f.LibraryFolderId is not null).Select(f => f.LibraryFolderId!.Value).Distinct()])).ToList());
+
+        // Namen nur, wenn eine Bedingung sie braucht (Einheiten und Vorfahren).
+        var named = rows.Keys.ToList();
+        var genres = fields.Contains(CleanupConditionFields.Genre)
+            ? await NamesAsync(named, ids => from l in db.ItemGenres where ids.Contains(l.ItemId) join g in db.Genres on l.GenreId equals g.Id select new NameRow(l.ItemId, g.NameKey), cancellationToken).ConfigureAwait(false)
+            : null;
+        var tags = fields.Contains(CleanupConditionFields.Tag)
+            ? await NamesAsync(named, ids => from l in db.ItemTags where ids.Contains(l.ItemId) join t in db.Tags on l.TagId equals t.Id select new NameRow(l.ItemId, t.NameKey), cancellationToken).ConfigureAwait(false)
+            : null;
+        var collections = fields.Contains(CleanupConditionFields.Collection)
+            ? await NamesAsync(named, ids => from l in db.ItemCollections where ids.Contains(l.ItemId) join c in db.Collections on l.CollectionId equals c.Id select new NameRow(l.ItemId, c.NameKey), cancellationToken).ConfigureAwait(false)
+            : null;
+
+        DateTimeOffset? Reactivated(Guid id)
+        {
+            DateTimeOffset? max = null;
+            for (Guid? current = id; current is { } c && rows.TryGetValue(c, out var row); current = row.ParentId)
+            {
+                if (row.ReactivatedAt is { } at && (max is null || at > max))
+                    max = at;
+            }
+            return max;
+        }
+
+        var snapshots = new Dictionary<Guid, CleanupItemSnapshot>();
+        CleanupItemSnapshot Snapshot(ItemRow row)
+        {
+            if (snapshots.TryGetValue(row.Id, out var known))
+                return known;
+            return snapshots[row.Id] = new CleanupItemSnapshot(row.Id, row.LibraryId, row.Kind, row.Title, row.AddedAt, Reactivated(row.Id), row.Year,
+                row.Rating, row.EffectiveAgeRating, row.SeriesStatus, genres?.GetValueOrDefault(row.Id), tags?.GetValueOrDefault(row.Id),
+                collections?.GetValueOrDefault(row.Id), versions.GetValueOrDefault(row.Id));
+        }
+
+        var units = new List<CleanupUnit>();
+        foreach (var unitRow in unitRows)
+        {
+            var item = Snapshot(unitRow);
+            var ancestors = new List<CleanupItemSnapshot>();
+            for (var parent = unitRow.ParentId; parent is { } p && rows.TryGetValue(p, out var parentRow); parent = parentRow.ParentId)
+                ancestors.Add(Snapshot(parentRow));
+            var leaves = leafRows[unitRow.Id].Select(Snapshot).ToList();
+            if (scope == CleanupScope.MediaVersion)
+            {
+                foreach (var version in item.ActiveVersions)
+                    units.Add(new CleanupUnit(item, leaves, ancestors, version));
+            }
+            else
+            {
+                units.Add(new CleanupUnit(item, leaves, ancestors));
+            }
+        }
+
+        // Historie der Zählmenge an Blättern und Einheiten (eigene Bewertung), Events nach einer Reaktivierung.
+        var stateIds = leafIds.Concat(unitRows.Select(u => u.Id)).Distinct().ToList();
+        var userIds = users.Select(u => u.UserId).ToList();
+        var states = new Dictionary<(Guid, Guid), CleanupUserState>();
+        if (userIds.Count > 0)
+        {
+            var stateRows = await ChunkedAsync(stateIds, ids => db.UserItemStates.AsNoTracking().Where(s => ids.Contains(s.ItemId) && userIds.Contains(s.UserId))
+                .Select(s => new { s.ItemId, s.UserId, s.Watched, s.WatchedChangedAt, s.LastPlayedAt, s.PlayCount, s.Rating }), cancellationToken).ConfigureAwait(false);
+            var reactivatedLeaves = leafIds.Where(id => snapshots[id].ReactivatedAt is not null).ToList();
+            var plays = new Dictionary<(Guid, Guid), int>();
+            if (reactivatedLeaves.Count > 0 && fields.Contains(CleanupConditionFields.PlayCount))
+            {
+                var events = await ChunkedAsync(reactivatedLeaves, ids => db.PlayEvents.AsNoTracking()
+                    .Where(e => e.ItemId != null && ids.Contains(e.ItemId.Value) && userIds.Contains(e.UserId))
+                    .Select(e => new { ItemId = e.ItemId!.Value, e.UserId, e.PlayedAt }), cancellationToken).ConfigureAwait(false);
+                foreach (var e in events.Where(e => e.PlayedAt > snapshots[e.ItemId].ReactivatedAt))
+                    plays[(e.ItemId, e.UserId)] = plays.GetValueOrDefault((e.ItemId, e.UserId)) + 1;
+            }
+            foreach (var s in stateRows)
+            {
+                int? after = snapshots.TryGetValue(s.ItemId, out var snap) && snap.ReactivatedAt is not null ? plays.GetValueOrDefault((s.ItemId, s.UserId)) : null;
+                states[(s.ItemId, s.UserId)] = new CleanupUserState(s.Watched, s.WatchedChangedAt, s.LastPlayedAt, s.PlayCount, s.Rating, after);
+            }
+        }
+
+        // „Aktiv in Wiedergabe“: Fortschritt eines beliebigen Users in den letzten ActivePlaybackDays (D30, ruhende Sessions zählen nicht).
+        var cutoff = now.AddDays(-activePlaybackDays);
+        var recent = (await ChunkedAsync(stateIds, ids => db.UserItemStates.AsNoTracking()
+            .Where(s => ids.Contains(s.ItemId) && s.LastPlayedAt != null && s.LastPlayedAt >= cutoff).Select(s => s.ItemId), cancellationToken).ConfigureAwait(false))
+            .ToHashSet();
+
+        return new Batch(units, states, recent, rows);
+    }
+
+    private sealed record NameRow(Guid ItemId, string Key);
+
+    private static async Task<Dictionary<Guid, IReadOnlySet<string>>> NamesAsync(List<Guid> itemIds, Func<List<Guid>, IQueryable<NameRow>> query,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ChunkedAsync(itemIds, query, cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(r => r.ItemId).ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(r => r.Key).ToHashSet(StringComparer.Ordinal));
+    }
+
+    private static async Task<List<T>> ChunkedAsync<T>(IReadOnlyCollection<Guid> ids, Func<List<Guid>, IQueryable<T>> query, CancellationToken cancellationToken)
+    {
+        var result = new List<T>();
+        foreach (var chunk in ids.Chunk(BatchSize))
+            result.AddRange(await query([.. chunk]).ToListAsync(cancellationToken).ConfigureAwait(false));
+        return result;
+    }
+
+    /// <summary>
+    /// <c>inArrMonitored</c> je Einheit (Re-Review R-M5). Zuordnung Item → Eintrag wie <c>IArrClient.FindAsync</c>: Radarr
+    /// <c>tmdb</c>, dann <c>imdb</c>; Sonarr <c>tvdb</c>, dann <c>tmdb</c>, dann <c>imdb</c>. Kein Eintrag oder keine Instanz an
+    /// der Bibliothek = nicht überwacht, Instanz nicht erreichbar = unbekannt (trifft nicht).
+    /// </summary>
+    private sealed class ArrLookup(IArrClient arr)
+    {
+        private readonly Dictionary<Guid, IReadOnlyList<ArrEntryIds>?> _entries = [];
+        private readonly Dictionary<(Guid Instance, int Series), Dictionary<(int Season, int Episode), bool>?> _episodes = [];
+
+        public async Task<Dictionary<Guid, CleanupArrState>> ResolveAsync(SnugshelfDbContext db, Batch batch, IReadOnlyDictionary<Guid, Guid?> arrByLibrary,
+            CancellationToken cancellationToken)
+        {
+            var result = new Dictionary<Guid, CleanupArrState>();
+            // Oberste Ebene je Einheit: Film oder Serie.
+            Guid TopOf(Guid id)
+            {
+                var current = batch.Rows[id];
+                while (current.ParentId is { } parent && batch.Rows.TryGetValue(parent, out var row))
+                    current = row;
+                return current.Id;
+            }
+            var units = batch.Units.Select(u => u.Item).DistinctBy(i => i.Id).ToList();
+            var tops = units.Select(u => TopOf(u.Id)).Distinct().ToList();
+            var external = (await ChunkedAsync(tops, ids => db.ExternalIds.AsNoTracking().Where(e => ids.Contains(e.ItemId)).Select(e => new { e.ItemId, e.Provider, e.Value }),
+                cancellationToken).ConfigureAwait(false)).ToLookup(e => e.ItemId);
+            var seasonsBySeries = new Dictionary<(Guid Instance, int Series), List<(Guid ItemId, int Season)>>();
+            foreach (var unit in units)
+            {
+                if (arrByLibrary.GetValueOrDefault(unit.LibraryId) is not { } instance)
+                {
+                    result[unit.Id] = CleanupArrState.Of(false);
+                    continue;
+                }
+                var entries = await EntriesAsync(instance, cancellationToken).ConfigureAwait(false);
+                if (entries is null)
+                {
+                    result[unit.Id] = CleanupArrState.Unknown;
+                    continue;
+                }
+                var ids = external[TopOf(unit.Id)].ToDictionary(e => e.Provider, e => e.Value, StringComparer.Ordinal);
+                if (Find(entries, ids) is not { } entry)
+                {
+                    result[unit.Id] = CleanupArrState.Of(false);
+                    continue;
+                }
+                var row = batch.Rows[unit.Id];
+                switch (unit.Kind)
+                {
+                    case ItemKind.Movie or ItemKind.Show:
+                        result[unit.Id] = CleanupArrState.Of(entry.Monitored);
+                        break;
+                    case ItemKind.Season when row.IndexNumber is { } season:
+                        if (!seasonsBySeries.TryGetValue((instance, entry.Id), out var list))
+                            seasonsBySeries[(instance, entry.Id)] = list = [];
+                        list.Add((unit.Id, season));
+                        break;
+                    case ItemKind.Episode when row.IndexNumber is { } episode && (row.ParentIndexNumber ?? SeasonOf(batch, row)) is { } season:
+                        var episodes = await EpisodesAsync(instance, entry.Id, cancellationToken).ConfigureAwait(false);
+                        result[unit.Id] = episodes is null ? CleanupArrState.Unknown : CleanupArrState.Of(episodes.GetValueOrDefault((season, episode)));
+                        break;
+                    default:
+                        result[unit.Id] = CleanupArrState.Of(false);
+                        break;
+                }
+            }
+            foreach (var ((instance, series), seasons) in seasonsBySeries)
+            {
+                var refs = seasons.Select(s => s.Season).Distinct().Select(n => new ArrEntryRef(ArrEntryKind.Season, series, n)).ToList();
+                var states = await arr.GetMonitoredAsync(instance, refs, cancellationToken).ConfigureAwait(false);
+                foreach (var (itemId, season) in seasons)
+                {
+                    result[itemId] = states.IsOk
+                        ? CleanupArrState.Of(states.Value!.FirstOrDefault(s => s.Entry.SeasonNumber == season)?.Monitored == true)
+                        : states.Status == ArrCallStatus.NotFound ? CleanupArrState.Of(false) : CleanupArrState.Unknown;
+                }
+            }
+            return result;
+        }
+
+        private static int? SeasonOf(Batch batch, ItemRow episode) =>
+            episode.ParentId is { } parent && batch.Rows.TryGetValue(parent, out var season) && season.Kind == ItemKind.Season ? season.IndexNumber : null;
+
+        private async Task<IReadOnlyList<ArrEntryIds>?> EntriesAsync(Guid instance, CancellationToken cancellationToken)
+        {
+            if (_entries.TryGetValue(instance, out var known))
+                return known;
+            var listed = await arr.ListEntriesAsync(instance, cancellationToken).ConfigureAwait(false);
+            return _entries[instance] = listed.IsOk ? listed.Value : null;
+        }
+
+        private async Task<Dictionary<(int Season, int Episode), bool>?> EpisodesAsync(Guid instance, int series, CancellationToken cancellationToken)
+        {
+            if (_episodes.TryGetValue((instance, series), out var known))
+                return known;
+            var listed = await arr.GetEpisodesAsync(instance, series, cancellationToken).ConfigureAwait(false);
+            Dictionary<(int, int), bool>? map = listed.IsOk
+                ? listed.Value!.GroupBy(e => (e.SeasonNumber, e.EpisodeNumber)).ToDictionary(g => g.Key, g => g.Any(e => e.Monitored))
+                : listed.Status == ArrCallStatus.NotFound ? [] : null;
+            return _episodes[(instance, series)] = map;
+        }
+
+        private static ArrEntryIds? Find(IReadOnlyList<ArrEntryIds> entries, IReadOnlyDictionary<string, string> ids)
+        {
+            var tmdb = int.TryParse(ids.GetValueOrDefault("tmdb"), System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : (int?)null;
+            var tvdb = int.TryParse(ids.GetValueOrDefault("tvdb"), System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : (int?)null;
+            var imdb = ids.GetValueOrDefault("imdb");
+            var radarr = entries.Count > 0 && entries[0].Kind == ArrEntryKind.Movie;
+            ArrEntryIds? ByTmdb() => tmdb is null ? null : entries.FirstOrDefault(e => e.TmdbId == tmdb);
+            ArrEntryIds? ByTvdb() => tvdb is null ? null : entries.FirstOrDefault(e => e.TvdbId == tvdb);
+            ArrEntryIds? ByImdb() => imdb is null ? null : entries.FirstOrDefault(e => string.Equals(e.ImdbId, imdb, StringComparison.OrdinalIgnoreCase));
+            return radarr ? ByTmdb() ?? ByImdb() : ByTvdb() ?? ByTmdb() ?? ByImdb();
+        }
+    }
+}
