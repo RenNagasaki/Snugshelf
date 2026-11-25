@@ -317,7 +317,7 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [ ] Zählmenge pro Regel: automatisch oder feste User-Auswahl (D27), `ExcludeGuests`, Vorschau mit „wartet auf“, `POST /cleanup/rules/{id}/arm`
 - [ ] Kandidaten-Lebenszyklus mit Schonfrist, ein Kandidat pro Item, Hub „Bald gelöscht" (Server, `IHomeHub`), Behalten-Markierungen (Kontingent für Gäste) (`m4-candidates`)
 - [ ] WebUI: Regel-Editor mit Vorschau, Kandidaten, Hub „Bald gelöscht", Behalten-Schalter auf den Detailseiten (Slots aus `web/src/item/slots.ts`), Papierkorb-UI (`m4-web`)
-- [ ] Aktionen: NotifyOnly, MoveToTrash (`TrashEntry`, Restore ohne Überschreiben, Job `trash-purge` nächtlich und je Eintrag unter `IJobLock` `trash`, D54), DeleteFiles (`m4-actions`; Papierkorb-UI siehe WebUI)
+- [x] Aktionen: NotifyOnly, MoveToTrash (`TrashEntry`, Restore ohne Überschreiben, Job `trash-purge` nächtlich und je Eintrag unter `IJobLock` `trash`, D54), DeleteFiles (`m4-actions`; Papierkorb-UI siehe WebUI)
 - [x] Aktion DeleteViaArr mit Abgleich auf Dateiebene (D20) als fortsetzbarer Zustandsautomat (`m4-arr-delete`)
 - [ ] Prüfen und dokumentieren, ob Plex/Jellyfin und Sonarr/Radarr `.snugshelf-trash` ignorieren ([DEPLOYMENT.md](DEPLOYMENT.md) §Parallelbetrieb), und zu Beginn von M4, vor `RemoveEntryAfterDelete`, ob *arr-Import-Listen unmonitored Einträge in Ruhe lassen
 - [ ] Lösch-Audit (`CleanupAuditEntry`), Limits mit angehaltenem Lauf (`PausedReason=Limits|Restore`, `approve`), Nachlauf eines Restores für Kandidaten (D52) (`m4-candidates`)

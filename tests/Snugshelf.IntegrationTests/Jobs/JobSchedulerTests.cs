@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Snugshelf.Cleanup.Actions.Trash;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
@@ -161,11 +162,17 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
     {
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var probe = new Probe { Behavior = (_, _) => throw new JobFailedException("item.not_removed") };
-        await using var host = await StartAsync(db, WithProbe(probe));
+        // Seit M4 hat jede Art einen Handler; hier fehlt der von trash-purge absichtlich.
+        await using var host = await StartAsync(db, services =>
+        {
+            WithProbe(probe)(services);
+            foreach (var handler in services.Where(d => d.ServiceType == typeof(IJobHandler)
+                         && d.ImplementationType == typeof(TrashPurgeJobHandler)).ToList())
+                services.Remove(handler);
+        });
         var scheduler = host.Services.GetRequiredService<IJobScheduler>();
 
         var failed = await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct);
-        // trash-purge hat bis M4 keinen Handler.
         var noHandler = await scheduler.EnqueueAsync(new JobRequest(JobKinds.TrashPurge), Ct);
 
         Assert.Equal("item.not_removed", (await WaitForStateAsync(host, failed.JobId, JobState.Failed)).Error);
