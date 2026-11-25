@@ -38,3 +38,8 @@ Entities, Vokabular, Indexe, Job-Index, Teilnehmer, Löschschritt, Aufbewahrung 
 - **Jobs** (H-6): Der `JobScheduler` lässt einen Job, den sein Handler selbst auf `WaitingForApproval` gesetzt hat (bedingtes Update `Running` → `WaitingForApproval`), so stehen: `FinishedAt` nur bei Endzuständen, `Progress` 1 nur bei `Succeeded`. Test `JobSchedulerTests.A_handler_that_parks_its_own_job_…`.
 - **Code** `cleanup.file_access_denied` (EACCES/EPERM, `.snugshelf-trash` nicht anlegbar, N-6) samt Texten de/en.
 - Die Platzhalter-Prüfungen (501 in `CleanupApiTests`, `NotSupportedException` in `ArrTests`) sind entfernt, die Pläne ersetzen ihre Platzhalter ohne fremde Testdateien.
+
+## m4-actions
+- `Actions/Files`: `ILibraryFileSystem` (einzige Stelle zum Löschen/Verschieben, `RenameNoReplace` = `renameat2`/`renamex_np`, Rückfall `lstat`+`rename`, nie `File.Move`, Architekturtest `CleanupFileMoveTests`; Tests ersetzen es per DI), `CleanupFileSet` (Dateien ohne `FilesDeleted`, `path_outside`/`mount_missing`), `DeleteFilesAction`, `CleanupArmChecks` (Ordner da + Schreibtest).
+- `Actions/Trash`: `TrashLayout` (`.snugshelf-trash/<Tag>/<CandidateId:N>-<MediaFileId:N>/<Datei>`, Retry sucht in allen Tagen), `MoveToTrashAction` (`StepLockKeys` `trash`, `diskFreePercent` → `action_invalid`), `TrashService` (Restore, `DELETE` → Job), `TrashPurgeJobHandler` (fehlender Ordner wird übersprungen, Datei ohne Zeile → `cleanup.trash_left`).
+- Tests: `Cleanup.Tests/Actions`, `IntegrationTests/Cleanup/Actions` (`ActionFixture` mit `FaultyFileSystem`, Scan ohne Wirkung).

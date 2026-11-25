@@ -22,4 +22,18 @@ public sealed class CleanupScanRequests(IJobScheduler scheduler, IEventBus event
         await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, libraryId, parameters), cancellationToken).ConfigureAwait(false);
         events.Publish(new FilesDeleted(libraryId, ids));
     }
+
+    /// <summary>
+    /// Teil-Scan nach dem Zurückholen aus dem Papierkorb (Plan <c>m4-actions</c>): nur der Ordner der Datei, ohne
+    /// <c>DeletedFileIds</c> und ohne <c>FilesDeleted</c>. Die Rückkehr ohne <c>ReactivatedAt</c> erkennt der Scanner an
+    /// <c>TrashEntry.RestoredAt</c> (D106 (7)).
+    /// </summary>
+    public async Task EnqueueRestoredAsync(Guid libraryId, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (ArrPaths.Parent(path) is not { } folder)
+            return;
+        var parameters = new ScanJobParameters([folder], ScanTriggers.Cleanup);
+        await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, libraryId, parameters), cancellationToken).ConfigureAwait(false);
+    }
 }
