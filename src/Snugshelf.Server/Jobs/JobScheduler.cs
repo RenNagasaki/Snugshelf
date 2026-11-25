@@ -211,7 +211,8 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
     }
 
     private static string? SerialKey(Job job) =>
-        JobKinds.MergeWhileQueued.ContainsKey(job.Kind) ? $"{job.Kind}|{job.TargetType}|{job.TargetId}" : null;
+        JobKinds.RunExclusive.Contains(job.Kind) ? job.Kind
+        : JobKinds.MergeWhileQueued.ContainsKey(job.Kind) ? $"{job.Kind}|{job.TargetType}|{job.TargetId}" : null;
 
     /// <summary>Belegt das Ziel oder stellt den Job zurück. <c>false</c> = zurückgestellt.</summary>
     private bool TryEnterTarget(string key, Guid id)

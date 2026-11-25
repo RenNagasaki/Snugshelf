@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Snugshelf.Cleanup;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
@@ -89,6 +90,7 @@ public static class SnugshelfHost
         services.AddSnugshelfBackup();
         services.AddSnugshelfStreaming();
         services.AddSnugshelfImport();
+        services.AddSnugshelfCleanup();
         // Wiedergabe im Host (M3 Welle 0b): Fortschrittspuffer (Timer und Shutdown-Schritt 20), Timer session-timeout, Medien-Filter.
         services.AddSingleton<PlaybackWriteBuffer>();
         services.AddSingleton<IPlaybackWriteBuffer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());

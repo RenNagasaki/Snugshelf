@@ -1,0 +1,305 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Cleanup;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
+using Snugshelf.Core.Notices;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Data.Notices;
+
+namespace Snugshelf.Data.Cleanup;
+
+/// <summary>Ergebnis eines Übergangs: Zahl der geänderten Kandidaten und die Events, die erst nach dem Commit gehen.</summary>
+public sealed class CandidateChange(IEventBus events) : IAfterCommit
+{
+    private readonly List<CleanupCandidateChanged> _changed = [];
+
+    public int Count => _changed.Count;
+
+    /// <summary>Treffer, die wegen eines aktiven Kandidaten an einem Vorfahren keinen eigenen bekamen.</summary>
+    public int Skipped { get; internal set; }
+
+    internal void Add(CleanupCandidate candidate) => _changed.Add(new CleanupCandidateChanged(candidate.Id, candidate.ItemId, candidate.LibraryId,
+        candidate.State, CleanupCandidateStates.IsActive(candidate.State) ? candidate.DeleteAt : null));
+
+    public void Committed()
+    {
+        foreach (var change in _changed)
+            events.Publish(change);
+    }
+}
+
+/// <summary>
+/// Einzige Stelle für Zustandsübergänge der Kandidaten (Review B-4, M-10, D106 (4)), damit <c>m4-rules</c>,
+/// <c>m4-candidates</c>, <c>m4-actions</c> und <c>m4-arr-delete</c> sie nicht je für sich schreiben. Arbeitet im Kontext
+/// und in der Transaktion des Aufrufers und speichert getrackte Änderungen nicht selbst. Übergänge prüfen den
+/// Ausgangszustand, das Lösch-Audit entsteht in derselben Transaktion (<see cref="CleanupAudit"/>), die Client-Events
+/// nach dem Commit über <see cref="CandidateChange.Committed"/>.
+/// </summary>
+public interface ICleanupCandidates
+{
+    /// <summary>
+    /// Legt Kandidaten für die Treffer einer scharfen Regel an oder ergänzt vorhandene: längste Schonfrist (ab
+    /// <c>CreatedAt</c>, ein späterer Lauf schiebt nichts hinaus), sanfteste Aktion, alle Regeln in
+    /// <c>CleanupCandidateRule</c>. Kein Kandidat neben einem aktiven eines Vorfahren (<see cref="CandidateChange.Skipped"/>),
+    /// ein neuer verdrängt aktive an Nachkommen (<c>superseded</c>). Versions-Treffer weichen jedem Item-Kandidaten des Items.
+    /// </summary>
+    Task<CandidateChange> CreateOrMergeAsync(SnugshelfDbContext db, CleanupRule rule, IReadOnlyList<CleanupMatch> matches, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>Behalten: <c>Pending</c>-Kandidaten der Items, ihrer Vorfahren und Nachkommen → <c>Kept</c>, Audit <c>Kept</c> mit <paramref name="actorId"/>.</summary>
+    Task<CandidateChange> KeepAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> itemIds, Guid actorId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary><c>Pending</c> → <c>Released</c> mit Grund (<see cref="CleanupReleaseReasons"/>), Audit <c>Released</c>.</summary>
+    Task<CandidateChange> ReleaseAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> candidateIds, string reason, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>Regel fällt weg (geändert, gelöscht, DryRun): nur ihre Zeile an den Kandidaten, siehe <see cref="CleanupCandidateRelease"/>.</summary>
+    Task<CandidateChange> ReleaseForRuleAsync(SnugshelfDbContext db, Guid ruleId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary><c>Pending</c> → <c>Executing</c> für <paramref name="runId"/>. <c>Count</c> 0, wenn er inzwischen nicht mehr <c>Pending</c> war.</summary>
+    Task<CandidateChange> BeginExecutingAsync(SnugshelfDbContext db, Guid candidateId, Guid runId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Speichert den nächsten Schritt eines <c>Executing</c>-Kandidaten (idempotent, nie rückwärts).</summary>
+    Task AdvanceAsync(SnugshelfDbContext db, Guid candidateId, CleanupStep step, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary><c>Executing</c> → <c>Deleted</c>, Audit nach Aktion (<c>Deleted</c>, <c>Trashed</c>, <c>DeletedViaArr</c>) mit <paramref name="bytes"/>.</summary>
+    Task<CandidateChange> CompleteAsync(SnugshelfDbContext db, Guid candidateId, long bytes, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary><c>Executing</c> → <c>Failed</c> mit <paramref name="code"/>, Audit <c>Failed</c>, <c>AdminNotice</c> <c>cleanup.candidate_failed</c>.</summary>
+    Task<CandidateChange> FailAsync(SnugshelfDbContext db, Guid candidateId, string code, string message, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Nachlauf eines Restores (D52): jeder <c>Executing</c> → <c>Pending</c>, nur <c>Step</c> zurück, <c>FilesDeleted</c> bleibt.</summary>
+    Task<CandidateChange> ResetExecutingAsync(SnugshelfDbContext db, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
+{
+    public async Task<CandidateChange> CreateOrMergeAsync(SnugshelfDbContext db, CleanupRule rule, IReadOnlyList<CleanupMatch> matches, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(matches);
+        var change = new CandidateChange(events);
+        if (matches.Count == 0)
+            return change;
+        var itemIds = matches.Select(m => m.ItemId).Distinct().ToList();
+        var tree = await ItemHierarchy.LoadAsync(db, itemIds, cancellationToken).ConfigureAwait(false);
+        var all = tree.All.ToList();
+        var active = await db.CleanupCandidates
+            .Where(c => all.Contains(c.ItemId) && (c.State == CleanupCandidateState.Pending || c.State == CleanupCandidateState.Executing))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var links = await db.CleanupCandidateRules.Where(l => l.RuleId == rule.Id).Select(l => l.CandidateId).ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var linked = links.ToHashSet();
+
+        foreach (var match in matches)
+        {
+            var itemLevel = active.Where(c => c.MediaVersionId == null && CleanupCandidateStates.IsActive(c.State)).ToList();
+            if (itemLevel.Any(c => tree.Ancestors(match.ItemId).Contains(c.ItemId))
+                || (match.MediaVersionId is not null && itemLevel.Any(c => c.ItemId == match.ItemId)))
+            {
+                change.Skipped++;
+                continue;
+            }
+            var existing = active.FirstOrDefault(c => CleanupCandidateStates.IsActive(c.State) && c.ItemId == match.ItemId && c.MediaVersionId == match.MediaVersionId);
+            if (existing is null)
+            {
+                // Ein neuer oberer Kandidat verdrängt aktive Pending-Kandidaten an Nachkommen und an Versionen des Items.
+                var lower = active.Where(c => c.State == CleanupCandidateState.Pending
+                    && (tree.Descendants(match.ItemId).Contains(c.ItemId) || (match.MediaVersionId is null && c.ItemId == match.ItemId && c.MediaVersionId is not null)))
+                    .ToList();
+                foreach (var candidate in lower)
+                    Release(db, change, candidate, CleanupReleaseReasons.Superseded, now);
+                existing = new CleanupCandidate
+                {
+                    ItemId = match.ItemId, MediaVersionId = match.MediaVersionId, LibraryId = match.LibraryId, DeleteAt = now.AddDays(rule.GraceDays),
+                    Action = rule.Action, Bytes = match.Bytes, CreatedAt = now, ChangedAt = now,
+                };
+                db.CleanupCandidates.Add(existing);
+                active.Add(existing);
+            }
+            else
+            {
+                var due = existing.CreatedAt.AddDays(rule.GraceDays);
+                if (due > existing.DeleteAt)
+                    existing.DeleteAt = due;
+                existing.Action = CleanupActions.Gentlest([existing.Action, rule.Action]);
+                existing.Bytes = match.Bytes;
+                existing.ChangedAt = now;
+            }
+            if (linked.Add(existing.Id))
+                db.CleanupCandidateRules.Add(new CleanupCandidateRule { CandidateId = existing.Id, RuleId = rule.Id });
+            change.Add(existing);
+        }
+        return change;
+    }
+
+    public async Task<CandidateChange> KeepAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> itemIds, Guid actorId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var change = new CandidateChange(events);
+        if (itemIds.Count == 0)
+            return change;
+        var tree = await ItemHierarchy.LoadAsync(db, itemIds, cancellationToken).ConfigureAwait(false);
+        var all = tree.All.ToList();
+        var pending = await db.CleanupCandidates.Where(c => all.Contains(c.ItemId) && c.State == CleanupCandidateState.Pending)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var candidate in pending)
+        {
+            candidate.State = CleanupCandidateState.Kept;
+            candidate.ChangedAt = now;
+            CleanupAudit.Add(db, CleanupAuditAction.Kept, candidate, actorId, now);
+            change.Add(candidate);
+        }
+        return change;
+    }
+
+    public async Task<CandidateChange> ReleaseAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> candidateIds, string reason, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(candidateIds);
+        var change = new CandidateChange(events);
+        var ids = candidateIds.ToList();
+        foreach (var candidate in await db.CleanupCandidates.Where(c => ids.Contains(c.Id) && c.State == CleanupCandidateState.Pending)
+                     .ToListAsync(cancellationToken).ConfigureAwait(false))
+            Release(db, change, candidate, reason, now);
+        return change;
+    }
+
+    public async Task<CandidateChange> ReleaseForRuleAsync(SnugshelfDbContext db, Guid ruleId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var change = new CandidateChange(events);
+        foreach (var candidate in await CleanupCandidateRelease.ForRulesAsync(db, [ruleId], now, cancellationToken).ConfigureAwait(false))
+            change.Add(candidate);
+        return change;
+    }
+
+    public async Task<CandidateChange> BeginExecutingAsync(SnugshelfDbContext db, Guid candidateId, Guid runId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var change = new CandidateChange(events);
+        var candidate = await db.CleanupCandidates.SingleOrDefaultAsync(c => c.Id == candidateId && c.State == CleanupCandidateState.Pending, cancellationToken)
+            .ConfigureAwait(false);
+        if (candidate is null)
+            return change;
+        candidate.State = CleanupCandidateState.Executing;
+        candidate.RunId = runId;
+        candidate.Attempts++;
+        candidate.ChangedAt = now;
+        change.Add(candidate);
+        return change;
+    }
+
+    public async Task AdvanceAsync(SnugshelfDbContext db, Guid candidateId, CleanupStep step, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var candidate = await db.CleanupCandidates.SingleAsync(c => c.Id == candidateId, cancellationToken).ConfigureAwait(false);
+        if (candidate.State != CleanupCandidateState.Executing)
+            throw new InvalidOperationException($"Candidate {candidateId} is {candidate.State}, not Executing.");
+        if (CleanupSteps.IsBefore(candidate.Step, step))
+        {
+            candidate.Step = step;
+            candidate.ChangedAt = now;
+        }
+    }
+
+    public async Task<CandidateChange> CompleteAsync(SnugshelfDbContext db, Guid candidateId, long bytes, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var change = new CandidateChange(events);
+        var candidate = await Executing(db, candidateId, cancellationToken).ConfigureAwait(false);
+        var action = candidate.Action switch
+        {
+            CleanupAction.DeleteFiles => CleanupAuditAction.Deleted,
+            CleanupAction.MoveToTrash => CleanupAuditAction.Trashed,
+            CleanupAction.DeleteViaArr => CleanupAuditAction.DeletedViaArr,
+            _ => throw new InvalidOperationException($"{candidate.Action} deletes nothing."),
+        };
+        candidate.State = CleanupCandidateState.Deleted;
+        candidate.Step = CleanupStep.Done;
+        candidate.Bytes = bytes;
+        candidate.LastError = null;
+        candidate.ChangedAt = now;
+        CleanupAudit.Add(db, action, candidate, null, now, bytes: bytes);
+        change.Add(candidate);
+        return change;
+    }
+
+    public async Task<CandidateChange> FailAsync(SnugshelfDbContext db, Guid candidateId, string code, string message, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        var change = new CandidateChange(events);
+        var candidate = await Executing(db, candidateId, cancellationToken).ConfigureAwait(false);
+        candidate.State = CleanupCandidateState.Failed;
+        candidate.LastError = code;
+        candidate.ChangedAt = now;
+        CleanupAudit.Add(db, CleanupAuditAction.Failed, candidate, null, now, new JsonObject { ["code"] = code });
+        await AdminNoticeService.UpsertAsync(db, AdminNoticeSeverity.Error, CleanupErrors.CandidateFailed, "cleanup-candidate:" + candidate.Id.ToString("D"),
+            $"Deleting cleanup candidate {candidate.Id} (item {candidate.ItemId}) failed: {code}. {message}", now, cancellationToken).ConfigureAwait(false);
+        change.Add(candidate);
+        return change;
+    }
+
+    public async Task<CandidateChange> ResetExecutingAsync(SnugshelfDbContext db, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var change = new CandidateChange(events);
+        foreach (var candidate in await db.CleanupCandidates.Where(c => c.State == CleanupCandidateState.Executing).ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            candidate.State = CleanupCandidateState.Pending;
+            candidate.Step = CleanupStep.None;
+            candidate.RunId = null;
+            candidate.ChangedAt = now;
+            change.Add(candidate);
+        }
+        return change;
+    }
+
+    private static void Release(SnugshelfDbContext db, CandidateChange change, CleanupCandidate candidate, string reason, DateTimeOffset now)
+    {
+        candidate.State = CleanupCandidateState.Released;
+        candidate.ReleasedReason = reason;
+        candidate.ChangedAt = now;
+        CleanupAudit.Add(db, CleanupAuditAction.Released, candidate, null, now, new JsonObject { ["reason"] = reason });
+        change.Add(candidate);
+    }
+
+    private static async Task<CleanupCandidate> Executing(SnugshelfDbContext db, Guid candidateId, CancellationToken cancellationToken)
+    {
+        var candidate = await db.CleanupCandidates.SingleAsync(c => c.Id == candidateId, cancellationToken).ConfigureAwait(false);
+        return candidate.State == CleanupCandidateState.Executing
+            ? candidate
+            : throw new InvalidOperationException($"Candidate {candidateId} is {candidate.State}, not Executing.");
+    }
+}
+
+/// <summary>Lösch-Audit (<c>CleanupAuditEntry</c>) im Kontext des Aufrufers. <c>Detail</c> ohne Personenbezug außer Pseudonymen (D37).</summary>
+public static class CleanupAudit
+{
+    public static CleanupAuditEntry Add(SnugshelfDbContext db, CleanupAuditAction action, CleanupCandidate candidate, Guid? actorId, DateTimeOffset now,
+        JsonObject? detail = null, long? bytes = null)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(candidate);
+        detail ??= [];
+        detail["action"] = candidate.Action.ToString();
+        if (candidate.MediaVersionId is { } version)
+            detail["mediaVersionId"] = version.ToString("D");
+        var entry = new CleanupAuditEntry
+        {
+            CandidateId = candidate.Id, RunId = candidate.RunId, ItemId = candidate.ItemId, Action = action, Bytes = bytes ?? 0,
+            ActorId = actorId, At = SnugshelfDbContext.TruncateToMicroseconds(now), Detail = detail.ToJsonString(),
+        };
+        db.CleanupAuditEntries.Add(entry);
+        return entry;
+    }
+}

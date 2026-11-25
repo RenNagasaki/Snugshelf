@@ -22,6 +22,7 @@ public class ItemVisibilityTests
         ["Snugshelf.Import.Sync.HistorySync"] = "inkrementeller Abgleich vor dem Löschen (m35-merge, D21), Job",
         ["Snugshelf.Import.Rematch.ImportRematchJob"] = "Neuabgleich import-rematch: Kandidaten, Nachkommen, Prüfung der Zuordnung (m35-rematch, D40, D49), Job",
         ["Snugshelf.Import.Rematch.ImportMatchService"] = "Vorschläge Titel + Jahr für die manuelle Zuordnung, nur Admins (m35-rematch, D49)",
+        ["Snugshelf.Data.Cleanup.ItemHierarchy"] = "nur ParentId für die Ebenen der Lösch-Regeln, auch entfernte Items (D106 (4), M4 Welle 0b), Lauf/Admin",
         ["Snugshelf.Data.Cleanup.KeepExportPart"] = "Export keeps: nur die Art der eigenen Markierungen, ohne Titel, auch unsichtbare (D96, D101, M4 Welle 0a)",
         ["Snugshelf.Import.Export.UserExporter"] = "Auskunft Art. 15, nur Items der eigenen Events und States, auch unsichtbare (m35-sources, D96)",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",

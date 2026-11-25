@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Paths;
 
 namespace Snugshelf.Integrations.Arr;
 

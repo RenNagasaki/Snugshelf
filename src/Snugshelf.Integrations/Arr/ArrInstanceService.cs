@@ -143,6 +143,7 @@ public sealed class ArrInstanceService(
     /// <summary>
     /// Löscht eine Instanz. Zeigt noch eine Bibliothek auf sie → 409 <see cref="ArrErrors.InUse"/>: Der Admin löst die
     /// Zuordnung erst per <c>PUT /libraries/{id}</c>, damit eine Bibliothek nie still ohne *arr dasteht (D12, Review E-10).
+    /// Offene Unmonitor-Pflichten → 409 <see cref="ArrErrors.UnmonitorPending"/>.
     /// </summary>
     public async Task<ArrResult<ArrInstanceView>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -155,6 +156,10 @@ public sealed class ArrInstanceService(
         if (libraries.Count > 0)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status409Conflict, ArrErrors.InUse,
                 $"Libraries still use this instance: {string.Join(", ", libraries.Order(StringComparer.OrdinalIgnoreCase))}.");
+        var pending = await db.ArrUnmonitorPending.CountAsync(a => a.ArrInstanceId == id, cancellationToken).ConfigureAwait(false);
+        if (pending > 0)
+            return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status409Conflict, ArrErrors.UnmonitorPending,
+                $"{pending} items deleted through this instance still have to be unmonitored. Wait for the next cleanup run or fix the connection.");
         var view = View(instance, new Dictionary<Guid, List<Guid>>());
         db.ArrInstances.Remove(instance);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

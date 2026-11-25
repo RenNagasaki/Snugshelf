@@ -44,6 +44,15 @@ public static class JobKinds
     };
 
     /// <summary>
+    /// Arten, von denen der Scheduler höchstens einen Job zugleich ausführt (Re-Review R-H1): weitere warten zurückgestellt,
+    /// ohne einen Platz von <c>MaxParallel</c> zu belegen. <c>cleanup-run</c> je Regel teilt sich den globalen Lauf-Lock.
+    /// </summary>
+    public static IReadOnlySet<string> RunExclusive { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        CleanupRun,
+    };
+
+    /// <summary>
     /// Je Ziel höchstens ein <c>Queued</c>-Job, ein weiterer Auftrag wird in ihn zusammengeführt (D62, Review Welle 1 BLK-2).
     /// Ein laufender Job desselben Ziels blockiert nicht: Was während eines Scans ankommt, läuft danach.
     /// </summary>
@@ -185,18 +194,23 @@ public static class JobJson
 /// Parameter von <c>scan</c> (Ziel = Bibliothek). Ohne <see cref="Folders"/> ein Voll-Scan, sonst ein Teil-Scan dieser
 /// Pfade (Webhook, <c>DeleteViaArr</c>, Watcher). Pfade sind Snugshelf-Pfade, schon über <c>IPathMapper</c> abgebildet.
 /// </summary>
-public sealed record ScanJobParameters(IReadOnlyList<string>? Folders = null, string Trigger = ScanTriggers.Manual)
+public sealed record ScanJobParameters(IReadOnlyList<string>? Folders = null, string Trigger = ScanTriggers.Manual,
+    IReadOnlyList<Guid>? DeletedFileIds = null)
 {
-    /// <summary>Zwei Aufträge zu einem: ein Voll-Scan (ohne Ordner) gewinnt samt Auslöser, sonst die Vereinigung der Ordner.</summary>
+    /// <summary>
+    /// Zwei Aufträge zu einem: ein Voll-Scan (ohne Ordner) gewinnt samt Auslöser, sonst die Vereinigung der Ordner.
+    /// <see cref="DeletedFileIds"/> (von den Lösch-Regeln selbst gelöschte Dateien, D106 (6)) werden immer vereinigt,
+    /// auch in einen Voll-Scan.
+    /// </summary>
     public static ScanJobParameters Merge(ScanJobParameters queued, ScanJobParameters incoming)
     {
         ArgumentNullException.ThrowIfNull(queued);
         ArgumentNullException.ThrowIfNull(incoming);
-        if (queued.Folders is null)
-            return queued;
-        if (incoming.Folders is null)
-            return incoming;
-        return queued with { Folders = [.. queued.Folders.Union(incoming.Folders, StringComparer.Ordinal)] };
+        var merged = queued.Folders is null ? queued
+            : incoming.Folders is null ? incoming
+            : queued with { Folders = [.. queued.Folders.Union(incoming.Folders, StringComparer.Ordinal)] };
+        var deleted = (queued.DeletedFileIds ?? []).Union(incoming.DeletedFileIds ?? []).ToList();
+        return merged with { DeletedFileIds = deleted.Count == 0 ? null : deleted };
     }
 
     public static string MergeJson(string queued, string incoming) => JsonSerializer.Serialize(

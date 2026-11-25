@@ -13,6 +13,9 @@ public static class ArrErrors
     /// <summary>Löschen, solange Bibliotheken auf die Instanz zeigen (Review E-10, D12: kein stiller Wegfall von *arr).</summary>
     public const string InUse = "arr.instance_in_use";
 
+    /// <summary>Offene Unmonitor-Pflichten der Lösch-Regeln (<c>ArrUnmonitorPending</c>, D106 (3), Re-Review R-M4), 409.</summary>
+    public const string UnmonitorPending = "arr.unmonitor_pending";
+
     // Verbindungstest und Abrufe.
     public const string Unreachable = "arr.unreachable";
     public const string Unauthorized = "arr.unauthorized";

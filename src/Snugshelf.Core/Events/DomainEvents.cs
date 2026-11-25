@@ -24,3 +24,20 @@ public sealed record ItemsScanned(Guid LibraryId, IReadOnlyList<Guid> ItemIds) :
 /// abonniert von <c>ITranscodeManager</c> (FFmpeg beenden oder neu starten, <c>/transcode/{sessionId}</c> löschen).
 /// </summary>
 public sealed record PlaybackSessionChanged(Guid SessionId, Snugshelf.Core.Playback.PlaybackSessionChangeKind Kind, Snugshelf.Core.Entities.SessionEndReason? EndReason = null) : IDomainEvent;
+
+/// <summary>
+/// Die Lösch-Regeln haben Dateien selbst gelöscht oder in den Papierkorb verschoben (nach dem Commit, ARCHITECTURE §3,
+/// D106 (6)). Den Teil-Scan stellt <c>CleanupScanRequests</c> mit denselben IDs ein, das Event dient Caches und Logs.
+/// </summary>
+public sealed record FilesDeleted(Guid LibraryId, IReadOnlyList<Guid> MediaFileIds) : IDomainEvent;
+
+/// <summary>
+/// Ein Kandidat hat seinen Zustand geändert (nach dem Commit, von <c>ICleanupCandidates</c>). Daraus wird das
+/// Client-Event <c>cleanup-candidate</c>; <see cref="DeleteAt"/> nur bei aktiven Kandidaten.
+/// </summary>
+public sealed record CleanupCandidateChanged(Guid CandidateId, Guid ItemId, Guid LibraryId, Snugshelf.Core.Entities.CleanupCandidateState State,
+    DateTimeOffset? DeleteAt) : IDomainEvent;
+
+/// <summary>Ein Lauf hat begonnen, wurde angehalten oder ist beendet (nach dem Commit). Daraus wird <c>cleanup-run</c> (nur Admins).</summary>
+public sealed record CleanupRunChanged(Guid RunId, Guid? RuleId, Snugshelf.Core.Entities.CleanupRunState State,
+    Snugshelf.Core.Entities.CleanupPausedReason? PausedReason, int Items, long Bytes) : IDomainEvent;

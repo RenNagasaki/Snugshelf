@@ -11,6 +11,9 @@ public static class CleanupDataServices
     public static IServiceCollection AddSnugshelfCleanupData(this IServiceCollection services)
     {
         services.AddSingleton<ICleanupPurgePolicy, NoCleanupPurgePolicy>();
+        services.AddSingleton<IKeepExceptions, KeepExceptions>();
+        services.AddSingleton<ICleanupCandidates, CleanupCandidates>();
+        services.AddSingleton<ICleanupFileRemovals, CleanupFileRemovals>();
         services.AddSingleton<IItemPurgeParticipant, CleanupPurgeParticipant>();
         services.AddSingleton<IItemMergeParticipant, CleanupMergeParticipant>();
         services.AddSingleton<IUserExportPart, KeepExportPart>();

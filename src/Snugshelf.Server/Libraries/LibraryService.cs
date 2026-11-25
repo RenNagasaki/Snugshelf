@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Data.Cleanup;
+using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -136,7 +138,9 @@ public sealed partial class LibraryService(
     /// <summary>
     /// Ändert eine Bibliothek. Entfernte Ordner: ihre Dateien bekommen <c>MissingSince</c> = jetzt (ohne Massenverlust-Schutz,
     /// ARCHITECTURE §5), die Teilnehmer laufen mit Anlass <see cref="PurgeReason.FolderRemove"/> in derselben Transaktion.
-    /// Dafür unter <c>scan:{id}</c> und <c>trash</c> (D60), läuft gerade ein Scan → 409 <c>library.busy</c>.
+    /// Dafür unter <c>scan:{id}</c>, bei entfernten Ordnern oder geänderter *arr-Instanz zusätzlich <c>cleanup-run</c> und
+    /// <c>trash</c> (D60, D106 (8)), alle per <c>TryAcquire</c>: belegt → 409 <c>library.busy</c> (kein Warten im Request,
+    /// D62). Eine geänderte *arr-Instanz setzt die <c>DeleteViaArr</c>-Regeln der Bibliothek in den DryRun (Review M-5c).
     /// </summary>
     public async Task<LibraryResult> UpdateAsync(Guid id, LibraryInput input, CancellationToken cancellationToken)
     {
@@ -144,8 +148,6 @@ public sealed partial class LibraryService(
         await using var scan = await locks.TryAcquireAsync(JobLockKeys.Scan(id), cancellationToken).ConfigureAwait(false);
         if (scan is null)
             return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A scan of this library is running.");
-        await using var trash = await locks.AcquireAsync(JobLockKeys.Trash, cancellationToken).ConfigureAwait(false);
-
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var library = await db.Libraries.Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
         if (library is null)
@@ -158,10 +160,18 @@ public sealed partial class LibraryService(
         var before = library.Folders.ToList();
         var settingsBefore = ParseSettings(library.Settings);
         var countryBefore = library.RatingCountry;
+        var arrBefore = library.ArrInstanceId;
         if (await ApplyAsync(db, library, input, isNew: false, cancellationToken).ConfigureAwait(false) is { } error)
             return error;
 
         var removed = before.Where(f => !library.Folders.Contains(f)).ToList();
+        var arrChanged = library.ArrInstanceId != arrBefore;
+        await using var cleanupRun = removed.Count > 0 || arrChanged
+            ? await locks.TryAcquireAsync(JobLockKeys.CleanupRun, cancellationToken).ConfigureAwait(false) : null;
+        await using var trash = removed.Count > 0 && cleanupRun is not null
+            ? await locks.TryAcquireAsync(JobLockKeys.Trash, cancellationToken).ConfigureAwait(false) : null;
+        if ((removed.Count > 0 || arrChanged) && cleanupRun is null || removed.Count > 0 && trash is null)
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A cleanup run or trash purge is running.");
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         if (removed.Count > 0)
         {
@@ -176,6 +186,13 @@ public sealed partial class LibraryService(
                     await participant.ApplyAsync(db, batch, cancellationToken).ConfigureAwait(false);
             }
             db.LibraryFolders.RemoveRange(removed);
+        }
+        if (arrChanged)
+        {
+            var rules = await db.CleanupRuleLibraries.Where(l => l.LibraryId == library.Id)
+                .Join(db.CleanupRules.Where(r => r.Action == CleanupAction.DeleteViaArr), l => l.RuleId, r => r.Id, (l, r) => r.Id)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            await CleanupRuleTransitions.ToDryRunAsync(db, rules, CleanupDryRunReasons.ArrChanged, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
