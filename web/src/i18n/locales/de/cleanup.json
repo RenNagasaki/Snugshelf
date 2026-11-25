@@ -83,6 +83,7 @@
       "arr_unavailable": "Sonarr/Radarr ist nicht erreichbar.",
       "source_unreachable": "Die Import-Quelle ist nicht erreichbar, vor dem Löschen fehlt der Abgleich.",
       "unmonitor_pending": "Sonarr/Radarr hat Einträge nach dem Löschen noch nicht auf „nicht überwacht“ gesetzt.",
+      "file_access_denied": "Keine Berechtigung: Die Datei ließ sich nicht löschen oder verschieben, oder der Papierkorb-Ordner ließ sich nicht anlegen.",
       "trash_not_found": "Diesen Eintrag im Papierkorb gibt es nicht.",
       "trash_busy": "Der Papierkorb wird gerade geleert. Bitte später erneut versuchen.",
       "trash_target_exists": "Am ursprünglichen Ort liegt schon eine Datei, sie wird nicht überschrieben.",

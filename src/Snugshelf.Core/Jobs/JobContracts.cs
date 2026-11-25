@@ -107,6 +107,13 @@ public sealed record JobEnqueueResult(Guid JobId, bool Created);
 public interface IJobScheduler
 {
     Task<JobEnqueueResult> EnqueueAsync(JobRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gibt einen Job in <c>WaitingForApproval</c> frei (M4 <c>approve</c>, Review R-H1): bedingtes Update auf <c>Queued</c>,
+    /// mit <paramref name="parameters"/> (JSON) statt der gespeicherten, falls gesetzt, dann in die Warteschlange.
+    /// <c>false</c>, wenn der Job nicht (mehr) wartet. Ein <see cref="EnqueueAsync"/> desselben Ziels weckt ihn nicht.
+    /// </summary>
+    Task<bool> ReleaseWaitingAsync(Guid jobId, string? parameters, CancellationToken cancellationToken);
 }
 
 /// <summary>

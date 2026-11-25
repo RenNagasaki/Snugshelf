@@ -28,6 +28,8 @@ public static class CleanupModule
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.MoveToTrash));
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteFiles));
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteViaArr));
+        services.AddSingleton<ICleanupUnmonitors, NoCleanupUnmonitors>();
+        services.AddSingleton<CleanupStepLoop>();
         services.AddSingleton<IJobHandler, CleanupRunJobHandler>();
         services.AddSingleton<CleanupQueries>();
         services.AddSingleton<IModuleJobRecovery, CleanupRunRecovery>();

@@ -39,19 +39,13 @@ internal sealed class CleanupUserDeletionStep : IUserDeletionStep
         var marks = await db.KeepMarks.Where(k => k.UserId == context.UserId).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var mark in marks)
         {
-            db.CleanupAuditEntries.Add(new CleanupAuditEntry
-            {
-                ItemId = mark.ItemId,
-                Action = mark.Locked ? CleanupAuditAction.KeepTransferred : CleanupAuditAction.KeepRemoved,
-                ActorId = context.ActorId,
-                At = now,
-                Detail = new JsonObject
+            CleanupAudit.Add(db, mark.Locked ? CleanupAuditAction.KeepTransferred : CleanupAuditAction.KeepRemoved, mark.ItemId, null, null,
+                context.ActorId, now, new JsonObject
                 {
                     ["subject"] = pseudonym,
                     ["itemId"] = mark.ItemId.ToString("D"),
                     ["keepMarkId"] = mark.Id.ToString("D"),
-                }.ToJsonString(),
-            });
+                });
             if (mark.Locked)
                 mark.UserId = SystemUsers.DeletedId;
             else

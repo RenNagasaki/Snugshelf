@@ -142,6 +142,43 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
         return new JobEnqueueResult(job.Id, Created: true);
     }
 
+    public async Task<bool> ReleaseWaitingAsync(Guid jobId, string? parameters, CancellationToken cancellationToken)
+    {
+        if (parameters is not null)
+        {
+            using (JsonDocument.Parse(parameters))
+            {
+                // Nur prüfen, wie in EnqueueAsync.
+            }
+        }
+
+        await _enqueueLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Job job;
+        try
+        {
+            await using var db = await Contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            var waiting = db.Jobs.Where(j => j.Id == jobId && j.State == JobState.WaitingForApproval);
+            var updated = parameters is null
+                ? await waiting.ExecuteUpdateAsync(u => u.SetProperty(j => j.State, JobState.Queued), cancellationToken).ConfigureAwait(false)
+                : await waiting.ExecuteUpdateAsync(u => u.SetProperty(j => j.State, JobState.Queued).SetProperty(j => j.Parameters, parameters), cancellationToken)
+                    .ConfigureAwait(false);
+            if (updated == 0)
+                return false;
+            job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == jobId, cancellationToken).ConfigureAwait(false);
+            // Vor dem Start liest ExecuteAsync die Zeile selbst ein (Queued), danach geht sie direkt in die Queue.
+            if (_accepting)
+                _queue.Writer.TryWrite(job.Id);
+        }
+        finally
+        {
+            _enqueueLock.Release();
+        }
+
+        LogEnqueued(_logger, job.Kind, job.Id);
+        _events.Publish(new JobChanged(JobView.From(job)));
+        return true;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
@@ -315,19 +352,20 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
 
         await context.FlushAsync().ConfigureAwait(false);
         var finishedAt = _time.GetUtcNow();
-        var progress = final == JobState.Succeeded ? 1d : context.Progress;
         await using (var db = await Contexts.CreateDbContextAsync(CancellationToken.None).ConfigureAwait(false))
         {
             var row = await db.Jobs.SingleAsync(j => j.Id == id, CancellationToken.None).ConfigureAwait(false);
-            // Der Nachlauf eines Restores kann einen Job schon auf Interrupted gesetzt haben, das bleibt so.
+            // Der Nachlauf eines Restores kann einen Job schon auf Interrupted gesetzt haben, das bleibt so. Ein Handler, der
+            // seine eigene Zeile auf WaitingForApproval gesetzt hat (angehaltener cleanup-run, Review H-6), bleibt wartend:
+            // FinishedAt nur bei Endzuständen, damit JobView ihn nicht als beendet zeigt.
             if (row.State == JobState.Running)
             {
                 row.State = final;
                 row.Error = Truncate(error);
             }
             row.Result = context.Result;
-            row.Progress = progress;
-            row.FinishedAt = finishedAt;
+            row.Progress = row.State == JobState.Succeeded ? 1d : context.Progress;
+            row.FinishedAt = row.State is JobState.Succeeded or JobState.Failed or JobState.Interrupted ? finishedAt : null;
             await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
             job = row;
         }

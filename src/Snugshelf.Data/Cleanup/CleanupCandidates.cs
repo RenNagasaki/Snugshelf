@@ -282,22 +282,42 @@ public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
     }
 }
 
-/// <summary>Lösch-Audit (<c>CleanupAuditEntry</c>) im Kontext des Aufrufers. <c>Detail</c> ohne Personenbezug außer Pseudonymen (D37).</summary>
+/// <summary>
+/// Lösch-Audit (<c>CleanupAuditEntry</c>) im Kontext des Aufrufers, eine Stelle für alle Pläne (Review B-5). <c>Detail</c>
+/// ohne Personenbezug außer Pseudonymen (D37), nie die Notiz einer Markierung. Schlüssel je Aktion:
+/// Kandidaten-Übergänge <c>action</c> (Aktion des Kandidaten), <c>mediaVersionId</c>, dazu <c>reason</c> (<c>Released</c>)
+/// bzw. <c>code</c> (<c>Failed</c>); <c>TrashRestored</c>/<c>TrashPurged</c> <c>trashEntryId</c> und <c>path</c> (<c>Trashed</c> kommt
+/// aus <c>CompleteAsync</c> je Kandidat, die Pfade stehen in <c>TrashEntry</c>);
+/// <c>Unmonitored</c> <c>arrInstanceId</c> und <c>kind</c>; <c>Kept</c>/<c>KeepRemoved</c>/<c>KeepTransferred</c>
+/// <c>keepMarkId</c> und <c>itemId</c>, beim Löschen eines Users <c>subject</c> (Pseudonym); umgeschriebene Zeilen eines
+/// gelöschten Users <c>actor</c> (Pseudonym).
+/// </summary>
 public static class CleanupAudit
 {
+    /// <summary>Übergang eines Kandidaten: Item, Lauf und <c>Detail.action</c> aus dem Kandidaten.</summary>
     public static CleanupAuditEntry Add(SnugshelfDbContext db, CleanupAuditAction action, CleanupCandidate candidate, Guid? actorId, DateTimeOffset now,
         JsonObject? detail = null, long? bytes = null)
     {
-        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(candidate);
         detail ??= [];
         detail["action"] = candidate.Action.ToString();
         if (candidate.MediaVersionId is { } version)
             detail["mediaVersionId"] = version.ToString("D");
+        return Add(db, action, candidate.ItemId, candidate.Id, candidate.RunId, actorId, now, detail, bytes ?? 0);
+    }
+
+    /// <summary>
+    /// Ohne Kandidat (Papierkorb, Behalten-Markierungen, Unmonitor einer Pflicht ohne Kandidat, Löschen eines Users):
+    /// alle Bezüge ausdrücklich, <paramref name="now"/> wird auf µs gekürzt.
+    /// </summary>
+    public static CleanupAuditEntry Add(SnugshelfDbContext db, CleanupAuditAction action, Guid? itemId, Guid? candidateId, Guid? runId, Guid? actorId,
+        DateTimeOffset now, JsonObject? detail = null, long bytes = 0)
+    {
+        ArgumentNullException.ThrowIfNull(db);
         var entry = new CleanupAuditEntry
         {
-            CandidateId = candidate.Id, RunId = candidate.RunId, ItemId = candidate.ItemId, Action = action, Bytes = bytes ?? 0,
-            ActorId = actorId, At = SnugshelfDbContext.TruncateToMicroseconds(now), Detail = detail.ToJsonString(),
+            CandidateId = candidateId, RunId = runId, ItemId = itemId, Action = action, Bytes = bytes, ActorId = actorId,
+            At = SnugshelfDbContext.TruncateToMicroseconds(now), Detail = (detail ?? []).ToJsonString(),
         };
         db.CleanupAuditEntries.Add(entry);
         return entry;

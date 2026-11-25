@@ -91,6 +91,72 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_handler_that_parks_its_own_job_stays_waiting_without_finished_at(DatabaseKind kind)
+    {
+        // Angehaltener cleanup-run (Review H-6): Der Handler setzt seine Zeile per bedingtem Update auf WaitingForApproval.
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var probe = new Probe
+        {
+            Behavior = async (c, ct) =>
+            {
+                if (c.TargetType is not null)
+                    return; // scan: endet normal
+                await using var context = db.CreateContexts().CreateDbContext();
+                await context.Jobs.Where(j => j.Id == c.JobId && j.State == JobState.Running)
+                    .ExecuteUpdateAsync(u => u.SetProperty(j => j.State, JobState.WaitingForApproval), ct);
+                c.ReportProgress(0.4);
+            },
+        };
+        await using var host = await StartAsync(db, WithProbe(probe));
+        var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+
+        var parked = (await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct)).JobId;
+        var done = (await scheduler.EnqueueAsync(new JobRequest(JobKinds.Scan, JobTargetTypes.Library, Guid.CreateVersion7()), Ct)).JobId;
+
+        Assert.NotNull((await WaitForStateAsync(host, done, JobState.Succeeded)).FinishedAt);
+        var deadline = DateTime.UtcNow + Wait;
+        Job job;
+        do
+        {
+            await using var context = db.CreateContexts().CreateDbContext();
+            job = await context.Jobs.AsNoTracking().SingleAsync(j => j.Id == parked, Ct);
+            if (job.Progress == 0.4)
+                break;
+            await Task.Delay(20, Ct);
+        }
+        while (DateTime.UtcNow < deadline);
+        Assert.Equal((JobState.WaitingForApproval, 0.4, (DateTimeOffset?)null), (job.State, job.Progress, job.FinishedAt));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Releasing_a_waiting_job_runs_it_with_new_parameters_and_only_once(DatabaseKind kind)
+    {
+        // M4 approve (Re-Review R-H1): ein wartender Job läuft nach ReleaseWaitingAsync ohne Neustart.
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var seen = new ConcurrentQueue<string>();
+        var probe = new Probe { Behavior = (c, _) => { seen.Enqueue(c.Parameters); return Task.CompletedTask; } };
+        await using var host = await StartAsync(db, WithProbe(probe));
+        var waiting = new Job { Kind = JobKinds.Backup, State = JobState.WaitingForApproval, CreatedAt = DateTimeOffset.UtcNow, Parameters = "{\"old\":1}" };
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            context.Jobs.Add(waiting);
+            await context.SaveChangesAsync(Ct);
+        }
+        var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+
+        Assert.True(await scheduler.ReleaseWaitingAsync(waiting.Id, "{\"runId\":2}", Ct));
+
+        var done = await WaitForStateAsync(host, waiting.Id, JobState.Succeeded);
+        Assert.Equal(["{\"runId\":2}"], seen);
+        Assert.Equal("{\"runId\":2}", done.Parameters);
+        Assert.False(await scheduler.ReleaseWaitingAsync(waiting.Id, null, Ct));
+        Assert.False(await scheduler.ReleaseWaitingAsync(Guid.CreateVersion7(), null, Ct));
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => scheduler.ReleaseWaitingAsync(waiting.Id, "{not json", Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Failing_handler_ends_failed_with_its_code(DatabaseKind kind)
     {
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);

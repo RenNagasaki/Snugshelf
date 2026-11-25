@@ -406,15 +406,32 @@ public sealed class ArrTests(PostgresFixture postgres)
         var none = await client.FindAsync(radarr.Instance.Id, new Dictionary<string, string> { ["tmdb"] = "1" }, Ct);
         Assert.Equal((ArrCallStatus.NotFound, ArrErrors.EntryNotFound), (none.Status, none.Code));
 
+        // Episoden mit *arr-IDs, Sonarrs episodeFileId 0 heißt „keine Datei“ (Review B-3).
+        var episodes = (await client.GetEpisodesAsync(sonarr.Instance.Id, 11, Ct)).Value!;
+        Assert.Equal([(1101, 1, 1, (int?)101, true), (1102, 1, 2, 102, false), (1103, 1, 3, null, true)],
+            episodes.Select(e => (e.Id, e.SeasonNumber, e.EpisodeNumber, e.EpisodeFileId, e.Monitored)));
+        Assert.Equal(ArrErrors.KindMismatch, (await client.GetEpisodesAsync(radarr.Instance.Id, 11, Ct)).Code);
+        Assert.Equal(ArrCallStatus.NotFound, (await client.GetEpisodesAsync(sonarr.Instance.Id, 99, Ct)).Status);
+
+        // Alle Einträge je Instanz in einem Aufruf, fehlende externe IDs als null.
+        running.Arr.Requests.Clear();
+        var films = (await client.ListEntriesAsync(radarr.Instance.Id, Ct)).Value!;
+        Assert.Equal([(ArrEntryKind.Movie, 21, true, (int?)700001, (int?)null, "tt7000001"), (ArrEntryKind.Movie, 22, true, 700002, null, null),
+            (ArrEntryKind.Movie, 23, true, 700003, null, null)],
+            films.Select(e => (e.Kind, e.Id, e.Monitored, e.TmdbId, e.TvdbId, e.ImdbId)));
+        var shows = (await client.ListEntriesAsync(sonarr.Instance.Id, Ct)).Value!;
+        Assert.Equal([(11, true, (int?)90001, (int?)350001), (12, true, null, 350002), (13, false, null, 350003)],
+            shows.Select(e => (e.Id, e.Monitored, e.TmdbId, e.TvdbId)));
+        Assert.All(shows, e => Assert.Equal(ArrEntryKind.Series, e.Kind));
+        Assert.Equal(["radarr.test/api/v3/movie", "sonarr.test/base/api/v3/series"], running.Arr.Requests);
+
         // Fehler der Instanz als Status, nie als Wurf; falsche Art und unbekannte Instanz ohne Anfrage.
         Assert.Equal(ArrErrors.KindMismatch, (await client.GetMovieFilesAsync(sonarr.Instance.Id, 21, Ct)).Code);
         Assert.Equal(ArrCallStatus.NotFound, (await client.GetMovieFilesAsync(Guid.CreateVersion7(), 21, Ct)).Status);
         running.Arr.Down = true;
         Assert.Equal(ArrCallStatus.Unreachable, (await client.GetEpisodeFilesAsync(sonarr.Instance.Id, 11, Ct)).Status);
 
-        // Schreibend erst mit m4-arr-delete; bis dahin keine einzige schreibende Anfrage.
-        await Assert.ThrowsAsync<NotSupportedException>(() => client.RemoveSeriesAsync(sonarr.Instance.Id, 11, Ct));
-        await Assert.ThrowsAsync<NotSupportedException>(() => client.DeleteMovieFileAsync(radarr.Instance.Id, 201, Ct));
+        // Lesend bleibt lesend: keine einzige schreibende Anfrage.
         Assert.All(running.Arr.Methods, m => Assert.Equal(HttpMethod.Get, m));
     }
 }

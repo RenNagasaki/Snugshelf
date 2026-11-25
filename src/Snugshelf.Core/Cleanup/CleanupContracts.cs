@@ -105,6 +105,9 @@ public static class CleanupErrors
     public const string SourceUnreachable = "cleanup.source_unreachable";
     public const string UnmonitorPending = "cleanup.unmonitor_pending";
 
+    /// <summary>Datei ließ sich wegen fehlender Rechte nicht löschen oder verschieben, oder <c>.snugshelf-trash</c> nicht anlegen (EACCES/EPERM, Review N-6).</summary>
+    public const string FileAccessDenied = "cleanup.file_access_denied";
+
     public const string TrashNotFound = "cleanup.trash_not_found";
     public const string TrashBusy = "cleanup.trash_busy";
     public const string TrashTargetExists = "cleanup.trash_target_exists";

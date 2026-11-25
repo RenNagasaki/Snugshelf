@@ -34,6 +34,20 @@ public interface IArrClient
     Task<ArrCallResult<ArrEntry>> FindAsync(
         Guid instanceId, IReadOnlyDictionary<string, string> externalIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Episoden einer Serie (Sonarr <c>GET /api/v3/episode?seriesId=</c>, Review B-3): *arr-Episoden-IDs für
+    /// <see cref="GetMonitoredAsync"/> und <see cref="SetEpisodesMonitoredAsync"/>, zugeordnet über
+    /// <see cref="ArrEpisodeInfo.EpisodeFileId"/> zu den Dateien aus <see cref="GetEpisodeFilesAsync"/>.
+    /// </summary>
+    Task<ArrCallResult<IReadOnlyList<ArrEpisodeInfo>>> GetEpisodesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Alle Filme bzw. Serien der Instanz mit Monitored-Stand und externen IDs in einem Aufruf (Radarr <c>GET /api/v3/movie</c>,
+    /// Sonarr <c>GET /api/v3/series</c>, Review B-3): für die Bedingung <c>inArrMonitored</c> gebündelt je Instanz statt
+    /// <see cref="FindAsync"/> je Item.
+    /// </summary>
+    Task<ArrCallResult<IReadOnlyList<ArrEntryIds>>> ListEntriesAsync(Guid instanceId, CancellationToken cancellationToken);
+
     /// <summary>Radarr <c>DELETE /api/v3/moviefile/{id}</c> (<c>m4-arr-delete</c>).</summary>
     Task<ArrCallResult<bool>> DeleteMovieFileAsync(Guid instanceId, int movieFileId, CancellationToken cancellationToken);
 
@@ -104,6 +118,12 @@ public sealed record ArrMonitorState(ArrEntryRef Entry, bool? Monitored);
 /// abgebildet (<c>null</c> ohne passendes Mapping). <see cref="OwnerId"/> = Film bzw. Serie.
 /// </summary>
 public sealed record ArrFile(int Id, int OwnerId, string? Path, string? LocalPath, long Size, int? SeasonNumber);
+
+/// <summary>Episode laut Sonarr; <see cref="EpisodeFileId"/> <c>null</c> ohne Datei (Sonarr sendet dann <c>0</c>).</summary>
+public sealed record ArrEpisodeInfo(int Id, int SeasonNumber, int EpisodeNumber, int? EpisodeFileId, bool Monitored);
+
+/// <summary>Film (<see cref="ArrEntryKind.Movie"/>) bzw. Serie (<see cref="ArrEntryKind.Series"/>) mit externen IDs; fehlende IDs (<c>0</c> oder leer) sind <c>null</c>.</summary>
+public sealed record ArrEntryIds(ArrEntryKind Kind, int Id, bool Monitored, int? TmdbId, int? TvdbId, string? ImdbId);
 
 /// <summary>Gefundener Film bzw. gefundene Serie.</summary>
 public sealed record ArrEntry(ArrEntryKind Kind, int Id, string? Title, string? Path, bool Monitored);

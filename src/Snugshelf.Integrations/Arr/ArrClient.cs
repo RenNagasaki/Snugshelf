@@ -8,7 +8,10 @@ namespace Snugshelf.Integrations.Arr;
 /// <summary>
 /// <see cref="IArrClient"/> über <see cref="ArrApi"/> (M4 Welle 0b). Lädt je Aufruf Instanz, Verbindung und Pfad-Mappings
 /// (<see cref="ArrInstanceService.LoadTargetAsync"/>), bildet <see cref="ArrApiException"/> auf <see cref="ArrCallStatus"/> ab
-/// und wirft selbst nie wegen der Instanz. Schreibend: Platzhalter für <c>m4-arr-delete</c>.
+/// und wirft selbst nie wegen der Instanz. Schreibend: Platzhalter für <c>m4-arr-delete</c>. <see cref="GetEpisodesAsync"/> und
+/// <see cref="ListEntriesAsync"/> (Welle 0b der Welle 1, Review B-3) geprüft 2026-11-25 gegen <c>openapi.json</c> (<c>develop</c>):
+/// <c>EpisodeResource.episodeFileId</c> ist <c>int32</c> ohne <c>nullable</c> (0 = keine Datei), <c>SeriesResource</c>/<c>MovieResource</c>
+/// tragen <c>monitored</c>, <c>tmdbId</c>, <c>tvdbId</c> (nur Sonarr) und <c>imdbId</c> (nullable).
 /// </summary>
 public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMapper mapper) : IArrClient
 {
@@ -104,6 +107,28 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         }, cancellationToken);
     }
 
+    public Task<ArrCallResult<IReadOnlyList<ArrEpisodeInfo>>> GetEpisodesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken) =>
+        CallAsync<IReadOnlyList<ArrEpisodeInfo>>(instanceId, ArrKind.Sonarr, async target =>
+        {
+            var episodes = await api.GetEpisodesAsync(target.Connection!, seriesId, cancellationToken).ConfigureAwait(false);
+            return episodes.Select(e => new ArrEpisodeInfo(e.Id, e.SeasonNumber, e.EpisodeNumber, e.EpisodeFileId > 0 ? e.EpisodeFileId : null, e.Monitored))
+                .ToList();
+        }, cancellationToken);
+
+    public Task<ArrCallResult<IReadOnlyList<ArrEntryIds>>> ListEntriesAsync(Guid instanceId, CancellationToken cancellationToken) =>
+        CallAsync<IReadOnlyList<ArrEntryIds>>(instanceId, null, async target =>
+        {
+            var connection = target.Connection!;
+            if (target.Instance.Kind == ArrKind.Radarr)
+            {
+                var movies = await api.GetMoviesAsync(connection, cancellationToken).ConfigureAwait(false);
+                return movies.Select(m => new ArrEntryIds(ArrEntryKind.Movie, m.Id, m.Monitored, Positive(m.TmdbId), null, Text(m.ImdbId))).ToList();
+            }
+            var series = await api.GetSeriesAsync(connection, cancellationToken).ConfigureAwait(false);
+            return series.Select(s => new ArrEntryIds(ArrEntryKind.Series, s.Id, s.Monitored, Positive(s.TmdbId), Positive(s.TvdbId), Text(s.ImdbId)))
+                .ToList();
+        }, cancellationToken);
+
     public Task<ArrCallResult<bool>> DeleteMovieFileAsync(Guid instanceId, int movieFileId, CancellationToken cancellationToken) =>
         throw new NotSupportedException(WriteNotSupported);
 
@@ -130,6 +155,10 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
 
     private ArrFile ToFile(ArrMediaFile file, int ownerId, ArrTarget target) =>
         new(file.Id, ownerId, file.Path, string.IsNullOrEmpty(file.Path) ? null : mapper.ToLocal(file.Path, target.Mappings), file.Size, file.SeasonNumber);
+
+    private static int? Positive(int? value) => value > 0 ? value : null;
+
+    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static int? Number(string? value) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;

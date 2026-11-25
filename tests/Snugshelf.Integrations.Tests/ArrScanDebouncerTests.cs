@@ -28,6 +28,8 @@ public sealed class ArrScanDebouncerTests
             return Task.FromResult(new JobEnqueueResult(Guid.CreateVersion7(), true));
         }
 
+        public Task<bool> ReleaseWaitingAsync(Guid jobId, string? parameters, CancellationToken cancellationToken) => Task.FromResult(false);
+
         public ScanJobParameters Parameters(int index) =>
             JsonSerializer.Deserialize<ScanJobParameters>(Requests[index].Parameters, JobJson.Options)!;
     }

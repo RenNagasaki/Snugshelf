@@ -83,6 +83,7 @@
       "arr_unavailable": "Sonarr/Radarr is not reachable.",
       "source_unreachable": "The import source is not reachable, the check before deleting is missing.",
       "unmonitor_pending": "Sonarr/Radarr has not yet set entries to unmonitored after deleting.",
+      "file_access_denied": "Permission denied: the file could not be deleted or moved, or the trash folder could not be created.",
       "trash_not_found": "This trash entry does not exist.",
       "trash_busy": "The trash is being emptied. Please try again later.",
       "trash_target_exists": "A file already exists at the original location, it is not overwritten.",

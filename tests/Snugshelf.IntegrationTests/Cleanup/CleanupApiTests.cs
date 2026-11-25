@@ -17,7 +17,7 @@ namespace Snugshelf.IntegrationTests.Cleanup;
 
 /// <summary>
 /// API der Lösch-Regeln aus Welle 0b-2 auf beiden Providern: lesende Endpunkte (Regeln, Läufe mit DryRun-Treffern,
-/// Kandidaten mit Filter und Cursor, Markierungen ohne fremde Notiz, Papierkorb), <c>discard</c>, 501 der Platzhalter,
+/// Kandidaten mit Filter und Cursor, Markierungen ohne fremde Notiz, Papierkorb), <c>discard</c>,
 /// nur Admins, <c>maxKeepMarks</c> in <c>PATCH /users/{id}</c>.
 /// </summary>
 public sealed class CleanupApiTests(PostgresFixture postgres)
@@ -97,12 +97,6 @@ public sealed class CleanupApiTests(PostgresFixture postgres)
         // Nur Admins.
         foreach (var url in new[] { "/cleanup/rules", "/cleanup/runs", "/cleanup/candidates", "/cleanup/keeps", "/cleanup/trash" })
             Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, url, userId: user)).StatusCode);
-
-        // Platzhalter der Welle 1.
-        Assert.Equal(HttpStatusCode.NotImplemented, (await host.SendAsync(HttpMethod.Post, $"/cleanup/rules/{rule.Id}/arm")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotImplemented, (await host.SendAsync(HttpMethod.Post, $"/cleanup/runs/{paused.Id}/approve")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotImplemented, (await host.SendAsync(HttpMethod.Post, $"/items/{movies[2].Id}/keep", new { }, userId: user)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotImplemented, (await host.SendAsync(HttpMethod.Delete, $"/cleanup/trash/{Guid.CreateVersion7()}")).StatusCode);
 
         // discard: Lauf verworfen, Job unterbrochen, Kandidaten bleiben, Event an Admins; zweites Mal 409.
         var received = new List<CleanupRunChanged>();

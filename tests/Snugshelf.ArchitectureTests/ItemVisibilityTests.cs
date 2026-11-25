@@ -23,6 +23,13 @@ public class ItemVisibilityTests
         ["Snugshelf.Import.Rematch.ImportRematchJob"] = "Neuabgleich import-rematch: Kandidaten, Nachkommen, Prüfung der Zuordnung (m35-rematch, D40, D49), Job",
         ["Snugshelf.Import.Rematch.ImportMatchService"] = "Vorschläge Titel + Jahr für die manuelle Zuordnung, nur Admins (m35-rematch, D49)",
         ["Snugshelf.Data.Cleanup.ItemHierarchy"] = "nur ParentId für die Ebenen der Lösch-Regeln, auch entfernte Items (D106 (4), M4 Welle 0b), Lauf/Admin",
+        // M4 Welle 0b der Welle 1 (Review H-1, wie M3.5 0b H-8): Namen für die Pläne m4-* vorab festgelegt, damit kein Plan diese
+        // Datei ändert. Wer ohne Direktlesen auskommt (Titel über VisibleItemsFor(ItemViewer.Admin(…)), Ebenen über ItemHierarchy),
+        // braucht keine Zeile; nicht benutzte Zeilen streicht der Nachzug.
+        ["Snugshelf.Cleanup.Rules.CleanupMatcher"] = "Auswertung der Regeln für Lauf, Vorschau und erneute Prüfung, Sicht je User über ItemViewer (m4-rules), Lauf/Admin",
+        ["Snugshelf.Cleanup.Runs.CleanupRunner"] = "Lauf cleanup-run: Titel und Bibliothek fälliger Kandidaten, auch für niemanden sichtbare (m4-candidates), Job",
+        ["Snugshelf.Cleanup.Actions.Files.CleanupFileSet"] = "Nachkommen und Titel für TrashEntry beim Verschieben und Löschen (m4-actions), Job",
+        ["Snugshelf.Cleanup.Actions.DeleteViaArr.DeleteViaArrAction"] = "externe IDs des Kandidaten-Items und der Serie für den Abgleich mit *arr (m4-arr-delete), Job",
         ["Snugshelf.Data.Cleanup.KeepExportPart"] = "Export keeps: nur die Art der eigenen Markierungen, ohne Titel, auch unsichtbare (D96, D101, M4 Welle 0a)",
         ["Snugshelf.Import.Export.UserExporter"] = "Auskunft Art. 15, nur Items der eigenen Events und States, auch unsichtbare (m35-sources, D96)",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",

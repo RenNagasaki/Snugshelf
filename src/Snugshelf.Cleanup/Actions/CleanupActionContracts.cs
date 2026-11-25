@@ -1,5 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
+using Snugshelf.Data;
 
 namespace Snugshelf.Cleanup.Actions;
 
@@ -19,15 +21,39 @@ public sealed record CleanupExecution(
 /// <summary>Eine Datei, die gelöscht oder verschoben werden soll (bei <c>DeleteViaArr</c> mit der Datei-ID und Größe aus *arr).</summary>
 public sealed record CleanupPlannedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null);
 
-/// <summary>Plan vor dem ersten Löschen: Dateien und Bytes für <c>MaxBytesPerRun</c> (bei *arr deren <c>size</c>, D20 Punkt 5).</summary>
-public sealed record CleanupPlan(IReadOnlyList<CleanupPlannedFile> Files, long Bytes);
+/// <summary>
+/// Plan vor dem ersten Löschen: Dateien und Bytes für <c>MaxBytesPerRun</c> (bei *arr deren <c>size</c>, D20 Punkt 5).
+/// <see cref="FailedCode"/> (Review N-7): Der Kandidat lässt sich nicht ausführen (z. B. <c>cleanup.arr_mismatch</c>),
+/// der Lauf bricht ihn vor den Limits ab, statt einen leeren Plan zu zählen.
+/// </summary>
+public sealed record CleanupPlan(IReadOnlyList<CleanupPlannedFile> Files, long Bytes, string? FailedCode = null, string? Message = null)
+{
+    public static CleanupPlan Fail(string code, string message) => new([], 0, code, message);
+}
 
 /// <summary>
 /// Ergebnis eines Schritts. <see cref="NextStep"/> <c>Done</c> = fertig. <see cref="FailedCode"/> = Abbruch mit <c>Failed</c>.
-/// <see cref="Deleted"/>: in diesem Schritt gelöschte Dateien (der Lauf meldet sie über <c>ICleanupFileRemovals</c>).
+/// <see cref="Deleted"/>: in diesem Schritt gelöschte oder verschobene Dateien. Alles hier schreibt die Schritt-Schleife
+/// (<c>Runs/CleanupStepLoop</c>) in derselben Transaktion wie den Schritt (Review B-2), eine Aktion speichert nichts selbst.
 /// </summary>
 public sealed record CleanupStepResult(CleanupStep NextStep, IReadOnlyList<CleanupDeletedFile> Deleted, string? FailedCode = null, string? Message = null)
 {
+    /// <summary>
+    /// Unmonitor-Pflicht einer <c>DeleteViaArr</c>-Löschung (<c>ArrInstanceId</c>, <c>Kind</c>, <c>ArrIds</c>), mit der ersten
+    /// gelöschten Datei zu melden. Die Schleife reicht sie an <c>ICleanupFileRemovals.RecordAsync</c>, das sie nur anlegt,
+    /// wenn der Kandidat noch keine hat; <c>CandidateId</c>, <c>LibraryId</c> und <c>CreatedAt</c> setzt es selbst.
+    /// </summary>
+    public ArrUnmonitorPending? Unmonitor { get; init; }
+
+    /// <summary>Unmonitor erledigt: Die Schleife löscht die <c>ArrUnmonitorPending</c>-Zeile des Kandidaten in derselben Transaktion.</summary>
+    public bool UnmonitorDone { get; init; }
+
+    /// <summary>
+    /// Papierkorb-Zeilen der in diesem Schritt verschobenen Dateien (<c>MoveToTrash</c>). Die Schleife fügt sie ein,
+    /// <c>CandidateId</c> setzt sie, wenn leer. Ein Retry gleicht über die Datei am <c>TrashPath</c> der Zeile ab.
+    /// </summary>
+    public IReadOnlyList<TrashEntry> TrashEntries { get; init; } = [];
+
     public static CleanupStepResult Done { get; } = new(CleanupStep.Done, []);
 
     public static CleanupStepResult Fail(string code, string message) => new(CleanupStep.None, [], code, message);
@@ -49,8 +75,43 @@ public interface ICleanupAction
     /// <summary>Dateien und Bytes ermitteln, ohne zu löschen (bei <c>DeleteViaArr</c> samt Abgleich).</summary>
     Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken);
 
-    /// <summary>Führt den Schritt ab <see cref="CleanupExecution.Step"/> aus.</summary>
+    /// <summary>
+    /// Locks, die die Schritt-Schleife über Schritt und Commit hält (Re-Review R-H5), z. B. <c>JobLockKeys.Trash</c> bei
+    /// <c>MoveToTrash</c>, damit <c>trash-purge</c> nie eine Datei ohne Zeile sieht. Nur Schlüssel mit höherem Rang als
+    /// <c>cleanup-run</c> (D60), Standard keine.
+    /// </summary>
+    IReadOnlyList<string> StepLockKeys => [];
+
+    /// <summary>
+    /// Führt den Schritt ab <see cref="CleanupExecution.Step"/> aus. Nach dem ersten Seiteneffekt nicht mehr auf den Token
+    /// reagieren, sondern das Teil-Ergebnis zurückgeben (<c>Deleted</c> bis hier, ggf. <c>FailedCode</c>, Re-Review R-B1).
+    /// </summary>
     Task<CleanupStepResult> ExecuteStepAsync(CleanupExecution execution, CleanupPlan plan, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Offene Unmonitor-Pflichten (<c>ArrUnmonitorPending</c>, D105 (2), D106 (3), Review B-1) abarbeiten. Jeder Lauf ruft das
+/// zuerst, <c>UnmonitorOnly</c> nur das. Der zuletzt registrierte gewinnt: Welle 0 <see cref="NoCleanupUnmonitors"/>, die
+/// echte Umsetzung (<c>Attempts</c>, <c>LastError</c>, ab 3 Fehlversuchen <c>cleanup.unmonitor_pending</c>, Audit
+/// <c>Unmonitored</c>) bringt <c>m4-arr-delete</c>. Arbeitet mit eigenem Kontext und unter dem Lauf-Lock des Aufrufers.
+/// </summary>
+public interface ICleanupUnmonitors
+{
+    Task<CleanupUnmonitorOutcome> ProcessPendingAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Ergebnis von <see cref="ICleanupUnmonitors.ProcessPendingAsync"/>: erledigt, in diesem Durchgang gescheitert, danach noch offen.</summary>
+public sealed record CleanupUnmonitorOutcome(int Done, int Failed, int Remaining);
+
+/// <summary>Platzhalter (Welle 0b) bis <c>m4-arr-delete</c>: erledigt nichts, meldet die Zahl der offenen Pflichten.</summary>
+public sealed class NoCleanupUnmonitors(IDbContextFactory<SnugshelfDbContext> contexts) : ICleanupUnmonitors
+{
+    public async Task<CleanupUnmonitorOutcome> ProcessPendingAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var open = await db.ArrUnmonitorPending.CountAsync(cancellationToken).ConfigureAwait(false);
+        return new CleanupUnmonitorOutcome(0, 0, open);
+    }
 }
 
 /// <summary>Je Aktion die zuletzt registrierte Umsetzung.</summary>
@@ -84,7 +145,8 @@ public sealed class UnavailableCleanupAction(CleanupAction action) : ICleanupAct
     public Task<string?> CheckArmAsync(CleanupArmContext context, CancellationToken cancellationToken) =>
         Task.FromResult<string?>(CleanupErrors.ActionUnavailable);
 
-    public Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken) => Task.FromResult(new CleanupPlan([], 0));
+    public Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken) =>
+        Task.FromResult(CleanupPlan.Fail(CleanupErrors.ActionUnavailable, $"The action {action} is not available in this version."));
 
     public Task<CleanupStepResult> ExecuteStepAsync(CleanupExecution execution, CleanupPlan plan, CancellationToken cancellationToken) =>
         Task.FromResult(CleanupStepResult.Fail(CleanupErrors.ActionUnavailable, $"The action {action} is not available in this version."));

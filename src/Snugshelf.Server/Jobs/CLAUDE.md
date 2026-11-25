@@ -11,3 +11,4 @@ Aus `src/Snugshelf.Server/CLAUDE.md` verschoben (M2 Nachzug). Scheduler-Grundlag
 ## Jobs und Zugriff (M1 Welle 0b)
 - `JobScheduler.JobContext.SetResult` hält die Zähler im Speicher, `RunAsync` schreibt sie mit dem Endzustand nach `Job.Result` (`JobResults.Write`: sortiert, höchstens 100 Schlüssel). `JobView.Result` liest sie per `JobResults.Read`.
 - `LibraryAccessService.SetAsync` schreibt bei jeder Änderung `LibraryAccessChanged` in derselben `SaveChanges` (Actor = FK auf `User`, Tests brauchen eine echte Admin-Zeile, wie `ItemHost`).
+- `IJobScheduler.ReleaseWaitingAsync(jobId, parameters?)` (M4, `approve`): bedingtes Update `WaitingForApproval` → `Queued` (optional neue `Parameters`) unter `_enqueueLock`, dann in die Warteschlange und `JobChanged`. Ein Handler, der seine Zeile selbst auf `WaitingForApproval` setzt, bleibt so stehen: `FinishedAt` nur bei Endzuständen, `Progress` 1 nur bei `Succeeded`. Tests in `IntegrationTests/Jobs/JobSchedulerTests`.

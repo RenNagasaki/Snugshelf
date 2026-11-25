@@ -28,5 +28,20 @@
     "hasFile": true,
     "monitored": false,
     "unverifiedSceneNumbering": false
+  },
+  {
+    "id": 1103,
+    "seriesId": 11,
+    "tvdbId": 9350003,
+    "episodeFileId": 0,
+    "seasonNumber": 1,
+    "episodeNumber": 3,
+    "title": "Melt",
+    "airDate": "2019-03-15",
+    "airDateUtc": "2019-03-16T02:00:00Z",
+    "runtime": 45,
+    "hasFile": false,
+    "monitored": true,
+    "unverifiedSceneNumbering": false
   }
 ]
