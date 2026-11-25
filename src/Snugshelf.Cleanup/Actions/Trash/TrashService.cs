@@ -27,7 +27,7 @@ public sealed record TrashResult<T>(T? Value, int Status, string? Code = null, s
 /// für einen Eintrag ein (D54).
 /// </summary>
 public sealed class TrashService(
-    IDbContextFactory<SnugshelfDbContext> contexts, IJobLock locks, IJobScheduler scheduler, ILibraryFileSystem files, IAdminNotices notices,
+    IDbContextFactory<SnugshelfDbContext> contexts, IJobLock locks, IJobScheduler scheduler, ILibraryFileSystem files, ILibraryVolumes volumes, IAdminNotices notices,
     CleanupScanRequests scans, TimeProvider time)
 {
     public async Task<TrashResult<TrashEntryView>> RestoreAsync(Guid id, Guid actorId, CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ public sealed class TrashService(
         var original = LibraryPathGuard.Resolve([folder.Path], entry.OriginalPath);
         if (root is null || trash is null || original is null || !TrashLayout.IsInTrash(trash, root) || ArrPaths.IsUnder(original, TrashLayout.Root(root)))
             return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.PathOutside, "A path of the entry is outside its library folder.");
-        if (!files.FolderExists(root))
+        if (!volumes.Exists(root))
             return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.MountMissing, $"The library folder {root} is missing.");
         if (files.Exists(original))
             return await TargetExistsAsync(entry, original).ConfigureAwait(false);

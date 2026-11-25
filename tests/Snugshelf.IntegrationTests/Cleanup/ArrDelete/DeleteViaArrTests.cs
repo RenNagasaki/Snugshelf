@@ -120,26 +120,6 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         Assert.True(File.Exists(h.Files[311].Path));
     }
 
-    /// <summary>Wirft an einer Stelle wie ein Absturz; davor oder danach die echte Aktion.</summary>
-    private sealed class CrashingAction(ICleanupAction inner, Func<CleanupExecution, CleanupStepResult?, bool> crash) : ICleanupAction
-    {
-        public CleanupAction Action => inner.Action;
-
-        public Task<string?> CheckArmAsync(CleanupArmContext context, CancellationToken cancellationToken) => inner.CheckArmAsync(context, cancellationToken);
-
-        public Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken) => inner.PrepareAsync(execution, cancellationToken);
-
-        public async Task<CleanupStepResult> ExecuteStepAsync(CleanupExecution execution, CleanupPlan plan, CancellationToken cancellationToken)
-        {
-            if (crash(execution, null))
-                throw new IOException("power cut before the step");
-            var result = await inner.ExecuteStepAsync(execution, plan, cancellationToken);
-            if (crash(execution, result))
-                throw new IOException("power cut before the commit");
-            return result;
-        }
-    }
-
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task An_abort_after_the_deletes_resumes_at_the_unmonitor_and_the_open_duty_is_processed(DatabaseKind kind) =>

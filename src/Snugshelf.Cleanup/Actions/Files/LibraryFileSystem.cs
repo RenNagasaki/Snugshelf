@@ -35,17 +35,10 @@ public readonly record struct LibraryFileOutcome(LibraryFileResult Result, strin
 /// Dateisystem der Bibliotheksordner für die Lösch-Aktionen (M4 <c>m4-actions</c>, Review H-7, N-1). Die einzige Stelle, die
 /// in <c>Snugshelf.Cleanup</c> Dateien verschiebt oder löscht, damit Tests EXDEV, EACCES und read-only nachstellen können.
 /// Verschoben wird nie über <c>File.Move</c>/<c>Directory.Move</c> (kopiert bei EXDEV und überschreibt), sondern nur über
-/// <see cref="RenameNoReplace"/>. Für den Nachzug so geschnitten, dass es mit dem Mount-Check des Laufs und dem freien
-/// Platz aus <c>m4-rules</c> zu einem <c>ILibraryVolumes</c> zusammengehen kann (<see cref="FolderExists"/>, <see cref="IsReadOnly"/>).
+/// <see cref="RenameNoReplace"/>. Ordner prüft <see cref="ILibraryVolumes"/> (da, leer, beschreibbar, freier Platz).
 /// </summary>
 public interface ILibraryFileSystem
 {
-    /// <summary>Gibt es den Ordner (Bibliotheksordner gemountet)?</summary>
-    bool FolderExists(string path);
-
-    /// <summary>Lässt sich im Ordner nichts anlegen (read-only Mount oder ohne Schreibrecht)? Schreibtest mit einer Probedatei.</summary>
-    bool IsReadOnly(string folder);
-
     /// <summary>Liegt dort etwas (Datei, Ordner oder Symlink, auch ein toter)? Wie <c>lstat</c>.</summary>
     bool Exists(string path);
 
@@ -69,30 +62,9 @@ public interface ILibraryFileSystem
 /// <summary>Echte Umsetzung über libc (Linux und macOS, das Image ist Linux).</summary>
 public sealed partial class LibraryFileSystem : ILibraryFileSystem
 {
-    public const string ProbePrefix = ".snugshelf-write-probe-";
-
     // glibc liefert libc.so.6 (libc.so ist dort oft nur ein Linker-Skript), sonst die übliche Suche (musl, macOS).
     static LibraryFileSystem() => NativeLibrary.SetDllImportResolver(typeof(LibraryFileSystem).Assembly, (name, assembly, path) =>
         name == Native.Libc && OperatingSystem.IsLinux() && NativeLibrary.TryLoad("libc.so.6", assembly, path, out var handle) ? handle : IntPtr.Zero);
-
-    public bool FolderExists(string path) => Directory.Exists(path);
-
-    public bool IsReadOnly(string folder)
-    {
-        var probe = Path.Combine(folder, ProbePrefix + Guid.NewGuid().ToString("N"));
-        try
-        {
-            using (File.Create(probe, 1, FileOptions.None))
-            {
-            }
-            File.Delete(probe);
-            return false;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
-    }
 
     public bool Exists(string path) => File.Exists(path) || Directory.Exists(path) || new FileInfo(path).LinkTarget is not null;
 

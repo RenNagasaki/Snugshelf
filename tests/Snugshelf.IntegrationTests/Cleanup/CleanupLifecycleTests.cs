@@ -48,6 +48,14 @@ public sealed class CleanupLifecycleTests(PostgresFixture postgres)
         return new Seed(library.Id, armed, dry, pending, executing);
     }
 
+    /// <summary>Läuft, bis der Host endet.</summary>
+    private sealed class HeldJob(string kind) : IJobHandler
+    {
+        public string Kind => kind;
+
+        public Task RunAsync(IJobContext context, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
     private static async Task AddUnmonitorAsync(ItemHost host)
     {
         await using var db = await host.ContextAsync();
@@ -61,7 +69,9 @@ public sealed class CleanupLifecycleTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Interrupted_runs_and_executing_candidates_resume_after_a_crash(DatabaseKind kind)
     {
-        await using var host = await ItemHost.StartAsync(kind, postgres);
+        // Eingestellte Läufe bleiben aktiv: Sonst arbeitet der Scheduler UnmonitorOnly ab, bevor der zweite Aufruf unten prüft,
+        // und stellt bei weiter offener Pflicht zu Recht einen neuen ein (wackliger Test, Postgres, m4-rules-Bericht).
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<IJobHandler>(new HeldJob(JobKinds.CleanupRun)));
         var seed = await SeedAsync(host);
         await AddUnmonitorAsync(host);
         var crashed = new Job { Kind = JobKinds.CleanupRun, State = JobState.Interrupted, CreatedAt = T0, TargetType = JobTargetTypes.CleanupRule, TargetId = seed.Armed.Id };

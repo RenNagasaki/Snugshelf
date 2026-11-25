@@ -323,6 +323,25 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
         Assert.All(changes, c => Assert.Null(c.DeleteAt));
         var badges = await host.Service<IItemCleanupInfo>().GetAsync(Snugshelf.Core.Items.ItemViewer.Admin(host.AdminId), [s.Item.Id], Ct);
         Assert.Equal((null, CleanupAction.NotifyOnly), (badges[s.Item.Id].DeleteAt, badges[s.Item.Id].Action));
+        // R-N10: ein Hinweis je Regel, nur für neue Kandidaten (der zweite Lauf fand keinen neuen und zählt nicht hoch).
+        await using var db = await host.ContextAsync();
+        var notice = await db.AdminNotices.SingleAsync(n => n.Code == CleanupErrors.NotifyCandidates, Ct);
+        Assert.Equal(("cleanup-notify:" + s.Rule.Id.ToString("D"), 1, AdminNoticeSeverity.Info), (notice.Scope, notice.Count, notice.Severity));
+        Assert.Contains("1 new candidate(s)", notice.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_deleting_rule_raises_no_notify_notice(DatabaseKind kind)
+    {
+        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteFiles, graceDays: 7);
+        await using var host = s.Host;
+
+        await host.RunRuleAsync(s.Rule.Id);
+
+        Assert.Single(await host.CandidatesAsync());
+        await using var db = await host.ContextAsync();
+        Assert.False(await db.AdminNotices.AnyAsync(n => n.Code == CleanupErrors.NotifyCandidates, Ct));
     }
 
     [Theory]

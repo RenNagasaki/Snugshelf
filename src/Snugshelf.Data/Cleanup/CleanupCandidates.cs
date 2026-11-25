@@ -19,6 +19,9 @@ public sealed class CandidateChange(IEventBus events) : IAfterCommit
     /// <summary>Treffer, die wegen eines aktiven Kandidaten an einem Vorfahren keinen eigenen bekamen.</summary>
     public int Skipped { get; internal set; }
 
+    /// <summary>Davon neu angelegte Kandidaten (<c>CreateOrMergeAsync</c>), für den Hinweis <c>cleanup.notify_candidates</c>.</summary>
+    public int Created { get; internal set; }
+
     internal void Add(CleanupCandidate candidate) => _changed.Add(new CleanupCandidateChanged(candidate.Id, candidate.ItemId, candidate.LibraryId,
         candidate.State, CleanupCandidateStates.IsActive(candidate.State) && candidate.Action != CleanupAction.NotifyOnly ? candidate.DeleteAt : null));
 
@@ -165,6 +168,7 @@ public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
                 };
                 db.CleanupCandidates.Add(existing);
                 active.Add(existing);
+                change.Created++;
             }
             else
             {

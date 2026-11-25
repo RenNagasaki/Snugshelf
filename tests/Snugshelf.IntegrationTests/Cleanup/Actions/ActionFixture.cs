@@ -27,12 +27,6 @@ internal sealed class FaultyFileSystem : ILibraryFileSystem
 
     public LibraryFileResult? DeleteFault { get; set; }
 
-    public bool ReadOnly { get; set; }
-
-    public bool FolderExists(string path) => _real.FolderExists(path);
-
-    public bool IsReadOnly(string folder) => ReadOnly || _real.IsReadOnly(folder);
-
     public bool Exists(string path) => _real.Exists(path);
 
     public LibraryFileOutcome DeleteFile(string path) => DeleteFault is { } fault ? new LibraryFileOutcome(fault, "fault") : _real.DeleteFile(path);

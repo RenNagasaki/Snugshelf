@@ -88,6 +88,9 @@
       "trash_busy": "The trash is being emptied. Please try again later.",
       "trash_target_exists": "A file already exists at the original location, it is not overwritten.",
       "trash_done": "This entry was already restored or purged.",
+      "trash_orphaned": "Files in the trash have no entry. They are left alone and never deleted automatically.",
+      "trash_lost": "A file of the candidate was neither at its place nor in the trash. It counts as deleted.",
+      "notify_candidates": "A notify-only rule found new candidates. Nothing is deleted.",
       "trash_left": "Files of the removed folder are still in the trash and are no longer managed."
     },
     "keep": {

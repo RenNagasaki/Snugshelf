@@ -12,15 +12,15 @@ namespace Snugshelf.Cleanup.Actions.Files;
 /// </summary>
 public static class CleanupArmChecks
 {
-    public static string? CheckFolders(CleanupArmContext context, ILibraryFileSystem files)
+    public static string? CheckFolders(CleanupArmContext context, ILibraryVolumes volumes)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(volumes);
         foreach (var folder in context.Folders)
         {
-            if (!files.FolderExists(folder.Path))
+            if (!volumes.Exists(folder.Path))
                 return CleanupErrors.MountMissing;
-            if (files.IsReadOnly(folder.Path))
+            if (volumes.IsReadOnly(folder.Path))
                 return CleanupErrors.RuleReadOnlyMount;
         }
         return null;
@@ -42,12 +42,12 @@ public static class CleanupArmChecks
 /// Bibliotheksordner entfernen (nie den Ordner selbst, nie <c>.snugshelf-trash</c>) → <c>FilesDeleted</c> → <c>Done</c>.
 /// Schreibt nie <c>MediaFile</c>/<c>MediaVersion</c>/<c>Item</c> (D106 (6)), die Schleife meldet die Dateien dem Scan.
 /// </summary>
-public sealed class DeleteFilesAction(CleanupFileSet fileSet, ILibraryFileSystem files) : ICleanupAction
+public sealed class DeleteFilesAction(CleanupFileSet fileSet, ILibraryFileSystem files, ILibraryVolumes volumes) : ICleanupAction
 {
     public CleanupAction Action => CleanupAction.DeleteFiles;
 
     public Task<string?> CheckArmAsync(CleanupArmContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(CleanupArmChecks.CheckFolders(context, files));
+        Task.FromResult(CleanupArmChecks.CheckFolders(context, volumes));
 
     public Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken) => fileSet.PlanAsync(execution, cancellationToken);
 

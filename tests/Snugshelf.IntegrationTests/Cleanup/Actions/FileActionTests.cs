@@ -252,7 +252,7 @@ public sealed class FileActionTests(PostgresFixture postgres)
         Assert.Equal((files[0].Id, moved, files[0].Path), (entry.MediaFileId, entry.TrashPath, entry.OriginalPath));
         Assert.True(File.Exists(moved));
         await using var db = await f.ContextAsync();
-        Assert.False(await db.AdminNotices.AnyAsync(n => n.Code == CleanupErrors.TrashNotFound, Ct));
+        Assert.False(await db.AdminNotices.AnyAsync(n => n.Code == CleanupErrors.TrashLost, Ct));
     }
 
     [Theory]
@@ -270,7 +270,7 @@ public sealed class FileActionTests(PostgresFixture postgres)
         Assert.Equal([files[0].Id], result.FilesDeleted.Select(d => d.MediaFileId));
         Assert.Empty(await f.TrashAsync());
         await using var db = await f.ContextAsync();
-        var notice = await db.AdminNotices.SingleAsync(n => n.Code == CleanupErrors.TrashNotFound, Ct);
+        var notice = await db.AdminNotices.SingleAsync(n => n.Code == CleanupErrors.TrashLost, Ct);
         Assert.Contains(files[0].Path, notice.Message, StringComparison.Ordinal);
     }
 

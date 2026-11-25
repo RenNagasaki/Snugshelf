@@ -31,7 +31,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
 
     private ArrDeleteHost(ItemHost host, FakeArrHandler arr) => (Host, Arr) = (host, arr);
 
-    public ItemHost Host { get; }
+    public ItemHost Host { get; private set; }
 
     public FakeArrHandler Arr { get; }
 
@@ -61,12 +61,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     public static async Task<ArrDeleteHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, string movieTmdb = "800031")
     {
         var arr = new FakeArrHandler { Scenario = new FakeArrScenario() };
-        var host = await ItemHost.StartAsync(kind, postgres, s =>
-        {
-            s.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
-            s.AddSingleton<IJobHandler>(new NoJob(JobKinds.Scan));
-            s.AddSingleton<IJobHandler>(new NoJob(JobKinds.MetadataRefresh));
-        });
+        var host = await ItemHost.StartAsync(kind, postgres, Services(arr));
         var running = new ArrDeleteHost(host, arr) { Movies = host.Folder("movies"), Tv = host.Folder("tv") };
         running.Scenario.Mappings["/movies"] = running.Movies;
         running.Scenario.Mappings["/tv"] = running.Tv;
@@ -78,6 +73,16 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
         arr.Log.Clear();
         return running;
     }
+
+    private static Action<IServiceCollection> Services(FakeArrHandler arr) => s =>
+    {
+        s.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
+        s.AddSingleton<IJobHandler>(new NoJob(JobKinds.Scan));
+        s.AddSingleton<IJobHandler>(new NoJob(JobKinds.MetadataRefresh));
+    };
+
+    /// <summary>Neustart auf derselben DB mit demselben *arr (Startschritt 12, Wiederaufnahme der Jobs).</summary>
+    public async Task RestartAsync() => Host = await Host.RestartAsync(Services(Arr));
 
     private async Task<Guid> CreateInstanceAsync(ArrKind kind, string url, string from, string to)
     {
@@ -220,12 +225,33 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     public List<string> Writes() => [.. Arr.Log.Where(r => r.Method != HttpMethod.Get).Select(r => r.ToString())];
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
+}
 
-    private sealed class NoJob(string kind) : IJobHandler
+/// <summary>Job-Art ohne Wirkung (Scan, Metadaten-Abruf), damit im Test nur die Lösch-Regeln Dateien und Items ändern.</summary>
+internal sealed class NoJob(string kind) : IJobHandler
+{
+    public string Kind => kind;
+
+    public Task RunAsync(IJobContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+/// <summary>Wirft an einer Stelle wie ein Absturz; davor oder danach die echte Aktion.</summary>
+internal sealed class CrashingAction(ICleanupAction inner, Func<CleanupExecution, CleanupStepResult?, bool> crash) : ICleanupAction
+{
+    public CleanupAction Action => inner.Action;
+
+    public Task<string?> CheckArmAsync(CleanupArmContext context, CancellationToken cancellationToken) => inner.CheckArmAsync(context, cancellationToken);
+
+    public Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken) => inner.PrepareAsync(execution, cancellationToken);
+
+    public async Task<CleanupStepResult> ExecuteStepAsync(CleanupExecution execution, CleanupPlan plan, CancellationToken cancellationToken)
     {
-        public string Kind => kind;
-
-        public Task RunAsync(IJobContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+        if (crash(execution, null))
+            throw new IOException("power cut before the step");
+        var result = await inner.ExecuteStepAsync(execution, plan, cancellationToken);
+        if (crash(execution, result))
+            throw new IOException("power cut before the commit");
+        return result;
     }
 }
 

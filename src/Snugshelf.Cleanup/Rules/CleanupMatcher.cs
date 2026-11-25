@@ -34,7 +34,7 @@ public sealed class CleanupMatcher(
     IKeepExceptions keeps,
     IActiveSessions sessions,
     IArrClient arr,
-    ILibraryVolumeSpace volumes,
+    ILibraryVolumes volumes,
     SnugshelfSettings settings,
     TimeProvider time) : ICleanupMatcher
 {

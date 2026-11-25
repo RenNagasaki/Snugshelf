@@ -11,7 +11,7 @@ public sealed record CleanupVersionSnapshot(Guid Id, Guid ItemId, long Bytes, in
 
 /// <summary>
 /// Ein Item, wie die Auswertung es sieht. <see cref="ReactivatedAt"/> ist schon die wirksame Reaktivierung (Maximum über
-/// das Item und seine Vorfahren), Namen von Genre, Tag und Sammlung in der Vergleichsform (<see cref="CleanupNames.Key"/>).
+/// das Item und seine Vorfahren), Namen von Genre, Tag und Sammlung in der Vergleichsform (<see cref="TextKeys.NameKey"/>).
 /// </summary>
 public sealed record CleanupItemSnapshot(
     Guid Id,
@@ -129,16 +129,10 @@ public static class CleanupHoldReasons
     public const string Continuing = "continuing";
 }
 
-/// <summary>Vergleichsform von Genre-, Tag- und Sammlungsnamen (wie <c>Metadata.Refresh.MetadataLinks.Key</c>, das hier nicht erreichbar ist).</summary>
+/// <summary>Mengen von Namen in der Vergleichsform <see cref="TextKeys.NameKey"/>.</summary>
 public static class CleanupNames
 {
     public static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
 
-    public static string Key(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        return name.Trim().ToLowerInvariant();
-    }
-
-    public static IReadOnlySet<string> Keys(params string[] names) => new HashSet<string>(names.Select(Key), StringComparer.Ordinal);
+    public static IReadOnlySet<string> Keys(params string[] names) => new HashSet<string>(names.Select(TextKeys.NameKey), StringComparer.Ordinal);
 }

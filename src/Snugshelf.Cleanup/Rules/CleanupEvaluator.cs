@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 
 namespace Snugshelf.Cleanup.Rules;
 
@@ -162,7 +163,7 @@ public static class CleanupEvaluator
     private static Tri Names(string op, JsonElement? value, IEnumerable<string> keys)
     {
         var have = keys.ToHashSet(StringComparer.Ordinal);
-        var hit = value!.Value.EnumerateArray().Any(e => have.Contains(CleanupNames.Key(e.GetString()!)));
+        var hit = value!.Value.EnumerateArray().Any(e => have.Contains(TextKeys.NameKey(e.GetString()!)));
         return Bool(op == CleanupConditionOps.In ? hit : !hit);
     }
 
@@ -261,8 +262,8 @@ public static class CleanupEvaluator
 }
 
 /// <summary>
-/// Auflösungsklassen der Bedingung <c>resolution</c> (<see cref="CleanupConditionOps.Resolutions"/>) mit ~5 % Spielraum wie
-/// <c>Metadata.Items.ItemResolutions</c> (beschnittene Filme), und „bessere Version“ für <c>hasNewerVersion</c>.
+/// Auflösungsklassen der Bedingung <c>resolution</c> (<see cref="CleanupConditionOps.Resolutions"/>, Grenzen aus
+/// <see cref="VideoResolutions"/>) und „bessere Version“ für <c>hasNewerVersion</c>.
 /// </summary>
 public static class CleanupResolutions
 {
@@ -280,17 +281,7 @@ public static class CleanupResolutions
     public static int Rank(CleanupVersionSnapshot version)
     {
         ArgumentNullException.ThrowIfNull(version);
-        var height = version.Height ?? 0;
-        var width = version.Width ?? 0;
-        if (height >= 2000 || width >= 3600)
-            return 4;
-        if (height >= 1000 || width >= 1800)
-            return 3;
-        if (height >= 680 || width >= 1200)
-            return 2;
-        if (height >= 450 || width >= 600)
-            return 1;
-        return 0;
+        return VideoResolutions.Rank(version.Height, version.Width);
     }
 
     /// <summary>Gibt es unter <paramref name="versions"/> eine andere mit höherer Klasse, bei gleicher Klasse höherer Bitrate?</summary>

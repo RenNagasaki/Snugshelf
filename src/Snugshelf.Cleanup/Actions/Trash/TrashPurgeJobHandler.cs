@@ -18,12 +18,12 @@ namespace Snugshelf.Cleanup.Actions.Trash;
 /// <c>trash-purge</c> (DELETION_RULES §Aktionen und „Nach einem Restore“, D52, D54, Plan <c>m4-actions</c>) unter dem Lock
 /// <c>trash</c>. Mit <see cref="TrashPurgeJobParameters.EntryId"/> genau dieser Eintrag (<c>DELETE /cleanup/trash/{id}</c>),
 /// sonst nächtlich je vorhandenem Bibliotheksordner: erst Abgleich mit <c>.snugshelf-trash</c> (Zeile ohne Datei →
-/// <c>PurgedAt</c>, Datei ohne Zeile → nie löschen, Hinweis <c>cleanup.trash_left</c> mit Pfad und Zahl), dann Einträge
+/// <c>PurgedAt</c>, Datei ohne Zeile → nie löschen, Hinweis <c>cleanup.trash_orphaned</c> mit Pfad und Zahl), dann Einträge
 /// über <c>Cleanup:TrashRetentionDays</c> löschen, zuletzt leere Datums- und Schlüsselordner. Ein fehlender Ordner (Mount
 /// weg) wird übersprungen, seine Zeilen bleiben. Audit <c>TrashPurged</c> mit <c>trashEntryId</c> und <c>path</c>.
 /// </summary>
 public sealed class TrashPurgeJobHandler(
-    IDbContextFactory<SnugshelfDbContext> contexts, IJobLock locks, ILibraryFileSystem files, IServiceProvider services, TimeProvider time) : IJobHandler
+    IDbContextFactory<SnugshelfDbContext> contexts, IJobLock locks, ILibraryFileSystem files, ILibraryVolumes volumes, IServiceProvider services, TimeProvider time) : IJobHandler
 {
     /// <summary>So viele Pfade nennt der Hinweis über Dateien ohne Zeile höchstens.</summary>
     public const int NoticePathLimit = 10;
@@ -63,7 +63,7 @@ public sealed class TrashPurgeJobHandler(
         if (entry.RestoredAt is not null || entry.PurgedAt is not null)
             throw new JobFailedException(CleanupErrors.TrashDone, "The entry was already restored or purged.");
         var folder = await db.LibraryFolders.AsNoTracking().SingleAsync(f => f.Id == entry.LibraryFolderId, cancellationToken).ConfigureAwait(false);
-        if (ArrPaths.NormalizeLocal(folder.Path) is not { } root || !files.FolderExists(root))
+        if (ArrPaths.NormalizeLocal(folder.Path) is not { } root || !volumes.Exists(root))
             throw new JobFailedException(CleanupErrors.MountMissing, $"The library folder {folder.Path} is missing.");
         if (Purge(db, entry, root, now, counters) is { } code)
             throw new JobFailedException(code, $"{entry.TrashPath} could not be deleted.");
@@ -78,7 +78,7 @@ public sealed class TrashPurgeJobHandler(
         {
             if (cancellationToken.IsCancellationRequested)
                 break;
-            if (ArrPaths.NormalizeLocal(folder.Path) is not { } root || !files.FolderExists(root))
+            if (ArrPaths.NormalizeLocal(folder.Path) is not { } root || !volumes.Exists(root))
             {
                 counters["skipped-folders"]++;
                 continue;
@@ -100,7 +100,7 @@ public sealed class TrashPurgeJobHandler(
             if (orphans.Count > 0)
             {
                 counters["orphaned"] += orphans.Count;
-                await AdminNoticeService.UpsertAsync(db, AdminNoticeSeverity.Warning, CleanupDataErrors.TrashLeft, folder.Id.ToString("D"),
+                await AdminNoticeService.UpsertAsync(db, AdminNoticeSeverity.Warning, CleanupErrors.TrashOrphaned, folder.Id.ToString("D"),
                     $"{orphans.Count} file(s) in {TrashLayout.Root(root)} have no trash entry and are left alone: "
                     + string.Join(", ", orphans.Take(NoticePathLimit)), now, cancellationToken).ConfigureAwait(false);
             }

@@ -103,11 +103,11 @@ public sealed class LibraryFileSystemTests : IDisposable
         Assert.SkipWhen(Environment.UserName == "root", "root ignores file permissions");
         var folder = Path.Combine(_root, "ro");
         Directory.CreateDirectory(folder);
-        Assert.False(_files.IsReadOnly(folder));
+        Assert.False(new LibraryVolumes().IsReadOnly(folder));
 
         File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
-        Assert.True(_files.IsReadOnly(folder));
+        Assert.True(new LibraryVolumes().IsReadOnly(folder));
         Assert.Empty(Directory.EnumerateFileSystemEntries(folder));
     }
 
@@ -129,21 +129,15 @@ public sealed class LibraryFileSystemTests : IDisposable
         Assert.False(TrashLayout.IsInTrash(_root + "/Film/film.mkv", _root));
     }
 
-    private sealed class FakeFolders(bool exists, bool readOnly) : ILibraryFileSystem
+    private sealed class FakeFolders(bool exists, bool readOnly) : ILibraryVolumes
     {
-        public bool FolderExists(string path) => exists;
+        public bool Exists(string folder) => exists;
+
+        public bool HasEntries(string folder) => exists;
 
         public bool IsReadOnly(string folder) => readOnly;
 
-        public bool Exists(string path) => throw new NotSupportedException();
-
-        public LibraryFileOutcome DeleteFile(string path) => throw new NotSupportedException();
-
-        public LibraryFileOutcome CreateDirectory(string path) => throw new NotSupportedException();
-
-        public bool DeleteEmptyDirectory(string path) => throw new NotSupportedException();
-
-        public LibraryFileOutcome RenameNoReplace(string source, string target) => throw new NotSupportedException();
+        public double? FreePercent(string folder) => null;
     }
 
     private static CleanupArmContext Context(CleanupConditionNode conditions) =>
@@ -160,7 +154,7 @@ public sealed class LibraryFileSystemTests : IDisposable
     {
         var files = new FakeFolders(exists, readOnly);
         var set = new CleanupFileSet(null!, files);
-        ICleanupAction[] actions = [new DeleteFilesAction(set, files), new MoveToTrashAction(set, files, null!, TimeProvider.System)];
+        ICleanupAction[] actions = [new DeleteFilesAction(set, null!, files), new MoveToTrashAction(set, null!, files, null!, TimeProvider.System)];
 
         foreach (var action in actions)
             Assert.Equal(expected, await action.CheckArmAsync(Context(CleanupConditions.Empty), Ct));
@@ -172,15 +166,15 @@ public sealed class LibraryFileSystemTests : IDisposable
         var files = new FakeFolders(exists: true, readOnly: false);
         var set = new CleanupFileSet(null!, files);
 
-        Assert.Equal(CleanupErrors.RuleActionInvalid, await new MoveToTrashAction(set, files, null!, TimeProvider.System).CheckArmAsync(Context(DiskFree()), Ct));
-        Assert.Null(await new DeleteFilesAction(set, files).CheckArmAsync(Context(DiskFree()), Ct));
+        Assert.Equal(CleanupErrors.RuleActionInvalid, await new MoveToTrashAction(set, null!, files, null!, TimeProvider.System).CheckArmAsync(Context(DiskFree()), Ct));
+        Assert.Null(await new DeleteFilesAction(set, null!, files).CheckArmAsync(Context(DiskFree()), Ct));
     }
 
     [Fact]
     public void MoveToTrash_holds_the_trash_lock_through_the_step_loop()
     {
         var files = new FakeFolders(exists: true, readOnly: false);
-        Assert.Equal(["trash"], new MoveToTrashAction(new CleanupFileSet(null!, files), files, null!, TimeProvider.System).StepLockKeys);
-        Assert.Empty(((ICleanupAction)new DeleteFilesAction(new CleanupFileSet(null!, files), files)).StepLockKeys);
+        Assert.Equal(["trash"], new MoveToTrashAction(new CleanupFileSet(null!, files), null!, files, null!, TimeProvider.System).StepLockKeys);
+        Assert.Empty(((ICleanupAction)new DeleteFilesAction(new CleanupFileSet(null!, files), null!, files)).StepLockKeys);
     }
 }

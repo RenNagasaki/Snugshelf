@@ -11,7 +11,7 @@ namespace Snugshelf.Metadata.Refresh;
 /// </summary>
 public static class MetadataLinks
 {
-    public static string Key(string name) => name.Trim().ToLowerInvariant();
+    public static string Key(string name) => Core.Items.TextKeys.NameKey(name);
 
     /// <summary>Setzt die externen IDs auf <paramref name="wanted"/>. <c>true</c>, wenn sich etwas geändert hat (<c>ItemIdentityChanged</c>).</summary>
     public static async Task<bool> SetExternalIdsAsync(

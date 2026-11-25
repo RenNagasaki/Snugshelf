@@ -24,12 +24,12 @@ public static class ItemResolutions
     public const string Uhd = "uhd";
 
     /// <summary>Ab hier <see cref="Hd"/> (720 Zeilen bzw. 1280 Spalten, je ~5 % darunter).</summary>
-    public const int HdHeight = 680;
-    public const int HdWidth = 1200;
+    public const int HdHeight = VideoResolutions.HdHeight;
+    public const int HdWidth = VideoResolutions.HdWidth;
 
     /// <summary>Ab hier <see cref="Uhd"/> (2160 Zeilen bzw. 3840 Spalten, je ~5 % darunter).</summary>
-    public const int UhdHeight = 2000;
-    public const int UhdWidth = 3600;
+    public const int UhdHeight = VideoResolutions.UhdHeight;
+    public const int UhdWidth = VideoResolutions.UhdWidth;
 
     public static bool IsKnown(string value) => value is Sd or Hd or Uhd;
 }

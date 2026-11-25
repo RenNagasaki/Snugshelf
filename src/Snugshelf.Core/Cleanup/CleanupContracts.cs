@@ -113,6 +113,15 @@ public static class CleanupErrors
     public const string TrashTargetExists = "cleanup.trash_target_exists";
     public const string TrashDone = "cleanup.trash_done";
 
+    /// <summary>Hinweis von <c>trash-purge</c>: Datei in <c>.snugshelf-trash</c> ohne <c>TrashEntry</c>, bleibt liegen (D52).</summary>
+    public const string TrashOrphaned = "cleanup.trash_orphaned";
+
+    /// <summary>Hinweis von <c>MoveToTrash</c> beim Fortsetzen: Quelle weg und auch nicht im Papierkorb, gilt als gelöscht.</summary>
+    public const string TrashLost = "cleanup.trash_lost";
+
+    /// <summary>Hinweis je Regel mit <c>NotifyOnly</c>: Lauf hat neue Kandidaten gemeldet (Re-Review R-N10).</summary>
+    public const string NotifyCandidates = "cleanup.notify_candidates";
+
     public const string KeepQuotaExceeded = "keep.quota_exceeded";
     public const string KeepNotFound = "keep.not_found";
     public const string KeepAdminOnly = "keep.admin_only";

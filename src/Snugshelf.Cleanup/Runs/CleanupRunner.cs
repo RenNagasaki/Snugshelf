@@ -40,6 +40,7 @@ public sealed partial class CleanupRunner(
     IHistorySync historySync,
     IActiveSessions sessions,
     IAdminNotices notices,
+    ILibraryVolumes volumes,
     IEventBus events,
     TimeProvider time,
     ILogger<CleanupRunner> logger) : IJobHandler
@@ -162,7 +163,7 @@ public sealed partial class CleanupRunner(
                 await RecordDryRunAsync(run.Id, matches, cancellationToken).ConfigureAwait(false);
                 return false;
             }
-            await MergeCandidatesAsync(rule, run.Id, matches, counters, cancellationToken).ConfigureAwait(false);
+            await MergeCandidatesAsync(rule, run.Id, matches, now, counters, cancellationToken).ConfigureAwait(false);
         }
         else if (rule.DryRun)
         {
@@ -186,7 +187,7 @@ public sealed partial class CleanupRunner(
                              where link.RuleId == rule.Id && library.DeletingAt == null
                              select new { library.Id, library.Name, folder.Path })
             .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var missing = folders.Where(f => !HasEntries(f.Path)).ToList();
+        var missing = folders.Where(f => !volumes.HasEntries(f.Path)).ToList();
         if (missing.Count == 0)
             return;
         var now = time.GetUtcNow();
@@ -203,18 +204,6 @@ public sealed partial class CleanupRunner(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         Publish(run);
         throw new JobFailedException(CleanupErrors.MountMissing, $"{missing.Count} library folder(s) of rule {rule.Id} are missing or empty.");
-    }
-
-    private static bool HasEntries(string path)
-    {
-        try
-        {
-            return Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     /// <summary>DryRun (D106 (2)): nur Zähler und <c>CleanupRunItem</c>, keine Kandidaten.</summary>
@@ -242,11 +231,11 @@ public sealed partial class CleanupRunner(
     /// Scharfe Regel: Treffer → <c>CreateOrMergeAsync</c>, Kandidaten der Regel ohne Treffer → <c>DetachRuleAsync</c> (H-9).
     /// Treffer an Items mit einem <c>Failed</c>-Kandidaten, der schon Dateien gelöscht hat oder noch wiederholt wird, fallen
     /// vorher heraus (R-M3): dort geht es nur über <c>RetryAsync</c> weiter. Ebenso Items mit wirksamer Markierung (<c>IKeepExceptions</c>).
+    /// <paramref name="now"/> ist der Zeitpunkt des Laufs, derselbe wie für die Fälligkeit danach: Schonfrist 0 wird im selben Lauf fällig.
     /// </summary>
-    private async Task MergeCandidatesAsync(CleanupRule rule, Guid runId, IReadOnlyList<CleanupMatch> matches, Dictionary<string, long> counters,
-        CancellationToken cancellationToken)
+    private async Task MergeCandidatesAsync(CleanupRule rule, Guid runId, IReadOnlyList<CleanupMatch> matches, DateTimeOffset now,
+        Dictionary<string, long> counters, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
         CandidateChange created, detached;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -284,6 +273,12 @@ public sealed partial class CleanupRunner(
         detached.Committed();
         counters["cleanup.candidates"] = created.Count;
         counters["cleanup.detached"] = detached.Count;
+        if (rule.Action == CleanupAction.NotifyOnly && created.Created > 0)
+        {
+            // R-N10: Eine meldende Regel löscht nie, der Hinweis ist ihr einziger Ausgang neben der Kandidatenliste.
+            await notices.RaiseAsync(AdminNoticeSeverity.Info, CleanupErrors.NotifyCandidates, "cleanup-notify:" + rule.Id.ToString("D"),
+                $"Cleanup rule '{rule.Name}' reported {created.Created} new candidate(s); nothing is deleted.", cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

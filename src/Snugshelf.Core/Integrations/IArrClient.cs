@@ -91,9 +91,19 @@ public sealed record ArrCallResult<T>(ArrCallStatus Status, T? Value, string? Co
 {
     public bool IsOk => Status == ArrCallStatus.Ok;
 
+    /// <summary>Film, Serie, Staffel oder Datei ist der Instanz unbekannt (nicht die Instanz selbst, das ist <c>arr.not_found</c>).</summary>
+    public bool IsEntryNotFound => Status == ArrCallStatus.NotFound && Code == ArrCallCodes.EntryNotFound;
+
     public static ArrCallResult<T> Ok(T value) => new(ArrCallStatus.Ok, value);
 
     public static ArrCallResult<T> Fail(ArrCallStatus status, string code) => new(status, default, code);
+}
+
+/// <summary>Codes in <see cref="ArrCallResult{T}.Code"/>, die Aufrufer außerhalb von Integrations auswerten.</summary>
+public static class ArrCallCodes
+{
+    /// <summary>Film, Serie oder Episode ist der Instanz unbekannt (HTTP 404 bzw. kein Treffer).</summary>
+    public const string EntryNotFound = "arr.entry_not_found";
 }
 
 /// <summary>Art eines *arr-Eintrags.</summary>

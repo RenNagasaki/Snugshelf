@@ -178,7 +178,7 @@ public sealed class TrashTests(PostgresFixture postgres)
         Assert.NotNull((await EntryAsync(f, entry.Id)).PurgedAt);
         Assert.True(File.Exists(stray));
         await using var db = await f.ContextAsync();
-        var notice = await db.AdminNotices.SingleAsync(n => n.Code == CleanupDataErrors.TrashLeft, Ct);
+        var notice = await db.AdminNotices.SingleAsync(n => n.Code == CleanupErrors.TrashOrphaned, Ct);
         Assert.Equal(f.Folders[0].Id.ToString("D"), notice.Scope);
         Assert.Contains(stray, notice.Message, StringComparison.Ordinal);
         Assert.StartsWith("1 file(s)", notice.Message, StringComparison.Ordinal);
@@ -214,7 +214,7 @@ public sealed class TrashTests(PostgresFixture postgres)
         Assert.NotNull((await EntryAsync(f, old.Id)).PurgedAt);
         Assert.Null((await EntryAsync(f, fresh.Id)).PurgedAt);
         await using var check = await f.ContextAsync();
-        Assert.False(await check.AdminNotices.AnyAsync(n => n.Code == CleanupDataErrors.TrashLeft, Ct));
+        Assert.False(await check.AdminNotices.AnyAsync(n => n.Code == CleanupErrors.TrashOrphaned, Ct));
     }
 
     [Theory]

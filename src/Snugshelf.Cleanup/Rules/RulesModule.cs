@@ -11,7 +11,6 @@ public static class RulesModule
 {
     public static IServiceCollection AddSnugshelfCleanupRules(this IServiceCollection services)
     {
-        services.AddSingleton<ILibraryVolumeSpace, LibraryVolumeSpace>();
         services.AddSingleton<CleanupMatcher>();
         services.AddSingleton<ICleanupMatcher>(sp => sp.GetRequiredService<CleanupMatcher>());
         services.AddSingleton<CleanupRuleService>();

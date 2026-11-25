@@ -88,6 +88,9 @@
       "trash_busy": "Der Papierkorb wird gerade geleert. Bitte später erneut versuchen.",
       "trash_target_exists": "Am ursprünglichen Ort liegt schon eine Datei, sie wird nicht überschrieben.",
       "trash_done": "Dieser Eintrag ist schon zurückgeholt oder geleert.",
+      "trash_orphaned": "Im Papierkorb liegen Dateien ohne Eintrag. Sie bleiben liegen und werden nie automatisch gelöscht.",
+      "trash_lost": "Eine Datei des Kandidaten war weder an ihrem Ort noch im Papierkorb. Sie gilt als gelöscht.",
+      "notify_candidates": "Eine meldende Regel hat neue Kandidaten gefunden. Gelöscht wird nichts.",
       "trash_left": "Im entfernten Ordner liegen noch Dateien im Papierkorb, sie werden nicht mehr verwaltet."
     },
     "keep": {

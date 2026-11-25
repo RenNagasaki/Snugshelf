@@ -10,6 +10,13 @@ namespace Snugshelf.Core.Items;
 /// </summary>
 public static class TextKeys
 {
+    /// <summary>Vergleichsform von Genre-, Tag- und Sammlungsnamen (<c>NameKey</c> der Stammzeilen, Filter, Lösch-Regeln).</summary>
+    public static string NameKey(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.Trim().ToLowerInvariant();
+    }
+
     /// <summary>
     /// Faltet einen Text: NFKD, ohne Diakritika, <c>ß</c> → <c>ss</c>, Kleinbuchstaben (invariant), Leerraum zu einem
     /// Leerzeichen. Grundlage für <see cref="Item.SortKey"/> und <see cref="Item.SearchText"/> und für Suchbegriffe.

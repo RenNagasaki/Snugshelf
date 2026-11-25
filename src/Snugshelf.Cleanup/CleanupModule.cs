@@ -22,6 +22,7 @@ public static class CleanupModule
     {
         services.AddSingleton<ICleanupMatcher, NoCleanupMatcher>();
         services.AddSingleton<ILibraryPathGuard, LibraryPathGuard>();
+        services.AddSingleton<ILibraryVolumes, LibraryVolumes>();
         services.AddSingleton<CleanupScanRequests>();
         services.AddSingleton<CleanupActionRegistry>();
         services.AddSingleton<ICleanupAction, NotifyOnlyCleanupAction>();

@@ -25,7 +25,7 @@ public sealed record CleanupFileSetResult(IReadOnlyList<CleanupSetFile> Files, s
 /// <see cref="LibraryPathGuard.Resolve"/> (→ <c>cleanup.path_outside</c>), der Ordner der Datei muss da sein
 /// (→ <c>cleanup.mount_missing</c>). Liest <c>Item</c> direkt (Titel, <c>RemovedAt</c>, Zeile in <c>ItemVisibilityTests</c>).
 /// </summary>
-public sealed class CleanupFileSet(IDbContextFactory<SnugshelfDbContext> contexts, ILibraryFileSystem files)
+public sealed class CleanupFileSet(IDbContextFactory<SnugshelfDbContext> contexts, ILibraryVolumes volumes)
 {
     public async Task<CleanupFileSetResult> LoadAsync(CleanupExecution execution, CancellationToken cancellationToken)
     {
@@ -58,7 +58,7 @@ public sealed class CleanupFileSet(IDbContextFactory<SnugshelfDbContext> context
             if (LibraryPathGuard.Resolve([.. folders.Select(f => f.Path)], row.Path) is not { } path)
                 return CleanupFileSetResult.Fail(CleanupErrors.PathOutside, $"{row.Path} is not below a folder of the library or crosses a symlink.");
             var folder = roots.Where(f => ArrPaths.IsUnder(path, f.Root!)).MaxBy(f => f.Root!.Length);
-            if (!files.FolderExists(folder.Root!))
+            if (!volumes.Exists(folder.Root!))
                 return CleanupFileSetResult.Fail(CleanupErrors.MountMissing, $"The library folder {folder.Root} is missing.");
             result.Add(new CleanupSetFile(row.Id, row.ItemId, titles.GetValueOrDefault(row.ItemId, string.Empty), path, row.Size, folder.Id, folder.Root!));
         }

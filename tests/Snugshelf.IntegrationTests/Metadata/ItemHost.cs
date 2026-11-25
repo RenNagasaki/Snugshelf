@@ -35,7 +35,7 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
 
     public TestHost Host => host;
 
-    public Guid AdminId { get; } = Guid.CreateVersion7();
+    public Guid AdminId { get; private init; } = Guid.CreateVersion7();
 
     public HttpClient Client { get; } = host.CreateClient();
 
@@ -60,6 +60,17 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
         }, Ct);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
         return host;
+    }
+
+    /// <summary>
+    /// Host beenden und auf derselben DB neu starten (Startschritte laufen erneut, wartende Jobs bleiben liegen). Danach gilt
+    /// nur noch der zurückgegebene Host, dieser wird nicht mehr entsorgt.
+    /// </summary>
+    public async Task<ItemHost> RestartAsync(Action<IServiceCollection>? services = null)
+    {
+        Client.Dispose();
+        await host.DisposeAsync();
+        return new ItemHost(db, await StartHostAsync(db, services)) { AdminId = AdminId };
     }
 
     public string Folder(string name)

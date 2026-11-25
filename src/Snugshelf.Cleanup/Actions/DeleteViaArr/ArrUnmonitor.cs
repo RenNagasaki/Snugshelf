@@ -63,11 +63,12 @@ public static class ArrUnmonitor
         return IsEntryGone(result) ? ArrCallResult<bool>.Ok(true) : result;
     }
 
-    /// <summary><c>ArrErrors.EntryNotFound</c> (Integrations): Film, Serie oder Staffel unbekannt, nicht die Instanz (<c>arr.not_found</c>).</summary>
-    public const string EntryNotFound = "arr.entry_not_found";
-
-    public static bool IsEntryGone<T>(ArrCallResult<T> result) =>
-        result is { Status: ArrCallStatus.NotFound, Code: EntryNotFound };
+    /// <summary>Film, Serie oder Staffel unbekannt (<see cref="ArrCallResult{T}.IsEntryNotFound"/>), nicht die Instanz.</summary>
+    public static bool IsEntryGone<T>(ArrCallResult<T> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.IsEntryNotFound;
+    }
 
     private static async Task<ArrCallResult<bool>> SeasonAsync(IArrClient arr, Guid instanceId, int seriesId, int season, IReadOnlyList<int> episodes,
         CancellationToken cancellationToken)

@@ -16,7 +16,7 @@ namespace Snugshelf.Cleanup.Actions.Trash;
 /// sonst gelöscht ohne Zeile plus Admin-Hinweis. Nicht scharf schaltbar mit <c>diskFreePercent</c> (der Papierkorb gibt
 /// keinen Platz frei) und nicht auf read-only Ordnern.
 /// </summary>
-public sealed class MoveToTrashAction(CleanupFileSet fileSet, ILibraryFileSystem files, IAdminNotices notices, TimeProvider time) : ICleanupAction
+public sealed class MoveToTrashAction(CleanupFileSet fileSet, ILibraryFileSystem files, ILibraryVolumes volumes, IAdminNotices notices, TimeProvider time) : ICleanupAction
 {
     public CleanupAction Action => CleanupAction.MoveToTrash;
 
@@ -25,10 +25,9 @@ public sealed class MoveToTrashAction(CleanupFileSet fileSet, ILibraryFileSystem
     public Task<string?> CheckArmAsync(CleanupArmContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        // Eigene Prüfung bis zum Merge von m4-rules (CleanupConditions.UsesField), Review N-2.
-        if (CleanupConditions.Fields(context.Conditions).Contains(CleanupConditionFields.DiskFreePercent, StringComparer.Ordinal))
+        if (CleanupConditions.UsesField(context.Conditions, CleanupConditionFields.DiskFreePercent))
             return Task.FromResult<string?>(CleanupErrors.RuleActionInvalid);
-        return Task.FromResult(CleanupArmChecks.CheckFolders(context, files));
+        return Task.FromResult(CleanupArmChecks.CheckFolders(context, volumes));
     }
 
     public Task<CleanupPlan> PrepareAsync(CleanupExecution execution, CancellationToken cancellationToken) => fileSet.PlanAsync(execution, cancellationToken);
@@ -90,7 +89,7 @@ public sealed class MoveToTrashAction(CleanupFileSet fileSet, ILibraryFileSystem
         }
         if (lost.Count > 0)
         {
-            await notices.RaiseAsync(AdminNoticeSeverity.Warning, CleanupErrors.TrashNotFound, execution.CandidateId.ToString("D"),
+            await notices.RaiseAsync(AdminNoticeSeverity.Warning, CleanupErrors.TrashLost, execution.CandidateId.ToString("D"),
                 $"{lost.Count} file(s) of the candidate were neither at their place nor in the trash: {string.Join(", ", lost)}", CancellationToken.None)
                 .ConfigureAwait(false);
         }
