@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Cleanup.Api;
+using Snugshelf.Cleanup.Runs;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -21,7 +22,7 @@ public static class CleanupRunEndpoints
         runs.MapGet("/{id:guid}", GetAsync).WithName("getCleanupRun")
             .WithSummary("One run; runItems lists the matches of a DryRun. 404 cleanup.run_not_found.")
             .Produces<CleanupRunView>().ProducesProblem(StatusCodes.Status404NotFound);
-        runs.MapPost("/{id:guid}/approve", (Guid id) => CleanupRuleEndpoints.Stub()).WithName("approveCleanupRun")
+        runs.MapPost("/{id:guid}/approve", ApproveAsync).WithName("approveCleanupRun")
             .WithSummary("Approve a paused run (limits or restore); it continues as job. 409 cleanup.run_not_paused.")
             .Produces<CleanupRunView>().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status501NotImplemented);
@@ -45,6 +46,19 @@ public static class CleanupRunEndpoints
             CleanupDiscardOutcome.Discarded => TypedResults.Ok(run!),
             CleanupDiscardOutcome.NotFound => NotFound(),
             CleanupDiscardOutcome.NotPaused => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunNotPaused, "The run is not paused."),
+            _ => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunInProgress, "A cleanup run is in progress."),
+        };
+    }
+
+    /// <summary>Plan <c>m4-candidates</c>: <see cref="CleanupRunApproval"/> (R-H1, Job über <c>ReleaseWaitingAsync</c>).</summary>
+    private static async Task<Results<Ok<CleanupRunView>, ProblemHttpResult>> ApproveAsync(Guid id, CleanupRunApproval approval, CancellationToken cancellationToken)
+    {
+        var result = await approval.ApproveAsync(id, cancellationToken);
+        return result.Outcome switch
+        {
+            CleanupApproveOutcome.Approved => TypedResults.Ok(result.Run!),
+            CleanupApproveOutcome.NotFound => NotFound(),
+            CleanupApproveOutcome.NotPaused => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunNotPaused, "The run is not paused."),
             _ => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunInProgress, "A cleanup run is in progress."),
         };
     }

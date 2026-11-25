@@ -39,18 +39,9 @@ Entities, Vokabular, Indexe, Job-Index, Teilnehmer, Löschschritt, Aufbewahrung 
 - **Code** `cleanup.file_access_denied` (EACCES/EPERM, `.snugshelf-trash` nicht anlegbar, N-6) samt Texten de/en.
 - Die Platzhalter-Prüfungen (501 in `CleanupApiTests`, `NotSupportedException` in `ArrTests`) sind entfernt, die Pläne ersetzen ihre Platzhalter ohne fremde Testdateien.
 
-## m4-arr-delete
-- `Actions/DeleteViaArr/DeleteViaArrAction` (in `ArrDeleteModule`): `None` → `Verified` → `FilesDeleting` (leer gespeichert vor dem ersten `DELETE`, R-H3) → je Schritt eine Datei, vorher frisch abgeglichen (404 → noch einmal) → `FilesDeleted` → Unmonitor aus der gespeicherten Pflicht (fehlt sie, hat der Prozessor sie erledigt) → `Unmonitored` → `EntryRemoved` (nur Film/Serie, nur ohne *arr-Dateien) → `Done`. Jeder Löschschritt meldet die Pflicht für den ganzen Scope. `PrepareAsync` ab `FilesDeleted` gleicht nicht mehr ab. Fehl-Match, Pfad/Größe, unbekannte Datei auf der Platte → `cleanup.arr_mismatch`; keine Instanz oder *arr-Fehler → `cleanup.arr_unavailable`.
-- `ArrUnmonitor` ist die eine Stelle für Schritt und `ArrUnmonitorProcessor`, IDs als `ArrUnmonitorIds`-JSON; unbekannter Eintrag zählt als erledigt.
-- Tests: `IntegrationTests/Cleanup/ArrDelete/` (`ArrDeleteHost` mit Scan aus, Prüfung `ArrD20`), `Cleanup.Tests/ArrDelete/`.
-
-## m4-actions
-- `Actions/Files`: `ILibraryFileSystem` (einzige Stelle zum Löschen/Verschieben, `RenameNoReplace` = `renameat2`/`renamex_np`, Rückfall `lstat`+`rename`, nie `File.Move`, Architekturtest `CleanupFileMoveTests`; Tests ersetzen es per DI), `CleanupFileSet` (Dateien ohne `FilesDeleted`, `path_outside`/`mount_missing`), `DeleteFilesAction`, `CleanupArmChecks` (Ordner da + Schreibtest).
-- `Actions/Trash`: `TrashLayout` (`.snugshelf-trash/<Tag>/<CandidateId:N>-<MediaFileId:N>/<Datei>`, Retry sucht in allen Tagen), `MoveToTrashAction` (`StepLockKeys` `trash`, `diskFreePercent` → `action_invalid`), `TrashService` (Restore, `DELETE` → Job), `TrashPurgeJobHandler` (fehlender Ordner wird übersprungen, Datei ohne Zeile → `cleanup.trash_left`).
-- Tests: `Cleanup.Tests/Actions`, `IntegrationTests/Cleanup/Actions` (`ActionFixture` mit `FaultyFileSystem`, Scan ohne Wirkung).
-
-## m4-rules
-- **Auswertung** `Rules/CleanupEvaluator` (rein, dreiwertig: *arr down/Platz unbekannt = kein Treffer, Code in `Reasons`), Eingaben `CleanupSnapshots.cs`, Zählmenge `CleanupUserSetBuilder` (leere Menge: jede `watchedBy` falsch, auch `noUser`). `Reasons` = Felder der tragenden Bedingungen.
-- **Matcher** `CleanupMatcher` (einziger `db.Items`-Leser): Batches zu `BatchSize` 500, `EvaluateAsync` für die Vorschau (auch Gehaltene/Unbekannte). Platz über `ILibraryVolumeSpace` (Nachzug: `ILibraryVolumes`, N-1).
-- **Dienst** `CleanupRuleService` (Ergebnis ohne Code: 400 → `request.invalid`, 409 → `item.conflict` im Endpunkt), `arm` mit gesperrtem User der festen Auswahl → 409 `cleanup.rule.user_invalid`. Vorlagen `CleanupRuleTemplates`.
-- Tests `Cleanup.Tests/Rules`, `IntegrationTests/Cleanup/Rules`.
+## Welle 1: Umsetzung je Plan (vor Arbeit dort lesen)
+| Bereich | Datei |
+|---|---|
+| `Actions/` (`DeleteViaArr`, `Files`, `Trash`), `m4-arr-delete`, `m4-actions` | `src/Snugshelf.Cleanup/Actions/CLAUDE.md` |
+| `Rules/` (Auswertung, Matcher, Regel-Dienst), `m4-rules` | `src/Snugshelf.Cleanup/Rules/CLAUDE.md` |
+| `Runs/` und `Candidates/` (Lauf, Retry, `approve`, Zeitplan, Behalten, Hub), `m4-candidates` | `src/Snugshelf.Cleanup/Runs/CLAUDE.md` |

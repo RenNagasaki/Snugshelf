@@ -52,8 +52,10 @@ public sealed class ItemCleanupInfo(IDbContextFactory<SnugshelfDbContext> contex
             var itemMarks = marksByItem[id].ToList();
             if (first is null && itemMarks.Count == 0)
                 continue;
+            // NotifyOnly wird nie fällig (m4-candidates, R-M8): Datum nur von einem löschenden Kandidaten.
+            first = byItem[id].Where(c => c.Action != CleanupAction.NotifyOnly).OrderBy(c => c.DeleteAt).FirstOrDefault() ?? first;
             result[id] = new CleanupBadge(
-                first?.DeleteAt,
+                first is { Action: not CleanupAction.NotifyOnly } ? first.DeleteAt : null,
                 first?.Action,
                 itemMarks.Any(m => m.UserId == userId && !m.Locked),
                 itemMarks.Any(m => m.Locked),
