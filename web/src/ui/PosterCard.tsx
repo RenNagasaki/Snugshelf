@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useItemSlots } from '../item/slots';
-import { watchedPercent } from './format';
+import { formatDay, watchedPercent } from './format';
 import { Image } from './Image';
 import type { ItemCard } from './items';
 import './media.css';
@@ -32,11 +32,11 @@ function Mark({ kind, symbol, label }: { readonly kind: string; readonly symbol:
 /**
  * Karte eines Items in Rastern und Hubs (ROADMAP M2 „0c WebUI“): Poster, Titel, Untertitel und die eigenen Marken aus
  * `userState` (gesehen, Favorit, ungesehene Episoden) und den Fortschritt (`positionTicks` zu `runtimeSeconds`, nur
- * angefangen und nicht gesehen, ROADMAP M3 0c). Bereiche hängen Knöpfe über den Slot
+ * angefangen und nicht gesehen, ROADMAP M3 0c) und den Lösch-Hinweis aus `deleteAt` (lokal formatiert, M4 0c). Bereiche hängen Knöpfe über den Slot
  * `cardActions` an (`item/slots.ts`).
  */
 export function PosterCard({ card }: { readonly card: ItemCard }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { cardActions } = useItemSlots();
   const state = card.userState;
   const unwatched = state.unwatchedCount === null ? 0 : Number(state.unwatchedCount);
@@ -51,6 +51,9 @@ export function PosterCard({ card }: { readonly card: ItemCard }) {
       </Link>
       {percent !== null && (
         <progress className="poster-progress" max={100} value={percent} aria-label={t('cards.progress', { percent })} />
+      )}
+      {card.deleteAt != null && (
+        <p className="poster-delete-at">{t('cards.deleteAt', { date: formatDay(card.deleteAt, i18n.language) })}</p>
       )}
       {(state.watched || unwatched > 0 || state.favorite) && (
         <ul className="poster-marks" aria-label={t('cards.marks')}>

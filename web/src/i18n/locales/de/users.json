@@ -47,6 +47,12 @@
         "save": "Speichern",
         "saveFor": "Limits für {{name}} speichern",
         "negative": "Limits müssen leer (unbegrenzt) oder 0 und größer sein."
+      },
+      "keeps": {
+        "formFor": "Kontingent der Behalten-Markierungen für {{name}}",
+        "maxFor": "Max. Behalten-Markierungen für {{name}}",
+        "hint": "0 = unbegrenzt, Behalten verbieten geht nicht.",
+        "saveFor": "Kontingent für {{name}} speichern"
       }
     }
   },

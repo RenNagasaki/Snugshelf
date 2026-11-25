@@ -11,7 +11,8 @@
     "hubs": {
       "recently-added": "Recently added in {{library}}",
       "continue-watching": "Continue watching",
-      "next-up": "Next up"
+      "next-up": "Next up",
+      "soon-deleted": "Leaving soon"
     },
     "grid": {
       "filters": "Filters and sorting",

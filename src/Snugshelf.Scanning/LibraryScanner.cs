@@ -14,6 +14,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
+using Snugshelf.Data.Cleanup;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Playback;
 using Snugshelf.Scanning.Discovery;
@@ -97,7 +98,7 @@ public sealed partial class LibraryScanner(
 
         var fullScan = parameters.Folders is null;
         var roots = ScanScope.Resolve(library.Folders, parameters.Folders);
-        var run = new Run(this, db, library, handler, settings, time.GetUtcNow(), fullScan, progress);
+        var run = new Run(this, db, library, handler, settings, time.GetUtcNow(), fullScan, progress, parameters.DeletedFileIds ?? []);
         await run.LoadAsync(cancellationToken).ConfigureAwait(false);
         run.Discover(roots, cancellationToken);
         progress(0.05);
@@ -118,7 +119,8 @@ public sealed partial class LibraryScanner(
         LibrarySettings settings,
         DateTimeOffset now,
         bool fullScan,
-        Action<double> progress)
+        Action<double> progress,
+        IReadOnlyList<Guid> deletedFileIds)
     {
         private readonly Dictionary<Guid, Item> _items = [];
         private readonly Dictionary<Guid, MediaVersion> _versions = [];
@@ -139,6 +141,13 @@ public sealed partial class LibraryScanner(
         private readonly List<MediaFile> _missing = [];
         private readonly HashSet<Guid> _touched = [];
         private readonly HashSet<Guid> _removed = [];
+
+        /// <summary>Von den Lösch-Regeln selbst gelöschte Dateien (D106 (6)): fehlend sofort entfernt, nicht im Massenverlust.</summary>
+        private readonly HashSet<Guid> _selfDeleted = [.. deletedFileIds];
+
+        /// <summary>Aus dem Papierkorb zurückgeholte Dateien (D106 (7)): ihre Rückkehr hebt <c>RemovedAt</c> ohne <c>ReactivatedAt</c> auf.</summary>
+        private readonly HashSet<Guid> _restoredIds = [];
+        private readonly HashSet<string> _restoredPaths = new(StringComparer.Ordinal);
         private int _reappeared;
         private int _skipped;
         private int _presentBefore;
@@ -162,6 +171,7 @@ public sealed partial class LibraryScanner(
                 FilesOf(file.MediaVersionId).Add(file);
             }
             _presentBefore = files.Count(f => f.MissingSince is null);
+            await LoadCleanupAsync(cancellationToken).ConfigureAwait(false);
             var external = await db.MediaStreams.AsNoTracking()
                 .Where(s => s.ExternalPath != null && db.MediaFiles.Any(f => f.Id == s.MediaFileId
                     && db.MediaVersions.Any(v => v.Id == f.MediaVersionId && db.Items.Any(i => i.Id == v.ItemId && i.LibraryId == libraryId))))
@@ -193,6 +203,31 @@ public sealed partial class LibraryScanner(
                 }
             }
         }
+
+        /// <summary>
+        /// Selbst gelöschte Dateien aus der DB (<see cref="ICleanupFileRemovals.ListAsync"/>, die letzten <c>MissingGraceDays</c>
+        /// Tage), damit auch ein laufender Scan und der Teil-Scan eines *arr-Webhooks sie kennen, und die in derselben Zeit
+        /// aus dem Papierkorb zurückgeholten (<c>TrashEntry.RestoredAt</c>, gleiche <c>MediaFileId</c> oder <c>OriginalPath</c>).
+        /// </summary>
+        private async Task LoadCleanupAsync(CancellationToken cancellationToken)
+        {
+            var since = now - TimeSpan.FromDays(settings.MissingGraceDays);
+            if (owner.Services.GetService<ICleanupFileRemovals>() is { } removals)
+                _selfDeleted.UnionWith(await removals.ListAsync(db, library.Id, since, cancellationToken).ConfigureAwait(false));
+            var folderIds = _folders.Keys.ToList();
+            var restored = await db.TrashEntries.AsNoTracking()
+                .Where(t => folderIds.Contains(t.LibraryFolderId) && t.RestoredAt != null && t.RestoredAt >= since)
+                .Select(t => new { t.MediaFileId, t.OriginalPath })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var entry in restored)
+            {
+                if (entry.MediaFileId is { } id)
+                    _restoredIds.Add(id);
+                _restoredPaths.Add(entry.OriginalPath);
+            }
+        }
+
+        private bool Restored(MediaFile file) => _restoredIds.Contains(file.Id) || _restoredPaths.Contains(file.Path);
 
         public void Discover(IReadOnlyList<ScanRoot> roots, CancellationToken cancellationToken)
         {
@@ -258,11 +293,12 @@ public sealed partial class LibraryScanner(
         /// <summary>
         /// Massenverlust-Schutz (ARCHITECTURE §5): fehlen mehr als <c>MassLossPercent</c> % und mehr als <c>MassLossFiles</c>
         /// Dateien, endet der Scan ohne jede Änderung (auch <c>InitialScanCompletedAt</c> bleibt leer) mit Admin-Hinweis.
+        /// Selbst gelöschte Dateien der Lösch-Regeln zählen nicht mit (D106 (6)).
         /// </summary>
         public async Task CheckMassLossAsync(CancellationToken cancellationToken)
         {
             var present = _presentBefore;
-            var missing = _missing.Count;
+            var missing = _missing.Count(f => !_selfDeleted.Contains(f.Id));
             if (missing <= settings.MassLossFiles || missing * 100L <= (long)settings.MassLossPercent * Math.Max(present, 1))
                 return;
             var notices = owner.Services.GetRequiredService<IAdminNotices>();
@@ -726,7 +762,8 @@ public sealed partial class LibraryScanner(
         /// <summary>
         /// Frist und Reaktivierung (ARCHITECTURE §5 „Fehlende Dateien“): Ein Item mit Dateien wird entfernt, wenn alle länger
         /// als <c>MissingGraceDays</c> fehlen, und reaktiviert, sobald wieder eine da ist. Eltern folgen ihren Kindern.
-        /// Läuft über die ganze Bibliothek, auch beim Teil-Scan.
+        /// Läuft über die ganze Bibliothek, auch beim Teil-Scan. Selbst gelöschte Dateien zählen ohne Frist (D106 (6)); kommt
+        /// ein Item nur über eine Datei aus dem Papierkorb zurück, bleibt <c>ReactivatedAt</c> unverändert (D106 (7)).
         /// </summary>
         private (int Removed, int Reactivated) ApplyRemovals()
         {
@@ -737,18 +774,21 @@ public sealed partial class LibraryScanner(
                 .ToDictionary(g => g.Key, g => g.ToList());
             var childrenByParent = _items.Values.Where(i => i.ParentId is not null).GroupBy(i => i.ParentId!.Value).ToDictionary(g => g.Key, g => g.ToList());
             int removed = 0, reactivated = 0;
+            var quiet = new HashSet<Guid>();
             foreach (var item in _items.Values.OrderByDescending(Depth))
             {
-                bool remove, active;
+                bool remove, active, fromTrash;
                 if (filesByItem.TryGetValue(item.Id, out var files))
                 {
-                    remove = files.All(f => f.MissingSince is { } since && since <= cutoff);
+                    remove = files.All(f => f.MissingSince is { } since && (since <= cutoff || _selfDeleted.Contains(f.Id)));
                     active = files.Any(f => f.MissingSince is null);
+                    fromTrash = files.Any(f => f.MissingSince is null && Restored(f));
                 }
                 else if (childrenByParent.TryGetValue(item.Id, out var children))
                 {
                     remove = children.All(c => c.RemovedAt is not null);
                     active = children.Any(c => c.RemovedAt is null);
+                    fromTrash = children.Any(c => quiet.Contains(c.Id));
                 }
                 else
                 {
@@ -763,7 +803,10 @@ public sealed partial class LibraryScanner(
                 else if (item.RemovedAt is not null && active)
                 {
                     item.RemovedAt = null;
-                    item.ReactivatedAt = now;
+                    if (fromTrash)
+                        quiet.Add(item.Id);
+                    else
+                        item.ReactivatedAt = now;
                     _touched.Add(item.Id);
                     reactivated++;
                 }
@@ -782,8 +825,8 @@ public sealed partial class LibraryScanner(
             var items = _versions.Values.Where(v => v.RemovedAt is null).GroupBy(v => v.ItemId).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
             if (items.Count == 0)
                 return 0;
-            var result = await MediaVersionTombstones.ApplyAsync(db, items, now - TimeSpan.FromDays(settings.MissingGraceDays), now, cancellationToken)
-                .ConfigureAwait(false);
+            var result = await MediaVersionTombstones.ApplyAsync(db, items, now - TimeSpan.FromDays(settings.MissingGraceDays), now, cancellationToken,
+                _selfDeleted).ConfigureAwait(false);
             if (result.ItemIds.Count > 0)
                 owner.Events.Publish(new ItemsChanged(library.Id, result.ItemIds));
             return result.Versions;

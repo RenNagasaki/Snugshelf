@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
@@ -203,6 +203,9 @@ export function AccountPage() {
         </dl>
       )}
       {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
+      <p>
+        <Link to="/keeps">{t('account.keepsLink')}</Link>
+      </p>
       <form className="card" onSubmit={changePassword}>
         <h3>{t('account.password')}</h3>
         <Field label={t('fields.currentPassword')} type="password" autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />

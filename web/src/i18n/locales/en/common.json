@@ -57,6 +57,7 @@
     "favorite": "Favorite",
     "unwatched_one": "{{count}} unwatched episode",
     "unwatched_other": "{{count}} unwatched episodes",
-    "progress": "{{percent}} % watched"
+    "progress": "{{percent}} % watched",
+    "deleteAt": "Will be deleted on {{date}}"
   }
 }

@@ -84,6 +84,14 @@ describe('items', () => {
     expect(invalid(client, itemKeys.home())).toBe(false);
   });
 
+  it('cleanup-candidate verwirft Abfragen mit dem Item und Home', () => {
+    const client = seeded();
+    applyItemEvent(client, event('cleanup-candidate', { itemId: 'c', libraryId: 'lib-2', state: 'pending', deleteAt: '2030-01-02T00:00:00Z' }));
+    expect(invalid(client, itemKeys.detail('c'))).toBe(true);
+    expect(invalid(client, itemKeys.home())).toBe(true);
+    expect(invalid(client, itemKeys.list('lib-1'))).toBe(false);
+  });
+
   it('library-changed verwirft Listen und Details der Bibliothek, Home und Suche', () => {
     const client = seeded();
     applyItemEvent(client, event('library-changed', { libraryId: 'lib-2' }));

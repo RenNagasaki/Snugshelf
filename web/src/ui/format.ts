@@ -3,6 +3,11 @@ export function formatDate(value: string | null | undefined, locale: string): st
   return value == null ? '–' : new Date(value).toLocaleString(locale);
 }
 
+/** Nur das Datum in der Sprache der Oberfläche (z. B. „wird am … gelöscht“), `–` ohne Wert. */
+export function formatDay(value: string | null | undefined, locale: string): string {
+  return value == null ? '–' : new Date(value).toLocaleDateString(locale);
+}
+
 /** 1 s = 10.000.000 Ticks (`PositionTicks` des Servers, wie .NET `TimeSpan`). */
 export const ticksPerSecond = 10_000_000;
 

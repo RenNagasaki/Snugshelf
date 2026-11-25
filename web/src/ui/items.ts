@@ -21,6 +21,8 @@ export const ItemEventTypes = {
   itemMerged: 'item-merged',
   itemState: 'item-state',
   libraryChanged: 'library-changed',
+  /** Lösch-Kandidat an einem Item (M4, `CleanupCandidateClientEvent`): `deleteAt` der Karten, Hinweis der Detailseite, Hub „Bald gelöscht“. */
+  cleanupCandidate: 'cleanup-candidate',
 } as const;
 
 /** Event-Typ des Fortschritts einer eigenen Session (Server `ClientEventTypes.Progress`, `Core/Events/PlaybackEvents.cs`). */
@@ -176,6 +178,16 @@ export function applyItemEvent(client: QueryClient, event: ServerEvent): void {
           queryKey: itemKeys.all,
           predicate: (query) => hasItem(query, ids),
         });
+      break;
+    }
+    case ItemEventTypes.cleanupCandidate: {
+      const id = str(data.itemId);
+      if (id === null) break;
+      const ids = new Set([id]);
+      void client.invalidateQueries({
+        queryKey: itemKeys.all,
+        predicate: (query) => keyPart(query, 1) === 'home' || hasItem(query, ids),
+      });
       break;
     }
     case ProgressEventType: {

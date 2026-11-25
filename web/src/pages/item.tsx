@@ -30,12 +30,12 @@ function useItemMerged(id: string, onMerged: (into: string) => void): void {
 /**
  * Detailseite `/item/$id` (Plan `m2-browse`): lädt `GET /items/{id}` (Schlüssel `itemKeys.detail`, `item`-Events laden
  * sie neu), zeigt Film, Serie mit Staffel-Tabs, Staffel mit Episodenliste oder Episode (`item/detail/`) und rendert die
- * Slots `actions` und `panels` (`item/slots.ts`) für `m2-state`, `m2-metadata-editor`, M3 und M4.
+ * Slots `banner`, `actions` und `panels` (`item/slots.ts`) für `m2-state`, `m2-metadata-editor`, M3 und M4.
  */
 export function ItemPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { actions, panels } = useItemSlots();
+  const { actions, panels, banner } = useItemSlots();
   const item = useItemDetail(id);
   useItemMerged(
     id,
@@ -51,20 +51,25 @@ export function ItemPage({ id }: { readonly id: string }) {
   if (item.isError) return <ErrorText error={item.error} />;
   const data = item.data;
   return (
-    <ItemDetailView
-      item={data}
-      actions={
-        actions.length > 0 && (
-          <div className="actions">
-            {actions.map((entry) => (
-              <entry.Component key={entry.order} item={data} />
-            ))}
-          </div>
-        )
-      }
-      panels={panels.map((entry) => (
+    <>
+      {banner.map((entry) => (
         <entry.Component key={entry.order} item={data} />
       ))}
-    />
+      <ItemDetailView
+        item={data}
+        actions={
+          actions.length > 0 && (
+            <div className="actions">
+              {actions.map((entry) => (
+                <entry.Component key={entry.order} item={data} />
+              ))}
+            </div>
+          )
+        }
+        panels={panels.map((entry) => (
+          <entry.Component key={entry.order} item={data} />
+        ))}
+      />
+    </>
   );
 }

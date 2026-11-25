@@ -23,20 +23,24 @@ public static class MediaVersionTombstones
 
     /// <summary>
     /// Setzt Grabsteine für die Versionen von <paramref name="itemIds"/> (Blätter: Film, Episode). Läuft in der offenen
-    /// Transaktion des Aufrufers, sonst in einer eigenen.
+    /// Transaktion des Aufrufers, sonst in einer eigenen. Zweiter Fall (M4 Welle 0c, R-M5): Dateien aus
+    /// <paramref name="removedFileIds"/> (von den Lösch-Regeln selbst gelöscht, D106 (6)) gelten ohne Frist als entfernt,
+    /// sobald sie fehlen.
     /// </summary>
     public static async Task<MediaVersionTombstoneResult> ApplyAsync(
-        SnugshelfDbContext db, IReadOnlyCollection<Guid> itemIds, DateTimeOffset cutoff, DateTimeOffset now, CancellationToken cancellationToken)
+        SnugshelfDbContext db, IReadOnlyCollection<Guid> itemIds, DateTimeOffset cutoff, DateTimeOffset now, CancellationToken cancellationToken,
+        IReadOnlyCollection<Guid>? removedFileIds = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(itemIds);
+        var removed = (removedFileIds ?? []).Distinct().ToList();
         var found = new List<(Guid Id, Guid ItemId)>();
         foreach (var chunk in itemIds.Distinct().Chunk(Chunk))
         {
             var rows = await db.MediaVersions.AsNoTracking()
                 .Where(v => chunk.Contains(v.ItemId) && v.RemovedAt == null
                     && v.Files.Any()
-                    && v.Files.All(f => f.MissingSince != null && f.MissingSince <= cutoff)
+                    && v.Files.All(f => f.MissingSince != null && (f.MissingSince <= cutoff || removed.Contains(f.Id)))
                     && db.MediaVersions.Any(o => o.ItemId == v.ItemId && o.Id != v.Id && o.RemovedAt == null && o.Files.Any(f => f.MissingSince == null)))
                 .Select(v => new { v.Id, v.ItemId }).ToListAsync(cancellationToken).ConfigureAwait(false);
             found.AddRange(rows.Select(r => (r.Id, r.ItemId)));

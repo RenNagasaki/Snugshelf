@@ -106,6 +106,15 @@ describe('PosterCard', () => {
     expect(screen.getByRole('button', { name: 'act Big Buck Bunny' })).toBeDefined();
   });
 
+  it('Lösch-Hinweis aus deleteAt, sonst keiner (M4)', async () => {
+    renderWithRouter(() => <PosterCard card={card({ deleteAt: '2030-01-02T12:00:00Z' })} />, {}, services(() => json({})));
+    expect(await screen.findByText(`Will be deleted on ${new Date('2030-01-02T12:00:00Z').toLocaleDateString('en')}`)).toBeDefined();
+    cleanup();
+    renderWithRouter(() => <PosterCard card={card()} />, {}, services(() => json({})));
+    await screen.findByRole('link');
+    expect(screen.queryByText(/Will be deleted/)).toBeNull();
+  });
+
   it('ohne Marken keine Liste, ungesehene Episoden einer Serie als Zahl', async () => {
     renderWithRouter(() => <PosterCard card={card({ kind: 'show', poster: null, userState: { ...userState, unwatchedCount: 3 } })} />, {}, services(() => json({})));
     expect((await screen.findAllByText('3 unwatched episodes')).length).toBeGreaterThan(0);

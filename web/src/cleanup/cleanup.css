@@ -1,0 +1,7 @@
+/* Bereich cleanup (M4 Welle 0c): Lösch-Hinweis der Detailseite. */
+.cleanup-banner {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: 0.25rem;
+}

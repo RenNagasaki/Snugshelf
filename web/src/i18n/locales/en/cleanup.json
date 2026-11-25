@@ -1,4 +1,51 @@
 {
+  "nav": {
+    "cleanup": "Cleanup"
+  },
+  "admin": {
+    "cleanup": {
+      "title": "Automatic cleanup",
+      "rules": {
+        "title": "Rules",
+        "empty": "No cleanup rules yet.",
+        "dryRun": "dry run",
+        "armed": "armed"
+      },
+      "runs": {
+        "title": "Runs",
+        "empty": "No runs yet.",
+        "states": {
+          "running": "running",
+          "paused": "paused, waiting for approval",
+          "succeeded": "done",
+          "failed": "failed",
+          "discarded": "discarded",
+          "interrupted": "interrupted"
+        }
+      },
+      "candidates": {
+        "title": "Candidates",
+        "empty": "No cleanup candidates."
+      },
+      "trash": {
+        "title": "Trash",
+        "empty": "The trash is empty."
+      }
+    }
+  },
+  "cleanup": {
+    "banner": {
+      "deleteAt": "Will be deleted on {{date}}.",
+      "keptByMe": "You keep this item.",
+      "locked": "An admin lock prevents deletion.",
+      "rules": "Rules: {{rules}}"
+    },
+    "keeps": {
+      "title": "My keep marks",
+      "empty": "You do not keep anything yet.",
+      "until": "until {{date}}"
+    }
+  },
   "errors": {
     "cleanup": {
       "rule": {

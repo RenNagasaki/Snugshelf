@@ -1,4 +1,51 @@
 {
+  "nav": {
+    "cleanup": "Löschen"
+  },
+  "admin": {
+    "cleanup": {
+      "title": "Automatische Löschung",
+      "rules": {
+        "title": "Regeln",
+        "empty": "Noch keine Lösch-Regeln.",
+        "dryRun": "Probelauf",
+        "armed": "scharf"
+      },
+      "runs": {
+        "title": "Läufe",
+        "empty": "Noch keine Läufe.",
+        "states": {
+          "running": "läuft",
+          "paused": "angehalten, wartet auf Freigabe",
+          "succeeded": "fertig",
+          "failed": "gescheitert",
+          "discarded": "verworfen",
+          "interrupted": "unterbrochen"
+        }
+      },
+      "candidates": {
+        "title": "Kandidaten",
+        "empty": "Keine Lösch-Kandidaten."
+      },
+      "trash": {
+        "title": "Papierkorb",
+        "empty": "Der Papierkorb ist leer."
+      }
+    }
+  },
+  "cleanup": {
+    "banner": {
+      "deleteAt": "Wird am {{date}} gelöscht.",
+      "keptByMe": "Du behältst diesen Eintrag.",
+      "locked": "Ein Admin-Schutz verhindert das Löschen.",
+      "rules": "Regeln: {{rules}}"
+    },
+    "keeps": {
+      "title": "Meine Behalten-Markierungen",
+      "empty": "Du behältst noch nichts.",
+      "until": "bis {{date}}"
+    }
+  },
   "errors": {
     "cleanup": {
       "rule": {

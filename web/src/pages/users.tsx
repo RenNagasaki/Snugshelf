@@ -91,17 +91,26 @@ export function limitValue(value: number | string | null | undefined, scale = 1)
  * `maxRemoteBitrate` kommt in Mbit/s und geht in bit/s. `null` bei einem negativen oder ungültigen Wert.
  */
 export function limitsPatch(streams: string, transcodes: string, remoteMbit: string): UserPatch | null {
-  const parse = (value: string, scale = 1) => {
-    const trimmed = value.trim();
-    if (trimmed === '') return 0;
-    const n = Number(trimmed.replace(',', '.'));
-    return Number.isFinite(n) && n >= 0 ? Math.round(n * scale) : null;
-  };
+  const parse = parseLimit;
   const maxStreams = parse(streams);
   const maxTranscodes = parse(transcodes);
   const maxRemoteBitrate = parse(remoteMbit, megabit);
   if (maxStreams === null || maxTranscodes === null || maxRemoteBitrate === null) return null;
   return { maxStreams, maxTranscodes, maxRemoteBitrate };
+}
+
+/** Ein Limit aus einem Feld: leer = `0` (unbegrenzt), negativ oder ungültig = `null`. */
+function parseLimit(value: string, scale = 1): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return 0;
+  const n = Number(trimmed.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * scale) : null;
+}
+
+/** Body für das Kontingent der Behalten-Markierungen (M4, D39): leer = `0` (unbegrenzt), `null` bei ungültigem Wert. */
+export function keepQuotaPatch(value: string): UserPatch | null {
+  const maxKeepMarks = parseLimit(value);
+  return maxKeepMarks === null ? null : { maxKeepMarks };
 }
 
 const megabit = 1_000_000;
@@ -139,6 +148,44 @@ function UserLimits({ user, onSave }: { readonly user: UserView; readonly onSave
       {input('admin.users.limits.transcodesFor', transcodes, setTranscodes)}
       {input('admin.users.limits.remoteFor', remote, setRemote, 'any')}
       <button type="submit" aria-label={t('admin.users.limits.saveFor', { name: user.name })}>
+        {t('admin.users.limits.save')}
+      </button>
+      {invalid && (
+        <p className="error" role="alert">
+          {t('admin.users.limits.negative')}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Kontingent der Behalten-Markierungen (`MaxKeepMarks`, DELETION_RULES §Ausnahmen): 0 = unbegrenzt, Behalten verbieten geht nicht. */
+function KeepQuota({ user, onSave }: { readonly user: UserView; readonly onSave: (body: UserPatch) => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(limitValue(user.maxKeepMarks));
+  const [invalid, setInvalid] = useState(false);
+  const save = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const body = keepQuotaPatch(value);
+    setInvalid(body === null);
+    if (body !== null) onSave(body);
+  };
+  return (
+    <form className="limits" noValidate aria-label={t('admin.users.keeps.formFor', { name: user.name })} onSubmit={save}>
+      <input
+        type="number"
+        min="0"
+        step="1"
+        inputMode="numeric"
+        aria-label={t('admin.users.keeps.maxFor', { name: user.name })}
+        title={t('admin.users.keeps.hint')}
+        placeholder={t('admin.users.limits.unlimited')}
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+        }}
+      />
+      <button type="submit" aria-label={t('admin.users.keeps.saveFor', { name: user.name })}>
         {t('admin.users.limits.save')}
       </button>
       {invalid && (
@@ -315,6 +362,7 @@ export function AdminUsersPage() {
                   user={user}
                   onSave={(body) => { restrict(user, body); }}
                 />
+                <KeepQuota key={String(user.maxKeepMarks)} user={user} onSave={(body) => { restrict(user, body); }} />
               </td>
               <td className="actions">
                 <button type="button" onClick={() => { resetCode(user); }} aria-label={t('admin.users.resetCodeFor', { name: user.name })}>

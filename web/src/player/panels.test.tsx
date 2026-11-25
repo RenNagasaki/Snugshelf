@@ -9,7 +9,7 @@ import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
 import { initI18n } from '../i18n';
 import { activityTitle, AdminActivityPage } from '../pages/activity';
-import { limitsPatch, limitValue } from '../pages/users';
+import { keepQuotaPatch, limitsPatch, limitValue } from '../pages/users';
 import type { ItemDetail } from '../ui/items';
 import type { DecideResponse } from './playbackMachine';
 import { parseSessionEvent } from './sessionEvents';
@@ -204,6 +204,9 @@ describe('Limits je User (M-4)', () => {
     expect(limitsPatch('2', '1', '8,5')).toEqual({ maxStreams: 2, maxTranscodes: 1, maxRemoteBitrate: 8_500_000 });
     expect(limitsPatch('-1', '', '')).toBeNull();
     expect(limitsPatch('', 'x', '')).toBeNull();
+    expect(keepQuotaPatch('')).toEqual({ maxKeepMarks: 0 });
+    expect(keepQuotaPatch('20')).toEqual({ maxKeepMarks: 20 });
+    expect(keepQuotaPatch('-3')).toBeNull();
     expect(limitValue(0)).toBe('');
     expect(limitValue(null)).toBe('');
     expect(limitValue(3)).toBe('3');

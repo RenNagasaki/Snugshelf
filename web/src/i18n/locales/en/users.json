@@ -47,6 +47,12 @@
         "save": "Save",
         "saveFor": "Save limits for {{name}}",
         "negative": "Limits must be empty (unlimited) or 0 and higher."
+      },
+      "keeps": {
+        "formFor": "Keep mark quota for {{name}}",
+        "maxFor": "Max. keep marks for {{name}}",
+        "hint": "0 = unlimited, keeping cannot be forbidden.",
+        "saveFor": "Save quota for {{name}}"
       }
     }
   },

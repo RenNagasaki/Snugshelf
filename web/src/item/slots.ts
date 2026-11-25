@@ -6,7 +6,8 @@ import type { ItemCard, ItemDetail } from '../ui/items';
  * Abschnitte bei, ohne die Dateien eines anderen Bereichs zu ändern. Jeder Bereich exportiert `slots` aus
  * `routes/<bereich>.tsx`, `router.tsx` sammelt sie wie `nav` (nach `order`, Lücken lassen, 10er).
  *
- * - `actions`: Knöpfe der Detailseite (Status, Editor), `panels`: Abschnitte darunter.
+ * - `actions`: Knöpfe der Detailseite (Status, Editor), `panels`: Abschnitte darunter, `banner`: Hinweise über der
+ *   Detailseite (M4: „wird am … gelöscht“).
  * - `cardActions`: kleine Knöpfe auf einer `PosterCard`.
  * - `header`: Kopfzeile in `routes/root.tsx` (z. B. Suchfeld), vor der Navigation.
  *
@@ -28,13 +29,14 @@ export interface CardSlotProps {
 export interface ItemSlots {
   readonly actions?: readonly SlotEntry<ItemSlotProps>[];
   readonly panels?: readonly SlotEntry<ItemSlotProps>[];
+  readonly banner?: readonly SlotEntry<ItemSlotProps>[];
   readonly cardActions?: readonly SlotEntry<CardSlotProps>[];
   readonly header?: readonly SlotEntry<object>[];
 }
 
 export type CollectedSlots = { readonly [K in keyof ItemSlots]-?: NonNullable<ItemSlots[K]> };
 
-export const noSlots: CollectedSlots = { actions: [], panels: [], cardActions: [], header: [] };
+export const noSlots: CollectedSlots = { actions: [], panels: [], banner: [], cardActions: [], header: [] };
 
 const byOrder = <P>(entries: readonly SlotEntry<P>[]) => [...entries].sort((a, b) => a.order - b.order);
 
@@ -43,6 +45,7 @@ export function collectSlots(areas: readonly ItemSlots[]): CollectedSlots {
   const collected: CollectedSlots = {
     actions: byOrder(areas.flatMap((a) => a.actions ?? [])),
     panels: byOrder(areas.flatMap((a) => a.panels ?? [])),
+    banner: byOrder(areas.flatMap((a) => a.banner ?? [])),
     cardActions: byOrder(areas.flatMap((a) => a.cardActions ?? [])),
     header: byOrder(areas.flatMap((a) => a.header ?? [])),
   };

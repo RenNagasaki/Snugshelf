@@ -20,3 +20,9 @@ public interface IItemCleanupInfo
 {
     Task<IReadOnlyDictionary<Guid, CleanupBadge>> GetAsync(ItemViewer viewer, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken);
 }
+
+/// <summary>Schlüssel des Hubs „Bald gelöscht“ auf <c>/home</c> (Text <c>browse.hubs.soon-deleted</c>); den <c>IHomeHub</c> registriert <c>m4-candidates</c>.</summary>
+public static class CleanupHubs
+{
+    public const string SoonDeleted = "soon-deleted";
+}
