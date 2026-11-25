@@ -1,0 +1,51 @@
+{
+  "errors": {
+    "cleanup": {
+      "rule": {
+        "not_found": "Diese Lösch-Regel gibt es nicht.",
+        "name_invalid": "Der Name muss 1 bis 128 Zeichen lang sein.",
+        "name_taken": "Eine Lösch-Regel mit diesem Namen gibt es schon.",
+        "condition_invalid": "Eine Bedingung ist ungültig.",
+        "scope_invalid": "Die Ebene passt nicht zu den Bibliotheken der Regel.",
+        "action_invalid": "Diese Aktion passt nicht zur Regel.",
+        "schedule_invalid": "Der Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
+        "library_invalid": "Eine Bibliothek gibt es nicht oder sie wird gerade gelöscht.",
+        "user_invalid": "Ein User der Auswahl gibt es nicht.",
+        "limits_invalid": "Die Grenzen je Lauf müssen 1 oder größer sein.",
+        "history_baseline_missing": "Für Bedingungen zur Wiedergabe-Historie erst die Historie importieren oder bestätigen, dass es keine gibt.",
+        "read_only_mount": "Ein Ordner der Bibliothek ist nur lesbar eingebunden, die Aktion kann dort nicht löschen.",
+        "arr_missing": "„Über Sonarr/Radarr löschen“ braucht eine *arr-Instanz an jeder Bibliothek der Regel.",
+        "no_library": "Der Regel ist keine Bibliothek geblieben, sie läuft nur noch als Probelauf.",
+        "user_set_changed": "Die feste Auswahl der User hat sich geändert, die Regel läuft nur noch als Probelauf.",
+        "arr_changed": "Die *arr-Instanz einer Bibliothek hat sich geändert, die Regel läuft nur noch als Probelauf.",
+        "changed": "Die Regel wurde geändert und läuft wieder als Probelauf."
+      },
+      "run_not_found": "Diesen Lauf gibt es nicht.",
+      "run_not_paused": "Der Lauf ist nicht angehalten.",
+      "run_paused": "Ein angehaltener Lauf dieser Regel wartet auf Freigabe.",
+      "run_in_progress": "Gerade läuft ein Löschlauf. Bitte später erneut versuchen.",
+      "run_discarded": "Der angehaltene Lauf wurde verworfen.",
+      "restore_paused": "Nach dem Wiederherstellen eines Backups sind die Löschläufe angehalten und warten auf Freigabe.",
+      "candidate_not_found": "Diesen Lösch-Kandidaten gibt es nicht.",
+      "candidate_failed": "Ein Lösch-Kandidat konnte nicht gelöscht werden.",
+      "action_unavailable": "Diese Aktion ist noch nicht verfügbar.",
+      "mount_missing": "Ein Ordner der Bibliothek fehlt oder ist nicht eingebunden.",
+      "path_outside": "Eine Datei liegt außerhalb der Bibliotheksordner und wird nicht angefasst.",
+      "exdev": "Der Papierkorb liegt auf einem anderen Dateisystem, verschieben geht dort nicht.",
+      "arr_mismatch": "Sonarr/Radarr kennt die Datei mit anderem Pfad oder anderer Größe, gelöscht wird nichts.",
+      "arr_unavailable": "Sonarr/Radarr ist nicht erreichbar.",
+      "source_unreachable": "Die Import-Quelle ist nicht erreichbar, vor dem Löschen fehlt der Abgleich.",
+      "unmonitor_pending": "Sonarr/Radarr hat Einträge nach dem Löschen noch nicht auf „nicht überwacht“ gesetzt.",
+      "trash_not_found": "Diesen Eintrag im Papierkorb gibt es nicht.",
+      "trash_busy": "Der Papierkorb wird gerade geleert. Bitte später erneut versuchen.",
+      "trash_target_exists": "Am ursprünglichen Ort liegt schon eine Datei, sie wird nicht überschrieben.",
+      "trash_done": "Dieser Eintrag ist schon zurückgeholt oder geleert.",
+      "trash_left": "Im entfernten Ordner liegen noch Dateien im Papierkorb, sie werden nicht mehr verwaltet."
+    },
+    "keep": {
+      "quota_exceeded": "Das Kontingent für Behalten-Markierungen ist erreicht.",
+      "not_found": "Diese Behalten-Markierung gibt es nicht.",
+      "admin_only": "Den Admin-Schutz setzen nur Admins."
+    }
+  }
+}

@@ -52,6 +52,9 @@ public sealed class MetadataRecord
 
     public int? Episode { get; set; }
 
+    /// <summary>Nur Serien, aus TMDB <c>status</c> (<see cref="TmdbClient.SeriesStatusOf"/>, Lösch-Regeln, M4).</summary>
+    public SeriesStatus? SeriesStatus { get; set; }
+
     /// <summary>Unabhängige Kopie (Listen neu, Einträge sind unveränderlich), z. B. für den Zwischenspeicher der Netzabrufe.</summary>
     public MetadataRecord Clone()
     {
@@ -89,5 +92,6 @@ public sealed class MetadataRecord
         Images.AddRange(other.Images);
         Season ??= other.Season;
         Episode ??= other.Episode;
+        SeriesStatus ??= other.SeriesStatus;
     }
 }

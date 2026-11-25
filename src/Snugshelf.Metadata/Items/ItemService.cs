@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
@@ -62,7 +63,8 @@ public sealed record ItemView(
     UserStateView UserState,
     IReadOnlyList<string>? LockedFields,
     string? EpisodeOrdering,
-    long Version);
+    long Version,
+    CleanupBadge? Cleanup = null);
 
 /// <summary>Seite der Admin-Liste „Ungematcht“ (<c>GET /libraries/{id}/unmatched</c>), volle Items.</summary>
 public sealed record ItemPage(IReadOnlyList<ItemView> Items, string? NextCursor);
@@ -84,7 +86,8 @@ public sealed record ItemCard(
     string? ShowTitle,
     ItemImageView? Poster,
     UserStateView UserState,
-    long? RuntimeSeconds = null);
+    long? RuntimeSeconds = null,
+    DateTimeOffset? DeleteAt = null);
 
 public sealed record ItemCardPage(IReadOnlyList<ItemCard> Items, string? NextCursor);
 
@@ -177,6 +180,7 @@ public sealed partial class ItemService(
     ITmdbClientProvider tmdb,
     AgeRatingTables ageRatings,
     IItemVisibilityCache visibility,
+    IItemCleanupInfo cleanup,
     TimeProvider time)
 {
     public const int MaxCandidates = 20;
@@ -571,6 +575,7 @@ public sealed partial class ItemService(
         var ids = items.Select(i => i.Id).ToList();
         var generation = await GenerationAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         var states = await UserStates.LoadAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
+        var badges = await cleanup.GetAsync(viewer, ids, cancellationToken).ConfigureAwait(false);
         var images = (await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.ItemId) && (i.Kind == ImageKind.Poster || i.Kind == ImageKind.Thumb))
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(i => i.ItemId);
 
@@ -612,7 +617,7 @@ public sealed partial class ItemService(
             var (showId, showTitle) = Show(i);
             return new ItemCard(i.Id, i.LibraryId, i.Kind, i.Title, i.Year, i.IndexNumber, i.ParentIndexNumber, showId, showTitle,
                 poster is null ? null : new ItemImageView(poster.Id, poster.Kind, ImageUrl(viewer.UserId, generation, poster.Id), poster.BlurHash),
-                states[i.Id], RuntimeSeconds(i));
+                states[i.Id], RuntimeSeconds(i), badges.GetValueOrDefault(i.Id)?.DeleteAt);
         })];
     }
 
@@ -631,6 +636,7 @@ public sealed partial class ItemService(
         var admin = viewer.IsAdmin;
         var generation = await GenerationAsync(db, userId, cancellationToken).ConfigureAwait(false);
         var states = await UserStates.LoadAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
+        var badges = await cleanup.GetAsync(viewer, ids, cancellationToken).ConfigureAwait(false);
         var externalIds = (await db.ExternalIds.AsNoTracking().Where(e => ids.Contains(e.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToLookup(e => e.ItemId);
         var genres = (await (from l in db.ItemGenres join g in db.Genres on l.GenreId equals g.Id where ids.Contains(l.ItemId) select new { l.ItemId, g.Name })
@@ -665,7 +671,8 @@ public sealed partial class ItemService(
             states[i.Id],
             admin ? [.. LockedFields.Read(i.LockedFields)] : null,
             LibrarySettingKeys.ReadString(Parse(i.ExtraJson), LibrarySettingKeys.EpisodeOrdering),
-            i.Version))];
+            i.Version,
+            badges.GetValueOrDefault(i.Id)))];
     }
 
     /// <summary>

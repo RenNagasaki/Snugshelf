@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Cleanup.Actions;
+using Snugshelf.Cleanup.Api;
 using Snugshelf.Cleanup.Candidates;
 using Snugshelf.Cleanup.Rules;
 using Snugshelf.Cleanup.Runs;
@@ -27,6 +28,7 @@ public static class CleanupModule
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteFiles));
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteViaArr));
         services.AddSingleton<IJobHandler, CleanupRunJobHandler>();
+        services.AddSingleton<CleanupQueries>();
 
         services.AddSnugshelfCleanupRules();
         services.AddSnugshelfCleanupCandidates();

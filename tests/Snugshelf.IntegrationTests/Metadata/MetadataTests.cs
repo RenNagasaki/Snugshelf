@@ -285,7 +285,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
     private const string ShowNfo = """<tvshow><title>Game of Thrones</title><uniqueid type="tmdb">1399</uniqueid></tvshow>""";
 
     private static FakeWeb ShowWeb() => new FakeWeb()
-        .Json("/3/tv/1399", """{"id":1399,"name":"Game of Thrones","first_air_date":"2011-04-17"}""")
+        .Json("/3/tv/1399", """{"id":1399,"name":"Game of Thrones","first_air_date":"2011-04-17","status":"Ended"}""")
         .Json("/3/tv/1399/season/1", """
             {"name":"Season 1","episodes":[{"id":63056,"episode_number":1,"name":"Winter Is Coming"},{"id":63057,"episode_number":2,"name":"The Kingsroad"}]}
             """);
@@ -388,6 +388,12 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var (library, show, episodes) = await ShowAsync(host);
         await RefreshAsync(host, show.Id);
         Assert.Equal(["63056", "63057"], (await EpisodeTmdbIdsAsync(host, episodes)).Values);
+        await using (var context = await host.ContextAsync())
+        {
+            // TMDB-Status der Serie für die Ausnahme „Laufende Serie“ (M4), nur an der Serie.
+            Assert.Equal(SeriesStatus.Ended, (await context.Items.SingleAsync(i => i.Id == show.Id, Ct)).SeriesStatus);
+            Assert.All(await context.Items.Where(i => i.ParentId == show.Id).ToListAsync(Ct), i => Assert.Null(i.SeriesStatus));
+        }
         var titles = await host.ReadAsync<List<ItemCard>>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}/children"));
         Assert.Equal("Season 1", Assert.Single(titles).Title);
         var events = Capture(host);

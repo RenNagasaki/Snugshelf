@@ -61,4 +61,10 @@ public static class ClientEventTypes
 
     /// <summary>Fortschritt und Zähler eines Import-Laufs oder Neuabgleichs (M3.5, ARCHITECTURE §7 „Import-Fortschritt“). Nur Admins.</summary>
     public const string ImportProgress = "import-progress";
+
+    /// <summary>Zustand eines Lösch-Kandidaten an einem Item (M4). Wer das Item sieht, ohne User und Notiz.</summary>
+    public const string CleanupCandidate = "cleanup-candidate";
+
+    /// <summary>Lauf einer Lösch-Regel begonnen, angehalten oder beendet (M4). Nur Admins.</summary>
+    public const string CleanupRun = "cleanup-run";
 }

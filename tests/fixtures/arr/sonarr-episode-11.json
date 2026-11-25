@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1101,
+    "seriesId": 11,
+    "tvdbId": 9350001,
+    "episodeFileId": 101,
+    "seasonNumber": 1,
+    "episodeNumber": 1,
+    "title": "Pilot",
+    "airDate": "2019-03-01",
+    "airDateUtc": "2019-03-02T02:00:00Z",
+    "runtime": 45,
+    "hasFile": true,
+    "monitored": true,
+    "unverifiedSceneNumbering": false
+  },
+  {
+    "id": 1102,
+    "seriesId": 11,
+    "tvdbId": 9350002,
+    "episodeFileId": 102,
+    "seasonNumber": 1,
+    "episodeNumber": 2,
+    "title": "Thaw",
+    "airDate": "2019-03-08",
+    "airDateUtc": "2019-03-09T02:00:00Z",
+    "runtime": 45,
+    "hasFile": true,
+    "monitored": false,
+    "unverifiedSceneNumbering": false
+  }
+]

@@ -35,7 +35,8 @@ public sealed record UserView(
     int? MaxStreams = null,
     int? MaxTranscodes = null,
     long? MaxRemoteBitrate = null,
-    PlaybackPrefs? PlaybackPrefs = null)
+    PlaybackPrefs? PlaybackPrefs = null,
+    int? MaxKeepMarks = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false)
     {
@@ -43,7 +44,7 @@ public sealed record UserView(
         return new(user.Id, user.Name, AccessTokenService.RoleName(user.Role), user.IsGuest, user.Disabled, user.DisabledAt,
             user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy),
             user.MaxStreams, user.MaxTranscodes, user.MaxRemoteBitrate,
-            withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null);
+            withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null, user.MaxKeepMarks);
     }
 }
 
@@ -58,7 +59,8 @@ public sealed record UserUpdate(
     UnratedPolicy? UnratedPolicy,
     int? MaxStreams = null,
     int? MaxTranscodes = null,
-    long? MaxRemoteBitrate = null);
+    long? MaxRemoteBitrate = null,
+    int? MaxKeepMarks = null);
 
 /// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
 public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
@@ -182,9 +184,9 @@ public sealed class UserAdminService(
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send either maxAge or clearMaxAge."));
         if (update.MaxAge is { } age && !AgeRatingStages.IsValid(age))
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid));
-        if (update.MaxStreams is < 0 || update.MaxTranscodes is < 0 || update.MaxRemoteBitrate is < 0)
+        if (update.MaxStreams is < 0 || update.MaxTranscodes is < 0 || update.MaxRemoteBitrate is < 0 || update.MaxKeepMarks is < 0)
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                "maxStreams, maxTranscodes and maxRemoteBitrate must be 0 (unlimited) or greater."));
+                "maxStreams, maxTranscodes, maxRemoteBitrate and maxKeepMarks must be 0 (unlimited) or greater."));
         return ChangeAdminSetAsync(actorId, userId, removesAdmin: update.Role is { } target && target != UserRole.Admin, selfForbidden: false, async (db, user) =>
         {
             Action? committed = null;
@@ -214,6 +216,7 @@ public sealed class UserAdminService(
         var streams = update.MaxStreams ?? user.MaxStreams;
         var transcodes = update.MaxTranscodes ?? user.MaxTranscodes;
         var bitrate = update.MaxRemoteBitrate ?? user.MaxRemoteBitrate;
+        var keeps = update.MaxKeepMarks ?? user.MaxKeepMarks;
         var detail = new JsonObject();
         if (maxAge != user.MaxAge)
             detail["maxAge"] = new JsonObject { ["from"] = user.MaxAge, ["to"] = maxAge };
@@ -226,6 +229,9 @@ public sealed class UserAdminService(
             detail["maxTranscodes"] = new JsonObject { ["from"] = user.MaxTranscodes, ["to"] = transcodes };
         if (bitrate != user.MaxRemoteBitrate)
             detail["maxRemoteBitrate"] = new JsonObject { ["from"] = user.MaxRemoteBitrate, ["to"] = bitrate };
+        // Kontingent der Behalten-Markierungen (DELETION_RULES §Ausnahmen, M4): 0 wie leer = unbegrenzt (D39).
+        if (keeps != user.MaxKeepMarks)
+            detail["maxKeepMarks"] = new JsonObject { ["from"] = user.MaxKeepMarks, ["to"] = keeps };
         if (detail.Count == 0)
             return false;
         user.MaxAge = maxAge;
@@ -233,6 +239,7 @@ public sealed class UserAdminService(
         user.MaxStreams = streams;
         user.MaxTranscodes = transcodes;
         user.MaxRemoteBitrate = bitrate;
+        user.MaxKeepMarks = keeps;
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.UserRestrictionsChanged, detail, user.Id, actorId, ip), time.GetUtcNow());
         return true;
     }

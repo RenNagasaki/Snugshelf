@@ -81,10 +81,15 @@ public sealed partial class ItemEventPublisher(
         }
     }
 
-    private sealed record Entry(Guid Id, Guid LibraryId, int? EffectiveAgeRating);
+    internal sealed record Entry(Guid Id, Guid LibraryId, int? EffectiveAgeRating);
 
-    /// <summary>Nur nicht verborgene Items (Admin-Sicht von <c>VisibleItemsFor</c>: nicht entfernt, Bibliothek nicht im Löschen).</summary>
-    private async Task<Dictionary<Guid, Entry>> EntriesAsync(IReadOnlyCollection<Guid> itemIds)
+    private Task<Dictionary<Guid, Entry>> EntriesAsync(IReadOnlyCollection<Guid> itemIds) => VisibleEntriesAsync(services, itemIds);
+
+    /// <summary>
+    /// Bibliothek und wirksame Altersfreigabe nur nicht verborgener Items (Admin-Sicht von <c>VisibleItemsFor</c>: nicht
+    /// entfernt, Bibliothek nicht im Löschen). Auch für <see cref="CleanupEventPublisher"/>.
+    /// </summary>
+    internal static async Task<Dictionary<Guid, Entry>> VisibleEntriesAsync(IServiceProvider services, IReadOnlyCollection<Guid> itemIds)
     {
         var ids = itemIds.Distinct().ToList();
         // Erst beim Aufruf auflösen: Der OpenAPI-Export baut den Host ohne DB.

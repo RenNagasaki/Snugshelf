@@ -117,6 +117,8 @@ public sealed class TmdbClient
             Rating = Rating(json),
         };
         record.Year = record.ReleaseDate?.Year;
+        if (isShow)
+            record.SeriesStatus = SeriesStatusOf(Str(json, "status"));
         if (!isShow && json["runtime"]?.GetValueKind() == System.Text.Json.JsonValueKind.Number && json["runtime"]!.GetValue<int>() > 0)
             record.Runtime = TimeSpan.FromMinutes(json["runtime"]!.GetValue<int>());
         record.Genres.AddRange((json["genres"] as JsonArray ?? []).OfType<JsonObject>().Select(g => Str(g, "name")).OfType<string>());
@@ -143,6 +145,17 @@ public sealed class TmdbClient
         AddImage(record, ImageKind.Backdrop, Str(json, "backdrop_path"));
         return record;
     }
+
+    /// <summary>
+    /// TMDB <c>status</c> einer Serie (M4 Welle 0b, M-4): <c>Returning Series</c>/<c>In Production</c> → laufend,
+    /// <c>Ended</c>/<c>Canceled</c> → beendet, alles andere (<c>Planned</c>, <c>Pilot</c>, leer) unbekannt.
+    /// </summary>
+    public static SeriesStatus? SeriesStatusOf(string? status) => status switch
+    {
+        "Returning Series" or "In Production" => Core.Entities.SeriesStatus.Continuing,
+        "Ended" or "Canceled" or "Cancelled" => Core.Entities.SeriesStatus.Ended,
+        _ => null,
+    };
 
     /// <summary>Folgen einer Staffel (Ordnung <c>tmdb.aired</c>), dazu das Staffelposter. <c>null</c> bei 404.</summary>
     public async Task<(MetadataRecord Season, IReadOnlyList<TmdbEpisode> Episodes)?> GetSeasonAsync(string tmdbId, int season, string language, CancellationToken cancellationToken)

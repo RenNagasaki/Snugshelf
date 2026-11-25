@@ -216,6 +216,8 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.Session, true, false)]
     [InlineData(ClientEventTypes.Progress, true, false)]
     [InlineData(ClientEventTypes.ImportProgress, true, false)]
+    [InlineData(ClientEventTypes.CleanupCandidate, true, false)]
+    [InlineData(ClientEventTypes.CleanupRun, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -322,6 +324,42 @@ public sealed class ItemEventVisibilityTests
         // Fremder Status: auch Admins sehen ihn nicht.
         Assert.False(_visibility.CanSee(Admin, new ItemStateChangedEvent(User.UserId, [Guid.CreateVersion7()])));
         Assert.False(_visibility.CanSee(User, new ItemStateChangedEvent(Guid.CreateVersion7(), [Guid.CreateVersion7()])));
+    }
+}
+
+public sealed class CleanupEventVisibilityTests
+{
+    private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
+    private static readonly EventSubscriber User = new(Guid.CreateVersion7(), IsAdmin: false);
+    private readonly FakeItemVisibilityCache _items = new();
+    private readonly EventVisibility _visibility;
+
+    public CleanupEventVisibilityTests() => _visibility = new EventVisibility(_items);
+
+    [Fact]
+    public void Candidate_events_follow_item_access_and_carry_no_user()
+    {
+        var library = Guid.CreateVersion7();
+        _items.Viewers[User.UserId] = new ItemViewer(User.UserId, false, new HashSet<Guid> { library }, 12, UnratedPolicy.Hide);
+        var deleteAt = DateTimeOffset.UnixEpoch;
+
+        Assert.True(_visibility.CanSee(User, new CleanupCandidateClientEvent(library, Guid.CreateVersion7(), 12, CleanupCandidateState.Pending, deleteAt)));
+        Assert.False(_visibility.CanSee(User, new CleanupCandidateClientEvent(library, Guid.CreateVersion7(), 16, CleanupCandidateState.Pending, deleteAt)));
+        Assert.False(_visibility.CanSee(User, new CleanupCandidateClientEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), 0, CleanupCandidateState.Kept, null)));
+        Assert.True(_visibility.CanSee(Admin, new CleanupCandidateClientEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), 18, CleanupCandidateState.Deleted, null)));
+
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(
+            new CleanupCandidateClientEvent(library, Guid.CreateVersion7(), 12, CleanupCandidateState.Pending, deleteAt).Data);
+        Assert.Equal(["itemId", "libraryId", "state", "deleteAt"], data.EnumerateObject().Select(p => p.Name));
+    }
+
+    [Fact]
+    public void Run_events_go_only_to_admins()
+    {
+        var run = new CleanupRunClientEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), CleanupRunState.Paused, CleanupPausedReason.Limits, 3, 42);
+
+        Assert.True(_visibility.CanSee(Admin, run));
+        Assert.False(_visibility.CanSee(User, run));
     }
 }
 

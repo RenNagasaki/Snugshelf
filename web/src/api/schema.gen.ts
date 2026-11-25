@@ -529,6 +529,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/keeps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own keep marks (also expired), only on items the user may see. */
+        get: operations["listMyKeeps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/keeps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All keep marks with user, without the users' notes (limit 1 to 500, default 100). */
+        get: operations["listCleanupKeeps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep an item (own mark); admins set the admin lock with locked = true. 409 keep.quota_exceeded, 403 keep.admin_only. */
+        post: operations["keepItem"];
+        /** Remove the own mark, or with locked = true (admins) the admin lock. 404 keep.not_found. */
+        delete: operations["unkeepItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/notices": {
         parameters: {
             query?: never;
@@ -640,7 +692,7 @@ export interface paths {
         head?: never;
         /**
          * Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
-         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
+         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -1407,6 +1459,264 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cleanup/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All rules, by name. */
+        get: operations["listCleanupRules"];
+        put?: never;
+        /** Create a rule (always DryRun). 400 cleanup.rule.*, 409 cleanup.rule.name_taken. */
+        post: operations["createCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One rule. 404 cleanup.rule.not_found. */
+        get: operations["getCleanupRule"];
+        /** Change a rule; a change to an armed rule's matching sends it back to DryRun (cleanup.rule.changed). 409 cleanup.run_in_progress, item.conflict. */
+        put: operations["updateCleanupRule"];
+        post?: never;
+        /** Delete a rule: discards its paused run and releases its candidates. 409 cleanup.run_in_progress. */
+        delete: operations["deleteCleanupRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/rules/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview matches of the stored rule or of an unsaved draft in the body, with the users each item still waits for. */
+        post: operations["previewCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/rules/{id}/arm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave DryRun. 409 cleanup.rule.history_baseline_missing, cleanup.rule.read_only_mount, cleanup.rule.arr_missing, cleanup.run_in_progress. */
+        post: operations["armCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/rules/{id}/disarm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back to DryRun; releases pending candidates of the rule. 409 cleanup.run_in_progress. */
+        post: operations["disarmCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/rules/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a run by hand: 202 { jobId } (job cleanup-run). 409 cleanup.run_paused when a paused run waits for approval. */
+        post: operations["runCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs, newest first, optionally of one rule (limit 1 to 500, default 100). */
+        get: operations["listCleanupRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One run; runItems lists the matches of a DryRun. 404 cleanup.run_not_found. */
+        get: operations["getCleanupRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/runs/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a paused run (limits or restore); it continues as job. 409 cleanup.run_not_paused. */
+        post: operations["approveCleanupRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/runs/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard a paused run without deleting; its candidates stay pending. 404 cleanup.run_not_found, 409 cleanup.run_not_paused, cleanup.run_in_progress. */
+        post: operations["discardCleanupRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candidates, newest first, cursor paging (limit 1 to 500, default 100); state is pending, kept, released, executing, deleted or failed. 400 item.cursor_invalid, request.invalid. */
+        get: operations["listCleanupCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/candidates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One candidate. 404 cleanup.candidate_not_found. */
+        get: operations["getCleanupCandidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files in the trash, newest first; restored and purged ones only with includeDone (limit 1 to 500, default 100). */
+        get: operations["listTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/trash/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the file back, never overwriting. 404 cleanup.trash_not_found, 409 cleanup.trash_target_exists, cleanup.trash_busy, cleanup.trash_done. */
+        post: operations["restoreTrashEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup/trash/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Empty this entry now: 202 { jobId } (job trash-purge). 404 cleanup.trash_not_found, 409 cleanup.trash_done. */
+        delete: operations["purgeTrashEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1545,6 +1855,188 @@ export interface components {
             currentPassword: null | string;
             newPassword: null | string;
         };
+        /** @enum {unknown} */
+        CleanupAction: "notifyOnly" | "moveToTrash" | "deleteViaArr" | "deleteFiles" | null;
+        CleanupBadge: {
+            /** Format: date-time */
+            deleteAt: null | string;
+            action: null | components["schemas"]["CleanupAction"];
+            keptByMe: boolean;
+            locked: boolean;
+            ruleNames: null | string[];
+        };
+        CleanupCandidatePage: {
+            items: components["schemas"]["CleanupCandidateView"][];
+            nextCursor: null | string;
+        };
+        /** @enum {unknown} */
+        CleanupCandidateState: "pending" | "kept" | "released" | "executing" | "deleted" | "failed";
+        CleanupCandidateView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            mediaVersionId: null | string;
+            /** Format: uuid */
+            libraryId: string;
+            title: null | string;
+            state: components["schemas"]["CleanupCandidateState"];
+            releasedReason: null | string;
+            /** Format: date-time */
+            deleteAt: string;
+            action: components["schemas"]["CleanupAction"];
+            step: components["schemas"]["CleanupStep"];
+            /** Format: int64 */
+            bytes: number | string;
+            lastError: null | string;
+            /** Format: int32 */
+            attempts: number | string;
+            /** Format: uuid */
+            runId: null | string;
+            ruleIds: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int64 */
+            version: number | string;
+        };
+        CleanupConditionNode: {
+            group?: null | string;
+            children?: null | components["schemas"]["CleanupConditionNode"][];
+            field?: null | string;
+            op?: null | string;
+            value?: unknown;
+        };
+        /** @enum {unknown} */
+        CleanupPausedReason: "limits" | "restore" | null;
+        CleanupPreview: {
+            /** Format: int32 */
+            count: number | string;
+            /** Format: int64 */
+            bytes: number | string;
+            items: components["schemas"]["CleanupPreviewItem"][];
+            truncated: boolean;
+        };
+        CleanupPreviewItem: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            mediaVersionId: null | string;
+            title: string;
+            /** Format: int64 */
+            bytes: number | string;
+            reasons: string[];
+            waitingFor: string[];
+            keptBy: null | string[];
+        };
+        CleanupRuleInput: {
+            name?: null | string;
+            enabled?: null | boolean;
+            userSet?: null | components["schemas"]["CleanupUserSet"];
+            excludeGuests?: null | boolean;
+            /** Format: int32 */
+            activePlaybackDays?: null | number | string;
+            excludeContinuing?: null | boolean;
+            scope?: null | components["schemas"]["CleanupScope"];
+            conditions?: null | components["schemas"]["CleanupConditionNode"];
+            action?: null | components["schemas"]["CleanupAction"];
+            /** Format: int32 */
+            graceDays?: null | number | string;
+            schedule?: null | string;
+            /** Format: int32 */
+            maxItemsPerRun?: null | number | string;
+            /** Format: int64 */
+            maxBytesPerRun?: null | number | string;
+            libraryIds?: null | string[];
+            users?: null | components["schemas"]["CleanupRuleUserView"][];
+            /** Format: int64 */
+            version?: null | number | string;
+        };
+        /** @enum {unknown} */
+        CleanupRuleUserMode: "include" | "exclude";
+        CleanupRuleUserView: {
+            /** Format: uuid */
+            userId: string;
+            mode: components["schemas"]["CleanupRuleUserMode"];
+        };
+        CleanupRuleView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            enabled: boolean;
+            dryRun: boolean;
+            dryRunReason: null | string;
+            /** Format: date-time */
+            armedAt: null | string;
+            userSet: components["schemas"]["CleanupUserSet"];
+            excludeGuests: boolean;
+            /** Format: int32 */
+            activePlaybackDays: number | string;
+            excludeContinuing: boolean;
+            scope: components["schemas"]["CleanupScope"];
+            conditions: components["schemas"]["CleanupConditionNode"];
+            action: components["schemas"]["CleanupAction"];
+            /** Format: int32 */
+            graceDays: number | string;
+            schedule: null | string;
+            /** Format: int32 */
+            maxItemsPerRun: null | number | string;
+            /** Format: int64 */
+            maxBytesPerRun: null | number | string;
+            libraryIds: string[];
+            users: components["schemas"]["CleanupRuleUserView"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int64 */
+            version: number | string;
+        };
+        CleanupRunItemView: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            mediaVersionId: null | string;
+            title: string;
+            /** Format: int64 */
+            bytes: number | string;
+            action: components["schemas"]["CleanupAction"];
+        };
+        /** @enum {unknown} */
+        CleanupRunState: "running" | "paused" | "succeeded" | "failed" | "discarded" | "interrupted";
+        /** @enum {unknown} */
+        CleanupRunTrigger: "schedule" | "manual" | "resume" | "unmonitorOnly";
+        CleanupRunView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ruleId: null | string;
+            /** Format: uuid */
+            jobId: null | string;
+            trigger: components["schemas"]["CleanupRunTrigger"];
+            dryRun: boolean;
+            state: components["schemas"]["CleanupRunState"];
+            pausedReason: null | components["schemas"]["CleanupPausedReason"];
+            /** Format: int32 */
+            items: number | string;
+            /** Format: int64 */
+            bytes: number | string;
+            /** Format: int32 */
+            matched: number | string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            runItems?: null | components["schemas"]["CleanupRunItemView"][];
+        };
+        /** @enum {unknown} */
+        CleanupScope: "movie" | "show" | "season" | "episode" | "mediaVersion";
+        /** @enum {unknown} */
+        CleanupStep: "none" | "verified" | "filesDeleting" | "filesDeleted" | "unmonitored" | "entryRemoved" | "done";
+        /** @enum {unknown} */
+        CleanupUserSet: "automatic" | "explicit";
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
         DecideRequest: {
@@ -1899,6 +2391,8 @@ export interface components {
             userState: components["schemas"]["UserStateView"];
             /** Format: int64 */
             runtimeSeconds?: null | number | string;
+            /** Format: date-time */
+            deleteAt?: null | string;
         };
         ItemCardPage: {
             items: components["schemas"]["ItemCard"][];
@@ -2004,10 +2498,16 @@ export interface components {
             episodeOrdering: null | string;
             /** Format: int64 */
             version: number | string;
+            cleanup?: null | components["schemas"]["CleanupBadge"];
         };
         JobAccepted: {
             /** Format: uuid */
             jobId: string;
+        };
+        JobEnqueueResult: {
+            /** Format: uuid */
+            jobId: string;
+            created: boolean;
         };
         JobStartRequest: {
             kind: null | string;
@@ -2037,6 +2537,28 @@ export interface components {
         };
         JsonElement: unknown;
         JsonObject: Record<string, never>;
+        KeepMarkView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            itemId: string;
+            title: null | string;
+            /** Format: uuid */
+            userId: null | string;
+            userName: null | string;
+            locked: boolean;
+            reason: null | string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        KeepRequest: {
+            locked?: null | boolean;
+            reason?: null | string;
+            /** Format: date-time */
+            expiresAt?: null | string;
+        };
         KeysRotatedView: {
             /** Format: date-time */
             rotatedAt: string;
@@ -2301,6 +2823,27 @@ export interface components {
             maxSizeBytes: null | number | string;
             selfTest?: null | components["schemas"]["TranscodingSelfTest"];
         };
+        TrashEntryView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            libraryFolderId: string;
+            /** Format: uuid */
+            itemId: null | string;
+            /** Format: uuid */
+            mediaFileId: null | string;
+            title: string;
+            originalPath: string;
+            trashPath: string;
+            /** Format: int64 */
+            size: number | string;
+            /** Format: date-time */
+            deletedAt: string;
+            /** Format: date-time */
+            restoredAt: null | string;
+            /** Format: date-time */
+            purgedAt: null | string;
+        };
         UserExport: {
             /** Format: int32 */
             formatVersion: number | string;
@@ -2359,6 +2902,8 @@ export interface components {
             maxTranscodes?: null | number | string;
             /** Format: int64 */
             maxRemoteBitrate?: null | number | string;
+            /** Format: int32 */
+            maxKeepMarks?: null | number | string;
         };
         UserStateView: {
             watched: boolean;
@@ -2399,6 +2944,8 @@ export interface components {
             /** Format: int64 */
             maxRemoteBitrate?: null | number | string;
             playbackPrefs?: null | components["schemas"]["PlaybackPrefs"];
+            /** Format: int32 */
+            maxKeepMarks?: null | number | string;
         };
         VideoCodecProfile: {
             codec: string;
@@ -3765,6 +4312,169 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listMyKeeps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepMarkView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listCleanupKeeps: {
+        parameters: {
+            query?: {
+                itemId?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepMarkView"][];
+                };
+            };
+        };
+    };
+    keepItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepMarkView"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    unkeepItem: {
+        parameters: {
+            query?: {
+                locked?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7373,6 +8083,748 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listCleanupRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRuleView"][];
+                };
+            };
+        };
+    };
+    createCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRuleView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRuleView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRuleView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    previewCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    armCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRuleView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    disarmCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRuleView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    runCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnqueueResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listCleanupRuns: {
+        parameters: {
+            query?: {
+                ruleId?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunView"][];
+                };
+            };
+        };
+    };
+    getCleanupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    approveCleanupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    discardCleanupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listCleanupCandidates: {
+        parameters: {
+            query?: {
+                state?: string;
+                libraryId?: string;
+                ruleId?: string;
+                itemId?: string;
+                cursor?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupCandidatePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getCleanupCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupCandidateView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: {
+                includeDone?: boolean;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashEntryView"][];
+                };
+            };
+        };
+    };
+    restoreTrashEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashEntryView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    purgeTrashEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnqueueResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

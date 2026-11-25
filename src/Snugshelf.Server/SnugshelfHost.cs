@@ -181,6 +181,12 @@ public static class SnugshelfHost
         api.MapImportMatchEndpoints();
         api.MapUserExportEndpoints();
         api.MapLibraryHistoryEndpoints();
+        // Andockstellen der M4-Pläne (Welle 0b), jede in eigener Datei.
+        api.MapCleanupRuleEndpoints();
+        api.MapCleanupRunEndpoints();
+        api.MapCleanupCandidateEndpoints();
+        api.MapKeepEndpoints();
+        api.MapTrashEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

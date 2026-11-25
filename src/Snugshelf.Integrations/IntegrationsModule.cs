@@ -20,6 +20,7 @@ public static class IntegrationsModule
         services.AddSingleton<ArrApi>();
         services.AddSingleton<ArrInstanceService>();
         services.AddSingleton<IArrDateAdded, ArrDateAdded>();
+        services.AddSingleton<IArrClient, ArrClient>();
         services.AddSingleton<ArrScanDebouncer>();
         services.AddHostedService(sp => sp.GetRequiredService<ArrScanDebouncer>());
         services.AddSingleton<ArrWebhookReceiver>();

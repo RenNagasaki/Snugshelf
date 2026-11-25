@@ -111,6 +111,8 @@ public static class EventStreamEndpoints
         services.AddSingleton<EventHub>();
         services.AddSingleton<ItemEventPublisher>();
         services.AddHostedService(sp => sp.GetRequiredService<ItemEventPublisher>());
+        services.AddSingleton<CleanupEventPublisher>();
+        services.AddHostedService(sp => sp.GetRequiredService<CleanupEventPublisher>());
         services.AddOptions<EventStreamOptions>();
         return services;
     }

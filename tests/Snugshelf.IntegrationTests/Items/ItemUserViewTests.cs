@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
@@ -172,5 +173,89 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
         var merged = Assert.Single(received.OfType<ItemMergedEvent>());
         Assert.Equal(from, merged.FromItemId);
         Assert.Equal(show.Id, merged.ItemId);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Cleanup_events_carry_rating_and_are_throttled_per_library(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var (library, show, _, episode, _) = await SeedAsync(host);
+        var bus = host.Host.Services.GetRequiredService<IEventBus>();
+        var publisher = host.Host.Services.GetRequiredService<CleanupEventPublisher>();
+        var received = new List<IClientEvent>();
+        using var subscription = bus.Subscribe<IClientEvent>(e =>
+        {
+            lock (received)
+                received.Add(e);
+        });
+        var deleteAt = DateTimeOffset.UtcNow.AddDays(7);
+
+        // Je Item zählt der letzte Stand im Bündel.
+        await publisher.PublishCandidatesAsync(
+        [
+            new CleanupCandidateChanged(Guid.CreateVersion7(), episode.Id, library, CleanupCandidateState.Pending, deleteAt),
+            new CleanupCandidateChanged(Guid.CreateVersion7(), show.Id, library, CleanupCandidateState.Pending, deleteAt),
+            new CleanupCandidateChanged(Guid.CreateVersion7(), episode.Id, library, CleanupCandidateState.Kept, null),
+        ]);
+        var events = received.OfType<CleanupCandidateClientEvent>().OrderBy(e => e.ItemId == show.Id).ToList();
+        Assert.Equal([(episode.Id, CleanupCandidateState.Kept), (show.Id, CleanupCandidateState.Pending)], events.Select(e => (e.ItemId, e.State)));
+        Assert.All(events, e => Assert.Equal(library, e.LibraryId));
+        Assert.Empty(received.OfType<LibraryChangedEvent>());
+
+        received.Clear();
+        await publisher.PublishCandidatesAsync([.. Enumerable.Range(0, 60)
+            .Select(_ => new CleanupCandidateChanged(Guid.CreateVersion7(), Guid.CreateVersion7(), library, CleanupCandidateState.Released, null))]);
+        Assert.Empty(received.OfType<CleanupCandidateClientEvent>());
+        Assert.Equal(library, Assert.Single(received.OfType<LibraryChangedEvent>()).LibraryId);
+
+        // Verborgenes Item: kein Kandidaten-Event, die Bibliothek lädt neu.
+        received.Clear();
+        await publisher.PublishCandidatesAsync([new CleanupCandidateChanged(Guid.CreateVersion7(), Guid.CreateVersion7(), library, CleanupCandidateState.Deleted, null)]);
+        Assert.Empty(received.OfType<CleanupCandidateClientEvent>());
+        Assert.Single(received.OfType<LibraryChangedEvent>());
+
+        // Lauf-Events kommen sofort über den Bus.
+        received.Clear();
+        var run = Guid.CreateVersion7();
+        bus.Publish(new CleanupRunChanged(run, null, CleanupRunState.Succeeded, null, 2, 100));
+        var runEvent = Assert.Single(received.OfType<CleanupRunClientEvent>());
+        Assert.Equal((run, CleanupRunState.Succeeded, 2, 100L), (runEvent.RunId, runEvent.State, runEvent.Items, runEvent.Bytes));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Cards_and_views_carry_the_cleanup_badge_rule_names_only_for_admins(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var (library, _, season, episode, _) = await SeedAsync(host);
+        var user = await UserWithAccessAsync(host, library);
+        var other = await UserWithAccessAsync(host, library);
+        var deleteAt = new DateTimeOffset(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        await using (var db = await host.ContextAsync())
+        {
+            var rule = new CleanupRule { Name = "Alt", NameKey = User.NormalizeName("Alt"), Action = CleanupAction.MoveToTrash, CreatedAt = deleteAt, ChangedAt = deleteAt };
+            db.CleanupRules.Add(rule);
+            var candidate = new CleanupCandidate { ItemId = episode.Id, LibraryId = library, DeleteAt = deleteAt, Action = CleanupAction.MoveToTrash, CreatedAt = deleteAt, ChangedAt = deleteAt };
+            db.CleanupCandidates.Add(candidate);
+            db.CleanupCandidateRules.Add(new CleanupCandidateRule { CandidateId = candidate.Id, RuleId = rule.Id });
+            // Erledigter Kandidat zählt nicht, fremde Markierung nicht, eigene abgelaufene nicht.
+            db.CleanupCandidates.Add(new CleanupCandidate { ItemId = season.Id, LibraryId = library, State = CleanupCandidateState.Released, DeleteAt = deleteAt, CreatedAt = deleteAt, ChangedAt = deleteAt });
+            db.KeepMarks.Add(new KeepMark { ItemId = episode.Id, UserId = user, CreatedAt = deleteAt });
+            db.KeepMarks.Add(new KeepMark { ItemId = season.Id, UserId = other, CreatedAt = deleteAt });
+            db.KeepMarks.Add(new KeepMark { ItemId = season.Id, UserId = user, CreatedAt = deleteAt, ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var cards = await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, "/items?parentId=" + season.Id, userId: user));
+        Assert.Equal([deleteAt, null], cards.Items.Select(c => c.DeleteAt));
+        var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}", userId: user));
+        Assert.Equal(new CleanupBadge(deleteAt, CleanupAction.MoveToTrash, KeptByMe: true, Locked: false, RuleNames: null), view.Cleanup! with { RuleNames = null });
+        Assert.Null(view.Cleanup!.RuleNames);
+        Assert.False((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}", userId: other))).Cleanup!.KeptByMe);
+        Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{season.Id}", userId: user))).Cleanup);
+        var admin = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}"));
+        Assert.Equal(["Alt"], admin.Cleanup!.RuleNames!);
+        Assert.False(admin.Cleanup.KeptByMe);
     }
 }

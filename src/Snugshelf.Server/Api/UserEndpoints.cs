@@ -16,7 +16,8 @@ public sealed record InviteRequest(string? Role, bool IsGuest, int? MaxAge, IRea
 /// (0/6/12/16/18) setzt die Altersgrenze, <c>clearMaxAge: true</c> entfernt sie (beides zusammen → 400),
 /// <c>unratedPolicy</c>: <c>show</c> oder <c>hide</c> (D66 Punkt 5).
 /// Limits der Wiedergabe (D30, D39): <c>maxStreams</c>, <c>maxTranscodes</c>, <c>maxRemoteBitrate</c> (bit/s), 0 = unbegrenzt,
-/// negativ → 400 (D81 M-7). Jede Änderung von Freigabe oder Limits schreibt <c>UserRestrictionsChanged</c>.
+/// negativ → 400 (D81 M-7). <c>maxKeepMarks</c>: Kontingent der Behalten-Markierungen (M4, 0 = unbegrenzt).
+/// Jede Änderung von Freigabe oder Limits schreibt <c>UserRestrictionsChanged</c>.
 /// </summary>
 public sealed record UserPatchRequest(
     string? Role = null,
@@ -25,7 +26,8 @@ public sealed record UserPatchRequest(
     string? UnratedPolicy = null,
     int? MaxStreams = null,
     int? MaxTranscodes = null,
-    long? MaxRemoteBitrate = null);
+    long? MaxRemoteBitrate = null,
+    int? MaxKeepMarks = null);
 
 /// <summary><c>PUT /users/me</c>: eigene Präferenzen der Wiedergabe (D81), fehlend = Standard.</summary>
 public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs);
@@ -98,7 +100,7 @@ public static class UserEndpoints
             .WithSummary("Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
             .WithDescription("maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about "
                 + "items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and "
-                + "maxRemoteBitrate (bit/s) limit playback, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, "
+                + "maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, "
                 + "an invalid value or a negative limit. 409 user.last_admin (D38).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -178,7 +180,7 @@ public static class UserEndpoints
         Guid id, UserPatchRequest request, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken)
     {
         if (request.Role is null && request.MaxAge is null && request.ClearMaxAge is not true && request.UnratedPolicy is null
-            && request.MaxStreams is null && request.MaxTranscodes is null && request.MaxRemoteBitrate is null)
+            && request.MaxStreams is null && request.MaxTranscodes is null && request.MaxRemoteBitrate is null && request.MaxKeepMarks is null)
         {
             // Nichts zu ändern: den aktuellen Stand zurückgeben.
             return await users.GetAsync(id, cancellationToken) is { } view
@@ -191,7 +193,8 @@ public static class UserEndpoints
         UnratedPolicy? unrated = null;
         if (request.UnratedPolicy is not null && (unrated = ParsePolicy(request.UnratedPolicy)) is null)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "unratedPolicy must be 'show' or 'hide'.");
-        var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated, request.MaxStreams, request.MaxTranscodes, request.MaxRemoteBitrate);
+        var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated, request.MaxStreams, request.MaxTranscodes, request.MaxRemoteBitrate,
+            request.MaxKeepMarks);
         return await RunAsync(user, actorId => users.UpdateAsync(actorId, id, update, Ip(context), cancellationToken));
     }
 

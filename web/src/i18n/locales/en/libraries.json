@@ -75,7 +75,9 @@
       "kind_mismatch": "The instance is of a different kind than given.",
       "api_key_unreadable": "The stored API key can no longer be read. Please enter it again.",
       "webhook_payload_invalid": "The webhook payload is not valid.",
-      "webhook_unauthorized": "The webhook secret is wrong."
+      "webhook_unauthorized": "The webhook secret is wrong.",
+      "unmonitor_pending": "Cleanup rules still have to set entries of this instance to unmonitored. Remove it afterwards.",
+      "entry_not_found": "The *arr instance does not know this movie or series."
     },
     "scan": {
       "folder_outside_library": "The folder is not inside a folder of this library.",
@@ -98,7 +100,7 @@
       "rating_country_unsupported": "No age rating table exists for this country yet.",
       "scan_schedule_invalid": "The scan schedule is not a valid cron expression with five fields.",
       "arr_instance_not_found": "This *arr instance does not exist.",
-      "busy": "A scan of this library is running.",
+      "busy": "A scan, a cleanup run or the trash is busy in this library.",
       "not_deleting": "This library is not being deleted.",
       "settings_invalid": "The settings are too large or not valid."
     }

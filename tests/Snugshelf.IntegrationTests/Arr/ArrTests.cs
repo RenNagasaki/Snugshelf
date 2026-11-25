@@ -361,4 +361,60 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal((0, 1), (outcome.Folders, outcome.Ignored));
         Assert.Equal(0, running.Host.Services.GetRequiredService<ArrScanDebouncer>().PendingCount);
     }
+
+    [Fact]
+    public async Task Client_reads_files_monitored_state_and_finds_entries_without_writing()
+    {
+        await using var running = await StartAsync(DatabaseKind.Sqlite);
+        var movies = running.Folder("movies");
+        var tv = running.Folder("tv");
+        var radarr = await running.CreateInstanceAsync(ArrKind.Radarr, new PathMapping("/movies", movies));
+        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new PathMapping("/tv", tv));
+        var client = running.Host.Services.GetRequiredService<IArrClient>();
+        running.Arr.Requests.Clear();
+
+        var movieFiles = await client.GetMovieFilesAsync(radarr.Instance.Id, 21, Ct);
+        var file = Assert.Single(movieFiles.Value!);
+        Assert.Equal((201, 21, 8123456789L), (file.Id, file.OwnerId, file.Size));
+        Assert.Equal(Path.Combine(movies, "Quiet Orbit (2021)", "Quiet Orbit (2021) [Bluray-1080p].mkv"), file.LocalPath);
+
+        var episodeFiles = (await client.GetEpisodeFilesAsync(sonarr.Instance.Id, 11, Ct)).Value!;
+        Assert.Equal([101, 102], episodeFiles.Select(f => f.Id));
+        Assert.All(episodeFiles, f => Assert.Equal((11, 1), (f.OwnerId, f.SeasonNumber)));
+
+        var monitored = (await client.GetMonitoredAsync(sonarr.Instance.Id,
+        [
+            new ArrEntryRef(ArrEntryKind.Series, 11),
+            new ArrEntryRef(ArrEntryKind.Season, 11, SeasonNumber: 1),
+            new ArrEntryRef(ArrEntryKind.Episode, 11, EpisodeId: 1101),
+            new ArrEntryRef(ArrEntryKind.Episode, 11, EpisodeId: 1102),
+            new ArrEntryRef(ArrEntryKind.Series, 99),
+        ], Ct)).Value!;
+        Assert.Equal([true, true, true, false, null], monitored.Select(m => m.Monitored));
+        // Je Serie ein Abruf der Serie und einer der Episoden.
+        Assert.Single(running.Arr.Requests, r => r == "sonarr.test/base/api/v3/series/11");
+        Assert.Single(running.Arr.Requests, r => r == "sonarr.test/base/api/v3/episode?seriesId=11");
+
+        var movie = await client.FindAsync(radarr.Instance.Id, new Dictionary<string, string> { ["tmdb"] = "700001" }, Ct);
+        Assert.Equal((ArrEntryKind.Movie, 21, true), (movie.Value!.Kind, movie.Value.Id, movie.Value.Monitored));
+        var byImdb = await client.FindAsync(radarr.Instance.Id, new Dictionary<string, string> { ["imdb"] = "TT7000001" }, Ct);
+        Assert.Equal(21, byImdb.Value!.Id);
+        var show = await client.FindAsync(sonarr.Instance.Id, new Dictionary<string, string> { ["tvdb"] = "350003" }, Ct);
+        Assert.Equal((13, false), (show.Value!.Id, show.Value.Monitored));
+        var byTmdb = await client.FindAsync(sonarr.Instance.Id, new Dictionary<string, string> { ["tmdb"] = "90001" }, Ct);
+        Assert.Equal(11, byTmdb.Value!.Id);
+        var none = await client.FindAsync(radarr.Instance.Id, new Dictionary<string, string> { ["tmdb"] = "1" }, Ct);
+        Assert.Equal((ArrCallStatus.NotFound, ArrErrors.EntryNotFound), (none.Status, none.Code));
+
+        // Fehler der Instanz als Status, nie als Wurf; falsche Art und unbekannte Instanz ohne Anfrage.
+        Assert.Equal(ArrErrors.KindMismatch, (await client.GetMovieFilesAsync(sonarr.Instance.Id, 21, Ct)).Code);
+        Assert.Equal(ArrCallStatus.NotFound, (await client.GetMovieFilesAsync(Guid.CreateVersion7(), 21, Ct)).Status);
+        running.Arr.Down = true;
+        Assert.Equal(ArrCallStatus.Unreachable, (await client.GetEpisodeFilesAsync(sonarr.Instance.Id, 11, Ct)).Status);
+
+        // Schreibend erst mit m4-arr-delete; bis dahin keine einzige schreibende Anfrage.
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.RemoveSeriesAsync(sonarr.Instance.Id, 11, Ct));
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.DeleteMovieFileAsync(radarr.Instance.Id, 201, Ct));
+        Assert.All(running.Arr.Methods, m => Assert.Equal(HttpMethod.Get, m));
+    }
 }

@@ -25,9 +25,9 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
         ArgumentNullException.ThrowIfNull(clientEvent);
         return clientEvent.EventType switch
         {
-            ClientEventTypes.Notice or ClientEventTypes.Job or ClientEventTypes.ImportProgress => subscriber.IsAdmin,
+            ClientEventTypes.Notice or ClientEventTypes.Job or ClientEventTypes.ImportProgress or ClientEventTypes.CleanupRun => subscriber.IsAdmin,
             ClientEventTypes.ServerUpdated or ClientEventTypes.Resync => true,
-            ClientEventTypes.Item or ClientEventTypes.ItemMerged =>
+            ClientEventTypes.Item or ClientEventTypes.ItemMerged or ClientEventTypes.CleanupCandidate =>
                 clientEvent is IItemClientEvent item ? CanSeeItem(subscriber, item) : subscriber.IsAdmin,
             // Fremder Status geht auch an Admins nicht (Privatsphäre), nur der Probe-Test ohne User sieht die Regel.
             ClientEventTypes.ItemState => clientEvent is ItemStateChangedEvent state ? state.UserId == subscriber.UserId : subscriber.IsAdmin,

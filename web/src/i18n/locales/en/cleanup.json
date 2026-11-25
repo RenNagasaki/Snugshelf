@@ -1,0 +1,51 @@
+{
+  "errors": {
+    "cleanup": {
+      "rule": {
+        "not_found": "This cleanup rule does not exist.",
+        "name_invalid": "The name must be 1 to 128 characters long.",
+        "name_taken": "A cleanup rule with this name already exists.",
+        "condition_invalid": "A condition is invalid.",
+        "scope_invalid": "The level does not fit the libraries of the rule.",
+        "action_invalid": "This action does not fit the rule.",
+        "schedule_invalid": "The schedule is not a valid cron expression with five fields.",
+        "library_invalid": "A library does not exist or is being deleted.",
+        "user_invalid": "A selected user does not exist.",
+        "limits_invalid": "The limits per run must be 1 or greater.",
+        "history_baseline_missing": "Watch history conditions need the history imported first, or a confirmation that there is none.",
+        "read_only_mount": "A library folder is mounted read-only, the action cannot delete there.",
+        "arr_missing": "“Delete via Sonarr/Radarr” needs an *arr instance on every library of the rule.",
+        "no_library": "The rule has no library left and only runs as a dry run.",
+        "user_set_changed": "The fixed user selection changed, the rule only runs as a dry run.",
+        "arr_changed": "The *arr instance of a library changed, the rule only runs as a dry run.",
+        "changed": "The rule was changed and runs as a dry run again."
+      },
+      "run_not_found": "This run does not exist.",
+      "run_not_paused": "The run is not paused.",
+      "run_paused": "A paused run of this rule is waiting for approval.",
+      "run_in_progress": "A cleanup run is in progress. Please try again later.",
+      "run_discarded": "The paused run was discarded.",
+      "restore_paused": "After restoring a backup the cleanup runs are paused and wait for approval.",
+      "candidate_not_found": "This cleanup candidate does not exist.",
+      "candidate_failed": "A cleanup candidate could not be deleted.",
+      "action_unavailable": "This action is not available yet.",
+      "mount_missing": "A library folder is missing or not mounted.",
+      "path_outside": "A file lies outside the library folders and is left alone.",
+      "exdev": "The trash is on another file system, moving is not possible there.",
+      "arr_mismatch": "Sonarr/Radarr knows the file with another path or size, nothing is deleted.",
+      "arr_unavailable": "Sonarr/Radarr is not reachable.",
+      "source_unreachable": "The import source is not reachable, the check before deleting is missing.",
+      "unmonitor_pending": "Sonarr/Radarr has not yet set entries to unmonitored after deleting.",
+      "trash_not_found": "This trash entry does not exist.",
+      "trash_busy": "The trash is being emptied. Please try again later.",
+      "trash_target_exists": "A file already exists at the original location, it is not overwritten.",
+      "trash_done": "This entry was already restored or purged.",
+      "trash_left": "Files of the removed folder are still in the trash and are no longer managed."
+    },
+    "keep": {
+      "quota_exceeded": "The quota for keep marks is reached.",
+      "not_found": "This keep mark does not exist.",
+      "admin_only": "Only admins set the admin lock."
+    }
+  }
+}

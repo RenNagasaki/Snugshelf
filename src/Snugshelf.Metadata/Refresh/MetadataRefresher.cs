@@ -402,6 +402,8 @@ public sealed partial class MetadataRefresher(
         ApplyAgeRating(run, item, parentEffective);
         if (record.Runtime is { } runtime)
             item.Runtime = runtime;
+        if (item.Kind == ItemKind.Show && record.SeriesStatus is { } seriesStatus)
+            item.SeriesStatus = seriesStatus;
         item.UpdatedAt = run.Now;
 
         if (Free(LockedFields.Genres) && record.Genres.Count > 0)

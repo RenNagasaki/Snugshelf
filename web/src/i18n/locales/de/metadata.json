@@ -55,7 +55,8 @@
       "field_invalid": "Ein Feld ist ungültig.",
       "match_invalid": "Die Zuordnung braucht einen Anbieter (tmdb, imdb, tvdb) mit gültiger ID.",
       "conflict": "Der Eintrag wurde inzwischen geändert. Bitte neu laden.",
-      "cursor_invalid": "Die Seitenposition ist ungültig. Bitte neu laden."
+      "cursor_invalid": "Die Seitenposition ist ungültig. Bitte neu laden.",
+      "protected": "Dieser Eintrag hat einen Admin-Schutz gegen das Löschen. Erst den Schutz entfernen."
     },
     "image": {
       "not_found": "Dieses Bild gibt es nicht.",

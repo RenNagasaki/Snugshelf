@@ -126,6 +126,26 @@ public sealed class TmdbClientTests
         Assert.Null(await client.GetAsync(false, "2", "en-US", "US", Ct));
     }
 
+    [Theory]
+    [InlineData("Returning Series", SeriesStatus.Continuing)]
+    [InlineData("In Production", SeriesStatus.Continuing)]
+    [InlineData("Ended", SeriesStatus.Ended)]
+    [InlineData("Canceled", SeriesStatus.Ended)]
+    [InlineData("Planned", null)]
+    [InlineData(null, null)]
+    public void Series_status_maps_tmdb_text(string? status, SeriesStatus? expected) =>
+        Assert.Equal(expected, TmdbClient.SeriesStatusOf(status));
+
+    [Fact]
+    public async Task Show_details_carry_the_series_status_movies_none()
+    {
+        var (client, handler, _) = Create();
+        handler.On("/3/tv/1399", """{"id":1399,"name":"Thrones","status":"Ended"}""").On("/3/movie/1", """{"id":1,"title":"Ok","status":"Released"}""");
+
+        Assert.Equal(SeriesStatus.Ended, (await client.GetAsync(true, "1399", "en-US", "US", Ct))!.SeriesStatus);
+        Assert.Null((await client.GetAsync(false, "1", "en-US", "US", Ct))!.SeriesStatus);
+    }
+
     [Fact]
     public async Task Find_maps_imdb_to_tmdb()
     {

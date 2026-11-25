@@ -22,6 +22,9 @@ public static class ArrErrors
     public const string BadResponse = "arr.bad_response";
     public const string KindMismatch = "arr.kind_mismatch";
 
+    /// <summary>Film, Serie oder Episode ist der Instanz unbekannt (HTTP 404 bzw. kein Treffer, <c>IArrClient</c>).</summary>
+    public const string EntryNotFound = "arr.entry_not_found";
+
     /// <summary>Der gespeicherte API-Key lässt sich nicht entschlüsseln (Key-Ring verloren): neu eingeben.</summary>
     public const string ApiKeyUnreadable = "arr.api_key_unreadable";
 }

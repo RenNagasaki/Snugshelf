@@ -75,7 +75,9 @@
       "kind_mismatch": "Die Instanz ist von einer anderen Art als angegeben.",
       "api_key_unreadable": "Der gespeicherte API-Key ist nicht mehr lesbar. Bitte neu eingeben.",
       "webhook_payload_invalid": "Der Webhook-Inhalt ist ungültig.",
-      "webhook_unauthorized": "Das Webhook-Secret ist falsch."
+      "webhook_unauthorized": "Das Webhook-Secret ist falsch.",
+      "unmonitor_pending": "Die Lösch-Regeln müssen in dieser Instanz noch Einträge auf „nicht überwacht“ setzen. Erst danach lässt sie sich entfernen.",
+      "entry_not_found": "Die *arr-Instanz kennt diesen Film oder diese Serie nicht."
     },
     "scan": {
       "folder_outside_library": "Der Ordner liegt in keinem Ordner dieser Bibliothek.",
@@ -98,7 +100,7 @@
       "rating_country_unsupported": "Für dieses Land gibt es noch keine Tabelle der Altersfreigaben.",
       "scan_schedule_invalid": "Der Scan-Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
       "arr_instance_not_found": "Diese *arr-Instanz gibt es nicht.",
-      "busy": "In dieser Bibliothek läuft gerade ein Scan.",
+      "busy": "In dieser Bibliothek läuft gerade ein Scan, ein Löschlauf oder der Papierkorb.",
       "not_deleting": "Diese Bibliothek wird nicht gelöscht.",
       "settings_invalid": "Die Einstellungen sind zu groß oder ungültig."
     }

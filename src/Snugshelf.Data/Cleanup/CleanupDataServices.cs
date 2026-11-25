@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Cleanup;
 using Snugshelf.Data.Export;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
@@ -12,6 +13,7 @@ public static class CleanupDataServices
     {
         services.AddSingleton<ICleanupPurgePolicy, NoCleanupPurgePolicy>();
         services.AddSingleton<IKeepExceptions, KeepExceptions>();
+        services.AddSingleton<IItemCleanupInfo, ItemCleanupInfo>();
         services.AddSingleton<ICleanupCandidates, CleanupCandidates>();
         services.AddSingleton<ICleanupFileRemovals, CleanupFileRemovals>();
         services.AddSingleton<IItemPurgeParticipant, CleanupPurgeParticipant>();

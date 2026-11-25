@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Snugshelf.IntegrationTests.Arr;
 
@@ -34,6 +35,9 @@ internal sealed class FakeArrHandler : HttpMessageHandler
 
     public ConcurrentQueue<string> Requests { get; } = new();
 
+    /// <summary>Methoden aller Anfragen (Tests prüfen, dass nichts Schreibendes ankommt).</summary>
+    public ConcurrentQueue<HttpMethod> Methods { get; } = new();
+
     public bool Down { get; set; }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -41,6 +45,7 @@ internal sealed class FakeArrHandler : HttpMessageHandler
         ArgumentNullException.ThrowIfNull(request);
         var uri = request.RequestUri!;
         Requests.Enqueue(uri.Host + uri.PathAndQuery);
+        Methods.Enqueue(request.Method);
         if (Down)
             throw new HttpRequestException("Connection refused");
         if (!request.Headers.TryGetValues("X-Api-Key", out var keys) || keys.Single() != ApiKey)
@@ -48,6 +53,8 @@ internal sealed class FakeArrHandler : HttpMessageHandler
         var app = uri.Host.StartsWith("radarr", StringComparison.Ordinal) ? "radarr" : "sonarr";
         // Sonarr läuft im Test unter dem URL-Präfix /base: Der Client muss ihn behalten.
         var path = uri.AbsolutePath.StartsWith("/base/", StringComparison.Ordinal) ? uri.AbsolutePath["/base".Length..] : uri.AbsolutePath;
+        if (Derived(app, path, uri.Query) is { } derived)
+            return Task.FromResult(derived);
         var fixture = (app, path, uri.Query) switch
         {
             (_, "/api/v3/system/status", _) => $"{app}-system-status.json",
@@ -55,7 +62,8 @@ internal sealed class FakeArrHandler : HttpMessageHandler
             ("sonarr", "/api/v3/series", _) => "sonarr-series.json",
             ("sonarr", "/api/v3/episodefile", "?seriesId=11") => "sonarr-episodefile-11.json",
             ("sonarr", "/api/v3/episodefile", _) => null,
-            ("radarr", "/api/v3/movie", _) => "radarr-movie.json",
+            ("sonarr", "/api/v3/episode", "?seriesId=11") => "sonarr-episode-11.json",
+            ("radarr", "/api/v3/movie", "") => "radarr-movie.json",
             _ => null,
         };
         if (fixture is null)
@@ -68,5 +76,32 @@ internal sealed class FakeArrHandler : HttpMessageHandler
         {
             Content = new StringContent(ArrFixtures.Read(fixture), Encoding.UTF8, "application/json"),
         });
+    }
+
+    /// <summary>
+    /// Antworten, die sich aus den Listen-Fixtures ergeben (<c>IArrClient</c>, M4): <c>movie/{id}</c>, <c>series/{id}</c>,
+    /// <c>movie?tmdbId=</c>, <c>series?tvdbId=</c> und <c>moviefile?movieId=</c> (aus <c>movieFile</c> des Films).
+    /// Unbekannte IDs → 404 bzw. leere Liste wie die Quelle.
+    /// </summary>
+    private static HttpResponseMessage? Derived(string app, string path, string query)
+    {
+        var list = app == "radarr" ? "radarr-movie.json" : "sonarr-series.json";
+        var entries = JsonNode.Parse(ArrFixtures.Read(list))!.AsArray();
+        var resource = app == "radarr" ? "/api/v3/movie/" : "/api/v3/series/";
+        JsonNode? answer = null;
+        if (path.StartsWith(resource, StringComparison.Ordinal) && int.TryParse(path[resource.Length..], out var id))
+            answer = entries.FirstOrDefault(e => (int)e!["id"]! == id)?.DeepClone();
+        else if ((app, path) is ("radarr", "/api/v3/movie") && query.StartsWith("?tmdbId=", StringComparison.Ordinal))
+            answer = new JsonArray([.. entries.Where(e => e!["tmdbId"]?.ToString() == query["?tmdbId=".Length..]).Select(e => e!.DeepClone())]);
+        else if ((app, path) is ("sonarr", "/api/v3/series") && query.StartsWith("?tvdbId=", StringComparison.Ordinal))
+            answer = new JsonArray([.. entries.Where(e => e!["tvdbId"]?.ToString() == query["?tvdbId=".Length..]).Select(e => e!.DeepClone())]);
+        else if ((app, path) is ("radarr", "/api/v3/moviefile") && query.StartsWith("?movieId=", StringComparison.Ordinal))
+            answer = new JsonArray([.. entries.Where(e => e!["id"]!.ToString() == query["?movieId=".Length..] && e["movieFile"] is not null)
+                .Select(e => e!["movieFile"]!.DeepClone())]);
+        else
+            return null;
+        if (answer is null)
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer.ToJsonString(), Encoding.UTF8, "application/json") };
     }
 }
