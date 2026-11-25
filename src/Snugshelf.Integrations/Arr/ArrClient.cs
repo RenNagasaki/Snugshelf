@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
@@ -8,14 +9,15 @@ namespace Snugshelf.Integrations.Arr;
 /// <summary>
 /// <see cref="IArrClient"/> über <see cref="ArrApi"/> (M4 Welle 0b). Lädt je Aufruf Instanz, Verbindung und Pfad-Mappings
 /// (<see cref="ArrInstanceService.LoadTargetAsync"/>), bildet <see cref="ArrApiException"/> auf <see cref="ArrCallStatus"/> ab
-/// und wirft selbst nie wegen der Instanz. Schreibend: Platzhalter für <c>m4-arr-delete</c>. <see cref="GetEpisodesAsync"/> und
+/// und wirft selbst nie wegen der Instanz. Schreibend seit <c>m4-arr-delete</c>: PUT-Bodies sind das gelesene rohe Objekt mit nur
+/// geändertem <c>monitored</c> (unbekannte Felder bleiben), <c>moveFiles=false</c>, Entfernen fest mit <c>deleteFiles=false</c> (D20). <see cref="GetEpisodesAsync"/> und
 /// <see cref="ListEntriesAsync"/> (Welle 0b der Welle 1, Review B-3) geprüft 2026-11-25 gegen <c>openapi.json</c> (<c>develop</c>):
 /// <c>EpisodeResource.episodeFileId</c> ist <c>int32</c> ohne <c>nullable</c> (0 = keine Datei), <c>SeriesResource</c>/<c>MovieResource</c>
 /// tragen <c>monitored</c>, <c>tmdbId</c>, <c>tvdbId</c> (nur Sonarr) und <c>imdbId</c> (nullable).
 /// </summary>
 public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMapper mapper) : IArrClient
 {
-    private const string WriteNotSupported = "Writing to *arr arrives with plan m4-arr-delete.";
+    private static readonly object Done = new();
 
     public Task<ArrCallResult<IReadOnlyList<ArrFile>>> GetMovieFilesAsync(Guid instanceId, int movieId, CancellationToken cancellationToken) =>
         CallAsync<IReadOnlyList<ArrFile>>(instanceId, ArrKind.Radarr, async target =>
@@ -130,28 +132,65 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         }, cancellationToken);
 
     public Task<ArrCallResult<bool>> DeleteMovieFileAsync(Guid instanceId, int movieFileId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Radarr, target => api.DeleteMovieFileAsync(target.Connection!, movieFileId, cancellationToken), cancellationToken);
 
     public Task<ArrCallResult<bool>> DeleteEpisodeFileAsync(Guid instanceId, int episodeFileId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Sonarr, target => api.DeleteEpisodeFileAsync(target.Connection!, episodeFileId, cancellationToken), cancellationToken);
 
     public Task<ArrCallResult<bool>> SetMovieMonitoredAsync(Guid instanceId, int movieId, bool monitored, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Radarr, async target =>
+        {
+            var movie = await api.GetMovieResourceAsync(target.Connection!, movieId, cancellationToken).ConfigureAwait(false);
+            movie["monitored"] = monitored;
+            await api.PutMovieResourceAsync(target.Connection!, movieId, movie, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
 
-    public Task<ArrCallResult<bool>> SetEpisodesMonitoredAsync(Guid instanceId, IReadOnlyList<int> episodeIds, bool monitored, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+    public Task<ArrCallResult<bool>> SetEpisodesMonitoredAsync(Guid instanceId, IReadOnlyList<int> episodeIds, bool monitored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(episodeIds);
+        return WriteAsync(instanceId, ArrKind.Sonarr, async target =>
+        {
+            if (episodeIds.Count > 0)
+                await api.PutEpisodesMonitoredAsync(target.Connection!, episodeIds, monitored, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+    }
 
+    /// <summary>GET der Serie, Flag der einen Staffel ändern, PUT mit dem ganzen Objekt samt allen Staffeln. Unbekannte Staffel → <c>NotFound</c>.</summary>
     public Task<ArrCallResult<bool>> SetSeasonMonitoredAsync(Guid instanceId, int seriesId, int seasonNumber, bool monitored, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Sonarr, async target =>
+        {
+            var series = await api.GetSeriesResourceAsync(target.Connection!, seriesId, cancellationToken).ConfigureAwait(false);
+            var season = (series["seasons"] as JsonArray)?.OfType<JsonObject>()
+                .FirstOrDefault(s => s["seasonNumber"] is JsonValue v && v.TryGetValue<int>(out var n) && n == seasonNumber)
+                ?? throw new ArrApiException(ArrErrors.EntryNotFound, $"Series {seriesId} has no season {seasonNumber}.") { HttpStatus = 404 };
+            season["monitored"] = monitored;
+            await api.PutSeriesResourceAsync(target.Connection!, seriesId, series, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
 
     public Task<ArrCallResult<bool>> SetSeriesMonitoredAsync(Guid instanceId, int seriesId, bool monitored, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Sonarr, async target =>
+        {
+            var series = await api.GetSeriesResourceAsync(target.Connection!, seriesId, cancellationToken).ConfigureAwait(false);
+            series["monitored"] = monitored;
+            await api.PutSeriesResourceAsync(target.Connection!, seriesId, series, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
 
     public Task<ArrCallResult<bool>> RemoveMovieAsync(Guid instanceId, int movieId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Radarr, target => api.RemoveMovieAsync(target.Connection!, movieId, cancellationToken), cancellationToken);
 
     public Task<ArrCallResult<bool>> RemoveSeriesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException(WriteNotSupported);
+        WriteAsync(instanceId, ArrKind.Sonarr, target => api.RemoveSeriesAsync(target.Connection!, seriesId, cancellationToken), cancellationToken);
+
+    /// <summary>Schreibender Aufruf mit derselben Statusabbildung wie die lesenden; Erfolg = <c>Ok(true)</c>.</summary>
+    private async Task<ArrCallResult<bool>> WriteAsync(Guid instanceId, ArrKind kind, Func<ArrTarget, Task> call, CancellationToken cancellationToken)
+    {
+        var result = await CallAsync<object>(instanceId, kind, async target =>
+        {
+            await call(target).ConfigureAwait(false);
+            return Done;
+        }, cancellationToken).ConfigureAwait(false);
+        return result.IsOk ? ArrCallResult<bool>.Ok(true) : ArrCallResult<bool>.Fail(result.Status, result.Code!);
+    }
 
     private ArrFile ToFile(ArrMediaFile file, int ownerId, ArrTarget target) =>
         new(file.Id, ownerId, file.Path, string.IsNullOrEmpty(file.Path) ? null : mapper.ToLocal(file.Path, target.Mappings), file.Size, file.SeasonNumber);

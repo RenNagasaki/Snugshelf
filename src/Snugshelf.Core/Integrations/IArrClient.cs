@@ -2,7 +2,7 @@ namespace Snugshelf.Core.Integrations;
 
 /// <summary>
 /// Zugriff der Lösch-Regeln auf eine *arr-Instanz (M4 Welle 0b, Review H-3; Umsetzung <c>Integrations/Arr/ArrClient</c> über
-/// <c>ArrApi</c>). Lesend fertig, schreibend Platzhalter mit <see cref="NotSupportedException"/> bis <c>m4-arr-delete</c>.
+/// <c>ArrApi</c>). Lesend und schreibend (schreibend seit <c>m4-arr-delete</c>).
 /// Kein Aufruf wirft bei Fehlern der Instanz, das Ergebnis trägt den Status (<see cref="ArrCallResult{T}"/>).
 /// <para>
 /// D20: Gelöscht wird nur auf Dateiebene (<c>DELETE /moviefile/{id}</c>, <c>/episodefile/{id}</c>) nach Pfad- und
