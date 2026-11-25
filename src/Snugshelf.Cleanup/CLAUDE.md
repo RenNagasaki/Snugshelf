@@ -38,3 +38,8 @@ Entities, Vokabular, Indexe, Job-Index, Teilnehmer, Löschschritt, Aufbewahrung 
 - **Jobs** (H-6): Der `JobScheduler` lässt einen Job, den sein Handler selbst auf `WaitingForApproval` gesetzt hat (bedingtes Update `Running` → `WaitingForApproval`), so stehen: `FinishedAt` nur bei Endzuständen, `Progress` 1 nur bei `Succeeded`. Test `JobSchedulerTests.A_handler_that_parks_its_own_job_…`.
 - **Code** `cleanup.file_access_denied` (EACCES/EPERM, `.snugshelf-trash` nicht anlegbar, N-6) samt Texten de/en.
 - Die Platzhalter-Prüfungen (501 in `CleanupApiTests`, `NotSupportedException` in `ArrTests`) sind entfernt, die Pläne ersetzen ihre Platzhalter ohne fremde Testdateien.
+
+## m4-arr-delete
+- `Actions/DeleteViaArr/DeleteViaArrAction` (in `ArrDeleteModule`): `None` → `Verified` → `FilesDeleting` (leer gespeichert vor dem ersten `DELETE`, R-H3) → je Schritt eine Datei, vorher frisch abgeglichen (404 → noch einmal) → `FilesDeleted` → Unmonitor aus der gespeicherten Pflicht (fehlt sie, hat der Prozessor sie erledigt) → `Unmonitored` → `EntryRemoved` (nur Film/Serie, nur ohne *arr-Dateien) → `Done`. Jeder Löschschritt meldet die Pflicht für den ganzen Scope. `PrepareAsync` ab `FilesDeleted` gleicht nicht mehr ab. Fehl-Match, Pfad/Größe, unbekannte Datei auf der Platte → `cleanup.arr_mismatch`; keine Instanz oder *arr-Fehler → `cleanup.arr_unavailable`.
+- `ArrUnmonitor` ist die eine Stelle für Schritt und `ArrUnmonitorProcessor`, IDs als `ArrUnmonitorIds`-JSON; unbekannter Eintrag zählt als erledigt.
+- Tests: `IntegrationTests/Cleanup/ArrDelete/` (`ArrDeleteHost` mit Scan aus, Prüfung `ArrD20`), `Cleanup.Tests/ArrDelete/`.

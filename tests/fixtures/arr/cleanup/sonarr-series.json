@@ -1,0 +1,33 @@
+[
+  {
+    "id": 41,
+    "title": "Tidal Hours",
+    "sortTitle": "tidal hours",
+    "status": "ended",
+    "ended": true,
+    "year": 2021,
+    "path": "/tv/Tidal Hours (2021)",
+    "qualityProfileId": 4,
+    "seasonFolder": true,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 50,
+    "tvdbId": 360041,
+    "tvMazeId": 51041,
+    "tmdbId": 91041,
+    "imdbId": "tt9100041",
+    "seriesType": "standard",
+    "cleanTitle": "tidalhours",
+    "titleSlug": "tidal-hours",
+    "rootFolderPath": "/tv/",
+    "genres": ["Drama"],
+    "tags": [2],
+    "added": "2023-06-01T18:00:00Z",
+    "seasons": [
+      { "seasonNumber": 1, "monitored": true, "statistics": { "episodeFileCount": 2, "episodeCount": 2, "totalEpisodeCount": 2, "sizeOnDisk": 3000000023, "releaseGroups": ["GRP"], "percentOfEpisodes": 100.0 } },
+      { "seasonNumber": 2, "monitored": true, "statistics": { "episodeFileCount": 1, "episodeCount": 2, "totalEpisodeCount": 2, "sizeOnDisk": 1600000021, "releaseGroups": ["GRP"], "percentOfEpisodes": 50.0 } }
+    ],
+    "statistics": { "seasonCount": 2, "episodeFileCount": 3, "episodeCount": 4, "totalEpisodeCount": 4, "sizeOnDisk": 4600000044, "releaseGroups": ["GRP"], "percentOfEpisodes": 75.0 }
+  }
+]

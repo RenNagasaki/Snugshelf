@@ -1,19 +1,21 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Integrations.Arr;
 
 /// <summary>
-/// Lesender Zugriff auf die API v3 von Sonarr/Radarr. Felder und Endpunkte geprüft gegen
+/// Zugriff auf die API v3 von Sonarr/Radarr. Felder und Endpunkte geprüft gegen
 /// <c>src/Sonarr.Api.V3/openapi.json</c> und <c>src/Radarr.Api.V3/openapi.json</c> (Branch <c>develop</c>, Stand 2026-11-20, D34):
 /// <c>GET /api/v3/system/status</c>, <c>GET /api/v3/rootfolder</c>, Sonarr <c>GET /api/v3/series</c> und
 /// <c>GET /api/v3/episodefile?seriesId=</c> (ohne <c>seriesId</c> 400), Radarr <c>GET /api/v3/movie</c> (enthält <c>movieFile</c>).
 /// Anmeldung per Header <c>X-Api-Key</c>. Für <c>IArrClient</c> (M4 Welle 0b, geprüft 2026-11-25 gegen dieselben Dateien):
 /// Radarr <c>GET /api/v3/movie/{id}</c>, <c>GET /api/v3/movie?tmdbId=</c>, <c>GET /api/v3/moviefile?movieId=</c>,
 /// Sonarr <c>GET /api/v3/series/{id}</c>, <c>GET /api/v3/series?tvdbId=</c>, <c>GET /api/v3/episode?seriesId=</c>.
-/// Schreibende Aufrufe (<c>DeleteViaArr</c>) kommen mit <c>m4-arr-delete</c>, nie <c>deleteFiles=true</c> auf <c>/movie</c> oder <c>/series</c> (D20).
+/// Schreibend seit <c>m4-arr-delete</c> (Abschnitt unten): nur Dateiebene und Monitored-Flags, nie <c>deleteFiles=true</c> auf <c>/movie</c> oder <c>/series</c> (D20).
 /// </summary>
 public sealed class ArrApi(IHttpClientFactory clients)
 {
@@ -55,13 +57,81 @@ public sealed class ArrApi(IHttpClientFactory clients)
     public Task<List<ArrEpisode>> GetEpisodesAsync(ArrConnection connection, int seriesId, CancellationToken cancellationToken) =>
         GetAsync<List<ArrEpisode>>(connection, FormattableString.Invariant($"api/v3/episode?seriesId={seriesId}"), cancellationToken);
 
+    // Schreibend (m4-arr-delete, geprüft 2026-11-25 gegen openapi.json, Branch develop, Radarr 131bf15254, Sonarr 03f822c782, D34).
+    // Nur Dateiebene und Monitored-Flags; deleteFiles steht fest im Pfad, nie als Parameter (D20).
+
+    /// <summary>Radarr <c>DELETE /api/v3/moviefile/{id}</c> (200, unbekannt 404).</summary>
+    public Task DeleteMovieFileAsync(ArrConnection connection, int movieFileId, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Delete, FormattableString.Invariant($"api/v3/moviefile/{movieFileId}"), null, cancellationToken);
+
+    /// <summary>Sonarr <c>DELETE /api/v3/episodefile/{id}</c> (200; die Spec nennt kein 404, der Controller antwortet es trotzdem).</summary>
+    public Task DeleteEpisodeFileAsync(ArrConnection connection, int episodeFileId, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Delete, FormattableString.Invariant($"api/v3/episodefile/{episodeFileId}"), null, cancellationToken);
+
+    /// <summary>Radarr <c>GET /api/v3/movie/{id}</c> als rohes Objekt (für den PUT mit allen Feldern).</summary>
+    public Task<JsonObject> GetMovieResourceAsync(ArrConnection connection, int movieId, CancellationToken cancellationToken) =>
+        GetAsync<JsonObject>(connection, FormattableString.Invariant($"api/v3/movie/{movieId}"), cancellationToken);
+
+    /// <summary>Radarr <c>PUT /api/v3/movie/{id}?moveFiles=false</c> mit der ganzen Ressource (202).</summary>
+    public Task PutMovieResourceAsync(ArrConnection connection, int movieId, JsonObject resource, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Put, FormattableString.Invariant($"api/v3/movie/{movieId}?moveFiles=false"), resource, cancellationToken);
+
+    /// <summary>Sonarr <c>GET /api/v3/series/{id}</c> als rohes Objekt (für den PUT mit vollständigem <c>seasons</c>-Array).</summary>
+    public Task<JsonObject> GetSeriesResourceAsync(ArrConnection connection, int seriesId, CancellationToken cancellationToken) =>
+        GetAsync<JsonObject>(connection, FormattableString.Invariant($"api/v3/series/{seriesId}"), cancellationToken);
+
+    /// <summary>Sonarr <c>PUT /api/v3/series/{id}?moveFiles=false</c> mit der ganzen Ressource (200).</summary>
+    public Task PutSeriesResourceAsync(ArrConnection connection, int seriesId, JsonObject resource, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Put, FormattableString.Invariant($"api/v3/series/{seriesId}?moveFiles=false"), resource, cancellationToken);
+
+    /// <summary>Sonarr <c>PUT /api/v3/episode/monitor</c> mit <c>EpisodesMonitoredResource</c> (<c>episodeIds</c>, <c>monitored</c>), 200 ohne Inhalt.</summary>
+    public Task PutEpisodesMonitoredAsync(ArrConnection connection, IReadOnlyList<int> episodeIds, bool monitored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(episodeIds);
+        var body = new JsonObject { ["episodeIds"] = new JsonArray([.. episodeIds.Select(id => (JsonNode)id)]), ["monitored"] = monitored };
+        return SendOnlyAsync(connection, HttpMethod.Put, "api/v3/episode/monitor", body, cancellationToken);
+    }
+
+    /// <summary>Radarr <c>DELETE /api/v3/movie/{id}?deleteFiles=false&amp;addImportExclusion=true</c>, fest (D20).</summary>
+    public Task RemoveMovieAsync(ArrConnection connection, int movieId, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Delete, FormattableString.Invariant($"api/v3/movie/{movieId}?deleteFiles=false&addImportExclusion=true"), null,
+            cancellationToken);
+
+    /// <summary>Sonarr <c>DELETE /api/v3/series/{id}?deleteFiles=false&amp;addImportListExclusion=true</c>, fest (D20).</summary>
+    public Task RemoveSeriesAsync(ArrConnection connection, int seriesId, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Delete, FormattableString.Invariant($"api/v3/series/{seriesId}?deleteFiles=false&addImportListExclusion=true"),
+            null, cancellationToken);
+
     private async Task<T> GetAsync<T>(ArrConnection connection, string relative, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(connection, HttpMethod.Get, relative, null, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken).ConfigureAwait(false)
+                ?? throw new ArrApiException(ArrErrors.BadResponse, "The instance sent an empty answer.");
+        }
+        catch (JsonException e)
+        {
+            throw new ArrApiException(ArrErrors.BadResponse, "The instance sent an answer that is not *arr API v3 JSON.", e);
+        }
+    }
+
+    private async Task SendOnlyAsync(ArrConnection connection, HttpMethod method, string relative, JsonNode? body, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(connection, method, relative, body, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Eine Anfrage samt Fehlerabbildung; die Antwort ist 2xx, der Aufrufer entsorgt sie.</summary>
+    private async Task<HttpResponseMessage> SendAsync(ArrConnection connection, HttpMethod method, string relative, JsonNode? body,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         using var client = clients.CreateClient(HttpClientName);
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(connection.BaseUri, relative));
+        using var request = new HttpRequestMessage(method, new Uri(connection.BaseUri, relative));
         request.Headers.Add("X-Api-Key", connection.ApiKey);
         request.Headers.Accept.ParseAdd("application/json");
+        if (body is not null)
+            request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         HttpResponseMessage response;
         try
         {
@@ -76,24 +146,16 @@ public sealed class ArrApi(IHttpClientFactory clients)
             throw new ArrApiException(ArrErrors.Unreachable, "The instance did not answer in time.", e);
         }
 
+        if (response.IsSuccessStatusCode)
+            return response;
         using (response)
         {
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 throw new ArrApiException(ArrErrors.Unauthorized, "The instance rejected the API key.");
-            if (!response.IsSuccessStatusCode)
-                throw new ArrApiException(ArrErrors.BadResponse, $"The instance answered {(int)response.StatusCode} for {relative.Split('?')[0]}.")
-                {
-                    HttpStatus = (int)response.StatusCode,
-                };
-            try
+            throw new ArrApiException(ArrErrors.BadResponse, $"The instance answered {(int)response.StatusCode} for {method} {relative.Split('?')[0]}.")
             {
-                return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken).ConfigureAwait(false)
-                    ?? throw new ArrApiException(ArrErrors.BadResponse, "The instance sent an empty answer.");
-            }
-            catch (JsonException e)
-            {
-                throw new ArrApiException(ArrErrors.BadResponse, "The instance sent an answer that is not *arr API v3 JSON.", e);
-            }
+                HttpStatus = (int)response.StatusCode,
+            };
         }
     }
 }

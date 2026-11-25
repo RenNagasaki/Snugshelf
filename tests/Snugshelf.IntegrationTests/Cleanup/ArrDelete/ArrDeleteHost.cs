@@ -1,0 +1,251 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Cleanup.Actions;
+using Snugshelf.Cleanup.Runs;
+using Snugshelf.Core.Cleanup;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Data.Cleanup;
+using Snugshelf.Integrations.Arr;
+using Snugshelf.IntegrationTests.Arr;
+using Snugshelf.IntegrationTests.Metadata;
+using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Libraries;
+
+namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
+
+/// <summary>
+/// Host für <c>DeleteViaArr</c> (<c>m4-arr-delete</c>): Radarr und Sonarr als <see cref="FakeArrScenario"/> mit Pfad-Mappings
+/// <c>/movies</c> und <c>/tv</c> auf echte Ordner, je eine Bibliothek mit Instanz, Items und Dateien wie im Fixture (Größe = *arr-<c>size</c>,
+/// auf der Platte nur ein paar Bytes). Scan und Refresh sind abgeschaltet, damit nichts außer der Aktion die Dateien ändert.
+/// Ausgeführt wird über die echte Schritt-Schleife (<see cref="CleanupStepLoop"/>) mit der registrierten Aktion.
+/// </summary>
+internal sealed class ArrDeleteHost : IAsyncDisposable
+{
+    private static readonly DateTimeOffset T0 = new(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ArrDeleteHost(ItemHost host, FakeArrHandler arr) => (Host, Arr) = (host, arr);
+
+    public ItemHost Host { get; }
+
+    public FakeArrHandler Arr { get; }
+
+    public FakeArrScenario Scenario => Arr.Scenario!;
+
+    public string Movies { get; private set; } = "";
+
+    public string Tv { get; private set; } = "";
+
+    public Guid RadarrId { get; private set; }
+
+    public Guid SonarrId { get; private set; }
+
+    public Guid MovieLibrary { get; private set; }
+
+    public Guid ShowLibrary { get; private set; }
+
+    /// <summary>Items und Dateien je Fixture-Schlüssel (<c>movie</c>, <c>show</c>, <c>s1</c>, <c>s1e1</c> …, Datei-IDs aus *arr).</summary>
+    public Dictionary<string, Guid> Items { get; } = [];
+
+    public Dictionary<int, (Guid FileId, Guid VersionId, string Path)> Files { get; } = [];
+
+    public ICleanupAction Action => Host.Host.Services.GetRequiredService<CleanupActionRegistry>().For(CleanupAction.DeleteViaArr);
+
+    public ICleanupUnmonitors Unmonitors => Host.Host.Services.GetRequiredService<ICleanupUnmonitors>();
+
+    public static async Task<ArrDeleteHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, string movieTmdb = "800031")
+    {
+        var arr = new FakeArrHandler { Scenario = new FakeArrScenario() };
+        var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            s.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
+            s.AddSingleton<IJobHandler>(new NoJob(JobKinds.Scan));
+            s.AddSingleton<IJobHandler>(new NoJob(JobKinds.MetadataRefresh));
+        });
+        var running = new ArrDeleteHost(host, arr) { Movies = host.Folder("movies"), Tv = host.Folder("tv") };
+        running.Scenario.Mappings["/movies"] = running.Movies;
+        running.Scenario.Mappings["/tv"] = running.Tv;
+        running.RadarrId = await running.CreateInstanceAsync(ArrKind.Radarr, "http://radarr.test", "/movies", running.Movies);
+        running.SonarrId = await running.CreateInstanceAsync(ArrKind.Sonarr, "http://sonarr.test/base", "/tv", running.Tv);
+        running.MovieLibrary = await running.CreateLibraryAsync(ItemHost.Movies, running.Movies, running.RadarrId);
+        running.ShowLibrary = await running.CreateLibraryAsync(ItemHost.Shows, running.Tv, running.SonarrId);
+        await running.SeedAsync(movieTmdb);
+        arr.Log.Clear();
+        return running;
+    }
+
+    private async Task<Guid> CreateInstanceAsync(ArrKind kind, string url, string from, string to)
+    {
+        var response = await Host.SendAsync(HttpMethod.Post, "/integrations/arr",
+            new { kind = kind.ToString().ToLowerInvariant(), name = kind.ToString(), baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = new[] { new { from, to } } });
+        return (await Host.ReadAsync<ArrInstanceCreated>(response, HttpStatusCode.Created)).Instance.Id;
+    }
+
+    private async Task<Guid> CreateLibraryAsync(string type, string folder, Guid arrInstanceId)
+    {
+        var response = await Host.SendAsync(HttpMethod.Post, "/libraries", new { name = type, type, folders = new[] { folder }, arrInstanceId });
+        return (await Host.ReadAsync<LibraryView>(response, HttpStatusCode.Created)).Id;
+    }
+
+    /// <summary>Film 31 mit zwei Versionen, Serie 41 mit Staffeln 1 und 2, Episoden S01E01, S01E02, S02E01 (Dateien wie in *arr) und S02E02 ohne Datei.</summary>
+    private async Task SeedAsync(string movieTmdb)
+    {
+        await using var db = await Host.ContextAsync();
+        var folders = await db.LibraryFolders.ToDictionaryAsync(f => f.LibraryId, f => f.Id, Ct);
+        var now = DateTimeOffset.UtcNow;
+        Item NewItem(Guid library, ItemKind kind, string title, Guid? parent = null, int? index = null, int? parentIndex = null) => new()
+        {
+            LibraryId = library, ParentId = parent, Kind = kind, Title = title, SortTitle = title, IndexNumber = index, ParentIndexNumber = parentIndex,
+            AddedAt = now, AddedAtSource = AddedAtSource.Scan, CreatedAt = now, UpdatedAt = now,
+        };
+        void AddFile(Guid itemId, Guid library, JsonFile file)
+        {
+            var version = new MediaVersion { ItemId = itemId };
+            var local = Scenario.Local(file.Path)!;
+            Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+            File.WriteAllText(local, "media");
+            var media = new MediaFile { MediaVersionId = version.Id, Path = local, Size = file.Size, MTime = now, LibraryFolderId = folders[library] };
+            db.AddRange(version, media);
+            Files[file.Id] = (media.Id, version.Id, local);
+        }
+
+        var movie = NewItem(MovieLibrary, ItemKind.Movie, "Paper Lanterns");
+        db.Items.Add(movie);
+        db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = movieTmdb });
+        foreach (var file in FileList(Scenario.MovieFiles).Where(f => f.Owner == 31))
+            AddFile(movie.Id, MovieLibrary, file);
+        Items["movie"] = movie.Id;
+
+        var show = NewItem(ShowLibrary, ItemKind.Show, "Tidal Hours");
+        db.Items.Add(show);
+        db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = "360041" });
+        Items["show"] = show.Id;
+        var files = FileList(Scenario.EpisodeFiles);
+        foreach (var season in new[] { 1, 2 })
+        {
+            var s = NewItem(ShowLibrary, ItemKind.Season, $"Season {season}", show.Id, season);
+            db.Items.Add(s);
+            Items[$"s{season}"] = s.Id;
+            foreach (var episode in Scenario.Episodes.Where(e => (int)e!["seasonNumber"]! == season))
+            {
+                var number = (int)episode!["episodeNumber"]!;
+                var e = NewItem(ShowLibrary, ItemKind.Episode, (string)episode["title"]!, s.Id, number, season);
+                db.Items.Add(e);
+                Items[$"s{season}e{number}"] = e.Id;
+                if (files.FirstOrDefault(f => f.Id == (int)episode["episodeFileId"]!) is { } file)
+                    AddFile(e.Id, ShowLibrary, file);
+            }
+        }
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private sealed record JsonFile(int Id, int Owner, string Path, long Size);
+
+    private static List<JsonFile> FileList(System.Text.Json.Nodes.JsonArray list) =>
+        [.. list.Select(f => new JsonFile((int)f!["id"]!, (int?)f["movieId"] ?? (int)f["seriesId"]!, (string)f["path"]!, (long)f["size"]!))];
+
+    /// <summary>Kandidat in <c>Executing</c> für das Item (bzw. die Version) mit einer scharfen Regel im angegebenen Scope.</summary>
+    public async Task<Guid> CandidateAsync(string item, CleanupScope scope, Guid? versionId = null)
+    {
+        var itemId = Items[item];
+        var library = scope is CleanupScope.Movie || (scope == CleanupScope.MediaVersion && item == "movie") ? MovieLibrary : ShowLibrary;
+        var rule = new CleanupRule
+        {
+            Name = "r" + Guid.NewGuid().ToString("N")[..8], NameKey = Guid.NewGuid().ToString("N"), DryRun = false, GraceDays = 0,
+            Action = CleanupAction.DeleteViaArr, Scope = scope, CreatedAt = T0, ChangedAt = T0,
+        };
+        var run = new CleanupRun { RuleId = rule.Id, StartedAt = T0 };
+        var candidates = Host.Host.Services.GetRequiredService<ICleanupCandidates>();
+        await using var db = await Host.ContextAsync();
+        db.AddRange(rule, run);
+        await db.SaveChangesAsync(Ct);
+        await candidates.CreateOrMergeAsync(db, rule, [new CleanupMatch(itemId, versionId, library, item, 1, [], [])], T0, Ct);
+        await db.SaveChangesAsync(Ct);
+        var id = await db.CleanupCandidates.Where(c => c.ItemId == itemId && c.MediaVersionId == versionId && c.State == CleanupCandidateState.Pending)
+            .Select(c => c.Id).SingleAsync(Ct);
+        await candidates.BeginExecutingAsync(db, id, run.Id, T0, Ct);
+        await db.SaveChangesAsync(Ct);
+        return id;
+    }
+
+    /// <summary>Stand des Kandidaten aus der DB als <see cref="CleanupExecution"/> (wie ein Fortsetzen).</summary>
+    public async Task<CleanupExecution> ExecutionAsync(Guid candidateId, CleanupScope scope)
+    {
+        await using var db = await Host.ContextAsync();
+        var c = await db.CleanupCandidates.AsNoTracking().SingleAsync(x => x.Id == candidateId, Ct);
+        return new CleanupExecution(c.Id, c.ItemId, c.MediaVersionId, c.LibraryId, scope, c.Step, CleanupFiles.Read(c.FilesDeleted));
+    }
+
+    /// <summary>Abgleich und Schritt-Schleife ab dem gespeicherten Stand, wie der Lauf es tut.</summary>
+    public async Task<CleanupStepLoopResult> RunAsync(Guid candidateId, CleanupScope scope, ICleanupAction? action = null)
+    {
+        action ??= Action;
+        var execution = await ExecutionAsync(candidateId, scope);
+        var plan = await action.PrepareAsync(execution, Ct);
+        return await Host.Host.Services.GetRequiredService<CleanupStepLoop>().ExecuteAsync(action, execution, plan, Ct);
+    }
+
+    public async Task<CleanupCandidate> CandidateRowAsync(Guid candidateId)
+    {
+        await using var db = await Host.ContextAsync();
+        return await db.CleanupCandidates.AsNoTracking().SingleAsync(c => c.Id == candidateId, Ct);
+    }
+
+    public async Task<List<ArrUnmonitorPending>> DutiesAsync()
+    {
+        await using var db = await Host.ContextAsync();
+        return await db.ArrUnmonitorPending.AsNoTracking().ToListAsync(Ct);
+    }
+
+    public async Task<List<CleanupAuditEntry>> AuditAsync(CleanupAuditAction action)
+    {
+        await using var db = await Host.ContextAsync();
+        return await db.CleanupAuditEntries.AsNoTracking().Where(a => a.Action == action).ToListAsync(Ct);
+    }
+
+    public async Task SetRemoveEntryAsync(Guid instanceId)
+    {
+        await using var db = await Host.ContextAsync();
+        var instance = await db.ArrInstances.SingleAsync(a => a.Id == instanceId, Ct);
+        instance.RemoveEntryAfterDelete = true;
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Schreibende Anfragen in Reihenfolge, z. B. <c>sonarr DELETE /api/v3/episodefile/411</c>.</summary>
+    public List<string> Writes() => [.. Arr.Log.Where(r => r.Method != HttpMethod.Get).Select(r => r.ToString())];
+
+    public ValueTask DisposeAsync() => Host.DisposeAsync();
+
+    private sealed class NoJob(string kind) : IJobHandler
+    {
+        public string Kind => kind;
+
+        public Task RunAsync(IJobContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Ausstiegskriterium M4 (D20) auf dem Request-Protokoll: nie <c>DELETE /movie/{id}</c> oder <c>/series/{id}</c> mit
+/// <c>deleteFiles=true</c> oder ohne <c>deleteFiles=false</c>, nie <c>moveFiles=true</c> (Review N-8).
+/// </summary>
+internal static class ArrD20
+{
+    public static void AssertNeverDeletesEntriesWithFiles(IEnumerable<ArrRequest> log)
+    {
+        foreach (var request in log)
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(request.Query);
+            var entry = System.Text.RegularExpressions.Regex.IsMatch(request.Path, "^/api/v3/(movie|series)/[0-9]+$");
+            if (entry && request.Method == HttpMethod.Delete)
+                Assert.True(query.GetValues("deleteFiles") is ["false"], $"D20 violated: {request}");
+            Assert.False(string.Equals(query["moveFiles"], "true", StringComparison.OrdinalIgnoreCase), $"moveFiles=true sent: {request}");
+            Assert.False(request.Path.StartsWith("/api/v3/movie", StringComparison.Ordinal) && request.Method == HttpMethod.Delete && !entry
+                && !request.Path.StartsWith("/api/v3/moviefile/", StringComparison.Ordinal), $"Unexpected delete: {request}");
+        }
+    }
+}
