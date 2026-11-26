@@ -89,13 +89,20 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         Assert.Equal($"id: {EventId}\nevent: {type}\ndata: {data}\n\n", Format(clientEvent));
     }
 
+    private static IEnumerable<string> AllTypes() =>
+        typeof(ClientEventTypes).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(f => (string)f.GetRawConstantValue()!);
+
     [Fact]
     public void Every_client_event_type_has_a_case()
     {
-        var types = typeof(ClientEventTypes).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(f => (string)f.GetRawConstantValue()!).Order(StringComparer.Ordinal);
+        Assert.Equal(AllTypes().Order(StringComparer.Ordinal), Cases.Keys.Order(StringComparer.Ordinal));
+    }
 
-        Assert.Equal(types, Cases.Keys.Order(StringComparer.Ordinal));
+    [Fact]
+    public void Every_client_event_type_is_described_in_the_openapi_document()
+    {
+        Assert.All(AllTypes(), t => Assert.Contains($"- `{t}`: ", EventStreamEndpoints.Description, StringComparison.Ordinal));
     }
 
     [Fact]

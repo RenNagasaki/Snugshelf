@@ -178,7 +178,20 @@ export interface paths {
         };
         /**
          * Server-Sent Events stream. Authorization header only, resume with Last-Event-ID.
-         * @description Event types: notice (admins), server-updated, resync. Data is JSON. An unknown Last-Event-ID yields resync.
+         * @description Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:
+         *     - `notice`: admin notice raised, repeated or acknowledged. Admins only.
+         *     - `job`: job created, state or progress changed. Admins only.
+         *     - `server-updated`: server version changed since the client's last event ID. All signed-in users.
+         *     - `resync`: missed events cannot be replayed, reload data. All signed-in users.
+         *     - `item`: item added or changed. Users who can see the item (library access and age rating).
+         *     - `item-merged`: item merged, old ID to target. Users who can see the target.
+         *     - `item-state`: user state of an item changed. The own user only, not other admins.
+         *     - `library-changed`: many items of a library changed. Admins and users with access to the library.
+         *     - `session`: playback session started, active/idle or ended with endReason. The own user and admins.
+         *     - `progress`: playback progress of a session. The own user only, not admins.
+         *     - `import-progress`: progress and counters of an import run or rematch. Admins only.
+         *     - `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.
+         *     - `cleanup-run`: cleanup rule run started, paused or finished. Admins only.
          */
         get: operations["getEvents"];
         put?: never;
