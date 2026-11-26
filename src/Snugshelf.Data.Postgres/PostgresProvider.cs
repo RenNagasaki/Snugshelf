@@ -36,8 +36,22 @@ public sealed class PostgresProvider(string connectionString, IPostgresClient? c
     public void ConfigureDbContext(DbContextOptionsBuilder options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        options.UseNpgsql(ConnectionString, o => o.MigrationsAssembly(typeof(PostgresProvider).Assembly.GetName().Name));
+        options.UseNpgsql(WithoutJit(ConnectionString), o => o.MigrationsAssembly(typeof(PostgresProvider).Assembly.GetName().Name));
     }
+
+    /// <summary>
+    /// <c>jit=off</c> für die Verbindungen des Kontexts: Korrelierte Unterabfragen (Sortierung <c>userRating</c>) schätzt der
+    /// Planer über den JIT-Schwellen, die Kompilierung kostete dann 230 bis 290 ms je Abfrage bei ~100 ms Ausführung
+    /// (Messung 2026-11-26). Steht vorn, damit ein <c>-c jit=…</c> des Betreibers in <c>Options</c> gewinnt.
+    /// </summary>
+    public static string WithoutJit(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        builder.Options = string.IsNullOrWhiteSpace(builder.Options) ? JitOff : $"{JitOff} {builder.Options}";
+        return builder.ConnectionString;
+    }
+
+    private const string JitOff = "-c jit=off";
 
     public void ConfigureConventions(ModelConfigurationBuilder configuration)
     {

@@ -41,10 +41,7 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
         foreach (var db in _databases)
         {
             if (db.ConnectionString is { } connectionString)
-            {
-                using var connection = new NpgsqlConnection(connectionString);
-                NpgsqlConnection.ClearPool(connection);
-            }
+                PostgresFixture.ClearPools(connectionString);
             db.Dispose();
         }
     }

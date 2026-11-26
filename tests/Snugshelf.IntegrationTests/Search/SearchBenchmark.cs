@@ -52,6 +52,8 @@ public sealed class SearchBenchmark(PostgresFixture postgres)
         seed.Stop();
 
         var provider = host.Host.Services.GetRequiredService<IDatabaseProvider>();
+        // Statistik wie im Betrieb (autovacuum, nächtlich db-maintenance): ohne sie schätzt Postgres die frische Tabelle auf eine Zeile.
+        await provider.CreateMaintenance().RunAsync(Ct);
         var user = await host.AddUserAsync();
         await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { library.Id } });
         var viewer = (await host.Host.Services.GetRequiredService<IItemVisibilityCache>().GetViewerAsync(user, Ct))!;

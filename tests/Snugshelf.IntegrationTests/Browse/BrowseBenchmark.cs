@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
@@ -64,6 +66,8 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
         }
         seed.Stop();
+        // Statistik wie im Betrieb (autovacuum, nächtlich db-maintenance): ohne sie schätzt Postgres die frische Tabelle auf eine Zeile.
+        await host.Host.Services.GetRequiredService<IDatabaseProvider>().CreateMaintenance().RunAsync(Ct);
 
         var queries = new[]
         {

@@ -54,8 +54,7 @@ public sealed class PostgresRestoreRoleTests(PostgresFixture postgres)
         finally
         {
             File.Delete(dump);
-            using var connection = new NpgsqlConnection(owner);
-            NpgsqlConnection.ClearPool(connection);
+            PostgresFixture.ClearPools(owner);
         }
     }
 

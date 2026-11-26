@@ -91,6 +91,19 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Leert die Npgsql-Pools zu <paramref name="connectionString"/>: den direkten und den des EF-Kontexts
+    /// (<see cref="Snugshelf.Data.Postgres.PostgresProvider.WithoutJit"/>, eine andere Zeichenkette, also ein eigener Pool).
+    /// </summary>
+    public static void ClearPools(string connectionString)
+    {
+        foreach (var pooled in new[] { connectionString, Snugshelf.Data.Postgres.PostgresProvider.WithoutJit(connectionString) })
+        {
+            using var connection = new NpgsqlConnection(pooled);
+            NpgsqlConnection.ClearPool(connection);
+        }
+    }
+
     public async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken = default)
     {
         var connection = new NpgsqlConnection(ConnectionString);

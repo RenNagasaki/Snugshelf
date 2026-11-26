@@ -82,17 +82,15 @@ public sealed class TestDatabase : IDisposable
         new(CreateProvider(), configure: b => b.AddInterceptors(new ForbiddenSqlGuard()));
 
     /// <summary>
-    /// Leert den Pool der eigenen DB (sonst bleiben Leerlauf-Verbindungen bis zu 5 min offen). Bei Postgres reicht der
-    /// Pool zu <see cref="ConnectionString"/>: Der Host nutzt genau diese Zeichenkette, seine übrigen Verbindungen sind
-    /// ungepoolt (<c>PostgresProvider.Unpooled</c>). Vorher den Host entsorgen, offene Verbindungen schließen erst bei Rückgabe.
+    /// Leert die Pools der eigenen DB (sonst bleiben Leerlauf-Verbindungen bis zu 5 min offen). Bei Postgres reichen die
+    /// Pools zu <see cref="ConnectionString"/> und zum EF-Kontext (<see cref="PostgresFixture.ClearPools"/>), die übrigen
+    /// Verbindungen des Hosts sind ungepoolt (<c>PostgresProvider.Unpooled</c>). Vorher den Host entsorgen, offene
+    /// Verbindungen schließen erst bei Rückgabe.
     /// </summary>
     public void Dispose()
     {
         if (ConnectionString is not null)
-        {
-            using var connection = new Npgsql.NpgsqlConnection(ConnectionString);
-            Npgsql.NpgsqlConnection.ClearPool(connection);
-        }
+            PostgresFixture.ClearPools(ConnectionString);
 
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(Root))
