@@ -152,19 +152,32 @@ public static class ItemQueries
             ItemSort.AddedAt => PageAsync(filtered, i => (DateTimeOffset?)i.AddedAt, query, limit, Codecs.Instant, cancellationToken),
             ItemSort.Year => PageAsync(filtered, i => i.Year, query, limit, Codecs.Number, cancellationToken),
             ItemSort.Rating => PageAsync(filtered, i => i.Rating, query, limit, Codecs.Number, cancellationToken),
-            ItemSort.UserRating => PageAsync(filtered,
-                i => db.UserItemStates.Where(s => s.UserId == userId && s.ItemId == i.Id).Select(s => s.Rating).FirstOrDefault(),
-                query, limit, Codecs.Number, cancellationToken),
+            // LEFT JOIN statt korrelierter Unterabfrage: EF setzt die Unterabfrage in Select, IS NULL und ORDER BY ein,
+            // Postgres prüfte sie je Item zweimal (100.000 Index-Zugriffe bei 50.000 Filmen). Eindeutig über den Schlüssel (UserId, ItemId).
+            ItemSort.UserRating => PageAsync(
+                from i in filtered
+                join s in db.UserItemStates.Where(s => s.UserId == userId) on i.Id equals s.ItemId into states
+                from s in states.DefaultIfEmpty()
+                select new Row<int?> { Item = i, Key = s == null ? null : s.Rating },
+                r => r.Item, r => r.Key, query, limit, Codecs.Number, cancellationToken),
             ItemSort.ReleaseDate => PageAsync(filtered, i => i.ReleaseDate, query, limit, Codecs.Date, cancellationToken),
             _ => PageAsync(filtered, i => i.SortKey, query, limit, Codecs.Text, cancellationToken),
         };
     }
 
-    private static async Task<(List<Item>? Page, string? Next)> PageAsync<TKey>(
-        IQueryable<Item> items, Expression<Func<Item, TKey>> key, ItemQuery query, int limit, Codec<TKey> codec, CancellationToken cancellationToken)
+    private static Task<(List<Item>? Page, string? Next)> PageAsync<TKey>(
+        IQueryable<Item> items, Expression<Func<Item, TKey>> key, ItemQuery query, int limit, Codec<TKey> codec, CancellationToken cancellationToken) =>
+        PageAsync(items, i => i, key, query, limit, codec, cancellationToken);
+
+    /// <summary>Keyset über Zeilen <typeparamref name="TSource"/>, die je ein Item tragen (<paramref name="itemOf"/>), etwa mit einem Join für den Schlüssel.</summary>
+    private static async Task<(List<Item>? Page, string? Next)> PageAsync<TSource, TKey>(
+        IQueryable<TSource> items, Expression<Func<TSource, Item>> itemOf, Expression<Func<TSource, TKey>> key, ItemQuery query, int limit,
+        Codec<TKey> codec, CancellationToken cancellationToken)
     {
-        var item = key.Parameters[0];
+        var source = key.Parameters[0];
         var body = key.Body;
+        var item = new ParameterReplacer(itemOf.Parameters[0], source).Visit(itemOf.Body);
+        var id = Expression.Property(item, nameof(Item.Id));
         var nullable = codec.Nullable;
         Expression IsNull() => Expression.Equal(body, Expression.Constant(null, typeof(TKey)));
 
@@ -173,7 +186,7 @@ public static class ItemQueries
             if (SortCursor.Decode(text) is not { } cursor || cursor.Sort != query.Sort || cursor.Desc != query.Desc
                 || (!cursor.IsNull && !codec.TryParse(cursor.Value, out _)) || (cursor.IsNull && !nullable))
                 return (null, null);
-            var after = Expression.Call(Expression.Property(item, nameof(Item.Id)), GuidCompareTo, Boxed(cursor.Id));
+            var after = Expression.Call(id, GuidCompareTo, Boxed(cursor.Id));
             var idAfter = Expression.GreaterThan(after, Expression.Constant(0));
             Expression predicate;
             if (cursor.IsNull)
@@ -190,19 +203,19 @@ public static class ItemQueries
                 if (nullable)
                     predicate = Expression.OrElse(IsNull(), predicate);
             }
-            items = items.Where(Expression.Lambda<Func<Item, bool>>(predicate, item));
+            items = items.Where(Expression.Lambda<Func<TSource, bool>>(predicate, source));
         }
 
-        IOrderedQueryable<Item> ordered = nullable
-            ? items.OrderBy(Expression.Lambda<Func<Item, bool>>(IsNull(), item))
+        IOrderedQueryable<TSource> ordered = nullable
+            ? items.OrderBy(Expression.Lambda<Func<TSource, bool>>(IsNull(), source))
                 .ThenBy(key, query.Desc)
             : items.OrderBy(key, query.Desc);
-        var rows = await ordered.ThenBy(i => i.Id)
-            .Select(Expression.Lambda<Func<Item, Row<TKey>>>(
+        var rows = await ordered.ThenBy(Expression.Lambda<Func<TSource, Guid>>(id, source))
+            .Select(Expression.Lambda<Func<TSource, Row<TKey>>>(
                 Expression.MemberInit(Expression.New(typeof(Row<TKey>)),
                     Expression.Bind(typeof(Row<TKey>).GetProperty(nameof(Row<TKey>.Item))!, item),
                     Expression.Bind(typeof(Row<TKey>).GetProperty(nameof(Row<TKey>.Key))!, body)),
-                item))
+                source))
             .Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
         string? next = null;
         if (rows.Count > limit)
@@ -224,11 +237,16 @@ public static class ItemQueries
         return desc ? Expression.LessThan(key, value) : Expression.GreaterThan(key, value);
     }
 
-    private static IOrderedQueryable<Item> OrderBy<TKey>(this IQueryable<Item> items, Expression<Func<Item, TKey>> key, bool desc) =>
+    private static IOrderedQueryable<TSource> OrderBy<TSource, TKey>(this IQueryable<TSource> items, Expression<Func<TSource, TKey>> key, bool desc) =>
         desc ? items.OrderByDescending(key) : items.OrderBy(key);
 
-    private static IOrderedQueryable<Item> ThenBy<TKey>(this IOrderedQueryable<Item> items, Expression<Func<Item, TKey>> key, bool desc) =>
+    private static IOrderedQueryable<TSource> ThenBy<TSource, TKey>(this IOrderedQueryable<TSource> items, Expression<Func<TSource, TKey>> key, bool desc) =>
         desc ? items.ThenByDescending(key) : items.ThenBy(key);
+
+    private sealed class ParameterReplacer(ParameterExpression from, Expression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
+    }
 
     /// <summary>Wert als Eigenschaft eines Objekts, damit EF ihn als Parameter schickt (nicht als Literal im SQL).</summary>
     private static MemberExpression Boxed<T>(T value) => Expression.Property(Expression.Constant(new Box<T>(value)), nameof(Box<T>.Value));

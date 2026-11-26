@@ -62,6 +62,11 @@ public sealed class BrowseTests(PostgresFixture postgres)
         var userRatings = new Dictionary<Guid, int?> { [items[0].Id] = 80, [items[1].Id] = 80, [items[3].Id] = 20, [items[6].Id] = 100 };
         foreach (var (id, rating) in userRatings)
             await BrowseSeed.StateAsync(host, user, id, rating: rating);
+        await BrowseSeed.StateAsync(host, user, items[4].Id, watched: true);
+        // Bewertungen eines anderen Users zählen nicht und verdoppeln keine Zeilen.
+        var otherUser = await BrowseSeed.UserAsync(host, library.Id);
+        foreach (var item in items.Take(8))
+            await BrowseSeed.StateAsync(host, otherUser, item.Id, rating: 55);
         var byId = items.ToDictionary(i => i.Id);
 
         var sorts = new Dictionary<string, Func<Item, IComparable?>>
