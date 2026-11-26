@@ -1,7 +1,70 @@
 /* Bereich cleanup (M4 Welle 0c): Lösch-Hinweis der Detailseite. */
 .cleanup-banner {
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1.25rem;
   border: 1px solid var(--danger);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-tile);
+  background: var(--danger-surface);
+  color: var(--danger);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+}
+
+.cleanup-banner p {
+  margin: 0;
+}
+
+/* Akzentfarbe hielte auf --danger-surface den Kontrast nicht in jedem Akzent. */
+.cleanup-banner a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* Unternavigation Regeln/Läufe/… wie die Verwaltungsleiste. */
+.cleanup-tabs ul {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 1.5rem;
+  padding: 6px;
+  list-style: none;
+  border-radius: calc(var(--radius-pill) + 6px);
+  background: var(--surface);
+}
+
+.cleanup-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cleanup-tabs a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.cleanup-tabs a[aria-current='page'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* Behalten/Schützen auf der Detailseite: eigene Lücke, das Formular darunter über die volle Breite. */
+.cleanup-keep {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cleanup-keep > form {
+  flex-basis: 100%;
 }

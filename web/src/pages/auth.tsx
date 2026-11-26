@@ -7,6 +7,7 @@ import { clearPendingCode, peekPendingCode, setPendingCode, type CodeKind } from
 import { useAuth, useServices } from '../app/context';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useSystemInfo } from '../ui/system';
+import './auth.css';
 
 /** Absenden mit Fehler- und Ladezustand. */
 function useSubmit(action: () => Promise<void>) {
@@ -39,7 +40,7 @@ export function LoginPage({ resetDone = false }: { readonly resetDone?: boolean 
   if (auth.status === 'signedIn') return <Navigate to="/" />;
   if (info.data?.setupRequired === true) return <Navigate to="/setup" />;
   return (
-    <section className="card">
+    <section className="card auth-card">
       <h2>{t('login.title')}</h2>
       {resetDone && <Notice>{t('reset.done')}</Notice>}
       {auth.status === 'signedOut' && auth.revoked && <Notice>{t('login.revoked')}</Notice>}
@@ -77,7 +78,7 @@ export function SetupPage() {
 
   if (info.data?.setupRequired === false && auth.status !== 'loading') return <Navigate to={auth.status === 'signedIn' ? '/' : '/login'} />;
   return (
-    <section className="card">
+    <section className="card auth-card">
       <h2>{t('setup.title')}</h2>
       <p>{t('setup.intro')}</p>
       <form onSubmit={submit.onSubmit}>
@@ -119,7 +120,7 @@ export function CodePage() {
     void navigate({ to: kind === 'invite' ? '/invite' : '/reset' });
   };
   return (
-    <section className="card">
+    <section className="card auth-card">
       <h2>{t('code.title')}</h2>
       <form onSubmit={onSubmit}>
         <fieldset>
@@ -157,7 +158,7 @@ export function InvitePage() {
     await navigate({ to: '/' });
   });
   return (
-    <section className="card">
+    <section className="card auth-card">
       <h2>{t('invite.title')}</h2>
       <form onSubmit={submit.onSubmit}>
         <Field label={t('fields.code')} autoComplete="off" required value={code} onChange={(e) => { setCode(e.target.value); }} />
@@ -184,7 +185,7 @@ export function ResetPage() {
     await navigate({ to: '/login', search: { reset: true } });
   });
   return (
-    <section className="card">
+    <section className="card auth-card">
       <h2>{t('reset.title')}</h2>
       <form onSubmit={submit.onSubmit}>
         <Field label={t('fields.code')} autoComplete="off" required value={code} onChange={(e) => { setCode(e.target.value); }} />

@@ -527,24 +527,48 @@ fieldset {
   color: var(--bg);
 }
 
+/* Tabellen als Fläche: separate statt collapse, sonst greift der Radius nicht. */
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   margin: 1rem 0;
+  background: var(--surface);
+  border-radius: var(--radius-tile);
+  overflow: hidden;
 }
 
 th,
 td {
   text-align: left;
-  padding: 0.625rem 0.5rem;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+}
+
+tbody tr:last-child > th,
+tbody tr:last-child > td {
+  border-bottom: 0;
 }
 
 th {
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+th[scope='row'] {
+  color: var(--text);
+  font-size: inherit;
+}
+
+/* Knopfgruppe in einer Zelle bleibt Tabellenzelle (eine flex-Zelle verliert ihre Rahmenlinie). */
+td.actions {
+  display: table-cell;
+}
+
+td.actions > * {
+  margin: 0 0.5rem 0.5rem 0;
 }
 
 .facts {
