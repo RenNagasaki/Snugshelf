@@ -261,7 +261,7 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [x] Wiederholbar im Parallelbetrieb (D13): Zeitplan, `ParallelMode`, `MaxImportAgeHours`, `IHistorySync` (inkrementell + laufende Sessions), ein Lauf pro Quelle
 - [x] `AddedAt` aus dem Import übernehmen (ersetzt `MTime`/`Scan`, sonst nur älter, D19), `HistoryBaselineAt` nach den Regeln in IMPORT.md setzen
 - [x] Abnahme M3.5: Ausstiegskriterien je einem Test zugeordnet, Neuabgleich-Benchmark B8 auf der Referenz-Hardware gemessen (DEPLOYMENT „Kriterium → Test/Beleg (M3.5)“), E2E der Admin-Seite Import
-- [ ] Gegen einen echten Plex-Server belegen: D97 (zwei History-Einträge für eine Doppelfolge?), Antworten von plex.tv `shared_servers` und Owner-`User.id` in `/status/sessions` als anonymisierte Fixtures statt der synthetischen
+- [x] Gegen einen echten Plex-Server belegen: D97 (zwei History-Einträge für eine Doppelfolge?), Antworten von plex.tv `shared_servers` und Owner-`User.id` in `/status/sessions` als anonymisierte Fixtures statt der synthetischen (2026-11-26: ein Eintrag je Episode, Owner `User.id` = `1`, Home-User ohne E-Mail; IMPORT „Vorab-Ermittlung“ › „Nachgemessen“)
 
 **Ausstiegskriterien:** Zweimal importieren = einmal importieren (Test). Import gegen aufgezeichnete Plex-Antworten mit < 2 % Ungematchten bei Pfadgleichheit. Neuabgleich nach einem Scan mit 1.000 geänderten Identitäten bei 5.000 ungematchten Quell-Items und 5 Accounts (25.000 Records) < 60 s auf der Referenz-Hardware, beide Provider (D40).
 

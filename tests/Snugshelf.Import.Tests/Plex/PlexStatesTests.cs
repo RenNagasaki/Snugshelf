@@ -26,7 +26,8 @@ public class PlexStatesTests
         Assert.Equal(
             [
                 new SourceAccount("1", "Besitzer", null, SourceAccountAccess.Full),
-                new SourceAccount("1001", "Heim", "heim@example.org", SourceAccountAccess.Full),
+                // Verwaltete Home-User haben bei plex.tv keine E-Mail (shared_servers: email="").
+                new SourceAccount("1001", "Heim", null, SourceAccountAccess.Full),
                 new SourceAccount("1002", "Freundin", "freundin@example.org", SourceAccountAccess.Full),
                 new SourceAccount("1003", "Ehemalig", null, SourceAccountAccess.HistoryOnly),
             ],
@@ -214,7 +215,13 @@ public class PlexStatesTests
 
         var active = await Source(scenario.Server).GetActiveSessionsAsync(scenario.Connection, Ct);
 
-        Assert.Equal([new SourceActivity("1001", Key("1", "304"), 125_000 * TimeSpan.TicksPerMillisecond)], active);
+        // Der Owner meldet sich mit seiner lokalen accountID "1", andere Accounts mit ihrer plex.tv-ID; ohne User übersprungen.
+        Assert.Equal(
+            [
+                new SourceActivity("1", Key("2", "15338"), 69_000 * TimeSpan.TicksPerMillisecond),
+                new SourceActivity("1002", Key("3", "80163"), 30_362 * TimeSpan.TicksPerMillisecond),
+            ],
+            active);
     }
 
     [Fact]
