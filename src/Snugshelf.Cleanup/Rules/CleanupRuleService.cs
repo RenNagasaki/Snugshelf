@@ -286,8 +286,10 @@ public sealed class CleanupRuleService(
         var schedule = input.Schedule is null ? rule.Schedule : string.IsNullOrWhiteSpace(input.Schedule) ? null : input.Schedule.Trim();
         if (schedule is not null && (schedule.Length > CleanupRule.MaxScheduleLength || !CronPlan.TryParse(schedule, out _, out _)))
             return Fail(CleanupErrors.RuleScheduleInvalid, "The schedule is not a valid cron expression.");
-        var maxItems = input.MaxItemsPerRun ?? rule.MaxItemsPerRun;
-        var maxBytes = input.MaxBytesPerRun ?? rule.MaxBytesPerRun;
+        if ((input.ClearMaxItemsPerRun == true && input.MaxItemsPerRun is not null) || (input.ClearMaxBytesPerRun == true && input.MaxBytesPerRun is not null))
+            return Fail(CleanupErrors.RuleLimitsInvalid, "Set a limit or clear it, not both.");
+        var maxItems = input.ClearMaxItemsPerRun == true ? null : input.MaxItemsPerRun ?? rule.MaxItemsPerRun;
+        var maxBytes = input.ClearMaxBytesPerRun == true ? null : input.MaxBytesPerRun ?? rule.MaxBytesPerRun;
         var grace = input.GraceDays ?? rule.GraceDays;
         var playback = input.ActivePlaybackDays ?? rule.ActivePlaybackDays;
         if (maxItems is < 1 || maxBytes is < 1 || grace is < 0 or > MaxGraceDays || playback is < 0 or > MaxActivePlaybackDays)

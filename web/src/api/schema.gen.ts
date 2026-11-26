@@ -1970,6 +1970,8 @@ export interface components {
             users?: null | components["schemas"]["CleanupRuleUserView"][];
             /** Format: int64 */
             version?: null | number | string;
+            clearMaxItemsPerRun?: null | boolean;
+            clearMaxBytesPerRun?: null | boolean;
         };
         CleanupRuleTemplate: {
             key: string;

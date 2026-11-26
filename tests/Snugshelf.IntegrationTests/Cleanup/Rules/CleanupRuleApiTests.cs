@@ -121,6 +121,37 @@ public sealed class CleanupRuleApiTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Limits_can_be_cleared_and_clearing_sends_an_armed_rule_to_dry_run(DatabaseKind kind)
+    {
+        await using var host = await StartAsync(kind, postgres);
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var rule = await host.CreateRuleAsync(Valid(movies.Id) with { MaxItemsPerRun = 5, MaxBytesPerRun = 1_000 });
+        rule = await host.ReadAsync<CleanupRuleView>(await host.SendJsonAsync(HttpMethod.Post, $"/cleanup/rules/{rule.Id}/arm"));
+        Assert.False(rule.DryRun);
+
+        async Task<string> Bad(CleanupRuleInput input) =>
+            await ProblemCodeAsync(await host.SendJsonAsync(HttpMethod.Put, $"/cleanup/rules/{rule.Id}", input), HttpStatusCode.BadRequest);
+        Assert.Equal(CleanupErrors.RuleLimitsInvalid, await Bad(new CleanupRuleInput(MaxItemsPerRun: 3, ClearMaxItemsPerRun: true, Version: rule.Version)));
+        Assert.Equal(CleanupErrors.RuleLimitsInvalid, await Bad(new CleanupRuleInput(MaxBytesPerRun: 3, ClearMaxBytesPerRun: true, Version: rule.Version)));
+
+        // null = unverändert, false = unverändert.
+        var kept = await host.ReadAsync<CleanupRuleView>(await host.SendJsonAsync(HttpMethod.Put, $"/cleanup/rules/{rule.Id}",
+            new CleanupRuleInput(Name: "Neu", ClearMaxItemsPerRun: false, Version: rule.Version)));
+        Assert.Equal((5, 1_000L, false), (kept.MaxItemsPerRun, kept.MaxBytesPerRun, kept.DryRun));
+
+        var cleared = await host.ReadAsync<CleanupRuleView>(await host.SendJsonAsync(HttpMethod.Put, $"/cleanup/rules/{rule.Id}",
+            new CleanupRuleInput(ClearMaxItemsPerRun: true, Version: kept.Version)));
+        Assert.Equal(((int?)null, (long?)1_000, true, CleanupDryRunReasons.Changed), (cleared.MaxItemsPerRun, cleared.MaxBytesPerRun, cleared.DryRun, cleared.DryRunReason));
+
+        var both = await host.ReadAsync<CleanupRuleView>(await host.SendJsonAsync(HttpMethod.Put, $"/cleanup/rules/{rule.Id}",
+            new CleanupRuleInput(ClearMaxBytesPerRun: true, Version: cleared.Version)));
+        Assert.Equal(((int?)null, (long?)null), (both.MaxItemsPerRun, both.MaxBytesPerRun));
+        var stored = await host.ReadAsync<CleanupRuleView>(await host.SendJsonAsync(HttpMethod.Get, $"/cleanup/rules/{rule.Id}"));
+        Assert.Equal(((int?)null, (long?)null), (stored.MaxItemsPerRun, stored.MaxBytesPerRun));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Arm_needs_history_baseline_and_passes_the_action_code(DatabaseKind kind)
     {
         await using var host = await StartAsync(kind, postgres);

@@ -36,6 +36,8 @@ public sealed record CleanupRuleUserView(Guid UserId, CleanupRuleUserMode Mode);
 /// <summary>
 /// Anlegen (<c>POST</c>, Pflicht: <see cref="Name"/>, <see cref="Scope"/>, <see cref="Action"/>, <see cref="LibraryIds"/>)
 /// und Ändern (<c>PUT</c>, nur gesetzte Felder, <see cref="Version"/> Pflicht). <c>DryRun</c> ändern nur <c>arm</c>/<c>disarm</c>.
+/// <see cref="ClearMaxItemsPerRun"/>/<see cref="ClearMaxBytesPerRun"/> entfernen ein Limit (<c>null</c> heißt unverändert), nie
+/// zusammen mit einem Wert für dasselbe Limit.
 /// </summary>
 public sealed record CleanupRuleInput(
     string? Name = null,
@@ -53,7 +55,9 @@ public sealed record CleanupRuleInput(
     long? MaxBytesPerRun = null,
     IReadOnlyList<Guid>? LibraryIds = null,
     IReadOnlyList<CleanupRuleUserView>? Users = null,
-    long? Version = null);
+    long? Version = null,
+    bool? ClearMaxItemsPerRun = null,
+    bool? ClearMaxBytesPerRun = null);
 
 /// <summary>Vorschau einer Regel (nur Admins): Treffer mit Gründen und den Usern der Zählmenge, auf die ein Item noch wartet.</summary>
 public sealed record CleanupPreview(int Count, long Bytes, IReadOnlyList<CleanupPreviewItem> Items, bool Truncated);

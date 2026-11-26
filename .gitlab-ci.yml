@@ -458,6 +458,11 @@ e2e:
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
       # Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv, gehören im Container root, Lesen (644/755) reicht dem Scan.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker cp web/e2e/fixtures/media/. "$app":/media; done
+      # cleanup.spec.ts (m4-web) schaltet moveToTrash scharf, `arm` verlangt dafür einen für den Server (1000:1000) beschreibbaren
+      # Ordner. Je Lauf ein eigener Unterordner (prefix/, lan/), damit lokal (ein gemeinsamer Medienordner) kein Lauf dem anderen
+      # Dateien wegschiebt.
+      for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 0 "$app" chown -R 1000:1000 /media/cleanup; done
+      for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 1000:1000 "$app" sh -c 'test -w /media/cleanup/prefix && test -w /media/cleanup/lan' || { echo "/media/cleanup in $app nicht beschreibbar" >&2; exit 1; }; done
       # Echte Testmedien (Nachzug M3, playback-media.spec.ts) mit dem jellyfin-ffmpeg des Images, als root wie die Fixture.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 0 -i "$app" sh -s -- /usr/lib/jellyfin-ffmpeg/ffmpeg /media/playback < web/e2e/make-media.sh; done
       wait_healthy "$APP_PREFIX"

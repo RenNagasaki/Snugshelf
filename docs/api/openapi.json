@@ -8732,6 +8732,18 @@
               "string"
             ],
             "format": "int64"
+          },
+          "clearMaxItemsPerRun": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "clearMaxBytesPerRun": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
