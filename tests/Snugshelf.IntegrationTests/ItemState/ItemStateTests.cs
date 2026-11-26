@@ -23,15 +23,6 @@ public sealed class ItemStateTests(PostgresFixture postgres)
 
     private static readonly DateTimeOffset T0 = new(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private static async Task<Guid> UserWithAccessAsync(ItemHost host, Guid libraryId, object? restrictions = null)
-    {
-        var user = await host.AddUserAsync();
-        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { libraryId } })).StatusCode);
-        if (restrictions is not null)
-            Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Patch, $"/users/{user}", restrictions)).StatusCode);
-        return user;
-    }
-
     private static async Task<(Guid Library, Item Movie)> MovieAsync(ItemHost host)
     {
         var folder = host.Folder("movies");
@@ -58,7 +49,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (library, movie) = await MovieAsync(host);
-        var user = await UserWithAccessAsync(host, library);
+        var user = await ItemStateSeed.UserWithAccessAsync(host, library);
         // Vorher: zwei manuelle Markierungen und eine Wiedergabe (M3), Zeile gesehen.
         await using (var db = await host.ContextAsync())
         {
@@ -117,7 +108,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (library, movie) = await MovieAsync(host);
-        var user = await UserWithAccessAsync(host, library);
+        var user = await ItemStateSeed.UserWithAccessAsync(host, library);
 
         var state = await SetAsync(host, movie.Id, user, new { favorite = true, rating = 80 });
         Assert.True(state.Favorite);
@@ -163,7 +154,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
             await db.Items.Where(i => i.Id == adult.Id).ExecuteUpdateAsync(u => u.SetProperty(i => i.EffectiveAgeRating, 16), Ct);
         }
         host.Host.Services.GetRequiredService<Snugshelf.Core.Items.IItemVisibilityCache>().InvalidateAll();
-        var kid = await UserWithAccessAsync(host, library.Id, new { maxAge = 12 });
+        var kid = await ItemStateSeed.UserWithAccessAsync(host, library.Id, new { maxAge = 12 });
         var bus = host.Host.Services.GetRequiredService<IEventBus>();
         var received = new List<ItemStateChangedEvent>();
         using var subscription = bus.Subscribe<ItemStateChangedEvent>(e =>
@@ -205,7 +196,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
         Assert.Equal("item.not_found", await ItemHost.CodeAsync(response));
         Assert.Equal(HttpStatusCode.NotFound, (await PutAsync(host, Guid.CreateVersion7(), stranger, new { favorite = true })).StatusCode);
 
-        var user = await UserWithAccessAsync(host, library);
+        var user = await ItemStateSeed.UserWithAccessAsync(host, library);
         Assert.True((await SetAsync(host, movie.Id, user, new { favorite = true })).Favorite);
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = Array.Empty<Guid>() })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await PutAsync(host, movie.Id, user, new { favorite = false })).StatusCode);
@@ -220,7 +211,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
         var (library, movie) = await MovieAsync(host);
         for (var round = 0; round < 3; round++)
         {
-            var user = await UserWithAccessAsync(host, library);
+            var user = await ItemStateSeed.UserWithAccessAsync(host, library);
             var responses = await Task.WhenAll(Enumerable.Range(0, 2).Select(i =>
                 PutAsync(host, movie.Id, user, i % 2 == 0 ? new { watched = true } : new { favorite = true, watched = true })));
             Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
@@ -238,23 +229,9 @@ public sealed class ItemStateTests(PostgresFixture postgres)
     public async Task Season_with_more_than_5000_episodes_is_rejected_and_5000_are_written_in_one_call(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
-        var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Lang");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Staffel 1", show.Id, index: 1);
+        var (library, show, season) = await ItemStateSeed.SeasonWithEpisodesAsync(host, UserItemStateService.MaxEpisodes + 1);
         var now = DateTimeOffset.UtcNow;
-        await using (var db = await host.ContextAsync())
-        {
-            for (var i = 1; i <= UserItemStateService.MaxEpisodes + 1; i++)
-            {
-                db.Items.Add(new Item
-                {
-                    LibraryId = library.Id, ParentId = season.Id, Kind = ItemKind.Episode, Title = $"E{i}", SortTitle = $"E{i}", IndexNumber = i,
-                    AddedAt = now, CreatedAt = now, UpdatedAt = now,
-                });
-            }
-            await db.SaveChangesAsync(Ct);
-        }
-        var user = await UserWithAccessAsync(host, library.Id);
+        var user = await ItemStateSeed.UserWithAccessAsync(host, library);
 
         var response = await PutAsync(host, season.Id, user, new { watched = true });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -282,8 +259,8 @@ public sealed class ItemStateTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (library, movie) = await MovieAsync(host);
-        var keep = await UserWithAccessAsync(host, library);
-        var purge = await UserWithAccessAsync(host, library);
+        var keep = await ItemStateSeed.UserWithAccessAsync(host, library);
+        var purge = await ItemStateSeed.UserWithAccessAsync(host, library);
         Assert.Equal(1, (await SetAsync(host, movie.Id, keep, new { watched = true })).PlayCount);
         Assert.Equal(1, (await SetAsync(host, movie.Id, purge, new { watched = true, favorite = true })).PlayCount);
 
