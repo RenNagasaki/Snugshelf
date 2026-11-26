@@ -17,6 +17,10 @@
 // oder lokale Instanz), sonst startet Testcontainers postgres:18. Docker braucht es seit T6 immer:
 // Die Pooler- und Versionstests starten PgBouncer und postgres:17 per Testcontainers (D59). Ohne
 // Docker bricht verify mit exit 3 und klarer Meldung ab, statt Tests still zu überspringen.
+//
+// Stufen (Verify-Konvention): ohne VERIFY_LEVEL bzw. =full alles. VERIFY_LEVEL=quick (Stop-Hook) prüft Build,
+// Web ohne build, Migrationen, tools und alle .NET-Testmodule außer Snugshelf.IntegrationTests (der volle Lauf
+// dauert dort ~9 min und braucht Docker), ohne E2E. Vor „fertig“ läuft immer full.
 
 const { spawnSync } = require("child_process");
 const fs = require("fs");
@@ -25,6 +29,13 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const web = path.join(root, "web");
 const win = process.platform === "win32";
+const level = (process.env.VERIFY_LEVEL || "full").toLowerCase();
+if (level !== "full" && level !== "quick") {
+  console.error(`verify: unbekannte VERIFY_LEVEL '${level}' (erlaubt: full, quick)`);
+  process.exit(2);
+}
+const quick = level === "quick";
+const integrationProject = "Snugshelf.IntegrationTests";
 
 // Ein Aufruf. Die Ausgabe geht unverändert durch, damit der erste echte
 // Fehler im Klartext sichtbar bleibt statt in einem Puffer zu verschwinden.
@@ -84,7 +95,7 @@ function useDockerContext() {
 }
 useDockerContext();
 
-if (run("docker", ["info"], root, true) !== 0) {
+if (!quick && run("docker", ["info"], root, true) !== 0) {
   fail(
     3,
     "kein Docker für die Integrationstests (Testcontainers: PgBouncer und postgres:17 für die Startprüfungen, " +
@@ -110,7 +121,7 @@ step("web: typecheck", "npm", ["run", "typecheck"], web);
 const testModules = process.env.SNUGSHELF_TEST_MODULES || "2";
 const testThreads = process.env.SNUGSHELF_TEST_THREADS || "4";
 step("web: test", "npm", ["test", "--", `--maxWorkers=${testThreads}`], web);
-step("web: build", "npm", ["run", "build"], web);
+if (!quick) step("web: build", "npm", ["run", "build"], web);
 
 // --- Migrationen: Modell ohne Migration, beide Provider gleich (wie CI-Job migrations:check) ----------
 step("migrations: check", "bash", ["tools/check-migrations.sh"]);
@@ -119,6 +130,17 @@ step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 step("tools: test", "node", ["--test", "tools/licenses/*.test.mjs"]);
 
 // --- .NET-Tests -------------------------------------------------------------
+if (quick) {
+  const projects = fs.readdirSync(path.join(root, "tests"))
+    .filter((name) => name !== integrationProject && fs.existsSync(path.join(root, "tests", name, `${name}.csproj`)))
+    .sort();
+  for (const name of projects) {
+    step(`dotnet: test ${name} (quick)`, "dotnet", ["test", "--project", path.join("tests", name), "--no-build",
+      "--max-threads", testThreads]);
+  }
+  console.log(`\nverify: GRÜN (quick, ohne ${integrationProject} und E2E)`);
+  process.exit(0);
+}
 step("dotnet: test", "dotnet", ["test", "--solution", "Snugshelf.slnx", "--no-build",
   "--max-parallel-test-modules", testModules, "--max-threads", testThreads]);
 
