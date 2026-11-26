@@ -154,6 +154,7 @@ Die messbaren Ausstiegskriterien (ab M1) sind xunit-Tests mit dem Trait `Categor
 | B5 | `RefreshTokenBenchmark` | 1 Mio. `RefreshToken`-Zeilen in 120 Familien à 8.333 bzw. 10.000 à 100, beide Provider: `POST /auth/refresh` (p50/p95 über 200), Reuse (Widerruf einer großen Familie), Abmelden eines Devices, „Abmelden auf allen Geräten“, `housekeeping` mit 100.000 abgelaufenen Zeilen. Policy `api` im Test-Host auf 100.000 (per `services.Configure`, Betreiber über `Http:RateLimits:Api:PermitLimit`, D69) | keine 429 |
 | B6 | `LibraryDeleteBenchmark` | `library-delete` von 50.500 Items, beide Provider (A-1), einmal ohne Historie und einmal mit 1 Mio. `PlayEvent`s von 50 Usern auf den Episoden und 100.000 `UserItemState`s (M2 Nachzug) | danach keine Items, Events und Zustände |
 | B7 | `ArrBulkBenchmark` | Vollscan 50.000 Dateien einer Sonarr- bzw. Radarr-Bibliothek mit dem echten `ArrDateAdded` gegen eine nachgespielte Instanz mit 2 s je Abruf | genau ein `IArrDateAdded`-Aufruf je Scan, darin ein `GET /movie` bzw. ein `GET /series` und ein `GET /episodefile` je Serie |
+| B8 | `RematchBenchmark` | Ausstiegskriterium M3.5 (D40): ein `import-rematch` aus einem `ItemIdentityChanged` mit 1.000 Items bei 5.000 ungematchten Quell-Items und 5 Accounts (25.000 Records, je Record ein geparktes Event), beide Provider, Start bis Ende des Jobs | < 60 s |
 
 **Grenzen:** Fake-ffprobe in B1/B7 und leere Dateien messen Discover und DB, nicht die Analyse (dafür B2). Die Ströme in B1 sind synthetisch, der echte Fortschrittspuffer kommt mit M3 (Nachmessung ROADMAP M3). B4 ersetzt die Home-Seite nur über die Poster, B4-home misst sie seit M2 mit `GET /home`. Ein rotes Ergebnis ist ein Befund (ROADMAP „Bei der Umsetzung klären“), keine Anpassung von Grenzwerten wie `busy_timeout`.
 
@@ -172,6 +173,17 @@ Referenzlauf zur Abnahme: 2026-11-21 auf `f7ab27d`, Container mit 4 CPU und 8 GB
 | Restore-Test grün | `BackupRestoreTests` (beide Provider) und `PostgresRestoreRoleTests` in jedem `verify.js` und im CI-Job `test:server:pg18` (jede Pipeline). `test:server:pg19` läuft vorerst nur von Hand (Absturz des Runner-Knotens, gegen `postgres:19rc2`), Postgres 19 ist für die Abnahme M1 also nicht automatisch belegt |
 | `library-delete` mit 50.000 Items (A-1) | B6, Referenz: 50.500 Items in 4,0 s (SQLite) bzw. 3,0 s (Postgres), ohne `PlayEvent`s. Mit 1 Mio. `PlayEvent`s seit M2 im zweiten Fall von B6 (Werte ROADMAP M2 „Nachzug“, MacBook, nicht die Referenz-Hardware) |
 | *arr-`dateAdded` per Massenabruf je Scan | B7, Referenz: je Scan 1 `IArrDateAdded`-Aufruf (Sonarr 1 + 100 Abrufe, Scan 372 s; Radarr 1 Abruf, 178 s) |
+
+**Kriterium → Test/Beleg (M3.5)**
+
+Referenzlauf B8: 2026-11-26 auf `efa38f4`, Aufbau wie der Referenzlauf M1 (Container mit 4 CPU und 8 GB, `DOTNET_PROCESSOR_COUNT=4`, Postgres per Testcontainers außerhalb der 4-Kerne-Grenze), `tools/bench.sh --filter-class '*RematchBenchmark'`.
+
+| Satz der Ausstiegskriterien M3.5 | Test / Beleg |
+|---|---|
+| Zweimal importieren = einmal importieren | `ImportRunTests.Importing_twice_is_importing_once_and_offsets_follow_D31` (jedes `verify.js`, beide Provider), dazu der zweite Lauf ohne `Imported` in `PlexExitCriterionTests` |
+| Import gegen aufgezeichnete Plex-Antworten mit < 2 % Ungematchten bei Pfadgleichheit | `PlexExitCriterionTests` (echter Plex-Handler gegen `tests/fixtures/plex/real-anonymized`, Bibliothek aus deren Pfaden mit echtem Scan, Quote je Bibliothek, Review N-9) |
+| Neuabgleich mit 1.000 geänderten Identitäten, 5.000 ungematchten Quell-Items, 5 Accounts (25.000 Records) < 60 s, beide Provider (D40) | B8, Referenz: 7,4 s (SQLite) bzw. 11,0 s (Postgres), Aufbau der Daten nicht mitgezählt |
+| E2E der Admin-Seite Import über einen DryRun gegen die echten Endpunkte (Review M-5) | `web/e2e/import.spec.ts` (Projekt `<lauf>-import`) gegen die Quelle vom Typ `test` (D103), die nur `Import:TestSource=true` einschaltet (`WatchHistorySourcesTests`) |
 
 ### Machbarkeitsprüfung in der Referenzumgebung
 Nur zur Einordnung der Vorab-Werte: Die Referenz für die Kriterien ist die Hardware oben. In der Referenzumgebung liegen `/config` und das Postgres-Datenverzeichnis auf einer NVMe, eine Platte mit fsync um 0,5 s taugt nicht für SQLite. Für einen Lauf dort `TMPDIR` auf die schnelle Platte setzen.
