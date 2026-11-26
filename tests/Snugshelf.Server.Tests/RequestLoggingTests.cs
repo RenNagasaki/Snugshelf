@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
+using Serilog.Core;
 using Serilog.Events;
 using Serilog.Extensions.Hosting;
 using Snugshelf.Server.Logging;
@@ -17,10 +18,31 @@ namespace Snugshelf.Server.Tests;
 /// </summary>
 public sealed class RequestLoggingTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// Hält jedes Log-Event auf, bis der Test es freigibt. Nach <c>context.Abort()</c> kehrt der Client des TestServers
+    /// sofort zurück, die Request-Zeile schreibt Serilog erst danach: So liegt dieser Ablauf in jedem Lauf vor.
+    /// </summary>
+    private sealed class GatedSink(CapturingSink inner, Task gate) : ILogEventSink
+    {
+        public void Emit(LogEvent logEvent)
+        {
+            gate.Wait(Ct);
+            inner.Emit(logEvent);
+        }
+    }
+
     private static async Task<LogEvent> RequestAsync(bool clientAborted, bool startResponse)
     {
         var sink = new CapturingSink();
-        using var logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Ohne Abbruch wartet der Client auf das Ende der Pipeline, eine Sperre bis danach hielte beide fest.
+        if (!clientAborted)
+            gate.SetResult();
+        using var logger = new LoggerConfiguration().MinimumLevel.Verbose()
+            .WriteTo.Sink(new GatedSink(sink, gate.Task)).CreateLogger();
+        var pipelineDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var aborted = new CancellationTokenSource();
         if (clientAborted)
             await aborted.CancelAsync();
@@ -34,10 +56,17 @@ public sealed class RequestLoggingTests
                 .Configure(app =>
                 {
                     // Wie Kestrel nach einem Verbindungsabbruch: RequestAborted ist ausgelöst.
-                    app.Use((context, next) =>
+                    app.Use(async (context, next) =>
                     {
                         context.RequestAborted = aborted.Token;
-                        return next(context);
+                        try
+                        {
+                            await next(context);
+                        }
+                        finally
+                        {
+                            pipelineDone.TrySetResult();
+                        }
                     });
                     app.UseStatusCodePages();
                     app.UseSnugshelfRequestLogging();
@@ -60,7 +89,10 @@ public sealed class RequestLoggingTests
             // Abgebrochene Verbindung bzw. die durchgereichte Ausnahme: hier zählt nur das Log.
         }
 
-        await host.StopAsync();
+        // Der TestServer wartet beim Stoppen nicht auf laufende Requests, die Zeile steht erst nach dem Ende der Pipeline.
+        gate.TrySetResult();
+        await pipelineDone.Task.WaitAsync(Ct);
+        await host.StopAsync(Ct);
         return Assert.Single(sink.Events, e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal));
     }
 
