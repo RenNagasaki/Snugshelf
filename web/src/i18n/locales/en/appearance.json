@@ -1,0 +1,66 @@
+{
+  "nav": {
+    "appearance": "Appearance"
+  },
+  "admin": {
+    "appearance": {
+      "title": "Appearance",
+      "intro": "Style your server once. The design then applies to the web interface and every app that connects to this server.",
+      "discard": "Discard",
+      "publish": "Publish for all devices",
+      "published": "Published. Open web pages and apps pick it up the next time they load.",
+      "settings": "Appearance settings",
+      "presets": "Preset",
+      "preset": {
+        "snugshelf": "Snugshelf",
+        "cinema": "Cinema",
+        "daylight": "Daylight"
+      },
+      "accent": "Accent colour",
+      "accents": {
+        "lilac": "Lilac",
+        "mint": "Mint",
+        "sky": "Sky blue",
+        "coral": "Coral",
+        "honey": "Honey",
+        "pink": "Pink"
+      },
+      "mode": "Base tone",
+      "modes": {
+        "dark": "Dark",
+        "light": "Light"
+      },
+      "corners": "Corners",
+      "cornerValues": {
+        "round": "Round",
+        "soft": "Soft",
+        "square": "Square"
+      },
+      "headings": "Headings",
+      "headingValues": {
+        "expressive": "Expressive",
+        "neutral": "Neutral"
+      },
+      "name": "Name",
+      "serverName": "Display name of the server",
+      "blocks": "Home page blocks",
+      "homeHero": "Large stage with a recommendation",
+      "previewWeb": "Web preview",
+      "previewApp": "App preview",
+      "preview": {
+        "movies": "Movies",
+        "shows": "Shows",
+        "stage": "Recommendation",
+        "search": "Search",
+        "profile": "Profile"
+      },
+      "allDevices": "One design, all devices",
+      "allDevicesText": "The server stores the design as keys for colour, corners, font and blocks. Web and apps load it when they start and apply it. An older app that does not know a value keeps its default for it.",
+      "share": "Share the design",
+      "shareText": "Save it as a file or take over the design of another server. An imported design is a draft until you publish it.",
+      "export": "Export",
+      "import": "Import",
+      "importInvalid": "This file is not a Snugshelf design or comes from a newer version."
+    }
+  }
+}

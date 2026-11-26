@@ -12,6 +12,7 @@ export const routes = [aboutRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 90,
+    group: 'account',
     visible: 'always',
     Link: function AboutLink() {
       const { t } = useTranslation();

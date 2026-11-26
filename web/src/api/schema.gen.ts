@@ -41,6 +41,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appearance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The server's appearance: accent, mode, corners, heading font, display name and home page blocks.
+         * @description Values are keys (accent lilac|mint|sky|coral|honey|pink, mode dark|light, corners square|soft|round, headings expressive|neutral). A client that does not know a key keeps its default. Readable without sign-in.
+         */
+        get: operations["getAppearance"];
+        /**
+         * Replace the server's appearance for all clients.
+         * @description 400 request.invalid: unknown key or serverName longer than 60 characters. An empty serverName means the product name.
+         */
+        put: operations["replaceAppearance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1823,6 +1847,24 @@ export interface components {
             /** Format: uuid */
             acknowledgedBy: null | string;
         };
+        AppearanceUpdate: {
+            accent: string;
+            mode: string;
+            corners: string;
+            headings: string;
+            serverName: null | string;
+            homeHero: boolean;
+        };
+        AppearanceView: {
+            accent: string;
+            mode: string;
+            corners: string;
+            headings: string;
+            serverName: null | string;
+            homeHero: boolean;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         ArrInstanceCreated: {
             instance: components["schemas"]["ArrInstanceView"];
             webhookSecret: string;
@@ -3092,6 +3134,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThirdPartyLicensesResponse"];
+                };
+            };
+        };
+    };
+    getAppearance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearanceView"];
+                };
+            };
+        };
+    };
+    replaceAppearance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppearanceUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearanceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

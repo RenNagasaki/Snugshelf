@@ -21,6 +21,7 @@ export const routes = [noticesRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 30,
+    group: 'admin',
     visible: 'admin',
     Link: function NoticesLink() {
       const { t } = useTranslation();

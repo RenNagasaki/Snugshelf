@@ -11,8 +11,14 @@ import { readRuntimeConfig } from './config/runtimeConfig';
 import { EventHub, EventTypes } from './events/eventHub';
 import { initI18n } from './i18n';
 import { createAppRouter } from './router';
+import { applyAppearance, readCachedAppearance } from './ui/appearance';
 import { bindItemEvents } from './ui/items';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
 import './styles.css';
+
+// Letzter bekannter Stand vor dem ersten Rendern, sonst blitzt der Standard auf (D116).
+applyAppearance(readCachedAppearance());
 
 const config = readRuntimeConfig();
 // Einladungs-/Reset-Link: Code aus dem Fragment in den Speicher, Adresse ohne Code (§7).

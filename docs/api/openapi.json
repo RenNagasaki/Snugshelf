@@ -52,6 +52,88 @@
         }
       }
     },
+    "/api/v1/appearance": {
+      "get": {
+        "tags": [
+          "Appearance"
+        ],
+        "summary": "The server's appearance: accent, mode, corners, heading font, display name and home page blocks.",
+        "description": "Values are keys (accent lilac|mint|sky|coral|honey|pink, mode dark|light, corners square|soft|round, headings expressive|neutral). A client that does not know a key keeps its default. Readable without sign-in.",
+        "operationId": "getAppearance",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearanceView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Appearance"
+        ],
+        "summary": "Replace the server's appearance for all clients.",
+        "description": "400 request.invalid: unknown key or serverName longer than 60 characters. An empty serverName means the product name.",
+        "operationId": "replaceAppearance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearanceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearanceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -7963,6 +8045,82 @@
           }
         }
       },
+      "AppearanceUpdate": {
+        "required": [
+          "accent",
+          "mode",
+          "corners",
+          "headings",
+          "serverName",
+          "homeHero"
+        ],
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "corners": {
+            "type": "string"
+          },
+          "headings": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "homeHero": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AppearanceView": {
+        "required": [
+          "accent",
+          "mode",
+          "corners",
+          "headings",
+          "serverName",
+          "homeHero",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "corners": {
+            "type": "string"
+          },
+          "headings": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "homeHero": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ArrInstanceCreated": {
         "required": [
           "instance",
@@ -13424,6 +13582,9 @@
   "tags": [
     {
       "name": "System"
+    },
+    {
+      "name": "Appearance"
     },
     {
       "name": "Auth"

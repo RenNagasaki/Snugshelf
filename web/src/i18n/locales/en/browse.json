@@ -5,7 +5,19 @@
   "home": {
     "welcome": "Welcome, {{name}}",
     "empty": "No libraries set up yet.",
-    "libraries": "Libraries"
+    "stageEyebrow": "New on your shelf",
+    "play": "Play",
+    "details": "Details",
+    "remaining_one": "{{count}} min left",
+    "remaining_other": "{{count}} min left",
+    "continueMore": "More to continue",
+    "fresh": "Fresh on the shelf",
+    "filterLabel": "Filter by type",
+    "filter": {
+      "all": "All",
+      "movies": "Movies",
+      "shows": "Shows"
+    }
   },
   "browse": {
     "hubs": {

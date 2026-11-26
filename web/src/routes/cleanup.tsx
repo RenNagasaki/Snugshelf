@@ -89,6 +89,7 @@ export const routes = [adminCleanupRoute, rulesRoute, ruleRoute, runsRoute, runR
 export const nav: readonly NavEntry[] = [
   {
     order: 75,
+    group: 'admin',
     visible: 'admin',
     Link: function CleanupLink() {
       const { t } = useTranslation();

@@ -21,6 +21,7 @@ export const routes = [activityRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 70,
+    group: 'admin',
     visible: 'admin',
     Link: function ActivityLink() {
       const { t } = useTranslation();

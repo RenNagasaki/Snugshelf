@@ -1,0 +1,66 @@
+{
+  "nav": {
+    "appearance": "Erscheinungsbild"
+  },
+  "admin": {
+    "appearance": {
+      "title": "Erscheinungsbild",
+      "intro": "Gestalte deinen Server einmal. Das Design gilt danach für die Weboberfläche und alle Apps, die sich mit diesem Server verbinden.",
+      "discard": "Verwerfen",
+      "publish": "Für alle Geräte veröffentlichen",
+      "published": "Veröffentlicht. Offene Seiten und Apps übernehmen es beim nächsten Laden.",
+      "settings": "Einstellungen des Erscheinungsbilds",
+      "presets": "Vorlage",
+      "preset": {
+        "snugshelf": "Snugshelf",
+        "cinema": "Kinosaal",
+        "daylight": "Tageslicht"
+      },
+      "accent": "Akzentfarbe",
+      "accents": {
+        "lilac": "Flieder",
+        "mint": "Minze",
+        "sky": "Himmelblau",
+        "coral": "Koralle",
+        "honey": "Honig",
+        "pink": "Rosa"
+      },
+      "mode": "Grundton",
+      "modes": {
+        "dark": "Dunkel",
+        "light": "Hell"
+      },
+      "corners": "Ecken",
+      "cornerValues": {
+        "round": "Rund",
+        "soft": "Weich",
+        "square": "Eckig"
+      },
+      "headings": "Überschriften",
+      "headingValues": {
+        "expressive": "Charakter",
+        "neutral": "Neutral"
+      },
+      "name": "Name",
+      "serverName": "Anzeigename des Servers",
+      "blocks": "Bausteine der Startseite",
+      "homeHero": "Große Bühne mit Empfehlung",
+      "previewWeb": "Vorschau Web",
+      "previewApp": "Vorschau App",
+      "preview": {
+        "movies": "Filme",
+        "shows": "Serien",
+        "stage": "Empfehlung",
+        "search": "Suche",
+        "profile": "Profil"
+      },
+      "allDevices": "Ein Design, alle Geräte",
+      "allDevicesText": "Der Server speichert das Design als Schlüssel für Farbe, Ecken, Schrift und Bausteine. Web und Apps laden es beim Start und wenden es an. Ältere Apps, die einen Wert nicht kennen, behalten dafür ihren Standard.",
+      "share": "Design teilen",
+      "shareText": "Als Datei sichern oder das Design eines anderen Servers übernehmen. Ein importiertes Design bleibt ein Entwurf, bis du es veröffentlichst.",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "importInvalid": "Diese Datei ist kein Snugshelf-Design oder stammt aus einer neueren Version."
+    }
+  }
+}

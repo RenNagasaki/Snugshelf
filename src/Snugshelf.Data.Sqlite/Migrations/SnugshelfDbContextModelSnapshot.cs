@@ -69,6 +69,62 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.ToTable("AdminNotice", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.Appearance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Accent")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Corners")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Headings")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("HomeHero")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ServerName")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Appearance", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000001"),
+                            Accent = "lilac",
+                            Corners = "round",
+                            Headings = "expressive",
+                            HomeHero = true,
+                            Mode = "dark",
+                            Version = 0L
+                        });
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ArrInstance", b =>
                 {
                     b.Property<Guid>("Id")

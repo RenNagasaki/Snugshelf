@@ -23,6 +23,7 @@ export const slots: ItemSlots = {};
 export const nav: readonly NavEntry[] = [
   {
     order: 10,
+    group: 'account',
     visible: 'signedIn',
     Link: function AccountLink() {
       const { t } = useTranslation();

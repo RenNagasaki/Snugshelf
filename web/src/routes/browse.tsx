@@ -4,6 +4,7 @@ import { RequireAuth } from '../app/guards';
 import { parseGridSearch } from '../browse/gridState';
 import type { ItemSlots } from '../item/slots';
 import { BrowseHomePage, LibraryPage } from '../pages/browse';
+import { useLibraries } from '../ui/libraries';
 import { rootRoute, type NavEntry } from './root';
 
 /** Bereich `browse`: Startseite mit Hubs und Bibliotheksraster (Plan `m2-browse`, Texte `locales/<sprache>/browse.json`). */
@@ -35,14 +36,34 @@ const libraryRoute = createRoute({
 
 export const routes = [homeRoute, libraryRoute] as const;
 
-/** „Start“ vor „Konto“ (10): Bibliotheken erreicht man über die Startseite, kein Eintrag je Bibliothek. */
+/** Hauptnavigation: „Start“, danach je sichtbarer Bibliothek ein Link (Bibliotheken im Löschen nicht). */
 export const nav: readonly NavEntry[] = [
   {
     order: 5,
+    group: 'main',
     visible: 'signedIn',
     Link: function HomeLink() {
       const { t } = useTranslation();
-      return <Link to="/">{t('nav.home')}</Link>;
+      return (
+        <Link to="/" activeOptions={{ exact: true }}>
+          {t('nav.home')}
+        </Link>
+      );
+    },
+  },
+  {
+    order: 6,
+    group: 'main',
+    visible: 'signedIn',
+    Link: function LibraryLinks() {
+      const libraries = useLibraries();
+      return (libraries.data ?? [])
+        .filter((l) => l.deletingAt === null)
+        .map((l) => (
+          <Link key={l.id} to="/library/$id" params={{ id: l.id }} search={{}}>
+            {l.name}
+          </Link>
+        ));
     },
   },
 ];

@@ -23,3 +23,8 @@ export function watchedPercent(positionTicks: number | string, runtimeSeconds: n
   const percent = Math.round((Number(positionTicks) / (runtime * ticksPerSecond)) * 100);
   return Math.min(100, Math.max(0, percent));
 }
+
+/** Zeichen, wie Leser sie zählen (Graphem-Cluster: Emoji mit Hautton, Buchstaben mit Akzent bleiben ganz). */
+export function graphemes(text: string): string[] {
+  return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+}

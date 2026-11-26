@@ -5,7 +5,19 @@
   "home": {
     "welcome": "Willkommen, {{name}}",
     "empty": "Noch keine Bibliotheken eingerichtet.",
-    "libraries": "Bibliotheken"
+    "stageEyebrow": "Neu auf deinem Regal",
+    "play": "Abspielen",
+    "details": "Details",
+    "remaining_one": "noch {{count}} Min.",
+    "remaining_other": "noch {{count}} Min.",
+    "continueMore": "Mehr zum Weiterschauen",
+    "fresh": "Frisch eingeräumt",
+    "filterLabel": "Nach Typ filtern",
+    "filter": {
+      "all": "Alle",
+      "movies": "Filme",
+      "shows": "Serien"
+    }
   },
   "browse": {
     "hubs": {

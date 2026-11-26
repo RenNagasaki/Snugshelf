@@ -15,7 +15,7 @@ export function hubTitle(t: TFunction, hub: Hub, libraries: ReadonlyMap<string, 
 }
 
 /** Eine Reihe: ein Tab-Halt (zuletzt fokussierte Karte), Pfeile links/rechts, Pos1/Ende in der Reihe. */
-function HubRow({ hub, title }: { readonly hub: Hub; readonly title: string }) {
+export function HubRow({ hub, title }: { readonly hub: Hub; readonly title: string }) {
   const row = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
   const index = Math.min(active, Math.max(0, hub.items.length - 1));
@@ -25,7 +25,7 @@ function HubRow({ hub, title }: { readonly hub: Hub; readonly title: string }) {
   const id = `hub-${hub.key}-${hub.libraryId ?? 'all'}`;
   return (
     <section className="hub" aria-labelledby={id}>
-      <h3 id={id}>{title}</h3>
+      <h2 id={id}>{title}</h2>
       <ul
         ref={row}
         className="hub-row"

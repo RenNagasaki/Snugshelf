@@ -6,7 +6,11 @@
   },
   "nav": {
     "label": "Main navigation",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "profile": "Profile and settings for {{name}}",
+    "signedInAs": "Signed in as {{name}}",
+    "skip": "Skip to content",
+    "admin": "Administration"
   },
   "banner": {
     "insecure": "This connection is not a secure context (no HTTPS). Snugshelf works, but without PWA and copy buttons, and every tab keeps its own event connection. For regular use, set up HTTPS through a reverse proxy."

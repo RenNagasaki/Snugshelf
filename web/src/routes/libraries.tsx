@@ -21,6 +21,7 @@ export const routes = [librariesRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 40,
+    group: 'admin',
     visible: 'admin',
     Link: function LibrariesLink() {
       const { t } = useTranslation();

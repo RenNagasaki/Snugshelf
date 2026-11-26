@@ -21,6 +21,7 @@ export const routes = [unmatchedRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 60,
+    group: 'admin',
     visible: 'admin',
     Link: function UnmatchedLink() {
       const { t } = useTranslation();

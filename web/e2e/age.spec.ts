@@ -14,7 +14,8 @@ test.describe.configure({ mode: 'serial' });
 const library = 'Age Movies';
 const carol = { name: 'carol', password: 'carol password 1' };
 const media = `${process.env.E2E_MEDIA_PATH ?? ''}/age/movies`;
-const hub = `Recently added in ${library}`;
+// Die Startseite führt „Zuletzt hinzugefügt“ aller Bibliotheken in „Fresh on the shelf“ zusammen (D116).
+const hub = 'Fresh on the shelf';
 
 type Card = { id: string; title: string; poster: { id: string; url: string } | null };
 
@@ -102,7 +103,7 @@ test('User mit MaxAge 12: Hub, Raster und Suche zeigen nichts über 12, Bild und
   await expect(recent.getByRole('article', { name: 'Adult Age' })).toHaveCount(0);
   await expectNoAxeViolations(userPage);
 
-  await userPage.getByRole('navigation', { name: 'Libraries' }).getByRole('link', { name: library }).click();
+  await userPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: library }).click();
   await expect(userPage.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
   await expect(userPage.getByRole('list', { name: `Items in ${library}` }).getByRole('link', { name: /Adult Age/ })).toHaveCount(0);
 

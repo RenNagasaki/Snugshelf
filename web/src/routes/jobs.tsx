@@ -21,6 +21,7 @@ export const routes = [jobsRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 50,
+    group: 'admin',
     visible: 'admin',
     Link: function JobsLink() {
       const { t } = useTranslation();

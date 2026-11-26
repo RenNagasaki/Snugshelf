@@ -107,3 +107,8 @@ export async function removeLibrary(api: APIRequestContext, authorization: strin
   const response = await api.delete(`api/v1/libraries/${id}`, { headers: { authorization } });
   if (response.status() === 202) await waitForJob(api, authorization, ((await response.json()) as { jobId: string }).jobId);
 }
+
+/** Öffnet das Profilmenü der Kopfzeile (Konto, Über, Abmelden liegen dort, D116). */
+export async function openProfileMenu(page: Page) {
+  await page.getByRole('button', { name: /^Profile and settings for / }).click();
+}

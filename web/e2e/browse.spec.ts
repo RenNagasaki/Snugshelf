@@ -69,11 +69,20 @@ test.afterAll(async () => {
 
 test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter her', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByRole('heading', { name: `Recently added in ${movies}` })).toBeVisible();
-  await expect(page.getByRole('heading', { name: `Recently added in ${shows}` })).toBeVisible();
+  // „Zuletzt hinzugefügt“ aller Bibliotheken in einem Raster, Filter nach Art (D116).
+  const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
+  await expect(fresh.getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
+  await expect(fresh.getByRole('article', { name: 'Gamma Browse' })).toBeVisible();
   await expectNoAxeViolations(page);
+  const filter = page.getByRole('group', { name: 'Filter by type' });
+  await filter.getByRole('button', { name: 'Movies' }).click();
+  await expect(fresh.getByRole('article', { name: 'Gamma Browse' })).toHaveCount(0);
+  await expect(fresh.getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
+  await filter.getByRole('button', { name: 'Shows' }).click();
+  await expect(fresh.getByRole('article', { name: 'Alpha Browse' })).toHaveCount(0);
+  await expect(fresh.getByRole('article', { name: 'Gamma Browse' })).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Libraries' }).getByRole('link', { name: movies }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: movies }).click();
   await expect(page.getByRole('heading', { name: movies })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
   const grid = page.getByRole('list', { name: `Items in ${movies}` });
@@ -119,7 +128,7 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
 
 test('Serie → Staffel → Episode mit Brotkrumen', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
-  await page.getByRole('navigation', { name: 'Libraries' }).getByRole('link', { name: shows }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: shows }).click();
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
   const tab = page.getByRole('tab').first();
