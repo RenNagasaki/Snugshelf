@@ -1,61 +1,69 @@
-import type { CleanupConditionNode, CleanupScope } from './model';
+import type { components } from '../api/schema.gen';
+import { toNumber, type CleanupConditionNode, type CleanupScope } from './model';
 
 /*
- * Vokabular des Bedingungsbaums ohne API-Quelle (Befund Nachzug: `GET /cleanup/rules/vocabulary`). Wörtlich nach
- * `Core/Cleanup/CleanupConditions.cs` (Felder, Operatoren, Wertarten, Grenzen) und `CleanupRuleService.CheckConditions`
- * (oberste `and`-Ebene, `hasNewerVersion` nur bei Scope `mediaVersion`). Neue Werte dort und hier nachtragen.
+ * Vokabular des Bedingungsbaums aus `GET /cleanup/rules/vocabulary` (Server: `CleanupConditions.Vocabulary`, dieselbe
+ * Tabelle wie die Prüfung). Hier stehen keine Felder, Operatoren oder Grenzen, nur die Logik darüber.
  */
 
+export type ConditionVocabulary = components['schemas']['CleanupVocabulary'];
+export type FieldSpec = components['schemas']['CleanupFieldVocabulary'];
+
+/** Wertarten, die der Editor kennt. Eine neue Art des Servers zeigt nur Feld und Operator. */
 export type ValueKind = 'number' | 'bool' | 'watchedBy' | 'resolution' | 'stringList';
+const valueKinds: readonly string[] = ['number', 'bool', 'watchedBy', 'resolution', 'stringList'];
+export const valueKindOf = (spec: FieldSpec): ValueKind | undefined => (valueKinds.includes(spec.valueKind) ? (spec.valueKind as ValueKind) : undefined);
 
-export interface FieldSpec {
-  readonly field: string;
-  readonly ops: readonly string[];
-  readonly kind: ValueKind;
+export interface TreeLimits {
+  readonly maxDepth: number;
+  readonly maxNodes: number;
+  readonly maxListValues: number;
+  readonly maxStringLength: number;
+  readonly maxNumber: number;
 }
 
-export const conditionFields: readonly FieldSpec[] = [
-  { field: 'addedDaysAgo', ops: ['>', '<'], kind: 'number' },
-  { field: 'lastPlayedDaysAgo', ops: ['>', '<', 'never'], kind: 'number' },
-  { field: 'watchedBy', ops: ['='], kind: 'watchedBy' },
-  { field: 'watchedDaysAgo', ops: ['>'], kind: 'number' },
-  { field: 'playCount', ops: ['=', '<', '>'], kind: 'number' },
-  { field: 'rating', ops: ['<', '>'], kind: 'number' },
-  { field: 'userRating', ops: ['<', '>'], kind: 'number' },
-  { field: 'releaseYear', ops: ['<', '>'], kind: 'number' },
-  { field: 'resolution', ops: ['=', '>'], kind: 'resolution' },
-  { field: 'sizeGb', ops: ['>', '<'], kind: 'number' },
-  { field: 'hasNewerVersion', ops: ['='], kind: 'bool' },
-  { field: 'diskFreePercent', ops: ['<'], kind: 'number' },
-  { field: 'genre', ops: ['in', 'notIn'], kind: 'stringList' },
-  { field: 'tag', ops: ['in', 'notIn'], kind: 'stringList' },
-  { field: 'collection', ops: ['in', 'notIn'], kind: 'stringList' },
-  { field: 'inArrMonitored', ops: ['='], kind: 'bool' },
-];
-
-export const watchedByValues = ['allUsers', 'anyUser', 'noUser'] as const;
-export const resolutions = ['2160p', '1080p', '720p', '480p', 'sd'] as const;
-
-/** Historien-Felder: scharf erst nach `HistoryBaselineAt` jeder Bibliothek (D19, `CleanupConditionFields.History`). */
-export const historyFields: ReadonlySet<string> = new Set(['lastPlayedDaysAgo', 'watchedBy', 'watchedDaysAgo', 'playCount']);
-
-export const treeLimits = { maxDepth: 5, maxNodes: 100, maxListValues: 100, maxStringLength: 200, maxNumber: 1_000_000 } as const;
-
-export const specOf = (field: string): FieldSpec | undefined => conditionFields.find((f) => f.field === field);
-
-/** Nur auf der obersten `and`-Ebene (`CleanupRuleService.FindMisplaced`): Auslöser `diskFreePercent`, Ausschluss `tag`/`collection` mit `notIn`. */
-export function isTopLevelOnly(field: string, op: string): boolean {
-  return field === 'diskFreePercent' || (op === 'notIn' && (field === 'tag' || field === 'collection'));
+/** Grenzen als Zahlen (`int32` kommt im Schema als `number | string`). */
+export function treeLimits(vocabulary: ConditionVocabulary): TreeLimits {
+  const l = vocabulary.limits;
+  return {
+    maxDepth: toNumber(l.maxDepth),
+    maxNodes: toNumber(l.maxNodes),
+    maxListValues: toNumber(l.maxListValues),
+    maxStringLength: toNumber(l.maxStringLength),
+    maxNumber: toNumber(l.maxNumber),
+  };
 }
+
+export const specOf = (vocabulary: ConditionVocabulary, field: string): FieldSpec | undefined => vocabulary.fields.find((f) => f.field === field);
+
+/** Nur auf der obersten `and`-Ebene (`CleanupRuleService.FindMisplaced`), laut `topLevelOnly` des Felds. */
+export const isTopLevelOnly = (spec: FieldSpec | undefined, op: string): boolean => spec?.topLevelOnly.includes(op) === true;
 
 /** Operatoren eines Felds an dieser Stelle des Baums. */
 export function opsFor(spec: FieldSpec, topLevel: boolean): string[] {
-  return spec.ops.filter((op) => topLevel || !isTopLevelOnly(spec.field, op));
+  return spec.ops.filter((op) => topLevel || !isTopLevelOnly(spec, op));
 }
 
+export const allowedIn = (spec: FieldSpec, scope: CleanupScope): boolean => spec.scopes == null || spec.scopes.includes(scope);
+
 /** Felder fürs Hinzufügen-Menü: ohne Operator an dieser Stelle oder mit unpassendem Scope fehlen sie ganz. */
-export function fieldsFor(scope: CleanupScope, topLevel: boolean): FieldSpec[] {
-  return conditionFields.filter((spec) => (spec.field !== 'hasNewerVersion' || scope === 'mediaVersion') && opsFor(spec, topLevel).length > 0);
+export function fieldsFor(vocabulary: ConditionVocabulary, scope: CleanupScope, topLevel: boolean): FieldSpec[] {
+  return vocabulary.fields.filter((spec) => allowedIn(spec, scope) && opsFor(spec, topLevel).length > 0);
+}
+
+/** Vorschläge je Feld aus `GET /items/facets` (eine Antwort je Bibliothek): die Liste, die `facet` des Felds nennt, vereinigt und sortiert. */
+export function suggestionsFor(vocabulary: ConditionVocabulary, facets: readonly object[]): ReadonlyMap<string, readonly string[]> {
+  const result = new Map<string, readonly string[]>();
+  for (const spec of vocabulary.fields) {
+    const facet = spec.facet;
+    if (facet == null) continue;
+    const values = facets.flatMap((f) => {
+      const list: unknown = (f as Record<string, unknown>)[facet];
+      return Array.isArray(list) ? list.map((entry: unknown) => (entry as { value?: unknown }).value).filter((v): v is string => typeof v === 'string') : [];
+    });
+    result.set(spec.field, [...new Set(values)].sort());
+  }
+  return result;
 }
 
 // ---- Entwurf im Formular ----
@@ -81,9 +89,11 @@ export type DraftNode = DraftLeaf | DraftGroup;
 let nextId = 0;
 export const newNodeId = () => `n${String(++nextId)}`;
 
-export function newLeaf(spec: FieldSpec, topLevel: boolean): DraftLeaf {
+export function newLeaf(vocabulary: ConditionVocabulary, spec: FieldSpec, topLevel: boolean): DraftLeaf {
   const op = opsFor(spec, topLevel)[0] ?? spec.ops[0] ?? '=';
-  const value = spec.kind === 'bool' ? 'true' : spec.kind === 'watchedBy' ? 'allUsers' : spec.kind === 'resolution' ? '2160p' : '';
+  const kind = valueKindOf(spec);
+  const value =
+    kind === 'bool' ? 'true' : kind === 'watchedBy' ? (vocabulary.watchedByValues[0] ?? '') : kind === 'resolution' ? (vocabulary.resolutions[0] ?? '') : '';
   return { kind: 'leaf', id: newNodeId(), field: spec.field, op, value };
 }
 
@@ -112,9 +122,10 @@ export const splitList = (text: string) =>
     .map((v) => v.trim())
     .filter((v) => v !== '');
 
-function leafValue(leaf: DraftLeaf): unknown {
+function leafValue(vocabulary: ConditionVocabulary, leaf: DraftLeaf): unknown {
   if (leaf.op === 'never') return undefined;
-  const kind = specOf(leaf.field)?.kind;
+  const spec = specOf(vocabulary, leaf.field);
+  const kind = spec === undefined ? undefined : valueKindOf(spec);
   if (kind === 'number') return leaf.value.trim() === '' ? Number.NaN : Number(leaf.value);
   if (kind === 'bool') return leaf.value === 'true';
   if (kind === 'stringList') return splitList(leaf.value);
@@ -122,9 +133,9 @@ function leafValue(leaf: DraftLeaf): unknown {
 }
 
 /** Entwurf → Baum der API (`value` fehlt bei `never`). */
-export function toConditionNode(node: DraftNode): CleanupConditionNode {
-  if (node.kind === 'group') return { group: node.group, children: node.children.map(toConditionNode) };
-  const value = leafValue(node);
+export function toConditionNode(vocabulary: ConditionVocabulary, node: DraftNode): CleanupConditionNode {
+  if (node.kind === 'group') return { group: node.group, children: node.children.map((c) => toConditionNode(vocabulary, c)) };
+  const value = leafValue(vocabulary, node);
   return value === undefined ? { field: node.field, op: node.op } : { field: node.field, op: node.op, value };
 }
 
@@ -140,7 +151,6 @@ export const childPath = (parent: string, index: number) => (parent === '' ? `ch
 export const usesField = (node: DraftNode, field: string): boolean =>
   node.kind === 'leaf' ? node.field === field : node.children.some((c) => usesField(c, field));
 
-export const usesHistory = (node: DraftNode): boolean => (node.kind === 'leaf' ? historyFields.has(node.field) : node.children.some(usesHistory));
 
 /** Fehler im Baum: Knoten-Pfad wie der Server (`children[1]`), `part` = markiertes Teil, `""` = ganzer Baum. */
 export interface TreeError {
@@ -158,34 +168,36 @@ export function treeErrorFromPath(path: string): TreeError {
   return { path: match[1] ?? '', part, key: null };
 }
 
-function validValue(leaf: DraftLeaf, kind: ValueKind): boolean {
-  if (leaf.op === 'never') return true;
+function validValue(vocabulary: ConditionVocabulary, leaf: DraftLeaf, kind: ValueKind | undefined): boolean {
+  const limits = treeLimits(vocabulary);
+  if (leaf.op === 'never' || kind === undefined) return true;
   switch (kind) {
     case 'number': {
       if (leaf.value.trim() === '') return false;
       const n = Number(leaf.value);
-      return Number.isFinite(n) && n >= 0 && n <= treeLimits.maxNumber;
+      return Number.isFinite(n) && n >= 0 && n <= limits.maxNumber;
     }
     case 'bool':
       return leaf.value === 'true' || leaf.value === 'false';
     case 'watchedBy':
-      return (watchedByValues as readonly string[]).includes(leaf.value);
+      return vocabulary.watchedByValues.includes(leaf.value);
     case 'resolution':
-      return (resolutions as readonly string[]).includes(leaf.value);
+      return vocabulary.resolutions.includes(leaf.value);
     case 'stringList': {
       const values = splitList(leaf.value);
-      return values.length > 0 && values.length <= treeLimits.maxListValues && values.every((v) => v.length <= treeLimits.maxStringLength);
+      return values.length > 0 && values.length <= limits.maxListValues && values.every((v) => v.length <= limits.maxStringLength);
     }
   }
 }
 
 /** Prüft den Entwurf wie der Server (Grenzen, Felder, Operatoren je Stelle, Werte, Scope). Erster Fehler zuerst. */
-export function validateTree(root: DraftGroup, scope: CleanupScope): TreeError[] {
+export function validateTree(vocabulary: ConditionVocabulary, root: DraftGroup, scope: CleanupScope): TreeError[] {
+  const limits = treeLimits(vocabulary);
   const errors: TreeError[] = [];
   let count = 0;
   const walk = (node: DraftNode, path: string, depth: number, topLevel: boolean) => {
     count++;
-    if (depth > treeLimits.maxDepth) {
+    if (depth > limits.maxDepth) {
       errors.push({ path, part: null, key: 'admin.cleanup.tree.invalid.depth' });
       return;
     }
@@ -195,19 +207,20 @@ export function validateTree(root: DraftGroup, scope: CleanupScope): TreeError[]
       });
       return;
     }
-    const spec = specOf(node.field);
-    if (spec === undefined || (spec.field === 'hasNewerVersion' && scope !== 'mediaVersion')) {
+    const spec = specOf(vocabulary, node.field);
+    if (spec === undefined || !allowedIn(spec, scope)) {
       errors.push({ path, part: 'field', key: 'admin.cleanup.tree.invalid.field' });
       return;
     }
     if (!opsFor(spec, topLevel).includes(node.op)) {
-      errors.push({ path, part: 'op', key: isTopLevelOnly(node.field, node.op) ? 'admin.cleanup.tree.invalid.topLevel' : 'admin.cleanup.tree.invalid.op' });
+      errors.push({ path, part: 'op', key: isTopLevelOnly(spec, node.op) ? 'admin.cleanup.tree.invalid.topLevel' : 'admin.cleanup.tree.invalid.op' });
       return;
     }
-    if (!validValue(node, spec.kind)) errors.push({ path, part: 'value', key: `admin.cleanup.tree.invalid.${spec.kind}` });
+    const kind = valueKindOf(spec);
+    if (!validValue(vocabulary, node, kind)) errors.push({ path, part: 'value', key: `admin.cleanup.tree.invalid.${kind ?? 'value'}` });
   };
   walk(root, '', 1, false);
-  if (count > treeLimits.maxNodes) errors.unshift({ path: '', part: null, key: 'admin.cleanup.tree.invalid.nodes' });
+  if (count > limits.maxNodes) errors.unshift({ path: '', part: null, key: 'admin.cleanup.tree.invalid.nodes' });
   return errors;
 }
 

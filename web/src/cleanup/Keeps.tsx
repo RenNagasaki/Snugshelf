@@ -1,3 +1,4 @@
+import { unwrap } from '../api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -8,7 +9,8 @@ import { formatDay } from '../ui/format';
 import { itemKeys } from '../ui/items';
 import { useMe } from '../ui/me';
 import { cleanupKeys } from './keys';
-import { countedKeeps, isExpired, listLimit, toNumber, unwrapCleanup, type KeepMarkView } from './model';
+import { MoreButton, pageSize, useCursorList } from './paging';
+import { countedKeeps, isExpired, toNumber, type KeepMarkView } from './model';
 
 /** Markierung entfernen (eigene, mit `locked` den Admin-Schutz), danach Listen und Detail neu. */
 function useUnkeep() {
@@ -16,7 +18,7 @@ function useUnkeep() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ itemId, locked }: { itemId: string; locked: boolean }) => {
-      unwrapCleanup(await api.DELETE('/api/v1/items/{id}/keep', { params: { path: { id: itemId }, query: locked ? { locked: true } : {} } }));
+      unwrap(await api.DELETE('/api/v1/items/{id}/keep', { params: { path: { id: itemId }, query: locked ? { locked: true } : {} } }));
       return itemId;
     },
     onSuccess: (itemId) => {
@@ -28,24 +30,22 @@ function useUnkeep() {
 }
 
 /**
- * `/admin/cleanup/keeps`: alle Markierungen ohne Notizen, Admin-Schutz aufheben. Ohne Cursor (M-8): genau 500 Zeilen
- * heißt gekürzt. Fremde Markierungen ohne Schutz löscht der Admin nicht (D39/D105).
+ * `/admin/cleanup/keeps`: alle Markierungen ohne Notizen, Admin-Schutz aufheben, Cursor wie bei den Kandidaten. Fremde Markierungen ohne Schutz löscht der Admin nicht (D39/D105).
  */
 export function AdminKeepsPage() {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
-  const keeps = useQuery({
-    queryKey: cleanupKeys.keeps(),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/keeps', { params: { query: { limit: listLimit } } })),
-  });
+  const { query: keeps, items } = useCursorList(cleanupKeys.keeps(), async (cursor, signal) =>
+    unwrap(await api.GET('/api/v1/cleanup/keeps', { params: { query: { limit: pageSize, ...(cursor === null ? {} : { cursor }) } }, signal })),
+  );
   const unkeep = useUnkeep();
   const [now] = useState(() => Date.now());
   return (
     <section aria-labelledby="cleanup-keeps-title">
       <h2 id="cleanup-keeps-title">{t('admin.cleanup.keeps.title')}</h2>
       <ErrorText error={keeps.error ?? unkeep.error} />
-      {keeps.isSuccess && keeps.data.length === 0 && <p>{t('admin.cleanup.keeps.empty')}</p>}
-      {keeps.isSuccess && keeps.data.length > 0 && (
+      {keeps.isSuccess && items.length === 0 && <p>{t('admin.cleanup.keeps.empty')}</p>}
+      {items.length > 0 && (
         <table>
           <caption>{t('admin.cleanup.keeps.title')}</caption>
           <thead>
@@ -58,7 +58,7 @@ export function AdminKeepsPage() {
             </tr>
           </thead>
           <tbody>
-            {keeps.data.map((keep) => (
+            {items.map((keep) => (
               <tr key={keep.id}>
                 <th scope="row">
                   <Link to="/item/$id" params={{ id: keep.itemId }}>
@@ -83,7 +83,7 @@ export function AdminKeepsPage() {
           </tbody>
         </table>
       )}
-      {keeps.data?.length === listLimit && <p className="hint">{t('admin.cleanup.truncated')}</p>}
+      <MoreButton query={keeps} />
     </section>
   );
 }
@@ -93,7 +93,7 @@ export function KeepsPage() {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
   const me = useMe();
-  const keeps = useQuery({ queryKey: cleanupKeys.myKeeps, queryFn: async () => unwrapCleanup(await api.GET('/api/v1/users/me/keeps')) });
+  const keeps = useQuery({ queryKey: cleanupKeys.myKeeps, queryFn: async () => unwrap(await api.GET('/api/v1/users/me/keeps')) });
   const unkeep = useUnkeep();
   const [now] = useState(() => Date.now());
   const quota = toNumber(me.data?.maxKeepMarks);

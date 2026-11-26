@@ -1,3 +1,4 @@
+import { unwrap } from '../api/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useId, useState, type SyntheticEvent } from 'react';
@@ -8,7 +9,7 @@ import { ErrorText } from '../ui/forms';
 import { formatDay } from '../ui/format';
 import { itemKeys } from '../ui/items';
 import { cleanupKeys } from './keys';
-import { endOfLocalDay, errorCode, localToday, unwrapCleanup, type KeepRequest } from './model';
+import { endOfLocalDay, errorCode, localToday, type KeepRequest } from './model';
 import './cleanup.css';
 
 /** Id des Behalten-Knopfs, Ziel des Links im Banner. */
@@ -61,7 +62,7 @@ export function KeepAction({ item }: ItemSlotProps) {
     void client.invalidateQueries({ queryKey: cleanupKeys.myKeeps });
   };
   const keep = useMutation({
-    mutationFn: async (body: KeepRequest) => unwrapCleanup(await api.POST('/api/v1/items/{id}/keep', { params: { path: { id: item.id } }, body })),
+    mutationFn: async (body: KeepRequest) => unwrap(await api.POST('/api/v1/items/{id}/keep', { params: { path: { id: item.id } }, body })),
     onSuccess: () => {
       setOpen(false);
       setUntil('');
@@ -71,7 +72,7 @@ export function KeepAction({ item }: ItemSlotProps) {
   });
   const unkeep = useMutation({
     mutationFn: async (lock: boolean) => {
-      unwrapCleanup(await api.DELETE('/api/v1/items/{id}/keep', { params: { path: { id: item.id }, query: lock ? { locked: true } : {} } }));
+      unwrap(await api.DELETE('/api/v1/items/{id}/keep', { params: { path: { id: item.id }, query: lock ? { locked: true } : {} } }));
     },
     onSuccess: refresh,
   });

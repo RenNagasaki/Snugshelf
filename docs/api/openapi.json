@@ -1773,7 +1773,7 @@
         "tags": [
           "Cleanup"
         ],
-        "summary": "All keep marks with user, without the users' notes (limit 1 to 500, default 100).",
+        "summary": "All keep marks with user, without the users' notes, newest first, cursor paging (limit 1 to 500, default 100). 400 item.cursor_invalid.",
         "operationId": "listCleanupKeeps",
         "parameters": [
           {
@@ -1782,6 +1782,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -1803,10 +1810,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/KeepMarkView"
-                  }
+                  "$ref": "#/components/schemas/KeepMarkPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -3735,7 +3749,7 @@
         "tags": [
           "Items"
         ],
-        "summary": "Counts for the grid filters: total, genres, years and first letters (A-Z, #) of the sort key, same filters as listItems.",
+        "summary": "Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.",
         "operationId": "getItemFacets",
         "parameters": [
           {
@@ -6785,6 +6799,27 @@
         }
       }
     },
+    "/api/v1/cleanup/rules/vocabulary": {
+      "get": {
+        "tags": [
+          "Cleanup"
+        ],
+        "summary": "Fields, operators, value kinds, fixed values and limits of the condition tree; the same table the server validates against.",
+        "operationId": "getCleanupRuleVocabulary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupVocabulary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cleanup/rules/{id}": {
       "get": {
         "tags": [
@@ -7556,7 +7591,7 @@
         "tags": [
           "Cleanup"
         ],
-        "summary": "Files in the trash, newest first; restored and purged ones only with includeDone (limit 1 to 500, default 100).",
+        "summary": "Files in the trash, newest first, cursor paging; restored and purged ones only with includeDone (limit 1 to 500, default 100). 400 item.cursor_invalid.",
         "operationId": "listTrash",
         "parameters": [
           {
@@ -7564,6 +7599,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -7585,10 +7627,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TrashEntryView"
-                  }
+                  "$ref": "#/components/schemas/TrashEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -8496,6 +8545,60 @@
           "value": { }
         }
       },
+      "CleanupFieldVocabulary": {
+        "required": [
+          "field",
+          "ops",
+          "valueKind",
+          "history",
+          "versionOnly",
+          "topLevelOnly",
+          "scopes",
+          "facet"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "valueKind": {
+            "type": "string"
+          },
+          "history": {
+            "type": "boolean"
+          },
+          "versionOnly": {
+            "type": "boolean"
+          },
+          "topLevelOnly": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scopes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CleanupScope"
+            }
+          },
+          "facet": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CleanupPausedReason": {
         "enum": [
           "limits",
@@ -8923,6 +9026,16 @@
               "string"
             ],
             "format": "int64"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CleanupRunView"
+              }
+            ]
           }
         }
       },
@@ -9101,11 +9214,95 @@
           "done"
         ]
       },
+      "CleanupTreeLimits": {
+        "required": [
+          "maxDepth",
+          "maxNodes",
+          "maxListValues",
+          "maxStringLength",
+          "maxNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "maxDepth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxNodes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxListValues": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxStringLength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "CleanupUserSet": {
         "enum": [
           "automatic",
           "explicit"
         ]
+      },
+      "CleanupVocabulary": {
+        "required": [
+          "fields",
+          "watchedByValues",
+          "resolutions",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CleanupFieldVocabulary"
+            }
+          },
+          "watchedByValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/CleanupTreeLimits"
+          }
+        }
       },
       "CreditKind": {
         "enum": [
@@ -10672,7 +10869,9 @@
           "total",
           "genres",
           "years",
-          "letters"
+          "letters",
+          "tags",
+          "collections"
         ],
         "type": "object",
         "properties": {
@@ -10697,6 +10896,18 @@
             }
           },
           "letters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetCount"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetCount"
+            }
+          },
+          "collections": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FacetCount"
@@ -11306,6 +11517,27 @@
       "JsonElement": { },
       "JsonObject": {
         "type": "object"
+      },
+      "KeepMarkPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeepMarkView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "KeepMarkView": {
         "required": [
@@ -12550,6 +12782,27 @@
               {
                 "$ref": "#/components/schemas/TranscodingSelfTest"
               }
+            ]
+          }
+        }
+      },
+      "TrashEntryPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrashEntryView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

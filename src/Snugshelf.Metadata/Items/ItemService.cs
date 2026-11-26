@@ -132,7 +132,13 @@ public sealed record ItemQuery(
 /// <summary>Anzahl je Wert für die Filter der Rasterseite (<c>GET /items/facets</c>, <c>ItemQueries.FacetsAsync</c>).</summary>
 public sealed record FacetCount(string Value, int Count);
 
-public sealed record ItemFacets(int Total, IReadOnlyList<FacetCount> Genres, IReadOnlyList<FacetCount> Years, IReadOnlyList<FacetCount> Letters);
+public sealed record ItemFacets(
+    int Total,
+    IReadOnlyList<FacetCount> Genres,
+    IReadOnlyList<FacetCount> Years,
+    IReadOnlyList<FacetCount> Letters,
+    IReadOnlyList<FacetCount> Tags,
+    IReadOnlyList<FacetCount> Collections);
 
 /// <summary>
 /// <c>PATCH /items/{id}</c>: gesetzte Felder werden fest (<see cref="LockedFields"/>), <see cref="Unlock"/> gibt Felder

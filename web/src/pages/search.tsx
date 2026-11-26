@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { ApiError } from '../api/problem';
@@ -9,6 +9,7 @@ import { ErrorText } from '../ui/forms';
 import { itemKeys } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import './search.css';
+import { useDebounced } from '../ui/debounce';
 
 /** Grenzen von `GET /search` (`ItemSearch` im Server): Begriff nach Trim 2 bis 100 Zeichen. */
 export const minQueryLength = 2;
@@ -42,20 +43,6 @@ function useSearchTerm(): string {
     },
     () => currentTerm,
   );
-}
-
-/** `value`, sobald er sich `delay` ms nicht geändert hat. */
-export function useDebounced<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebounced(value);
-    }, delay);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [value, delay]);
-  return debounced;
 }
 
 /** true, wenn der getrimmte Begriff die Grenzen des Servers einhält. */

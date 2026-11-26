@@ -1,3 +1,4 @@
+using Snugshelf.Metadata.Refresh;
 using System.Net;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -122,6 +123,14 @@ public sealed class BrowseTests(PostgresFixture postgres)
             // Eine entfernte 4K-Version zählt nicht (Grabstein).
             db.MediaVersions.Add(new MediaVersion { ItemId = items[4].Id, Width = 3840, Height = 2160, RemovedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            // Tags und Collections für die Vorschläge im Regel-Editor (M4 Nachzug): Zahl wie bei Genres, meiste zuerst.
+            await MetadataLinks.SetTagsAsync(db, items[0].Id, ["Archiv", "Kult"], TestContext.Current.CancellationToken);
+            await MetadataLinks.SetTagsAsync(db, items[1].Id, ["Kult"], TestContext.Current.CancellationToken);
+            await MetadataLinks.SetTagsAsync(db, items[3].Id, ["Archiv"], TestContext.Current.CancellationToken);
+            await MetadataLinks.SetCollectionAsync(db, items[0].Id, "Action Saga", null, TestContext.Current.CancellationToken);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await MetadataLinks.SetCollectionAsync(db, items[1].Id, "Action Saga", null, TestContext.Current.CancellationToken);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         var a = await BrowseSeed.UserAsync(host, library.Id);
         var b = await BrowseSeed.UserAsync(host, library.Id);
@@ -148,6 +157,10 @@ public sealed class BrowseTests(PostgresFixture postgres)
         Assert.Equal([new FacetCount("Action", 2), new FacetCount("Drama", 1)], facets.Genres);
         Assert.Equal([new FacetCount("2020", 1), new FacetCount("1990", 1)], facets.Years);
         Assert.Equal([new FacetCount("A", 2)], facets.Letters);
+        Assert.Equal([new FacetCount("Kult", 2), new FacetCount("Archiv", 1)], facets.Tags);
+        Assert.Equal([new FacetCount("Action Saga", 2)], facets.Collections);
+        var all = await host.ReadAsync<ItemFacets>(await host.SendAsync(HttpMethod.Get, $"/items/facets?{lib}", userId: a));
+        Assert.Equal([new FacetCount("Archiv", 2), new FacetCount("Kult", 2)], all.Tags);
         var watched = await host.ReadAsync<ItemFacets>(await host.SendAsync(HttpMethod.Get, $"/items/facets?{lib}&watched=false", userId: a));
         Assert.Equal(3, watched.Total);
 

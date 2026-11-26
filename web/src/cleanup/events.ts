@@ -4,7 +4,7 @@ import { useServerEvent } from '../app/context';
 import type { ServerEvent } from '../events/sse';
 import { ItemEventTypes } from '../ui/items';
 import { cleanupKeys } from './keys';
-import { terminalRunStates, type CleanupRunView } from './model';
+import { terminalRunStates, type CleanupRuleView, type CleanupRunView } from './model';
 
 /** Client-Events des Bereichs (stehen nicht in OpenAPI, Quelle `Core/Events/CleanupEvents.cs`). */
 export const CleanupEventTypes = { run: 'cleanup-run', candidate: ItemEventTypes.cleanupCandidate } as const;
@@ -58,7 +58,7 @@ const merge = (run: CleanupRunView, event: CleanupRunEvent): CleanupRunView => (
 });
 
 /**
- * Sortiert ein `cleanup-run` in Listen und Detail ein, ohne Netz. Unbekannter Lauf → die Liste lädt neu (ein neuer Lauf
+ * Sortiert ein `cleanup-run` in Listen, Detail und `lastRun` der Regel-Liste ein, ohne Netz. Unbekannter Lauf → die Liste lädt neu (ein neuer Lauf
  * hat Felder, die das Event nicht trägt). Ein Endzustand verwirft Listen, Detail und Kandidaten (Dauer, neue Kandidaten).
  */
 export function applyRunEvent(client: QueryClient, event: CleanupRunEvent): void {
@@ -68,6 +68,12 @@ export function applyRunEvent(client: QueryClient, event: CleanupRunEvent): void
     else void client.invalidateQueries({ queryKey: key, exact: true });
   }
   client.setQueryData<CleanupRunView>(cleanupKeys.run(event.runId), (run) => (run === undefined ? run : merge(run, event)));
+  const rules = client.getQueryData<CleanupRuleView[]>(cleanupKeys.rules);
+  if (event.ruleId !== null && Array.isArray(rules) && rules.some((r) => r.id === event.ruleId)) {
+    if (rules.some((r) => r.lastRun?.id === event.runId))
+      client.setQueryData<CleanupRuleView[]>(cleanupKeys.rules, rules.map((r) => (r.lastRun?.id === event.runId ? { ...r, lastRun: merge(r.lastRun, event) } : r)));
+    else void client.invalidateQueries({ queryKey: cleanupKeys.rules, exact: true });
+  }
   if (terminalRunStates.has(event.state)) {
     void client.invalidateQueries({ queryKey: cleanupKeys.runsPrefix });
     void client.invalidateQueries({ queryKey: cleanupKeys.run(event.runId) });

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Core.Cleanup;
 
@@ -74,12 +75,39 @@ public static class CleanupConditionOps
 /// <summary>Ergebnis von <see cref="CleanupConditions.Validate"/>: <see cref="Path"/> zeigt auf den fehlerhaften Knoten (z. B. <c>children[1].value</c>).</summary>
 public sealed record CleanupConditionError(string Path, string Message);
 
+/// <summary>Ein Feld im Vokabular. <see cref="ValueKind"/>: <c>number</c>, <c>bool</c>, <c>watchedBy</c>, <c>resolution</c>, <c>stringList</c>.</summary>
+/// <param name="History">Wertet Historie aus, scharf erst nach <c>HistoryBaselineAt</c> (D19).</param>
+/// <param name="VersionOnly">Bezieht sich auf eine einzelne Version.</param>
+/// <param name="TopLevelOnly">Operatoren, die nur auf der obersten <c>and</c>-Ebene stehen dürfen.</param>
+/// <param name="Scopes">Erlaubte Scopes, <c>null</c> = jeder.</param>
+/// <param name="Facet">Name der Liste in <c>GET /items/facets</c> mit den bekannten Werten (<c>genres</c>, <c>tags</c>, <c>collections</c>), sonst <c>null</c>.</param>
+public sealed record CleanupFieldVocabulary(
+    string Field,
+    IReadOnlyList<string> Ops,
+    string ValueKind,
+    bool History,
+    bool VersionOnly,
+    IReadOnlyList<string> TopLevelOnly,
+    IReadOnlyList<CleanupScope>? Scopes,
+    string? Facet);
+
+/// <summary>Grenzen des Baums (<see cref="CleanupConditions.Validate"/>). Zahlen liegen zwischen 0 und <see cref="MaxNumber"/>.</summary>
+public sealed record CleanupTreeLimits(int MaxDepth, int MaxNodes, int MaxListValues, int MaxStringLength, int MaxNumber);
+
+/// <summary>Felder, feste Werte (<c>watchedBy</c> mit <c>op "="</c>, Auflösungen) und Grenzen des Bedingungsbaums.</summary>
+public sealed record CleanupVocabulary(
+    IReadOnlyList<CleanupFieldVocabulary> Fields,
+    IReadOnlyList<string> WatchedByValues,
+    IReadOnlyList<string> Resolutions,
+    CleanupTreeLimits Limits);
+
 public static class CleanupConditions
 {
     public const int MaxDepth = 5;
     public const int MaxNodes = 100;
     public const int MaxListValues = 100;
     public const int MaxStringLength = 200;
+    public const int MaxNumber = 1_000_000;
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -88,7 +116,10 @@ public static class CleanupConditions
 
     private enum ValueKind { Number, Bool, WatchedBy, Resolution, StringList, None }
 
-    private sealed record FieldSpec(IReadOnlySet<string> Ops, ValueKind Kind);
+    /// <param name="TopLevelOnly">Operatoren, die nur auf der obersten <c>and</c>-Ebene stehen dürfen (Review M-3: sonst umgeht ein <c>or</c>-Zweig sie).</param>
+    /// <param name="Scopes"><c>null</c> = jeder Scope.</param>
+    /// <param name="Facet">Liste in <c>GET /items/facets</c> mit den bekannten Werten (Vorschläge im Editor).</param>
+    private sealed record FieldSpec(IReadOnlySet<string> Ops, ValueKind Kind, IReadOnlySet<string>? TopLevelOnly = null, IReadOnlyList<CleanupScope>? Scopes = null, string? Facet = null);
 
     private static readonly IReadOnlyDictionary<string, FieldSpec> Specs = new Dictionary<string, FieldSpec>(StringComparer.Ordinal)
     {
@@ -102,13 +133,36 @@ public static class CleanupConditions
         [CleanupConditionFields.ReleaseYear] = new(Set("<", ">"), ValueKind.Number),
         [CleanupConditionFields.Resolution] = new(Set("=", ">"), ValueKind.Resolution),
         [CleanupConditionFields.SizeGb] = new(Set(">", "<"), ValueKind.Number),
-        [CleanupConditionFields.HasNewerVersion] = new(Set("="), ValueKind.Bool),
-        [CleanupConditionFields.DiskFreePercent] = new(Set("<"), ValueKind.Number),
-        [CleanupConditionFields.Genre] = new(Set("in", "notIn"), ValueKind.StringList),
-        [CleanupConditionFields.Tag] = new(Set("in", "notIn"), ValueKind.StringList),
-        [CleanupConditionFields.Collection] = new(Set("in", "notIn"), ValueKind.StringList),
+        [CleanupConditionFields.HasNewerVersion] = new(Set("="), ValueKind.Bool, Scopes: [CleanupScope.MediaVersion]),
+        [CleanupConditionFields.DiskFreePercent] = new(Set("<"), ValueKind.Number, TopLevelOnly: Set("<")),
+        [CleanupConditionFields.Genre] = new(Set("in", "notIn"), ValueKind.StringList, Facet: "genres"),
+        [CleanupConditionFields.Tag] = new(Set("in", "notIn"), ValueKind.StringList, TopLevelOnly: Set("notIn"), Facet: "tags"),
+        [CleanupConditionFields.Collection] = new(Set("in", "notIn"), ValueKind.StringList, TopLevelOnly: Set("notIn"), Facet: "collections"),
         [CleanupConditionFields.InArrMonitored] = new(Set("="), ValueKind.Bool),
     };
+
+    /// <summary>Darf <paramref name="field"/> mit <paramref name="op"/> nur auf der obersten <c>and</c>-Ebene stehen?</summary>
+    public static bool IsTopLevelOnly(string? field, string? op) =>
+        field is not null && op is not null && Specs.TryGetValue(field, out var spec) && spec.TopLevelOnly?.Contains(op) == true;
+
+    /// <summary>Ist <paramref name="field"/> unter <paramref name="scope"/> erlaubt (<c>hasNewerVersion</c> nur bei <c>MediaVersion</c>)?</summary>
+    public static bool AllowedIn(string? field, CleanupScope scope) =>
+        field is null || !Specs.TryGetValue(field, out var spec) || spec.Scopes is null || spec.Scopes.Contains(scope);
+
+    /// <summary>Vokabular des Baums für Clients (<c>GET /cleanup/rules/vocabulary</c>), gebaut aus derselben Tabelle wie <see cref="Validate"/>.</summary>
+    public static CleanupVocabulary Vocabulary { get; } = new(
+        [.. Specs.Select(entry => new CleanupFieldVocabulary(
+            entry.Key,
+            [.. entry.Value.Ops],
+            JsonNamingPolicy.CamelCase.ConvertName(entry.Value.Kind.ToString()),
+            CleanupConditionFields.History.Contains(entry.Key),
+            CleanupConditionFields.Version.Contains(entry.Key),
+            [.. entry.Value.TopLevelOnly ?? new HashSet<string>()],
+            entry.Value.Scopes,
+            entry.Value.Facet))],
+        [.. CleanupConditionOps.WatchedByValues],
+        [.. CleanupConditionOps.Resolutions],
+        new CleanupTreeLimits(MaxDepth, MaxNodes, MaxListValues, MaxStringLength, MaxNumber));
 
     private static HashSet<string> Set(params string[] values) => new(values, StringComparer.Ordinal);
 
@@ -195,7 +249,7 @@ public static class CleanupConditions
             return false;
         return kind switch
         {
-            ValueKind.Number => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && d >= 0 && d <= 1_000_000,
+            ValueKind.Number => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && d >= 0 && d <= MaxNumber,
             ValueKind.Bool => v.ValueKind is JsonValueKind.True or JsonValueKind.False,
             ValueKind.WatchedBy => v.ValueKind == JsonValueKind.String && CleanupConditionOps.WatchedByValues.Contains(v.GetString()!),
             ValueKind.Resolution => v.ValueKind == JsonValueKind.String && CleanupConditionOps.Resolutions.Contains(v.GetString()!),

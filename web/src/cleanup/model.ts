@@ -1,4 +1,4 @@
-import { ApiError, toProblem, type Problem } from '../api/problem';
+import { ApiError, problemExtension } from '../api/problem';
 import type { components } from '../api/schema.gen';
 
 export type CleanupRuleView = components['schemas']['CleanupRuleView'];
@@ -36,43 +36,19 @@ export const terminalRunStates: ReadonlySet<string> = new Set<CleanupRunState>([
 /** Zeilen von `limit=500` ohne Cursor (Review M-8): genau so viele heißt „gekürzt“. */
 export const listLimit = 500;
 
-/**
- * Fehler mit den Erweiterungen von ProblemDetails (`path` bei `cleanup.rule.condition_invalid`, `libraries` bei
- * `cleanup.rule.history_baseline_missing`). `ApiError` aus `api/problem.ts` behält nur Status und Code.
- */
-export class CleanupApiError extends ApiError {
-  constructor(
-    problem: Problem,
-    readonly extensions: Readonly<Record<string, unknown>>,
-  ) {
-    super(problem);
-  }
-}
-
-/** Wie `unwrap`, wirft aber `CleanupApiError` mit den Erweiterungen der Antwort. */
-export function unwrapCleanup<T>(result: { data?: T; error?: unknown; response: Response }): T {
-  if (result.error !== undefined || !result.response.ok) {
-    const extensions = typeof result.error === 'object' && result.error !== null ? (result.error as Record<string, unknown>) : {};
-    throw new CleanupApiError(toProblem(result.response.status, result.error), extensions);
-  }
-  return result.data as T;
-}
-
 export function errorCode(error: unknown): string | null {
   return error instanceof ApiError ? error.problem.code : null;
 }
 
 /** Pfad im Bedingungsbaum ohne Präfix `conditions.` (`children[1].op`, `""` = ganzer Baum), sonst `null`. */
 export function problemPath(error: unknown): string | null {
-  if (!(error instanceof CleanupApiError)) return null;
-  const path = error.extensions.path;
+  const path = problemExtension(error, 'path');
   return typeof path === 'string' ? path : null;
 }
 
 /** Bibliotheken ohne `HistoryBaselineAt` aus der Antwort von `arm` (409 `cleanup.rule.history_baseline_missing`). */
 export function problemLibraries(error: unknown): string[] {
-  if (!(error instanceof CleanupApiError)) return [];
-  const libraries = error.extensions.libraries;
+  const libraries = problemExtension(error, 'libraries');
   return Array.isArray(libraries) ? libraries.filter((l): l is string => typeof l === 'string') : [];
 }
 

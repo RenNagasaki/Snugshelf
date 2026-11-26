@@ -27,9 +27,9 @@ public static class KeepEndpoints
             .RequireAuthorization()
             .Produces<IReadOnlyList<KeepMarkView>>().ProducesProblem(StatusCodes.Status401Unauthorized);
         api.MapGet("/cleanup/keeps", ListAllAsync).WithTags("Cleanup").WithName("listCleanupKeeps")
-            .WithSummary("All keep marks with user, without the users' notes (limit 1 to 500, default 100).")
+            .WithSummary("All keep marks with user, without the users' notes, newest first, cursor paging (limit 1 to 500, default 100). 400 item.cursor_invalid.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
-            .Produces<IReadOnlyList<KeepMarkView>>();
+            .Produces<KeepMarkPage>().ProducesProblem(StatusCodes.Status400BadRequest);
         api.MapPost("/items/{id:guid}/keep", KeepAsync).WithTags("Cleanup").WithName("keepItem")
             .WithSummary("Keep an item (own mark); admins set the admin lock with locked = true. 409 keep.quota_exceeded, 403 keep.admin_only.")
             .RequireAuthorization()
@@ -83,6 +83,7 @@ public static class KeepEndpoints
         _ => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The note is too long or the expiry lies in the past."),
     };
 
-    private static async Task<Ok<IReadOnlyList<KeepMarkView>>> ListAllAsync(Guid? itemId, int? limit, CleanupQueries queries, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await queries.ListAllKeepsAsync(itemId, limit, cancellationToken));
+    private static async Task<Results<Ok<KeepMarkPage>, ProblemHttpResult>> ListAllAsync(
+        Guid? itemId, string? cursor, int? limit, CleanupQueries queries, CancellationToken cancellationToken) =>
+        await queries.ListAllKeepsAsync(itemId, cursor, limit, cancellationToken) is { } page ? TypedResults.Ok(page) : CleanupCandidateEndpoints.CursorInvalid();
 }

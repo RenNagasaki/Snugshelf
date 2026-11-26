@@ -7,7 +7,7 @@ namespace Snugshelf.Cleanup.Rules;
 
 /// <summary>
 /// Vorlagen für typische Maintainerr-Szenarien (ROADMAP M4 „Regel-Vorlagen“, Review M-9): gültige Eingaben für
-/// <c>POST /cleanup/rules</c> ohne Bibliotheken (die wählt der Admin). Texte unter <c>cleanup.templates.&lt;key&gt;</c> (WebUI).
+/// <c>POST /cleanup/rules</c> ohne Bibliotheken (die wählt der Admin). Texte unter <c>admin.cleanup.templates.&lt;key&gt;</c> (WebUI).
 /// </summary>
 public static class CleanupRuleTemplates
 {

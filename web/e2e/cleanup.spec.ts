@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { addScannedLibrary, apiSignInAdmin, createAdmin, expectNoAxeViolations, removeLibrary, signInForToken } from './helpers';
+import { addScannedLibrary, apiSignInAdmin, createAdmin, expectNoAxeViolations, removeLibrary, signInForToken, waitForJob } from './helpers';
 
 /**
  * Lösch-Regeln in der WebUI (M4, Plan `m4-web`, B-1/H-2/M-7): eigene Bibliothek auf e2e/fixtures/media/cleanup/<lauf>
@@ -157,4 +157,54 @@ test('Regel löschen gibt den wartenden Kandidaten frei, der behaltene bleibt ke
   const row = (title: string) => page.getByRole('table', { name: 'Candidates' }).getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
   await expect(row(titles[1])).toContainText('released');
   await expect(row(titles[0])).toContainText('kept');
+});
+
+test('Papierkorb: Schonfrist 0 verschiebt im selben Lauf, Zurückholen bringt die Datei zurück', async () => {
+  test.setTimeout(120_000);
+  const headers = { authorization };
+  const created = await page.request.post('api/v1/cleanup/rules', {
+    headers,
+    data: {
+      name: 'Trash now',
+      scope: 'movie',
+      action: 'moveToTrash',
+      libraryIds: [libraryId],
+      graceDays: 0,
+      conditions: { group: 'and', children: [{ field: 'sizeGb', op: '<', value: 1 }] },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const ruleId = ((await created.json()) as { id: string }).id;
+  const armed = await page.request.post(`api/v1/cleanup/rules/${ruleId}/arm`, { headers, data: null });
+  expect(armed.status(), await armed.text()).toBe(200);
+  const run = await page.request.post(`api/v1/cleanup/rules/${ruleId}/run`, { headers, data: null });
+  expect(run.status(), await run.text()).toBe(202);
+  await waitForJob(page.request, authorization, ((await run.json()) as { jobId: string }).jobId);
+
+  await page.goto('admin/cleanup/candidates');
+  // Verschobene Items sind entfernt: die Liste nennt sie ohne Titel (nur über `VisibleItemsFor`), deshalb über die Regel.
+  const trashed = page.getByRole('table', { name: 'Candidates' }).getByRole('row').filter({ hasText: 'Trash now' });
+  await expect(trashed).toHaveCount(2);
+  for (const row of await trashed.all()) await expect(row).toContainText('deleted');
+
+  await tab('Trash').click();
+  const trash = page.getByRole('table', { name: 'Trash' });
+  await expect(trash.getByRole('rowheader', { name: titles[1] })).toBeVisible();
+  await expectNoAxeViolations(page);
+  // Beide Filme sind verschoben (der behaltene Alpha hat seit „Stop keeping“ keine Markierung mehr), Beta zuerst zurück.
+  await trash.getByRole('button', { name: `Restore ${titles[1]}` }).click();
+  await expect(trash.getByRole('rowheader', { name: titles[1] })).toHaveCount(0);
+  const restore = trash.getByRole('button', { name: /^Restore / });
+  for (let left = await restore.count(); left > 0; left--) {
+    await restore.first().click();
+    await expect(restore).toHaveCount(left - 1);
+  }
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+
+  await page.getByLabel('Also restored and purged').check();
+  await expect(page.getByRole('table', { name: 'Trash' }).getByRole('row').filter({ hasText: titles[1] })).toContainText('restored on');
+
+  // Regel wieder weg, damit die Bibliothek beim Aufräumen keine scharfe Regel mehr hat.
+  const removed = await page.request.delete(`api/v1/cleanup/rules/${ruleId}`, { headers });
+  expect(removed.status(), await removed.text()).toBe(204);
 });

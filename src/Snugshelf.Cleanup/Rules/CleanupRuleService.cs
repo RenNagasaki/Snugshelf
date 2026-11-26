@@ -353,8 +353,8 @@ public sealed class CleanupRuleService(
             return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid,
                 "Exclusions (tag/collection notIn) and the diskFreePercent trigger belong on the top 'and' level.", Path(path));
         }
-        if (scope != CleanupScope.MediaVersion && FindField(conditions, "", CleanupConditionFields.HasNewerVersion) is { } versionPath)
-            return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid, "hasNewerVersion needs scope MediaVersion.", Path(versionPath));
+        if (FindOutOfScope(conditions, "", scope) is { } scopePath)
+            return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid, "This field does not fit the scope (hasNewerVersion needs MediaVersion).", Path(scopePath));
         return null;
     }
 
@@ -362,8 +362,7 @@ public sealed class CleanupRuleService(
     {
         if (node.Group is null)
         {
-            var restricted = node.Field == CleanupConditionFields.DiskFreePercent
-                || (node.Op == CleanupConditionOps.NotIn && node.Field is CleanupConditionFields.Tag or CleanupConditionFields.Collection);
+            var restricted = CleanupConditions.IsTopLevelOnly(node.Field, node.Op);
             return restricted && !(topLevel && depth <= 1) ? path : null;
         }
         var children = node.Children ?? [];
@@ -376,14 +375,14 @@ public sealed class CleanupRuleService(
         return null;
     }
 
-    private static string? FindField(CleanupConditionNode node, string path, string field)
+    private static string? FindOutOfScope(CleanupConditionNode node, string path, CleanupScope scope)
     {
-        if (node.Field == field)
+        if (!CleanupConditions.AllowedIn(node.Field, scope))
             return path;
         var children = node.Children ?? [];
         for (var i = 0; i < children.Count; i++)
         {
-            if (FindField(children[i], path.Length == 0 ? $"children[{i}]" : $"{path}.children[{i}]", field) is { } found)
+            if (FindOutOfScope(children[i], path.Length == 0 ? $"children[{i}]" : $"{path}.children[{i}]", scope) is { } found)
                 return found;
         }
         return null;

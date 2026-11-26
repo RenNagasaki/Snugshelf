@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode, type SyntheticEvent } from 'react';
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
@@ -10,6 +10,7 @@ import { JobStatus } from '../ui/jobStatus';
 import { useLibraries, type LibraryView } from '../ui/libraries';
 import { treeErrorFromPath, usesField, type TreeError } from './conditions';
 import { ConditionTree } from './ConditionTree';
+import { suggestionsFor, type ConditionVocabulary } from './conditions';
 import { Confirm } from './Dialogs';
 import { cleanupKeys } from './keys';
 import {
@@ -20,7 +21,7 @@ import {
   problemLibraries,
   problemPath,
   toNumber,
-  unwrapCleanup,
+  
   type CleanupPreview,
   type CleanupPreviewItem,
   type CleanupRuleInput,
@@ -41,22 +42,10 @@ import {
   type RuleDraft,
   type RuleField,
 } from './ruleForm';
+import { useDebounced } from '../ui/debounce';
 
 /** Verzögerung der Live-Vorschau nach der letzten Änderung. */
 export const previewDelayMs = 500;
-
-function useDebounced<T>(value: T, delay: number): T {
-  const [current, setCurrent] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setCurrent(value);
-    }, delay);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [value, delay]);
-  return current;
-}
 
 export function useUsers() {
   const { api } = useServices();
@@ -72,27 +61,38 @@ export function useRuleState(): (rule: Pick<CleanupRuleView, 'dryRun' | 'dryRunR
   };
 }
 
+/** Vokabular des Bedingungsbaums: ändert sich nur mit einer neuen Server-Version. */
+export function useConditionVocabulary() {
+  const { api } = useServices();
+  return useQuery({
+    queryKey: cleanupKeys.vocabulary,
+    queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules/vocabulary')),
+    staleTime: Infinity,
+  });
+}
+
 /** Seite `/admin/cleanup/rules/$id`. */
 export function RuleEditorPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const { api } = useServices();
   const rule = useQuery({
     queryKey: cleanupKeys.rule(id),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/rules/{id}', { params: { path: { id } } })),
+    queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules/{id}', { params: { path: { id } } })),
   });
-  if (rule.data === undefined)
+  const vocabulary = useConditionVocabulary();
+  if (rule.data === undefined || vocabulary.data === undefined)
     return (
       <section aria-labelledby="cleanup-rule-title">
         <h2 id="cleanup-rule-title">{t('admin.cleanup.editor.title')}</h2>
-        <ErrorText error={rule.error} />
-        {rule.isPending && <p>…</p>}
+        <ErrorText error={rule.error ?? vocabulary.error} />
+        {(rule.isPending || vocabulary.isPending) && <p>…</p>}
       </section>
     );
-  return <RuleEditor key={id} rule={rule.data} />;
+  return <RuleEditor key={id} rule={rule.data} vocabulary={vocabulary.data} />;
 }
 
 /** Editor einer gespeicherten Regel. `base` = zuletzt geladener Stand, gegen den gespeichert und verglichen wird. */
-export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
+export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleView; readonly vocabulary: ConditionVocabulary }) {
   const { t } = useTranslation();
   const { api } = useServices();
   const client = useQueryClient();
@@ -107,8 +107,8 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
 
   const all = (libraries.data ?? []).filter((l) => l.deletingAt == null || draft.libraryIds.includes(l.id));
   const selected = all.filter((l) => draft.libraryIds.includes(l.id));
-  const dirty = draftSnapshot(draft) !== draftSnapshot(draftFromRule(base));
-  const local = validateDraft(draft);
+  const dirty = draftSnapshot(vocabulary, draft) !== draftSnapshot(vocabulary, draftFromRule(base));
+  const local = validateDraft(vocabulary, draft);
   const valid = local.fields.length === 0 && local.tree.length === 0;
 
   const applyView = (view: CleanupRuleView) => {
@@ -119,7 +119,7 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
   };
 
   const save = useMutation({
-    mutationFn: async (input: CleanupRuleInput) => unwrapCleanup(await api.PUT('/api/v1/cleanup/rules/{id}', { params: { path: { id } }, body: input })),
+    mutationFn: async (input: CleanupRuleInput) => unwrap(await api.PUT('/api/v1/cleanup/rules/{id}', { params: { path: { id } }, body: input })),
     onSuccess: (view) => {
       setConfirmSave(false);
       applyView(view);
@@ -129,7 +129,7 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
     },
   });
   const reload = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/rules/{id}', { params: { path: { id } } })),
+    mutationFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules/{id}', { params: { path: { id } } })),
     onSuccess: (view) => {
       save.reset();
       applyView(view);
@@ -137,7 +137,7 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
   });
 
   // Live-Vorschau: der ungespeicherte Entwurf als Body, sonst die gespeicherte Regel (leerer Body).
-  const draftBody = dirty ? JSON.stringify(toRuleInput(draft, base)) : null;
+  const draftBody = dirty ? JSON.stringify(toRuleInput(vocabulary, draft, base)) : null;
   const previewKey = useDebounced(`${String(base.version)}|${draftBody ?? ''}`, previewDelayMs);
   const settled = previewKey === `${String(base.version)}|${draftBody ?? ''}`;
   const preview = usePreview(id, previewKey, valid);
@@ -159,11 +159,11 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (!valid) return;
-    if (!base.dryRun && changesMatching(base, draft) && !confirmSave) {
+    if (!base.dryRun && changesMatching(vocabulary, base, draft) && !confirmSave) {
       setConfirmSave(true);
       return;
     }
-    save.mutate(toRuleInput(draft, base));
+    save.mutate(toRuleInput(vocabulary, draft, base));
   };
   const conflict = serverCode === 'item.conflict';
   const scopes = scopesFor(selected);
@@ -171,7 +171,7 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
   const shows = draft.scope === 'show' || draft.scope === 'season' || draft.scope === 'episode';
   const historyMissing = selected.some((l) => l.historyBaselineAt == null);
   const libraryNames = selected.map((l) => l.name).join(', ');
-  const genres = useGenres(draft.libraryIds);
+  const suggestions = useSuggestions(vocabulary, draft.libraryIds);
 
   return (
     <section aria-labelledby="cleanup-rule-title">
@@ -194,7 +194,7 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
 
         <fieldset>
           <legend>{t('admin.cleanup.tree.title')}</legend>
-          <ConditionTree root={draft.conditions} scope={draft.scope} onChange={(root) => { set('conditions', root); }} errors={treeErrors} genres={genres} historyMissing={historyMissing} />
+          <ConditionTree vocabulary={vocabulary} root={draft.conditions} scope={draft.scope} onChange={(root) => { set('conditions', root); }} errors={treeErrors} suggestions={suggestions} historyMissing={historyMissing} />
         </fieldset>
 
         <fieldset>
@@ -245,7 +245,7 @@ export function RuleEditor({ rule }: { readonly rule: CleanupRuleView }) {
         )}
         {serverField === null && !conflict && save.error !== null && <ErrorText error={save.error} />}
         {confirmSave ? (
-          <Confirm confirmLabel={t('admin.cleanup.editor.saveAnyway')} busy={save.isPending} onConfirm={() => { save.mutate(toRuleInput(draft, base)); }} onCancel={() => { setConfirmSave(false); }}>
+          <Confirm confirmLabel={t('admin.cleanup.editor.saveAnyway')} busy={save.isPending} onConfirm={() => { save.mutate(toRuleInput(vocabulary, draft, base)); }} onCancel={() => { setConfirmSave(false); }}>
             {t('admin.cleanup.editor.backToDryRun')}
           </Confirm>
         ) : (
@@ -276,7 +276,7 @@ function usePreview(id: string, key: string, enabled: boolean) {
     queryKey: cleanupKeys.preview(id, key),
     queryFn: async ({ signal }) => {
       const body = key.slice(key.indexOf('|') + 1);
-      return unwrapCleanup(
+      return unwrap(
         await api.POST('/api/v1/cleanup/rules/{id}/preview', {
           params: { path: { id } },
           body: body === '' ? null : (JSON.parse(body) as CleanupRuleInput),
@@ -290,17 +290,17 @@ function usePreview(id: string, key: string, enabled: boolean) {
   });
 }
 
-/** Genres der gewählten Bibliotheken als Vorschläge (ein `GET /items/facets` je Bibliothek, vereinigt). */
-function useGenres(libraryIds: readonly string[]): string[] {
+/** Vorschläge für Listen-Felder (Genres, Tags, Collections) der gewählten Bibliotheken: ein `GET /items/facets` je Bibliothek, vereinigt. */
+function useSuggestions(vocabulary: ConditionVocabulary, libraryIds: readonly string[]): ReadonlyMap<string, readonly string[]> {
   const { api } = useServices();
   const ids = [...libraryIds].sort();
   const facets = useQuery({
-    queryKey: ['items', 'facets', 'cleanup-genres', ids],
+    queryKey: ['items', 'facets', 'cleanup-suggestions', ids],
     queryFn: async () => Promise.all(ids.map(async (libraryId) => unwrap(await api.GET('/api/v1/items/facets', { params: { query: { libraryId } } })))),
     enabled: ids.length > 0,
     staleTime: 60_000,
   });
-  return [...new Set((facets.data ?? []).flatMap((f) => f.genres.map((g) => g.value)))].sort();
+  return suggestionsFor(vocabulary, facets.data ?? []);
 }
 
 function TextField({
@@ -568,7 +568,7 @@ function RuleControls({
   const [jobId, setJobId] = useState<string | null>(null);
   const stored = usePreview(rule.id, `${String(rule.version)}|`, confirm === 'arm');
   const arm = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.POST('/api/v1/cleanup/rules/{id}/arm', { params: { path: { id: rule.id } } })),
+    mutationFn: async () => unwrap(await api.POST('/api/v1/cleanup/rules/{id}/arm', { params: { path: { id: rule.id } } })),
     onSuccess: (view) => {
       setConfirm(null);
       onRule(view);
@@ -578,11 +578,11 @@ function RuleControls({
     },
   });
   const disarm = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.POST('/api/v1/cleanup/rules/{id}/disarm', { params: { path: { id: rule.id } } })),
+    mutationFn: async () => unwrap(await api.POST('/api/v1/cleanup/rules/{id}/disarm', { params: { path: { id: rule.id } } })),
     onSuccess: onRule,
   });
   const run = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.POST('/api/v1/cleanup/rules/{id}/run', { params: { path: { id: rule.id } } })),
+    mutationFn: async () => unwrap(await api.POST('/api/v1/cleanup/rules/{id}/run', { params: { path: { id: rule.id } } })),
     onSuccess: (job) => {
       setJobId(job.jobId);
       void client.invalidateQueries({ queryKey: cleanupKeys.runsPrefix });
@@ -590,7 +590,7 @@ function RuleControls({
   });
   const remove = useMutation({
     mutationFn: async () => {
-      unwrapCleanup(await api.DELETE('/api/v1/cleanup/rules/{id}', { params: { path: { id: rule.id } } }));
+      unwrap(await api.DELETE('/api/v1/cleanup/rules/{id}', { params: { path: { id: rule.id } } }));
     },
     onSuccess: async () => {
       client.removeQueries({ queryKey: cleanupKeys.rule(rule.id) });
@@ -654,7 +654,7 @@ function PausedRunLink({ ruleId }: { readonly ruleId: string }) {
   const { api } = useServices();
   const runs = useQuery({
     queryKey: cleanupKeys.runs(ruleId),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/runs', { params: { query: { ruleId } } })),
+    queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/runs', { params: { query: { ruleId } } })),
   });
   const paused = runs.data?.find((r) => r.state === 'paused');
   return (

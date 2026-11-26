@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { addScannedLibrary, admin, expectNoAxeViolations, removeLibrary, signInForToken } from './helpers';
+import { addScannedLibrary, admin, apiSignInAdmin, createAdmin, expectNoAxeViolations, removeLibrary, signInForToken } from './helpers';
 
 /**
  * Admin-Seite Import gegen die echten Endpunkte (Nachzug M3.5, Review M-5): Quelle vom Typ `test` (D103, nur mit
@@ -8,12 +8,15 @@ import { addScannedLibrary, admin, expectNoAxeViolations, removeLibrary, signInF
  * Bericht: ein Film trifft per Pfad, einer fehlt (50 % ungematcht, über der Grenze von 2 %). Danach ein ausgeführter
  * Lauf und die manuelle Zuordnung (D49, D104) des fehlenden Films: Die Bibliothek hat ihn unter einem anderen Pfad
  * (Release-Name), also nur als Vorschlag über Titel und Jahr. Läuft zuletzt (`<lauf>-import`, braucht den Admin aus
- * admin.spec.ts) und löscht am Ende ihre Bibliothek.
+ * admin.spec.ts als Ziel der Account-Zuordnung) und löscht am Ende ihre Bibliothek. Angemeldet als eigener Admin
+ * `import-admin` (`createAdmin`): Das Limit `api` zählt je User und Minute, der Admin der Ersteinrichtung ist am Ende
+ * der Kette nah daran (Nachzug m4-web 7d).
  */
 test.describe.configure({ mode: 'serial' });
 
 const library = 'Import E2E';
 const sourceName = 'Test source';
+const importer = { name: 'import-admin', password: 'import admin password 1' };
 const media = `${process.env.E2E_MEDIA_PATH ?? ''}/import/movies`;
 
 let context: BrowserContext | undefined;
@@ -29,11 +32,13 @@ test.beforeEach(() => {
 
 test.beforeAll(async ({ browser }) => {
   if (!inImportProject()) return;
-  test.setTimeout(180_000);
+  // Drei Aufrufe unter dem Limit `auth` (Anmelden, Einlösen, Anmelden), jeder wartet nach 429 bis zu 90 s.
+  test.setTimeout(330_000);
   expect(process.env.E2E_MEDIA_PATH, 'E2E_MEDIA_PATH fehlt').toBeDefined();
   context = await browser.newContext({ locale: 'en-US' });
   page = await context.newPage();
-  authorization = await signInForToken(page, admin.name, admin.password);
+  await createAdmin(page.request, await apiSignInAdmin(page.request), importer.name, importer.password);
+  authorization = await signInForToken(page, importer.name, importer.password);
   libraryId = await addScannedLibrary(page.request, authorization, library, 'movies', media);
   // Anlegen per API wie eine App: die Auswahl der WebUI kennt nur echte Quellen-Typen.
   const created = await page.request.post('api/v1/import/sources', {
@@ -97,7 +102,8 @@ test('Quelle zuordnen, DryRun starten, Bericht mit Quote und ungematchtem Film',
   const items = await page.request.get(`api/v1/items?libraryId=${libraryId}&kind=movie`, { headers: { authorization } });
   const alpha = ((await items.json()) as { items: { id: string; title: string }[] }).items.find((i) => i.title.startsWith('Alpha Import'));
   expect(alpha).toBeDefined();
-  const history = await page.request.get('api/v1/users/me/history', { headers: { authorization } });
+  // Die Historie gehört dem zugeordneten User (Admin der Ersteinrichtung), nicht dem angemeldeten `import-admin`.
+  const history = await page.request.get('api/v1/users/me/history', { headers: { authorization: await apiSignInAdmin(page.request) } });
   expect(JSON.stringify(await history.json())).not.toContain(alpha?.id ?? 'none');
 });
 
@@ -159,6 +165,7 @@ test('Ausgeführter Lauf, dann manuelle Zuordnung: Vorschlag, Lösen, ohne Treff
   const list = await page.request.get(`api/v1/items?libraryId=${libraryId}&kind=movie`, { headers: { authorization } });
   const target = ((await list.json()) as { items: { id: string; title: string }[] }).items.find((i) => i.title === 'Omega Import');
   expect(target).toBeDefined();
-  const history = await page.request.get('api/v1/users/me/history', { headers: { authorization } });
+  // Die Historie gehört dem zugeordneten User (Admin der Ersteinrichtung), nicht dem angemeldeten `import-admin`.
+  const history = await page.request.get('api/v1/users/me/history', { headers: { authorization: await apiSignInAdmin(page.request) } });
   expect(JSON.stringify(await history.json())).toContain(target?.id ?? 'none');
 });

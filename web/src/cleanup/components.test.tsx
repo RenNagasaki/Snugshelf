@@ -9,12 +9,12 @@ import { draftTree, type DraftGroup, type TreeError } from './conditions';
 import { useCleanupEvents } from './events';
 import { ConditionTree } from './ConditionTree';
 import { cleanupKeys } from './keys';
-import { KeepsPage } from './Keeps';
+import { AdminKeepsPage, KeepsPage } from './Keeps';
 import type { CleanupPreview, CleanupScope } from './model';
 import { previewDelayMs, RuleEditor } from './RuleEditor';
-import { CreateRuleDialog } from './RuleList';
+import { CreateRuleDialog, RulesPage } from './RuleList';
 import { RunsPage } from './Runs';
-import { candidate, keep, movies, rule, run, shows, trashEntry } from './testData';
+import { candidate, keep, movies, rule, run, shows, trashEntry, vocabulary } from './testData';
 import { admin, json, problem, route, setup, user, type Handler } from './testHarness';
 import { TrashPage } from './Trash';
 
@@ -103,11 +103,11 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
   });
 
   describe('Bedingungsbaum', () => {
-    function Tree({ initial, scope = 'movie', errors = [] }: { initial: DraftGroup; scope?: CleanupScope; errors?: TreeError[] }) {
+    function Tree({ initial, scope = 'movie', errors = [], suggestions }: { initial: DraftGroup; scope?: CleanupScope; errors?: TreeError[]; suggestions?: ReadonlyMap<string, readonly string[]> }) {
       const [root, setRoot] = useState(initial);
       return (
         <>
-          <ConditionTree root={root} scope={scope} onChange={setRoot} errors={errors} />
+          <ConditionTree vocabulary={vocabulary} root={root} scope={scope} onChange={setRoot} errors={errors} {...(suggestions === undefined ? {} : { suggestions })} />
           <output data-testid="tree">{JSON.stringify(root, (k, v: unknown) => (k === 'id' || k === 'kind' ? undefined : v))}</output>
         </>
       );
@@ -145,6 +145,19 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       expect(within(await screen.findByLabelText('New condition in All conditions')).getAllByRole('option').map((o) => o.getAttribute('value'))).toContain('hasNewerVersion');
     });
 
+    it('Listen-Felder bekommen die Vorschläge ihres Felds, andere keine', async () => {
+      const initial = draftTree({ group: 'and', children: [{ field: 'tag', op: 'in', value: [] }, { field: 'genre', op: 'in', value: [] }, { field: 'sizeGb', op: '<', value: 1 }] });
+      setup(() => undefined, <Tree initial={initial} suggestions={new Map([['tag', ['Archiv', 'Kult']], ['genre', ['Drama']]])} />);
+      const options = (n: string) => {
+        const list = screen.getByLabelText(`Value of condition ${n}`).getAttribute('list');
+        return list === null ? null : [...(document.getElementById(list)?.querySelectorAll('option') ?? [])].map((o) => o.value);
+      };
+      await screen.findByLabelText('Value of condition 1');
+      expect(options('1')).toEqual(['Archiv', 'Kult']);
+      expect(options('2')).toEqual(['Drama']);
+      expect(options('3')).toBeNull();
+    });
+
     const twoLevels = draftTree({
       group: 'and',
       children: [
@@ -177,7 +190,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     ];
 
     it('Vorschau: drei Gruppen, Zahl aus count, Code in reasons als Text, wartet auf, gekürzt', async () => {
-      setup(common(undefined, (request) => (route(request, 'POST', '/api/v1/cleanup/rules/rule-1/preview') ? json({ count: 37, bytes: 412_000_000_000, items, truncated: true }) : undefined)), <RuleEditor rule={rule()} />);
+      setup(common(undefined, (request) => (route(request, 'POST', '/api/v1/cleanup/rules/rule-1/preview') ? json({ count: 37, bytes: 412_000_000_000, items, truncated: true }) : undefined)), <RuleEditor rule={rule()} vocabulary={vocabulary} />);
       expect(await screen.findByText('This rule would match 37 items now (412 GB).')).toBeDefined();
       const matched = screen.getByRole('region', { name: 'Matches' });
       expect(within(matched).getByRole('link', { name: 'Alpha' })).toBeDefined();
@@ -198,7 +211,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
               : json(emptyPreview)
             : undefined,
         ),
-        <RuleEditor rule={rule()} />,
+        <RuleEditor rule={rule()} vocabulary={vocabulary} />,
       );
       const grace = await screen.findByLabelText('Grace period (days)');
       const drafts = () => calls.filter((c) => c.path.endsWith('/preview') && c.body != null);
@@ -226,7 +239,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     });
 
     it('arm ist mit ungespeicherten Änderungen gesperrt, Fehlercode als Text', async () => {
-      setup(common(undefined, (request) => (route(request, 'POST', '/api/v1/cleanup/rules/rule-1/arm') ? problem('cleanup.rule.read_only_mount', 409) : undefined)), <RuleEditor rule={rule()} />);
+      setup(common(undefined, (request) => (route(request, 'POST', '/api/v1/cleanup/rules/rule-1/arm') ? problem('cleanup.rule.read_only_mount', 409) : undefined)), <RuleEditor rule={rule()} vocabulary={vocabulary} />);
       const arm = await screen.findByRole('button', { name: 'Arm' });
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Other' } });
       expect(arm).toHaveProperty('disabled', true);
@@ -247,7 +260,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
               ? json({ ...movies, historyBaselineAt: '2026-11-26T00:00:00Z' })
               : undefined,
         ),
-        <RuleEditor rule={rule({ libraryIds: ['lib-1', 'lib-2'], scope: 'mediaVersion' })} />,
+        <RuleEditor rule={rule({ libraryIds: ['lib-1', 'lib-2'], scope: 'mediaVersion' })} vocabulary={vocabulary} />,
       );
       fireEvent.click(await screen.findByRole('button', { name: 'Arm' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Arm now' }));
@@ -273,7 +286,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
         common(undefined, (request, body) =>
           route(request, 'PUT', '/api/v1/cleanup/rules/rule-1') ? json({ ...armed, ...(body as object), version: 4, dryRun: true, dryRunReason: 'cleanup.rule.changed' }) : undefined,
         ),
-        <RuleEditor rule={armed} />,
+        <RuleEditor rule={armed} vocabulary={vocabulary} />,
       );
       fireEvent.change(await screen.findByLabelText('Grace period (days)'), { target: { value: '9' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -282,7 +295,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save and back to dry run' }));
       expect(await screen.findByText('dry run: The rule was changed and runs as a dry run again.')).toBeDefined();
       cleanup();
-      const second = setup(common(undefined, (request) => (route(request, 'PUT', '/api/v1/cleanup/rules/rule-1') ? json({ ...armed, name: 'Renamed', version: 4 }) : undefined)), <RuleEditor rule={armed} />);
+      const second = setup(common(undefined, (request) => (route(request, 'PUT', '/api/v1/cleanup/rules/rule-1') ? json({ ...armed, name: 'Renamed', version: 4 }) : undefined)), <RuleEditor rule={armed} vocabulary={vocabulary} />);
       fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Renamed' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => {
@@ -293,7 +306,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     it('400 condition_invalid beim Speichern markiert die Bedingung aus dem Pfad', async () => {
       setup(
         common(undefined, (request) => (route(request, 'PUT', '/api/v1/cleanup/rules/rule-1') ? problem('cleanup.rule.condition_invalid', 400, { path: 'children[0].value' }) : undefined)),
-        <RuleEditor rule={rule()} />,
+        <RuleEditor rule={rule()} vocabulary={vocabulary} />,
       );
       fireEvent.change(await screen.findByLabelText('Grace period (days)'), { target: { value: '9' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -307,7 +320,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
         common(undefined, (request) =>
           route(request, 'PUT', '/api/v1/cleanup/rules/rule-1') ? problem('item.conflict', 409) : route(request, 'GET', '/api/v1/cleanup/rules/rule-1') ? json(rule({ name: 'Fresh', version: 9 })) : undefined,
         ),
-        <RuleEditor rule={rule()} />,
+        <RuleEditor rule={rule()} vocabulary={vocabulary} />,
       );
       fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Mine' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -358,6 +371,26 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       await waitFor(() => {
         expect(loads()).toBe(before + 1);
       });
+    });
+
+    it('Regel-Liste zeigt lastRun der Regel, cleanup-run pflegt ihn, ein neuer Lauf lädt die Regeln neu, ohne GET /cleanup/runs', async () => {
+      const { calls, send } = setup(
+        common(undefined, (request) => (route(request, 'GET', '/api/v1/cleanup/rules') ? json([rule({ lastRun: run() }), rule({ id: 'rule-2', name: 'Unrun' })]) : undefined)),
+        <WithEvents><RulesPage /></WithEvents>,
+      );
+      const row = (name: string) => screen.getByRole('link', { name }).closest('tr') as HTMLElement;
+      expect(await screen.findByRole('link', { name: /running/ })).toBeDefined();
+      expect(within(row('Unrun')).getAllByRole('cell').at(-1)?.textContent).toBe('–');
+      const loads = () => calls.filter((c) => c.path === '/api/v1/cleanup/rules').length;
+      const before = loads();
+      send('cleanup-run', { runId: 'run-1', ruleId: 'rule-1', state: 'paused', pausedReason: 'limits', items: 4, bytes: 0 });
+      expect(await screen.findByRole('link', { name: /paused/ })).toBeDefined();
+      expect(loads()).toBe(before);
+      send('cleanup-run', { runId: 'run-9', ruleId: 'rule-1', state: 'running', pausedReason: null, items: 0, bytes: 0 });
+      await waitFor(() => {
+        expect(loads()).toBe(before + 1);
+      });
+      expect(calls.some((c) => c.path === '/api/v1/cleanup/runs')).toBe(false);
     });
   });
 
@@ -486,7 +519,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       const { calls } = setup(
         (request) =>
           route(request, 'GET', '/api/v1/cleanup/trash')
-            ? json([trashEntry()])
+            ? json({ items: [trashEntry()], nextCursor: null })
             : route(request, 'POST', '/api/v1/cleanup/trash/trash-1/restore')
               ? problem('cleanup.trash_target_exists', 409)
               : undefined,
@@ -501,7 +534,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     it('endgültig löschen mit Bestätigung → JobStatus', async () => {
       const { calls } = setup(
         common(undefined, (request) =>
-          route(request, 'GET', '/api/v1/cleanup/trash') ? json([trashEntry()]) : route(request, 'DELETE', '/api/v1/cleanup/trash/trash-1') ? json({ jobId: 'job-9' }, 202) : undefined,
+          route(request, 'GET', '/api/v1/cleanup/trash') ? json({ items: [trashEntry()], nextCursor: null }) : route(request, 'DELETE', '/api/v1/cleanup/trash/trash-1') ? json({ jobId: 'job-9' }, 202) : undefined,
         ),
         <TrashPage />,
       );
@@ -513,8 +546,26 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['/api/v1/cleanup/trash/trash-1']);
     });
 
+    it('Papierkorb und Markierungen blättern per Cursor, „Load more“ nur mit nextCursor', async () => {
+      const page = (cursor: string | null) =>
+        cursor === null ? { items: [trashEntry()], nextCursor: 'c1' } : { items: [trashEntry({ id: 'trash-2', title: 'Beta', originalPath: '/media/movies/Beta.mkv' })], nextCursor: null };
+      const { calls } = setup((request) => (route(request, 'GET', '/api/v1/cleanup/trash') ? json(page(new URL(request.url).searchParams.get('cursor'))) : undefined), <TrashPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+      expect(await screen.findByText('/media/movies/Beta.mkv')).toBeDefined();
+      expect(screen.getByText('/media/movies/Alpha/Alpha.mkv')).toBeDefined();
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+      expect(calls.map((c) => new URLSearchParams(c.search).get('cursor'))).toEqual([null, 'c1']);
+      cleanup();
+      const keeps = (cursor: string | null) =>
+        cursor === null ? { items: [keep({ locked: true })], nextCursor: 'k1' } : { items: [keep({ id: 'keep-2', itemId: 'item-2', title: 'Beta' })], nextCursor: null };
+      setup((request) => (route(request, 'GET', '/api/v1/cleanup/keeps') ? json(keeps(new URL(request.url).searchParams.get('cursor'))) : undefined), <AdminKeepsPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+      expect(await screen.findByRole('link', { name: 'Beta' })).toBeDefined();
+      expect(screen.getByRole('link', { name: 'Alpha' })).toBeDefined();
+    });
+
     it('auch erledigte nur mit includeDone', async () => {
-      const { calls } = setup((request) => (route(request, 'GET', '/api/v1/cleanup/trash') ? json([]) : undefined), <TrashPage />);
+      const { calls } = setup((request) => (route(request, 'GET', '/api/v1/cleanup/trash') ? json({ items: [], nextCursor: null }) : undefined), <TrashPage />);
       fireEvent.click(await screen.findByLabelText('Also restored and purged'));
       await waitFor(() => {
         expect(calls.map((c) => new URLSearchParams(c.search).get('includeDone'))).toEqual(['false', 'true']);

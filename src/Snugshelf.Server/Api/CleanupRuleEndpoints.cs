@@ -27,6 +27,9 @@ public static class CleanupRuleEndpoints
         rules.MapGet("/templates", Templates).WithName("listCleanupRuleTemplates")
             .WithSummary("Rule templates for typical scenarios (watched-days, never-watched-days, disk-low), as input for POST without libraries.")
             .Produces<IReadOnlyList<CleanupRuleTemplate>>();
+        rules.MapGet("/vocabulary", () => TypedResults.Ok(CleanupConditions.Vocabulary)).WithName("getCleanupRuleVocabulary")
+            .WithSummary("Fields, operators, value kinds, fixed values and limits of the condition tree; the same table the server validates against.")
+            .Produces<CleanupVocabulary>();
         rules.MapGet("/{id:guid}", GetAsync).WithName("getCleanupRule").WithSummary("One rule. 404 cleanup.rule.not_found.")
             .Produces<CleanupRuleView>().ProducesProblem(StatusCodes.Status404NotFound);
         rules.MapPost("/", CreateAsync).WithName("createCleanupRule")

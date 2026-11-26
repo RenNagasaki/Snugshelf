@@ -117,6 +117,14 @@ public sealed class CleanupRuleApiTests(PostgresFixture postgres)
         Assert.Equal(CleanupErrors.RuleNotFound, await ProblemCodeAsync(await host.SendJsonAsync(HttpMethod.Get, $"/cleanup/rules/{created.Id}"), HttpStatusCode.NotFound));
         // Nur Admins.
         Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Post, "/cleanup/rules", new { name = "x" }, userId: user)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, "/cleanup/rules/vocabulary", userId: user)).StatusCode);
+
+        // Vokabular: dieselbe Tabelle wie die Prüfung, Scopes als Text wie im Regel-DTO.
+        var vocabulary = System.Text.Json.Nodes.JsonNode.Parse(await (await host.SendAsync(HttpMethod.Get, "/cleanup/rules/vocabulary")).Content.ReadAsStringAsync(Ct))!;
+        var newer = vocabulary["fields"]!.AsArray().Single(f => (string?)f!["field"] == CleanupConditionFields.HasNewerVersion)!;
+        Assert.Equal(("bool", "mediaVersion", true), ((string?)newer["valueKind"], (string?)newer["scopes"]![0], (bool?)newer["versionOnly"]));
+        Assert.Equal(CleanupConditions.MaxNodes, (int?)vocabulary["limits"]!["maxNodes"]);
+        Assert.Equal(CleanupConditions.Vocabulary.Fields.Count, vocabulary["fields"]!.AsArray().Count);
     }
 
     [Theory]
@@ -287,6 +295,14 @@ public sealed class CleanupRuleApiTests(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
         }
         Assert.Equal(CleanupErrors.RunPaused, await ProblemCodeAsync(await host.SendJsonAsync(HttpMethod.Post, $"/cleanup/rules/{rule.Id}/run"), HttpStatusCode.Conflict));
+
+        // lastRun: neuester Lauf je Regel (der angehaltene nach dem manuellen), ohne Lauf null.
+        var other = await host.CreateRuleAsync(Valid(movies.Id, name: "Ohne Lauf"));
+        var listed = await host.ReadAsync<List<CleanupRuleView>>(await host.SendJsonAsync(HttpMethod.Get, "/cleanup/rules"));
+        var last = listed.Single(r => r.Id == rule.Id).LastRun;
+        Assert.Equal((CleanupRunState.Paused, CleanupPausedReason.Limits, (Guid?)rule.Id), (last?.State, last?.PausedReason, last?.RuleId));
+        Assert.Null(listed.Single(r => r.Id == other.Id).LastRun);
+        Assert.Equal(last, (await host.ReadAsync<CleanupRuleView>(await host.SendJsonAsync(HttpMethod.Get, $"/cleanup/rules/{rule.Id}"))).LastRun);
         Assert.Equal(CleanupErrors.RuleNotFound, await ProblemCodeAsync(await host.SendJsonAsync(HttpMethod.Post, $"/cleanup/rules/{Guid.CreateVersion7()}/run"), HttpStatusCode.NotFound));
 
         // Löschen verwirft den angehaltenen Lauf.

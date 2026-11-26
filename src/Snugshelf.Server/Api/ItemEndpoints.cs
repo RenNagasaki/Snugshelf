@@ -36,7 +36,7 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/facets", FacetsAsync)
             .WithName("getItemFacets")
-            .WithSummary("Counts for the grid filters: total, genres, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
+            .WithSummary("Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/{id:guid}", GetAsync)
             .WithName("getItem")

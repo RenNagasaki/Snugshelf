@@ -8,6 +8,7 @@ export const cleanupKeys = {
   rules: ['cleanup', 'rules'] as const,
   rule: (id: string) => ['cleanup', 'rule', id] as const,
   templates: ['cleanup', 'templates'] as const,
+  vocabulary: ['cleanup', 'vocabulary'] as const,
   preview: (id: string, draft: string | null) => ['cleanup', 'preview', id, draft ?? 'stored'] as const,
   runsPrefix: ['cleanup', 'runs'] as const,
   runs: (ruleId?: string, limit?: number) => ['cleanup', 'runs', ruleId ?? 'all', limit ?? 'default'] as const,

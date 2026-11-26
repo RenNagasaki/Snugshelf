@@ -20,8 +20,8 @@ public static class TrashEndpoints
         ArgumentNullException.ThrowIfNull(api);
         var trash = api.MapGroup("/cleanup/trash").WithTags("Cleanup").RequireAuthorization(SnugshelfAuth.AdminPolicy);
         trash.MapGet("/", ListAsync).WithName("listTrash")
-            .WithSummary("Files in the trash, newest first; restored and purged ones only with includeDone (limit 1 to 500, default 100).")
-            .Produces<IReadOnlyList<TrashEntryView>>();
+            .WithSummary("Files in the trash, newest first, cursor paging; restored and purged ones only with includeDone (limit 1 to 500, default 100). 400 item.cursor_invalid.")
+            .Produces<TrashEntryPage>().ProducesProblem(StatusCodes.Status400BadRequest);
         trash.MapPost("/{id:guid}/restore", RestoreAsync).WithName("restoreTrashEntry")
             .WithSummary("Move the file back, never overwriting. 404 cleanup.trash_not_found, 409 cleanup.trash_target_exists, cleanup.trash_busy, cleanup.trash_done.")
             .Produces<TrashEntryView>().ProducesProblem(StatusCodes.Status404NotFound)
@@ -33,8 +33,9 @@ public static class TrashEndpoints
         return api;
     }
 
-    private static async Task<Ok<IReadOnlyList<TrashEntryView>>> ListAsync(bool? includeDone, int? limit, CleanupQueries queries, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await queries.ListTrashAsync(includeDone ?? false, limit, cancellationToken));
+    private static async Task<Results<Ok<TrashEntryPage>, ProblemHttpResult>> ListAsync(
+        bool? includeDone, string? cursor, int? limit, CleanupQueries queries, CancellationToken cancellationToken) =>
+        await queries.ListTrashAsync(includeDone ?? false, cursor, limit, cancellationToken) is { } page ? TypedResults.Ok(page) : CleanupCandidateEndpoints.CursorInvalid();
 
     private static async Task<Results<Ok<TrashEntryView>, ProblemHttpResult>> RestoreAsync(
         Guid id, ClaimsPrincipal user, TrashService trash, CancellationToken cancellationToken)

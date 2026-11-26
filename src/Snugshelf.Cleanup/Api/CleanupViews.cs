@@ -29,7 +29,8 @@ public sealed record CleanupRuleView(
     IReadOnlyList<CleanupRuleUserView> Users,
     DateTimeOffset CreatedAt,
     DateTimeOffset ChangedAt,
-    long Version);
+    long Version,
+    CleanupRunView? LastRun = null);
 
 public sealed record CleanupRuleUserView(Guid UserId, CleanupRuleUserMode Mode);
 
@@ -89,6 +90,12 @@ public sealed record CleanupCandidateView(
 /// <summary>Seite der Kandidaten, <see cref="NextCursor"/> leer = letzte Seite.</summary>
 public sealed record CleanupCandidatePage(IReadOnlyList<CleanupCandidateView> Items, string? NextCursor);
 
+/// <summary>Seite der Behalten-Markierungen (Admin-Übersicht), <see cref="NextCursor"/> leer = letzte Seite.</summary>
+public sealed record KeepMarkPage(IReadOnlyList<KeepMarkView> Items, string? NextCursor);
+
+/// <summary>Seite des Papierkorbs, <see cref="NextCursor"/> leer = letzte Seite.</summary>
+public sealed record TrashEntryPage(IReadOnlyList<TrashEntryView> Items, string? NextCursor);
+
 /// <summary>Ein Lauf. <see cref="RunItems"/> nur in der Detailansicht und nur bei einem DryRun (D106 (2)).</summary>
 public sealed record CleanupRunView(
     Guid Id,
@@ -141,6 +148,6 @@ public sealed record KeepRequest(bool? Locked = null, string? Reason = null, Dat
 
 /// <summary>
 /// Vorlage einer Regel (<c>GET /cleanup/rules/templates</c>, <c>m4-rules</c>, Review M-9): <see cref="Key"/> für den Text
-/// <c>cleanup.templates.&lt;key&gt;</c>, <see cref="Rule"/> als Eingabe für <c>POST /cleanup/rules</c> ohne Bibliotheken.
+/// <c>admin.cleanup.templates.&lt;key&gt;</c>, <see cref="Rule"/> als Eingabe für <c>POST /cleanup/rules</c> ohne Bibliotheken.
 /// </summary>
 public sealed record CleanupRuleTemplate(string Key, CleanupRuleInput Rule);

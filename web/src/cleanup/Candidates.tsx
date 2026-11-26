@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { unwrap } from '../api/client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,8 @@ import { itemKeys } from '../ui/items';
 import { useLibraries } from '../ui/libraries';
 import { Confirm } from './Dialogs';
 import { cleanupKeys } from './keys';
-import { candidateStates, toNumber, unwrapCleanup, type CleanupCandidateView } from './model';
+import { candidateStates, toNumber, type CleanupCandidateView } from './model';
+import { MoreButton, pageSize, useCursorList } from './paging';
 import { useRules } from './RuleList';
 
 export interface CandidateFilter {
@@ -18,23 +20,16 @@ export interface CandidateFilter {
   readonly ruleId: string;
 }
 
-const pageSize = 100;
-
 /** Kandidaten mit Filtern und Cursor (`nextCursor`), Schlüssel unter `['cleanup','candidates', filter]`. */
 export function useCandidates(filter: CandidateFilter) {
   const { api } = useServices();
-  return useInfiniteQuery({
-    queryKey: cleanupKeys.candidates(filter),
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam, signal }) => {
-      const query: Record<string, string | number> = { limit: pageSize };
-      if (filter.state !== '') query.state = filter.state;
-      if (filter.libraryId !== '') query.libraryId = filter.libraryId;
-      if (filter.ruleId !== '') query.ruleId = filter.ruleId;
-      if (pageParam !== null) query.cursor = pageParam;
-      return unwrapCleanup(await api.GET('/api/v1/cleanup/candidates', { params: { query }, signal }));
-    },
-    getNextPageParam: (page) => page.nextCursor,
+  return useCursorList(cleanupKeys.candidates(filter), async (cursor, signal) => {
+    const query: Record<string, string | number> = { limit: pageSize };
+    if (filter.state !== '') query.state = filter.state;
+    if (filter.libraryId !== '') query.libraryId = filter.libraryId;
+    if (filter.ruleId !== '') query.ruleId = filter.ruleId;
+    if (cursor !== null) query.cursor = cursor;
+    return unwrap(await api.GET('/api/v1/cleanup/candidates', { params: { query }, signal }));
   });
 }
 
@@ -44,11 +39,10 @@ export function CandidatesPage() {
   const libraries = useLibraries();
   const rules = useRules();
   const [filter, setFilter] = useState<CandidateFilter>({ state: '', libraryId: '', ruleId: '' });
-  const candidates = useCandidates(filter);
+  const { query: candidates, items } = useCandidates(filter);
   const stateId = useId();
   const libraryId = useId();
   const ruleId = useId();
-  const items = (candidates.data?.pages ?? []).flatMap((p) => p.items);
   const ruleName = (id: string) => rules.data?.find((r) => r.id === id)?.name ?? id;
   const libraryName = (id: string) => libraries.data?.find((l) => l.id === id)?.name ?? id;
   return (
@@ -113,11 +107,7 @@ export function CandidatesPage() {
           </tbody>
         </table>
       )}
-      {candidates.hasNextPage && (
-        <button type="button" disabled={candidates.isFetchingNextPage} onClick={() => { void candidates.fetchNextPage(); }}>
-          {t('admin.cleanup.candidates.more')}
-        </button>
-      )}
+      <MoreButton query={candidates} />
     </section>
   );
 }
@@ -143,7 +133,7 @@ function CandidateRow({ candidate, library, rules }: { readonly candidate: Clean
   const [asking, setAsking] = useState(false);
   const title = candidate.title ?? candidate.itemId;
   const protect = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.POST('/api/v1/items/{id}/keep', { params: { path: { id: candidate.itemId } }, body: { locked: true } })),
+    mutationFn: async () => unwrap(await api.POST('/api/v1/items/{id}/keep', { params: { path: { id: candidate.itemId } }, body: { locked: true } })),
     onSuccess: () => {
       setAsking(false);
       void client.invalidateQueries({ queryKey: cleanupKeys.candidatesPrefix });

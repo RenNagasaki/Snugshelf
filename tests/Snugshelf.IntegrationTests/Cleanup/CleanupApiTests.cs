@@ -88,11 +88,41 @@ public sealed class CleanupApiTests(PostgresFixture postgres)
         // Markierungen: eigene mit Notiz, Admin-Übersicht ohne Notiz.
         var own = Assert.Single(await host.ReadAsync<List<KeepMarkView>>(await host.SendAsync(HttpMethod.Get, "/users/me/keeps", userId: user)));
         Assert.Equal(("Film 0", "Lieblingsfilm"), (own.Title, own.Reason));
-        var all = await host.ReadAsync<List<KeepMarkView>>(await host.SendAsync(HttpMethod.Get, "/cleanup/keeps"));
+        var all = (await host.ReadAsync<KeepMarkPage>(await host.SendAsync(HttpMethod.Get, "/cleanup/keeps"))).Items;
         Assert.Equal(2, all.Count);
         Assert.All(all, k => Assert.Null(k.Reason));
         Assert.True(Assert.Single(all, k => k.Locked).UserName == "admin");
-        Assert.Empty(await host.ReadAsync<List<TrashEntryView>>(await host.SendAsync(HttpMethod.Get, "/cleanup/trash")));
+        // Cursor wie bei den Kandidaten: neueste zuerst, Seite zu eins, die letzte Seite ohne Cursor.
+        var firstKeep = await host.ReadAsync<KeepMarkPage>(await host.SendAsync(HttpMethod.Get, "/cleanup/keeps?limit=1"));
+        var secondKeep = await host.ReadAsync<KeepMarkPage>(await host.SendAsync(HttpMethod.Get, $"/cleanup/keeps?limit=1&cursor={firstKeep.NextCursor}"));
+        Assert.Equal((all[0].Id, all[1].Id), (Assert.Single(firstKeep.Items).Id, Assert.Single(secondKeep.Items).Id));
+        Assert.True(all[0].Id.CompareTo(all[1].Id) > 0);
+        Assert.Null(secondKeep.NextCursor);
+        Assert.Equal(movies[1].Id, Assert.Single((await host.ReadAsync<KeepMarkPage>(await host.SendAsync(HttpMethod.Get, $"/cleanup/keeps?itemId={movies[1].Id}"))).Items).ItemId);
+        Assert.Empty((await host.ReadAsync<TrashEntryPage>(await host.SendAsync(HttpMethod.Get, "/cleanup/trash"))).Items);
+
+        // Papierkorb: drei offene und ein erledigter Eintrag, Seiten zu zwei, erledigte nur mit includeDone.
+        Guid folder;
+        await using (var db = await host.ContextAsync())
+            folder = await db.LibraryFolders.Where(f => f.LibraryId == library.Id).Select(f => f.Id).FirstAsync(Ct);
+        TrashEntry Entry(int n, DateTimeOffset? restored = null) => new()
+        {
+            Id = Guid.CreateVersion7(T0.AddSeconds(n)),
+            LibraryFolderId = folder, Title = $"Film {n}", OriginalPath = $"/m/{n}.mkv", TrashPath = $"/m/.snugshelf-trash/{n}.mkv", Size = n, DeletedAt = T0, RestoredAt = restored,
+        };
+        var entries = new[] { Entry(1), Entry(2), Entry(3, T0), Entry(4) };
+        await using (var db = await host.ContextAsync())
+        {
+            db.TrashEntries.AddRange(entries);
+            await db.SaveChangesAsync(Ct);
+        }
+        var page1 = await host.ReadAsync<TrashEntryPage>(await host.SendAsync(HttpMethod.Get, "/cleanup/trash?limit=2"));
+        var page2 = await host.ReadAsync<TrashEntryPage>(await host.SendAsync(HttpMethod.Get, $"/cleanup/trash?limit=2&cursor={page1.NextCursor}"));
+        Assert.Equal(["Film 4", "Film 2", "Film 1"], page1.Items.Concat(page2.Items).Select(e => e.Title));
+        Assert.Null(page2.NextCursor);
+        Assert.Equal(4, (await host.ReadAsync<TrashEntryPage>(await host.SendAsync(HttpMethod.Get, "/cleanup/trash?includeDone=true"))).Items.Count);
+        foreach (var url in new[] { "/cleanup/keeps?cursor=kaputt", "/cleanup/trash?cursor=kaputt" })
+            Assert.Equal("item.cursor_invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, url)));
 
         // Nur Admins.
         foreach (var url in new[] { "/cleanup/rules", "/cleanup/runs", "/cleanup/candidates", "/cleanup/keeps", "/cleanup/trash" })

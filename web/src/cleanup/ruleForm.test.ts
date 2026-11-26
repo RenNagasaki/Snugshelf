@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newLeaf, specOf, validateTree, treeErrorFromPath, fieldsFor, opsFor, draftTree, toConditionNode, type DraftGroup } from './conditions';
+import { newLeaf, specOf, suggestionsFor, validateTree, treeErrorFromPath, fieldsFor, opsFor, draftTree, toConditionNode, type DraftGroup } from './conditions';
 import {
   actionBlocked,
   arrWarning,
@@ -14,10 +14,10 @@ import {
   validateDraft,
   type RuleDraft,
 } from './ruleForm';
-import { arrMovies, movies, rule, shows } from './testData';
+import { arrMovies, movies, rule, shows, vocabulary as v } from './testData';
 
 const spec = (field: string) => {
-  const found = specOf(field);
+  const found = specOf(v, field);
   if (found === undefined) throw new Error(field);
   return found;
 };
@@ -29,7 +29,7 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
     const draft = draftFromRule(base);
     expect(draft.maxGbPerRun).toBe('50');
     expect(draft.maxItemsPerRun).toBe('10');
-    const input = toRuleInput(draft, base);
+    const input = toRuleInput(v, draft, base);
     expect(input).toEqual({
       name: 'Old films',
       enabled: true,
@@ -46,18 +46,18 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
       version: 3,
       schedule: '0 3 * * *',
     });
-    expect(changesMatching(base, draft)).toBe(false);
+    expect(changesMatching(v, base, draft)).toBe(false);
   });
 
   it('GB ↔ Bytes: 1,5 GB werden 1.500.000.000 Bytes', () => {
-    const input = toRuleInput(edit({ maxGbPerRun: '1.5' }), base);
+    const input = toRuleInput(v, edit({ maxGbPerRun: '1.5' }), base);
     expect(input.maxBytesPerRun).toBe(1_500_000_000);
     expect(input.clearMaxBytesPerRun).toBeUndefined();
     expect(draftFromRule(rule({ maxBytesPerRun: '2500000000' })).maxGbPerRun).toBe('2.5');
   });
 
   it('geleertes Limit sendet nur das Flag, nie Wert und Flag zusammen (D115)', () => {
-    const input = toRuleInput(edit({ maxItemsPerRun: '', maxGbPerRun: '' }), base);
+    const input = toRuleInput(v, edit({ maxItemsPerRun: '', maxGbPerRun: '' }), base);
     expect(input.clearMaxItemsPerRun).toBe(true);
     expect(input.clearMaxBytesPerRun).toBe(true);
     expect('maxItemsPerRun' in input).toBe(false);
@@ -65,16 +65,16 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
   });
 
   it('unverändertes Limit fehlt im Body, ein geändertes kommt ohne Flag', () => {
-    const unchanged = toRuleInput(draftFromRule(base), base);
+    const unchanged = toRuleInput(v, draftFromRule(base), base);
     for (const key of ['maxItemsPerRun', 'maxBytesPerRun', 'clearMaxItemsPerRun', 'clearMaxBytesPerRun']) expect(key in unchanged).toBe(false);
-    const changed = toRuleInput(edit({ maxItemsPerRun: '5' }), base);
+    const changed = toRuleInput(v, edit({ maxItemsPerRun: '5' }), base);
     expect(changed.maxItemsPerRun).toBe(5);
     expect('clearMaxItemsPerRun' in changed).toBe(false);
   });
 
   it('Zeitplan leeren sendet "", leer ohne gespeicherten Zeitplan fehlt', () => {
-    expect(toRuleInput(edit({ schedule: ' ' }), base).schedule).toBe('');
-    expect('schedule' in toRuleInput(draftFromRule(rule()), rule())).toBe(false);
+    expect(toRuleInput(v, edit({ schedule: ' ' }), base).schedule).toBe('');
+    expect('schedule' in toRuleInput(v, draftFromRule(rule()), rule())).toBe(false);
   });
 
   it('feste Auswahl erzeugt nie exclude: der Wechsel verwirft sie und meldet die Zahl', () => {
@@ -82,12 +82,12 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
     const switched = switchUserSet(draft, 'explicit');
     expect(switched.dropped).toBe(1);
     expect(switched.draft.users).toEqual([{ userId: 'u1', mode: 'include' }]);
-    expect(toRuleInput(switched.draft, base).users).toEqual([{ userId: 'u1', mode: 'include' }]);
+    expect(toRuleInput(v, switched.draft, base).users).toEqual([{ userId: 'u1', mode: 'include' }]);
     expect(switchUserSet(draft, 'automatic').dropped).toBe(0);
   });
 
   it('feste Auswahl ohne User ist lokal ungültig', () => {
-    expect(validateDraft(edit({ userSet: 'explicit', users: [] })).fields).toEqual([{ field: 'users', key: 'errors.cleanup.rule.user_invalid' }]);
+    expect(validateDraft(v, edit({ userSet: 'explicit', users: [] })).fields).toEqual([{ field: 'users', key: 'errors.cleanup.rule.user_invalid' }]);
   });
 
   it('Vorbelegung der Aktion: *arr an allen Bibliotheken → deleteViaArr, sonst moveToTrash, mit diskFreePercent deleteFiles', () => {
@@ -107,9 +107,9 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
   });
 
   it('moveToTrash gesperrt, solange der Baum diskFreePercent enthält', () => {
-    const tree: DraftGroup = { ...draftTree(null), children: [newLeaf(spec('diskFreePercent'), true)] };
+    const tree: DraftGroup = { ...draftTree(null), children: [newLeaf(v, spec('diskFreePercent'), true)] };
     expect(actionBlocked('moveToTrash', [movies], tree)).toBe('admin.cleanup.editor.actionNotes.trashDiskFree');
-    expect(validateDraft(edit({ conditions: tree, action: 'moveToTrash' })).fields).toContainEqual({ field: 'action', key: 'errors.cleanup.rule.action_invalid' });
+    expect(validateDraft(v, edit({ conditions: tree, action: 'moveToTrash' })).fields).toContainEqual({ field: 'action', key: 'errors.cleanup.rule.action_invalid' });
     expect(actionBlocked('deleteFiles', [movies], tree)).toBeNull();
   });
 
@@ -124,8 +124,8 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
   it('Snapshot ignoriert Reihenfolge der Bibliotheken und Knoten-IDs', () => {
     const a = edit({ libraryIds: ['lib-1', 'lib-2'] });
     const b = { ...edit({ libraryIds: ['lib-2', 'lib-1'] }), conditions: draftTree(base.conditions) };
-    expect(draftSnapshot(a)).toBe(draftSnapshot(b));
-    expect(draftSnapshot(a)).not.toBe(draftSnapshot(edit({ graceDays: '8' })));
+    expect(draftSnapshot(v, a)).toBe(draftSnapshot(v, b));
+    expect(draftSnapshot(v, a)).not.toBe(draftSnapshot(v, edit({ graceDays: '8' })));
   });
 });
 
@@ -149,35 +149,46 @@ describe('changesMatching (wie CleanupRuleService.Matching)', () => {
   ];
   for (const [label, over, expected] of cases) {
     it(`${label} → ${String(expected)}`, () => {
-      expect(changesMatching(base, edit(over))).toBe(expected);
+      expect(changesMatching(v, base, edit(over))).toBe(expected);
     });
   }
 
   it('Bedingungen: geänderter Wert zählt, Reihenfolge der Bibliotheken und User nicht', () => {
     const tree = draftTree({ group: 'and', children: [{ field: 'addedDaysAgo', op: '>', value: 91 }] });
-    expect(changesMatching(base, edit({ conditions: tree }))).toBe(true);
+    expect(changesMatching(v, base, edit({ conditions: tree }))).toBe(true);
     const withUsers = rule({ libraryIds: ['a', 'b'], users: [{ userId: 'u1', mode: 'include' }, { userId: 'u2', mode: 'exclude' }] });
     const reordered = { ...draftFromRule(withUsers), libraryIds: ['b', 'a'], users: [{ userId: 'u2', mode: 'exclude' as const }, { userId: 'u1', mode: 'include' as const }] };
-    expect(changesMatching(withUsers, reordered)).toBe(false);
+    expect(changesMatching(v, withUsers, reordered)).toBe(false);
   });
 });
 
 describe('Bedingungsbaum: Vokabular und Prüfung', () => {
   it('Operatoren passen zum Feld', () => {
-    expect(specOf('lastPlayedDaysAgo')?.ops).toEqual(['>', '<', 'never']);
-    expect(specOf('watchedDaysAgo')?.ops).toEqual(['>']);
-    expect(specOf('playCount')?.ops).toEqual(['=', '<', '>']);
+    expect(specOf(v, 'lastPlayedDaysAgo')?.ops).toEqual(['>', '<', 'never']);
+    expect(specOf(v, 'watchedDaysAgo')?.ops).toEqual(['>']);
+    expect(specOf(v, 'playCount')?.ops).toEqual(['=', '<', '>']);
     expect(opsFor(spec('tag'), false)).toEqual(['in']);
     expect(opsFor(spec('tag'), true)).toEqual(['in', 'notIn']);
   });
 
   it('Menü ohne diskFreePercent in Untergruppen und ohne hasNewerVersion außerhalb mediaVersion', () => {
-    const fields = (scope: Parameters<typeof fieldsFor>[0], top: boolean) => fieldsFor(scope, top).map((f) => f.field);
+    const fields = (scope: Parameters<typeof fieldsFor>[1], top: boolean) => fieldsFor(v, scope, top).map((f) => f.field);
     expect(fields('movie', true)).toContain('diskFreePercent');
     expect(fields('movie', false)).not.toContain('diskFreePercent');
     expect(fields('movie', false)).toContain('tag');
     expect(fields('movie', true)).not.toContain('hasNewerVersion');
     expect(fields('mediaVersion', false)).toContain('hasNewerVersion');
+  });
+
+  it('Vorschläge je Listen-Feld aus der Facette, die das Vokabular nennt, über alle Bibliotheken vereinigt', () => {
+    const one = { genres: [{ value: 'Drama', count: 1 }], tags: [{ value: 'Kult', count: 2 }], collections: [] };
+    const two = { genres: [{ value: 'Action', count: 1 }, { value: 'Drama', count: 4 }], tags: [], collections: [{ value: 'Saga', count: 1 }] };
+    const suggestions = suggestionsFor(v, [one, two]);
+    expect(suggestions.get('genre')).toEqual(['Action', 'Drama']);
+    expect(suggestions.get('tag')).toEqual(['Kult']);
+    expect(suggestions.get('collection')).toEqual(['Saga']);
+    expect(suggestions.has('sizeGb')).toBe(false);
+    expect(suggestionsFor(v, []).get('tag')).toEqual([]);
   });
 
   it('never ohne Wert, Listen kommagetrennt, Zahlen als Zahl', () => {
@@ -189,7 +200,7 @@ describe('Bedingungsbaum: Vokabular und Prüfung', () => {
         { field: 'hasNewerVersion', op: '=', value: true },
       ],
     });
-    expect(toConditionNode(tree)).toEqual({
+    expect(toConditionNode(v, tree)).toEqual({
       group: 'and',
       children: [
         { field: 'lastPlayedDaysAgo', op: 'never' },
@@ -200,7 +211,7 @@ describe('Bedingungsbaum: Vokabular und Prüfung', () => {
   });
 
   it('eine einzelne Bedingung als Wurzel wird zur and-Gruppe', () => {
-    expect(toConditionNode(draftTree({ field: 'sizeGb', op: '<', value: 1 }))).toEqual({ group: 'and', children: [{ field: 'sizeGb', op: '<', value: 1 }] });
+    expect(toConditionNode(v, draftTree({ field: 'sizeGb', op: '<', value: 1 }))).toEqual({ group: 'and', children: [{ field: 'sizeGb', op: '<', value: 1 }] });
   });
 
   it('prüft Zahlbereich, Liste, oberste Ebene und Scope mit Pfad wie der Server', () => {
@@ -212,7 +223,7 @@ describe('Bedingungsbaum: Vokabular und Prüfung', () => {
         { field: 'hasNewerVersion', op: '=', value: true },
       ],
     });
-    expect(validateTree(tree, 'movie')).toEqual([
+    expect(validateTree(v, tree, 'movie')).toEqual([
       { path: 'children[0]', part: 'value', key: 'admin.cleanup.tree.invalid.number' },
       { path: 'children[1].children[0]', part: 'op', key: 'admin.cleanup.tree.invalid.topLevel' },
       { path: 'children[1].children[1]', part: 'value', key: 'admin.cleanup.tree.invalid.stringList' },
@@ -223,9 +234,9 @@ describe('Bedingungsbaum: Vokabular und Prüfung', () => {
   it('Tiefe 5 und 100 Knoten', () => {
     let deep: object = { field: 'sizeGb', op: '<', value: 1 };
     for (let i = 0; i < 5; i++) deep = { group: 'and', children: [deep] };
-    expect(validateTree(draftTree(deep), 'movie')[0]?.key).toBe('admin.cleanup.tree.invalid.depth');
+    expect(validateTree(v, draftTree(deep), 'movie')[0]?.key).toBe('admin.cleanup.tree.invalid.depth');
     const wide = draftTree({ group: 'and', children: Array.from({ length: 100 }, () => ({ field: 'sizeGb', op: '<', value: 1 })) });
-    expect(validateTree(wide, 'movie')[0]).toEqual({ path: '', part: null, key: 'admin.cleanup.tree.invalid.nodes' });
+    expect(validateTree(v, wide, 'movie')[0]).toEqual({ path: '', part: null, key: 'admin.cleanup.tree.invalid.nodes' });
   });
 
   it('Fehlerpfad des Servers ohne Präfix: Teil, Knoten oder ganzer Baum', () => {

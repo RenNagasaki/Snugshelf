@@ -44,7 +44,7 @@ describe('URL-Zustand des Rasters', () => {
     expect(letters).toHaveLength(27);
     expect(letters[0]).toBe('#');
     expect(letters.at(-1)).toBe('Z');
-    const counts = letterCounts({ total: 3, genres: [], years: [], letters: [{ value: 'A', count: '2' }, { value: '#', count: 1 }] });
+    const counts = letterCounts({ total: 3, genres: [], years: [], tags: [], collections: [], letters: [{ value: 'A', count: '2' }, { value: '#', count: 1 }] });
     expect(counts.get('A')).toBe(2);
     expect(counts.get('#')).toBe(1);
     expect(counts.get('B')).toBeUndefined();

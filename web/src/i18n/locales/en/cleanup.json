@@ -7,6 +7,7 @@
       "title": "Automatic cleanup",
       "cancel": "Cancel",
       "truncated": "List shortened, older entries are missing.",
+      "more": "Load more",
       "tabs": {
         "rules": "Rules",
         "runs": "Runs",
@@ -270,7 +271,6 @@
         "allStates": "All states",
         "allLibraries": "All libraries",
         "allRules": "All rules",
-        "more": "Load more",
         "attempts_one": "{{count}} attempt",
         "attempts_other": "{{count}} attempts",
         "protect": "Protect",

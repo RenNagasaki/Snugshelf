@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { unwrap } from '../api/client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
@@ -7,20 +8,20 @@ import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
 import { Confirm } from './Dialogs';
 import { cleanupKeys } from './keys';
-import { listLimit, unwrapCleanup, type TrashEntryView } from './model';
+import { type TrashEntryView } from './model';
+import { MoreButton, pageSize, useCursorList } from './paging';
 
 /**
  * `/admin/cleanup/trash`: Dateien im Papierkorb (mit „auch erledigte“ = `includeDone`). Pfade nur als Anzeige, nie als
- * Eingabe (Dateizugriff nur über IDs). Ohne Cursor (M-8): genau 500 Zeilen heißt gekürzt.
+ * Eingabe (Dateizugriff nur über IDs). Cursor wie bei den Kandidaten.
  */
 export function TrashPage() {
   const { t } = useTranslation();
   const { api } = useServices();
   const [includeDone, setIncludeDone] = useState(false);
-  const trash = useQuery({
-    queryKey: cleanupKeys.trash(includeDone),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/trash', { params: { query: { includeDone, limit: listLimit } } })),
-  });
+  const { query: trash, items } = useCursorList(cleanupKeys.trash(includeDone), async (cursor, signal) =>
+    unwrap(await api.GET('/api/v1/cleanup/trash', { params: { query: { includeDone, limit: pageSize, ...(cursor === null ? {} : { cursor }) } }, signal })),
+  );
   return (
     <section aria-labelledby="cleanup-trash-title">
       <h2 id="cleanup-trash-title">{t('admin.cleanup.trash.title')}</h2>
@@ -28,8 +29,8 @@ export function TrashPage() {
         <input type="checkbox" checked={includeDone} onChange={(e) => { setIncludeDone(e.target.checked); }} /> {t('admin.cleanup.trash.includeDone')}
       </label>
       <ErrorText error={trash.error} />
-      {trash.isSuccess && trash.data.length === 0 && <p>{t('admin.cleanup.trash.empty')}</p>}
-      {trash.isSuccess && trash.data.length > 0 && (
+      {trash.isSuccess && items.length === 0 && <p>{t('admin.cleanup.trash.empty')}</p>}
+      {items.length > 0 && (
         <table>
           <caption>{t('admin.cleanup.trash.title')}</caption>
           <thead>
@@ -43,13 +44,13 @@ export function TrashPage() {
             </tr>
           </thead>
           <tbody>
-            {trash.data.map((entry) => (
+            {items.map((entry) => (
               <TrashRow key={entry.id} entry={entry} />
             ))}
           </tbody>
         </table>
       )}
-      {trash.data?.length === listLimit && <p className="hint">{t('admin.cleanup.truncated')}</p>}
+      <MoreButton query={trash} />
     </section>
   );
 }
@@ -64,11 +65,11 @@ function TrashRow({ entry }: { readonly entry: TrashEntryView }) {
     void client.invalidateQueries({ queryKey: ['cleanup', 'trash'] });
   };
   const restore = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.POST('/api/v1/cleanup/trash/{id}/restore', { params: { path: { id: entry.id } } })),
+    mutationFn: async () => unwrap(await api.POST('/api/v1/cleanup/trash/{id}/restore', { params: { path: { id: entry.id } } })),
     onSuccess: refresh,
   });
   const purge = useMutation({
-    mutationFn: async () => unwrapCleanup(await api.DELETE('/api/v1/cleanup/trash/{id}', { params: { path: { id: entry.id } } })),
+    mutationFn: async () => unwrap(await api.DELETE('/api/v1/cleanup/trash/{id}', { params: { path: { id: entry.id } } })),
     onSuccess: (job) => {
       setAsking(false);
       setJobId(job.jobId);

@@ -41,8 +41,12 @@ public static class CleanupCandidateEndpoints
         }
         return await queries.ListCandidatesAsync(parsed, libraryId, ruleId, itemId, cursor, limit, cancellationToken) is { } page
             ? TypedResults.Ok(page)
-            : ApiProblem.Create(StatusCodes.Status400BadRequest, Snugshelf.Metadata.Items.ItemService.CursorInvalidCode, "The cursor is not valid.");
+            : CursorInvalid();
     }
+
+    /// <summary>400 <c>item.cursor_invalid</c> für alle Cursor-Listen der Lösch-Regeln (Kandidaten, Markierungen, Papierkorb).</summary>
+    internal static ProblemHttpResult CursorInvalid() =>
+        ApiProblem.Create(StatusCodes.Status400BadRequest, Snugshelf.Metadata.Items.ItemService.CursorInvalidCode, "The cursor is not valid.");
 
     private static async Task<Results<Ok<CleanupCandidateView>, ProblemHttpResult>> GetAsync(Guid id, CleanupQueries queries, CancellationToken cancellationToken) =>
         await queries.GetCandidateAsync(id, cancellationToken) is { } candidate

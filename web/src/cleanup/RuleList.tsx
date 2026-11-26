@@ -1,3 +1,4 @@
+import { unwrap } from '../api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
@@ -9,36 +10,13 @@ import { useLibraries, type LibraryView } from '../ui/libraries';
 import { draftTree, usesField } from './conditions';
 import { Modal } from './Dialogs';
 import { cleanupKeys } from './keys';
-import { errorCode, listLimit, unwrapCleanup, type CleanupAction, type CleanupRuleTemplate, type CleanupRuleView, type CleanupRunView, type CleanupScope } from './model';
+import { errorCode, type CleanupAction, type CleanupRuleTemplate, type CleanupScope } from './model';
 import { ActionField, LibraryChoice, useRuleState } from './RuleEditor';
 import { actionBlocked, defaultAction, fieldOfCode, fitScope, scopesFor } from './ruleForm';
 
 export function useRules() {
   const { api } = useServices();
-  return useQuery({ queryKey: cleanupKeys.rules, queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/rules')) });
-}
-
-/**
- * Letzter Lauf je Regel: einmal `GET /cleanup/runs?limit=500`, nach `ruleId` gruppiert (neueste zuerst). Nur wenn die
- * Liste voll ist, fragt eine Regel ohne Treffer einmal `?ruleId=&limit=1` nach (Befund Nachzug: `lastRun` am DTO).
- */
-function useLastRuns(rules: readonly CleanupRuleView[]): ReadonlyMap<string, CleanupRunView> {
-  const { api } = useServices();
-  const runs = useQuery({
-    queryKey: cleanupKeys.runs(undefined, listLimit),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/runs', { params: { query: { limit: listLimit } } })),
-  });
-  const last = new Map<string, CleanupRunView>();
-  for (const run of runs.data ?? []) if (run.ruleId !== null && !last.has(run.ruleId)) last.set(run.ruleId, run);
-  const missing = runs.data !== undefined && runs.data.length >= listLimit ? rules.filter((r) => !last.has(r.id)).map((r) => r.id) : [];
-  const extra = useQuery({
-    queryKey: ['cleanup', 'runs', 'last', missing],
-    queryFn: async () =>
-      Promise.all(missing.map(async (ruleId) => unwrapCleanup(await api.GET('/api/v1/cleanup/runs', { params: { query: { ruleId, limit: 1 } } })))),
-    enabled: missing.length > 0,
-  });
-  for (const run of (extra.data ?? []).flat()) if (run.ruleId !== null && !last.has(run.ruleId)) last.set(run.ruleId, run);
-  return last;
+  return useQuery({ queryKey: cleanupKeys.rules, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules')) });
 }
 
 /** `/admin/cleanup/rules`: Liste mit Zustand und letztem Lauf, Anlegen leer oder aus einer Vorlage. */
@@ -47,9 +25,8 @@ export function RulesPage() {
   const { api } = useServices();
   const rules = useRules();
   const libraries = useLibraries();
-  const templates = useQuery({ queryKey: cleanupKeys.templates, queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/rules/templates')) });
+  const templates = useQuery({ queryKey: cleanupKeys.templates, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules/templates')) });
   const ruleState = useRuleState();
-  const last = useLastRuns(rules.data ?? []);
   const [creating, setCreating] = useState<CleanupRuleTemplate | 'empty' | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const libraryName = (id: string) => libraries.data?.find((l) => l.id === id)?.name ?? id;
@@ -88,7 +65,7 @@ export function RulesPage() {
           </thead>
           <tbody>
             {rules.data.map((rule) => {
-              const run = last.get(rule.id);
+              const run = rule.lastRun;
               return (
                 <tr key={rule.id}>
                   <th scope="row">
@@ -103,7 +80,7 @@ export function RulesPage() {
                   <td>{rule.libraryIds.map(libraryName).join(', ')}</td>
                   <td>{rule.schedule ?? t('admin.cleanup.rules.defaultSchedule')}</td>
                   <td>
-                    {run === undefined ? (
+                    {run == null ? (
                       '–'
                     ) : (
                       <Link to="/admin/cleanup/runs/$id" params={{ id: run.id }}>
@@ -165,7 +142,7 @@ export function CreateRuleDialog({
   };
   const create = useMutation({
     mutationFn: async () =>
-      unwrapCleanup(
+      unwrap(
         await api.POST('/api/v1/cleanup/rules', {
           body: { ...(template?.rule ?? {}), name: name.trim(), libraryIds, scope, action },
         }),

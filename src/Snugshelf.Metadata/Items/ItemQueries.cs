@@ -238,19 +238,19 @@ public static class ItemQueries
     private static readonly MethodInfo GuidCompareTo = typeof(Guid).GetMethod(nameof(Guid.CompareTo), [typeof(Guid)])!;
 
     /// <summary>
-    /// Facetten über dieselben Filter wie die Liste: Gesamtzahl, Genres und Jahre mit Anzahl (meiste zuerst bzw. neueste
+    /// Facetten über dieselben Filter wie die Liste: Gesamtzahl, Genres, Tags, Collections und Jahre mit Anzahl (meiste zuerst bzw. neueste
     /// zuerst), Anfangsbuchstaben von <c>SortKey</c> (<see cref="OtherLetter"/> zuerst, dann A bis Z, nur mit Treffern).
     /// </summary>
     public static async Task<ItemFacets> FacetsAsync(SnugshelfDbContext db, IQueryable<Item> filtered, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         var total = await filtered.CountAsync(cancellationToken).ConfigureAwait(false);
-        var genres = await (from i in filtered
-                            join l in db.ItemGenres on i.Id equals l.ItemId
-                            join g in db.Genres on l.GenreId equals g.Id
-                            group g by new { g.Id, g.Name } into grp
-                            select new { grp.Key.Name, Count = grp.Count() })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var genres = await NamesAsync(filtered, db.ItemGenres.Join(db.Genres, l => l.GenreId, g => g.Id,
+            (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
+        var tags = await NamesAsync(filtered, db.ItemTags.Join(db.Tags, l => l.TagId, g => g.Id,
+            (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
+        var collections = await NamesAsync(filtered, db.ItemCollections.Join(db.Collections, l => l.CollectionId, g => g.Id,
+            (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
         var years = await filtered.Where(i => i.Year != null).GroupBy(i => i.Year!.Value).Select(g => new { Year = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var firsts = await filtered.GroupBy(i => i.SortKey.Substring(0, 1)).Select(g => new { First = g.Key, Count = g.Count() })
@@ -262,9 +262,31 @@ public static class ItemQueries
             .ToList();
         return new ItemFacets(
             total,
-            [.. genres.OrderByDescending(g => g.Count).ThenBy(g => g.Name, StringComparer.Ordinal).Select(g => new FacetCount(g.Name, g.Count))],
+            genres,
             [.. years.OrderByDescending(y => y.Year).Select(y => new FacetCount(y.Year.ToString(CultureInfo.InvariantCulture), y.Count))],
-            letters);
+            letters,
+            tags,
+            collections);
+    }
+
+    private sealed class NameLink
+    {
+        public Guid ItemId { get; init; }
+
+        public Guid Id { get; init; }
+
+        public required string Name { get; init; }
+    }
+
+    /// <summary>Namen (Genre, Tag, Collection) der gefilterten Items mit Anzahl, meiste zuerst, bei Gleichstand nach Name.</summary>
+    private static async Task<IReadOnlyList<FacetCount>> NamesAsync(IQueryable<Item> filtered, IQueryable<NameLink> links, CancellationToken cancellationToken)
+    {
+        var counts = await (from i in filtered
+                            join n in links on i.Id equals n.ItemId
+                            group n by new { n.Id, n.Name } into grp
+                            select new { grp.Key.Name, Count = grp.Count() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. counts.OrderByDescending(g => g.Count).ThenBy(g => g.Name, StringComparer.Ordinal).Select(g => new FacetCount(g.Name, g.Count))];
     }
 
     private sealed class Box<T>(T value)

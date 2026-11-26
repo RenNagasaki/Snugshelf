@@ -553,7 +553,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** All keep marks with user, without the users' notes (limit 1 to 500, default 100). */
+        /** All keep marks with user, without the users' notes, newest first, cursor paging (limit 1 to 500, default 100). 400 item.cursor_invalid. */
         get: operations["listCleanupKeeps"];
         put?: never;
         post?: never;
@@ -938,7 +938,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Counts for the grid filters: total, genres, years and first letters (A-Z, #) of the sort key, same filters as listItems. */
+        /** Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems. */
         get: operations["getItemFacets"];
         put?: never;
         post?: never;
@@ -1494,6 +1494,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cleanup/rules/vocabulary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fields, operators, value kinds, fixed values and limits of the condition tree; the same table the server validates against. */
+        get: operations["getCleanupRuleVocabulary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cleanup/rules/{id}": {
         parameters: {
             query?: never;
@@ -1690,7 +1707,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Files in the trash, newest first; restored and purged ones only with includeDone (limit 1 to 500, default 100). */
+        /** Files in the trash, newest first, cursor paging; restored and purged ones only with includeDone (limit 1 to 500, default 100). 400 item.cursor_invalid. */
         get: operations["listTrash"];
         put?: never;
         post?: never;
@@ -1926,6 +1943,16 @@ export interface components {
             op?: null | string;
             value?: unknown;
         };
+        CleanupFieldVocabulary: {
+            field: string;
+            ops: string[];
+            valueKind: string;
+            history: boolean;
+            versionOnly: boolean;
+            topLevelOnly: string[];
+            scopes: null | components["schemas"]["CleanupScope"][];
+            facet: null | string;
+        };
         /** @enum {unknown} */
         CleanupPausedReason: "limits" | "restore" | null;
         CleanupPreview: {
@@ -2016,6 +2043,7 @@ export interface components {
             changedAt: string;
             /** Format: int64 */
             version: number | string;
+            lastRun?: null | components["schemas"]["CleanupRunView"];
         };
         CleanupRunItemView: {
             /** Format: uuid */
@@ -2058,8 +2086,26 @@ export interface components {
         CleanupScope: "movie" | "show" | "season" | "episode" | "mediaVersion";
         /** @enum {unknown} */
         CleanupStep: "none" | "verified" | "filesDeleting" | "filesDeleted" | "unmonitored" | "entryRemoved" | "done";
+        CleanupTreeLimits: {
+            /** Format: int32 */
+            maxDepth: number | string;
+            /** Format: int32 */
+            maxNodes: number | string;
+            /** Format: int32 */
+            maxListValues: number | string;
+            /** Format: int32 */
+            maxStringLength: number | string;
+            /** Format: int32 */
+            maxNumber: number | string;
+        };
         /** @enum {unknown} */
         CleanupUserSet: "automatic" | "explicit";
+        CleanupVocabulary: {
+            fields: components["schemas"]["CleanupFieldVocabulary"][];
+            watchedByValues: string[];
+            resolutions: string[];
+            limits: components["schemas"]["CleanupTreeLimits"];
+        };
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
         DecideRequest: {
@@ -2432,6 +2478,8 @@ export interface components {
             genres: components["schemas"]["FacetCount"][];
             years: components["schemas"]["FacetCount"][];
             letters: components["schemas"]["FacetCount"][];
+            tags: components["schemas"]["FacetCount"][];
+            collections: components["schemas"]["FacetCount"][];
         };
         ItemImageView: {
             /** Format: uuid */
@@ -2560,6 +2608,10 @@ export interface components {
         };
         JsonElement: unknown;
         JsonObject: Record<string, never>;
+        KeepMarkPage: {
+            items: components["schemas"]["KeepMarkView"][];
+            nextCursor: null | string;
+        };
         KeepMarkView: {
             /** Format: uuid */
             id: string;
@@ -2845,6 +2897,10 @@ export interface components {
             /** Format: int64 */
             maxSizeBytes: null | number | string;
             selfTest?: null | components["schemas"]["TranscodingSelfTest"];
+        };
+        TrashEntryPage: {
+            items: components["schemas"]["TrashEntryView"][];
+            nextCursor: null | string;
         };
         TrashEntryView: {
             /** Format: uuid */
@@ -4377,6 +4433,7 @@ export interface operations {
         parameters: {
             query?: {
                 itemId?: string;
+                cursor?: string;
                 limit?: number | string;
             };
             header?: never;
@@ -4391,7 +4448,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KeepMarkView"][];
+                    "application/json": components["schemas"]["KeepMarkPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -8206,6 +8272,26 @@ export interface operations {
             };
         };
     };
+    getCleanupRuleVocabulary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupVocabulary"];
+                };
+            };
+        };
+    };
     getCleanupRule: {
         parameters: {
             query?: never;
@@ -8760,6 +8846,7 @@ export interface operations {
         parameters: {
             query?: {
                 includeDone?: boolean;
+                cursor?: string;
                 limit?: number | string;
             };
             header?: never;
@@ -8774,7 +8861,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TrashEntryView"][];
+                    "application/json": components["schemas"]["TrashEntryPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

@@ -1,5 +1,5 @@
 import type { LibraryView } from '../ui/libraries';
-import { canonicalTree, draftTree, toConditionNode, usesField, validateTree, type DraftGroup, type TreeError } from './conditions';
+import { canonicalTree, draftTree, toConditionNode, usesField, validateTree, type ConditionVocabulary, type DraftGroup, type TreeError } from './conditions';
 import { toNumber, type CleanupAction, type CleanupRuleInput, type CleanupRuleUser, type CleanupRuleView, type CleanupScope, type CleanupUserSet } from './model';
 
 /** Formularstand einer Regel. Zahlen als Text, leer = nicht gesetzt. */
@@ -60,7 +60,7 @@ export function draftFromRule(rule: CleanupRuleView): RuleDraft {
 const isInt = (text: string, min: number, max: number) => /^\d+$/.test(text.trim()) && Number(text) >= min && Number(text) <= max;
 
 /** Lokale Prüfung vor Speichern und Vorschau. Der Server bleibt maßgeblich. */
-export function validateDraft(draft: RuleDraft): { fields: FieldError[]; tree: TreeError[] } {
+export function validateDraft(vocabulary: ConditionVocabulary, draft: RuleDraft): { fields: FieldError[]; tree: TreeError[] } {
   const fields: FieldError[] = [];
   if (draft.name.trim() === '' || draft.name.trim().length > 128) fields.push({ field: 'name', key: 'errors.cleanup.rule.name_invalid' });
   if (draft.libraryIds.length === 0) fields.push({ field: 'libraryIds', key: 'admin.cleanup.editor.invalid.libraries' });
@@ -72,7 +72,7 @@ export function validateDraft(draft: RuleDraft): { fields: FieldError[]; tree: T
   if (draft.userSet === 'explicit' && (draft.users.length === 0 || draft.users.some((u) => u.mode !== 'include')))
     fields.push({ field: 'users', key: 'errors.cleanup.rule.user_invalid' });
   if (draft.action === 'moveToTrash' && usesField(draft.conditions, 'diskFreePercent')) fields.push({ field: 'action', key: 'errors.cleanup.rule.action_invalid' });
-  return { fields, tree: validateTree(draft.conditions, draft.scope) };
+  return { fields, tree: validateTree(vocabulary, draft.conditions, draft.scope) };
 }
 
 /**
@@ -80,7 +80,7 @@ export function validateDraft(draft: RuleDraft): { fields: FieldError[]; tree: T
  * `clearMaxItemsPerRun`/`clearMaxBytesPerRun: true` ohne Wert, sonst der Wert. `schedule` leeren = `""`. User als
  * ganze Liste (`[]` leert sie). Ohne `before` (Anlegen) fehlen leere Limits einfach.
  */
-export function toRuleInput(draft: RuleDraft, before?: CleanupRuleView): CleanupRuleInput {
+export function toRuleInput(vocabulary: ConditionVocabulary, draft: RuleDraft, before?: CleanupRuleView): CleanupRuleInput {
   const original = before === undefined ? undefined : draftFromRule(before);
   const input: CleanupRuleInput = {
     name: draft.name.trim(),
@@ -94,7 +94,7 @@ export function toRuleInput(draft: RuleDraft, before?: CleanupRuleView): Cleanup
     excludeContinuing: draft.excludeContinuing,
     userSet: draft.userSet,
     users: draft.users.map((u) => ({ userId: u.userId, mode: u.mode })),
-    conditions: toConditionNode(draft.conditions),
+    conditions: toConditionNode(vocabulary, draft.conditions),
   };
   if (before !== undefined) input.version = before.version;
   const schedule = draft.schedule.trim();
@@ -120,8 +120,8 @@ const usersKey = (users: readonly CleanupRuleUser[]) => sortedSet(users.map((u) 
  * Ändert der Entwurf, was eine scharfe Regel trifft? Wie `CleanupRuleService.Matching`: alles außer `name`, `enabled`,
  * `schedule`; Bibliotheken und User als Menge. Ein entferntes Limit (D115) zählt.
  */
-export function changesMatching(before: CleanupRuleView, draft: RuleDraft): boolean {
-  const input = toRuleInput(draft, before);
+export function changesMatching(vocabulary: ConditionVocabulary, before: CleanupRuleView, draft: RuleDraft): boolean {
+  const input = toRuleInput(vocabulary, draft, before);
   const maxItems = input.clearMaxItemsPerRun === true ? null : input.maxItemsPerRun ?? before.maxItemsPerRun;
   const maxBytes = input.clearMaxBytesPerRun === true ? null : input.maxBytesPerRun ?? before.maxBytesPerRun;
   return (
@@ -141,12 +141,12 @@ export function changesMatching(before: CleanupRuleView, draft: RuleDraft): bool
 }
 
 /** Vergleichsform des Entwurfs (ohne Knoten-IDs, Mengen sortiert): ungespeicherte Änderungen = andere Form als der Stand. */
-export function draftSnapshot(draft: RuleDraft): string {
+export function draftSnapshot(vocabulary: ConditionVocabulary, draft: RuleDraft): string {
   return JSON.stringify({
     ...draft,
     libraryIds: [...draft.libraryIds].sort(),
     users: [...draft.users].map((u) => `${u.userId}:${u.mode}`).sort(),
-    conditions: canonicalTree(toConditionNode(draft.conditions)),
+    conditions: canonicalTree(toConditionNode(vocabulary, draft.conditions)),
   });
 }
 

@@ -1,7 +1,12 @@
 import type { LibraryView } from '../ui/libraries';
+import type { ConditionVocabulary } from './conditions';
+import vocabularyJson from './testVocabulary.json';
 import type { CleanupCandidateView, CleanupRuleView, CleanupRunView, KeepMarkView, TrashEntryView } from './model';
 
 /* Testdaten des Bereichs (nur Tests importieren diese Datei). */
+
+/** Antwort von `GET /cleanup/rules/vocabulary`; `CleanupVocabularyWebTests` hält die Datei gleich mit dem Server. */
+export const vocabulary = vocabularyJson as ConditionVocabulary;
 
 export function rule(over: Partial<CleanupRuleView> = {}): CleanupRuleView {
   return {

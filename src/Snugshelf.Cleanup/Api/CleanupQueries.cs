@@ -106,13 +106,8 @@ public sealed class CleanupQueries(
     public async Task<CleanupCandidatePage?> ListCandidatesAsync(
         CleanupCandidateState? state, Guid? libraryId, Guid? ruleId, Guid? itemId, string? cursor, int? limit, CancellationToken cancellationToken)
     {
-        Guid? after = null;
-        if (!string.IsNullOrEmpty(cursor))
-        {
-            if (!Guid.TryParseExact(cursor, "N", out var parsed))
-                return null;
-            after = parsed;
-        }
+        if (!TryCursor(cursor, out var after))
+            return null;
         var take = Limit(limit);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var query = db.CleanupCandidates.AsNoTracking();
@@ -126,12 +121,9 @@ public sealed class CleanupQueries(
             query = query.Where(c => db.CleanupCandidateRules.Any(r => r.CandidateId == c.Id && r.RuleId == rule));
         if (after is { } last)
             query = query.Where(c => c.Id.CompareTo(last) < 0);
-        var rows = await query.OrderByDescending(c => c.Id).Take(take + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var more = rows.Count > take;
-        if (more)
-            rows.RemoveAt(rows.Count - 1);
+        var (rows, next) = Trim(await query.OrderByDescending(c => c.Id).Take(take + 1).ToListAsync(cancellationToken).ConfigureAwait(false), take, c => c.Id);
         var views = await CandidateViewsAsync(db, rows, cancellationToken).ConfigureAwait(false);
-        return new CleanupCandidatePage(views, more ? rows[^1].Id.ToString("N") : null);
+        return new CleanupCandidatePage(views, next);
     }
 
     public async Task<CleanupCandidateView?> GetCandidateAsync(Guid id, CancellationToken cancellationToken)
@@ -155,34 +147,66 @@ public sealed class CleanupQueries(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Admin-Übersicht aller Markierungen mit User, ohne Notiz.</summary>
-    public async Task<IReadOnlyList<KeepMarkView>> ListAllKeepsAsync(Guid? itemId, int? limit, CancellationToken cancellationToken)
+    /// <summary>Admin-Übersicht aller Markierungen mit User, ohne Notiz, neueste zuerst, Keyset über die ID wie die Kandidaten. Cursor unlesbar → <c>null</c>.</summary>
+    public async Task<KeepMarkPage?> ListAllKeepsAsync(Guid? itemId, string? cursor, int? limit, CancellationToken cancellationToken)
     {
+        if (!TryCursor(cursor, out var after))
+            return null;
+        var take = Limit(limit);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var marks = db.KeepMarks.AsNoTracking();
         if (itemId is { } item)
             marks = marks.Where(m => m.ItemId == item);
-        var rows = await (from mark in marks
-                          join user in db.Users on mark.UserId equals user.Id
-                          orderby mark.CreatedAt descending, mark.Id
-                          select new { mark, user.Name })
-            .Take(Limit(limit)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (after is { } last)
+            marks = marks.Where(m => m.Id.CompareTo(last) < 0);
+        var (rows, next) = Trim(await (from mark in marks
+                                       join user in db.Users on mark.UserId equals user.Id
+                                       orderby mark.Id descending
+                                       select new { mark, user.Name })
+            .Take(take + 1).ToListAsync(cancellationToken).ConfigureAwait(false), take, r => r.mark.Id);
         var titles = await TitlesAsync(db, [.. rows.Select(r => r.mark.ItemId)], cancellationToken).ConfigureAwait(false);
-        return [.. rows.Select(r => new KeepMarkView(r.mark.Id, r.mark.ItemId, titles.GetValueOrDefault(r.mark.ItemId), r.mark.UserId, r.Name,
-            r.mark.Locked, null, r.mark.ExpiresAt, r.mark.CreatedAt))];
+        return new KeepMarkPage([.. rows.Select(r => new KeepMarkView(r.mark.Id, r.mark.ItemId, titles.GetValueOrDefault(r.mark.ItemId), r.mark.UserId, r.Name,
+            r.mark.Locked, null, r.mark.ExpiresAt, r.mark.CreatedAt))], next);
     }
 
-    /// <summary>Papierkorb, neueste zuerst; erledigte (zurückgeholt, geleert) nur mit <paramref name="includeDone"/>.</summary>
-    public async Task<IReadOnlyList<TrashEntryView>> ListTrashAsync(bool includeDone, int? limit, CancellationToken cancellationToken)
+    /// <summary>Papierkorb, neueste zuerst, Keyset über die ID; erledigte (zurückgeholt, geleert) nur mit <paramref name="includeDone"/>. Cursor unlesbar → <c>null</c>.</summary>
+    public async Task<TrashEntryPage?> ListTrashAsync(bool includeDone, string? cursor, int? limit, CancellationToken cancellationToken)
     {
+        if (!TryCursor(cursor, out var after))
+            return null;
+        var take = Limit(limit);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var entries = db.TrashEntries.AsNoTracking();
         if (!includeDone)
             entries = entries.Where(e => e.RestoredAt == null && e.PurgedAt == null);
-        return await entries.OrderByDescending(e => e.Id).Take(Limit(limit))
+        if (after is { } last)
+            entries = entries.Where(e => e.Id.CompareTo(last) < 0);
+        var (rows, next) = Trim(await entries.OrderByDescending(e => e.Id).Take(take + 1)
             .Select(e => new TrashEntryView(e.Id, e.LibraryFolderId, e.ItemId, e.MediaFileId, e.Title, e.OriginalPath, e.TrashPath, e.Size,
                 e.DeletedAt, e.RestoredAt, e.PurgedAt))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+            .ToListAsync(cancellationToken).ConfigureAwait(false), take, e => e.Id);
+        return new TrashEntryPage(rows, next);
+    }
+
+    /// <summary>Cursor = letzte ID der Vorseite (GUIDv7, <c>N</c>). Leer = erste Seite, unlesbar = <c>false</c>.</summary>
+    private static bool TryCursor(string? cursor, out Guid? after)
+    {
+        after = null;
+        if (string.IsNullOrEmpty(cursor))
+            return true;
+        if (!Guid.TryParseExact(cursor, "N", out var parsed))
+            return false;
+        after = parsed;
+        return true;
+    }
+
+    /// <summary>Eine Zeile mehr gelesen als <paramref name="take"/>: gibt es sie, nennt der Cursor die letzte behaltene.</summary>
+    private static (List<T> Rows, string? Next) Trim<T>(List<T> rows, int take, Func<T, Guid> id)
+    {
+        if (rows.Count <= take)
+            return (rows, null);
+        rows.RemoveAt(rows.Count - 1);
+        return (rows, id(rows[^1]).ToString("N"));
     }
 
     private static int Limit(int? limit) => Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
@@ -197,9 +221,15 @@ public sealed class CleanupQueries(
             .ToLookup(l => l.RuleId, l => l.LibraryId);
         var users = (await db.CleanupRuleUsers.AsNoTracking().Where(u => ids.Contains(u.RuleId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToLookup(u => u.RuleId, u => new CleanupRuleUserView(u.UserId, u.Mode));
+        var lastRuns = (await db.CleanupRuns.AsNoTracking().Where(r => r.RuleId != null && ids.Contains(r.RuleId.Value))
+                .GroupBy(r => r.RuleId)
+                .Select(g => g.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id).First())
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToDictionary(r => r.RuleId!.Value, r => ToView(r, null));
         return [.. rules.Select(r => new CleanupRuleView(r.Id, r.Name, r.Enabled, r.DryRun, r.DryRunReason, r.ArmedAt, r.UserSet, r.ExcludeGuests,
             r.ActivePlaybackDays, r.ExcludeContinuing, r.Scope, CleanupConditions.Parse(r.Conditions), r.Action, r.GraceDays, r.Schedule,
-            r.MaxItemsPerRun, r.MaxBytesPerRun, [.. libraries[r.Id].Order()], [.. users[r.Id].OrderBy(u => u.UserId)], r.CreatedAt, r.ChangedAt, r.Version))];
+            r.MaxItemsPerRun, r.MaxBytesPerRun, [.. libraries[r.Id].Order()], [.. users[r.Id].OrderBy(u => u.UserId)], r.CreatedAt, r.ChangedAt, r.Version,
+            lastRuns.GetValueOrDefault(r.Id)))];
     }
 
     private static async Task<List<CleanupCandidateView>> CandidateViewsAsync(SnugshelfDbContext db, List<CleanupCandidate> candidates, CancellationToken cancellationToken)

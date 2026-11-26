@@ -1,13 +1,14 @@
 import { existsSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { addScannedLibrary, admin, apiSignInAdmin, removeLibrary, signIn } from './helpers';
+import { addScannedLibrary, apiSignInAdmin, createAdmin, removeLibrary, signInForToken } from './helpers';
 
 /**
  * Nachzug M3 (Ausstiegskriterium): Direct Play, Remux und Transcode mit echten Medien, ohne Mocks, dazu Admin „Aktivität“
  * mit einer echten Session (Zeile, Stoppen, Meldung im Player). Medien aus e2e/make-media.sh (lavfi, je Lauf erzeugt:
  * lokal von playwright.config.ts, in der CI im App-Container), Ordner `<E2E_MEDIA_PATH>/playback`. Eigenes Projekt
  * `<lauf>-media` nach `<lauf>-playback`, damit die echten Sessions die leere Aktivität in playback-admin.spec.ts nicht
- * stören. Ohne Medien (kein ffmpeg) übersprungen.
+ * stören. Ohne Medien (kein ffmpeg) übersprungen. Als eigener Admin `media-admin` (`createAdmin`, Limit `api` je User,
+ * Nachzug m4-web 7d).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -17,6 +18,7 @@ const folder = `${process.env.E2E_MEDIA_PATH ?? ''}/playback`;
 const generated = process.env.E2E_MEDIA_GENERATED === '1' || existsSync(`${folder}/Direct Probe (2021)`);
 const titles = { directPlay: 'Direct Probe', remux: 'Remux Probe', transcode: 'Transcode Probe' } as const;
 type Mode = keyof typeof titles;
+const viewer = { name: 'media-admin', password: 'media admin password 1' };
 
 let api: APIRequestContext;
 let authorization = '';
@@ -28,9 +30,13 @@ const ids: Partial<Record<Mode, string>> = {};
 test.skip(!generated, 'keine Testmedien (ffmpeg fehlt, e2e/make-media.sh)');
 
 test.beforeAll(async ({ browser, playwright, baseURL }) => {
-  test.setTimeout(240_000);
+  // Drei Aufrufe unter dem Limit `auth` (Anmelden, Einlösen, Anmelden), jeder wartet nach 429 bis zu 90 s.
+  test.setTimeout(330_000);
   api = await playwright.request.newContext({ baseURL });
-  authorization = await apiSignInAdmin(api);
+  await createAdmin(api, await apiSignInAdmin(api), viewer.name, viewer.password);
+  context = await browser.newContext({ locale: 'en-US' });
+  page = await context.newPage();
+  authorization = await signInForToken(page, viewer.name, viewer.password);
   libraryId = await addScannedLibrary(api, authorization, library, 'movies', folder);
   const list = await api.get(`api/v1/items?libraryId=${libraryId}&kind=movie`, { headers: { authorization } });
   const items = ((await list.json()) as { items: { id: string; title: string }[] }).items;
@@ -38,10 +44,6 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
     ids[mode] = items.find((i) => i.title === titles[mode])?.id;
     expect(ids[mode], `${titles[mode]} in ${library}`).toBeDefined();
   }
-
-  context = await browser.newContext({ locale: 'en-US' });
-  page = await context.newPage();
-  await signIn(page, admin.name, admin.password);
 });
 
 test.afterAll(async () => {
@@ -95,10 +97,10 @@ test('Aktivität mit echter Session: Zeile, Stoppen, Meldung im Player', async (
   await expect(activity.getByRole('heading', { name: 'Activity' })).toBeVisible();
   const row = activity.getByRole('row', { name: new RegExp(titles.transcode) });
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await expect(row).toContainText(admin.name);
+  await expect(row).toContainText(viewer.name);
   await expect(row).toContainText('Transcode');
   await expect(row).toContainText('libx264');
-  await row.getByRole('button', { name: `Stop ${titles.transcode} for ${admin.name}` }).click();
+  await row.getByRole('button', { name: `Stop ${titles.transcode} for ${viewer.name}` }).click();
   await expect(row).toHaveCount(0);
   await expect(page.getByRole('alert').filter({ hasText: 'Playback was stopped.' })).toBeVisible({ timeout: 30_000 });
   await activity.close();

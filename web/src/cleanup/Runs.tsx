@@ -1,3 +1,4 @@
+import { unwrap } from '../api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -8,14 +9,14 @@ import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
 import { Confirm } from './Dialogs';
 import { cleanupKeys } from './keys';
-import { listLimit, toNumber, unwrapCleanup, type CleanupRuleView, type CleanupRunView } from './model';
+import { listLimit, toNumber, type CleanupRuleView, type CleanupRunView } from './model';
 import { useRules } from './RuleList';
 
 function useRuns() {
   const { api } = useServices();
   return useQuery({
     queryKey: cleanupKeys.runs(undefined, listLimit),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/runs', { params: { query: { limit: listLimit } } })),
+    queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/runs', { params: { query: { limit: listLimit } } })),
   });
 }
 
@@ -110,8 +111,8 @@ export function PausedRun({ run, label }: { readonly run: CleanupRunView; readon
   const decide = useMutation({
     mutationFn: async (what: 'approve' | 'discard') =>
       what === 'approve'
-        ? unwrapCleanup(await api.POST('/api/v1/cleanup/runs/{id}/approve', { params: { path: { id: run.id } } }))
-        : unwrapCleanup(await api.POST('/api/v1/cleanup/runs/{id}/discard', { params: { path: { id: run.id } } })),
+        ? unwrap(await api.POST('/api/v1/cleanup/runs/{id}/approve', { params: { path: { id: run.id } } }))
+        : unwrap(await api.POST('/api/v1/cleanup/runs/{id}/discard', { params: { path: { id: run.id } } })),
     onSuccess: (view) => {
       setConfirm(null);
       client.setQueryData(cleanupKeys.run(view.id), view);
@@ -165,7 +166,7 @@ export function RunDetailPage({ id }: { readonly id: string }) {
   const { api } = useServices();
   const run = useQuery({
     queryKey: cleanupKeys.run(id),
-    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/runs/{id}', { params: { path: { id } } })),
+    queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/runs/{id}', { params: { path: { id } } })),
   });
   const rules = useRules();
   const label = useRunLabels(rules.data);

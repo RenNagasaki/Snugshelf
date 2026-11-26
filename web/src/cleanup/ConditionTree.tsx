@@ -4,31 +4,32 @@ import {
   appendChild,
   childPath,
   fieldsFor,
-  historyFields,
   newGroup,
   newLeaf,
   opsFor,
   removeNode,
-  resolutions,
   specOf,
-  treeLimits,
   updateNode,
-  watchedByValues,
+  valueKindOf,
+  treeLimits,
+  type ConditionVocabulary,
   type DraftGroup,
   type DraftLeaf,
   type DraftNode,
   type TreeError,
+  type ValueKind,
 } from './conditions';
 import type { CleanupScope } from './model';
 
 interface TreeProps {
+  readonly vocabulary: ConditionVocabulary;
   readonly root: DraftGroup;
   readonly scope: CleanupScope;
   readonly onChange: (root: DraftGroup) => void;
   /** Lokale Fehler und der Pfad aus `problem.path` des Servers. */
   readonly errors: readonly TreeError[];
-  /** Vorschläge für `genre` aus `GET /items/facets` der gewählten Bibliotheken. */
-  readonly genres?: readonly string[];
+  /** Vorschläge je Feld (`suggestionsFor`: Genres, Tags, Collections der gewählten Bibliotheken). */
+  readonly suggestions?: ReadonlyMap<string, readonly string[]>;
   /** Eine gewählte Bibliothek hat noch keine `HistoryBaselineAt` (Hinweis an Historien-Feldern, H-3). */
   readonly historyMissing?: boolean;
 }
@@ -71,11 +72,13 @@ export function ConditionTree(props: TreeProps) {
         </p>
       )}
       <Group node={props.root} path="" label="" depth={1} parent={null} previous={null} context={context} />
-      <datalist id={listId}>
-        {(props.genres ?? []).map((genre) => (
-          <option key={genre} value={genre} />
-        ))}
-      </datalist>
+      {[...(props.suggestions ?? new Map<string, readonly string[]>())].map(([field, values]) => (
+        <datalist key={field} id={`${listId}-${field}`}>
+          {values.map((value) => (
+            <option key={value} value={value} />
+          ))}
+        </datalist>
+      ))}
     </div>
   );
 }
@@ -104,14 +107,14 @@ function Group({
   const { t } = useTranslation();
   const [field, setField] = useState('');
   const childTopLevel = depth === 1 && node.group === 'and';
-  const fields = fieldsFor(context.scope, childTopLevel);
-  const full = context.total >= treeLimits.maxNodes;
+  const fields = fieldsFor(context.vocabulary, context.scope, childTopLevel);
+  const full = context.total >= treeLimits(context.vocabulary).maxNodes;
   const name = label === '' ? t('admin.cleanup.tree.root') : t('admin.cleanup.tree.group', { n: label });
   const error = path === '' ? undefined : context.errors.find((e) => e.path === path);
   const add = () => {
-    const spec = specOf(field || (fields[0]?.field ?? ''));
+    const spec = specOf(context.vocabulary, field || (fields[0]?.field ?? ''));
     if (spec === undefined) return;
-    context.onChange(appendChild(context.root, node.id, newLeaf(spec, childTopLevel)));
+    context.onChange(appendChild(context.root, node.id, newLeaf(context.vocabulary, spec, childTopLevel)));
   };
   return (
     <fieldset className="cleanup-group" data-node-id={node.id} tabIndex={-1}>
@@ -170,7 +173,7 @@ function Group({
         <button type="button" disabled={full || fields.length === 0} onClick={add}>
           {t('admin.cleanup.tree.addCondition', { group: name })}
         </button>
-        {depth < treeLimits.maxDepth && (
+        {depth < treeLimits(context.vocabulary).maxDepth && (
           <button
             type="button"
             disabled={full}
@@ -215,7 +218,8 @@ function Leaf({
   context: Context;
 }) {
   const { t, i18n } = useTranslation();
-  const spec = specOf(node.field);
+  const spec = specOf(context.vocabulary, node.field);
+  const kind = spec === undefined ? undefined : valueKindOf(spec);
   const error = context.errors.find((e) => e.path === path);
   const errorId = useId();
   const set = (patch: Partial<DraftLeaf>) => {
@@ -244,7 +248,7 @@ function Leaf({
           </option>
         ))}
       </select>
-      {node.op !== 'never' && spec !== undefined && <ValueInput leaf={node} kind={spec.kind} label={valueLabel} listId={context.listId} invalid={invalid('value')} onChange={(value) => { set({ value }); }} />}
+      {node.op !== 'never' && kind !== undefined && <ValueInput vocabulary={context.vocabulary} leaf={node} kind={kind} label={valueLabel} listId={context.suggestions?.has(node.field) === true ? `${context.listId}-${node.field}` : undefined} invalid={invalid('value')} onChange={(value) => { set({ value }); }} />}
       <button
         type="button"
         className="danger"
@@ -255,7 +259,7 @@ function Leaf({
         {t('admin.cleanup.tree.removeCondition', { n: label })}
       </button>
       {i18n.exists(help) && <p className="hint">{t(help)}</p>}
-      {context.historyMissing === true && historyFields.has(node.field) && <p className="hint">{t('admin.cleanup.tree.historyMissing')}</p>}
+      {context.historyMissing === true && spec?.history === true && <p className="hint">{t('admin.cleanup.tree.historyMissing')}</p>}
       {error !== undefined && (
         <p id={errorId} className="error" role="alert">
           {t(error.key ?? 'errors.cleanup.rule.condition_invalid')}
@@ -266,6 +270,7 @@ function Leaf({
 }
 
 function ValueInput({
+  vocabulary,
   leaf,
   kind,
   label,
@@ -273,10 +278,11 @@ function ValueInput({
   invalid,
   onChange,
 }: {
+  vocabulary: ConditionVocabulary;
   leaf: DraftLeaf;
-  kind: NonNullable<ReturnType<typeof specOf>>['kind'];
+  kind: ValueKind;
   label: string;
-  listId: string;
+  listId: string | undefined;
   invalid: object;
   onChange: (value: string) => void;
 }) {
@@ -297,7 +303,7 @@ function ValueInput({
           type="number"
           aria-label={label}
           min={0}
-          max={treeLimits.maxNumber}
+          max={treeLimits(vocabulary).maxNumber}
           step="any"
           value={leaf.value}
           {...invalid}
@@ -309,15 +315,15 @@ function ValueInput({
     case 'bool':
       return select(['true', 'false'], (v) => t(`admin.cleanup.tree.${v === 'true' ? 'yes' : 'no'}`));
     case 'watchedBy':
-      return select(watchedByValues, (v) => t(`admin.cleanup.watchedBy.${v}`));
+      return select(vocabulary.watchedByValues, (v) => t(`admin.cleanup.watchedBy.${v}`));
     case 'resolution':
-      return select(resolutions, (v) => (v === 'sd' ? t('admin.cleanup.tree.sd') : v));
+      return select(vocabulary.resolutions, (v) => (v === 'sd' ? t('admin.cleanup.tree.sd') : v));
     case 'stringList':
       return (
         <input
           type="text"
           aria-label={label}
-          {...(leaf.field === 'genre' ? { list: listId } : {})}
+          {...(listId === undefined ? {} : { list: listId })}
           value={leaf.value}
           {...invalid}
           onChange={(e) => {
