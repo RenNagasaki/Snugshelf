@@ -20,8 +20,8 @@ public enum CleanupDiscardOutcome
 }
 
 /// <summary>
-/// Lesende Seite der Lösch-API (M4 Welle 0b-2) und <c>discard</c>. Titel kommen nur über <c>VisibleItemsFor</c>
-/// (Admin-Sicht bzw. die des Users), nie direkt aus <c>db.Items</c>. Die Pläne der Welle 1 bringen die schreibenden Dienste.
+/// Lesende Seite der Lösch-API (M4 Welle 0b-2) und <c>discard</c>. Titel für den User über <c>VisibleItemsFor</c>,
+/// in der Admin-Sicht direkt aus <c>db.Items</c> (auch entfernte, <c>ItemVisibilityTests</c>). Die Pläne der Welle 1 bringen die schreibenden Dienste.
 /// </summary>
 public sealed class CleanupQueries(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -243,13 +243,16 @@ public sealed class CleanupQueries(
             c.CreatedAt, c.ChangedAt, c.Version))];
     }
 
-    /// <summary>Titel in Admin-Sicht (auch entfernte Items fehlen dort nicht: Kandidaten zeigen auf aktive Items).</summary>
+    /// <summary>
+    /// Titel für Admins, auch entfernter Items und solcher in Bibliotheken im Löschen: Kandidaten im Zustand <c>Deleted</c> zeigen
+    /// auf Items mit <c>RemovedAt</c>. Die Zeile bleibt, solange ein Kandidat oder eine Markierung auf sie zeigt (FK <c>RESTRICT</c>).
+    /// </summary>
     private static async Task<Dictionary<Guid, string>> TitlesAsync(SnugshelfDbContext db, List<Guid> itemIds, CancellationToken cancellationToken)
     {
         var ids = itemIds.Distinct().ToList();
         if (ids.Count == 0)
             return [];
-        return await db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty)).Where(i => ids.Contains(i.Id))
+        return await db.Items.AsNoTracking().Where(i => ids.Contains(i.Id))
             .Select(i => new { i.Id, i.Title }).ToDictionaryAsync(i => i.Id, i => i.Title, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -28,6 +28,32 @@ public sealed class CleanupApiTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Deleted_candidates_and_admin_keeps_show_the_title_of_the_removed_item(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var removed = await host.AddItemAsync(library.Id, ItemKind.Movie, "Weg");
+        var candidate = new CleanupCandidate
+        {
+            ItemId = removed.Id, LibraryId = library.Id, State = CleanupCandidateState.Deleted, DeleteAt = T0, Action = CleanupAction.MoveToTrash,
+            CreatedAt = T0, ChangedAt = T0,
+        };
+        await using (var db = await host.ContextAsync())
+        {
+            await db.Items.Where(i => i.Id == removed.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.RemovedAt, T0), Ct);
+            db.CleanupCandidates.Add(candidate);
+            db.KeepMarks.Add(new KeepMark { ItemId = removed.Id, UserId = host.AdminId, Locked = true, CreatedAt = T0 });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var deleted = await host.ReadAsync<CleanupCandidatePage>(await host.SendAsync(HttpMethod.Get, "/cleanup/candidates?state=deleted"));
+        Assert.Equal((candidate.Id, "Weg"), (Assert.Single(deleted.Items).Id, deleted.Items[0].Title));
+        Assert.Equal("Weg", (await host.ReadAsync<CleanupCandidateView>(await host.SendAsync(HttpMethod.Get, $"/cleanup/candidates/{candidate.Id}"))).Title);
+        Assert.Equal("Weg", Assert.Single((await host.ReadAsync<KeepMarkPage>(await host.SendAsync(HttpMethod.Get, "/cleanup/keeps"))).Items).Title);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Read_endpoints_discard_and_placeholders(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);

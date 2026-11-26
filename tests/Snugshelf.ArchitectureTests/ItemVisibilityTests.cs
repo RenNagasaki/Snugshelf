@@ -30,6 +30,7 @@ public class ItemVisibilityTests
         ["Snugshelf.Cleanup.Runs.CleanupRunner"] = "Lauf cleanup-run: Titel und Bibliothek fälliger Kandidaten, auch für niemanden sichtbare (m4-candidates), Job",
         ["Snugshelf.Cleanup.Actions.Files.CleanupFileSet"] = "Nachkommen und Titel für TrashEntry beim Verschieben und Löschen (m4-actions), Job",
         ["Snugshelf.Cleanup.Actions.DeleteViaArr.DeleteViaArrAction"] = "externe IDs des Kandidaten-Items und der Serie für den Abgleich mit *arr (m4-arr-delete), Job",
+        ["Snugshelf.Cleanup.Api.CleanupQueries"] = "Titel für Kandidaten und Markierungen in der Admin-Sicht, auch entfernter Items (Kandidaten im Zustand deleted), nur Admins",
         ["Snugshelf.Data.Cleanup.KeepExportPart"] = "Export keeps: nur die Art der eigenen Markierungen, ohne Titel, auch unsichtbare (D96, D101, M4 Welle 0a)",
         ["Snugshelf.Import.Export.UserExporter"] = "Auskunft Art. 15, nur Items der eigenen Events und States, auch unsichtbare (m35-sources, D96)",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",

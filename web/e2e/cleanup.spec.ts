@@ -182,10 +182,11 @@ test('Papierkorb: Schonfrist 0 verschiebt im selben Lauf, Zurückholen bringt di
   await waitForJob(page.request, authorization, ((await run.json()) as { jobId: string }).jobId);
 
   await page.goto('admin/cleanup/candidates');
-  // Verschobene Items sind entfernt: die Liste nennt sie ohne Titel (nur über `VisibleItemsFor`), deshalb über die Regel.
+  // Verschobene Items sind entfernt, die Admin-Liste nennt trotzdem ihren Titel. Die erste Regel hat zu denselben Filmen
+  // schon Kandidaten (`released`, `kept`), deshalb Titel und Regel.
   const trashed = page.getByRole('table', { name: 'Candidates' }).getByRole('row').filter({ hasText: 'Trash now' });
   await expect(trashed).toHaveCount(2);
-  for (const row of await trashed.all()) await expect(row).toContainText('deleted');
+  for (const title of titles) await expect(trashed.filter({ hasText: title })).toContainText('deleted');
 
   await tab('Trash').click();
   const trash = page.getByRole('table', { name: 'Trash' });

@@ -7,8 +7,7 @@ import { ErrorText, Notice } from '../ui/forms';
 import { useItemDetail } from '../ui/itemDetail';
 import { JobStatus, useJobErrorText } from '../ui/jobStatus';
 import {
-  BatchMatchError,
-  batchError,
+  batchEntryErrors,
   canMarkNoMatch,
   canRelease,
   confirmSuggestions,
@@ -221,16 +220,15 @@ export function SourceItems({ source }: { readonly source: ImportSourceView }) {
   });
   const batch = useMutation({
     mutationFn: async (plan: BatchPlan) => {
-      const result = await api.POST('/api/v1/import/sources/{id}/items/match', { params: { path: { id: source.id } }, body: { items: plan.items } });
-      if (result.error !== undefined || !result.response.ok) throw batchError(result.response.status, result.error);
-      return { jobId: result.data.jobId, skipped: plan.skipped };
+      const accepted = unwrap(await api.POST('/api/v1/import/sources/{id}/items/match', { params: { path: { id: source.id } }, body: { items: plan.items } }));
+      return { jobId: accepted.jobId, skipped: plan.skipped };
     },
     onMutate: () => { setJob(null); },
     onSuccess: (accepted) => { started(accepted.jobId, accepted.skipped); },
   });
   const busy = single.isPending || release.isPending || batch.isPending;
   const error = single.error ?? release.error ?? batch.error;
-  const entryErrors = new Map(batch.error instanceof BatchMatchError ? batch.error.errors.map((e) => [e.sourceItemId, e.code] as const) : []);
+  const entryErrors = new Map(batchEntryErrors(batch.error).map((e) => [e.sourceItemId, e.code] as const));
   const toggle = (id: string) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id);

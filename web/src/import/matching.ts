@@ -1,5 +1,5 @@
 import type { components } from '../api/schema.gen';
-import { ApiError, toProblem } from '../api/problem';
+import { problemExtension } from '../api/problem';
 import type { ImportSourceView } from './model';
 
 /** DTOs der manuellen Zuordnung (`ImportMatchEndpoints`, D49, D104). */
@@ -95,35 +95,18 @@ export interface BatchEntryError {
   readonly code: string;
 }
 
-/** 400 `import.batch_invalid` mit `errors` je Eintrag: alles oder nichts, angewandt wurde nichts. */
-export class BatchMatchError extends ApiError {
-  constructor(
-    status: number,
-    code: string,
-    readonly errors: readonly BatchEntryError[],
-  ) {
-    super({ status, code });
-    this.name = 'BatchMatchError';
-  }
-}
-
-/** Liest `errors` aus der Problem-Antwort der Sammel-Route, unbrauchbare Einträge fallen weg. */
-export function parseBatchErrors(error: unknown): BatchEntryError[] {
-  if (typeof error !== 'object' || error === null) return [];
-  const list = (error as Record<string, unknown>).errors;
+/**
+ * Fehler je Eintrag aus der Erweiterung `errors` (400 `import.batch_invalid`: alles oder nichts, angewandt wurde nichts),
+ * unbrauchbare Einträge fallen weg. Andere Fehler → leer.
+ */
+export function batchEntryErrors(error: unknown): BatchEntryError[] {
+  const list = problemExtension(error, 'errors');
   if (!Array.isArray(list)) return [];
   return list.flatMap((entry: unknown) => {
     if (typeof entry !== 'object' || entry === null) return [];
     const { sourceItemId, code } = entry as Record<string, unknown>;
     return typeof sourceItemId === 'string' && typeof code === 'string' ? [{ sourceItemId, code }] : [];
   });
-}
-
-/** Fehler der Sammel-Route als Ausnahme: mit Einträgen als {@link BatchMatchError}, sonst wie `unwrap`. */
-export function batchError(status: number, error: unknown): ApiError {
-  const problem = toProblem(status, error);
-  const errors = parseBatchErrors(error);
-  return errors.length > 0 ? new BatchMatchError(status, problem.code, errors) : new ApiError(problem);
 }
 
 /** Auswahl nach einem Seitenwechsel oder Neuladen: nur Ids, die noch in der Liste stehen. */

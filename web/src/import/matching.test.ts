@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError, toProblem } from '../api/problem';
 import {
-  batchError,
-  BatchMatchError,
+  batchEntryErrors,
   canMarkNoMatch,
   canRelease,
   confirmSuggestions,
@@ -9,7 +9,6 @@ import {
   itemQuery,
   keepSelected,
   markNoMatch,
-  parseBatchErrors,
   queryEnum,
   targetLibraries,
   type ImportSourceItemView,
@@ -51,14 +50,12 @@ describe('manuelle Zuordnung (Modell)', () => {
     expect(canRelease(rows[0] as ImportSourceItemView)).toBe(false);
   });
 
-  it('liest errors der Sammel-Route', () => {
+  it('liest errors der Sammel-Route aus den Erweiterungen des Fehlers', () => {
     const body = { code: 'import.batch_invalid', errors: [{ sourceItemId: 's1', code: 'import.kind_mismatch' }, { sourceItemId: 2 }, null] };
-    expect(parseBatchErrors(body)).toEqual([{ sourceItemId: 's1', code: 'import.kind_mismatch' }]);
-    const error = batchError(400, body);
-    expect(error).toBeInstanceOf(BatchMatchError);
-    expect(error.problem.code).toBe('import.batch_invalid');
-    expect(batchError(400, { code: 'import.batch_too_large' })).not.toBeInstanceOf(BatchMatchError);
-    expect(parseBatchErrors('kaputt')).toEqual([]);
+    expect(batchEntryErrors(new ApiError(toProblem(400, body)))).toEqual([{ sourceItemId: 's1', code: 'import.kind_mismatch' }]);
+    expect(batchEntryErrors(new ApiError(toProblem(400, { code: 'import.batch_too_large' })))).toEqual([]);
+    expect(batchEntryErrors(new ApiError(toProblem(400, { code: 'import.batch_invalid', errors: 'kaputt' })))).toEqual([]);
+    expect(batchEntryErrors(body)).toEqual([]);
   });
 
   it('behält nur Auswahl, die noch in der Liste steht', () => {
