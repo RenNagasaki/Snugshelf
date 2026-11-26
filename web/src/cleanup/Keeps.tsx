@@ -1,0 +1,135 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useServices } from '../app/context';
+import { ErrorText } from '../ui/forms';
+import { formatDay } from '../ui/format';
+import { itemKeys } from '../ui/items';
+import { useMe } from '../ui/me';
+import { cleanupKeys } from './keys';
+import { countedKeeps, isExpired, listLimit, toNumber, unwrapCleanup, type KeepMarkView } from './model';
+
+/** Markierung entfernen (eigene, mit `locked` den Admin-Schutz), danach Listen und Detail neu. */
+function useUnkeep() {
+  const { api } = useServices();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ itemId, locked }: { itemId: string; locked: boolean }) => {
+      unwrapCleanup(await api.DELETE('/api/v1/items/{id}/keep', { params: { path: { id: itemId }, query: locked ? { locked: true } : {} } }));
+      return itemId;
+    },
+    onSuccess: (itemId) => {
+      void client.invalidateQueries({ queryKey: ['cleanup', 'keeps'] });
+      void client.invalidateQueries({ queryKey: cleanupKeys.candidatesPrefix });
+      void client.invalidateQueries({ queryKey: itemKeys.detail(itemId) });
+    },
+  });
+}
+
+/**
+ * `/admin/cleanup/keeps`: alle Markierungen ohne Notizen, Admin-Schutz aufheben. Ohne Cursor (M-8): genau 500 Zeilen
+ * heißt gekürzt. Fremde Markierungen ohne Schutz löscht der Admin nicht (D39/D105).
+ */
+export function AdminKeepsPage() {
+  const { t, i18n } = useTranslation();
+  const { api } = useServices();
+  const keeps = useQuery({
+    queryKey: cleanupKeys.keeps(),
+    queryFn: async () => unwrapCleanup(await api.GET('/api/v1/cleanup/keeps', { params: { query: { limit: listLimit } } })),
+  });
+  const unkeep = useUnkeep();
+  const [now] = useState(() => Date.now());
+  return (
+    <section aria-labelledby="cleanup-keeps-title">
+      <h2 id="cleanup-keeps-title">{t('admin.cleanup.keeps.title')}</h2>
+      <ErrorText error={keeps.error ?? unkeep.error} />
+      {keeps.isSuccess && keeps.data.length === 0 && <p>{t('admin.cleanup.keeps.empty')}</p>}
+      {keeps.isSuccess && keeps.data.length > 0 && (
+        <table>
+          <caption>{t('admin.cleanup.keeps.title')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.cleanup.candidates.item')}</th>
+              <th scope="col">{t('admin.cleanup.keeps.user')}</th>
+              <th scope="col">{t('admin.cleanup.keeps.locked')}</th>
+              <th scope="col">{t('admin.cleanup.keeps.expires')}</th>
+              <th scope="col">{t('admin.cleanup.candidates.actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {keeps.data.map((keep) => (
+              <tr key={keep.id}>
+                <th scope="row">
+                  <Link to="/item/$id" params={{ id: keep.itemId }}>
+                    {keep.title ?? keep.itemId}
+                  </Link>
+                </th>
+                <td>{keep.userName ?? '–'}</td>
+                <td>{keep.locked ? t('admin.cleanup.keeps.yes') : t('admin.cleanup.keeps.no')}</td>
+                <td>
+                  {formatDay(keep.expiresAt, i18n.language)}
+                  {isExpired(keep, now) && ` (${t('cleanup.keeps.expired')})`}
+                </td>
+                <td>
+                  {keep.locked && (
+                    <button type="button" disabled={unkeep.isPending} onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: true }); }}>
+                      {t('cleanup.keep.unlockOf', { title: keep.title ?? keep.itemId })}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {keeps.data?.length === listLimit && <p className="hint">{t('admin.cleanup.truncated')}</p>}
+    </section>
+  );
+}
+
+/** `/keeps`: eigene Markierungen mit Notiz und Ablauf, Entfernen je Zeile, Kontingent („3 von 20“) bei `maxKeepMarks` > 0. */
+export function KeepsPage() {
+  const { t, i18n } = useTranslation();
+  const { api } = useServices();
+  const me = useMe();
+  const keeps = useQuery({ queryKey: cleanupKeys.myKeeps, queryFn: async () => unwrapCleanup(await api.GET('/api/v1/users/me/keeps')) });
+  const unkeep = useUnkeep();
+  const [now] = useState(() => Date.now());
+  const quota = toNumber(me.data?.maxKeepMarks);
+  return (
+    <section aria-labelledby="keeps-title">
+      <h2 id="keeps-title">{t('cleanup.keeps.title')}</h2>
+      <ErrorText error={keeps.error ?? unkeep.error} />
+      {quota > 0 && keeps.data !== undefined && <p role="status">{t('cleanup.keeps.quota', { used: countedKeeps(keeps.data, now), max: quota })}</p>}
+      {keeps.isSuccess && keeps.data.length === 0 && <p>{t('cleanup.keeps.empty')}</p>}
+      <ul className="plain-list">
+        {(keeps.data ?? []).map((keep) => (
+          <li key={keep.id}>
+            <KeepLine keep={keep} expired={isExpired(keep, now)} locale={i18n.language} />{' '}
+            {!keep.locked && (
+              <button type="button" disabled={unkeep.isPending} onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: false }); }}>
+                {t('cleanup.keeps.removeOf', { title: keep.title ?? keep.itemId })}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function KeepLine({ keep, expired, locale }: { readonly keep: KeepMarkView; readonly expired: boolean; readonly locale: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Link to="/item/$id" params={{ id: keep.itemId }}>
+        {keep.title ?? keep.itemId}
+      </Link>
+      {keep.locked && ` · ${t('cleanup.keeps.locked')}`}
+      {keep.expiresAt != null && ` · ${t('cleanup.keeps.until', { date: formatDay(keep.expiresAt, locale) })}`}
+      {expired && ` · ${t('cleanup.keeps.expired')}`}
+      {keep.reason != null && keep.reason !== '' && ` · ${keep.reason}`}
+    </>
+  );
+}

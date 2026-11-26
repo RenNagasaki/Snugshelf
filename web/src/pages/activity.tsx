@@ -7,7 +7,7 @@ import { useServerEvent, useServices } from '../app/context';
 import { PlaybackEventTypes } from '../player/sessionEvents';
 import { formatTicks } from '../player/time';
 import { ErrorText } from '../ui/forms';
-import { formatDate } from '../ui/format';
+import { formatDate, formatGigabytes } from '../ui/format';
 import '../player/player.css';
 
 type ActivityView = components['schemas']['ActivityView'];
@@ -25,10 +25,6 @@ export function activityTitle(row: Pick<ActivityView, 'itemTitle' | 'showTitle' 
   const pad = (n: number | string | null | undefined) => (n == null ? '?' : String(n).padStart(2, '0'));
   const code = row.seasonNumber == null && row.episodeNumber == null ? null : `S${pad(row.seasonNumber)}E${pad(row.episodeNumber)}`;
   return [row.showTitle, code, row.itemTitle].filter((p) => p !== null && p !== '').join(' · ');
-}
-
-function formatGigabytes(bytes: number | string, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 }).format(Number(bytes) / 1e9);
 }
 
 function TranscodingSummary({ status }: { readonly status: TranscodingStatus }) {
