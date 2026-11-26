@@ -126,7 +126,7 @@ public sealed class KeepService(IDbContextFactory<SnugshelfDbContext> contexts, 
                     return new KeepResult(KeepOutcome.QuotaExceeded);
                 mark = new KeepMark { ItemId = itemId, UserId = userId, Locked = locked, Reason = request.Reason, ExpiresAt = request.ExpiresAt, CreatedAt = now };
                 db.KeepMarks.Add(mark);
-                CleanupAudit.Add(db, CleanupAuditAction.Kept, itemId, null, null, userId, now, Detail(mark));
+                CleanupAudit.Add(db, CleanupAuditAction.KeepAdded, itemId, null, null, userId, now, Detail(mark));
             }
             else if (!locked || mark.UserId == userId)
             {

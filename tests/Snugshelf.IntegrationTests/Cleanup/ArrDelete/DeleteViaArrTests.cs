@@ -301,7 +301,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task An_unreachable_or_rejecting_arr_fails_with_arr_unavailable_and_touches_no_file(DatabaseKind kind)
+    public async Task An_unreachable_arr_fails_with_arr_unavailable_before_deleting_and_only_a_failed_unmonitor_still_ends_deleted(DatabaseKind kind)
     {
         await using var h = await ArrDeleteHost.StartAsync(kind, postgres);
         var movie = await h.CandidateAsync("movie", CleanupScope.Movie);
@@ -315,16 +315,16 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         Assert.True(File.Exists(h.Files[311].Path));
         Assert.True(File.Exists(h.Files[312].Path));
 
-        // 401 beim Unmonitor nach dem Löschen: Abbruch mit arr_unavailable, die Pflicht bleibt für den nächsten Lauf.
+        // D110: 401 beim Unmonitor nach dem Löschen: die Dateien sind weg, der Kandidat ist Deleted, die Pflicht bleibt für den nächsten Lauf.
         h.Arr.Down = false;
         var episode = await h.CandidateAsync("s1e1", CleanupScope.Episode);
         h.Scenario.Intercept = r => r.Path == "/api/v3/episode/monitor" ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : null;
 
         var unmonitor = await h.RunAsync(episode, CleanupScope.Episode);
 
-        Assert.Equal((false, CleanupErrors.ArrUnavailable), (unmonitor.Succeeded, unmonitor.FailedCode));
+        Assert.Equal((true, (string?)null), (unmonitor.Succeeded, unmonitor.FailedCode));
         var row = await h.CandidateRowAsync(episode);
-        Assert.Equal((CleanupCandidateState.Failed, CleanupStep.FilesDeleted), (row.State, row.Step));
+        Assert.Equal((CleanupCandidateState.Deleted, CleanupStep.Done, (string?)null), (row.State, row.Step, row.LastError));
         Assert.Equal(episode, Assert.Single(await h.DutiesAsync()).CandidateId);
         Assert.Equal(["sonarr DELETE /api/v3/episodefile/411", "sonarr PUT /api/v3/episode/monitor"], h.Writes());
     }

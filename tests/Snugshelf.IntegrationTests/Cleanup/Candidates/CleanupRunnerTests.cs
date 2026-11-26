@@ -5,6 +5,7 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Import;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
@@ -169,19 +170,113 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Resume_releases_an_executing_candidate_that_no_rule_matches_any_more(DatabaseKind kind)
+    public async Task Resume_releases_an_executing_candidate_that_deleted_nothing_yet_when_no_rule_matches_any_more(DatabaseKind kind)
     {
         var s = await SeedAsync(kind, postgres, graceDays: 0);
         await using var host = s.Host;
-        host.Actions[CleanupAction.DeleteFiles].ThrowAtStep = CleanupStep.FilesDeleting;
+        host.Actions[CleanupAction.DeleteFiles].ThrowAtStep = CleanupStep.None;
         await host.RunRuleAsync(s.Rule.Id);
         host.Matcher.Miss(s.Rule.Id, s.Item.Id);
 
         await host.RunTriggerAsync(CleanupRunTrigger.Resume);
 
         var candidate = await host.CandidateAsync(s.Item.Id);
-        Assert.Equal((CleanupCandidateState.Released, CleanupReleaseReasons.Rule, 1), (candidate.State, candidate.ReleasedReason, CleanupFiles.Read(candidate.FilesDeleted).Count));
-        Assert.Equal(2, host.Actions[CleanupAction.DeleteFiles].Steps.Count);
+        Assert.Equal((CleanupCandidateState.Released, CleanupReleaseReasons.Rule, 0), (candidate.State, candidate.ReleasedReason, CleanupFiles.Read(candidate.FilesDeleted).Count));
+        Assert.Single(host.Actions[CleanupAction.DeleteFiles].Steps);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Resume_finishes_a_half_deleted_candidate_without_recheck_even_if_the_rule_misses_and_a_keep_mark_appeared(DatabaseKind kind)
+    {
+        // D108: Nach der ersten gelöschten Datei kann der Teil-Scan das Item schon entfernt haben; die Regel träfe dann nicht mehr.
+        var s = await SeedAsync(kind, postgres, graceDays: 0);
+        await using var host = s.Host;
+        var action = host.Actions[CleanupAction.DeleteFiles];
+        action.ThrowAtStep = CleanupStep.FilesDeleting;
+        await host.RunRuleAsync(s.Rule.Id);
+        host.Matcher.Miss(s.Rule.Id, s.Item.Id);
+        await using (var db = await host.ContextAsync())
+        {
+            db.KeepMarks.Add(new KeepMark { ItemId = s.Item.Id, UserId = host.AdminId, Locked = true, CreatedAt = host.Now });
+            await db.SaveChangesAsync(Ct);
+        }
+        var (recheck, syncs) = (host.Matcher.Calls.Count, host.Sync.Calls.Count);
+
+        var job = await host.RunTriggerAsync(CleanupRunTrigger.Resume);
+
+        var candidate = await host.CandidateAsync(s.Item.Id);
+        Assert.Equal((CleanupCandidateState.Deleted, 2), (candidate.State, CleanupFiles.Read(candidate.FilesDeleted).Count));
+        Assert.Equal(recheck, host.Matcher.Calls.Count);
+        Assert.Equal(syncs, host.Sync.Calls.Count);
+        Assert.Equal(1, JobResults.Read(job.Result)!["cleanup.resumed"]);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Resume_holds_an_executing_candidate_that_deleted_nothing_while_its_import_source_is_unreachable(DatabaseKind kind)
+    {
+        var s = await SeedAsync(kind, postgres, graceDays: 0);
+        await using var host = s.Host;
+        var action = host.Actions[CleanupAction.DeleteFiles];
+        action.ThrowAtStep = CleanupStep.None;
+        await host.RunRuleAsync(s.Rule.Id);
+        var source = new ImportSource { Type = "plex", Name = "plex-a", SourceInstanceKey = "plex-a", ParallelMode = true, CreatedAt = host.Now };
+        await using (var db = await host.ContextAsync())
+        {
+            db.ImportSources.Add(source);
+            db.ImportSourceLibraries.Add(new ImportSourceLibrary { ImportSourceId = source.Id, SourceLibraryKey = "1", LibraryId = s.Library.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+        host.Sync.Handler = _ => Task.FromResult<IReadOnlyList<HistorySyncResult>>([new HistorySyncResult(source.Id, HistorySyncOutcome.Unreachable, [])]);
+        var syncs = host.Sync.Calls.Count;
+
+        var job = await host.RunTriggerAsync(CleanupRunTrigger.Resume);
+
+        Assert.Equal((CleanupCandidateState.Executing, CleanupStep.None), ((await host.CandidateAsync(s.Item.Id)).State, (await host.CandidateAsync(s.Item.Id)).Step));
+        Assert.Equal([s.Item.Id], host.Sync.Calls.Skip(syncs).Single());
+        Assert.Single(action.Steps);
+        Assert.Equal(1, JobResults.Read(job.Result)!["cleanup.resume-held-back"]);
+
+        host.Sync.Handler = _ => Task.FromResult<IReadOnlyList<HistorySyncResult>>([new HistorySyncResult(source.Id, HistorySyncOutcome.Current, [])]);
+        await host.RunTriggerAsync(CleanupRunTrigger.Resume);
+
+        Assert.Equal(CleanupCandidateState.Deleted, (await host.CandidateAsync(s.Item.Id)).State);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_candidate_whose_action_throws_three_times_ends_failed_with_a_notice_and_is_not_resumed_again(DatabaseKind kind)
+    {
+        // D109: Ohne Grenze bliebe er für immer Executing.
+        var s = await SeedAsync(kind, postgres, graceDays: 0);
+        await using var host = s.Host;
+        var action = host.Actions[CleanupAction.DeleteFiles];
+        action.ThrowAtStep = CleanupStep.FilesDeleting;
+        action.KeepThrowing = true;
+
+        await host.RunRuleAsync(s.Rule.Id);
+        await host.RunTriggerAsync(CleanupRunTrigger.Resume);
+        Assert.Equal(CleanupCandidateState.Executing, (await host.CandidateAsync(s.Item.Id)).State);
+        await host.RunTriggerAsync(CleanupRunTrigger.Resume);
+
+        var failed = await host.CandidateAsync(s.Item.Id);
+        Assert.Equal((CleanupCandidateState.Failed, CleanupErrors.CandidateFailed, (DateTimeOffset?)null, 1),
+            (failed.State, failed.LastError, failed.NextAttemptAt, CleanupFiles.Read(failed.FilesDeleted).Count));
+        await using (var db = await host.ContextAsync())
+        {
+            Assert.Equal(3, await db.CleanupAuditEntries.CountAsync(a => a.CandidateId == failed.Id && a.Action == CleanupAuditAction.Crashed, Ct));
+            Assert.Equal(1, await db.CleanupAuditEntries.CountAsync(a => a.CandidateId == failed.Id && a.Action == CleanupAuditAction.Failed, Ct));
+            Assert.Equal("cleanup-candidate:" + failed.Id.ToString("D"),
+                (await db.AdminNotices.AsNoTracking().SingleAsync(n => n.Code == CleanupErrors.CandidateFailed, Ct)).Scope);
+        }
+        var steps = action.Steps.Count;
+
+        await host.RunTriggerAsync(CleanupRunTrigger.Resume);
+        await host.RunRuleAsync(s.Rule.Id);
+
+        Assert.Equal(steps, action.Steps.Count);
+        Assert.Single(await host.CandidatesAsync());
     }
 
     [Theory]
@@ -233,6 +328,29 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
         Assert.Equal((CleanupCandidateState.Failed, (DateTimeOffset?)null), (only.State, only.NextAttemptAt));
         Assert.Equal(JobState.Succeeded, job.State);
         Assert.Equal(1, JobResults.Read(job.Result)!["cleanup.blocked-by-failed"]);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Access_denied_before_any_deletion_is_not_retried_and_the_next_run_announces_a_new_candidate(DatabaseKind kind)
+    {
+        // D111: Der Admin repariert die Rechte, danach gilt wieder die Schonfrist eines neuen Kandidaten.
+        var s = await SeedAsync(kind, postgres, graceDays: 0);
+        await using var host = s.Host;
+        var action = host.Actions[CleanupAction.DeleteFiles];
+        action.FailWith = CleanupErrors.FileAccessDenied;
+        await host.RunRuleAsync(s.Rule.Id);
+        var failed = await host.CandidateAsync(s.Item.Id);
+        Assert.Equal((CleanupCandidateState.Failed, CleanupErrors.FileAccessDenied, (DateTimeOffset?)null), (failed.State, failed.LastError, failed.NextAttemptAt));
+
+        action.FailWith = null;
+        host.Clock.Advance(TimeSpan.FromDays(1));
+        await host.RunRuleAsync(s.Rule.Id);
+
+        var all = await host.CandidatesAsync();
+        Assert.Equal(2, all.Count);
+        Assert.Equal(CleanupCandidateState.Failed, all.Single(c => c.Id == failed.Id).State);
+        Assert.Equal((CleanupCandidateState.Deleted, 1), all.Where(c => c.Id != failed.Id).Select(c => (c.State, c.Attempts)).Single());
     }
 
     [Theory]
@@ -412,12 +530,12 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Resume_keeps_an_executing_candidate_whose_item_got_a_keep_mark_and_deletes_nothing_more(DatabaseKind kind)
+    public async Task Resume_keeps_an_executing_candidate_that_deleted_nothing_yet_when_its_item_got_a_keep_mark(DatabaseKind kind)
     {
         var s = await SeedAsync(kind, postgres, graceDays: 0);
         await using var host = s.Host;
         var action = host.Actions[CleanupAction.DeleteFiles];
-        action.ThrowAtStep = CleanupStep.FilesDeleting;
+        action.ThrowAtStep = CleanupStep.None;
         await host.RunRuleAsync(s.Rule.Id);
         await using (var db = await host.ContextAsync())
         {
@@ -428,8 +546,8 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
         await host.RunTriggerAsync(CleanupRunTrigger.Resume);
 
         var candidate = await host.CandidateAsync(s.Item.Id);
-        Assert.Equal((CleanupCandidateState.Kept, 1), (candidate.State, CleanupFiles.Read(candidate.FilesDeleted).Count));
-        Assert.Equal(2, action.Steps.Count);
+        Assert.Equal((CleanupCandidateState.Kept, 0), (candidate.State, CleanupFiles.Read(candidate.FilesDeleted).Count));
+        Assert.Single(action.Steps);
     }
 
     [Theory]

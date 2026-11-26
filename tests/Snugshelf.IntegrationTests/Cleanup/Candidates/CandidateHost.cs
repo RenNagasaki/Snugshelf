@@ -283,6 +283,9 @@ internal sealed class FakeAction(CleanupAction action) : ICleanupAction
 
     public CleanupStep? ThrowAtStep { get; set; }
 
+    /// <summary><see cref="ThrowAtStep"/> bleibt nach dem Wurf gesetzt (jeder Versuch stürzt ab).</summary>
+    public bool KeepThrowing { get; set; }
+
     public string? FailWith { get; set; }
 
     public ConcurrentQueue<(Guid CandidateId, CleanupStep Step, int Files)> Steps { get; } = new();
@@ -302,7 +305,8 @@ internal sealed class FakeAction(CleanupAction action) : ICleanupAction
         Steps.Enqueue((execution.CandidateId, execution.Step, execution.FilesDeleted.Count));
         if (ThrowAtStep == execution.Step)
         {
-            ThrowAtStep = null;
+            if (!KeepThrowing)
+                ThrowAtStep = null;
             throw new IOException("fake failure");
         }
         if (FailWith is { } code)

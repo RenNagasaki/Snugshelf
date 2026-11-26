@@ -82,4 +82,40 @@ public sealed class CleanupScheduleTests(PostgresFixture postgres)
         Assert.Equal([runs.Id], queued);
         Assert.Equal([waiting.Id], host.Service<CleanupScheduleService>().Deferred);
     }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_deferred_run_waits_at_most_until_the_next_occurrence_then_that_one_is_skipped_with_a_notice(DatabaseKind kind)
+    {
+        // D112: Ein Scan, der nie endet, staut sonst keinen Termin auf, sondern lässt ihn still ausfallen.
+        await using var host = await CandidateHost.StartAsync(kind, postgres);
+        var library = await host.AddLibraryAsync();
+        var rule = await host.AddRuleAsync(library.Id, "Täglich", configure: r => r.Schedule = "0 4 * * *");
+        var scan = new Job { Kind = JobKinds.Scan, TargetType = JobTargetTypes.Library, TargetId = library.Id, State = JobState.Running, CreatedAt = host.Now };
+        await using (var db = await host.ContextAsync())
+        {
+            db.Jobs.Add(scan);
+            await db.SaveChangesAsync(Ct);
+        }
+        var schedule = host.Service<CleanupScheduleService>();
+
+        Assert.Empty(await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, Day.AddHours(3), Day.AddHours(5), Ct));
+        Assert.Empty(await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, Day.AddHours(5), Day.AddDays(1).AddHours(3), Ct));
+        await using (var db = await host.ContextAsync())
+            Assert.False(await db.AdminNotices.AnyAsync(n => n.Code == CleanupErrors.ScheduleSkipped, Ct));
+
+        Assert.Empty(await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, Day.AddDays(1).AddHours(3), Day.AddDays(1).AddHours(5), Ct));
+
+        Assert.Equal([rule.Id], schedule.Deferred);
+        await using (var db = await host.ContextAsync())
+        {
+            var notice = await db.AdminNotices.AsNoTracking().SingleAsync(n => n.Code == CleanupErrors.ScheduleSkipped, Ct);
+            Assert.Equal(("cleanup-schedule:" + rule.Id.ToString("D"), AdminNoticeSeverity.Warning), (notice.Scope, notice.Severity));
+            await db.Jobs.Where(j => j.Id == scan.Id).ExecuteUpdateAsync(u => u.SetProperty(j => j.State, JobState.Succeeded), Ct);
+        }
+
+        Assert.Equal([rule.Id], await schedule.EnqueueDueAsync(TimeZoneInfo.Utc, Day.AddDays(1).AddHours(5), Day.AddDays(1).AddHours(5).AddMinutes(1), Ct));
+        await using var check = await host.ContextAsync();
+        Assert.Equal(1, await check.Jobs.CountAsync(j => j.Kind == JobKinds.CleanupRun, Ct));
+    }
 }

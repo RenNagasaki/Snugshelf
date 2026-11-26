@@ -76,7 +76,7 @@ public sealed class KeepAndHubTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, $"/items/{items[20].Id}/keep", new { }, guest)).StatusCode);
         await using var check = await host.ContextAsync();
         Assert.Equal(21, await check.KeepMarks.CountAsync(m => m.UserId == guest, Ct));
-        Assert.Equal(21, await check.CleanupAuditEntries.CountAsync(a => a.ActorId == guest && a.Action == CleanupAuditAction.Kept, Ct));
+        Assert.Equal(21, await check.CleanupAuditEntries.CountAsync(a => a.ActorId == guest && a.Action == CleanupAuditAction.KeepAdded, Ct));
         Assert.Equal(1, await check.CleanupAuditEntries.CountAsync(a => a.ActorId == guest && a.Action == CleanupAuditAction.KeepRemoved, Ct));
     }
 
@@ -141,7 +141,15 @@ public sealed class KeepAndHubTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, $"/items/{episode.Id}/keep", new { })).StatusCode);
 
-        Assert.Equal(CleanupCandidateState.Kept, (await host.CandidateAsync(show.Id)).State);
+        var candidate = await host.CandidateAsync(show.Id);
+        Assert.Equal(CleanupCandidateState.Kept, candidate.State);
+        // D113: die Markierung ein KeepAdded am Item, der Übergang des Kandidaten ein Kept, nicht zwei Kept.
+        await using var check = await host.ContextAsync();
+        var audit = await check.CleanupAuditEntries.AsNoTracking().Where(a => a.Action == CleanupAuditAction.Kept || a.Action == CleanupAuditAction.KeepAdded)
+            .Select(a => new { a.Action, a.ItemId, a.CandidateId, a.ActorId }).ToListAsync(Ct);
+        Assert.Equal(2, audit.Count);
+        Assert.Contains(new { Action = CleanupAuditAction.KeepAdded, ItemId = (Guid?)episode.Id, CandidateId = (Guid?)null, ActorId = (Guid?)host.AdminId }, audit);
+        Assert.Contains(new { Action = CleanupAuditAction.Kept, ItemId = (Guid?)show.Id, CandidateId = (Guid?)candidate.Id, ActorId = (Guid?)host.AdminId }, audit);
     }
 
     [Theory]

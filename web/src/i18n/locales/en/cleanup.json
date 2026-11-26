@@ -91,6 +91,7 @@
       "trash_orphaned": "Files in the trash have no entry. They are left alone and never deleted automatically.",
       "trash_lost": "A file of the candidate was neither at its place nor in the trash. It counts as deleted.",
       "notify_candidates": "A notify-only rule found new candidates. Nothing is deleted.",
+      "schedule_skipped": "A scheduled run was skipped because a backup or a scan kept running until the next scheduled time.",
       "trash_left": "Files of the removed folder are still in the trash and are no longer managed."
     },
     "keep": {

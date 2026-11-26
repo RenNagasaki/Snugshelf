@@ -46,8 +46,8 @@ public sealed class CleanupStepLoop(
         var files = execution.FilesDeleted.ToList();
         if (plan.FailedCode is { } planned)
         {
-            await FinishAsync(execution, CleanupStepResult.Fail(planned, plan.Message ?? planned), files).ConfigureAwait(false);
-            return new CleanupStepLoopResult(false, planned, files);
+            var deleted = await FinishAsync(execution, execution.Step, CleanupStepResult.Fail(planned, plan.Message ?? planned), files).ConfigureAwait(false);
+            return deleted ? new CleanupStepLoopResult(true, null, files) : new CleanupStepLoopResult(false, planned, files);
         }
 
         var step = execution.Step;
@@ -63,7 +63,8 @@ public sealed class CleanupStepLoop(
                 if (result.FailedCode is null && result.NextStep != CleanupStep.Done && !CleanupSteps.IsBefore(step, result.NextStep) && added.Count == 0)
                     throw new InvalidOperationException($"Action {action.Action} did not advance candidate {execution.CandidateId} past {step}.");
                 files.AddRange(added);
-                await FinishAsync(execution, result, files).ConfigureAwait(false);
+                if (await FinishAsync(execution, step, result, files).ConfigureAwait(false))
+                    return new CleanupStepLoopResult(true, null, files);
             }
             if (result.FailedCode is { } code)
                 return new CleanupStepLoopResult(false, code, files);
@@ -80,13 +81,17 @@ public sealed class CleanupStepLoop(
     /// <summary>
     /// Schreibt das Ergebnis eines Schritts in einer Transaktion, danach Events und Teil-Scan. Ohne Abbruch-Token: Der Seiteneffekt
     /// ist schon geschehen, ein Abbruch hier verlöre <c>FilesDeleted</c>, die Unmonitor-Pflicht oder die Papierkorb-Zeile.
+    /// D110: Scheitert nach dem Löschen aller Dateien nur der Unmonitor (Schritt <c>FilesDeleted</c>, <c>arr_unavailable</c>) und
+    /// liegt die Pflicht in <c>ArrUnmonitorPending</c>, endet der Kandidat <c>Deleted</c>; die Pflicht erledigt der nächste Lauf.
+    /// <c>true</c> = so als gelöscht abgeschlossen.
     /// </summary>
-    private async Task FinishAsync(CleanupExecution execution, CleanupStepResult result, IReadOnlyList<CleanupDeletedFile> allFiles)
+    private async Task<bool> FinishAsync(CleanupExecution execution, CleanupStep step, CleanupStepResult result, IReadOnlyList<CleanupDeletedFile> allFiles)
     {
         var ct = CancellationToken.None;
         var id = execution.CandidateId;
         var now = time.GetUtcNow();
         CandidateChange? change = null;
+        var deletedWithDuty = false;
         await using (var db = await contexts.CreateDbContextAsync(ct).ConfigureAwait(false))
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -100,7 +105,13 @@ public sealed class CleanupStepLoop(
                 entry.ItemId ??= execution.ItemId;
                 db.TrashEntries.Add(entry);
             }
-            if (result.FailedCode is { } code)
+            if (result.FailedCode is { } failed && step == CleanupStep.FilesDeleted && failed == CleanupErrors.ArrUnavailable
+                && (db.ArrUnmonitorPending.Local.Any(a => a.CandidateId == id) || await db.ArrUnmonitorPending.AnyAsync(a => a.CandidateId == id, ct).ConfigureAwait(false)))
+            {
+                deletedWithDuty = true;
+                change = await candidates.CompleteAsync(db, id, allFiles.Sum(f => f.Size), now, ct).ConfigureAwait(false);
+            }
+            else if (result.FailedCode is { } code)
                 change = await candidates.FailAsync(db, id, code, result.Message ?? code, now, ct).ConfigureAwait(false);
             else if (result.NextStep == CleanupStep.Done)
                 change = await candidates.CompleteAsync(db, id, allFiles.Sum(f => f.Size), now, ct).ConfigureAwait(false);
@@ -112,6 +123,7 @@ public sealed class CleanupStepLoop(
         change?.Committed();
         if (result.Deleted.Count > 0)
             await scans.EnqueueAsync(execution.LibraryId, result.Deleted.Select(d => (d.MediaFileId, d.Path)).ToList(), ct).ConfigureAwait(false);
+        return deletedWithDuty;
     }
 
     /// <summary>

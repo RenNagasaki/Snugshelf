@@ -6,6 +6,7 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Notices;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 
@@ -16,7 +17,8 @@ namespace Snugshelf.Cleanup.Runs;
 /// Domain-Event, Review N-5), je eingeschalteter Regel (scharf oder DryRun) nach <c>Schedule</c> (leer = <see cref="DefaultSchedule"/>)
 /// in <c>Server:TimeZone</c> ein <c>cleanup-run</c> mit Trigger <c>Schedule</c>. Nichts für eine Regel mit angehaltenem Lauf
 /// (sie wartet auf die Freigabe). Wie D102: Ein fälliger Lauf wartet im Speicher, solange ein <c>backup</c> oder ein Scan einer
-/// seiner Bibliotheken läuft, und wird jede Runde neu geprüft; ein Neustart vergisst ihn wie verpasste Zeitpunkte.
+/// seiner Bibliotheken läuft, und wird jede Runde neu geprüft; ein Neustart vergisst ihn wie verpasste Zeitpunkte. Er wartet
+/// höchstens bis zum nächsten Termin der Regel, dann fällt er mit Hinweis <c>cleanup.schedule_skipped</c> aus (D112).
 /// </summary>
 public sealed partial class CleanupScheduleService(IServiceProvider services, TimeProvider time, ILogger<CleanupScheduleService> logger) : BackgroundService
 {
@@ -25,7 +27,7 @@ public sealed partial class CleanupScheduleService(IServiceProvider services, Ti
 
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 
-    private readonly HashSet<Guid> _deferred = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _deferred = [];
     private readonly Lock _deferredLock = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -74,20 +76,49 @@ public sealed partial class CleanupScheduleService(IServiceProvider services, Ti
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var rules = await db.CleanupRules.AsNoTracking().Where(r => r.Enabled).Select(r => new { r.Id, r.Schedule })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var due = new HashSet<Guid>();
+        var plans = new Dictionary<Guid, CronPlan>();
+        foreach (var rule in rules)
+        {
+            if (CronPlan.TryParse(string.IsNullOrWhiteSpace(rule.Schedule) ? DefaultSchedule : rule.Schedule, out var plan, out _))
+                plans[rule.Id] = plan;
+        }
+        // Termin je fälliger Regel; ein zurückgestellter wartet höchstens bis zum nächsten Termin (D112).
+        var due = new Dictionary<Guid, DateTimeOffset>();
+        var skipped = new List<Guid>();
         lock (_deferredLock)
         {
-            due.UnionWith(_deferred.Where(id => rules.Any(r => r.Id == id)));
+            foreach (var (id, occurrence) in _deferred)
+            {
+                if (!plans.TryGetValue(id, out var plan))
+                    continue;
+                if (plan.Next(occurrence, zone) is { } next && next <= until)
+                    skipped.Add(id);
+                else
+                    due[id] = occurrence;
+            }
             _deferred.Clear();
         }
-        foreach (var rule in rules.Where(r => CronPlan.IsDue(string.IsNullOrWhiteSpace(r.Schedule) ? DefaultSchedule : r.Schedule, zone, after, until)))
-            due.Add(rule.Id);
+        foreach (var (id, plan) in plans)
+        {
+            if (plan.IsDue(zone, after, until))
+                due[id] = plan.Next(after, zone)!.Value;
+        }
+        if (skipped.Count > 0)
+        {
+            var notices = services.GetRequiredService<IAdminNotices>();
+            foreach (var id in skipped.Order())
+            {
+                await notices.RaiseAsync(AdminNoticeSeverity.Warning, CleanupErrors.ScheduleSkipped, "cleanup-schedule:" + id.ToString("D"),
+                    $"A scheduled run of cleanup rule {id} waited for a backup or scan until its next scheduled time and was skipped.", cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
         if (due.Count == 0)
             return [];
 
         var backupRunning = await db.Jobs.AsNoTracking().AnyAsync(j => j.Kind == JobKinds.Backup && j.State == JobState.Running, cancellationToken)
             .ConfigureAwait(false);
-        var ids = due.ToList();
+        var ids = due.Keys.ToList();
         var paused = await db.CleanupRuns.AsNoTracking().Where(r => r.State == CleanupRunState.Paused && r.RuleId != null && ids.Contains(r.RuleId.Value))
             .Select(r => r.RuleId!.Value).ToListAsync(cancellationToken).ConfigureAwait(false);
         var libraries = (await db.CleanupRuleLibraries.AsNoTracking().Where(l => ids.Contains(l.RuleId)).ToListAsync(cancellationToken).ConfigureAwait(false))
@@ -103,7 +134,7 @@ public sealed partial class CleanupScheduleService(IServiceProvider services, Ti
             if (backupRunning || libraries[id].Any(scanning.Contains))
             {
                 lock (_deferredLock)
-                    _deferred.Add(id);
+                    _deferred[id] = due[id];
                 continue;
             }
             await scheduler.EnqueueAsync(CleanupRunJobParameters.ForRule(id, CleanupRunTrigger.Schedule), cancellationToken).ConfigureAwait(false);
@@ -118,7 +149,7 @@ public sealed partial class CleanupScheduleService(IServiceProvider services, Ti
         get
         {
             lock (_deferredLock)
-                return [.. _deferred];
+                return [.. _deferred.Keys];
         }
     }
 

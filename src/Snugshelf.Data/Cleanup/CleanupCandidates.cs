@@ -112,6 +112,9 @@ public static class CleanupRetryPolicy
 {
     public const int MaxAttempts = 5;
 
+    /// <summary>Abstürze der Aktion (Audit <c>Crashed</c>), nach denen ein <c>Executing</c> → <c>Failed</c> geht (D109).</summary>
+    public const int MaxCrashes = 3;
+
     public static bool IsRetryable(string? code) => code == CleanupErrors.ArrUnavailable;
 
     /// <summary>Abstand nach dem <paramref name="attempts"/>-ten Versuch: 1 h, 2 h, 4 h, 8 h.</summary>
@@ -444,7 +447,7 @@ public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
 /// Kandidaten-Übergänge <c>action</c> (Aktion des Kandidaten), <c>mediaVersionId</c>, dazu <c>reason</c> (<c>Released</c>)
 /// bzw. <c>code</c> (<c>Failed</c>); <c>TrashRestored</c>/<c>TrashPurged</c> <c>trashEntryId</c> und <c>path</c> (<c>Trashed</c> kommt
 /// aus <c>CompleteAsync</c> je Kandidat, die Pfade stehen in <c>TrashEntry</c>);
-/// <c>Unmonitored</c> <c>arrInstanceId</c> und <c>kind</c>; <c>Kept</c>/<c>KeepRemoved</c>/<c>KeepTransferred</c>
+/// <c>Unmonitored</c> <c>arrInstanceId</c> und <c>kind</c>; <c>Crashed</c> <c>error</c> (Typ der Ausnahme); <c>KeepAdded</c>/<c>KeepRemoved</c>/<c>KeepTransferred</c>
 /// <c>keepMarkId</c> und <c>itemId</c>, beim Löschen eines Users <c>subject</c> (Pseudonym); umgeschriebene Zeilen eines
 /// gelöschten Users <c>actor</c> (Pseudonym).
 /// </summary>

@@ -122,6 +122,9 @@ public static class CleanupErrors
     /// <summary>Hinweis je Regel mit <c>NotifyOnly</c>: Lauf hat neue Kandidaten gemeldet (Re-Review R-N10).</summary>
     public const string NotifyCandidates = "cleanup.notify_candidates";
 
+    /// <summary>Hinweis des Zeitplans: Ein zurückgestellter Lauf wartete bis zum nächsten Termin der Regel und fiel aus (D112).</summary>
+    public const string ScheduleSkipped = "cleanup.schedule_skipped";
+
     public const string KeepQuotaExceeded = "keep.quota_exceeded";
     public const string KeepNotFound = "keep.not_found";
     public const string KeepAdminOnly = "keep.admin_only";

@@ -373,6 +373,12 @@ public enum CleanupAuditAction
     KeepTransferred,
     TrashRestored,
     TrashPurged,
+
+    /// <summary>Behalten-Markierung angelegt (D113); <see cref="Kept"/> gilt nur für den Übergang eines Kandidaten.</summary>
+    KeepAdded,
+
+    /// <summary>Die Aktion warf beim Ausführen, der Kandidat blieb <c>Executing</c> (D109, ab dem dritten → <c>Failed</c>).</summary>
+    Crashed,
 }
 
 public enum ArrUnmonitorKind

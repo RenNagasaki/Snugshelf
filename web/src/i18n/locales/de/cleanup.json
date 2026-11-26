@@ -91,6 +91,7 @@
       "trash_orphaned": "Im Papierkorb liegen Dateien ohne Eintrag. Sie bleiben liegen und werden nie automatisch gelöscht.",
       "trash_lost": "Eine Datei des Kandidaten war weder an ihrem Ort noch im Papierkorb. Sie gilt als gelöscht.",
       "notify_candidates": "Eine meldende Regel hat neue Kandidaten gefunden. Gelöscht wird nichts.",
+      "schedule_skipped": "Ein geplanter Lauf ist ausgefallen, weil bis zum nächsten Termin ein Backup oder ein Scan lief.",
       "trash_left": "Im entfernten Ordner liegen noch Dateien im Papierkorb, sie werden nicht mehr verwaltet."
     },
     "keep": {
