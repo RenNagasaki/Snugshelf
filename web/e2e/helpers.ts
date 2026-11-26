@@ -84,6 +84,24 @@ export async function addScannedLibrary(api: APIRequestContext, authorization: s
   return id;
 }
 
+/**
+ * Legt per API einen weiteren Admin an (Einladung mit Rolle `admin`, Einlösen). Das Limit `api` zählt je User und festem
+ * Minutenfenster: Ein eigener Admin hat ein eigenes Kontingent, unabhängig von den Specs davor. Beide Aufrufe warten nach
+ * 429 das Fenster ab (Einlösen teilt das Limit `auth`).
+ */
+export async function createAdmin(api: APIRequestContext, authorization: string, name: string, password: string) {
+  let code = '';
+  await expect(async () => {
+    const invite = await api.post('api/v1/users/invite', { headers: { authorization }, data: { role: 'admin', isGuest: false, maxAge: null, libraryIds: null } });
+    expect(invite.status(), await invite.text()).toBe(201);
+    code = ((await invite.json()) as { code: string }).code;
+  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 90_000 });
+  await expect(async () => {
+    const redeem = await api.post('api/v1/auth/invite', { data: { code, username: name, password } });
+    expect(redeem.status(), await redeem.text()).toBe(201);
+  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 90_000 });
+}
+
 /** Löscht eine Bibliothek und wartet auf den Job `library-delete`. */
 export async function removeLibrary(api: APIRequestContext, authorization: string, id: string) {
   const response = await api.delete(`api/v1/libraries/${id}`, { headers: { authorization } });

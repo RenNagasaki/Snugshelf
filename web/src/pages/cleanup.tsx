@@ -1,102 +1,53 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../api/client';
-import { useServices } from '../app/context';
+import { CandidatesPage } from '../cleanup/Candidates';
 import '../cleanup/cleanup.css';
-import { ErrorText } from '../ui/forms';
-import { formatDate, formatDay } from '../ui/format';
+import { useCleanupEvents } from '../cleanup/events';
+import { AdminKeepsPage, KeepsPage } from '../cleanup/Keeps';
+import { RuleEditorPage } from '../cleanup/RuleEditor';
+import { RulesPage } from '../cleanup/RuleList';
+import { RunDetailPage, RunsPage } from '../cleanup/Runs';
+import { TrashPage } from '../cleanup/Trash';
+import '../ui/admin.css';
 
-export const cleanupKeys = {
-  rules: ['cleanup', 'rules'] as const,
-  runs: ['cleanup', 'runs'] as const,
-  candidates: ['cleanup', 'candidates'] as const,
-  trash: ['cleanup', 'trash'] as const,
-  myKeeps: ['cleanup', 'keeps', 'me'] as const,
-};
+export { KeepsPage };
 
-/**
- * Admin-Seite `/admin/cleanup` (M4 Welle 0c): Regeln, Läufe, Kandidaten und Papierkorb nur lesend, Platzhalter bis
- * `m4-web` (Regel-Editor mit Vorschau, Freigabe, Papierkorb-Aktionen).
- */
-export function AdminCleanupPage() {
-  const { t, i18n } = useTranslation();
-  const { api } = useServices();
-  const rules = useQuery({ queryKey: cleanupKeys.rules, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules')) });
-  const runs = useQuery({ queryKey: cleanupKeys.runs, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/runs')) });
-  const candidates = useQuery({ queryKey: cleanupKeys.candidates, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/candidates')) });
-  const trash = useQuery({ queryKey: cleanupKeys.trash, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/trash')) });
+/** Unterseiten von `/admin/cleanup` (M4, Plan `m4-web`), je eine `h2`. */
+export const cleanupTabs = [
+  { to: '/admin/cleanup/rules', key: 'rules' },
+  { to: '/admin/cleanup/runs', key: 'runs' },
+  { to: '/admin/cleanup/candidates', key: 'candidates' },
+  { to: '/admin/cleanup/keeps', key: 'keeps' },
+  { to: '/admin/cleanup/trash', key: 'trash' },
+] as const;
+
+/** Rahmen der Admin-Seiten: Unternavigation (der Router markiert die aktive mit `aria-current`) und die Event-Pflege. */
+function AdminCleanupLayout({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation();
+  useCleanupEvents();
   return (
-    <section aria-labelledby="cleanup-title">
-      <h2 id="cleanup-title">{t('admin.cleanup.title')}</h2>
-      <ErrorText error={rules.error ?? runs.error ?? candidates.error ?? trash.error} />
-      <section aria-labelledby="cleanup-rules">
-        <h3 id="cleanup-rules">{t('admin.cleanup.rules.title')}</h3>
-        {rules.isSuccess && rules.data.length === 0 && <p>{t('admin.cleanup.rules.empty')}</p>}
+    <div className="cleanup-admin">
+      <nav aria-label={t('admin.cleanup.title')} className="cleanup-tabs">
         <ul>
-          {(rules.data ?? []).map((rule) => (
-            <li key={rule.id}>
-              {rule.name} ({rule.dryRun ? t('admin.cleanup.rules.dryRun') : t('admin.cleanup.rules.armed')})
+          {cleanupTabs.map((tab) => (
+            <li key={tab.key}>
+              <Link to={tab.to}>{t(`admin.cleanup.tabs.${tab.key}`)}</Link>
             </li>
           ))}
         </ul>
-      </section>
-      <section aria-labelledby="cleanup-runs">
-        <h3 id="cleanup-runs">{t('admin.cleanup.runs.title')}</h3>
-        {runs.isSuccess && runs.data.length === 0 && <p>{t('admin.cleanup.runs.empty')}</p>}
-        <ul>
-          {(runs.data ?? []).map((run) => (
-            <li key={run.id}>
-              {formatDate(run.startedAt, i18n.language)}: {t(`admin.cleanup.runs.states.${run.state}`)}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="cleanup-candidates">
-        <h3 id="cleanup-candidates">{t('admin.cleanup.candidates.title')}</h3>
-        {candidates.isSuccess && candidates.data.items.length === 0 && <p>{t('admin.cleanup.candidates.empty')}</p>}
-        <ul>
-          {(candidates.data?.items ?? []).map((candidate) => (
-            <li key={candidate.id}>
-              {candidate.title ?? candidate.itemId}: {formatDay(candidate.deleteAt, i18n.language)}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="cleanup-trash">
-        <h3 id="cleanup-trash">{t('admin.cleanup.trash.title')}</h3>
-        {trash.isSuccess && trash.data.length === 0 && <p>{t('admin.cleanup.trash.empty')}</p>}
-        <ul>
-          {(trash.data ?? []).map((entry) => (
-            <li key={entry.id}>{entry.title}</li>
-          ))}
-        </ul>
-      </section>
-    </section>
+      </nav>
+      {children}
+    </div>
   );
 }
 
-/** `/keeps`: eigene Behalten-Markierungen mit Notiz und Ablauf (verlinkt aus `/account`). */
-export function KeepsPage() {
-  const { t, i18n } = useTranslation();
-  const { api } = useServices();
-  const keeps = useQuery({ queryKey: cleanupKeys.myKeeps, queryFn: async () => unwrap(await api.GET('/api/v1/users/me/keeps')) });
-  return (
-    <section aria-labelledby="keeps-title">
-      <h2 id="keeps-title">{t('cleanup.keeps.title')}</h2>
-      <ErrorText error={keeps.error} />
-      {keeps.isSuccess && keeps.data.length === 0 && <p>{t('cleanup.keeps.empty')}</p>}
-      <ul>
-        {(keeps.data ?? []).map((keep) => (
-          <li key={keep.id}>
-            <Link to="/item/$id" params={{ id: keep.itemId }}>
-              {keep.title ?? keep.itemId}
-            </Link>
-            {keep.expiresAt != null && ` · ${t('cleanup.keeps.until', { date: formatDay(keep.expiresAt, i18n.language) })}`}
-            {keep.reason != null && keep.reason !== '' && ` · ${keep.reason}`}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+const inLayout = (page: ReactNode) => <AdminCleanupLayout>{page}</AdminCleanupLayout>;
+
+export const AdminCleanupRules = () => inLayout(<RulesPage />);
+export const AdminCleanupRule = ({ id }: { readonly id: string }) => inLayout(<RuleEditorPage id={id} />);
+export const AdminCleanupRuns = () => inLayout(<RunsPage />);
+export const AdminCleanupRun = ({ id }: { readonly id: string }) => inLayout(<RunDetailPage id={id} />);
+export const AdminCleanupCandidates = () => inLayout(<CandidatesPage />);
+export const AdminCleanupKeeps = () => inLayout(<AdminKeepsPage />);
+export const AdminCleanupTrash = () => inLayout(<TrashPage />);

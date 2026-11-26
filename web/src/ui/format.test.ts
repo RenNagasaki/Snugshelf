@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ticksPerSecond, watchedPercent } from './format';
+import { formatGigabytes, ticksPerSecond, watchedPercent } from './format';
+
+describe('formatGigabytes', () => {
+  it('rechnet dezimal und rundet auf eine Nachkommastelle', () => {
+    expect(formatGigabytes(1_500_000_000, 'en')).toBe('1.5 GB');
+    expect(formatGigabytes('42000000000', 'en')).toBe('42 GB');
+    expect(formatGigabytes(1_260_000_000, 'de').replace(/\s/u, ' ')).toBe('1,3 GB');
+  });
+
+  it('null Bytes ergeben 0 GB', () => {
+    expect(formatGigabytes(0, 'en')).toBe('0 GB');
+  });
+});
 
 describe('watchedPercent', () => {
   it('rundet auf ganze Prozent und begrenzt auf 0 bis 100', () => {

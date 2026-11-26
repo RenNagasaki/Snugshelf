@@ -1,49 +1,359 @@
 {
   "nav": {
-    "cleanup": "Löschen"
+    "cleanup": "Aufräumen"
   },
   "admin": {
     "cleanup": {
-      "title": "Automatische Löschung",
+      "title": "Automatisches Aufräumen",
+      "cancel": "Abbrechen",
+      "truncated": "Liste gekürzt, ältere Einträge fehlen.",
+      "tabs": {
+        "rules": "Regeln",
+        "runs": "Läufe",
+        "candidates": "Kandidaten",
+        "keeps": "Behalten",
+        "trash": "Papierkorb"
+      },
+      "templates": {
+        "watched-days": "Vor 30 Tagen von allen gesehen",
+        "never-watched-days": "Nie gesehen, vor 90 Tagen hinzugefügt",
+        "disk-low": "Platte fast voll: von allen gesehen"
+      },
+      "actions": {
+        "notifyOnly": "Nur melden",
+        "moveToTrash": "In den Papierkorb",
+        "deleteViaArr": "Über Sonarr/Radarr löschen",
+        "deleteFiles": "Dateien löschen"
+      },
+      "scopes": {
+        "movie": "Film",
+        "show": "Serie",
+        "season": "Staffel",
+        "episode": "Episode",
+        "mediaVersion": "Einzelne Version"
+      },
+      "fields": {
+        "addedDaysAgo": "Hinzugefügt (vor Tagen)",
+        "lastPlayedDaysAgo": "Zuletzt abgespielt (vor Tagen)",
+        "watchedBy": "Gesehen von",
+        "watchedDaysAgo": "Gesehen (vor Tagen)",
+        "playCount": "Anzahl Wiedergaben",
+        "rating": "Bewertung (0–100)",
+        "userRating": "Bewertung der User (0–100)",
+        "releaseYear": "Erscheinungsjahr",
+        "resolution": "Auflösung",
+        "sizeGb": "Größe (GB)",
+        "hasNewerVersion": "Hat eine bessere Version",
+        "diskFreePercent": "Freier Platz (%)",
+        "genre": "Genre",
+        "tag": "Tag",
+        "collection": "Sammlung",
+        "inArrMonitored": "In Sonarr/Radarr überwacht"
+      },
+      "ops": {
+        ">": "mehr als",
+        "<": "weniger als",
+        "=": "ist",
+        "never": "nie",
+        "in": "ist eines von",
+        "notIn": "ist keines von"
+      },
+      "watchedBy": {
+        "allUsers": "allen Usern",
+        "anyUser": "irgendeinem User",
+        "noUser": "keinem User"
+      },
+      "help": {
+        "diskFreePercent": "Auslöser: die Regel läuft nur, solange das Volume der Bibliothek weniger frei hat. Nur auf der obersten Ebene „alle“.",
+        "watchedDaysAgo": "Zählt ab dem spätesten Gesehen-Zeitpunkt der gezählten User.",
+        "watchedBy": "Bezieht sich auf die Zählmenge der Regel (User unten).",
+        "genre": "Kommagetrennt. Verglichen ohne Groß-/Kleinschreibung und Akzente.",
+        "tag": "Kommagetrennt. Verglichen ohne Groß-/Kleinschreibung und Akzente. „Ist keines von“ nur auf der obersten Ebene „alle“.",
+        "collection": "Kommagetrennt. Verglichen ohne Groß-/Kleinschreibung und Akzente. „Ist keines von“ nur auf der obersten Ebene „alle“.",
+        "hasNewerVersion": "Nur mit der Ebene „Einzelne Version“."
+      },
+      "tree": {
+        "title": "Bedingungen",
+        "root": "Alle Bedingungen",
+        "group": "Gruppe {{n}}",
+        "condition": "Bedingung {{n}}",
+        "combine": "{{group}} verknüpfen",
+        "and": "alle müssen zutreffen",
+        "or": "eine muss zutreffen",
+        "empty": "Keine Bedingungen: die Regel trifft nichts.",
+        "field": "Neue Bedingung in {{group}}",
+        "addCondition": "Bedingung zu {{group}} hinzufügen",
+        "addGroup": "Gruppe zu {{group}} hinzufügen",
+        "removeGroup": "Gruppe {{n}} entfernen",
+        "removeCondition": "Bedingung {{n}} entfernen",
+        "op": "Operator von Bedingung {{n}}",
+        "value": "Wert von Bedingung {{n}}",
+        "yes": "ja",
+        "no": "nein",
+        "sd": "SD",
+        "historyMissing": "Eine gewählte Bibliothek hat noch keine Historien-Basis: scharf schalten braucht einen Import oder die Bestätigung, dass es keine Vor-Historie gibt.",
+        "invalid": {
+          "depth": "Höchstens 5 Ebenen.",
+          "nodes": "Höchstens 100 Bedingungen und Gruppen.",
+          "field": "Dieses Feld geht hier nicht.",
+          "op": "Dieser Operator passt nicht zum Feld.",
+          "topLevel": "Nur auf der obersten Ebene „alle“ erlaubt.",
+          "number": "Eine Zahl von 0 bis 1.000.000 eingeben.",
+          "bool": "Ja oder nein wählen.",
+          "watchedBy": "Wählen, wer es gesehen hat.",
+          "resolution": "Eine Auflösung wählen.",
+          "stringList": "1 bis 100 Werte kommagetrennt eingeben, je höchstens 200 Zeichen."
+        }
+      },
       "rules": {
         "title": "Regeln",
         "empty": "Noch keine Lösch-Regeln.",
         "dryRun": "Probelauf",
-        "armed": "scharf"
+        "armedSince": "scharf seit {{date}}",
+        "create": "Neue Regel",
+        "fromTemplate": "Aus Vorlage: {{name}}",
+        "state": "Zustand",
+        "lastRun": "Letzter Lauf",
+        "disabled": "deaktiviert",
+        "defaultSchedule": "täglich 04:00"
+      },
+      "create": {
+        "title": "Neue Regel",
+        "titleFrom": "Neue Regel aus „{{name}}“",
+        "dryRunHint": "Eine neue Regel startet immer als Probelauf. In der Vorschau verfeinern, dann scharf schalten.",
+        "submit": "Regel anlegen"
+      },
+      "editor": {
+        "title": "Regel",
+        "titleOf": "Regel „{{name}}“",
+        "name": "Name",
+        "enabled": "Aktiviert",
+        "libraries": "Bibliotheken",
+        "scope": "Ebene",
+        "action": "Aktion",
+        "timing": "Schonfrist, Zeitplan und Grenzen",
+        "graceDays": "Schonfrist (Tage)",
+        "schedule": "Zeitplan (Cron)",
+        "scheduleHint": "Leer = täglich um 04:00 in der Zeitzone des Servers.",
+        "maxItems": "Höchstens Items je Lauf",
+        "maxGb": "Höchstens GB je Lauf",
+        "limitHint": "Leer = keine Grenze. Darüber hält der Lauf an und wartet auf Freigabe.",
+        "activePlaybackDays": "Items überspringen, die in den letzten … Tagen liefen",
+        "excludeGuests": "Gäste zählen nicht",
+        "excludeContinuing": "Laufende Serien auslassen",
+        "save": "Speichern",
+        "discard": "Änderungen verwerfen",
+        "saved": "Regel gespeichert.",
+        "saveAnyway": "Speichern und zurück in den Probelauf",
+        "backToDryRun": "Diese Änderung betrifft, was die scharfe Regel trifft. Speichern schickt sie zurück in den Probelauf und gibt ihre wartenden Kandidaten frei.",
+        "conflict": "Die Regel wurde inzwischen geändert.",
+        "reload": "Neu laden",
+        "invalid": {
+          "libraries": "Mindestens eine Bibliothek wählen.",
+          "days": "Ganze Tage von 0 bis 3650 eingeben."
+        },
+        "actionNotes": {
+          "arrMissing": "„Über Sonarr/Radarr löschen“ braucht an jeder gewählten Bibliothek eine *arr-Instanz.",
+          "trashDiskFree": "Der Papierkorb gibt keinen Platz frei und passt deshalb nicht zum Auslöser „Freier Platz“.",
+          "arrReload": "Sonarr/Radarr verwaltet eine gewählte Bibliothek: es lädt die Datei sonst neu, außer beim Löschen über Sonarr/Radarr.",
+          "template": "Die Vorlage schlägt vor: {{action}}."
+        },
+        "users": {
+          "title": "Zählmenge",
+          "set": "Wer für „Gesehen von“ zählt",
+          "automatic": "Automatisch: aktive User mit Zugriff",
+          "explicit": "Feste Auswahl",
+          "user": "User",
+          "mode": "Zählt",
+          "modeOf": "Zählung von {{name}}",
+          "byActivity": "nach Aktivität",
+          "notSelected": "nicht gewählt",
+          "include": "zählt immer",
+          "exclude": "zählt nie",
+          "disabled": "gesperrt",
+          "guest": "Gast",
+          "dropped_one": "Eine feste Auswahl kennt nur gewählte User: {{count}} Ausschluss wurde entfernt.",
+          "dropped_other": "Eine feste Auswahl kennt nur gewählte User: {{count}} Ausschlüsse wurden entfernt."
+        }
+      },
+      "preview": {
+        "title": "Vorschau",
+        "invalid": "Die Vorschau braucht ein gültiges Formular.",
+        "running": "Vorschau läuft …",
+        "summary_one": "Diese Regel würde jetzt {{count}} Item treffen ({{size}}).",
+        "summary_other": "Diese Regel würde jetzt {{count}} Items treffen ({{size}}).",
+        "matched": "Treffer",
+        "kept": "Von einer Markierung behalten",
+        "unknown": "Unbekannt (Sonarr/Radarr oder freier Platz nicht verfügbar)",
+        "waitingFor": "wartet auf: {{users}}",
+        "keptBy": "behalten von {{users}}",
+        "truncated": "Liste gekürzt."
+      },
+      "controls": {
+        "title": "Scharf schalten und ausführen",
+        "saveFirst": "Erst speichern: Scharf schalten und Ausführen nehmen die gespeicherte Regel.",
+        "arm": "Scharf schalten",
+        "armConfirm": "Jetzt scharf schalten",
+        "armQuestion": "Regel scharf schalten? Aktion: {{action}}. Bibliotheken: {{libraries}}. Treffer jetzt: {{count}}.",
+        "disarm": "Zurück in den Probelauf",
+        "disarmHint": "Zurück in den Probelauf gibt die wartenden Kandidaten dieser Regel frei.",
+        "run": "Jetzt ausführen",
+        "runJob": "Lauf",
+        "delete": "Regel löschen",
+        "deleteConfirm": "Löschen",
+        "deleteQuestion": "Regel „{{name}}“ löschen? Ein angehaltener Lauf wird verworfen, ihre Kandidaten werden freigegeben.",
+        "openPaused": "Angehaltenen Lauf öffnen"
+      },
+      "baseline": {
+        "button": "Keine Vor-Historie für {{library}} bestätigen",
+        "question": "Bestätigen, dass {{library}} keine frühere Wiedergabe-Historie hat? Danach zählen nur Wiedergaben in Snugshelf.",
+        "confirm": "Bestätigen",
+        "done": "bestätigt",
+        "armAgain": "Alle bestätigt. Die Regel jetzt erneut scharf schalten."
       },
       "runs": {
         "title": "Läufe",
         "empty": "Noch keine Läufe.",
+        "pausedTitle": "Angehaltene Läufe",
+        "started": "Gestartet",
+        "finished": "Beendet",
+        "rule": "Regel",
+        "mode": "Modus",
+        "live": "scharf",
+        "state": "Zustand",
+        "matched": "Getroffen",
+        "items": "Items",
+        "bytes": "Größe",
+        "duration": "Dauer",
+        "trigger": "Ausgelöst durch",
+        "detail": "Lauf",
+        "detailOf": "Lauf von „{{name}}“",
+        "job": "Job",
+        "allJobs": "Alle Aufgaben",
+        "runItems": "Treffer des Probelaufs",
+        "limitsReached_one": "Grenze erreicht: {{count}} Item / {{size}}.",
+        "limitsReached_other": "Grenze erreicht: {{count}} Items / {{size}}.",
+        "approve": "Freigeben",
+        "discard": "Verwerfen",
+        "approveQuestion": "Lauf freigeben? Er läuft weiter und löscht.",
+        "discardQuestion": "Lauf ohne Löschen verwerfen? Seine Kandidaten warten weiter.",
         "states": {
           "running": "läuft",
           "paused": "angehalten, wartet auf Freigabe",
           "succeeded": "fertig",
-          "failed": "gescheitert",
+          "failed": "fehlgeschlagen",
           "discarded": "verworfen",
-          "interrupted": "unterbrochen"
+          "interrupted": "abgebrochen"
+        },
+        "pausedReasons": {
+          "limits": "Grenze erreicht",
+          "restore": "nach einem Restore"
+        },
+        "triggers": {
+          "schedule": "Zeitplan",
+          "manual": "Von Hand",
+          "resume": "Fortsetzen nach Neustart",
+          "unmonitorOnly": "Unmonitor in Sonarr/Radarr"
         }
       },
       "candidates": {
         "title": "Kandidaten",
-        "empty": "Keine Lösch-Kandidaten."
+        "empty": "Keine Lösch-Kandidaten.",
+        "item": "Titel",
+        "version": "eine Version",
+        "library": "Bibliothek",
+        "rule": "Regel",
+        "rules": "Regeln",
+        "state": "Zustand",
+        "deleteAt": "Gelöscht am",
+        "actions": "Aktionen",
+        "allStates": "Alle Zustände",
+        "allLibraries": "Alle Bibliotheken",
+        "allRules": "Alle Regeln",
+        "more": "Mehr laden",
+        "attempts_one": "{{count}} Versuch",
+        "attempts_other": "{{count}} Versuche",
+        "protect": "Schützen",
+        "protectOf": "{{title}} schützen",
+        "protectQuestion": "„{{title}}“ mit Admin-Schutz versehen? Er gilt für das ganze Item mit allen Versionen, nichts davon wird gelöscht.",
+        "states": {
+          "pending": "wartet",
+          "kept": "behalten",
+          "released": "freigegeben",
+          "executing": "wird gelöscht",
+          "deleted": "gelöscht",
+          "failed": "fehlgeschlagen"
+        },
+        "released": {
+          "rule": "Regel trifft nicht mehr",
+          "superseded": "durch einen Kandidaten darüber ersetzt",
+          "removed": "Item entfernt"
+        }
+      },
+      "steps": {
+        "none": "nicht begonnen",
+        "verified": "geprüft",
+        "filesDeleting": "löscht Dateien",
+        "filesDeleted": "Dateien gelöscht",
+        "unmonitored": "nicht mehr überwacht",
+        "entryRemoved": "Eintrag entfernt",
+        "done": "fertig"
+      },
+      "keeps": {
+        "title": "Behalten-Markierungen",
+        "empty": "Niemand behält etwas.",
+        "user": "User",
+        "locked": "Admin-Schutz",
+        "expires": "Läuft ab",
+        "yes": "ja",
+        "no": "nein"
       },
       "trash": {
         "title": "Papierkorb",
-        "empty": "Der Papierkorb ist leer."
+        "empty": "Der Papierkorb ist leer.",
+        "includeDone": "Auch wiederhergestellte und geleerte",
+        "originalPath": "Ursprünglicher Pfad",
+        "deletedAt": "Verschoben am",
+        "done": "Erledigt",
+        "restoredAt": "wiederhergestellt am {{date}}",
+        "purgedAt": "endgültig gelöscht am {{date}}",
+        "restoreOf": "{{title}} wiederherstellen",
+        "purge": "Endgültig löschen",
+        "purgeOf": "{{title}} endgültig löschen",
+        "purgeQuestion": "„{{title}}“ endgültig löschen? Das lässt sich nicht rückgängig machen.",
+        "purgeJob": "Leeren"
       }
     }
   },
   "cleanup": {
     "banner": {
       "deleteAt": "Wird am {{date}} gelöscht.",
-      "keptByMe": "Du behältst diesen Eintrag.",
+      "keptByMe": "Du behältst dieses Item.",
       "locked": "Ein Admin-Schutz verhindert das Löschen.",
-      "rules": "Regeln: {{rules}}"
+      "rules": "Regeln: {{rules}}",
+      "keepLink": "Behalten"
+    },
+    "keep": {
+      "open": "Behalten",
+      "form": "Dieses Item behalten",
+      "until": "Behalten bis (optional)",
+      "untilHint": "Leer = ohne Ende. Die Markierung endet am Ende des gewählten Tages.",
+      "note": "Notiz (optional)",
+      "submit": "Item behalten",
+      "remove": "Nicht mehr behalten",
+      "lock": "Schützen",
+      "unlock": "Admin-Schutz aufheben",
+      "unlockOf": "Admin-Schutz von {{title}} aufheben",
+      "manage": "Meine Behalten-Markierungen verwalten"
     },
     "keeps": {
       "title": "Meine Behalten-Markierungen",
       "empty": "Du behältst noch nichts.",
-      "until": "bis {{date}}"
+      "until": "bis {{date}}",
+      "expired": "abgelaufen",
+      "locked": "Admin-Schutz",
+      "quota": "{{used}} von {{max}} Markierungen genutzt",
+      "removeOf": "{{title}} nicht mehr behalten"
     }
   },
   "errors": {
@@ -57,7 +367,7 @@
         "action_invalid": "Diese Aktion passt nicht zur Regel.",
         "schedule_invalid": "Der Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
         "library_invalid": "Eine Bibliothek gibt es nicht oder sie wird gerade gelöscht.",
-        "user_invalid": "Ein User der Auswahl gibt es nicht.",
+        "user_invalid": "Die User-Auswahl prüfen: jeder User einmal, keiner gesperrt, eine feste Auswahl braucht mindestens einen.",
         "limits_invalid": "Die Grenzen je Lauf müssen 1 oder größer sein.",
         "history_baseline_missing": "Für Bedingungen zur Wiedergabe-Historie erst die Historie importieren oder bestätigen, dass es keine gibt.",
         "read_only_mount": "Ein Ordner der Bibliothek ist nur lesbar eingebunden, die Aktion kann dort nicht löschen.",

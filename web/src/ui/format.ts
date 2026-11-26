@@ -8,6 +8,11 @@ export function formatDay(value: string | null | undefined, locale: string): str
   return value == null ? '–' : new Date(value).toLocaleDateString(locale);
 }
 
+/** Bytes als Gigabyte (dezimal, 1 GB = 10⁹ Bytes) mit höchstens einer Nachkommastelle. */
+export function formatGigabytes(bytes: number | string, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 }).format(Number(bytes) / 1e9);
+}
+
 /** 1 s = 10.000.000 Ticks (`PositionTicks` des Servers, wie .NET `TimeSpan`). */
 export const ticksPerSecond = 10_000_000;
 
