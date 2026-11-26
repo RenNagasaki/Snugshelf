@@ -21,6 +21,7 @@ public sealed partial class ItemEventPublisher(
     public const int MaxItemEvents = 50;
 
     private readonly List<IDisposable> _subscriptions = [];
+    private int _disposed;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -36,8 +37,11 @@ public sealed partial class ItemEventPublisher(
         return Task.CompletedTask;
     }
 
+    /// <summary>Atomar einmalig: Der Host kann parallel zu <c>StopAsync</c> entsorgen (siehe <see cref="CleanupEventPublisher.StopAsync"/>).</summary>
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            return;
         foreach (var subscription in _subscriptions)
             subscription.Dispose();
         _subscriptions.Clear();
@@ -89,14 +93,15 @@ public sealed partial class ItemEventPublisher(
     /// Bibliothek und wirksame Altersfreigabe nur nicht verborgener Items (Admin-Sicht von <c>VisibleItemsFor</c>: nicht
     /// entfernt, Bibliothek nicht im Löschen). Auch für <see cref="CleanupEventPublisher"/>.
     /// </summary>
-    internal static async Task<Dictionary<Guid, Entry>> VisibleEntriesAsync(IServiceProvider services, IReadOnlyCollection<Guid> itemIds)
+    internal static async Task<Dictionary<Guid, Entry>> VisibleEntriesAsync(IServiceProvider services, IReadOnlyCollection<Guid> itemIds,
+        CancellationToken cancellationToken = default)
     {
         var ids = itemIds.Distinct().ToList();
         // Erst beim Aufruf auflösen: Der OpenAPI-Export baut den Host ohne DB.
-        await using var db = await services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync().ConfigureAwait(false);
+        await using var db = await services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         return await db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty)).Where(i => ids.Contains(i.Id))
             .Select(i => new Entry(i.Id, i.LibraryId, i.EffectiveAgeRating))
-            .ToDictionaryAsync(e => e.Id).ConfigureAwait(false);
+            .ToDictionaryAsync(e => e.Id, cancellationToken).ConfigureAwait(false);
     }
 
     private void Run(Func<Task> work) => _ = RunAsync(work);

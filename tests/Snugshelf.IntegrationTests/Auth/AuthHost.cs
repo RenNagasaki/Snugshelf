@@ -62,7 +62,7 @@ public sealed class AuthHost : IAsyncDisposable
         Action<IServiceCollection>? extra, (string Key, string? Value)[] settings, bool systemClock)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, cancellationToken);
-        var host = new AuthHost(db, settings, extra, new FakeTimeProvider(DateTimeOffset.UtcNow), systemClock);
+        var host = new AuthHost(db, settings, extra, new FakeTimeProvider(SnugshelfDbContext.TruncateToMicroseconds(DateTimeOffset.UtcNow)), systemClock);
         await host.StartHostAsync(cancellationToken);
         return host;
     }

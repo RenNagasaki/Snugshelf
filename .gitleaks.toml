@@ -14,3 +14,9 @@ paths = [
   # Erzeugter API-Vertrag
   '''^docs/api/openapi\.json$''',
 ]
+# Plex-Antworten in Fixtures: `tagKey` ist die öffentliche Metadaten-ID einer Person (24 Hex-Zeichen wie in
+# `plex://show/<id>`), kein Token. Gilt nur für genau dieses Feld und Format, ein Token in einem anderen Feld fällt auf.
+regexTarget = "line"
+regexes = [
+  '''^\s*"tagKey": "[0-9a-f]{24}",?\s*$''',
+]

@@ -197,7 +197,7 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
             new CleanupCandidateChanged(Guid.CreateVersion7(), episode.Id, library, CleanupCandidateState.Pending, deleteAt),
             new CleanupCandidateChanged(Guid.CreateVersion7(), show.Id, library, CleanupCandidateState.Pending, deleteAt),
             new CleanupCandidateChanged(Guid.CreateVersion7(), episode.Id, library, CleanupCandidateState.Kept, null),
-        ]);
+        ], Ct);
         var events = received.OfType<CleanupCandidateClientEvent>().OrderBy(e => e.ItemId == show.Id).ToList();
         Assert.Equal([(episode.Id, CleanupCandidateState.Kept), (show.Id, CleanupCandidateState.Pending)], events.Select(e => (e.ItemId, e.State)));
         Assert.All(events, e => Assert.Equal(library, e.LibraryId));
@@ -205,13 +205,13 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
 
         received.Clear();
         await publisher.PublishCandidatesAsync([.. Enumerable.Range(0, 60)
-            .Select(_ => new CleanupCandidateChanged(Guid.CreateVersion7(), Guid.CreateVersion7(), library, CleanupCandidateState.Released, null))]);
+            .Select(_ => new CleanupCandidateChanged(Guid.CreateVersion7(), Guid.CreateVersion7(), library, CleanupCandidateState.Released, null))], Ct);
         Assert.Empty(received.OfType<CleanupCandidateClientEvent>());
         Assert.Equal(library, Assert.Single(received.OfType<LibraryChangedEvent>()).LibraryId);
 
         // Verborgenes Item: kein Kandidaten-Event, die Bibliothek lädt neu.
         received.Clear();
-        await publisher.PublishCandidatesAsync([new CleanupCandidateChanged(Guid.CreateVersion7(), Guid.CreateVersion7(), library, CleanupCandidateState.Deleted, null)]);
+        await publisher.PublishCandidatesAsync([new CleanupCandidateChanged(Guid.CreateVersion7(), Guid.CreateVersion7(), library, CleanupCandidateState.Deleted, null)], Ct);
         Assert.Empty(received.OfType<CleanupCandidateClientEvent>());
         Assert.Single(received.OfType<LibraryChangedEvent>());
 

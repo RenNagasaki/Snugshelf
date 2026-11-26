@@ -20,32 +20,36 @@ public sealed partial class CleanupEventPublisher(
     private readonly List<IDisposable> _subscriptions = [];
     private readonly Channel<CleanupCandidateChanged> _candidates = Channel.CreateUnbounded<CleanupCandidateChanged>(new() { SingleReader = true });
     private readonly CancellationTokenSource _stopping = new();
-    private bool _disposed;
+    private Task? _loop;
+    private int _disposed;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _subscriptions.Add(bus.Subscribe<CleanupCandidateChanged>(e => _candidates.Writer.TryWrite(e)));
         _subscriptions.Add(bus.Subscribe<CleanupRunChanged>(e =>
             bus.Publish(new CleanupRunClientEvent(e.RunId, e.RuleId, e.State, e.PausedReason, e.Items, e.Bytes))));
-        _ = Task.Run(() => LoopAsync(_stopping.Token), CancellationToken.None);
+        _loop = Task.Run(() => LoopAsync(_stopping.Token), CancellationToken.None);
         return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Synchron wie <see cref="ItemEventPublisher"/>: Abos lösen, Kanal schließen, Schleife abbrechen, nicht auf sie warten
-    /// (ein wartendes <c>StopAsync</c> ließ die Entsorgung des Hosts parallel laufen). Ein offenes Bündel entfällt.
+    /// Abos lösen, Kanal schließen, Schleife abbrechen und auf sie warten: Eine laufende Abfrage bricht über das Token ab,
+    /// sonst öffnete sie nach der Entsorgung des Hosts noch eine Verbindung (unter SQLite legt das die DB-Datei neu an).
+    /// Ein offenes Bündel entfällt. Unter <c>WebApplicationFactory</c> entsorgt der Host parallel, während hier gewartet
+    /// wird, deshalb ist <see cref="Dispose"/> atomar einmalig.
     /// </summary>
-    public Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
+        var loop = _loop;
         Dispose();
-        return Task.CompletedTask;
+        if (loop is not null)
+            await loop.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
             return;
-        _disposed = true;
         foreach (var subscription in _subscriptions)
             subscription.Dispose();
         _subscriptions.Clear();
@@ -55,7 +59,7 @@ public sealed partial class CleanupEventPublisher(
     }
 
     /// <summary>Für Tests: ein Bündel übersetzen, abwartbar. Je Item zählt der letzte Stand im Bündel.</summary>
-    public async Task PublishCandidatesAsync(IReadOnlyList<CleanupCandidateChanged> changes)
+    public async Task PublishCandidatesAsync(IReadOnlyList<CleanupCandidateChanged> changes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(changes);
         if (changes.Count == 0)
@@ -69,7 +73,7 @@ public sealed partial class CleanupEventPublisher(
         var wanted = latest.Values.Where(c => !crowded.Contains(c.LibraryId)).ToList();
         if (wanted.Count == 0)
             return;
-        var ratings = await ItemEventPublisher.VisibleEntriesAsync(services, [.. wanted.Select(c => c.ItemId)]).ConfigureAwait(false);
+        var ratings = await ItemEventPublisher.VisibleEntriesAsync(services, [.. wanted.Select(c => c.ItemId)], cancellationToken).ConfigureAwait(false);
         var hidden = new HashSet<Guid>();
         foreach (var change in wanted)
         {
@@ -95,7 +99,11 @@ public sealed partial class CleanupEventPublisher(
                     batch.Add(change);
                 try
                 {
-                    await PublishCandidatesAsync(batch).ConfigureAwait(false);
+                    await PublishCandidatesAsync(batch, stopping).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                {
+                    return;
                 }
 #pragma warning disable CA1031 // Ein Fehler beim Übersetzen darf weitere Events nicht aufhalten.
                 catch (Exception e)
