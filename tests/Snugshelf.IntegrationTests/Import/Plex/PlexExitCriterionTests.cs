@@ -32,7 +32,7 @@ public sealed class PlexExitCriterionTests(PostgresFixture postgres)
             .SelectMany(m => m!["Media"]!.AsArray()).SelectMany(m => m!["Part"]!.AsArray()).Select(p => (string)p!["file"]!).Distinct();
 
     /// <summary>Legt jede Datei der Fixture unter <paramref name="root"/> an, relativ zu <paramref name="prefix"/>.</summary>
-    private static int Materialize(string fixture, string prefix, string root)
+    internal static int Materialize(string fixture, string prefix, string root)
     {
         var count = 0;
         foreach (var path in FixturePaths(fixture))
@@ -106,12 +106,17 @@ public sealed class PlexExitCriterionTests(PostgresFixture postgres)
     }
 
     /// <summary>Scan der Bibliothek aus den Fixture-Pfaden, Plex-Quelle mit Mapping und zugeordnetem Owner.</summary>
-    private async Task<(ItemHost Host, ImportSourceView Source)> StartAsync(DatabaseKind kind, PlexScenario scenario)
+    private Task<(ItemHost Host, ImportSourceView Source)> StartAsync(DatabaseKind kind, PlexScenario scenario) =>
+        StartAsync(kind, postgres, scenario, scenario.Server.CreateHandler);
+
+    /// <param name="handler">Primärer Handler des Plex-Clients, z. B. ein Wächter vor <see cref="PlexFakeServer"/>.</param>
+    internal static async Task<(ItemHost Host, ImportSourceView Source)> StartAsync(
+        DatabaseKind kind, PostgresFixture postgres, PlexScenario scenario, Func<HttpMessageHandler> handler)
     {
         var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             s.AddSingleton<IMediaProbe>(new FakeProbe());
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler);
+            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(handler);
         });
         var moviesRoot = host.Folder("movies");
         var tvRoot = host.Folder("tv");
@@ -133,7 +138,7 @@ public sealed class PlexExitCriterionTests(PostgresFixture postgres)
         return (host, source);
     }
 
-    private static async Task<ImportRunView> RunAsync(ItemHost host, Guid sourceId)
+    internal static async Task<ImportRunView> RunAsync(ItemHost host, Guid sourceId)
     {
         var accepted = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Post, "/import/runs", new ImportRunCreate(sourceId, DryRun: false)),
             HttpStatusCode.Accepted);

@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
@@ -128,6 +130,46 @@ public sealed class StartupTests(PostgresFixture postgres)
         Assert.Equal(ExitCodes.Ok, (await CliAsync(db, DatabaseStartupMode.Upgrade)).Code);
         var (listCode, _, listError) = await AdminCliAsync(db, "list");
         Assert.True(listCode == ExitCodes.Ok, listError);
+    }
+
+    /// <summary>
+    /// Zurückrollen auf ein älteres Image (D50, Testplan §1): Die DB trägt eine Migration, die dieses Image nicht kennt.
+    /// Server und CLI brechen ab, ohne das Schema anzufassen.
+    /// </summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Older_image_against_a_newer_schema_aborts_without_touching_it(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await using (var first = await StartAsync(db))
+            Assert.Equal(ExitCodes.Ok, first.ExitCode);
+        const string newer = "99991231235959_FromANewerImage";
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            var history = context.GetService<IHistoryRepository>();
+            await context.Database.ExecuteSqlRawAsync(history.GetInsertScript(new HistoryRow(newer, "10.0.0")), Ct);
+        }
+        List<string> before;
+        await using (var context = db.CreateContexts().CreateDbContext())
+            before = [.. await context.Database.GetAppliedMigrationsAsync(Ct)];
+
+        await using (var host = await StartAsync(db))
+        {
+            Assert.Equal(ExitCodes.SchemaMismatch, host.ExitCode);
+            Assert.Contains(newer, host.Messages, StringComparison.Ordinal);
+            Assert.Contains("D50", host.Messages, StringComparison.Ordinal);
+        }
+        await using (var host = await StartAsync(db, ("Database:AutoMigrate", "false")))
+            Assert.Equal(ExitCodes.SchemaMismatch, host.ExitCode);
+        foreach (var mode in new[] { DatabaseStartupMode.Upgrade, DatabaseStartupMode.Command })
+        {
+            var (code, _, error) = await CliAsync(db, mode);
+            Assert.Equal(ExitCodes.SchemaMismatch, code);
+            Assert.Contains(newer, error, StringComparison.Ordinal);
+        }
+
+        await using (var context = db.CreateContexts().CreateDbContext())
+            Assert.Equal(before, await context.Database.GetAppliedMigrationsAsync(Ct));
     }
 
     [Theory]
