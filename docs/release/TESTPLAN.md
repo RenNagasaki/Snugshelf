@@ -52,6 +52,9 @@ Gilt für jedes Image, das an einen laufenden Betrieb geht. Grundlage: Ausstiegs
 - [x] *arr-`dateAdded` mit einem Massenabruf je Scan: `ScanTests.Arr_date_added_beats_the_mtime_with_one_bulk_call_per_scan`
 - [x] Webhook: falsches Secret abgewiesen, 20 Aufrufe → ein Teil-Scan: `ArrTests.Webhook_rejects_missing_and_wrong_secrets_and_throttles`, `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored`
 - [x] Altersfreigabe in Hub, Raster, Suche und Bild: `age.spec.ts` (2 Fälle)
+- [x] Großer Scan verliert keinen Refresh (Job.Parameters ≤ 100.000 Zeichen, nur oberste Ebene, darüber ganze Bibliothek): `RefreshEnqueueTests.A_scan_with_more_episodes_than_the_id_limit_refreshes_just_its_shows`, `JobSchedulerTests.Refresh_requests_beyond_the_id_limit_merge_into_a_library_refresh` (beide Provider, 2026-11-27)
+- [x] Automatisches Match nimmt den wahrscheinlichsten Titel (D117): `TmdbClientTests.Search_*` (4 Tests, 2026-11-27)
+- [ ] Von Hand nach dem Ausrollen: „Metadaten aktualisieren“ für Serien und Anime, danach Zahl der Ungematchten (vorher Serien 392 von 413, Anime 317 von 382)
 - [ ] Benchmarks B1 bis B7 (50.000 Dateien, Ströme, Cache, Poster, Refresh-Pfad, *arr-Massenabruf): älterer Stand (`f7ab27d`, 2026-11-21), auf `59a090e` nicht gelaufen
 - [ ] Von Hand: Erst-Scan der echten Bibliotheken (mehrere Ordner auf mehreren Platten, read-only), Dauer und Quote ungematchter Items notieren, Pfad-Mapping und Verbindungstest der *arr-Instanzen grün
 - [ ] Von Hand: Webhook in Sonarr und Radarr **zusätzlich** zum Plex-Connector anlegen, ein Download löst einen Teil-Scan aus

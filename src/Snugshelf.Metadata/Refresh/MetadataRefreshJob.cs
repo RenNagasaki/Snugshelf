@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
@@ -310,9 +311,10 @@ public sealed partial class MetadataRefreshJobHandler(
 
 /// <summary>
 /// Abonnent von <c>ItemsScanned</c> (ARCHITECTURE §5 Schritt 4): stellt nur einen <c>metadata-refresh</c> der Bibliothek
-/// mit den Items ein (Review E-4: kein Schreiben im Handler des Events). Wartende Aufträge werden zusammengeführt.
+/// mit den Items der obersten Ebene ein (Review E-4: kein Schreiben im Handler des Events). Wartende Aufträge werden
+/// zusammengeführt, über <see cref="JobParameterLimits.MaxIds"/> hinaus zur ganzen Bibliothek.
 /// </summary>
-public sealed partial class ItemsScannedSubscriber(IEventBus bus, IJobScheduler scheduler, ILogger<ItemsScannedSubscriber> logger) : IHostedService, IDisposable
+public sealed partial class ItemsScannedSubscriber(IEventBus bus, IServiceProvider services, ILogger<ItemsScannedSubscriber> logger) : IHostedService, IDisposable
 {
     private IDisposable? _subscription;
 
@@ -335,10 +337,19 @@ public sealed partial class ItemsScannedSubscriber(IEventBus bus, IJobScheduler 
             return;
         try
         {
+            // Erst beim Aufruf auflösen: der OpenAPI-Export startet die Hosted Services ohne DB.
+            var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
+            var scheduler = services.GetRequiredService<IJobScheduler>();
+            List<Guid> tops;
+            await using (var db = await contexts.CreateDbContextAsync(CancellationToken.None).ConfigureAwait(false))
+                tops = await MetadataRefreshJobHandler.TopLevelAsync(db, scanned.LibraryId, scanned.ItemIds, includeRemoved: true, CancellationToken.None)
+                    .ConfigureAwait(false);
+            if (tops.Count == 0)
+                return;
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, scanned.LibraryId,
-                new MetadataRefreshJobParameters(scanned.ItemIds)), CancellationToken.None).ConfigureAwait(false);
+                MetadataRefreshJobParameters.ForItems(tops)), CancellationToken.None).ConfigureAwait(false);
         }
-#pragma warning disable CA1031 // Ein Fehler beim Einstellen darf den Scan nicht erreichen, der nächste Scan oder Refresh holt es nach.
+#pragma warning disable CA1031 // Ein Fehler beim Einstellen darf den Scan nicht erreichen. Nachholen nur per Refresh der Bibliothek: Ein späterer Scan meldet unveränderte Items nicht.
         catch (Exception e)
 #pragma warning restore CA1031
         {

@@ -8,6 +8,7 @@ using Snugshelf.Cleanup.Actions.Trash;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -236,6 +237,35 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         release.SetResult();
         await WaitForStateAsync(host, waiting.JobId, JobState.Succeeded);
         Assert.Contains(seen, p => p.Folders is ["/m/b", "/m/c"]);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Refresh_requests_beyond_the_id_limit_merge_into_a_library_refresh(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var release = new TaskCompletionSource();
+        var seen = new ConcurrentQueue<MetadataRefreshJobParameters>();
+        var probe = new Probe { Behavior = async (c, ct) => { seen.Enqueue(c.ReadParameters<MetadataRefreshJobParameters>()); await release.Task.WaitAsync(ct); } };
+        await using var host = await StartAsync(db, services =>
+        {
+            WithProbe(probe)(services);
+            services.AddSingleton<IJobHandler>(new ProbeHandler(JobKinds.MetadataRefresh, probe));
+        });
+        var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+        var library = Guid.CreateVersion7();
+        JobRequest Refresh(int count) => JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library,
+            new MetadataRefreshJobParameters([.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7())]));
+
+        var running = await scheduler.EnqueueAsync(Refresh(1), Ct);
+        await WaitForStateAsync(host, running.JobId, JobState.Running);
+        var waiting = await scheduler.EnqueueAsync(Refresh(JobParameterLimits.MaxIds), Ct);
+        var merged = await scheduler.EnqueueAsync(Refresh(600), Ct);
+
+        Assert.Equal(waiting.JobId, merged.JobId);
+        release.SetResult();
+        await WaitForStateAsync(host, waiting.JobId, JobState.Succeeded);
+        Assert.Contains(seen, p => p.ItemIds is null);
     }
 
     [Fact]

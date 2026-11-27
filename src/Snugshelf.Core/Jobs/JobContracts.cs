@@ -198,6 +198,15 @@ public static class JobJson
 }
 
 /// <summary>
+/// Grenzen für ID-Listen in <see cref="Job.Parameters"/>: Die Spalte fasst 100.000 Zeichen, eine Guid braucht im JSON 39.
+/// Unter Postgres scheitert ein längerer Wert, unter SQLite nicht, deshalb kürzen die Verträge selbst.
+/// </summary>
+public static class JobParameterLimits
+{
+    public const int MaxIds = 2_000;
+}
+
+/// <summary>
 /// Parameter von <c>scan</c> (Ziel = Bibliothek). Ohne <see cref="Folders"/> ein Voll-Scan, sonst ein Teil-Scan dieser
 /// Pfade (Webhook, <c>DeleteViaArr</c>, Watcher). Pfade sind Snugshelf-Pfade, schon über <c>IPathMapper</c> abgebildet.
 /// </summary>

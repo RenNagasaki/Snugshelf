@@ -12,7 +12,10 @@ namespace Snugshelf.Core.Metadata;
 /// </summary>
 public sealed record MetadataRefreshJobParameters(IReadOnlyList<Guid>? ItemIds = null, bool OrderingChanged = false)
 {
-    /// <summary>Zwei wartende Aufträge zu einem: ohne Item-Liste gewinnt, sonst die Vereinigung, <see cref="OrderingChanged"/> bleibt gesetzt.</summary>
+    /// <summary>
+    /// Zwei wartende Aufträge zu einem: ohne Item-Liste gewinnt, sonst die Vereinigung, <see cref="OrderingChanged"/> bleibt
+    /// gesetzt. Mehr als <see cref="JobParameterLimits.MaxIds"/> Items werden zur ganzen Bibliothek.
+    /// </summary>
     public static MetadataRefreshJobParameters Merge(MetadataRefreshJobParameters queued, MetadataRefreshJobParameters incoming)
     {
         ArgumentNullException.ThrowIfNull(queued);
@@ -20,7 +23,14 @@ public sealed record MetadataRefreshJobParameters(IReadOnlyList<Guid>? ItemIds =
         var ordering = queued.OrderingChanged || incoming.OrderingChanged;
         if (queued.ItemIds is null || incoming.ItemIds is null)
             return new MetadataRefreshJobParameters(null, ordering);
-        return new MetadataRefreshJobParameters([.. queued.ItemIds.Union(incoming.ItemIds)], ordering);
+        return ForItems([.. queued.ItemIds.Union(incoming.ItemIds)]) with { OrderingChanged = ordering };
+    }
+
+    /// <summary>Refresh dieser Items, mehr als <see cref="JobParameterLimits.MaxIds"/> werden zur ganzen Bibliothek.</summary>
+    public static MetadataRefreshJobParameters ForItems(IReadOnlyCollection<Guid> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        return new(itemIds.Count > JobParameterLimits.MaxIds ? null : [.. itemIds]);
     }
 
     public static string MergeJson(string queued, string incoming) =>

@@ -265,22 +265,39 @@ public interface IHistorySync
 /// <param name="LibraryIds">Ganze Bibliotheken (Episodenordnung oder <c>FileNumbering</c> umgestellt, D48).</param>
 /// <param name="SourceItemIds">Quell-Items nach <c>DELETE …/match</c> (automatisch neu abgleichen, D49).</param>
 /// <param name="Assignments">Manuelle Zuordnungen (<c>PUT …/match</c>, Sammel-Route), der spätere Auftrag gewinnt je Quell-Item.</param>
+/// <param name="ItemLibraryIds">Bibliotheken der <paramref name="ItemIds"/>, ersetzen sie als <paramref name="LibraryIds"/>, wenn die Liste zu lang wird.</param>
 public sealed record ImportRematchJobParameters(
     IReadOnlyList<Guid>? ItemIds = null,
     IReadOnlyList<Guid>? LibraryIds = null,
     IReadOnlyList<Guid>? SourceItemIds = null,
-    IReadOnlyList<ManualMatchAssignment>? Assignments = null)
+    IReadOnlyList<ManualMatchAssignment>? Assignments = null,
+    IReadOnlyList<Guid>? ItemLibraryIds = null)
 {
+    /// <summary>Abgleich nach <c>ItemIdentityChanged</c>, mehr als <see cref="JobParameterLimits.MaxIds"/> Items werden zu ihrer Bibliothek.</summary>
+    public static ImportRematchJobParameters ForItems(Guid libraryId, IReadOnlyCollection<Guid> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        return Bounded(new(ItemIds: [.. itemIds], ItemLibraryIds: [libraryId]));
+    }
+
+    /// <summary>Zwei wartende Aufträge zu einem, Listen vereinigt (siehe <see cref="ForItems"/> für die Grenze).</summary>
     public static ImportRematchJobParameters Merge(ImportRematchJobParameters queued, ImportRematchJobParameters incoming)
     {
         ArgumentNullException.ThrowIfNull(queued);
         ArgumentNullException.ThrowIfNull(incoming);
-        return new(
+        return Bounded(new(
             Union(queued.ItemIds, incoming.ItemIds),
             Union(queued.LibraryIds, incoming.LibraryIds),
             Union(queued.SourceItemIds, incoming.SourceItemIds),
-            MergeAssignments(queued.Assignments, incoming.Assignments));
+            MergeAssignments(queued.Assignments, incoming.Assignments),
+            Union(queued.ItemLibraryIds, incoming.ItemLibraryIds)));
     }
+
+    // Ganze Bibliotheken decken alles ab, was die Items finden (alle Auto-Quell-Items ihrer abgebildeten Quell-Bibliotheken).
+    private static ImportRematchJobParameters Bounded(ImportRematchJobParameters parameters) =>
+        parameters.ItemIds is { Count: > JobParameterLimits.MaxIds } && parameters.ItemLibraryIds is { Count: > 0 } libraries
+            ? parameters with { ItemIds = null, ItemLibraryIds = null, LibraryIds = Union(parameters.LibraryIds, libraries) }
+            : parameters;
 
     public static string MergeJson(string queued, string incoming) =>
         JsonSerializer.Serialize(Merge(Read(queued), Read(incoming)), JobJson.Options);

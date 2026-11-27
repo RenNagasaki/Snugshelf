@@ -47,7 +47,7 @@ public sealed partial class ItemIdentitySubscriber(
                     return;
             }
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRematch, null, null,
-                new ImportRematchJobParameters(ItemIds: [.. changed.ItemIds])), CancellationToken.None).ConfigureAwait(false);
+                ImportRematchJobParameters.ForItems(changed.LibraryId, changed.ItemIds)), CancellationToken.None).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Der Absender (Refresh, Fix-Match) darf nie scheitern, der nächste Lauf gleicht ab.
         catch (Exception e)

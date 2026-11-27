@@ -29,15 +29,60 @@ public sealed class TmdbClientTests
     }
 
     [Fact]
-    public async Task Search_without_year_needs_a_single_exact_title()
+    public async Task Search_without_year_takes_the_first_exact_title_in_tmdb_order()
     {
         var (client, handler, _) = Create();
         handler.On("/3/search/tv", """
-            {"results":[{"id":1,"name":"Doctor Who","first_air_date":"1963-11-23"},{"id":57243,"name":"Doctor Who","first_air_date":"2005-03-26"}]}
+            {"results":[{"id":5,"name":"Doctor Who Confidential","first_air_date":"2005-03-26"},
+                        {"id":1,"name":"Doctor Who","first_air_date":"1963-11-23"},{"id":57243,"name":"Doctor Who","first_air_date":"2005-03-26"}]}
             """);
 
-        Assert.Null(await client.SearchAsync(true, "Doctor Who", null, "en-US", Ct));
+        Assert.Equal("1", await client.SearchAsync(true, "Doctor Who", null, "en-US", Ct));
         Assert.Equal("57243", await client.SearchAsync(true, "Doctor Who", 2005, "en-US", Ct));
+    }
+
+    [Theory]
+    [InlineData("Mushoku Tensei", null, "11")]
+    [InlineData("Mushoku Tensei: Jobless Reincarnation Season 2", null, null)]
+    [InlineData("The Matrix", 2010, "11")]
+    [InlineData("Shingeki", null, "11")]
+    [InlineData("Something Else", null, null)]
+    [InlineData("Tensei Mushoku", null, null)]
+    public async Task Search_takes_a_single_related_title_but_never_an_unrelated_one(string query, int? year, string? expected)
+    {
+        var (client, handler, _) = Create();
+        handler.On("/3/search/tv", """
+            {"results":[{"id":11,"name":"Mushoku Tensei: Jobless Reincarnation","original_name":"Shingeki no Kyojin? The Matrix","first_air_date":"2021-01-11"}]}
+            """);
+
+        Assert.Equal(expected, await client.SearchAsync(true, query, year, "en-US", Ct));
+    }
+
+    [Fact]
+    public async Task Search_prefers_the_year_then_the_exact_title_then_tmdb_order()
+    {
+        var (client, handler, _) = Create();
+        handler.On("/3/search/tv", """
+            {"results":[{"id":1,"name":"Taboo","first_air_date":"1990-01-01"},
+                        {"id":2,"name":"Taboo Tales","first_air_date":"2016-05-01"},
+                        {"id":3,"name":"Taboo Nights","first_air_date":"2017-02-01"},
+                        {"id":4,"name":"Taboo","first_air_date":"2017-01-07"}]}
+            """);
+
+        Assert.Equal("4", await client.SearchAsync(true, "Taboo", 2017, "en-US", Ct));
+        Assert.Equal("2", await client.SearchAsync(true, "Taboo", 2015, "en-US", Ct));
+        Assert.Equal("1", await client.SearchAsync(true, "Taboo", 1950, "en-US", Ct));
+        Assert.Equal("1", await client.SearchAsync(true, "Taboo", null, "en-US", Ct));
+    }
+
+    [Fact]
+    public async Task Search_without_results_or_with_an_empty_title_finds_nothing()
+    {
+        var (client, handler, _) = Create();
+        handler.On("/3/search/movie", """{"results":[{"id":1,"title":"","release_date":"2020-01-01"}]}""");
+
+        Assert.Null(await client.SearchAsync(false, "Alien", null, "en-US", Ct));
+        Assert.Null(await client.SearchAsync(false, "!!!", null, "en-US", Ct));
     }
 
     [Fact]

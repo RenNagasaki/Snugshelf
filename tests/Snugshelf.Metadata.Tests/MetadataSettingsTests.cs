@@ -56,6 +56,20 @@ public sealed class MetadataSettingsTests
     }
 
     [Fact]
+    public void Refresh_item_lists_beyond_the_limit_become_a_library_refresh()
+    {
+        static List<Guid> Ids(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7())];
+        var half = Ids(Core.Jobs.JobParameterLimits.MaxIds / 2);
+        var other = Ids(Core.Jobs.JobParameterLimits.MaxIds / 2);
+
+        Assert.Equal(Core.Jobs.JobParameterLimits.MaxIds, MetadataRefreshJobParameters.Merge(new(half), new(other)).ItemIds!.Count);
+        Assert.Null(MetadataRefreshJobParameters.Merge(new(half), new([.. other, Guid.CreateVersion7()])).ItemIds);
+        Assert.True(MetadataRefreshJobParameters.Merge(new(half, OrderingChanged: true), new(Ids(Core.Jobs.JobParameterLimits.MaxIds))).OrderingChanged);
+        Assert.Equal(half, MetadataRefreshJobParameters.ForItems(half).ItemIds);
+        Assert.Null(MetadataRefreshJobParameters.ForItems(Ids(Core.Jobs.JobParameterLimits.MaxIds + 1)).ItemIds);
+    }
+
+    [Fact]
     public void Locked_fields_round_trip_and_ignore_garbage()
     {
         Assert.Equal(["title", "year"], LockedFields.Read(LockedFields.Write(["year", "title", "year"])));

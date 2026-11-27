@@ -46,20 +46,38 @@ public sealed class TmdbClient
 
     private bool IsBearer => _apiKey.StartsWith("eyJ", StringComparison.Ordinal);
 
-    /// <summary>TMDB-ID eines sicheren Treffers: gleicher Titel (normalisiert) und Jahr ±1, ohne Jahr nur ein einziger gleicher Titel.</summary>
+    /// <summary>
+    /// TMDB-ID des wahrscheinlichsten Treffers (D117): nur Titel, die (normalisiert) gleich sind oder den gesuchten enthalten,
+    /// davon zuerst die im Jahr ±1, darin der gleiche Titel vor dem längeren, dann die Reihenfolge von TMDB. Ein Fehlgriff
+    /// wird per Fix-Match korrigiert.
+    /// </summary>
     public async Task<string?> SearchAsync(bool isShow, string title, int? year, string language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(title);
-        var json = await GetAsync(SearchPath(isShow, title, year, language), cancellationToken).ConfigureAwait(false);
         var wanted = Normalize(title);
-        var matches = (json?["results"] as JsonArray ?? []).OfType<JsonObject>()
-            .Where(r => Normalize(Str(r, isShow ? "name" : "title")) == wanted || Normalize(Str(r, isShow ? "original_name" : "original_title")) == wanted)
-            .Where(r => year is null || DateYear(Str(r, isShow ? "first_air_date" : "release_date")) is not { } found || Math.Abs(found - year.Value) <= 1)
-            .ToList();
-        if (matches.Count == 0 || (year is null && matches.Count > 1))
+        if (wanted.Length == 0)
             return null;
-        return matches[0]["id"]?.ToString();
+        var json = await GetAsync(SearchPath(isShow, title, year, language), cancellationToken).ConfigureAwait(false);
+        return (json?["results"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(r => (Result: r, Title: TitleMatch(wanted, Normalize(Str(r, isShow ? "name" : "title")), Normalize(Str(r, isShow ? "original_name" : "original_title"))),
+                InYear: year is { } y && DateYear(Str(r, isShow ? "first_air_date" : "release_date")) is { } found && Math.Abs(found - y) <= 1))
+            .Where(c => c.Title != TitleRelation.None)
+            .OrderByDescending(c => c.InYear).ThenBy(c => c.Title)
+            .Select(c => c.Result["id"]?.ToString())
+            .FirstOrDefault();
     }
+
+    private enum TitleRelation
+    {
+        Same,
+        Contains,
+        None,
+    }
+
+    private static TitleRelation TitleMatch(string wanted, params string[] titles) =>
+        titles.Where(t => t.Length > 0)
+            .Select(t => t == wanted ? TitleRelation.Same : t.Contains(wanted, StringComparison.Ordinal) ? TitleRelation.Contains : TitleRelation.None)
+            .DefaultIfEmpty(TitleRelation.None).Min();
 
     /// <summary>
     /// Kandidaten für den Fix-Match (D64): die ersten <paramref name="limit"/> Treffer der TMDB-Suche in deren Reihenfolge,

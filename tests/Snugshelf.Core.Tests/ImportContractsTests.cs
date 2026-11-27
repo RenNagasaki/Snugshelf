@@ -28,6 +28,33 @@ public class ImportContractsTests
     }
 
     [Fact]
+    public void Rematch_item_lists_beyond_the_limit_become_their_libraries()
+    {
+        static List<Guid> Ids(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7())];
+        var films = Guid.CreateVersion7();
+        var shows = Guid.CreateVersion7();
+        var ordering = Guid.CreateVersion7();
+        var half = Ids(JobParameterLimits.MaxIds / 2);
+
+        var full = ImportRematchJobParameters.Merge(
+            ImportRematchJobParameters.ForItems(films, half), ImportRematchJobParameters.ForItems(shows, Ids(JobParameterLimits.MaxIds / 2)));
+        var over = ImportRematchJobParameters.Merge(
+            ImportRematchJobParameters.ForItems(films, half) with { LibraryIds = [ordering] },
+            ImportRematchJobParameters.ForItems(shows, Ids(JobParameterLimits.MaxIds / 2 + 1)));
+        var single = ImportRematchJobParameters.ForItems(shows, Ids(JobParameterLimits.MaxIds + 1));
+
+        Assert.Equal(JobParameterLimits.MaxIds, full.ItemIds!.Count);
+        Assert.Null(full.LibraryIds);
+        Assert.Null(over.ItemIds);
+        Assert.Null(over.ItemLibraryIds);
+        Assert.Equal([ordering, films, shows], over.LibraryIds);
+        Assert.Null(single.ItemIds);
+        Assert.Equal([shows], single.LibraryIds);
+        Assert.Equal(half, ImportRematchJobParameters.ForItems(films, half).ItemIds);
+        Assert.Null(ImportRematchJobParameters.ForItems(films, half).LibraryIds);
+    }
+
+    [Fact]
     public void Source_state_cuts_times_to_whole_seconds()
     {
         var at = new DateTimeOffset(2026, 11, 1, 12, 0, 0, 750, TimeSpan.Zero);
