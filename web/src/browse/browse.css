@@ -309,6 +309,18 @@
   list-style: none;
 }
 
+/* Weitere Hubs (z. B. „Bald gelöscht“) als eine Reihe, die seitlich scrollt; Pfeiltasten über rovingLinks. */
+.hub-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 10.5rem;
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  list-style: none;
+  overflow-x: auto;
+}
+
 .hub h2 {
   font-size: 1.5rem;
   margin: 0 0 1rem;
@@ -348,6 +360,30 @@
   gap: 0.5rem;
   min-height: 44px;
   margin-right: 0.5rem;
+}
+/* Schmal: Beschriftung links, Feld rechts, je Paar eine Zeile; Häkchen und Knopf über beide Spalten. */
+@media (max-width: 40rem) {
+  .grid-filters {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    padding: 1rem;
+    border-radius: var(--radius-tile);
+  }
+
+  .grid-filters > select,
+  .grid-year {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .grid-check,
+  .grid-filters > button {
+    grid-column: 1 / -1;
+  }
+
+  .grid-check {
+    margin-right: 0;
+  }
 }
 .library-grid > p[role='status'] {
   color: var(--muted);

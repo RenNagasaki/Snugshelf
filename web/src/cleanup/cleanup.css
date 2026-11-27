@@ -68,3 +68,156 @@
 .cleanup-keep > form {
   flex-basis: 100%;
 }
+
+/*
+ * Regel-Editor: breiter als die übrigen Karten, sonst rückt der Bedingungsbaum schon ab der zweiten Ebene zusammen.
+ * Doppelte Klasse, weil styles.css je nach Ladereihenfolge nach diesem Bereich kommt.
+ */
+.card.cleanup-editor {
+  max-width: 60rem;
+}
+
+/* Bedingungsbaum: Gruppen als Rahmen mit kräftiger linker Kante, Bedingungen als Zeile. Nur Rahmen, keine eigene Fläche:
+   Hinweise (--muted) und Fehler (--danger) behalten so den Kontrast der Karte. */
+.cleanup-tree fieldset {
+  min-width: 0;
+}
+
+.cleanup-group {
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border-left: 3px solid var(--border-strong);
+}
+
+.cleanup-tree > .cleanup-group {
+  padding: 0;
+  border: 0;
+}
+
+.cleanup-group > legend {
+  padding: 0 0.375rem;
+  font-weight: 600;
+}
+
+.cleanup-group > .field {
+  margin: 0 0 0.75rem;
+}
+
+.cleanup-group > .field > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cleanup-group > .field select {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.cleanup-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0 0 1rem;
+  padding: 0 0 0 1.75rem;
+}
+
+.cleanup-children > li::marker {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cleanup-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.625rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tile);
+}
+
+.cleanup-field {
+  flex: 0 0 9.5rem;
+  font-weight: 600;
+}
+
+.cleanup-condition > input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 16rem;
+}
+
+.cleanup-condition > button {
+  margin-left: auto;
+}
+
+.cleanup-condition > .hint,
+.cleanup-condition > .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Hinzufügen: Feldwahl mit Beschriftung darüber, Knöpfe auf ihrer Grundlinie. */
+.cleanup-group > .actions {
+  align-items: flex-end;
+}
+
+.cleanup-group > .actions > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cleanup-group > .actions > label,
+.cleanup-group > .actions select {
+  max-width: 100%;
+}
+
+.cleanup-group > .actions select {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+@media (max-width: 40rem) {
+  .cleanup-tabs ul {
+    border-radius: calc(var(--radius-input) + 6px);
+  }
+
+  .cleanup-editor fieldset:not(.cleanup-group) {
+    padding: 0.75rem;
+  }
+
+  .cleanup-group {
+    padding: 0.5rem 0.5rem 0.75rem 0.625rem;
+  }
+
+  .cleanup-children {
+    padding-left: 1.125rem;
+  }
+
+  .cleanup-condition {
+    padding: 0.5rem;
+  }
+
+  .cleanup-tree button {
+    padding: 0 0.875rem;
+  }
+
+  .cleanup-field {
+    flex-basis: 100%;
+  }
+
+  .cleanup-condition > input {
+    max-width: none;
+  }
+}

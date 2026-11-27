@@ -538,6 +538,18 @@ table {
   overflow: hidden;
 }
 
+/* Einzug wie die Zellen: die Rundung der Tabelle (overflow: hidden) schneidet sonst den ersten Buchstaben an. */
+caption {
+  padding: 0.25rem 1rem 0.5rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+/* Pfade (Bibliotheksordner) dürfen überall umbrechen, sonst bestimmt der längste die Tabellenbreite. */
+td code {
+  overflow-wrap: anywhere;
+}
+
 th,
 td {
   text-align: left;
@@ -578,7 +590,9 @@ td.actions > * {
 }
 
 .facts dd {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .notices {
@@ -610,4 +624,44 @@ td.actions > * {
 
 .notices-list li.severity-error {
   border-color: var(--danger);
+}
+
+/* Schmale Breite: steht am Ende, damit es die Grundregeln für Tabellen und Karten oben übersteuert. */
+@media (max-width: 40rem) {
+  /* Breite Tabellen (Knöpfe, Auswahlfelder je Zeile) passen nicht auf 390 px: die Tabelle scrollt in sich, die Seite
+     bleibt fest. display: block auf <table> lässt die Tabellensemantik in Chromium, Firefox und WebKit stehen. */
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Spalten nicht auf einzelne Wörter zusammendrücken, lieber scrollen; Pfade bräche overflow-wrap sonst je Zeichen. */
+  th,
+  td {
+    min-width: 5.5rem;
+  }
+
+  td:has(code) {
+    min-width: 12rem;
+  }
+
+  .card,
+  fieldset {
+    min-width: 0;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+
+  .page-title {
+    font-size: 2rem;
+  }
+
+  /* Umbrechende Pillen-Leisten: die volle Pillen-Rundung wird bei zwei Zeilen zum Klecks. */
+  .pill-nav,
+  .segmented {
+    border-radius: calc(var(--radius-input) + 6px);
+  }
 }
