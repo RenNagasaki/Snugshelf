@@ -20,8 +20,34 @@ public sealed class ResourceMonitorTests
 
         public IReadOnlyList<int>? LastChildren { get; private set; }
 
+        private int _reads;
+        private readonly List<(int Count, TaskCompletionSource Done)> _waiters = [];
+
+        public int Reads => Volatile.Read(ref _reads);
+
+        public Task ReadCount(int count)
+        {
+            lock (_waiters)
+            {
+                if (_reads >= count)
+                    return Task.CompletedTask;
+                var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _waiters.Add((count, done));
+                return done.Task;
+            }
+        }
+
         public ProcessUsage Read(IReadOnlyList<int> childProcessIds)
         {
+            lock (_waiters)
+            {
+                _reads++;
+                foreach (var waiter in _waiters.Where(w => w.Count <= _reads).ToList())
+                {
+                    waiter.Done.TrySetResult();
+                    _waiters.Remove(waiter);
+                }
+            }
             LastChildren = childProcessIds;
             return new ProcessUsage(new Dictionary<int, TimeSpan>(Cpu), Memory);
         }
@@ -119,6 +145,29 @@ public sealed class ResourceMonitorTests
         Assert.Equal(ResourceMonitor.Capacity, samples.Count);
         Assert.Equal(start + ResourceMonitor.Interval * 6, samples[0].At);
         Assert.Equal(time.GetUtcNow(), samples[^1].At);
+    }
+
+    [Fact]
+    public async Task A_clock_jump_takes_one_sample_not_one_per_missed_interval()
+    {
+        var processes = new FakeProcesses();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero));
+        var startup = new StartupCompletion();
+        using var monitor = new ResourceMonitor(processes, new FakeGpu(), new TrafficCounter(), () => [], startup, time);
+        await monitor.StartAsync(Ct);
+        startup.MarkCompleted();
+        await processes.ReadCount(1).WaitAsync(Ct);
+
+        // Bis der Dienst seinen Timer gestellt hat, verschiebt jeder Sprung nur die Uhr.
+        while (processes.Reads == 1)
+        {
+            time.Advance(TimeSpan.FromDays(1));
+            await Task.Yield();
+        }
+        await processes.ReadCount(2).WaitAsync(Ct);
+
+        Assert.Equal(2, processes.Reads);
+        await monitor.StopAsync(Ct);
     }
 
     [Fact]

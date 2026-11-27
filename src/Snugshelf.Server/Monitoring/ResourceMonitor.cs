@@ -84,10 +84,13 @@ public sealed class ResourceMonitor(
         try
         {
             await startup.Completed.WaitAsync(stoppingToken).ConfigureAwait(false);
-            Sample();
-            using var timer = new PeriodicTimer(Interval, time);
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            // Ein Timer je Runde statt PeriodicTimer: Springt die Uhr (FakeTimeProvider in Tests), holt PeriodicTimer jede
+            // verpasste Periode einzeln nach, bei 91 Tagen 3,9 Mio. Messungen.
+            while (!stoppingToken.IsCancellationRequested)
+            {
                 Sample();
+                await Task.Delay(Interval, time, stoppingToken).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
