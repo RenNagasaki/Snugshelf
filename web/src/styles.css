@@ -202,27 +202,63 @@ header.top .main-nav {
   gap: 0.625rem;
 }
 
-.admin-bar {
-  max-width: 90rem;
-  margin: 0.75rem auto 0;
-  box-sizing: border-box;
-  padding: 0 2rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
+.top-tools a.admin-button {
+  min-height: 44px;
 }
 
-.admin-bar > span {
-  color: var(--muted);
-  font-size: 0.8125rem;
+.top-tools a.admin-button[aria-current='page'],
+.top-tools a.admin-button.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+/* Admin-Bereich: Seitenleiste nur unter /admin (D118), die übrigen Seiten zeigen keine Verwaltung. */
+.admin-layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.admin-side {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.5rem;
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+}
+
+.admin-side a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 0.875rem;
+  border-radius: var(--radius-input);
+  color: var(--text-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.admin-side a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.admin-side a[aria-current='page'],
+.admin-side a.active {
+  background: var(--text);
+  color: var(--bg);
   font-weight: 600;
 }
 
-.admin-bar .pill-nav a {
-  min-height: 40px;
-  padding: 0 1rem;
-  font-size: 0.875rem;
+.admin-content > .banner:first-child {
+  margin-top: 0;
+  margin-bottom: 1rem;
 }
 
 /* Profilmenü (Disclosure, kein ARIA-Menü: es enthält Links und einen Knopf). */
@@ -293,8 +329,7 @@ main {
 }
 
 @media (max-width: 40rem) {
-  header.top,
-  .admin-bar {
+  header.top {
     padding-left: 1rem;
     padding-right: 1rem;
   }
@@ -663,5 +698,22 @@ td.actions > * {
   .pill-nav,
   .segmented {
     border-radius: calc(var(--radius-input) + 6px);
+  }
+}
+
+@media (max-width: 52rem) {
+  .admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .admin-side {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .admin-side a {
+    flex-shrink: 0;
   }
 }

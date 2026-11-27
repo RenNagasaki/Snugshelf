@@ -28,3 +28,44 @@ export function watchedPercent(positionTicks: number | string, runtimeSeconds: n
 export function graphemes(text: string): string[] {
   return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
 }
+
+// SI-Zeichen statt Intl-Einheiten: Intl schreibt im Englischen „Mb/s“, das liest sich wie Megabyte.
+const byteUnits = ['B', 'kB', 'MB', 'GB', 'TB'] as const;
+const bitRateUnits = ['bit/s', 'kbit/s', 'Mbit/s', 'Gbit/s'] as const;
+
+function scaled(value: number, units: readonly string[], locale: string): string {
+  let index = 0;
+  let scaledValue = Math.max(0, value);
+  while (scaledValue >= 1000 && index < units.length - 1) {
+    scaledValue /= 1000;
+    index++;
+  }
+  const digits = scaledValue < 10 && index > 0 ? 1 : 0;
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(scaledValue)} ${units[index] ?? ''}`;
+}
+
+/** Bytes in der passenden dezimalen Einheit (B, kB, MB, GB, TB), unter 10 mit einer Nachkommastelle. */
+export function formatBytes(bytes: number | string, locale: string): string {
+  return scaled(Number(bytes), byteUnits, locale);
+}
+
+/** Bytes je Sekunde als Bitrate (bit/s bis Gbit/s, dezimal), wie Netz-Anzeigen sie nennen. */
+export function formatBitRate(bytesPerSecond: number | string, locale: string): string {
+  return scaled(Number(bytesPerSecond) * 8, bitRateUnits, locale);
+}
+
+/** Prozent mit höchstens einer Nachkommastelle (`12,5 %`). */
+export function formatPercent(percent: number | string, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(Number(percent) / 100);
+}
+
+/** Kleinste „runde“ Obergrenze (1, 2, 5 × 10ⁿ) ab `value`, mindestens `floor`, für die y-Achse eines Diagramms. */
+export function niceMax(value: number, floor: number): number {
+  const target = Math.max(value, floor);
+  if (!(target > 0)) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  for (const step of [1, 2, 5, 10]) {
+    if (step * magnitude >= target) return step * magnitude;
+  }
+  return 10 * magnitude;
+}

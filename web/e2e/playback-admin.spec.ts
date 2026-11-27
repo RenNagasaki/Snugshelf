@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signInForToken } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, signInForToken } from './helpers';
 
 /**
  * M3 Welle 2 (Plan `m3-player-web`): Limits je User auf „Users“ (M-4: leer = unbegrenzt, Mbit/s) und Admin „Aktivität“
@@ -25,7 +25,7 @@ test.afterAll(async () => {
 });
 
 test('Limits je User: setzen, neu laden, leeren → leer', async () => {
-  await page.getByRole('link', { name: 'Users' }).click();
+  await openAdmin(page, 'Users');
   const form = page.getByRole('form', { name: `Playback limits for ${bob}` });
   await expect(form).toBeVisible();
   await form.getByLabel(`Max. streams for ${bob}`).fill('2');
@@ -70,8 +70,10 @@ test('Aktivität: leer, mit einer Session, Stoppen per DELETE', async () => {
   await expect
     .poll(async () => ((await (await page.request.get('api/v1/activity', { headers: { authorization } })).json()) as unknown[]).length, { timeout: 180_000, intervals: [2_000] })
     .toBe(0);
-  await page.getByRole('link', { name: 'Activity' }).click();
-  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await openAdmin(page, 'Dashboard');
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Now playing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'CPU' })).toBeVisible();
   await expect(page.getByText('Nothing is playing right now.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Transcoding' })).toBeVisible();
   await expectNoAxeViolations(page);

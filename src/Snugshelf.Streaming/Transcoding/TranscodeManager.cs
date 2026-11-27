@@ -118,6 +118,30 @@ public sealed partial class TranscodeManager(
         }
     }
 
+    public IReadOnlyList<int> ProcessIds()
+    {
+        var ids = new List<int>();
+        foreach (var state in _sessions.Values)
+        {
+            if (state.Run is { HasExited: false } run && ProcessId(run) is { } id)
+                ids.Add(id);
+        }
+        return ids;
+    }
+
+    /// <summary>ID des FFmpeg-Prozesses, <c>null</c>, wenn er gerade beendet und entsorgt wurde.</summary>
+    private static int? ProcessId(FfmpegRun run)
+    {
+        try
+        {
+            return run.Process.Id;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public string? EncoderOf(Guid sessionId) =>
         _sessions.TryGetValue(sessionId, out var state) && state.Run is { HasExited: false, Encoder: var encoder } && encoder != "copy" ? encoder : null;
 
@@ -252,18 +276,7 @@ public sealed partial class TranscodeManager(
         if (!_sessions.TryGetValue(sessionId, out var state))
             return null;
         var run = state.Run;
-        int? pid = null;
-        if (run is not null)
-        {
-            try
-            {
-                pid = run.Process.Id;
-            }
-            catch (InvalidOperationException)
-            {
-                pid = null;
-            }
-        }
+        var pid = run is null ? null : ProcessId(run);
         return new HlsSessionSnapshot(pid, run is { HasExited: false }, run?.Paused ?? false, run?.StartSegment ?? -1, run?.Encoder, state.HighestRequested,
             run?.Produced ?? -1, run is { HasExited: true } ? run.ExitCode : null, run?.RunSeconds, run?.HardwareDecode ?? false,
             run?.Pauses ?? 0, run?.Resumes ?? 0, run is null ? null : Math.Round(run.FragmentAgeSeconds, 1));

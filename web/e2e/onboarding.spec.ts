@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { admin, expectNoAxeViolations, openProfileMenu, setupToken, signIn } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, openProfileMenu, setupToken, signIn } from './helpers';
 
 /**
  * M0 T14, Fertig-Kriterien: Setup → Login → Einladung → Annahme, je Projekt (mit BaseUrl-Präfix, über http://
@@ -39,10 +39,12 @@ test('Einladung erstellen, Link kopieren und annehmen', async ({ page, browser, 
   await signIn(page, admin.name, admin.password);
   const secure = await page.evaluate(() => window.isSecureContext);
   expect(secure).toBe(testInfo.project.name === 'prefix');
-  // D36: Admins sehen ohne Secure Context ein Banner.
-  await expect(page.getByText('This connection is not a secure context')).toBeVisible({ visible: !secure });
+  // D36: Admins sehen ohne Secure Context ein Banner, seit D118 nur im Admin-Bereich.
+  const banner = page.getByText('This connection is not a secure context');
+  await expect(banner).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Users' }).click();
+  await openAdmin(page, 'Users');
+  await expect(banner).toBeVisible({ visible: !secure });
   await page.getByRole('button', { name: 'Create invitation' }).click();
   const linkField = page.getByLabel('Link');
   await expect(linkField).toHaveValue(/#\/invite\?code=/);

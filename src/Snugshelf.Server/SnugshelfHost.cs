@@ -28,6 +28,7 @@ using Snugshelf.Server.Jobs;
 using Snugshelf.Server.Keys;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Logging;
+using Snugshelf.Server.Monitoring;
 using Snugshelf.Server.Playback;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
@@ -101,6 +102,7 @@ public static class SnugshelfHost
         services.AddSingleton<IScheduledTimer, SessionTimeoutTimer>();
         services.AddSingleton<MediaSessionFilter>();
 
+        services.AddSnugshelfMonitoring();
         services.AddSingleton<ISystemInfo, SystemInfo>();
         services.AddSingleton<IThirdPartyLicenses>(_ => new ThirdPartyLicenses(AppContext.BaseDirectory));
         // Enums als camelCase-Text, in der API wie im Event-Stream.
@@ -127,6 +129,7 @@ public static class SnugshelfHost
         ArgumentNullException.ThrowIfNull(app);
         // Zuerst die Client-Adresse (§11), alles danach sieht die echte: Log, Limits, Admin-Netze, HSTS.
         app.UseSnugshelfForwardedHeaders();
+        app.UseSnugshelfTrafficCounting();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseSnugshelfRequestLogging();
@@ -177,6 +180,7 @@ public static class SnugshelfHost
         api.MapProgressEndpoints();
         api.MapTranscodingEndpoints();
         api.MapActivityEndpoints();
+        api.MapResourceEndpoints();
         api.MapHistoryEndpoints();
         // Andockstellen der M3.5-Pläne (Welle 0), jede in eigener Datei.
         api.MapImportSourceEndpoints();

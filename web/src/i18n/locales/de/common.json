@@ -10,7 +10,8 @@
     "profile": "Profil und Einstellungen von {{name}}",
     "signedInAs": "Angemeldet als {{name}}",
     "skip": "Zum Inhalt springen",
-    "admin": "Verwaltung"
+    "admin": "Verwaltung",
+    "adminButton": "Admin"
   },
   "banner": {
     "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."
@@ -63,5 +64,12 @@
     "unwatched_other": "{{count}} ungesehene Episoden",
     "progress": "{{percent}} % gesehen",
     "deleteAt": "Wird am {{date}} gelöscht"
+  },
+  "charts": {
+    "now": "jetzt",
+    "minutesAgo_one": "vor {{count}} Minute",
+    "minutesAgo_other": "vor {{count}} Minuten",
+    "label": "{{title}}: {{summary}}. Mit den Pfeiltasten durch die Messungen gehen.",
+    "empty": "Noch keine Messungen, die ersten kommen nach wenigen Sekunden."
   }
 }

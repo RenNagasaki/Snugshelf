@@ -6,6 +6,7 @@ import type { components } from '../api/schema.gen';
 import { useServerEvent, useServices } from '../app/context';
 import { PlaybackEventTypes } from '../player/sessionEvents';
 import { formatTicks } from '../player/time';
+import { ResourceCharts } from '../activity/ResourceCharts';
 import { ErrorText } from '../ui/forms';
 import { formatDate, formatGigabytes } from '../ui/format';
 import '../player/player.css';
@@ -64,12 +65,13 @@ function TranscodingSummary({ status }: { readonly status: TranscodingStatus }) 
 }
 
 /**
- * Admin „Aktivität“ `/admin/activity` (Bereich `activity`, M3 Welle 2): laufende Wiedergaben aus `GET /activity` (User,
+ * Admin-Dashboard `/admin` (Bereich `activity`, D118): oben die laufenden Wiedergaben (M3 Welle 2) aus `GET /activity` (User,
  * Device, Titel mit Serie und S/E, Modus mit Begründungen, Encoder, Position), neu geladen bei jedem Event `session` und
  * alle 10 s, solange die Seite sichtbar ist (`refetchInterval`, im Hintergrund pausiert). Stoppen per `DELETE /sessions/{id}`
- * (`EndReason=Stopped`, der Player zeigt „Wiedergabe wurde beendet“). Darunter der Stand von `GET /system/transcoding`.
+ * (`EndReason=Stopped`, der Player zeigt „Wiedergabe wurde beendet“). Darunter Diagramme aus `GET /system/resources`
+ * und der Stand von `GET /system/transcoding`.
  */
-export function AdminActivityPage() {
+export function AdminDashboardPage() {
   const { t } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
@@ -94,8 +96,9 @@ export function AdminActivityPage() {
 
   const rows = activity.data ?? [];
   return (
-    <section aria-labelledby="activity-title">
-      <h2 id="activity-title">{t('admin.activity.title')}</h2>
+    <section aria-labelledby="dashboard-title">
+      <h2 id="dashboard-title">{t('admin.dashboard.title')}</h2>
+      <h3>{t('admin.activity.title')}</h3>
       <ErrorText error={activity.error ?? stop.error} />
       {activity.isSuccess && rows.length === 0 && <p role="status">{t('admin.activity.empty')}</p>}
       {rows.length > 0 && (
@@ -150,6 +153,7 @@ export function AdminActivityPage() {
           </tbody>
         </table>
       )}
+      <ResourceCharts />
       {transcoding.isSuccess && <TranscodingSummary status={transcoding.data} />}
       <ErrorText error={transcoding.error} />
     </section>

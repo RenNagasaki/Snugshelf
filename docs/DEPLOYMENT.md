@@ -21,7 +21,7 @@ Quelle: [`Dockerfile`](../Dockerfile) (M0 T5), Build-Kontext gefiltert über `.d
 - docker-compose, NVIDIA: `deploy.resources.reservations.devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]` (NVIDIA Container Toolkit auf dem Host)
 - docker-compose, VAAPI/QSV: `devices: ["/dev/dri:/dev/dri"]` und `group_add: ["<GID von render>"]`
 - Kubernetes: `runtimeClassName: nvidia` + `nvidia.com/gpu: 1` bzw. ein Device-Plugin für `/dev/dri`
-- Das Image setzt `NVIDIA_DRIVER_CAPABILITIES=compute,video,utility`: Ohne `video` bindet die NVIDIA-Container-Runtime die Encoder-Bibliothek nicht ein (Standard `compute,utility`), NVENC scheitert dann beim Start und jede Session fällt auf Software zurück (M3, `m3-transcode`).
+- Das Image setzt `NVIDIA_DRIVER_CAPABILITIES=compute,video,utility`: Ohne `video` bindet die NVIDIA-Container-Runtime die Encoder-Bibliothek nicht ein (Standard `compute,utility`), NVENC scheitert dann beim Start und jede Session fällt auf Software zurück (M3, `m3-transcode`). `utility` bringt `nvidia-smi` in den Container, daraus liest das Admin-Dashboard die GPU-Auslastung (D118).
 - Auswahl über `Transcode:Hardware` (`none`, `nvenc`, `vaapi`, `qsv`), `GET /system/transcoding` zeigt die erkannten Encoder, `POST /system/transcoding/selftest` kodiert je Encoder eine Sekunde und schlägt einen Wert vor. Fehlt das Gerät, läuft alles in Software mit Hinweis `playback.hardware_unavailable`.
 - `/transcode` hält je Session höchstens etwa `Transcode:SegmentsAhead` Segmente vor und `Transcode:KeepBehindSeconds` hinter dem Abspielpunkt (bei 80 Mbit/s und den Standardwerten 5 × 6 s + 120 s ≈ 1,5 GB). `Transcode:MaxSizeGb` lehnt darüber neue Prozesse ab (429 `playback.transcode_space`).
 

@@ -93,8 +93,8 @@ test('Aktivität mit echter Session: Zeile, Stoppen, Meldung im Player', async (
   test.setTimeout(120_000);
   await play('transcode');
   const activity = await context.newPage();
-  await activity.goto('admin/activity');
-  await expect(activity.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await activity.goto('admin');
+  await expect(activity.getByRole('heading', { name: 'Now playing' })).toBeVisible();
   const row = activity.getByRole('row', { name: new RegExp(titles.transcode) });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row).toContainText(viewer.name);

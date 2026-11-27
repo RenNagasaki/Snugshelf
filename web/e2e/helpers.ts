@@ -112,3 +112,9 @@ export async function removeLibrary(api: APIRequestContext, authorization: strin
 export async function openProfileMenu(page: Page) {
   await page.getByRole('button', { name: /^Profile and settings for / }).click();
 }
+
+/** Öffnet eine Admin-Seite über den Knopf „Admin“ der Kopfzeile und die Seitenleiste des Admin-Bereichs (D118). */
+export async function openAdmin(page: Page, link: string) {
+  await page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: link, exact: true }).click();
+}

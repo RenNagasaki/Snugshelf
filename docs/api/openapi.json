@@ -1519,6 +1519,48 @@
         }
       }
     },
+    "/api/v1/system/resources": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "CPU, memory, GPU and bandwidth of the server and its FFmpeg processes for the last 10 minutes, oldest sample first.",
+        "description": "Samples are kept in memory only and start empty after a restart. cpuPercent is relative to cpuCores, gpu* values cover the whole device and are null without a reading (gpuUnavailable: notConfigured, unsupported, unavailable).",
+        "operationId": "getSystemResources",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceUsageView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me/history": {
       "get": {
         "tags": [
@@ -9717,6 +9759,26 @@
           }
         }
       },
+      "GpuView": {
+        "required": [
+          "name",
+          "memoryTotalBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "memoryTotalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "HistoryBaselineRequest": {
         "type": "object",
         "properties": {
@@ -12421,6 +12483,153 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ResourceSample": {
+        "required": [
+          "at",
+          "cpuPercent",
+          "memoryBytes",
+          "sentLocalBytesPerSecond",
+          "sentRemoteBytesPerSecond",
+          "gpuPercent",
+          "gpuEncoderPercent",
+          "gpuDecoderPercent",
+          "gpuMemoryBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cpuPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "memoryBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sentLocalBytesPerSecond": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sentRemoteBytesPerSecond": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "gpuPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gpuEncoderPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gpuDecoderPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gpuMemoryBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "ResourceUsageView": {
+        "required": [
+          "intervalSeconds",
+          "cpuCores",
+          "memoryLimitBytes",
+          "gpu",
+          "gpuUnavailable",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "intervalSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cpuCores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memoryLimitBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "gpu": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GpuView"
+              }
+            ]
+          },
+          "gpuUnavailable": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSample"
+            }
           }
         }
       },

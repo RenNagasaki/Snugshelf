@@ -495,6 +495,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CPU, memory, GPU and bandwidth of the server and its FFmpeg processes for the last 10 minutes, oldest sample first.
+         * @description Samples are kept in memory only and start empty after a restart. cpuPercent is relative to cpuCores, gpu* values cover the whole device and are null without a reading (gpuUnavailable: notConfigured, unsupported, unavailable).
+         */
+        get: operations["getSystemResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/history": {
         parameters: {
             query?: never;
@@ -2219,6 +2239,11 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        GpuView: {
+            name: string;
+            /** Format: int64 */
+            memoryTotalBytes: number | string;
+        };
         HistoryBaselineRequest: {
             /** Format: date-time */
             at?: null | string;
@@ -2831,6 +2856,37 @@ export interface components {
         ResetRequest: {
             code: null | string;
             password: null | string;
+        };
+        ResourceSample: {
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            cpuPercent: number | string;
+            /** Format: int64 */
+            memoryBytes: number | string;
+            /** Format: int64 */
+            sentLocalBytesPerSecond: number | string;
+            /** Format: int64 */
+            sentRemoteBytesPerSecond: number | string;
+            /** Format: double */
+            gpuPercent: null | number | string;
+            /** Format: double */
+            gpuEncoderPercent: null | number | string;
+            /** Format: double */
+            gpuDecoderPercent: null | number | string;
+            /** Format: int64 */
+            gpuMemoryBytes: null | number | string;
+        };
+        ResourceUsageView: {
+            /** Format: int32 */
+            intervalSeconds: number | string;
+            /** Format: int32 */
+            cpuCores: number | string;
+            /** Format: int64 */
+            memoryLimitBytes: number | string;
+            gpu: null | components["schemas"]["GpuView"];
+            gpuUnavailable: null | string;
+            samples: components["schemas"]["ResourceSample"][];
         };
         RotateKeysRequest: {
             password: null | string;
@@ -4291,6 +4347,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSystemResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceUsageView"];
                 };
             };
             /** @description Unauthorized */

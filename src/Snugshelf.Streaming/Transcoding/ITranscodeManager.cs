@@ -17,6 +17,9 @@ public interface ITranscodeManager : ITranscodeSpace
     /// <summary>Encoder des laufenden Prozesses einer Session (<c>GET /activity</c>), sonst <c>null</c> (Welle 0b, B-8).</summary>
     string? EncoderOf(Guid sessionId);
 
+    /// <summary>Prozess-IDs der laufenden FFmpeg-Prozesse, für CPU und RAM im Admin-Dashboard.</summary>
+    IReadOnlyList<int> ProcessIds();
+
     /// <summary><c>POST /system/transcoding/selftest</c>: Encoder prüfen, Ergebnis in <see cref="TranscodingStatus.SelfTest"/>.</summary>
     Task<TranscodingStatus> SelfTestAsync(CancellationToken cancellationToken);
 }
@@ -27,6 +30,8 @@ public sealed class NoTranscodeManager(ITranscodeCapabilities capabilities) : IT
     public ValueTask<bool> HasSpaceAsync(CancellationToken cancellationToken) => ValueTask.FromResult(true);
 
     public string? EncoderOf(Guid sessionId) => null;
+
+    public IReadOnlyList<int> ProcessIds() => [];
 
     public Task<TranscodingStatus> SelfTestAsync(CancellationToken cancellationToken) => Task.FromResult(Status());
 

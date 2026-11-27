@@ -8,7 +8,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
 import { initI18n } from '../i18n';
-import { activityTitle, AdminActivityPage } from '../pages/activity';
+import { activityTitle, AdminDashboardPage } from '../pages/activity';
 import { keepQuotaPatch, limitsPatch, limitValue } from '../pages/users';
 import type { ItemDetail } from '../ui/items';
 import type { DecideResponse } from './playbackMachine';
@@ -165,11 +165,12 @@ describe('Admin „Aktivität“', () => {
       const path = new URL(request.url).pathname;
       calls.push(`${request.method} ${path}`);
       if (path === '/api/v1/activity') return json(rows);
+      if (path === '/api/v1/system/resources') return json({ intervalSeconds: 2, cpuCores: 4, memoryLimitBytes: 8e9, gpu: null, gpuUnavailable: 'notConfigured', samples: [] });
       if (path === '/api/v1/system/transcoding')
         return json({ hardware: 'none', videoEncoders: ['libx264'], hardwareAvailable: true, processes: 1, usedBytes: 2e9, maxSizeBytes: null, selfTest: null });
       return json({ id: 's-9', itemId: 'e-1', mode: 'transcode', state: 'ended', endReason: 'stopped' });
     };
-    renderWith(fetch, <AdminActivityPage />, listeners);
+    renderWith(fetch, <AdminDashboardPage />, listeners);
     expect(await screen.findByRole('rowheader', { name: 'Show · S01E02 · Pilot' })).toBeDefined();
     expect(screen.getByText('bob (remote)')).toBeDefined();
     expect(screen.getByText('Transcode (Subtitles burned in)')).toBeDefined();

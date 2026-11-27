@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, saved, signInForToken } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, saved, signInForToken } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-state`): Film als gesehen markieren und zurücknehmen auf der (Stub-)Detailseite, Altersfreigabe
@@ -81,7 +81,7 @@ test('Film als gesehen markieren, Bewertung und Favorit, zurücknehmen', async (
 });
 
 test('Admin setzt die Altersfreigabe eines Users', async () => {
-  await page.getByRole('link', { name: 'Users' }).click();
+  await openAdmin(page, 'Users');
   const maxAge = page.getByLabel(`Age rating for ${bob}`);
   await expect(maxAge).toHaveValue('');
   await expect(page.getByLabel(`Age rating for ${admin.name}`)).toBeDisabled();

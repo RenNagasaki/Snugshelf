@@ -343,6 +343,7 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [ ] Delta-Sync (`updatedSince`), ETags (mit Nummer des Bildfensters, `TokenGeneration` und HMAC-`kid`, D17), `POST /images/sign`, Breaking-Change-Erkennung gegen das letzte Release (z. B. `oasdiff`)
 - [ ] Trickplay-Thumbnails, Collections
 - [ ] Prometheus-Metriken
+- [x] Admin-Bereich hinter dem Knopf „Admin“, Dashboard mit laufenden Wiedergaben und Live-Diagrammen zu Bandbreite, CPU, RAM und GPU (`GET /system/resources`, D118)
 - [ ] Migrationswerkzeug `snugshelf db migrate --to postgres|sqlite`
 - [ ] Veröffentlichung auf GHCR (D23): Multi-Arch, Kopie per Digest, trivy und SBOM je Plattform, cosign, Release-Notes
 - [x] Quellcode für Dritte (AGPL §13, GPLv3 §6): GitHub-Mirror als Snapshot mit `gitleaks` und Datenschutz-Gate, Quellarchiv jellyfin-ffmpeg als Release am Mirror, Release-Sperre in `license:check` (DEPLOYMENT „Veröffentlichung“)

@@ -1,4 +1,4 @@
-import { createRootRouteWithContext, Link, Outlet, useNavigate } from '@tanstack/react-router';
+import { createRootRouteWithContext, Link, Outlet, useMatchRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../app/context';
@@ -11,7 +11,8 @@ import { useMe } from '../ui/me';
 /**
  * Eintrag der Navigation, den ein Bereich beiträgt (`routes/<bereich>.tsx` › `nav`). `order` legt die Reihenfolge
  * fest (Lücken lassen), `visible` die Sichtbarkeit, `group` den Ort: `main` die Pille in der Kopfzeile, `admin` die
- * Verwaltungsleiste darunter, `account` das Profilmenü (abgemeldet als Link rechts). `Link` rendert den Link samt
+ * Seitenleiste des Admin-Bereichs (nur unter `/admin`, erreichbar über den Knopf „Admin“ der Kopfzeile), `account` das
+ * Profilmenü (abgemeldet als Link rechts). `Link` rendert den Link samt
  * übersetztem Text (auch mehrere, z. B. je Bibliothek).
  */
 export interface NavEntry {
@@ -128,6 +129,9 @@ function RootLayout() {
   const group = (name: NavEntry['group']) => shown.filter((e) => e.group === name);
   const main = group('main');
   const adminEntries = group('admin');
+  const matchRoute = useMatchRoute();
+  // Admin-Seiten tragen die Seitenleiste, alle anderen Seiten bleiben frei von Verwaltung.
+  const inAdmin = admin && matchRoute({ to: '/admin', fuzzy: true }) !== false;
   const brand = appearance.data?.serverName?.trim() ?? '';
   return (
     <ItemSlotsContext.Provider value={slots}>
@@ -152,6 +156,11 @@ function RootLayout() {
           {slots.header.map((entry) => (
             <entry.Component key={entry.order} />
           ))}
+          {admin && adminEntries.length > 0 && (
+            <Link to="/admin" className="button admin-button">
+              {t('nav.adminButton')}
+            </Link>
+          )}
           {signedIn ? (
             <ProfileMenu entries={group('account')} onLogout={logout} />
           ) : (
@@ -159,24 +168,27 @@ function RootLayout() {
           )}
         </div>
       </header>
-      {adminEntries.length > 0 && (
-        <div className="admin-bar">
-          <span aria-hidden="true">{t('nav.admin')}</span>
-          <nav aria-label={t('nav.admin')} className="pill-nav">
-            {adminEntries.map((entry) => (
-              <entry.Link key={entry.order} />
-            ))}
-          </nav>
-        </div>
-      )}
-      {/* D36: ohne Secure Context (z. B. http://<LAN-IP>) fehlen Web Locks, Zwischenablage und PWA. */}
-      {admin && !hasSecureContext() && (
-        <p className="banner" role="status">
-          {t('banner.insecure')}
-        </p>
-      )}
       <main id="main" tabIndex={-1}>
-        <Outlet />
+        {inAdmin ? (
+          <div className="admin-layout">
+            <nav aria-label={t('nav.admin')} className="admin-side">
+              {adminEntries.map((entry) => (
+                <entry.Link key={entry.order} />
+              ))}
+            </nav>
+            <div className="admin-content">
+              {/* D36: ohne Secure Context (z. B. http://<LAN-IP>) fehlen Web Locks, Zwischenablage und PWA. */}
+              {!hasSecureContext() && (
+                <p className="banner" role="status">
+                  {t('banner.insecure')}
+                </p>
+              )}
+              <Outlet />
+            </div>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </main>
     </ItemSlotsContext.Provider>
   );

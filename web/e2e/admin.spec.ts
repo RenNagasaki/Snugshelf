@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn, submitPastRateLimit } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, signIn, submitPastRateLimit } from './helpers';
 
 /**
  * M1 Welle 2.1 (Plan `m1-web-admin`): Bibliothek anlegen, Scan starten (Fortschritt erscheint auf der Aufgaben-Seite
@@ -40,7 +40,7 @@ test('Bibliothek anlegen und scannen, Fortschritt live auf der Aufgaben-Seite', 
   await expect(jobs.getByRole('heading', { name: 'Jobs' })).toBeVisible();
   await expectNoAxeViolations(jobs);
 
-  await page.getByRole('link', { name: 'Libraries' }).click();
+  await openAdmin(page, 'Libraries');
   await expect(page.getByText('No libraries yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Add library' }).click();
   const form = page.getByRole('form', { name: 'New library' });
@@ -68,7 +68,7 @@ test('Bibliothek anlegen und scannen, Fortschritt live auf der Aufgaben-Seite', 
 
 test('Einladung mit Bibliotheksauswahl, Zugriff pro User auf der Bibliotheks-Seite', async ({ browser }) => {
   test.setTimeout(150_000);
-  await page.getByRole('link', { name: 'Users' }).click();
+  await openAdmin(page, 'Users');
   await page.getByRole('group', { name: 'Libraries' }).getByRole('checkbox', { name: library }).check();
   await page.getByRole('button', { name: 'Create invitation' }).click();
   const link = await page.getByLabel('Link').inputValue();
@@ -83,7 +83,7 @@ test('Einladung mit Bibliotheksauswahl, Zugriff pro User auf der Bibliotheks-Sei
   await submitPastRateLimit(other.getByRole('button', { name: 'Create account' }), other.getByRole('heading', { name: `Welcome, ${bob.name}` }));
   await invitee.close();
 
-  await page.getByRole('link', { name: 'Libraries' }).click();
+  await openAdmin(page, 'Libraries');
   const access = page.getByRole('checkbox', { name: `${bob.name} may see ${library}` });
   await expect(access).toBeChecked();
   await expect(page.getByRole('checkbox', { name: `alice may see ${library}` })).not.toBeChecked();
@@ -104,7 +104,7 @@ test('Einladung mit Bibliotheksauswahl, Zugriff pro User auf der Bibliotheks-Sei
 });
 
 test('Fix-Match eines ungematchten Items per ID-Eingabe', async () => {
-  await page.getByRole('link', { name: 'Unmatched' }).click();
+  await openAdmin(page, 'Unmatched');
   await expect(page.getByLabel('Library', { exact: true })).toHaveValue(/.+/);
   const row = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: unknownFilm }) });
   await expect(row).toBeVisible();
