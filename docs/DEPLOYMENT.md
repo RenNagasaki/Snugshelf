@@ -35,7 +35,7 @@ Quelle: [`Dockerfile`](../Dockerfile) (M0 T5), Build-Kontext gefiltert über `.d
 
 ## GitLab-Pipeline
 
-Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build → verify → privacy → mirror → publish` (`privacy-gate` und `mirror:github` laufen per `needs` früher), Scan und Smoke-Test laufen **vor** dem Publish.
+Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build → verify → privacy → mirror → publish → deploy` (`privacy-gate` und `mirror:github` laufen per `needs` früher), Scan und Smoke-Test laufen **vor** dem Publish.
 
 | Job | Stufe | Inhalt |
 |---|---|---|
@@ -54,6 +54,7 @@ Quelle: [`.gitlab-ci.yml`](../.gitlab-ci.yml) (M0 T5). Stufen `test → build �
 | `mirror:github` | mirror | Snapshot ohne Historie nach GitHub (siehe „Veröffentlichung“), nur `main` und Tags, vorerst `when: manual` |
 | `ffmpeg:source`, `ffmpeg:source:github` | publish | von Hand: Quellarchiv von jellyfin-ffmpeg als Generic Package bauen bzw. als Release an den Mirror kopieren (siehe „Quelle von jellyfin-ffmpeg“) |
 | `publish:edge` | publish | nur auf dem Standardbranch: dasselbe Manifest bekommt `:edge` (`buildx imagetools create`), kein Neubau |
+| `deploy:trigger` | deploy | optional, nach `publish:edge`: stößt per `CI_JOB_TOKEN` eine Pipeline im GitOps-Repo des Betreibers an (CI-Variable `DEPLOY_TRIGGER_PROJECT`, Ref `DEPLOY_TRIGGER_REF`, Standard `main`), etwa Renovate, das den neuen `:edge`-Digest übernimmt. Ohne Variable läuft der Job nicht. Das Zielprojekt muss dieses Projekt in seiner Job-Token-Allowlist führen (sonst 403) |
 | `publish:release` | publish | mit dem ersten Release-Tag, siehe „Veröffentlichung“ |
 
 **Allgemein:**

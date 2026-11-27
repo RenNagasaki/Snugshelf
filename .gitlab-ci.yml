@@ -18,7 +18,7 @@
 # - buildkit (docker-container-Treiber) läuft mit network=host im dind-Daemon, damit es dieselbe /etc/hosts sieht wie
 #   der Pod (Registry-Push an Cloudflare vorbei, DEPLOYMENT). probe:runner prüft auch das.
 
-stages: [test, build, verify, privacy, mirror, publish]
+stages: [test, build, verify, privacy, mirror, publish, deploy]
 
 # Datenschutz-Gate vor dem GitHub-Mirror (Scanner und private Liste aus private/claude, Job `privacy-gate` unten).
 include:
@@ -625,3 +625,24 @@ publish:edge:
   interruptible: false
   script:
     - docker buildx imagetools create -t "$IMAGE:edge" "$IMAGE_TAG"
+
+# --- deploy --------------------------------------------------------------------------------------------------------
+# Optional, für Betreiber mit GitOps-Repo: stößt nach `publish:edge` dort eine Pipeline an (z. B. Renovate, das den neuen
+# `:edge`-Digest übernimmt). Ziel als CI-Variable `DEPLOY_TRIGGER_PROJECT` (Projektpfad oder ID), ohne sie läuft der
+# Job nicht. Das Zielprojekt muss dieses Projekt in seiner Job-Token-Allowlist führen, sonst 403 und der Job wird rot.
+deploy:trigger:
+  stage: deploy
+  image: curlimages/curl:8.11.1
+  needs: [publish:edge]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_TRIGGER_PROJECT
+  interruptible: false
+  variables:
+    GIT_STRATEGY: none
+    DEPLOY_TRIGGER_REF: main
+  script:
+    - PROJECT="$(printf '%s' "$DEPLOY_TRIGGER_PROJECT" | sed 's#/#%2F#g')"
+    - curl --fail-with-body -sS -X POST
+      --form-string "token=$CI_JOB_TOKEN"
+      --form-string "ref=$DEPLOY_TRIGGER_REF"
+      "$CI_API_V4_URL/projects/$PROJECT/trigger/pipeline"
