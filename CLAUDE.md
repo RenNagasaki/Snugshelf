@@ -49,6 +49,10 @@ Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme
 | Reviews (Befunde, nicht der Plan selbst) | `docs/reviews/` |
 | Entscheidungen D1 bis D127, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
 
+**Release-Check:** Jeder grüne `main`-Stand geht über `:edge` live. git-guard meldet den Testplan-Stand bei `git tag` und bei Commits mit Migrationen (nach dem Live-Gang nur per Restore umkehrbar), `Dockerfile` oder `.gitlab-ci.yml` (`publish:edge`, `deploy:trigger`).
+
+release-check: testplan=docs/release/TESTPLAN.md live=src/Snugshelf.Data.*/Migrations/*.cs,Dockerfile,.gitlab-ci.yml
+
 ## Kernregeln des Projekts
 - **Produkt, kein Homelab-Setup (D16):** Entscheidungen gelten für beliebige Betreiber. Die eigene Umgebung (unten) ist nur Machbarkeitsprüfung, nie Begründung.
 - **API-first:** Die WebUI bekommt keine Sonder-Endpunkte. Was sie kann, muss auch eine native App über `/api/v1` können.
