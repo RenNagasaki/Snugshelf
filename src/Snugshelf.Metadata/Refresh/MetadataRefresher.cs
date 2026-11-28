@@ -97,8 +97,7 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(item);
         request ??= new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
-        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow(), request,
-            remote ?? new RemoteCalls { AllowLive = true }, prefetch: false);
+        var run = await NewRunAsync(db, library, request, remote ?? new RemoteCalls { AllowLive = true }, prefetch: false, cancellationToken).ConfigureAwait(false);
         if (item.Kind == ItemKind.Show)
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
@@ -129,15 +128,24 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(remote);
-        var run = new Run(db, library, LibrarySettingKeys.Parse(library.Settings), time.GetUtcNow(), request, remote, prefetch: true);
+        var run = await NewRunAsync(db, library, request, remote, prefetch: true, cancellationToken).ConfigureAwait(false);
         if (item.Kind == ItemKind.Show)
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
     }
 
+    private async Task<Run> NewRunAsync(
+        SnugshelfDbContext db, Library library, RefreshRequest request, RemoteCalls remote, bool prefetch, CancellationToken cancellationToken)
+    {
+        var settings = LibrarySettingKeys.Parse(library.Settings);
+        var server = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
+        return new Run(db, library, settings, LibrarySettingKeys.LanguageOf(settings, server), time.GetUtcNow(), request, remote, prefetch);
+    }
+
     private sealed class Run(
-        SnugshelfDbContext db, Library library, JsonObject? settings, DateTimeOffset now, RefreshRequest request, RemoteCalls remote, bool prefetch)
+        SnugshelfDbContext db, Library library, JsonObject? settings, string language, DateTimeOffset now, RefreshRequest request, RemoteCalls remote,
+        bool prefetch)
     {
         public RefreshRequest Request => request;
 
@@ -171,7 +179,8 @@ public sealed partial class MetadataRefresher(
 
         public Library Library => library;
 
-        public string Language => LibrarySettingKeys.LanguageOf(settings);
+        /// <summary>Sprache der Metadaten: Bibliothek vor Server vor <c>en-US</c> (D120).</summary>
+        public string Language => language;
 
         public JsonObject? Settings => settings;
 

@@ -6,6 +6,7 @@ import { ApiError } from '../api/problem';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { ErrorText, Field, Notice } from '../ui/forms';
+import { imageUrl } from '../ui/items';
 import { JobStatus } from '../ui/jobStatus';
 import { useLibraries } from '../ui/libraries';
 
@@ -23,6 +24,26 @@ interface Matched {
 
 function titleOf(item: { readonly title: string; readonly year: number | string | null }): string {
   return item.year === null ? item.title : `${item.title} (${String(item.year)})`;
+}
+
+/** Poster eines Kandidaten (D120), Snugshelf reicht es von TMDB durch. Ohne Poster oder bei einem Fehler ein Platzhalter. */
+export function CandidatePoster({ candidate }: { readonly candidate: MatchCandidate }) {
+  const { t } = useTranslation();
+  const { baseUrl } = useServices();
+  const [failed, setFailed] = useState(false);
+  const url = candidate.posterUrl ?? null;
+  if (url === null || failed) {
+    return <div className="candidate-poster placeholder" role="img" aria-label={t('admin.unmatched.noPoster')} />;
+  }
+  return (
+    <img
+      className="candidate-poster"
+      src={imageUrl(baseUrl, url)}
+      alt={t('admin.unmatched.posterOf', { title: candidate.title })}
+      loading="lazy"
+      onError={() => { setFailed(true); }}
+    />
+  );
 }
 
 /**
@@ -95,15 +116,18 @@ function FixMatch({ item, onMatched, onClose }: { readonly item: ItemView; reado
         <ul className="plain-list candidates" aria-label={t('admin.unmatched.candidates')}>
           {candidates.data.map((c) => (
             <li key={`${c.provider}:${c.id}`}>
-              <p>
-                <strong>{titleOf(c)}</strong>
-                {c.originalTitle !== null && c.originalTitle !== c.title && <span className="hint"> · {c.originalTitle}</span>}
-                <span className="hint"> · {c.provider} {c.id}</span>
-              </p>
-              {c.overview !== null && <p className="hint">{c.overview}</p>}
-              <button type="button" disabled={match.isPending} onClick={() => { choose(c); }} aria-label={t('admin.unmatched.chooseFor', { title: titleOf(c) })}>
-                {t('admin.unmatched.choose')}
-              </button>
+              <CandidatePoster candidate={c} />
+              <div>
+                <p>
+                  <strong>{titleOf(c)}</strong>
+                  {c.originalTitle !== null && c.originalTitle !== c.title && <span className="hint"> · {c.originalTitle}</span>}
+                  <span className="hint"> · {c.provider} {c.id}</span>
+                </p>
+                {c.overview !== null && <p className="hint">{c.overview}</p>}
+                <button type="button" disabled={match.isPending} onClick={() => { choose(c); }} aria-label={t('admin.unmatched.chooseFor', { title: titleOf(c) })}>
+                  {t('admin.unmatched.choose')}
+                </button>
+              </div>
             </li>
           ))}
         </ul>

@@ -65,6 +65,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings of the server that admins change at runtime.
+         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US.
+         */
+        get: operations["getServerSettings"];
+        /**
+         * Replace the server settings.
+         * @description 400 request.invalid: metadataLanguage is not a tag like de or de-DE. A change does not refresh metadata, run a library refresh for that.
+         */
+        put: operations["replaceServerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1092,7 +1116,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).
+         * Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, in the metadata language (English without a translation), with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).
          * @description 400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).
          */
         get: operations["listMatchCandidates"];
@@ -1116,6 +1140,26 @@ export interface paths {
          * @description 400 image.width_invalid, image.format_invalid. 401 media.token_invalid, media.token_expired. 404 image.not_found.
          */
         get: operations["getImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/images/tmdb/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Poster of a fix-match candidate (w185), passed through from TMDB. Use posterUrl from the candidates, needs st, no header. Admins only.
+         * @description 400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.
+         */
+        get: operations["getCandidatePoster"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2792,6 +2836,7 @@ export interface components {
             /** Format: int32 */
             year: null | number | string;
             overview: null | string;
+            posterUrl?: null | string;
         };
         MediaVersionView: {
             /** Format: uuid */
@@ -2897,6 +2942,14 @@ export interface components {
         };
         SearchResult: {
             items: components["schemas"]["ItemCard"][];
+        };
+        ServerSettingsUpdate: {
+            metadataLanguage: string;
+        };
+        ServerSettingsView: {
+            metadataLanguage: string;
+            /** Format: date-time */
+            updatedAt: null | string;
         };
         /** @enum {unknown} */
         SessionEndReason: "stopped" | "timeout" | "replaced" | "revoked" | null;
@@ -3234,6 +3287,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppearanceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getServerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerSettingsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    replaceServerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerSettingsView"];
                 };
             };
             /** @description Bad Request */
@@ -6687,6 +6829,55 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getCandidatePoster: {
+        parameters: {
+            query?: {
+                st?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -13,6 +13,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.AgeRatings;
+using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Refresh;
 
@@ -162,8 +163,11 @@ public sealed record ItemPatch(
 /// <summary>Fix-Match: die richtige externe ID (<c>tmdb</c>, <c>imdb</c> oder <c>tvdb</c>).</summary>
 public sealed record ItemMatchInput(string? Provider, string? Value);
 
-/// <summary>Ein Kandidat für den Fix-Match (D64). Übernommen wird er per <c>POST /items/{id}/match</c> mit <see cref="Provider"/> und <see cref="Id"/>.</summary>
-public sealed record MatchCandidate(string Provider, string Id, string Title, string? OriginalTitle, int? Year, string? Overview);
+/// <summary>
+/// Ein Kandidat für den Fix-Match (D64). Übernommen wird er per <c>POST /items/{id}/match</c> mit <see cref="Provider"/> und
+/// <see cref="Id"/>. <see cref="PosterUrl"/> (D120) relativ zu <c>Http:BaseUrl</c>, signiert wie Bild-URLs, leer ohne Poster.
+/// </summary>
+public sealed record MatchCandidate(string Provider, string Id, string Title, string? OriginalTitle, int? Year, string? Overview, string? PosterUrl = null);
 
 public sealed record ItemResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
 {
@@ -177,6 +181,7 @@ public sealed record ItemResult<T>(T? Value, int Status, string? Code = null, st
 /// </summary>
 public sealed partial class ItemService(
     IDbContextFactory<SnugshelfDbContext> contexts,
+    CandidatePosters posters,
     IJobScheduler scheduler,
     IItemPurger purger,
     IEventBus events,
@@ -480,7 +485,7 @@ public sealed partial class ItemService(
     /// <c>GET /items/{id}/match/candidates</c> (D64): TMDB-Suche für Filme und Serien, ohne Suchtext mit Titel und Jahr des
     /// Items, in der Sprache der Bibliothek. Ohne TMDB-Key oder bei Ausfall 503 <c>metadata.provider_unavailable</c>.
     /// </summary>
-    public async Task<ItemResult<IReadOnlyList<MatchCandidate>>> MatchCandidatesAsync(Guid id, string? query, int? year, CancellationToken cancellationToken)
+    public async Task<ItemResult<IReadOnlyList<MatchCandidate>>> MatchCandidatesAsync(Guid id, Guid userId, string? query, int? year, CancellationToken cancellationToken)
     {
         if (query is { Length: > MaxCandidateQueryLength } || year is < 1800 or > 2200)
             return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid,
@@ -496,14 +501,17 @@ public sealed partial class ItemService(
                 "Candidates exist for movies and shows only.");
         if (tmdb.Client is not { } client)
             return ProviderUnavailable("No TMDB key is configured (Metadata:TmdbApiKey).");
+        var serverLanguage = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
+        var generation = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration).SingleAsync(cancellationToken).ConfigureAwait(false);
         var text = string.IsNullOrWhiteSpace(query) ? item.Title : query.Trim();
         var wantedYear = string.IsNullOrWhiteSpace(query) ? year ?? item.Year : year;
         try
         {
             var found = await client.SearchCandidatesAsync(item.Kind == ItemKind.Show, text, wantedYear,
-                LibrarySettingKeys.LanguageOf(LibrarySettingKeys.Parse(item.Settings)), MaxCandidates, cancellationToken).ConfigureAwait(false);
+                LibrarySettingKeys.LanguageOf(LibrarySettingKeys.Parse(item.Settings), serverLanguage), MaxCandidates, cancellationToken).ConfigureAwait(false);
             return new ItemResult<IReadOnlyList<MatchCandidate>>(
-                [.. found.Select(c => new MatchCandidate("tmdb", c.Id, c.Title, c.OriginalTitle, c.Year, c.Overview))], StatusCodes.Status200OK);
+                [.. found.Select(c => new MatchCandidate("tmdb", c.Id, c.Title, c.OriginalTitle, c.Year, c.Overview, posters.UrlFor(userId, generation, c.PosterPath)))],
+                StatusCodes.Status200OK);
         }
         catch (TmdbUnavailableException)
         {

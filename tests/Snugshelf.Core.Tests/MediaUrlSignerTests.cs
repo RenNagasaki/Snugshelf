@@ -279,4 +279,51 @@ public sealed class MediaUrlSignerTests
         _keys.Rotate(KeyRotationMode.Overlapping);
         Assert.NotEqual(nextWindow, _signer.ImageUrlVersion(3));
     }
+    [Fact]
+    public void Image_token_signs_the_same_data_as_before_provider_images()
+    {
+        // Tokens, die vor D120 ausgestellt wurden, müssen nach dem Umbau gültig bleiben: die signierten Daten sind festgeschrieben.
+        var token = _signer.SignImage(UserA, 3, Image);
+        var parts = token.Split('.');
+        var key = _keys.Current(SigningKeyPurpose.MediaUrl);
+        var data = $"snugshelf/st/image/v1|{UserA:N}|3|{Image:N}|{parts[2]}";
+        var expected = System.Buffers.Text.Base64Url.EncodeToString(
+            System.Security.Cryptography.HMACSHA256.HashData(key.Material.Span, System.Text.Encoding.UTF8.GetBytes(data)));
+
+        Assert.Equal(expected, parts[4]);
+    }
+
+    // ---------- Bilder eines Anbieters (D120) ----------
+
+    [Fact]
+    public void Provider_image_token_is_valid_only_for_its_reference_user_and_generation()
+    {
+        var token = _signer.SignProviderImage(UserA, 3, "tmdb:/abc.jpg");
+
+        Assert.Equal(MediaTokenStatus.Valid, _signer.VerifyProviderImage(token, "tmdb:/abc.jpg", 3));
+        Assert.Equal(MediaTokenStatus.Invalid, _signer.VerifyProviderImage(token, "tmdb:/other.jpg", 3));
+        Assert.Equal(MediaTokenStatus.Invalid, _signer.VerifyProviderImage(token, "tmdb:/abc.jpg", 4));
+        Assert.Equal(MediaTokenStatus.Invalid, _signer.VerifyProviderImage(Tamper(token), "tmdb:/abc.jpg", 3));
+        Assert.Equal(UserA, _signer.ReadImageToken(token)?.UserId);
+    }
+
+    [Fact]
+    public void Provider_and_item_image_tokens_do_not_stand_in_for_each_other()
+    {
+        var reference = $"{Image:N}";
+
+        Assert.Equal(MediaTokenStatus.Invalid, _signer.VerifyImage(_signer.SignProviderImage(UserA, 3, reference), Image, 3));
+        Assert.Equal(MediaTokenStatus.Invalid, _signer.VerifyProviderImage(_signer.SignImage(UserA, 3, Image), reference, 3));
+    }
+
+    [Fact]
+    public void Provider_image_token_expires_with_the_image_window()
+    {
+        var token = _signer.SignProviderImage(UserA, 3, "tmdb:/abc.jpg");
+
+        _clock.Advance(TimeSpan.FromHours(36) - TimeSpan.FromTicks(1));
+        Assert.Equal(MediaTokenStatus.Valid, _signer.VerifyProviderImage(token, "tmdb:/abc.jpg", 3));
+        _clock.Advance(TimeSpan.FromTicks(1));
+        Assert.Equal(MediaTokenStatus.Expired, _signer.VerifyProviderImage(token, "tmdb:/abc.jpg", 3));
+    }
 }

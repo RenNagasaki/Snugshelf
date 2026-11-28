@@ -1,0 +1,14 @@
+{
+  "nav": {
+    "settings": "Einstellungen"
+  },
+  "admin": {
+    "settings": {
+      "title": "Server-Einstellungen",
+      "metadataLanguage": "Sprache der Metadaten",
+      "metadataLanguageHint": "Titel, Beschreibungen und Poster von TMDB in dieser Sprache, Englisch, wo TMDB keine Übersetzung hat. Eine Bibliothek kann eine eigene Sprache wählen.",
+      "save": "Speichern",
+      "saved": "Gespeichert. Vorhandene Metadaten ändern sich nach „Metadaten aktualisieren“ auf der Seite Bibliotheken."
+    }
+  }
+}

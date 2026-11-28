@@ -10,6 +10,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Api;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
@@ -128,6 +129,13 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
         }
         await context.SaveChangesAsync(Ct);
         return item;
+    }
+
+    /// <summary><c>POST /items/{id}/refresh</c> und warten, bis der Job <c>Succeeded</c> ist.</summary>
+    public async Task RefreshItemAsync(Guid itemId)
+    {
+        var accepted = await ReadAsync<JobAccepted>(await SendAsync(HttpMethod.Post, $"/items/{itemId}/refresh"), HttpStatusCode.Accepted);
+        await WaitForJobAsync(accepted.JobId);
     }
 
     public async Task<Job> WaitForJobAsync(Guid id, params JobState[] states)

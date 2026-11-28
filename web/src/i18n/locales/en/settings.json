@@ -1,0 +1,14 @@
+{
+  "nav": {
+    "settings": "Settings"
+  },
+  "admin": {
+    "settings": {
+      "title": "Server settings",
+      "metadataLanguage": "Metadata language",
+      "metadataLanguageHint": "Titles, descriptions and posters from TMDB in this language, English where TMDB has no translation. A library can choose its own language.",
+      "save": "Save",
+      "saved": "Saved. Existing metadata changes after “Refresh metadata” on the libraries page."
+    }
+  }
+}

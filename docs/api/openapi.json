@@ -134,6 +134,108 @@
         }
       }
     },
+    "/api/v1/server-settings": {
+      "get": {
+        "tags": [
+          "Server settings"
+        ],
+        "summary": "Settings of the server that admins change at runtime.",
+        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US.",
+        "operationId": "getServerSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerSettingsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Server settings"
+        ],
+        "summary": "Replace the server settings.",
+        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE. A change does not refresh metadata, run a library refresh for that.",
+        "operationId": "replaceServerSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -4485,7 +4587,7 @@
         "tags": [
           "Items"
         ],
-        "summary": "Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).",
+        "summary": "Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, in the metadata language (English without a translation), with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).",
         "description": "400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).",
         "operationId": "listMatchCandidates",
         "parameters": [
@@ -4656,6 +4758,68 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/images/tmdb/{name}": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "Poster of a fix-match candidate (w185), passed through from TMDB. Use posterUrl from the candidates, needs st, no header. Admins only.",
+        "description": "400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.",
+        "operationId": "getCandidatePoster",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "st",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12203,6 +12367,12 @@
               "null",
               "string"
             ]
+          },
+          "posterUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12679,6 +12849,36 @@
             "items": {
               "$ref": "#/components/schemas/ItemCard"
             }
+          }
+        }
+      },
+      "ServerSettingsUpdate": {
+        "required": [
+          "metadataLanguage"
+        ],
+        "type": "object",
+        "properties": {
+          "metadataLanguage": {
+            "type": "string"
+          }
+        }
+      },
+      "ServerSettingsView": {
+        "required": [
+          "metadataLanguage",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "metadataLanguage": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -13794,6 +13994,9 @@
     },
     {
       "name": "Appearance"
+    },
+    {
+      "name": "Server settings"
     },
     {
       "name": "Auth"

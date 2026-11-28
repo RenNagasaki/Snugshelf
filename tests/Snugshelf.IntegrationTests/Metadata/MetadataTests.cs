@@ -63,12 +63,6 @@ public sealed class MetadataTests(PostgresFixture postgres)
         return (library, movie, folder);
     }
 
-    private static async Task RefreshAsync(ItemHost host, Guid itemId)
-    {
-        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/items/{itemId}/refresh"), HttpStatusCode.Accepted);
-        await host.WaitForJobAsync(accepted.JobId);
-    }
-
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Refresh_reads_nfo_and_local_images(DatabaseKind kind)
@@ -77,7 +71,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var events = Capture(host);
         var (_, movie, _) = await MovieWithNfoAsync(host);
 
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
 
         var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));
         Assert.Equal("The Matrix", view.Title);
@@ -94,7 +88,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         Assert.Equal([movie.Id], Assert.Single(events).ItemIds);
 
         // Gleiche Quellen: kein neues Event, kein neues Bild.
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         var again = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));
         Assert.Single(events);
         Assert.Equal(poster.Id, Assert.Single(again.Images).Id);
@@ -105,7 +99,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var (library, movie, _) = await MovieWithNfoAsync(host);
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         var poster = Assert.Single((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"))).Images);
 
         var image = await host.Client.GetAsync("/" + poster.Url + "&w=160", Ct);
@@ -151,14 +145,14 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var patched = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Patch, $"/items/{movie.Id}", new { title = "Mine", genres = new[] { "Favorites" } }));
         Assert.Equal(["genres", "title"], patched.LockedFields!.Order(StringComparer.Ordinal));
 
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         var refreshed = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));
         Assert.Equal("Mine", refreshed.Title);
         Assert.Equal(["Favorites"], refreshed.Genres);
         Assert.Equal("Neo.", refreshed.Summary);
 
         await host.SendAsync(HttpMethod.Patch, $"/items/{movie.Id}", new { unlock = new[] { "title" } });
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         Assert.Equal("The Matrix", (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"))).Title);
 
         Assert.Equal(ItemErrors.FieldInvalid, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Patch, $"/items/{movie.Id}", new { unlock = new[] { "nope" } })));
@@ -214,8 +208,10 @@ public sealed class MetadataTests(PostgresFixture postgres)
 
         var candidates = await host.ReadAsync<List<MatchCandidate>>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates?query=matrix"));
 
-        // Treffer ohne Titel fallen weg, Bild-URLs gibt es nicht (D64).
-        Assert.Equal([new MatchCandidate("tmdb", "603", "The Matrix", "The Matrix", 1999, "Neo."), new MatchCandidate("tmdb", "604", "The Matrix Reloaded", null, 2003, null)], candidates);
+        // Treffer ohne Titel fallen weg. Poster-URLs signiert Snugshelf selbst (D120, löst D64 ab), geprüft in CandidatePosterTests.
+        Assert.Equal([new MatchCandidate("tmdb", "603", "The Matrix", "The Matrix", 1999, "Neo."), new MatchCandidate("tmdb", "604", "The Matrix Reloaded", null, 2003, null)],
+            candidates.Select(c => c with { PosterUrl = null }));
+        Assert.Equal([true, false], candidates.Select(c => c.PosterUrl is not null));
         Assert.Equal(ItemErrors.FieldInvalid, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates?year=1700")));
         Assert.Equal(HttpStatusCode.NotFound, (await host.SendAsync(HttpMethod.Get, $"/items/{Guid.CreateVersion7()}/match/candidates")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates", userId: await host.AddUserAsync())).StatusCode);
@@ -372,7 +368,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
             await context.SaveChangesAsync(Ct);
         }
 
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         await using var check = await host.ContextAsync();
         var titles = await check.Items.AsNoTracking().Where(i => i.ParentId == season.Id).ToDictionaryAsync(i => i.IndexNumber!.Value, i => i.Title, Ct);
@@ -386,7 +382,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, ShowWeb()));
         var (library, show, episodes) = await ShowAsync(host);
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
         Assert.Equal(["63056", "63057"], (await EpisodeTmdbIdsAsync(host, episodes)).Values);
         await using (var context = await host.ContextAsync())
         {
@@ -466,7 +462,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
             probes.Enqueue((request.RequestUri!.AbsolutePath, finished && write.IsCompletedSuccessfully));
         };
 
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
         web.OnRequest = null;
         foreach (var write in pending)
             await write.ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -519,7 +515,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
             }
         };
 
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
 
         Assert.Equal(["/3/movie/603", "/3/movie/604", "/3/movie/605"], requested);
         var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));

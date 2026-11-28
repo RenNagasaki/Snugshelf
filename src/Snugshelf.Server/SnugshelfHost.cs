@@ -17,6 +17,7 @@ using Snugshelf.Metadata;
 using Snugshelf.Scanning;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Appearance;
+using Snugshelf.Server.Settings;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Backup;
 using Snugshelf.Server.Configuration;
@@ -82,6 +83,7 @@ public static class SnugshelfHost
         services.AddSingleton<LibraryService>();
         services.AddSingleton<LibraryAccessService>();
         services.AddSingleton<AppearanceService>();
+        services.AddSingleton<ServerSettingsService>();
         // Sichtbarkeit von Items (VisibleItemsFor, ARCHITECTURE §7/§11), Länder mit Freigabe-Tabelle bis m1-age leer.
         services.AddSingleton<IItemVisibilityCache, ItemVisibilityCache>();
         services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
@@ -154,6 +156,7 @@ public static class SnugshelfHost
         var api = app.MapGroup(ApiPrefix).RequireRateLimiting(RateLimitPolicies.Api);
         api.MapSystemEndpoints();
         api.MapAppearanceEndpoints();
+        api.MapServerSettingsEndpoints();
         api.MapAuthEndpoints();
         api.MapEventStreamEndpoints();
         api.MapAdminNoticeEndpoints();

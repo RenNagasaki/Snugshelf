@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, openAdmin, signIn, submitPastRateLimit } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, saved, signIn, submitPastRateLimit } from './helpers';
 
 /**
  * M1 Welle 2.1 (Plan `m1-web-admin`): Bibliothek anlegen, Scan starten (Fortschritt erscheint auf der Aufgaben-Seite
@@ -126,4 +126,34 @@ test('Fix-Match eines ungematchten Items per ID-Eingabe', async () => {
   await expect(page.getByText(`${unknownFilm} matched, the metadata is being refreshed.`)).toBeVisible();
   await expect(page.getByRole('rowheader', { name: unknownFilm })).toHaveCount(0);
   await expectNoAxeViolations(page);
+});
+
+test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () => {
+  await openAdmin(page, 'Settings');
+  const server = page.getByLabel('Metadata language');
+  await expect(server).toHaveValue('en-US');
+  await expectNoAxeViolations(page);
+  await server.selectOption('de-DE');
+  await saved(page, () => page.getByRole('button', { name: 'Save' }).click());
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toContainText('Refresh metadata');
+  await page.reload();
+  await expect(page.getByLabel('Metadata language')).toHaveValue('de-DE');
+
+  await openAdmin(page, 'Libraries');
+  await page.getByRole('button', { name: `Edit ${library}` }).click();
+  const form = page.getByRole('form', { name: `Edit ${library}` });
+  await expect(form.getByLabel('Metadata language')).toHaveValue('');
+  await form.getByLabel('Metadata language').selectOption('fr-FR');
+  await saved(page, () => form.getByRole('button', { name: 'Save library' }).click());
+  await page.reload();
+  await page.getByRole('button', { name: `Edit ${library}` }).click();
+  const again = page.getByRole('form', { name: `Edit ${library}` });
+  await expect(again.getByLabel('Metadata language')).toHaveValue('fr-FR');
+
+  // Zurück auf die Standards, damit folgende Specs englische Metadaten sehen.
+  await again.getByLabel('Metadata language').selectOption('');
+  await saved(page, () => again.getByRole('button', { name: 'Save library' }).click());
+  await openAdmin(page, 'Settings');
+  await page.getByLabel('Metadata language').selectOption('en-US');
+  await saved(page, () => page.getByRole('button', { name: 'Save' }).click());
 });

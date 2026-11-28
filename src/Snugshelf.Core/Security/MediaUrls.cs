@@ -74,6 +74,14 @@ public interface IMediaUrlSigner
     MediaTokenStatus VerifyImage(string? token, Guid imageId, long currentTokenGeneration);
 
     /// <summary>
+    /// Bild eines Anbieters, das Snugshelf durchreicht (D120, Poster der Fix-Match-Kandidaten), z. B. <c>tmdb:/abc.jpg</c>.
+    /// Gleiches Format und gleiches Fenster wie <see cref="SignImage"/>, eigener Zweck in der Signatur.
+    /// </summary>
+    string SignProviderImage(Guid userId, long tokenGeneration, string reference);
+
+    MediaTokenStatus VerifyProviderImage(string? token, string reference, long currentTokenGeneration);
+
+    /// <summary>
     /// Teil des <c>ETag</c> jeder Antwort mit Bild-URLs: aktuelles Fenster N, Generation und aktuelle <c>kid</c> (D17).
     /// Eine Revalidierung über die Fenstergrenze, nach einem Passwortwechsel oder nach <c>keys/rotate</c> gibt so 200.
     /// </summary>
@@ -127,11 +135,32 @@ public sealed class MediaUrlSigner(ISigningKeys keys, ISessionLiveness sessions,
         return new SessionTokenResult(status, sessionId, liveness.UserId, liveness.EndReason);
     }
 
-    public string SignImage(Guid userId, long tokenGeneration, Guid imageId)
+    public string SignImage(Guid userId, long tokenGeneration, Guid imageId) =>
+        SignWindowed(userId, tokenGeneration, ItemImagePurpose, $"{imageId:N}");
+
+    public string SignProviderImage(Guid userId, long tokenGeneration, string reference) =>
+        SignWindowed(userId, tokenGeneration, ProviderImagePurpose, Reference(reference));
+
+    public MediaTokenStatus VerifyImage(string? token, Guid imageId, long currentTokenGeneration) =>
+        VerifyWindowed(token, ItemImagePurpose, $"{imageId:N}", currentTokenGeneration);
+
+    public MediaTokenStatus VerifyProviderImage(string? token, string reference, long currentTokenGeneration) =>
+        VerifyWindowed(token, ProviderImagePurpose, Reference(reference), currentTokenGeneration);
+
+    private const string ItemImagePurpose = "image/v1";
+    private const string ProviderImagePurpose = "provider-image/v1";
+
+    private static string Reference(string reference)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reference);
+        return reference;
+    }
+
+    private string SignWindowed(Guid userId, long tokenGeneration, string kind, string subject)
     {
         var key = keys.Current(SigningKeyPurpose.MediaUrl);
         var window = CurrentWindow();
-        var mac = ImageMac(key, userId, tokenGeneration, imageId, window);
+        var mac = WindowedMac(key, kind, userId, tokenGeneration, subject, window);
         return string.Join(
             Separator,
             ImagePrefix,
@@ -143,13 +172,13 @@ public sealed class MediaUrlSigner(ISigningKeys keys, ISessionLiveness sessions,
 
     public ImageTokenInfo? ReadImageToken(string? token) => TryReadImage(token, out var info, out _) ? info : null;
 
-    public MediaTokenStatus VerifyImage(string? token, Guid imageId, long currentTokenGeneration)
+    private MediaTokenStatus VerifyWindowed(string? token, string kind, string subject, long currentTokenGeneration)
     {
         if (!TryReadImage(token, out var info, out var mac))
             return MediaTokenStatus.Invalid;
         if (keys.Find(SigningKeyPurpose.MediaUrl, info.Kid) is not { } key)
             return MediaTokenStatus.UnknownKey;
-        if (!CryptographicOperations.FixedTimeEquals(mac, ImageMac(key, info.UserId, currentTokenGeneration, imageId, info.Window)))
+        if (!CryptographicOperations.FixedTimeEquals(mac, WindowedMac(key, kind, info.UserId, currentTokenGeneration, subject, info.Window)))
             return MediaTokenStatus.Invalid;
 
         // Gültig in den Fenstern N und N+1. Ein Fenster aus der Zukunft gibt es nur nach einem Uhrsprung zurück, eins wird geduldet.
@@ -213,8 +242,9 @@ public sealed class MediaUrlSigner(ISigningKeys keys, ISessionLiveness sessions,
     private static byte[] SessionMac(SigningKey key, Guid sessionId, Guid userId) =>
         Mac(key, $"snugshelf/st/session/v1|{sessionId:N}|{userId:N}");
 
-    private static byte[] ImageMac(SigningKey key, Guid userId, long generation, Guid imageId, long window) =>
-        Mac(key, string.Create(CultureInfo.InvariantCulture, $"snugshelf/st/image/v1|{userId:N}|{generation}|{imageId:N}|{window}"));
+    /// <summary>Für Bilder ergibt das wörtlich die Daten vor D120 (<c>snugshelf/st/image/v1|user|gen|image|window</c>), alte Tokens bleiben gültig.</summary>
+    private static byte[] WindowedMac(SigningKey key, string kind, Guid userId, long generation, string subject, long window) =>
+        Mac(key, string.Create(CultureInfo.InvariantCulture, $"snugshelf/st/{kind}|{userId:N}|{generation}|{subject}|{window}"));
 
     private static byte[] Mac(SigningKey key, string data) => HMACSHA256.HashData(key.Material.Span, Encoding.UTF8.GetBytes(data));
 }

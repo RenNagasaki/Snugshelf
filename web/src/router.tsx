@@ -18,6 +18,7 @@ import * as notices from './routes/notices';
 import * as player from './routes/player';
 import { rootRoute } from './routes/root';
 import * as search from './routes/search';
+import * as settings from './routes/settings';
 import * as users from './routes/users';
 
 /**
@@ -43,6 +44,7 @@ const areas = [
   notices,
   player,
   search,
+  settings,
   users,
 ] as const;
 
@@ -64,6 +66,7 @@ const routeTree = rootRoute.addChildren([
   ...notices.routes,
   ...player.routes,
   ...search.routes,
+  ...settings.routes,
   ...users.routes,
 ]);
 

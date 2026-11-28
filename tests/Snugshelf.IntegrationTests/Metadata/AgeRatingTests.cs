@@ -64,12 +64,6 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
     private static async Task PatchItemAsync(ItemHost host, Guid itemId, string contentRating) =>
         await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Patch, $"/items/{itemId}", new { contentRating }));
 
-    private static async Task RefreshAsync(ItemHost host, Guid itemId)
-    {
-        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/items/{itemId}/refresh"), HttpStatusCode.Accepted);
-        await host.WaitForJobAsync(accepted.JobId);
-    }
-
     private static async Task<Item> MovieWithTmdbIdAsync(ItemHost host, Guid libraryId, string title, string tmdbId)
     {
         var movie = await host.AddItemAsync(libraryId, ItemKind.Movie, title);
@@ -156,7 +150,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
         var cache = host.Host.Services.GetRequiredService<IItemVisibilityCache>();
         Assert.True(await cache.CanSeeItemAsync(kid, episode.Id, Ct));
 
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         Assert.Equal(new Ratings("DE:FSK 16", 16, 16), await RatingsAsync(host, show.Id));
         Assert.Equal(16, (await RatingsAsync(host, season.Id)).EffectiveAgeRating);
@@ -175,7 +169,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         Assert.Equal("US", library.RatingCountry);
         var movie = await MovieWithTmdbIdAsync(host, library.Id, "Matrix", "603");
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         Assert.Equal(new Ratings("US:PG-13", 12, 12), await RatingsAsync(host, movie.Id));
         var kid = await UserAsync(host, library.Id, new { maxAge = 12 });
         var cache = host.Host.Services.GetRequiredService<IItemVisibilityCache>();
@@ -197,13 +191,13 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
 
         // TMDB nicht erreichbar: ebenso.
         web.Down = true;
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         Assert.Equal(new Ratings("US:PG-13", 12, 12), await RatingsAsync(host, movie.Id));
 
         // TMDB liefert jetzt die DE-Freigabe: neue Stufe, der Cache verwirft nach dem Commit.
         web.Down = false;
         web.Json("/3/movie/603", MovieJson("""{"iso_3166_1":"US","release_dates":[{"certification":"PG-13"}]},{"iso_3166_1":"DE","release_dates":[{"certification":"16"}]}"""));
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         Assert.Equal(new Ratings("DE:16", 16, 16), await RatingsAsync(host, movie.Id));
         Assert.False(await cache.CanSeeItemAsync(kid, movie.Id, Ct));
     }
@@ -243,7 +237,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
         await File.WriteAllTextAsync(Path.Combine(folder, "Film (2001).nfo"), "<movie><title>Film</title><mpaa>Rated R</mpaa></movie>", Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "poster.jpg"), FakeWeb.Png(200, 300, SKColors.Red), Ct);
         var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film", file: file, folderId: library.Folders[0].Id);
-        await RefreshAsync(host, movie.Id);
+        await host.RefreshItemAsync(movie.Id);
         Assert.Equal(18, (await RatingsAsync(host, movie.Id)).EffectiveAgeRating);
         var poster = Assert.Single((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"))).Images);
 

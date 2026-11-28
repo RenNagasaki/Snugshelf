@@ -30,6 +30,8 @@
       "candidates": "Treffer",
       "choose": "Übernehmen",
       "chooseFor": "{{title}} übernehmen",
+      "noPoster": "Kein Poster",
+      "posterOf": "Poster von {{title}}",
       "byId": "Zuordnung per ID",
       "provider": "Anbieter",
       "providers": {
@@ -61,7 +63,8 @@
     "image": {
       "not_found": "Dieses Bild gibt es nicht.",
       "format_invalid": "Das Format muss webp, jpeg oder avif sein.",
-      "width_invalid": "Die Breite ist ungültig."
+      "width_invalid": "Die Breite ist ungültig.",
+      "path_invalid": "Der Name des Posters ist kein einfacher TMDB-Dateiname."
     },
     "media": {
       "token_invalid": "Der Medien-Link ist ungültig.",

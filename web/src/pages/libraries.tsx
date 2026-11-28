@@ -6,6 +6,7 @@ import { useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { ErrorText, Field, Notice } from '../ui/forms';
 import { JobStatus, useJobEvents } from '../ui/jobStatus';
+import { languageName, languageOptions } from '../ui/languages';
 import { isFinished, type JobView } from '../ui/jobs';
 import {
   countryName,
@@ -62,11 +63,11 @@ function RatingCountryField({ value, onChange }: { readonly value: string; reado
 
 /** Anlegen und Bearbeiten (Typ nur beim Anlegen, D48-Einstellungen nur bei Serien). */
 function LibraryForm({ library, onDone }: { readonly library: LibraryView | undefined; readonly onDone: (saved: LibraryView | null) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
   const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library));
-  const ids = { type: useId(), folders: useId(), arr: useId(), ordering: useId() };
+  const ids = { type: useId(), folders: useId(), arr: useId(), ordering: useId(), language: useId() };
   const arr = useQuery({ queryKey: ['integrations', 'arr'], queryFn: async () => unwrap(await api.GET('/api/v1/integrations/arr')) });
   const set = (patch: Partial<LibraryDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -108,6 +109,18 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
         <p className="hint">{t('admin.libraries.foldersHint')}</p>
       </div>
       <RatingCountryField value={draft.ratingCountry} onChange={(code) => { set({ ratingCountry: code }); }} />
+      <div className="field">
+        <label htmlFor={ids.language}>{t('admin.libraries.language')}</label>
+        <select id={ids.language} value={draft.language} onChange={(e) => { set({ language: e.target.value }); }}>
+          <option value="">{t('admin.libraries.languageServer')}</option>
+          {languageOptions(draft.language).map((tag) => (
+            <option key={tag} value={tag}>
+              {languageName(tag, i18n.language)}
+            </option>
+          ))}
+        </select>
+        <p className="hint">{t('admin.libraries.languageHint')}</p>
+      </div>
       <Field
         label={t('admin.libraries.scanSchedule')}
         value={draft.scanSchedule}

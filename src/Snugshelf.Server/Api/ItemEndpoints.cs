@@ -73,7 +73,7 @@ public static class ItemEndpoints
         items.MapGet("/{id:guid}/match/candidates", MatchCandidatesAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("listMatchCandidates")
-            .WithSummary("Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, without image URLs. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
+            .WithSummary("Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, in the metadata language (English without a translation), with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
             .WithDescription("400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -108,6 +108,16 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
+        images.MapGet("/tmdb/{name}", CandidatePosterAsync)
+            .WithName("getCandidatePoster")
+            .WithSummary("Poster of a fix-match candidate (w185), passed through from TMDB. Use posterUrl from the candidates, needs st, no header. Admins only.")
+            .WithDescription("400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Media)
+            .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
         images.MapPost("/sign", SignAsync)
             .WithName("signImages")
             .WithSummary("Fresh signed URLs for image IDs the user may see (apps with offline cache). Unknown or hidden IDs are left out.")
@@ -203,9 +213,9 @@ public static class ItemEndpoints
         Accepted(await service.MatchAsync(id, input, cancellationToken));
 
     private static async Task<Results<Ok<IReadOnlyList<MatchCandidate>>, ProblemHttpResult>> MatchCandidatesAsync(
-        Guid id, string? query, int? year, ItemService service, CancellationToken cancellationToken)
+        Guid id, string? query, int? year, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.MatchCandidatesAsync(id, query, year, cancellationToken);
+        var result = await service.MatchCandidatesAsync(id, UserId(user), query, year, cancellationToken);
         return result.Value is { } candidates ? TypedResults.Ok(candidates) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
@@ -223,6 +233,16 @@ public static class ItemEndpoints
         var seconds = Math.Max(0, (long)(file.ExpiresAt - time.GetUtcNow()).TotalSeconds);
         context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
         return TypedResults.PhysicalFile(file.Path, file.ContentType, entityTag: new EntityTagHeaderValue(file.ETag));
+    }
+
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CandidatePosterAsync(
+        string name, string? st, HttpContext context, CandidatePosters posters, CancellationToken cancellationToken)
+    {
+        var result = await posters.GetAsync(name, st, cancellationToken);
+        if (result.Poster is not { } poster)
+            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        context.Response.Headers.CacheControl = "private, max-age=600";
+        return TypedResults.File(poster.Bytes, poster.ContentType);
     }
 
     private static async Task<Ok<IReadOnlyList<SignedImage>>> SignAsync(

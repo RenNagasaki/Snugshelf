@@ -24,6 +24,8 @@ export const episodeOrderings = ['tmdb.aired', 'file'] as const;
 /** Schlüssel in `Library.Settings` (PascalCase, DATA_MODEL, D48). */
 const orderingKey = 'EpisodeOrdering';
 const numberingKey = 'FileNumbering';
+/** Sprache der Metadaten der Bibliothek (D120), leer = Sprache des Servers. */
+const languageKey = 'Language';
 
 /** Formularstand einer Bibliothek. Leere Texte heißen „nicht gesetzt“. */
 export interface LibraryDraft {
@@ -36,6 +38,8 @@ export interface LibraryDraft {
   readonly arrInstanceId: string;
   readonly episodeOrdering: string;
   readonly fileNumbering: string;
+  /** Leer = Sprache des Servers. */
+  readonly language: string;
 }
 
 function settingText(settings: LibraryView['settings'] | undefined, key: string): string {
@@ -53,6 +57,7 @@ export function draftFrom(library?: LibraryView): LibraryDraft {
     arrInstanceId: library?.arrInstanceId ?? '',
     episodeOrdering: settingText(library?.settings, orderingKey),
     fileNumbering: settingText(library?.settings, numberingKey),
+    language: settingText(library?.settings, languageKey),
   };
 }
 
@@ -70,7 +75,7 @@ function sameSettings(a: Record<string, unknown>, b: Record<string, unknown>): b
 /**
  * Body für `POST`/`PUT /libraries`. `ratingCountry` nur, wenn der Admin es geändert hat (Plan `m1-web-admin`, Re-Review
  * M-1: ein gespeichertes Land ohne Tabelle bleibt so), sonst `null` (= bisheriger Wert bzw. Standard). `settings` nur bei
- * einer Änderung, auf Basis der vorhandenen Einstellungen (andere Schlüssel wie `Language` bleiben erhalten).
+ * einer Änderung, auf Basis der vorhandenen Einstellungen (unbekannte Schlüssel bleiben erhalten).
  */
 export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): LibraryInput {
   const baseCountry = original?.ratingCountry ?? defaultRatingCountry;
@@ -78,7 +83,11 @@ export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): Lib
   const before = { ...((original?.settings ?? {}) as Record<string, unknown>) };
   const shows = draft.type === 'shows';
   const set = (value: string) => (shows && value.trim() !== '' ? value.trim() : undefined);
-  const changes: Record<string, string | undefined> = { [orderingKey]: set(draft.episodeOrdering), [numberingKey]: set(draft.fileNumbering) };
+  const changes: Record<string, string | undefined> = {
+    [orderingKey]: set(draft.episodeOrdering),
+    [numberingKey]: set(draft.fileNumbering),
+    [languageKey]: draft.language.trim() === '' ? undefined : draft.language.trim(),
+  };
   const after = Object.fromEntries(
     [...Object.entries(before).filter(([key]) => !(key in changes)), ...Object.entries(changes)].filter(([, value]) => value !== undefined),
   );

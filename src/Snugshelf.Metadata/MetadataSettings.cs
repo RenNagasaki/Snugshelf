@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Snugshelf.Metadata;
 
@@ -17,10 +19,8 @@ public static partial class LibrarySettingKeys
     public const string EpisodeOrdering = EpisodeOrderingRules.EpisodeOrderingKey;
     public const string FileNumbering = EpisodeOrderingRules.FileNumberingKey;
 
-    /// <summary>Sprache der Metadaten (TMDB <c>language</c>), z. B. <c>de-DE</c>. Standard <c>en-US</c>.</summary>
+    /// <summary>Sprache der Metadaten (TMDB <c>language</c>), z. B. <c>de-DE</c>. Leer = Sprache des Servers (D120).</summary>
     public const string Language = "Language";
-
-    public const string DefaultLanguage = "en-US";
 
     /// <summary>Standard der Datei-Nummerierung (D48, Sonarr nummeriert nach TVDB).</summary>
     public const string DefaultFileNumbering = EpisodeOrderingRules.DefaultFileNumbering;
@@ -41,10 +41,17 @@ public static partial class LibrarySettingKeys
         }
     }
 
-    public static string LanguageOf(JsonObject? librarySettings) => ReadString(librarySettings, Language) ?? DefaultLanguage;
+    /// <summary>Sprache des Servers (D120) aus der einen Zeile <c>ServerSettings</c>.</summary>
+    public static Task<string> ServerLanguageAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.SingletonId).Select(s => s.MetadataLanguage)
+            .SingleAsync(cancellationToken);
+    }
 
-    [GeneratedRegex("^[a-z]{2}(-[A-Z]{2})?$")]
-    internal static partial Regex LanguagePattern();
+    /// <summary>Bibliothek vor Server vor <c>en-US</c> (D120).</summary>
+    public static string LanguageOf(JsonObject? librarySettings, string? serverLanguage) =>
+        MetadataLanguages.Resolve(ReadString(librarySettings, Language), serverLanguage);
 
     [GeneratedRegex("^[a-z0-9]+\\.[a-z0-9-]+$")]
     internal static partial Regex PairPattern();
@@ -73,7 +80,7 @@ public sealed class MetadataSettingsValidator : ISettingsValidator
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (settings[LibrarySettingKeys.Language] is { } language
-            && (LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.Language) is not { } text || !LibrarySettingKeys.LanguagePattern().IsMatch(text)))
+            && (LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.Language) is not { } text || !MetadataLanguages.IsValid(text)))
             return new SettingsError(ItemErrors.SettingInvalid, $"Language '{language}' is not a language tag like de-DE.");
         var isShows = libraryType == LibraryTypeNames.Shows;
         if (Ordering(settings, isShows) is { } error)

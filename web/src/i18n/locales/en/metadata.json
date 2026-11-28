@@ -30,6 +30,8 @@
       "candidates": "Search results",
       "choose": "Choose",
       "chooseFor": "Choose {{title}}",
+      "noPoster": "No poster",
+      "posterOf": "Poster of {{title}}",
       "byId": "Match by ID",
       "provider": "Provider",
       "providers": {
@@ -61,7 +63,8 @@
     "image": {
       "not_found": "This image does not exist.",
       "format_invalid": "The format must be webp, jpeg or avif.",
-      "width_invalid": "The width is not valid."
+      "width_invalid": "The width is not valid.",
+      "path_invalid": "The poster name is not a plain TMDB file name."
     },
     "media": {
       "token_invalid": "The media link is not valid.",

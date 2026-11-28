@@ -1922,6 +1922,36 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.ToTable("SecurityAudit", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ServerSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MetadataLanguage")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ServerSettings", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000002"),
+                            MetadataLanguage = "en-US",
+                            Version = 0L
+                        });
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.Tag", b =>
                 {
                     b.Property<Guid>("Id")

@@ -36,6 +36,7 @@ public static class MetadataModule
         services.AddSingleton<ImageStore>();
         services.AddSingleton<IImageFiles>(sp => sp.GetRequiredService<ImageStore>());
         services.AddSingleton<ImageService>();
+        services.AddSingleton<CandidatePosters>();
         services.AddSingleton<IHousekeepingStep, OrphanMetadataStep>();
         services.AddSingleton<SafeDownloader>();
         services.AddSingleton<ITmdbClientProvider, TmdbClientProvider>();

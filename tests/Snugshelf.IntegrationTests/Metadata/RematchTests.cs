@@ -51,12 +51,6 @@ public sealed class RematchTests(PostgresFixture postgres)
         return (library, show, episode);
     }
 
-    private static async Task RefreshAsync(ItemHost host, Guid itemId)
-    {
-        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/items/{itemId}/refresh"), HttpStatusCode.Accepted);
-        await host.WaitForJobAsync(accepted.JobId);
-    }
-
     private static async Task<(string? Show, string? Episode, string Title, string? Query)> StateAsync(ItemHost host, Item show, Item episode)
     {
         await using var context = await host.ContextAsync();
@@ -73,7 +67,7 @@ public sealed class RematchTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var (_, show, episode) = await WrongMatchAsync(host);
 
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         Assert.Equal(("580", "5801", "Star Trek: Deep Space Nine", $"{Folder}|"), await StateAsync(host, show, episode));
     }
@@ -84,11 +78,11 @@ public sealed class RematchTests(PostgresFixture postgres)
         var web = Web();
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web));
         var (_, show, episode) = await WrongMatchAsync(host);
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         // TMDB liefert für denselben Begriff inzwischen einen anderen Treffer: Der Match bleibt, gesucht wird nicht neu.
         web.JsonFor("/3/search/tv", "query=Star Trek - Deep Space Nine&", """{"results":[{"id":999,"name":"Other","popularity":90}]}""");
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         Assert.Equal(("580", "5801", "Star Trek: Deep Space Nine", $"{Folder}|"), await StateAsync(host, show, episode));
     }
@@ -102,7 +96,7 @@ public sealed class RematchTests(PostgresFixture postgres)
 
         var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/items/{show.Id}/match", new { provider = "tmdb", value = "253" }), HttpStatusCode.Accepted);
         await host.WaitForJobAsync(accepted.JobId);
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         Assert.Equal(("253", "1001", "Star Trek", null), await StateAsync(host, show, episode));
     }
@@ -122,7 +116,7 @@ public sealed class RematchTests(PostgresFixture postgres)
         var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
         var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
 
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
 
         Assert.Equal(("253", "1001", "Star Trek", null), await StateAsync(host, show, episode));
     }
@@ -135,12 +129,12 @@ public sealed class RematchTests(PostgresFixture postgres)
         var (_, show, episode) = await WrongMatchAsync(host);
 
         web.Down = true;
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
         Assert.Equal(("253", "1001", "Star Trek", null), await StateAsync(host, show, episode));
 
         web.Down = false;
         web.JsonFor("/3/search/tv", "query=Star Trek - Deep Space Nine&", """{"results":[]}""");
-        await RefreshAsync(host, show.Id);
+        await host.RefreshItemAsync(show.Id);
         Assert.Equal(("253", "1001", "Star Trek", $"{Folder}|"), await StateAsync(host, show, episode));
     }
 }

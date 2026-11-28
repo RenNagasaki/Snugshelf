@@ -55,6 +55,14 @@ describe('Bibliotheks-Formular', () => {
     expect(changed.settings).toEqual({ Language: 'de-DE', FileNumbering: 'tvdb.dvd' });
   });
 
+  it('Sprache der Metadaten gilt für jeden Typ, leer heißt Sprache des Servers (D120)', () => {
+    const movies = toLibraryInput({ ...draftFrom(), type: 'movies', language: 'fr-FR', folders: '/m' });
+    expect(movies.settings).toEqual({ Language: 'fr-FR' });
+    const original = library();
+    expect(draftFrom(original).language).toBe('de-DE');
+    expect(toLibraryInput({ ...draftFrom(original), language: '' }, original).settings).toEqual({ EpisodeOrdering: 'file' });
+  });
+
   it('Filme tragen keine Serien-Einstellungen', () => {
     const input = toLibraryInput({ ...draftFrom(), type: 'movies', episodeOrdering: 'file', folders: '/m' });
     expect(input.settings).toBeNull();

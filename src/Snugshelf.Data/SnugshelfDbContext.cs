@@ -19,6 +19,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<Appearance> Appearance => Set<Appearance>();
 
+    public DbSet<ServerSettings> ServerSettings => Set<ServerSettings>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Device> Devices => Set<Device>();

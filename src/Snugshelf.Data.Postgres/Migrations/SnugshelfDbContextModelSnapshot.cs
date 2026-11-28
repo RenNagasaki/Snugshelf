@@ -1945,6 +1945,36 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("SecurityAudit", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ServerSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MetadataLanguage")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ServerSettings", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8000-000000000002"),
+                            MetadataLanguage = "en-US",
+                            Version = 0L
+                        });
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.Tag", b =>
                 {
                     b.Property<Guid>("Id")
