@@ -108,8 +108,12 @@ internal static partial class VideoNames
     public static string[] Segments(string relativePath) =>
         relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>Titel und Jahr aus einem Namen. <paramref name="stripLeadingGroup"/> entfernt <c>[Gruppe]</c> am Anfang (Anime).</summary>
-    public static NamePart ParseName(string name, bool stripLeadingGroup = false)
+    /// <summary>
+    /// Titel und Jahr aus einem Namen. <paramref name="stripLeadingGroup"/> entfernt <c>[Gruppe]</c> am Anfang (Anime).
+    /// <paramref name="splitVersion"/> trennt ohne Jahr am ersten <c> - </c> eine Version ab (Filmdateien). Seriennamen tragen
+    /// keine Version, dort gehört <c> - </c> zum Titel (<c>Star Trek - Deep Space Nine</c>).
+    /// </summary>
+    public static NamePart ParseName(string name, bool stripLeadingGroup = false, bool splitVersion = true)
     {
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (Match m in IdTag().Matches(name))
@@ -147,7 +151,7 @@ internal static partial class VideoNames
         }
 
         // Ohne Jahr: „Titel - Version“ bzw. Titel vor den technischen Angaben.
-        if (!dotted)
+        if (!dotted && splitVersion)
         {
             var dash = head.IndexOf(" - ", StringComparison.Ordinal);
             if (dash > 0)

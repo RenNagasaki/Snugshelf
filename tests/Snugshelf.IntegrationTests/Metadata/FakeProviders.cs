@@ -21,6 +21,19 @@ internal sealed class FakeWeb : HttpMessageHandler
 
     public FakeWeb Bytes(string path, byte[] body) => Set(path, HttpStatusCode.OK, body);
 
+    private readonly List<(string Path, string Query, byte[] Body)> _queryRoutes = [];
+
+    /// <summary>Antwort nur, wenn die unescapte Query <paramref name="query"/> enthält, vor den Routen ohne Query (Suche nach Titel).</summary>
+    public FakeWeb JsonFor(string path, string query, string body)
+    {
+        lock (_routes)
+        {
+            _queryRoutes.RemoveAll(r => r.Path == path && r.Query == query);
+            _queryRoutes.Add((path, query, System.Text.Encoding.UTF8.GetBytes(body)));
+        }
+        return this;
+    }
+
     private FakeWeb Set(string path, HttpStatusCode status, byte[] body)
     {
         lock (_routes)
@@ -41,6 +54,13 @@ internal sealed class FakeWeb : HttpMessageHandler
             Calls++;
             if (Down)
                 return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            var uri = request.RequestUri!;
+            var query = Uri.UnescapeDataString(uri.Query);
+            foreach (var r in _queryRoutes)
+            {
+                if (r.Path == uri.AbsolutePath && query.Contains(r.Query, StringComparison.Ordinal))
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(r.Body) };
+            }
             if (!_routes.TryGetValue(request.RequestUri!.AbsolutePath, out route))
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
         }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -196,9 +197,9 @@ public sealed partial class MetadataRefresher(
         var record = file is null ? new MetadataRecord() : await LocalFiles.MovieAsync(file, cancellationToken).ConfigureAwait(false);
         var locked = LockedFields.Read(item.LockedFields);
         var ids = await IdsAsync(run.Db, item.Id, cancellationToken).ConfigureAwait(false);
-        var safe = await SafeIdsAsync(run, item, record, cancellationToken).ConfigureAwait(false);
+        var (safe, parsed) = await SafeIdsAsync(run, item, record, cancellationToken).ConfigureAwait(false);
         var wanted = MergeIds(ids, record, locked);
-        var remote = await RemoteAsync(run, isShow: false, item, record, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
+        var remote = await RemoteAsync(run, isShow: false, item, record, parsed, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
         if (await TryMergeAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false)
             || await TryMergeVersionsAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
             return;
@@ -220,9 +221,9 @@ public sealed partial class MetadataRefresher(
         var record = showFolder is null ? new MetadataRecord() : await LocalFiles.ShowAsync(showFolder, cancellationToken).ConfigureAwait(false);
         var locked = LockedFields.Read(show.LockedFields);
         var ids = await IdsAsync(db, show.Id, cancellationToken).ConfigureAwait(false);
-        var safe = await SafeIdsAsync(run, show, record, cancellationToken).ConfigureAwait(false);
+        var (safe, parsed) = await SafeIdsAsync(run, show, record, cancellationToken).ConfigureAwait(false);
         var wanted = MergeIds(ids, record, locked);
-        var remote = await RemoteAsync(run, isShow: true, show, record, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
+        var remote = await RemoteAsync(run, isShow: true, show, record, parsed, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
         // Nach dem Zusammenführen refresht der Lauf das Ziel neu, die oben geladenen Kinder sind dann veraltet (D67 Punkt 4).
         if (await TryMergeAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false)
             || await TryMergeVersionsAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
@@ -308,15 +309,35 @@ public sealed partial class MetadataRefresher(
     /// <summary>
     /// TMDB-Details, vorher die ID über IMDb/TVDB oder eine sichere Suche. Ohne Schlüssel <c>null</c>. Findet
     /// <c>FindAsync</c> die TMDB-ID über eine sichere ID, ist sie ebenfalls sicher (D67 Punkt 2), ein Suchtreffer nie.
+    /// Gesucht wird mit Titel und Jahr aus NFO, sonst aus dem Pfad (<paramref name="parsed"/>), sonst vom Item.
     /// </summary>
     private async Task<MetadataRecord?> RemoteAsync(
-        Run run, bool isShow, Item item, MetadataRecord local, Dictionary<string, string> wanted, IReadOnlySet<string> locked,
-        Dictionary<string, string> safe, CancellationToken cancellationToken)
+        Run run, bool isShow, Item item, MetadataRecord local, ParsedItem? parsed, Dictionary<string, string> wanted,
+        IReadOnlySet<string> locked, Dictionary<string, string> safe, CancellationToken cancellationToken)
     {
         if (tmdb.Client is not { } client)
             return null;
+        var title = local.Title ?? parsed?.Title ?? item.Title;
+        var year = local.Year ?? (parsed is null ? item.Year : parsed.Year);
+        var language = run.Language;
+        var query = MatchQueryOf(title, year);
+        Task<string?> SearchAsync() => CallAsync(run, RemoteCalls.CacheKey("search", isShow, title, year, language),
+            () => client.SearchAsync(isShow, title, year, language, cancellationToken));
         try
         {
+            if (Rematch(item, wanted, locked, safe, query))
+            {
+                var again = await SearchAsync().ConfigureAwait(false);
+                // Ohne Treffer bleibt der alte Match, sonst ersetzt der neue alle IDs, die nicht aus NFO oder Pfad stammen.
+                if (again is not null && again != wanted["tmdb"])
+                {
+                    wanted.Clear();
+                    foreach (var (provider, value) in local.ExternalIds)
+                        wanted[provider] = value;
+                    wanted["tmdb"] = again;
+                }
+                SetMatchQuery(run, item, query);
+            }
             if (!wanted.ContainsKey("tmdb") && !locked.Contains(LockedFields.ExternalIds))
             {
                 string? found = null;
@@ -330,11 +351,12 @@ public sealed partial class MetadataRefresher(
                             safe.TryAdd("tmdb", found);
                     }
                 }
-                var title = local.Title ?? item.Title;
-                var year = local.Year ?? item.Year;
-                var language = run.Language;
-                found ??= await CallAsync(run, RemoteCalls.CacheKey("search", isShow, title, year, language),
-                    () => client.SearchAsync(isShow, title, year, language, cancellationToken)).ConfigureAwait(false);
+                if (found is null)
+                {
+                    found = await SearchAsync().ConfigureAwait(false);
+                    if (found is not null)
+                        SetMatchQuery(run, item, query);
+                }
                 if (found is not null)
                     wanted["tmdb"] = found;
             }
@@ -363,6 +385,27 @@ public sealed partial class MetadataRefresher(
             LogProviderFailed(logger, e, item.Id);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Neu suchen (D119): Die TMDB-ID stammt aus einer Suche (keine sichere ID, kein Fix-Match) mit einem anderen Suchbegriff
+    /// als heute, oder der Suchbegriff ist unbekannt (Match vor D119, einmalig).
+    /// </summary>
+    private static bool Rematch(Item item, Dictionary<string, string> wanted, IReadOnlySet<string> locked, Dictionary<string, string> safe, string query) =>
+        wanted.ContainsKey("tmdb") && !locked.Contains(LockedFields.ExternalIds) && !IdentityProviders.Any(safe.ContainsKey)
+        && item.MatchQuery != query;
+
+    private static string MatchQueryOf(string title, int? year)
+    {
+        var query = title + "|" + year?.ToString(CultureInfo.InvariantCulture);
+        return query.Length > Item.MaxMatchQueryLength ? query[..Item.MaxMatchQueryLength] : query;
+    }
+
+    /// <summary>Nur in der Transaktion, der Vorlauf schreibt nichts.</summary>
+    private static void SetMatchQuery(Run run, Item item, string query)
+    {
+        if (!run.Prefetch)
+            item.MatchQuery = query;
     }
 
     private async Task ApplyAsync(

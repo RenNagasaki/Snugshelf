@@ -73,7 +73,7 @@ internal static partial class ShowPathParser
         string anchor;
         if (showIndex >= 0)
         {
-            show = VideoNames.ParseName(directories[showIndex]);
+            show = VideoNames.ParseName(directories[showIndex], splitVersion: false);
             anchor = string.Join('/', directories[..(showIndex + 1)]);
         }
         else
@@ -167,7 +167,7 @@ internal static partial class ShowPathParser
         if (start <= 0)
             return null;
         var head = stem[..start];
-        var name = VideoNames.ParseName(head.TrimEnd(' ', '-', '.', '_'), stripLeadingGroup: true);
+        var name = VideoNames.ParseName(head.TrimEnd(' ', '-', '.', '_'), stripLeadingGroup: true, splitVersion: false);
         return name.Title.Length > 0 ? name : null;
     }
 

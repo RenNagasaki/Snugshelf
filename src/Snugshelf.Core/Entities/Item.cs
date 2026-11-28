@@ -14,6 +14,8 @@ public sealed class Item : Entity, IVersioned
 
     public const int MaxSearchTextLength = 3000;
 
+    public const int MaxMatchQueryLength = 520;
+
     public Guid LibraryId { get; set; }
 
     /// <summary>Show → Season → Episode. FK <c>RESTRICT</c>, Eltern löscht nur der Purger nach den Kindern.</summary>
@@ -86,6 +88,12 @@ public sealed class Item : Entity, IVersioned
 
     /// <summary>Nur Serien, aus TMDB (Ausnahme „Laufende Serie“ der Lösch-Regeln, D106). Leer = unbekannt.</summary>
     public SeriesStatus? SeriesStatus { get; set; }
+
+    /// <summary>
+    /// Titel und Jahr, mit denen der Refresh die TMDB-ID zuletzt gesucht hat (<c>Titel|Jahr</c>, D119). Ändert sich der
+    /// Suchbegriff (Parser, NFO), sucht der nächste Refresh neu. Leer = nie gesucht (Match über sichere ID oder vor D119).
+    /// </summary>
+    public string? MatchQuery { get; set; }
 
     public long Version { get; set; }
 }

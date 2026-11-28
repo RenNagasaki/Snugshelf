@@ -1135,6 +1135,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<string>("MatchQuery")
+                        .HasMaxLength(520)
+                        .HasColumnType("character varying(520)");
+
                     b.Property<string>("OriginalTitle")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

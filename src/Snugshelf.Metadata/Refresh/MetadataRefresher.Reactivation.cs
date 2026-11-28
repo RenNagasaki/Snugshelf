@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -45,27 +46,30 @@ public sealed partial class MetadataRefresher
     /// obersten Ebene vorhandener Dateien. Pfad-Tags ergänzen zugleich <paramref name="local"/> (NFO gewinnt), damit der
     /// Match sie wie NFO-IDs nutzt.
     /// </summary>
-    private async Task<Dictionary<string, string>> SafeIdsAsync(Run run, Item item, MetadataRecord local, CancellationToken cancellationToken)
+    private async Task<(Dictionary<string, string> Safe, ParsedItem? Parsed)> SafeIdsAsync(Run run, Item item, MetadataRecord local, CancellationToken cancellationToken)
     {
         var safe = new Dictionary<string, string>(StringComparer.Ordinal);
         AddIdentityIds(safe, local.ExternalIds);
-        foreach (var (provider, value) in await PathTagsAsync(run, item.Id, cancellationToken).ConfigureAwait(false))
+        var path = await PathTagsAsync(run, item.Id, cancellationToken).ConfigureAwait(false);
+        foreach (var (provider, value) in path.Tags)
         {
             safe.TryAdd(provider, value);
             local.ExternalIds.TryAdd(provider, value);
         }
-        return safe;
+        return (safe, path.Parsed);
     }
 
     /// <summary>
     /// IDs aus Tags wie <c>{tmdb-603}</c> über <c>ILibraryTypeHandler.ParsePath</c> der Bibliothek, Ebene 0, je vorhandener
-    /// Datei des Items samt Nachkommen (nach Pfad, der erste Wert je Anbieter gilt).
+    /// Datei des Items samt Nachkommen (nach Pfad, der erste Wert je Anbieter gilt). Dazu Ebene 0 der ersten Datei, nach
+    /// deren Titel und Jahr der Refresh sucht (D119).
     /// </summary>
-    private async Task<Dictionary<string, string>> PathTagsAsync(Run run, Guid itemId, CancellationToken cancellationToken)
+    private async Task<(Dictionary<string, string> Tags, ParsedItem? Parsed)> PathTagsAsync(Run run, Guid itemId, CancellationToken cancellationToken)
     {
         var tags = new Dictionary<string, string>(StringComparer.Ordinal);
+        ParsedItem? first = null;
         if (handlers.FirstOrDefault(h => h.LibraryType == run.Library.Type) is not { } handler)
-            return tags;
+            return (tags, first);
         var db = run.Db;
         var tree = await TreeIdsAsync(db, itemId, cancellationToken).ConfigureAwait(false);
         var files = await (from f in db.MediaFiles.AsNoTracking()
@@ -77,7 +81,10 @@ public sealed partial class MetadataRefresher
         foreach (var file in files)
         {
             var relative = Path.GetRelativePath(file.Folder, file.Path).Replace(Path.DirectorySeparatorChar, '/');
-            if (handler.ParsePath(relative) is not { Hierarchy.Count: > 0 } parsed || parsed.Hierarchy[0].ExternalIds is not { } ids)
+            if (handler.ParsePath(relative) is not { Hierarchy.Count: > 0 } parsed)
+                continue;
+            first ??= parsed.Hierarchy[0];
+            if (parsed.Hierarchy[0].ExternalIds is not { } ids)
                 continue;
             foreach (var (provider, value) in ids)
             {
@@ -85,7 +92,7 @@ public sealed partial class MetadataRefresher
                     tags.TryAdd(provider, value);
             }
         }
-        return tags;
+        return (tags, first);
     }
 
     /// <summary>
@@ -226,7 +233,7 @@ public sealed partial class MetadataRefresher
                 ? LocalFiles.ShowFolder(present) is { } folder ? await LocalFiles.ShowAsync(folder, cancellationToken).ConfigureAwait(false) : new MetadataRecord()
                 : await LocalFiles.MovieAsync(present[0], cancellationToken).ConfigureAwait(false);
             AddIdentityIds(safe, record.ExternalIds);
-            foreach (var (provider, value) in await PathTagsAsync(run, other.Id, cancellationToken).ConfigureAwait(false))
+            foreach (var (provider, value) in (await PathTagsAsync(run, other.Id, cancellationToken).ConfigureAwait(false)).Tags)
                 safe.TryAdd(provider, value);
         }
         if (LockedFields.Read(other.LockedFields).Contains(LockedFields.ExternalIds))

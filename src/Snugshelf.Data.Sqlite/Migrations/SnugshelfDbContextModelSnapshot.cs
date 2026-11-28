@@ -1127,6 +1127,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("MatchQuery")
+                        .HasMaxLength(520)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OriginalTitle")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
