@@ -180,7 +180,7 @@ probe:runner:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  timeout: 25m   # gemessen 1,5 bis 3 min plus ffmpeg- und Client-Installation
+  timeout: 25m   # pg18 gemessen ~20 min (Lauf vom 2026-11-28, 17 min davon IntegrationTests), Ziel deutlich darunter
   variables:
     POSTGRES_PASSWORD: test
     # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter
@@ -191,6 +191,11 @@ probe:runner:
     DOCKER_TLS_VERIFY: "1"
     DOCKER_CERT_PATH: "/certs/client"
   before_script:
+    # Messwerte für die Dauer der Tests: Kerne, CPU-Quote der cgroup, fsync-Latenz des Temp-Ordners (SQLite-Testordner).
+    - |
+      echo "nproc=$(nproc) cpu.max=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/a) tmp=${TMPDIR:-/tmp}"
+      dd if=/dev/zero of="${TMPDIR:-/tmp}/fsync-probe" bs=4k count=20 oflag=dsync 2>&1 | tail -n 1 || true
+      rm -f "${TMPDIR:-/tmp}/fsync-probe"
     # Wie `&wait-dind`, aber ohne Docker-CLI im SDK-Image: nur Zertifikat und Port. Nach 60 Versuchen ausdrücklich abbrechen.
     - |
       ready=
@@ -233,9 +238,11 @@ test:server:pg18:
   extends: [.test-server, .backend-changes]
   services:
     # Jede Test-DB hat einen eigenen Npgsql-Pool (wie Testcontainers lokal, ROADMAP › „Prüfkommando parallel“).
+    # Ohne Dauerhaftigkeit wie Testcontainers lokal (fsync=off usw.). Mit fsync: Median ~10 s je Integrationstest (Lauf vom 2026-11-28).
     - name: postgres:18
       alias: postgres
-      command: ["-c", "max_connections=500"]
+      command: &test-pg-command
+        ["-c", "max_connections=500", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
 
 # D25. Spike c: PG 19.0 ist seit dem 19.11.2026 GA, auf Docker Hub gibt es am 2026-11-20 aber nur `postgres:19rc2`.
 # Sobald `postgres:19` erscheint, umstellen und allow_failure streichen (WORKLOG).
@@ -249,6 +256,7 @@ test:server:pg19:
   services:
     - name: postgres:19rc2
       alias: postgres
+      command: *test-pg-command
 
 test:web:
   stage: test
