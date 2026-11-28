@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
@@ -29,12 +30,16 @@ public sealed record WishRequest(DiscoverKind Kind, string TmdbId);
 /// <summary>
 /// Discover und die Merkliste für Titel, die noch nicht im Regal stehen (D127). Listen kommen von TMDB in der Sprache des
 /// Servers, je Liste und Seite 30 min im Speicher (alle User teilen sie, nur der Abgleich mit Bibliothek und Merkliste ist je
-/// User). Steht ein gemerkter Titel inzwischen in einer sichtbaren Bibliothek, wird der Eintrag beim Lesen der Merkliste zu
-/// <c>UserItemState.WatchlistAddedAt</c> am Item (mit dem alten Zeitpunkt).
+/// User). Steht ein gemerkter Titel inzwischen in einer sichtbaren Bibliothek, wird der Eintrag zu
+/// <c>UserItemState.WatchlistAddedAt</c> am Item (mit dem alten Zeitpunkt): sofort beim Match (<see cref="WatchlistWishSubscriber"/>)
+/// und sonst beim Lesen der Merkliste (neuer Zugriff oder neue Altersfreigabe).
 /// </summary>
 public sealed class DiscoverService(
-    IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, CandidatePosters posters, IUserItemStateService states, TimeProvider time)
+    IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, CandidatePosters posters, IUserItemStateService states,
+    IItemVisibilityCache visibility, IEventBus bus, TimeProvider time)
 {
+    private const int IdChunk = 500;
+
     public const string NotFoundCode = "discover.not_found";
     public const string TmdbIdInvalidCode = "discover.id_invalid";
 
@@ -86,35 +91,109 @@ public sealed class DiscoverService(
     public async Task<IReadOnlyList<DiscoverEntry>> WishesAsync(ItemViewer viewer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
+        await AdoptAsync(viewer, null, cancellationToken).ConfigureAwait(false);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var wishes = await db.WatchlistWishes.Where(w => w.UserId == viewer.UserId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wishes = await db.WatchlistWishes.AsNoTracking().Where(w => w.UserId == viewer.UserId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (wishes.Count == 0)
+            return [];
+        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        return [.. wishes.OrderByDescending(w => w.AddedAt).ThenBy(w => w.Id).Select(w => EntryOf(w, viewer.UserId, generation))];
+    }
+
+    /// <summary>
+    /// Nach <c>ItemIdentityChanged</c>: Einträge aller User, deren TMDB-ID eines der Items trägt, werden zum Merker am Item, wenn der
+    /// User es sieht. Items ohne TMDB-ID oder nicht mehr vorhandene (zusammengeführt) ändern nichts.
+    /// </summary>
+    public async Task AdoptArrivedAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var wishedBy = new Dictionary<Guid, HashSet<string>>();
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (itemIds.Count == 0 || !await db.WatchlistWishes.AnyAsync(cancellationToken).ConfigureAwait(false))
+                return;
+            var values = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var chunk in itemIds.Distinct().Chunk(IdChunk))
+                values.UnionWith(await db.ExternalIds.Where(e => e.Provider == "tmdb" && chunk.Contains(e.ItemId)).Select(e => e.Value)
+                    .ToListAsync(cancellationToken).ConfigureAwait(false));
+            foreach (var chunk in values.Chunk(IdChunk))
+            {
+                var wishes = await db.WatchlistWishes.Where(w => chunk.Contains(w.TmdbId)).Select(w => new { w.UserId, w.TmdbId })
+                    .ToListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var wish in wishes)
+                {
+                    if (!wishedBy.TryGetValue(wish.UserId, out var ids))
+                        wishedBy[wish.UserId] = ids = new HashSet<string>(StringComparer.Ordinal);
+                    ids.Add(wish.TmdbId);
+                }
+            }
+        }
+        foreach (var (userId, tmdbIds) in wishedBy)
+        {
+            if (await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false) is { } viewer)
+                await AdoptAsync(viewer, tmdbIds, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Wandelt Einträge des Users (alle oder nur die mit <paramref name="tmdbIds"/>), deren Titel er inzwischen sieht, in den Merker
+    /// am Item: der frühere Zeitpunkt gilt, der Eintrag verschwindet. Danach <c>item-state</c> für die geänderten Items.
+    /// </summary>
+    private async Task AdoptAsync(ItemViewer viewer, IReadOnlyCollection<string>? tmdbIds, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            List<Guid> changed;
+            try
+            {
+                changed = await AdoptOnceAsync(viewer, tmdbIds, cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateException) when (attempt == 1)
+            {
+                // Abonnent und GET /discover/watchlist (oder PUT /items/{id}/state) gleichzeitig: einmal frisch lesen.
+                continue;
+            }
+            if (changed.Count > 0)
+                bus.Publish(new ItemStateChangedEvent(viewer.UserId, changed));
+            return;
+        }
+    }
+
+    private async Task<List<Guid>> AdoptOnceAsync(ItemViewer viewer, IReadOnlyCollection<string>? tmdbIds, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var query = db.WatchlistWishes.Where(w => w.UserId == viewer.UserId);
+        if (tmdbIds is not null)
+            query = query.Where(w => tmdbIds.Contains(w.TmdbId));
+        var wishes = await query.ToListAsync(cancellationToken).ConfigureAwait(false);
         if (wishes.Count == 0)
             return [];
         var items = await ItemsAsync(db, viewer, wishes.Select(w => (w.Kind, w.TmdbId)).ToList(), cancellationToken).ConfigureAwait(false);
         var arrived = wishes.Where(w => items.ContainsKey((w.Kind, w.TmdbId))).ToList();
-        if (arrived.Count > 0)
+        if (arrived.Count == 0)
+            return [];
+        var itemIds = arrived.Select(w => items[(w.Kind, w.TmdbId)]).Distinct().ToList();
+        var rows = await db.UserItemStates.Where(s => s.UserId == viewer.UserId && itemIds.Contains(s.ItemId))
+            .ToDictionaryAsync(s => s.ItemId, cancellationToken).ConfigureAwait(false);
+        var changed = new HashSet<Guid>();
+        foreach (var wish in arrived)
         {
-            var itemIds = arrived.Select(w => items[(w.Kind, w.TmdbId)]).ToList();
-            var rows = await db.UserItemStates.Where(s => s.UserId == viewer.UserId && itemIds.Contains(s.ItemId))
-                .ToDictionaryAsync(s => s.ItemId, cancellationToken).ConfigureAwait(false);
-            foreach (var wish in arrived)
+            var itemId = items[(wish.Kind, wish.TmdbId)];
+            if (!rows.TryGetValue(itemId, out var row))
             {
-                var itemId = items[(wish.Kind, wish.TmdbId)];
-                if (!rows.TryGetValue(itemId, out var row))
-                {
-                    row = new UserItemState { UserId = viewer.UserId, ItemId = itemId };
-                    db.UserItemStates.Add(row);
-                    rows[itemId] = row;
-                }
-                if (row.WatchlistAddedAt is null || row.WatchlistAddedAt > wish.AddedAt)
-                    row.WatchlistAddedAt = wish.AddedAt;
-                db.WatchlistWishes.Remove(wish);
+                row = new UserItemState { UserId = viewer.UserId, ItemId = itemId };
+                db.UserItemStates.Add(row);
+                rows[itemId] = row;
             }
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (row.WatchlistAddedAt is null || row.WatchlistAddedAt > wish.AddedAt)
+            {
+                row.WatchlistAddedAt = wish.AddedAt;
+                changed.Add(itemId);
+            }
+            db.WatchlistWishes.Remove(wish);
         }
-        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
-        return [.. wishes.Except(arrived).OrderByDescending(w => w.AddedAt).ThenBy(w => w.Id)
-            .Select(w => EntryOf(w, viewer.UserId, generation))];
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return [.. changed];
     }
 
     /// <summary>

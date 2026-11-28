@@ -50,6 +50,7 @@ public static class MetadataModule
         services.AddSingleton<Playlists.PlaylistService>();
         services.AddSingleton<People.PersonService>();
         services.AddSingleton<Discover.DiscoverService>();
+        services.AddHostedService<Discover.WatchlistWishSubscriber>();
         services.AddSingleton<Themes.ThemeFiles>();
         services.AddSingleton<Themes.ThemeService>();
         services.AddSingleton<IHomeHub, RecentlyAddedHub>();

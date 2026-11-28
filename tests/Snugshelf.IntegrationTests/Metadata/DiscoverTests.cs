@@ -1,13 +1,17 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Discover;
+using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
+using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -148,6 +152,45 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         }
         marked = await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, "/items?watchlist=true&sort=watchlistAddedAt&desc=true", userId: user));
         Assert.Equal([fight.Id, matrix.Id], marked.Items.Select(i => i.Id));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_wish_becomes_an_item_mark_as_soon_as_the_title_is_matched(DatabaseKind kind)
+    {
+        const string FightClub = """{"id": 550, "title": "Fight Club", "release_date": "1999-10-15", "poster_path": "/fight.jpg"}""";
+        var web = new FakeWeb().Json("/3/movie/550", FightClub).Json("/3/tv/550", """{"id": 550, "name": "Some Show", "first_air_date": "2001-01-01"}""");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
+        var user = await BrowseSeed.UserAsync(host, movies.Id);
+        var outsider = await BrowseSeed.UserAsync(host, hidden.Id);
+        var wish = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "550" }, user));
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "550" }, outsider)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", tmdbId = "550" }, user)).StatusCode);
+        var fight = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Fight Club", Year: 1999)))[0];
+
+        var marked = new TaskCompletionSource<IReadOnlyList<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = host.Host.Services.GetRequiredService<IEventBus>()
+            .Subscribe<ItemStateChangedEvent>(e => { if (e.UserId == user) marked.TrySetResult(e.ItemIds); });
+        var accepted = await host.ReadAsync<JobAccepted>(
+            await host.SendAsync(HttpMethod.Post, $"/items/{fight.Id}/match", new { provider = "tmdb", value = "550" }), HttpStatusCode.Accepted);
+        Assert.Equal([fight.Id], await marked.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct));
+        await host.WaitForJobAsync(accepted.JobId);
+
+        // Ohne Lesen der Merkliste: der Merker steht am Item mit dem alten Zeitpunkt, die Startseite zeigt ihn.
+        await using (var db = await host.ContextAsync())
+        {
+            var state = await db.UserItemStates.SingleAsync(s => s.UserId == user && s.ItemId == fight.Id, Ct);
+            Assert.Equal(wish.AddedAt, state.WatchlistAddedAt);
+            // Der Eintrag als Serie passt nicht zum Film, der des Users ohne Zugriff bleibt.
+            var left = await db.WatchlistWishes.OrderBy(w => w.UserId == user).Select(w => new { w.UserId, w.Kind }).ToListAsync(Ct);
+            Assert.Equal([(outsider, DiscoverKind.Movie), (user, DiscoverKind.Show)], left.Select(w => (w.UserId, w.Kind)));
+        }
+        var home = await host.ReadAsync<HomeView>(await host.SendAsync(HttpMethod.Get, "/home", userId: user));
+        Assert.Equal([fight.Id], home.Hubs.Single(h => h.Key == WatchlistHub.Key).Items.Select(i => i.Id));
+        Assert.Equal([DiscoverKind.Show],
+            (await host.ReadAsync<List<DiscoverEntry>>(await host.SendAsync(HttpMethod.Get, "/discover/watchlist", userId: user))).Select(w => w.Kind));
     }
 
     [Theory]
