@@ -6,7 +6,6 @@
     "welcome": "Willkommen, {{name}}",
     "empty": "Noch keine Bibliotheken eingerichtet.",
     "stageEyebrow": "Neu auf deinem Regal",
-    "play": "Abspielen",
     "details": "Details",
     "remaining_one": "noch {{count}} Min.",
     "remaining_other": "noch {{count}} Min.",

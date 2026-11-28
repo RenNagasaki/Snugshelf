@@ -7,7 +7,7 @@ import { useItemDetail } from '../ui/itemDetail';
 import type { HomeView, ItemCard, ItemDetail, ItemImage } from '../ui/items';
 import { PageBackdrop } from '../ui/PageBackdrop';
 import { ItemThemeMusic } from '../ui/ThemeMusic';
-import { isPlayable, PlayButton } from '../player/PlayButton';
+import { isPlayable } from '../player/PlayButton';
 import { formatRuntime, imageOf } from '../item/detail/format';
 import { cardSubtitle } from '../ui/PosterCard';
 import { carouselStep, remainingMinutes } from './home';
@@ -20,7 +20,7 @@ function imageOfKinds(detail: ItemDetail | undefined, first: ItemImage['kind'], 
   return imageOf(detail?.images, first) ?? imageOf(detail?.images, second);
 }
 
-/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten, Abspielen und Details. Setzt auch den Seitenhintergrund. */
+/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten und Details. Setzt auch den Seitenhintergrund. */
 function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: string }) {
   const { t } = useTranslation();
   const detail = useItemDetail(card.id).data;
@@ -45,13 +45,7 @@ function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: 
         {meta.length > 0 && <p className="stage-meta">{meta.join(' · ')}</p>}
       </div>
       <div className="stage-actions">
-        <PlayButton id={card.id} kind={card.kind} className="button primary large">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-            <path d="M4 2l10 6-10 6z" fill="currentColor" />
-          </svg>
-          {t('home.play')}
-        </PlayButton>
-        <Link to="/item/$id" params={{ id: card.id }} className="button large">
+        <Link to="/item/$id" params={{ id: card.id }} className="button primary large">
           {t('home.details')}
         </Link>
       </div>
@@ -113,7 +107,7 @@ export function HomeCarousel({ cards }: { readonly cards: readonly ItemCard[] })
         <div className="stage-controls">
           <button
             type="button"
-            className="stage-control"
+            className="stage-control stage-pause"
             aria-label={paused ? t('home.carouselResume') : t('home.carouselPause')}
             onClick={() => {
               setPaused((p) => !p);

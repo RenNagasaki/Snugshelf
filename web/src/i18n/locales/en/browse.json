@@ -6,7 +6,6 @@
     "welcome": "Welcome, {{name}}",
     "empty": "No libraries set up yet.",
     "stageEyebrow": "New on your shelf",
-    "play": "Play",
     "details": "Details",
     "remaining_one": "{{count}} min left",
     "remaining_other": "{{count}} min left",

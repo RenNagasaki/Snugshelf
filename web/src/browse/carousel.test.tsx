@@ -92,6 +92,12 @@ describe('HomeCarousel', () => {
     expect(screen.getByRole('button', { name: '2 of 3' }).getAttribute('aria-current')).toBe('true');
   });
 
+  it('leads only to the details page, not straight into playback', async () => {
+    await renderCarousel([card('a'), card('b')]);
+    expect(screen.getByRole('link', { name: 'Details' }).getAttribute('href')).toBe('/item/a');
+    expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+  });
+
   it('shows one slide without controls and nothing without cards', async () => {
     await renderCarousel([card('a')]);
     expect(title()).toBe('Title a');

@@ -87,7 +87,7 @@ function Preview({ draft, kind }: { readonly draft: AppearanceInput; readonly ki
       {draft.homeHero && (
         <div className="preview-stage">
           <span className="preview-title">{t('admin.appearance.preview.stage')}</span>
-          <span className="preview-button">{t('home.play')}</span>
+          <span className="preview-button">{t('home.details')}</span>
         </div>
       )}
       <div className="preview-continue">
