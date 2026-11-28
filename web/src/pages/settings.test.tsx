@@ -37,19 +37,28 @@ afterEach(() => {
   cleanup();
 });
 
-describe('Server-Einstellungen (D120)', () => {
+const savedView = {
+  metadataLanguage: 'en-US', updatedAt: null, backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+};
+
+function settingsApi(puts: unknown[]) {
+  return async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    if (request.method === 'GET' && path === '/api/v1/server-settings') return json(savedView);
+    if (request.method === 'GET' && path === '/api/v1/libraries') return json([{ id: 'lib-a', name: 'Movies', deletingAt: null }, { id: 'lib-b', name: 'Shows', deletingAt: null }]);
+    if (request.method === 'PUT' && path === '/api/v1/server-settings') {
+      const body = JSON.parse(await request.text()) as typeof savedView;
+      puts.push(body);
+      return json({ ...body, updatedAt: '2026-11-28T10:00:00Z' });
+    }
+    return json({}, 501);
+  };
+}
+
+describe('Server-Einstellungen (D120, D125)', () => {
   it('shows the stored language, saves a new one and points to the metadata refresh', async () => {
     const puts: unknown[] = [];
-    renderWith(AdminSettingsPage, async (request) => {
-      const path = new URL(request.url).pathname;
-      if (request.method === 'GET' && path === '/api/v1/server-settings') return json({ metadataLanguage: 'en-US', updatedAt: null });
-      if (request.method === 'PUT' && path === '/api/v1/server-settings') {
-        const body = JSON.parse(await request.text()) as { metadataLanguage: string };
-        puts.push(body);
-        return json({ ...body, updatedAt: '2026-11-28T10:00:00Z' });
-      }
-      return json({}, 501);
-    });
+    renderWith(AdminSettingsPage, settingsApi(puts));
 
     const select = await screen.findByLabelText<HTMLSelectElement>('Metadata language');
     expect(select.value).toBe('en-US');
@@ -59,9 +68,35 @@ describe('Server-Einstellungen (D120)', () => {
     fireEvent.change(select, { target: { value: 'de-DE' } });
     fireEvent.click(save);
 
-    await waitFor(() => { expect(puts).toEqual([{ metadataLanguage: 'de-DE' }]); });
+    await waitFor(() => {
+      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [] }]);
+    });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved. Existing metadata changes after “Refresh metadata” on the libraries page.');
     expect(screen.getByLabelText<HTMLSelectElement>('Metadata language').value).toBe('de-DE');
+  });
+
+  it('saves background, theme music, volume, download and the libraries of the carousel', async () => {
+    const puts: unknown[] = [];
+    renderWith(AdminSettingsPage, settingsApi(puts));
+
+    fireEvent.click(await screen.findByLabelText('Blurred background image on item pages and the home page'));
+    fireEvent.change(screen.getByLabelText('Theme music volume: 50 %'), { target: { value: '30' } });
+    fireEvent.click(screen.getByLabelText('Download theme music for shows automatically'));
+    fireEvent.click(await screen.findByLabelText('Shows'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(puts).toEqual([
+        { metadataLanguage: 'en-US', backdropEnabled: false, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'] },
+      ]);
+    });
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved.');
+  });
+
+  it('disables the volume while theme music is off', async () => {
+    renderWith(AdminSettingsPage, settingsApi([]));
+    fireEvent.click(await screen.findByLabelText('Play theme music on movie and show pages'));
+    expect(screen.getByLabelText<HTMLInputElement>('Theme music volume: 50 %').disabled).toBe(true);
   });
 });
 

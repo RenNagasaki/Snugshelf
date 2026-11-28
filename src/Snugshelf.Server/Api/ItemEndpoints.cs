@@ -6,6 +6,8 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Themes;
+using Snugshelf.Streaming.Trickplay;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -47,6 +49,34 @@ public static class ItemEndpoints
             .WithName("getItemChildren")
             .WithSummary("Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. ETag over the content.")
             .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        items.MapGet("/{id:guid}/play-target", PlayTargetAsync)
+            .WithName("getPlayTarget")
+            .WithSummary("What Play starts (D122): a movie or episode itself, for a show or season the first unwatched episode with a file (specials only without other episodes), all watched = the first again.")
+            .WithDescription("404 item.not_found. 409 item.nothing_to_play: no visible episode or file.")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        items.MapGet("/{id:guid}/theme", ThemeAsync)
+            .WithName("getItemTheme")
+            .WithSummary("Theme music of a movie or show (D125), audio/mpeg, audio/mp4 or audio/ogg with range requests. Use themeUrl from the item (seasons and episodes carry the show's), needs st, no header.")
+            .WithDescription("401 media.token_invalid, media.token_expired. 404 theme.not_found (no theme, not visible, or theme music switched off on the server).")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Media)
+            .Produces(StatusCodes.Status200OK, contentType: "audio/mpeg")
+            .Produces(StatusCodes.Status206PartialContent, contentType: "audio/mpeg")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        items.MapGet("/{id:guid}/previews", PreviewsAsync)
+            .WithName("getItemPreviews")
+            .WithSummary("Signed URLs of the preview frames (trickplay, D126) of a movie or episode in playback order, from the best version. Empty for shows, seasons and items without frames yet.")
+            .WithDescription("404 item.not_found (unknown or not visible).")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        items.MapGet("/{id:guid}/previews/{n:int}", PreviewAsync)
+            .WithName("getItemPreview")
+            .WithSummary("One preview frame (image/jpeg, 480 px wide). Use a URL from getItemPreviews, needs st, no header.")
+            .WithDescription("401 media.token_invalid (also after the best version changed: fetch fresh URLs), media.token_expired. 404 item.not_found.")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Media)
+            .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapPatch("/{id:guid}", PatchAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
@@ -110,7 +140,7 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         images.MapGet("/tmdb/{name}", CandidatePosterAsync)
             .WithName("getCandidatePoster")
-            .WithSummary("Poster of a fix-match candidate (w185), passed through from TMDB. Use posterUrl from the candidates, needs st, no header. Admins only.")
+            .WithSummary("Poster of a fix-match candidate (admins only) or photo of a person (D124, any signed-in user with a photoUrl), w185, passed through from TMDB. Use posterUrl or photoUrl, needs st, no header.")
             .WithDescription("400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Media)
@@ -171,6 +201,15 @@ public static class ItemEndpoints
         await ViewerAsync(user, service, cancellationToken) is { } viewer && await service.ChildrenAsync(viewer, id, includeRemoved ?? false, cancellationToken) is { } children
             ? Cached(context, children)
             : NotFound();
+
+    private static async Task<Results<Ok<PlayTargetView>, ProblemHttpResult>> PlayTargetAsync(
+        Guid id, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
+            return NotFound();
+        var result = await service.PlayTargetAsync(viewer, id, cancellationToken);
+        return result.Value is { } target ? TypedResults.Ok(target) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
 
     private static async ValueTask<Snugshelf.Core.Items.ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await service.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
@@ -233,6 +272,43 @@ public static class ItemEndpoints
         var seconds = Math.Max(0, (long)(file.ExpiresAt - time.GetUtcNow()).TotalSeconds);
         context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
         return TypedResults.PhysicalFile(file.Path, file.ContentType, entityTag: new EntityTagHeaderValue(file.ETag));
+    }
+
+    private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> ThemeAsync(
+        Guid id, string? st, HttpContext context, ThemeService themes, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var result = await themes.GetAsync(id, st, cancellationToken);
+        if (result.File is not { } file)
+            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        var seconds = Math.Max(0, (long)(file.ExpiresAt - time.GetUtcNow()).TotalSeconds);
+        context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
+        return TypedResults.PhysicalFile(file.Path, file.ContentType, enableRangeProcessing: true);
+    }
+
+    private static async Task<Results<Ok<Core.Playback.PreviewsView>, ProblemHttpResult>> PreviewsAsync(
+        Guid id, ClaimsPrincipal user, TrickplayService previews, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId
+            && await previews.ListAsync(userId, SnugshelfClaims.IsAdmin(user), id, cancellationToken) is { } view
+            ? TypedResults.Ok(view)
+            : NotFound();
+
+    private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> PreviewAsync(
+        Guid id, int n, string? st, HttpContext context, TrickplayService previews, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var frame = await previews.GetAsync(id, n, st, cancellationToken);
+        switch (frame.Outcome)
+        {
+            case PreviewOutcome.Ok:
+                var seconds = Math.Max(0, (long)(frame.ExpiresAt - time.GetUtcNow()).TotalSeconds);
+                context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
+                return TypedResults.PhysicalFile(frame.Path!, "image/jpeg");
+            case PreviewOutcome.TokenExpired:
+                return ApiProblem.Create(StatusCodes.Status401Unauthorized, ImageService.TokenExpiredCode, "The token has expired, fetch fresh URLs.");
+            case PreviewOutcome.TokenInvalid:
+                return ApiProblem.Create(StatusCodes.Status401Unauthorized, ImageService.TokenInvalidCode, "Missing or invalid token.");
+            default:
+                return NotFound();
+        }
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CandidatePosterAsync(

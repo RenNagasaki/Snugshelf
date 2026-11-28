@@ -27,7 +27,8 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
     private static async Task<List<string>> TitlesAsync(ItemHost host, string query, Guid? userId = null)
     {
         var response = await host.SendAsync(HttpMethod.Get, "/search?q=" + Uri.EscapeDataString(query), userId: userId);
-        return [.. (await host.ReadAsync<SearchResult>(response)).Items.Select(i => i.Title)];
+        var result = await host.ReadAsync<SearchResult>(response);
+        return [.. result.Items.Concat(result.Episodes).Select(i => i.Title)];
     }
 
     private static async Task<Item> AddMovieAsync(ItemHost host, Guid libraryId, string folder, string title, string? originalTitle = null, string? sortTitle = null)
@@ -145,7 +146,7 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Results_are_movies_shows_and_episodes_with_show_by_rank_then_sort_key(DatabaseKind kind)
+    public async Task Results_are_movies_and_shows_with_episodes_apart_by_rank_then_sort_key(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
@@ -159,14 +160,11 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
         await AddMovieAsync(host, movies.Id, folder, "Night");
 
         var result = await host.ReadAsync<SearchResult>(await host.SendAsync(HttpMethod.Get, "/search?q=night"));
-        Assert.DoesNotContain(result.Items, i => i.Kind == ItemKind.Season);
-        Assert.Equal(3, result.Items.Count);
-        var card = Assert.Single(result.Items, i => i.Kind == ItemKind.Episode);
-        Assert.Equal(show.Id, card.ShowId);
-        Assert.Equal("Night Shift", card.ShowTitle);
+        Assert.Equal([(ItemKind.Movie, "Night"), (ItemKind.Show, "Night Shift")], result.Items.Select(i => (i.Kind, i.Title)).Order());
+        var card = Assert.Single(result.Episodes);
+        Assert.Equal((episode.Id, show.Id, "Night Shift"), (card.Id, card.ShowId, card.ShowTitle));
         Assert.Equal(2, card.ParentIndexNumber);
         Assert.Equal(5, card.IndexNumber);
-        Assert.Equal(["Night Call", "Night Shift"], result.Items.Where(i => i.Kind != ItemKind.Movie).Select(i => i.Title).Order());
 
         // Gleicher Rang: nach Sortierschlüssel. limit begrenzt, höchstens 50.
         for (var i = 0; i < 60; i++)

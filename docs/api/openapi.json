@@ -140,7 +140,7 @@
           "Server settings"
         ],
         "summary": "Settings of the server that admins change at runtime.",
-        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US.",
+        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all).",
         "operationId": "getServerSettings",
         "responses": {
           "200": {
@@ -180,7 +180,7 @@
           "Server settings"
         ],
         "summary": "Replace the server settings.",
-        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE. A change does not refresh metadata, run a library refresh for that.",
+        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds. Fields other than metadataLanguage may be left out and keep their value. A change does not refresh metadata, run a library refresh for that.",
         "operationId": "replaceServerSettings",
         "requestBody": {
           "content": {
@@ -236,263 +236,27 @@
         }
       }
     },
-    "/api/v1/auth/login": {
-      "post": {
+    "/api/v1/playback/presentation": {
+      "get": {
         "tags": [
-          "Auth"
+          "Playback"
         ],
-        "summary": "Sign in with user name and password. Pass the stored deviceId to keep the device (D56).",
-        "operationId": "login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
+        "summary": "Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100).",
+        "description": "The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false.",
+        "operationId": "getPresentationSettings",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/PresentationSettings"
                 }
               }
             }
           },
           "401": {
             "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/refresh": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Rotate the refresh token. Within the reuse interval the same successor comes back (D29).",
-        "description": "401 auth.refresh_revoked: sign in again. 401 auth.refresh_retry_unavailable: the answer was lost during a restart, sign in again.",
-        "operationId": "refresh",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/logout": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Sign out this device: its refresh tokens and access tokens stop working.",
-        "operationId": "logout",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/logout-all": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Sign out on all devices (new token generation).",
-        "operationId": "logoutAll",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/reset": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Set a new password with a reset code (D42). All sign-ins of the user end.",
-        "description": "400 auth.code_invalid: unknown, expired or already used. A disabled user stays disabled.",
-        "operationId": "redeemResetCode",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/invite": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Accept an invitation: create the account with the invitation code (D42).",
-        "description": "400 auth.code_invalid: unknown, expired or already used. 409 user.name_taken: the code stays valid.",
-        "operationId": "redeemInvitation",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteRedeemRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InviteRedeemResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -748,6 +512,79 @@
         "summary": "Refresh the metadata of every top-level item of the library as job metadata-refresh, 202 { jobId }.",
         "description": "Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting.",
         "operationId": "refreshLibrary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/libraries/{id}/trickplay": {
+      "post": {
+        "tags": [
+          "Libraries"
+        ],
+        "summary": "Rebuild the preview frames (trickplay, D126) of every movie and episode of the library as job trickplay, 202 { jobId }. Also retries remembered failures.",
+        "description": "Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting.",
+        "operationId": "buildLibraryTrickplay",
         "parameters": [
           {
             "name": "id",
@@ -1089,7 +926,7 @@
         "tags": [
           "Search"
         ],
-        "summary": "Search movies, shows and episodes the user may see by title, original title and sort title (prefix per word, accents ignored). limit default 20, at most 50. ETag over the content.",
+        "summary": "Search what the user may see (prefix per word, accents ignored): items = movies and shows, episodes = episodes (by title, original title and sort title), people = persons whose name matches and who act in a visible movie or show (itemCount, an episode role counts for its show; sorted by itemCount, then name). limit per group, default 20, at most 50. ETag over the content.",
         "description": "400 search.query_invalid (q not 2 to 100 characters). 429 request.rate_limited (policy search).",
         "operationId": "search",
         "parameters": [
@@ -1149,6 +986,62 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/people/{id}": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "A person with signed photoUrl and the visible movies and shows they act in (an episode role counts for its show), newest year first, then by sort title. ETag over the content.",
+        "description": "404 person.not_found: unknown person or no visible movie or show.",
+        "operationId": "getPerson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonView"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2196,6 +2089,274 @@
         }
       }
     },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in with user name and password. Pass the stored deviceId to keep the device (D56).",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Rotate the refresh token. Within the reuse interval the same successor comes back (D29).",
+        "description": "401 auth.refresh_revoked: sign in again. 401 auth.refresh_retry_unavailable: the answer was lost during a restart, sign in again.",
+        "operationId": "refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokens"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign out this device: its refresh tokens and access tokens stop working.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign out on all devices (new token generation).",
+        "operationId": "logoutAll",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Set a new password with a reset code (D42). All sign-ins of the user end.",
+        "description": "400 auth.code_invalid: unknown, expired or already used. A disabled user stays disabled.",
+        "operationId": "redeemResetCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/invite": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Accept an invitation: create the account with the invitation code (D42).",
+        "description": "400 auth.code_invalid: unknown, expired or already used. 409 user.name_taken: the code stays valid.",
+        "operationId": "redeemInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRedeemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/notices": {
       "get": {
         "tags": [
@@ -2336,7 +2497,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality).",
+        "summary": "Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, left out = unchanged.",
         "description": "400 request.invalid: unknown language, subtitle mode or quality.",
         "operationId": "updateOwnUser",
         "requestBody": {
@@ -4417,6 +4578,281 @@
         }
       }
     },
+    "/api/v1/items/{id}/play-target": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "What Play starts (D122): a movie or episode itself, for a show or season the first unwatched episode with a file (specials only without other episodes), all watched = the first again.",
+        "description": "404 item.not_found. 409 item.nothing_to_play: no visible episode or file.",
+        "operationId": "getPlayTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayTargetView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/{id}/theme": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "Theme music of a movie or show (D125), audio/mpeg, audio/mp4 or audio/ogg with range requests. Use themeUrl from the item (seasons and episodes carry the show's), needs st, no header.",
+        "description": "401 media.token_invalid, media.token_expired. 404 theme.not_found (no theme, not visible, or theme music switched off on the server).",
+        "operationId": "getItemTheme",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "st",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "206": {
+            "description": "Partial Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/{id}/previews": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "Signed URLs of the preview frames (trickplay, D126) of a movie or episode in playback order, from the best version. Empty for shows, seasons and items without frames yet.",
+        "description": "404 item.not_found (unknown or not visible).",
+        "operationId": "getItemPreviews",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/{id}/previews/{n}": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "One preview frame (image/jpeg, 480 px wide). Use a URL from getItemPreviews, needs st, no header.",
+        "description": "401 media.token_invalid (also after the best version changed: fetch fresh URLs), media.token_expired. 404 item.not_found.",
+        "operationId": "getItemPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "st",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/items/{id}/refresh": {
       "post": {
         "tags": [
@@ -4774,7 +5210,7 @@
         "tags": [
           "Images"
         ],
-        "summary": "Poster of a fix-match candidate (w185), passed through from TMDB. Use posterUrl from the candidates, needs st, no header. Admins only.",
+        "summary": "Poster of a fix-match candidate (admins only) or photo of a person (D124, any signed-in user with a photoUrl), w185, passed through from TMDB. Use posterUrl or photoUrl, needs st, no header.",
         "description": "400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.",
         "operationId": "getCandidatePoster",
         "parameters": [
@@ -5299,6 +5735,509 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists": {
+      "get": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Own playlists, last changed first. entryCount counts only entries the user can currently see.",
+        "operationId": "listPlaylists",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaylistSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Create a playlist (D123). name 1-100 characters after trimming. itemIds optional: movies and episodes as they are, a show or season becomes its visible episodes with a file in (season, episode) order, specials last; items already in the list are skipped.",
+        "description": "400 request.invalid (name), playlist.too_large (more than 1000 entries). 404 item.not_found (unknown or invisible item).",
+        "operationId": "createPlaylist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists/{id}": {
+      "get": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "A playlist with its entries as item cards in order. Entries the user cannot see right now are left out, not deleted.",
+        "description": "404 playlist.not_found (also for playlists of other users).",
+        "operationId": "getPlaylist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Rename a playlist with the version last read.",
+        "description": "400 request.invalid (name). 404 playlist.not_found. 409 playlist.conflict (stale version or a concurrent change).",
+        "operationId": "renamePlaylist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Delete a playlist with all its entries.",
+        "description": "404 playlist.not_found.",
+        "operationId": "deletePlaylist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists/{id}/items": {
+      "post": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Append items to a playlist, expanded and deduplicated like createPlaylist. Returns the playlist.",
+        "description": "400 request.invalid (itemIds missing), playlist.too_large. 404 playlist.not_found, item.not_found. 409 playlist.conflict (concurrent change).",
+        "operationId": "addPlaylistItems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistItemsAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists/{id}/items/{entryId}": {
+      "delete": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "Remove one entry from a playlist.",
+        "description": "404 playlist.not_found, playlist.entry_not_found. 409 playlist.conflict (concurrent change).",
+        "operationId": "removePlaylistEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/playlists/{id}/order": {
+      "put": {
+        "tags": [
+          "Playlists"
+        ],
+        "summary": "New order of the playlist: entryIds lists every entry of getPlaylist exactly once. Hidden entries keep their place between them. Returns the playlist.",
+        "description": "400 playlist.order_invalid. 404 playlist.not_found. 409 playlist.conflict (concurrent change).",
+        "operationId": "reorderPlaylist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11230,7 +12169,9 @@
         "required": [
           "name",
           "kind",
-          "role"
+          "role",
+          "personId",
+          "photoUrl"
         ],
         "type": "object",
         "properties": {
@@ -11241,6 +12182,16 @@
             "$ref": "#/components/schemas/CreditKind"
           },
           "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "photoUrl": {
             "type": [
               "null",
               "string"
@@ -11754,6 +12705,12 @@
               {
                 "$ref": "#/components/schemas/CleanupBadge"
               }
+            ]
+          },
+          "themeUrl": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -12437,6 +13394,12 @@
                 "$ref": "#/components/schemas/PlaybackPrefs"
               }
             ]
+          },
+          "themeMusic": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -12452,6 +13415,68 @@
           },
           "to": {
             "type": "string"
+          }
+        }
+      },
+      "PersonHit": {
+        "required": [
+          "id",
+          "name",
+          "photoUrl",
+          "itemCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PersonView": {
+        "required": [
+          "id",
+          "name",
+          "photoUrl",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCard"
+            }
           }
         }
       },
@@ -12510,12 +13535,229 @@
           }
         }
       },
+      "PlaylistCreate": {
+        "required": [
+          "name",
+          "itemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PlaylistEntryView": {
+        "required": [
+          "entryId",
+          "item"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemCard"
+          }
+        }
+      },
+      "PlaylistItemsAdd": {
+        "required": [
+          "itemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PlaylistOrder": {
+        "required": [
+          "entryIds"
+        ],
+        "type": "object",
+        "properties": {
+          "entryIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PlaylistRename": {
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "PlaylistSummary": {
+        "required": [
+          "id",
+          "name",
+          "entryCount",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "entryCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlaylistView": {
+        "required": [
+          "id",
+          "name",
+          "version",
+          "updatedAt",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaylistEntryView"
+            }
+          }
+        }
+      },
       "PlayOrigin": {
         "enum": [
           "session",
           "import",
           "manual"
         ]
+      },
+      "PlayTargetView": {
+        "required": [
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PresentationSettings": {
+        "required": [
+          "backdropEnabled",
+          "themeMusicEnabled",
+          "themeVolume"
+        ],
+        "type": "object",
+        "properties": {
+          "backdropEnabled": {
+            "type": "boolean"
+          },
+          "themeMusicEnabled": {
+            "type": "boolean"
+          },
+          "themeVolume": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PreviewsView": {
+        "required": [
+          "urls"
+        ],
+        "type": "object",
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "ProblemDetails": {
         "type": "object",
@@ -12840,7 +14082,9 @@
       },
       "SearchResult": {
         "required": [
-          "items"
+          "items",
+          "episodes",
+          "people"
         ],
         "type": "object",
         "properties": {
@@ -12848,6 +14092,18 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ItemCard"
+            }
+          },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCard"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonHit"
             }
           }
         }
@@ -12860,13 +14116,55 @@
         "properties": {
           "metadataLanguage": {
             "type": "string"
+          },
+          "backdropEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "themeMusicEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "themeVolume": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "themeDownload": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "featuredLibraryIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
       "ServerSettingsView": {
         "required": [
           "metadataLanguage",
-          "updatedAt"
+          "updatedAt",
+          "backdropEnabled",
+          "themeMusicEnabled",
+          "themeVolume",
+          "themeDownload",
+          "featuredLibraryIds"
         ],
         "type": "object",
         "properties": {
@@ -12879,6 +14177,30 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "backdropEnabled": {
+            "type": "boolean"
+          },
+          "themeMusicEnabled": {
+            "type": "boolean"
+          },
+          "themeVolume": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "themeDownload": {
+            "type": "boolean"
+          },
+          "featuredLibraryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -13094,6 +14416,12 @@
             "format": "int32"
           },
           "clearRating": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "watchlist": {
             "type": [
               "null",
               "boolean"
@@ -13659,6 +14987,13 @@
             "items": {
               "$ref": "#/components/schemas/UserExportPlay"
             }
+          },
+          "watchlistAddedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -13822,6 +15157,10 @@
               "string"
             ],
             "format": "int32"
+          },
+          "watchlist": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -13939,6 +15278,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "themeMusic": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -13999,6 +15344,9 @@
       "name": "Server settings"
     },
     {
+      "name": "Playback"
+    },
+    {
       "name": "Auth"
     },
     {
@@ -14020,7 +15368,7 @@
       "name": "Search"
     },
     {
-      "name": "Playback"
+      "name": "People"
     },
     {
       "name": "Media"
@@ -14039,6 +15387,9 @@
     },
     {
       "name": "Images"
+    },
+    {
+      "name": "Playlists"
     },
     {
       "name": "Import"

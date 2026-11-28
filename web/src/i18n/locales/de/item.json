@@ -15,7 +15,6 @@
     "credits": "Besetzung und Stab",
     "cast": "Besetzung",
     "crew": "Stab",
-    "asRole": "{{name}} als {{role}}",
     "creditKinds": {
       "actor": "Darsteller",
       "director": "Regie",
@@ -31,12 +30,9 @@
     "seasonLabel": "Staffel {{n}}",
     "openSeason": "{{season}} öffnen",
     "episodes": "Folgen",
+    "episodeNumbered": "{{n}}. ",
     "episodesOf": "Folgen von {{season}}",
-    "episodeNumber": "Nr.",
-    "episodeTitle": "Titel",
-    "watchedColumn": "Gesehen",
     "watched": "Gesehen",
-    "unwatched": "Nicht gesehen",
     "noEpisodes": "Keine Folgen.",
     "noSeasons": "Keine Staffeln."
   }

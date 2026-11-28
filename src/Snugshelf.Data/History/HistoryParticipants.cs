@@ -112,11 +112,14 @@ public sealed class HistoryMergeParticipant(IPlayCountRebuilder rebuilder) : IIt
         WatchedChangedAt = source.WatchedChangedAt,
         Rating = source.Rating,
         Favorite = source.Favorite,
+        WatchlistAddedAt = source.WatchlistAddedAt,
     };
 
     private static void Combine(UserItemState source, UserItemState target)
     {
         target.Favorite |= source.Favorite;
+        if (source.WatchlistAddedAt is { } added && (target.WatchlistAddedAt is null || added < target.WatchlistAddedAt))
+            target.WatchlistAddedAt = added;
         target.Rating ??= source.Rating;
         if (SourceWinsWatched(source, target))
         {

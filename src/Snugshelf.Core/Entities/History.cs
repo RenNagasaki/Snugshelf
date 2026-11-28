@@ -74,5 +74,8 @@ public sealed class UserItemState : IVersioned
 
     public bool Favorite { get; set; }
 
+    /// <summary>Auf der Merkliste seit (D122), <c>null</c> = nicht auf der Merkliste.</summary>
+    public DateTimeOffset? WatchlistAddedAt { get; set; }
+
     public long Version { get; set; }
 }

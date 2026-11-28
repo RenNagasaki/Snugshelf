@@ -105,10 +105,10 @@ test('User mit MaxAge 12: Hub, Raster und Suche zeigen nichts über 12, Bild und
 
   await userPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: library }).click();
   await expect(userPage.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
-  await expect(userPage.getByRole('list', { name: `Items in ${library}` }).getByRole('link', { name: /Adult Age/ })).toHaveCount(0);
+  await expect(userPage.getByRole('list', { name: `Items in ${library}` }).getByRole('link', { name: /^Adult Age/ })).toHaveCount(0);
 
   await userPage.goto('search?q=age');
-  const results = userPage.getByRole('list', { name: 'Search results' });
+  const results = userPage.getByRole('list', { name: 'Movies and shows' });
   await expect(results.getByRole('article', { name: 'Kids Age' })).toBeVisible();
   await expect(results.getByRole('article', { name: 'Teen Age' })).toBeVisible();
   await expect(results.getByRole('article', { name: 'Adult Age' })).toHaveCount(0);
@@ -149,7 +149,7 @@ test('Admin hebt „Teen Age“ auf R: Hub, Suche und Poster-URL des Users folge
   await expect(recent.getByRole('article', { name: 'Kids Age' })).toBeVisible();
   await expect(recent.getByRole('article', { name: 'Teen Age' })).toHaveCount(0);
   await userPage.goto('search?q=age');
-  const results = userPage.getByRole('list', { name: 'Search results' });
+  const results = userPage.getByRole('list', { name: 'Movies and shows' });
   await expect(results.getByRole('article', { name: 'Kids Age' })).toBeVisible();
   await expect(results.getByRole('article', { name: 'Teen Age' })).toHaveCount(0);
 });

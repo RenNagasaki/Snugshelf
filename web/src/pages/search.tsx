@@ -6,7 +6,8 @@ import { unwrap } from '../api/client';
 import { ApiError } from '../api/problem';
 import { useAuth, useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
-import { itemKeys } from '../ui/items';
+import { itemKeys, type SearchResult } from '../ui/items';
+import { PersonCard } from '../ui/PersonCard';
 import { PosterCard } from '../ui/PosterCard';
 import './search.css';
 import { useDebounced } from '../ui/debounce';
@@ -69,9 +70,65 @@ export function useItemSearch(term: string) {
   return { debounced, enabled, query };
 }
 
-/** Links der Treffer in der Reihenfolge der Seite. */
+/** Links der Treffer in der Reihenfolge der Seite: Personen, Filme und Serien, Folgen (D124). */
 function resultLinks(): HTMLAnchorElement[] {
-  return [...document.querySelectorAll<HTMLAnchorElement>('.search-results .poster-link')];
+  return [...document.querySelectorAll<HTMLAnchorElement>('.search-results .poster-link, .search-results .person-link')];
+}
+
+/** Treffer aller Reihen zusammen. */
+export function resultCount(result: Pick<SearchResult, 'items' | 'episodes' | 'people'>): number {
+  return result.items.length + result.episodes.length + result.people.length;
+}
+
+/**
+ * Treffer in drei Reihen (D124), jede nur mit Treffern: Personen, dann Filme und Serien, dann durch einen Trenner
+ * abgesetzt die einzelnen Folgen.
+ */
+function SearchResults({ result }: { readonly result: SearchResult }) {
+  const { t } = useTranslation();
+  return (
+    <div onKeyDown={moveFocus}>
+      <p className="sr-only" role="status">
+        {t('search.count', { count: resultCount(result) })}
+      </p>
+      {result.people.length > 0 && (
+        <section aria-labelledby="search-people">
+          <h3 id="search-people">{t('search.people')}</h3>
+          <ul className="search-results person-row" aria-labelledby="search-people">
+            {result.people.map((p) => (
+              <li key={p.id}>
+                <PersonCard id={p.id} name={p.name} photoUrl={p.photoUrl} detail={t('search.titles', { count: Number(p.itemCount) })} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {result.items.length > 0 && (
+        <section aria-labelledby="search-items">
+          <h3 id="search-items">{t('search.results')}</h3>
+          <ul className="search-results" aria-labelledby="search-items">
+            {result.items.map((card) => (
+              <li key={card.id}>
+                <PosterCard card={card} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {result.episodes.length > 0 && (
+        <section aria-labelledby="search-episodes" className="search-episodes">
+          <h3 id="search-episodes">{t('search.episodes')}</h3>
+          <ul className="search-results" aria-labelledby="search-episodes">
+            {result.episodes.map((card) => (
+              <li key={card.id}>
+                <PosterCard card={card} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
 }
 
 /** Pfeiltasten in der Trefferliste: weiter und zurück, hoch vom ersten Treffer ins Suchfeld. Enter öffnet (Link). */
@@ -164,7 +221,7 @@ export function SearchBox() {
   );
 }
 
-/** Suchseite (`/search?q=`): Treffer als `PosterCard`-Liste, Hinweise für leeren Begriff, keine Treffer und 429. */
+/** Suchseite (`/search?q=`): Treffer in Reihen (`SearchResults`), Hinweise für leeren Begriff, keine Treffer und 429. */
 export function SearchPage({ q }: { readonly q?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -197,27 +254,13 @@ export function SearchPage({ q }: { readonly q?: string }) {
     );
   else if (query.isError) body = <ErrorText error={query.error} />;
   else if (query.data === undefined) body = <p>{t('app.loading')}</p>;
-  else if (query.data.items.length === 0)
+  else if (resultCount(query.data) === 0)
     body = (
       <p role="status">
         {t('search.noResults', { query: debounced })}
       </p>
     );
-  else
-    body = (
-      <>
-        <p className="sr-only" role="status">
-          {t('search.count', { count: query.data.items.length })}
-        </p>
-        <ul className="search-results" aria-label={t('search.results')} onKeyDown={moveFocus}>
-          {query.data.items.map((card) => (
-            <li key={card.id}>
-              <PosterCard card={card} />
-            </li>
-          ))}
-        </ul>
-      </>
-    );
+  else body = <SearchResults result={query.data} />;
   return (
     <section className="search-page" aria-busy={query.isFetching}>
       <h2>{t('search.title')}</h2>

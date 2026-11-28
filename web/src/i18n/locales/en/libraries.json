@@ -60,7 +60,10 @@
       "saved": "Library {{name}} saved.",
       "none": "No libraries yet.",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "trickplay": "Build previews",
+      "trickplayFor": "Build previews of {{name}}",
+      "trickplayJob": "Previews of {{name}}"
     }
   },
   "errors": {

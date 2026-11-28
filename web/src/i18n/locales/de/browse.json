@@ -12,19 +12,22 @@
     "remaining_other": "noch {{count}} Min.",
     "continueMore": "Mehr zum Weiterschauen",
     "fresh": "Frisch eingeräumt",
-    "filterLabel": "Nach Typ filtern",
-    "filter": {
-      "all": "Alle",
-      "movies": "Filme",
-      "shows": "Serien"
-    }
+    "carousel": "Karussell",
+    "slide": "Folie",
+    "slideOf": "{{n}} von {{count}}",
+    "carouselPause": "Wechsel anhalten",
+    "carouselResume": "Wechsel fortsetzen",
+    "carouselPrevious": "Zurück",
+    "carouselNext": "Weiter",
+    "carouselPick": "Titel wählen"
   },
   "browse": {
     "hubs": {
       "recently-added": "Zuletzt hinzugefügt in {{library}}",
       "continue-watching": "Weiterschauen",
       "next-up": "Nächste Folge",
-      "soon-deleted": "Bald gelöscht"
+      "soon-deleted": "Bald gelöscht",
+      "watchlist": "Merkliste"
     },
     "grid": {
       "filters": "Filter und Sortierung",

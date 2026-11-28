@@ -58,7 +58,8 @@
       "match_invalid": "Die Zuordnung braucht einen Anbieter (tmdb, imdb, tvdb) mit gültiger ID.",
       "conflict": "Der Eintrag wurde inzwischen geändert. Bitte neu laden.",
       "cursor_invalid": "Die Seitenposition ist ungültig. Bitte neu laden.",
-      "protected": "Dieser Eintrag hat einen Admin-Schutz gegen das Löschen. Erst den Schutz entfernen."
+      "protected": "Dieser Eintrag hat einen Admin-Schutz gegen das Löschen. Erst den Schutz entfernen.",
+      "nothing_to_play": "Hier gibt es noch nichts abzuspielen: keine Folge mit Datei."
     },
     "image": {
       "not_found": "Dieses Bild gibt es nicht.",

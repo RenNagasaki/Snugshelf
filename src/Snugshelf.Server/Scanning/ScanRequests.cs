@@ -73,6 +73,24 @@ public static class ScanRequests
         return new ScanStartResult(result.JobId, StatusCodes.Status202Accepted, null, null);
     }
 
+    /// <summary><c>POST /libraries/{id}/trickplay</c> (D126): alle Vorschaubilder der Bibliothek neu, auch gemerkte Fehlschläge.</summary>
+    public static async Task<ScanStartResult> TrickplayAsync(
+        Guid libraryId, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(contexts);
+        ArgumentNullException.ThrowIfNull(scheduler);
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var library = await db.Libraries.AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false);
+            if (library is null || library.DeletingAt is not null)
+                return Refusal(library);
+        }
+        var result = await scheduler.EnqueueAsync(
+            JobRequest.Create(JobKinds.Trickplay, JobTargetTypes.Library, libraryId, new Core.Playback.TrickplayJobParameters(Force: true)),
+            cancellationToken).ConfigureAwait(false);
+        return new ScanStartResult(result.JobId, StatusCodes.Status202Accepted, null, null);
+    }
+
     /// <summary>
     /// Gemeinsame Ablehnung der von Hand gestarteten Bibliotheks-Jobs, nur für <c>library is null || DeletingAt is not null</c>:
     /// unbekannt → 404, im Löschen → 409.

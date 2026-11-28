@@ -64,6 +64,8 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.ExtraJson).HasMaxLength(20000);
         builder.Property(i => i.SeriesStatus).HasConversion<string>().HasMaxLength(16);
         builder.Property(i => i.MatchQuery).HasMaxLength(Item.MaxMatchQueryLength);
+        builder.Property(i => i.ThemeSource).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.ThemePath).HasMaxLength(MediaFile.MaxPathLength);
         builder.HasOne<Library>().WithMany().HasForeignKey(i => i.LibraryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ParentId).OnDelete(DeleteBehavior.Restrict);
         // Sortierung `title`, Cursor und A–Z laufen auf SortKey (M2 Welle 0a), Id als letzter Teil des Keysets.
@@ -107,6 +109,7 @@ internal sealed class MediaVersionConfiguration : IEntityTypeConfiguration<Media
         builder.Property(v => v.Name).HasMaxLength(200);
         builder.Property(v => v.Container).HasMaxLength(64);
         builder.Property(v => v.VideoRange).HasMaxLength(32);
+        builder.Property(v => v.TrickplaySource).HasMaxLength(Core.Playback.TrickplaySources.MaxLength);
         builder.HasIndex(v => v.ItemId);
         builder.HasOne<Item>().WithMany().HasForeignKey(v => v.ItemId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(v => v.Files).WithOne().HasForeignKey(f => f.MediaVersionId).OnDelete(DeleteBehavior.Cascade);

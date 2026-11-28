@@ -8,6 +8,9 @@ import { useServices } from '../../app/context';
 import { ErrorText } from '../../ui/forms';
 import { itemKeys, type ItemCard } from '../../ui/items';
 import { rowTarget } from '../../browse/keyboard';
+import { watchedPercent } from '../../ui/format';
+import { Image } from '../../ui/Image';
+import { PreviewFrames, usePreview } from '../../ui/PreviewSlideshow';
 import { formatRuntime } from './format';
 
 /** Kinder eines Items (`GET /items/{id}/children`) unter dem gemeinsamen Schlüssel, damit Events sie treffen. */
@@ -20,7 +23,42 @@ export function useChildren(id: string, enabled = true) {
   });
 }
 
-/** Episodenliste einer Staffel: Nummer, Titel (Link zur Episode), Laufzeit, Gesehen-Marke aus `userState`. */
+/**
+ * Kachel einer Episode: Vorschaubild mit Laufzeit unten rechts und Gesehen-Marke oben rechts, darunter der Titel (D121).
+ * Der Titel steht im DOM vorn, damit der Name des Links mit ihm beginnt, und wird per CSS unter das Bild gesetzt.
+ */
+function EpisodeTile({ episode }: { readonly episode: ItemCard }) {
+  const { t } = useTranslation();
+  const runtime = formatRuntime(t, episode.runtimeSeconds);
+  const state = episode.userState;
+  const percent = state.watched || Number(state.positionTicks) <= 0 ? null : watchedPercent(state.positionTicks, episode.runtimeSeconds);
+  const number = episode.indexNumber === null ? null : String(episode.indexNumber);
+  const preview = usePreview(episode.id);
+  return (
+    <li className="episode-tile" {...preview.handlers}>
+      <Link to="/item/$id" params={{ id: episode.id }} className="episode-link">
+        <span className="episode-title">
+          {number !== null && <span className="episode-number">{t('item.episodeNumbered', { n: number })}</span>}
+          {episode.title}
+        </span>
+        <span className="episode-still">
+          <Image image={episode.poster} alt="" ratio="thumb" sizes="(min-width: 60rem) 18rem, 50vw" />
+          <PreviewFrames urls={preview.urls} frame={preview.frame} />
+          {runtime !== null && <span className="episode-runtime">{runtime}</span>}
+          {state.watched && (
+            <span className="episode-watched" title={t('item.watched')}>
+              <span aria-hidden="true">✓</span>
+              <span className="sr-only">{t('item.watched')}</span>
+            </span>
+          )}
+          {percent !== null && <progress className="episode-progress" max={100} value={percent} aria-label={t('cards.progress', { percent })} />}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** Episoden einer Staffel als Kacheln (D121), Link je Episode, Reihenfolge des Servers. */
 export function EpisodeList({ seasonId, label }: { readonly seasonId: string; readonly label: string }) {
   const { t } = useTranslation();
   const episodes = useChildren(seasonId);
@@ -28,40 +66,11 @@ export function EpisodeList({ seasonId, label }: { readonly seasonId: string; re
   if (episodes.isError) return <ErrorText error={episodes.error} />;
   if (episodes.data.length === 0) return <p>{t('item.noEpisodes')}</p>;
   return (
-    <table className="episodes">
-      <caption className="sr-only">{label}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{t('item.episodeNumber')}</th>
-          <th scope="col">{t('item.episodeTitle')}</th>
-          <th scope="col">{t('item.runtime')}</th>
-          <th scope="col">{t('item.watchedColumn')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {episodes.data.map((e: ItemCard) => (
-          <tr key={e.id}>
-            <td>{e.indexNumber === null ? '–' : String(e.indexNumber)}</td>
-            <th scope="row">
-              <Link to="/item/$id" params={{ id: e.id }}>
-                {e.title}
-              </Link>
-            </th>
-            <td>{formatRuntime(t, e.runtimeSeconds) ?? '–'}</td>
-            <td>
-              {e.userState.watched ? (
-                <span className="episode-watched" title={t('item.watched')}>
-                  <span aria-hidden="true">✓</span>
-                  <span className="sr-only">{t('item.watched')}</span>
-                </span>
-              ) : (
-                <span className="sr-only">{t('item.unwatched')}</span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="episode-grid" aria-label={label}>
+      {episodes.data.map((e: ItemCard) => (
+        <EpisodeTile key={e.id} episode={e} />
+      ))}
+    </ul>
   );
 }
 

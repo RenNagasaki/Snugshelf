@@ -38,6 +38,7 @@ public static class MetadataModule
         services.AddSingleton<ImageService>();
         services.AddSingleton<CandidatePosters>();
         services.AddSingleton<IHousekeepingStep, OrphanMetadataStep>();
+        services.AddSingleton<IHousekeepingStep, ThemeCacheStep>();
         services.AddSingleton<SafeDownloader>();
         services.AddSingleton<ITmdbClientProvider, TmdbClientProvider>();
         services.AddSingleton<MetadataRefresher>();
@@ -46,7 +47,13 @@ public static class MetadataModule
         services.AddHostedService<ItemsScannedSubscriber>();
         services.AddSingleton<ISettingsValidator, MetadataSettingsValidator>();
         services.AddSingleton<ItemService>();
+        services.AddSingleton<Playlists.PlaylistService>();
+        services.AddSingleton<People.PersonService>();
+        services.AddSingleton<Themes.ThemeFiles>();
+        services.AddSingleton<Themes.ThemeService>();
         services.AddSingleton<IHomeHub, RecentlyAddedHub>();
+        services.AddSingleton<IHomeHub, FeaturedHub>();
+        services.AddSingleton<IHomeHub, WatchlistHub>();
 
         // Signierte Bild-URLs (D17, T13). Sessions gibt es erst mit M3, bis dahin ist jede Session unbekannt.
         services.TryAddSingleton<IMediaUrlSigner>(sp => new MediaUrlSigner(

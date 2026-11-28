@@ -3,12 +3,14 @@
     "group": "Your status",
     "watched": "Watched",
     "watchedAll": "All watched",
-    "watchedFor": "Watched: {{title}}",
     "favorite": "Favorite",
     "rating": "Rating",
     "stars_one": "{{count}} star",
     "stars_other": "{{count}} stars",
-    "clearRating": "Remove rating"
+    "clearRating": "Remove rating",
+    "watchlist": "Watchlist",
+    "watchlistAdd": "Add {{title}} to the watchlist",
+    "watchlistRemove": "Remove {{title}} from the watchlist"
   },
   "errors": {
     "item": {

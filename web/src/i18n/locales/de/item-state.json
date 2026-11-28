@@ -3,12 +3,14 @@
     "group": "Eigener Status",
     "watched": "Gesehen",
     "watchedAll": "Alles gesehen",
-    "watchedFor": "Gesehen: {{title}}",
     "favorite": "Favorit",
     "rating": "Bewertung",
     "stars_one": "{{count}} Stern",
     "stars_other": "{{count}} Sterne",
-    "clearRating": "Bewertung entfernen"
+    "clearRating": "Bewertung entfernen",
+    "watchlist": "Merkliste",
+    "watchlistAdd": "{{title}} auf die Merkliste",
+    "watchlistRemove": "{{title}} von der Merkliste nehmen"
   },
   "errors": {
     "item": {

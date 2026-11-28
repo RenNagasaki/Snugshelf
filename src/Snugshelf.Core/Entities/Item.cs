@@ -95,7 +95,29 @@ public sealed class Item : Entity, IVersioned
     /// </summary>
     public string? MatchQuery { get; set; }
 
+    /// <summary>
+    /// Titelmusik eines Films oder einer Serie (D125). <see cref="ThemeSource.Local"/>: <see cref="ThemePath"/> ist der volle
+    /// Pfad der Datei im Medienordner, <see cref="ThemeSource.Downloaded"/>: Dateiname unter <c>{Paths:Cache}/themes</c>,
+    /// <see cref="ThemeSource.Missing"/>: Download für diesen Dateinamen gescheitert, erneut nur bei einem ausdrücklichen
+    /// Refresh. Leer = keine.
+    /// </summary>
+    public ThemeSource? ThemeSource { get; set; }
+
+    public string? ThemePath { get; set; }
+
+    public long? ThemeSize { get; set; }
+
+    public DateTimeOffset? ThemeUpdatedAt { get; set; }
+
     public long Version { get; set; }
+}
+
+/// <summary>Herkunft der Titelmusik (als Text gespeichert, D125).</summary>
+public enum ThemeSource
+{
+    Local,
+    Downloaded,
+    Missing,
 }
 
 /// <summary>Status einer Serie (als Text gespeichert).</summary>

@@ -15,7 +15,6 @@
     "credits": "Cast and crew",
     "cast": "Cast",
     "crew": "Crew",
-    "asRole": "{{name}} as {{role}}",
     "creditKinds": {
       "actor": "Actor",
       "director": "Director",
@@ -31,12 +30,9 @@
     "seasonLabel": "Season {{n}}",
     "openSeason": "Open {{season}}",
     "episodes": "Episodes",
+    "episodeNumbered": "{{n}}. ",
     "episodesOf": "Episodes of {{season}}",
-    "episodeNumber": "No.",
-    "episodeTitle": "Title",
-    "watchedColumn": "Watched",
     "watched": "Watched",
-    "unwatched": "Not watched",
     "noEpisodes": "No episodes.",
     "noSeasons": "No seasons."
   }

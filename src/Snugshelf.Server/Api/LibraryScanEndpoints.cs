@@ -12,7 +12,7 @@ namespace Snugshelf.Server.Api;
 
 /// <summary>
 /// <c>POST /libraries/{id}/scan</c> (Plan <c>m1-scan</c>, ARCHITECTURE §7): manueller Voll- oder Teil-Scan, und
-/// <c>POST /libraries/{id}/refresh</c> (Nachzug M2, D79): Metadaten der ganzen Bibliothek. Nur Admins.
+/// <c>POST /libraries/{id}/refresh</c> (Nachzug M2, D79): Metadaten der ganzen Bibliothek, <c>POST /libraries/{id}/trickplay</c> (D126). Nur Admins.
 /// </summary>
 public static class LibraryScanEndpoints
 {
@@ -40,6 +40,16 @@ public static class LibraryScanEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        api.MapPost("/libraries/{id:guid}/trickplay", TrickplayAsync)
+            .WithTags("Libraries")
+            .WithName("buildLibraryTrickplay")
+            .WithSummary("Rebuild the preview frames (trickplay, D126) of every movie and episode of the library as job trickplay, 202 { jobId }. Also retries remembered failures.")
+            .WithDescription("Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting.")
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         return api;
     }
 
@@ -54,6 +64,10 @@ public static class LibraryScanEndpoints
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> RefreshAsync(
         Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken) =>
         ToHttp(await ScanRequests.RefreshAsync(id, contexts, scheduler, cancellationToken));
+
+    private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> TrickplayAsync(
+        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken) =>
+        ToHttp(await ScanRequests.TrickplayAsync(id, contexts, scheduler, cancellationToken));
 
     private static Results<Accepted<JobAccepted>, ProblemHttpResult> ToHttp(ScanStartResult result) =>
         result.JobId is { } jobId

@@ -15,7 +15,7 @@ import type { ItemCard, ItemDetail } from './items';
 import { cardSubtitle, PosterCard } from './PosterCard';
 import { gridColumns, gridRows, VirtualGrid } from './VirtualGrid';
 
-const userState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
+const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
 function card(over: Partial<ItemCard> = {}): ItemCard {
   return {

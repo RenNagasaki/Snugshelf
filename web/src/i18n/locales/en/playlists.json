@@ -1,0 +1,37 @@
+{
+  "nav": {
+    "playlists": "Playlists"
+  },
+  "playlists": {
+    "title": "Playlists",
+    "empty": "No playlists yet.",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries",
+    "newName": "New playlist",
+    "create": "Create",
+    "add": "Playlist",
+    "addTitle": "Add {{title}} to a playlist",
+    "added": "{{title}} added to {{playlist}}.",
+    "back": "All playlists",
+    "playAll": "Play all",
+    "delete": "Delete playlist",
+    "deleteConfirm": "Really delete?",
+    "rename": "Name",
+    "save": "Save",
+    "noEntries": "This playlist is empty. Add movies or episodes from their cards.",
+    "entriesOf": "Entries of {{name}}",
+    "up": "Move {{title}} up",
+    "down": "Move {{title}} down",
+    "remove": "Remove {{title}}",
+    "nextUp": "Next in the playlist: {{title}}"
+  },
+  "errors": {
+    "playlist": {
+      "not_found": "This playlist does not exist (anymore).",
+      "entry_not_found": "This entry is no longer in the playlist.",
+      "too_large": "A playlist holds at most 1,000 entries.",
+      "order_invalid": "The playlist changed in the meantime. Please reload.",
+      "conflict": "The playlist changed in the meantime. Please try again."
+    }
+  }
+}

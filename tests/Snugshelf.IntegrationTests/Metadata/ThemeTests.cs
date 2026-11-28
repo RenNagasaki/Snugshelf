@@ -1,0 +1,235 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Entities;
+using Snugshelf.IntegrationTests.Browse;
+using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Themes;
+using Snugshelf.Server.Api;
+using Snugshelf.Server.Settings;
+
+namespace Snugshelf.IntegrationTests.Metadata;
+
+/// <summary>
+/// Hintergrund, Titelmusik und ihre Einstellungen (D125): Server-Einstellungen samt Prüfung, <c>/playback/presentation</c>,
+/// eigene Einstellung <c>themeMusic</c>, lokale Titelmusik mit Range und Sichtbarkeit, Download mit gemerktem Fehlschlag.
+/// </summary>
+public sealed class ThemeTests(PostgresFixture postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static readonly byte[] Tune = [0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A];
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Server_settings_keep_theme_values_and_reject_invalid_ones(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, new FakeWeb()));
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var user = await host.AddUserAsync();
+
+        var initial = await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Get, "/server-settings"));
+        Assert.Equal((true, true, 50, false), (initial.BackdropEnabled, initial.ThemeMusicEnabled, initial.ThemeVolume, initial.ThemeDownload));
+        Assert.Empty(initial.FeaturedLibraryIds);
+        Assert.Equal(new PresentationSettings(true, true, 50),
+            await host.ReadAsync<PresentationSettings>(await host.SendAsync(HttpMethod.Get, "/playback/presentation", userId: user)));
+
+        var saved = await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new
+        {
+            metadataLanguage = "en-US", backdropEnabled = false, themeMusicEnabled = false, themeVolume = 100, themeDownload = true,
+            featuredLibraryIds = new[] { library.Id, library.Id },
+        }));
+        Assert.Equal((false, false, 100, true), (saved.BackdropEnabled, saved.ThemeMusicEnabled, saved.ThemeVolume, saved.ThemeDownload));
+        Assert.Equal([library.Id], saved.FeaturedLibraryIds);
+        Assert.Equal(new PresentationSettings(false, false, 100),
+            await host.ReadAsync<PresentationSettings>(await host.SendAsync(HttpMethod.Get, "/playback/presentation", userId: user)));
+
+        // Ohne die Felder aus D125 bleibt der Stand (ältere Clients).
+        var kept = await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "de" }));
+        Assert.Equal((false, false, 100, true, "de"), (kept.BackdropEnabled, kept.ThemeMusicEnabled, kept.ThemeVolume, kept.ThemeDownload, kept.MetadataLanguage));
+        Assert.Equal([library.Id], kept.FeaturedLibraryIds);
+
+        foreach (var invalid in new object[]
+                 {
+                     new { metadataLanguage = "en-US", themeVolume = 101 },
+                     new { metadataLanguage = "en-US", themeVolume = -1 },
+                     new { metadataLanguage = "en-US", featuredLibraryIds = new[] { Guid.CreateVersion7() } },
+                 })
+        {
+            var response = await host.SendAsync(HttpMethod.Put, "/server-settings", invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal("request.invalid", await ItemHost.CodeAsync(response));
+        }
+        var unchanged = await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Get, "/server-settings"));
+        Assert.Equal(100, unchanged.ThemeVolume);
+        Assert.Equal([library.Id], unchanged.FeaturedLibraryIds);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client.GetAsync("/api/v1/playback/presentation", Ct)).StatusCode);
+
+        // Eine gelöschte Bibliothek fällt aus der Liste, ein erneutes Speichern scheitert also nicht an ihr.
+        await using (var context = await host.ContextAsync())
+            await context.Libraries.Where(l => l.Id == library.Id).ExecuteDeleteAsync(Ct);
+        Assert.Empty((await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Get, "/server-settings"))).FeaturedLibraryIds);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Own_theme_music_preference_round_trips_and_stays_when_left_out(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var user = await host.AddUserAsync();
+        async Task<bool?> ThemeMusicAsync(HttpResponseMessage response) =>
+            JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("themeMusic").GetBoolean();
+
+        Assert.True(await ThemeMusicAsync(await host.SendAsync(HttpMethod.Get, "/users/me", userId: user)));
+        Assert.False(await ThemeMusicAsync(await host.SendAsync(HttpMethod.Put, "/users/me", new { themeMusic = false }, userId: user)));
+        Assert.False(await ThemeMusicAsync(await host.SendAsync(HttpMethod.Get, "/users/me", userId: user)));
+        Assert.False(await ThemeMusicAsync(await host.SendAsync(HttpMethod.Put, "/users/me", new { playbackPrefs = new { } }, userId: user)));
+        Assert.True(await ThemeMusicAsync(await host.SendAsync(HttpMethod.Put, "/users/me", new { themeMusic = true }, userId: user)));
+        // Die Admin-Liste trägt die Einstellung nicht.
+        var listed = JsonDocument.Parse(await (await host.SendAsync(HttpMethod.Get, $"/users/{user}")).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal(JsonValueKind.Null, listed.GetProperty("themeMusic").ValueKind);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Local_theme_is_served_with_ranges_to_users_who_see_the_item(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        var root = host.Folder("movies");
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, root);
+        var folder = Path.Combine(root, "Heat (1995)");
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "Theme.MP3"), Tune, Ct);
+        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Heat", file: Path.Combine(folder, "Heat.mkv"));
+        await host.RefreshItemAsync(movie.Id);
+        var viewer = await BrowseSeed.UserAsync(host, library.Id);
+        var stranger = await host.AddUserAsync();
+
+        var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}", userId: viewer));
+        Assert.StartsWith($"api/v1/items/{movie.Id}/theme?st=", view.ThemeUrl, StringComparison.Ordinal);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/" + view.ThemeUrl);
+        request.Headers.Range = new RangeHeaderValue(2, 5);
+        var partial = await host.Client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+        Assert.Equal("audio/mpeg", partial.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(Tune[2..6], await partial.Content.ReadAsByteArrayAsync(Ct));
+        var whole = await host.Client.GetAsync("/" + view.ThemeUrl, Ct);
+        Assert.Equal(Tune, await whole.Content.ReadAsByteArrayAsync(Ct));
+
+        // Ohne Zugriff auf die Bibliothek: wie bei Bildern 404, ein Token für ein anderes Item gilt nicht.
+        var themes = host.Host.Services.GetRequiredService<ThemeService>();
+        var foreign = await host.Client.GetAsync("/" + themes.UrlFor(stranger, 0, movie.Id), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal(ThemeService.NotFoundCode, await ItemHost.CodeAsync(foreign));
+        var wrongItem = await host.Client.GetAsync("/" + view.ThemeUrl!.Replace(movie.Id.ToString(), Guid.CreateVersion7().ToString(), StringComparison.Ordinal), Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongItem.StatusCode);
+
+        // Serverweit aus: kein themeUrl, alte URLs liefern nichts mehr.
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeMusicEnabled = false }));
+        Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}", userId: viewer))).ThemeUrl);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.Client.GetAsync("/" + view.ThemeUrl, Ct)).StatusCode);
+
+        // Datei weg: der nächste Refresh vergisst sie.
+        await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeMusicEnabled = true });
+        File.Delete(Path.Combine(folder, "Theme.MP3"));
+        await host.RefreshItemAsync(movie.Id);
+        Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"))).ThemeUrl);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Show_theme_is_downloaded_once_a_miss_is_retried_only_on_an_explicit_refresh(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Bytes("/121361.mp3", System.Text.Encoding.UTF8.GetBytes("<html/>"), "text/html");
+        var themeRequests = 0;
+        web.OnRequest = request =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/121361.mp3")
+                Interlocked.Increment(ref themeRequests);
+            return Task.CompletedTask;
+        };
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        var (library, show, season, episode) = await ShowAsync(host);
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
+        async Task<(ThemeSource?, string?, int)> ThemeAndRequestsAsync()
+        {
+            var (source, path) = await ThemeAsync(host, show.Id);
+            return (source, path, themeRequests);
+        }
+
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(((ThemeSource?)ThemeSource.Missing, "121361.mp3", 1), await ThemeAndRequestsAsync());
+        Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}"))).ThemeUrl);
+
+        // Jetzt gäbe es die Datei, ein Refresh der Bibliothek fragt aber nicht erneut.
+        web.Bytes("/121361.mp3", Tune, "audio/mpeg");
+        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/libraries/{library.Id}/refresh"), HttpStatusCode.Accepted);
+        await host.WaitForJobAsync(accepted.JobId);
+        Assert.Equal(((ThemeSource?)ThemeSource.Missing, "121361.mp3", 1), await ThemeAndRequestsAsync());
+
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(((ThemeSource?)ThemeSource.Downloaded, "121361.mp3", 2), await ThemeAndRequestsAsync());
+        var cached = host.Host.Services.GetRequiredService<ThemeFiles>().DownloadPath("121361.mp3");
+        Assert.Equal(Tune, await File.ReadAllBytesAsync(cached, Ct));
+
+        // Staffel und Episode tragen die Titelmusik der Serie.
+        var showUrl = (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}"))).ThemeUrl;
+        Assert.StartsWith($"api/v1/items/{show.Id}/theme?st=", showUrl, StringComparison.Ordinal);
+        foreach (var child in new[] { season.Id, episode.Id })
+            Assert.Equal(showUrl, (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{child}"))).ThemeUrl);
+        Assert.Equal(Tune, await (await host.Client.GetAsync("/" + showUrl, Ct)).Content.ReadAsByteArrayAsync(Ct));
+
+        // Vorhanden: auch ein ausdrücklicher Refresh lädt nicht neu.
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(2, themeRequests);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Local_theme_of_a_show_wins_over_the_download(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Bytes("/121361.mp3", [1, 2, 3], "audio/mpeg");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        var (_, show, _, episode) = await ShowAsync(host);
+        await File.WriteAllBytesAsync(Path.Combine(host.Folder("shows"), "Game of Thrones (2011)", "theme.ogg"), Tune, Ct);
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
+
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(ThemeSource.Local, (await ThemeAsync(host, show.Id)).Item1);
+        Assert.Equal(0, web.Calls);
+        var url = (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}"))).ThemeUrl;
+        var response = await host.Client.GetAsync("/" + url, Ct);
+        Assert.Equal("audio/ogg", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(Tune, await response.Content.ReadAsByteArrayAsync(Ct));
+    }
+
+    private static async Task<(ThemeSource?, string?)> ThemeAsync(ItemHost host, Guid itemId)
+    {
+        await using var context = await host.ContextAsync();
+        var row = await context.Items.AsNoTracking().Where(i => i.Id == itemId).Select(i => new { i.ThemeSource, i.ThemePath }).SingleAsync(Ct);
+        return (row.ThemeSource, row.ThemePath);
+    }
+
+    private static async Task<(Snugshelf.Server.Libraries.LibraryView Library, Item Show, Item Season, Item Episode)> ShowAsync(ItemHost host)
+    {
+        var root = host.Folder("shows");
+        var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, root);
+        var showFolder = Path.Combine(root, "Game of Thrones (2011)");
+        var seasonFolder = Path.Combine(showFolder, "Season 01");
+        Directory.CreateDirectory(seasonFolder);
+        await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"),
+            """<tvshow><title>Game of Thrones</title><uniqueid type="tvdb">121361</uniqueid></tvshow>""", Ct);
+        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Game of Thrones");
+        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var file = Path.Combine(seasonFolder, "Game of Thrones - S01E01.mkv");
+        await File.WriteAllTextAsync(file, "", Ct);
+        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        return (library, show, season, episode);
+    }
+}

@@ -22,21 +22,84 @@
   color: var(--text-2);
 }
 
-/* Bühne: Szenenbild vollflächig, Text unten links auf einer festen Abdunklung (Kontrast unabhängig vom Bild). */
+/* Bühne (Karussell, D121): Szenenbild vollflächig, Text unten links auf einer festen Abdunklung (Kontrast unabhängig vom Bild). */
 .stage {
   position: relative;
   min-height: 27.5rem;
-  box-sizing: border-box;
-  padding: 2.5rem;
   border-radius: var(--radius-card);
   overflow: hidden;
   background: #26202e;
   color: #f4f1f7;
   display: flex;
+}
+
+.stage-live {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.stage-slide {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  padding: 2.5rem 2.5rem 4.5rem;
+  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 1.5rem;
+}
+
+.stage-controls {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stage .stage-control {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border-color: #8a8294;
+  border-radius: var(--radius-pill);
+  background: rgb(19 17 21 / 55%);
+  color: #f4f1f7;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.stage .stage-control:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+.stage-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* Klickfläche 24 px (WCAG 2.5.8), sichtbar ein kleiner Punkt. */
+.stage .stage-dot {
+  position: relative;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.stage .stage-dot::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 4px);
+  border-radius: 50%;
+  background: #8a8294;
+}
+
+.stage .stage-dot[aria-current='true']::before {
+  inset: calc(50% - 5px);
+  background: #f4f1f7;
 }
 
 .stage .stage-image {
@@ -285,28 +348,21 @@
   border-radius: 3px;
 }
 
-/* Frisch eingeräumt */
-.section-head {
+/* Frisch eingeräumt: je Bibliothek eine Reihe (D121). */
+.fresh {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  margin-bottom: 1.25rem;
+  flex-direction: column;
+  gap: 1.5rem;
 }
 
-.section-head h2 {
+.fresh > h2 {
   margin: 0;
   font-size: 2rem;
 }
 
-.fresh-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-  gap: 1.5rem 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.fresh .hub h3 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
 }
 
 /* Weitere Hubs (z. B. „Bald gelöscht“) als eine Reihe, die seitlich scrollt; Pfeiltasten über rovingLinks. */

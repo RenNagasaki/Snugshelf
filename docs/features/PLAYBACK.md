@@ -185,6 +185,10 @@ iPhone 16 Pro Max, Safari (iOS-Version nicht notiert), WebUI per `http://<LAN-IP
 - **Auswertung Runde 2:** Phasen über die Lücken im Progress-Takt und die Sessions in der DB zugeordnet (eine Session in Safari, eine als Web-App, beide Direct Play). Die Fälle „gesperrt pausiert“ und „spielend nach Play auf dem Sperrbildschirm“ liefen dabei hintereinander in derselben Sperrphase.
 - **Wunsch (offen):** Die Wiedergabe soll beim Sperren oder im Hintergrund ohne Play auf dem Sperrbildschirm weiterlaufen. Das hält iOS selbst an (Video-Element im Hintergrund). Ob Bild-in-Bild beim Verlassen der Seite oder eine reine Audio-Fortsetzung das in Safari ändern, ist nicht geprüft (WORKLOG).
 
+## Trickplay (D126)
+
+Vorschaubilder für die Kacheln (Diashow beim Überfahren), nicht für die Zeitleiste des Players: Job `trickplay` zieht je Film und Episode aus der ersten vorhandenen Datei der besten Version (wie die Standardwahl beim Abspielen) 10 Bilder bei 5 %, 15 %, …, 95 % der Laufzeit, 480 px breit, JPEG (`-q:v 5`), je Bild ein FFmpeg mit `-ss` vor `-i`, einem Thread und niedriger Priorität. Ablage `{Paths:Cache}/trickplay/{mediaVersionId}/{n}.jpg`, Stand an der Version (`TrickplayCount`, `TrickplaySource`). Ohne Laufzeit oder gescheitert bleibt `0` gemerkt, neu nur bei geänderter Datei, geleertem Cache oder `POST /libraries/{id}/trickplay`. Ausgeliefert über `GET /items/{id}/previews` (signierte URLs, Bild-Fenster) und `GET /items/{id}/previews/{n}?st=`. Eine Zeitleisten-Vorschau (BIF/Sprites mit vielen Bildern) bleibt offen.
+
 ## Später
 
-Trickplay-Vorschaubilder (BIF/Sprites per Hintergrundjob), Intro- und Abspann-Erkennung (Audio-Fingerprint über Episoden einer Staffel), Download für Apps (Offline-Kopie, ggf. vorab transkodiert), Chromecast/AirPlay, SyncPlay (gemeinsam schauen).
+Trickplay für die Zeitleiste (BIF/Sprites per Hintergrundjob), Intro- und Abspann-Erkennung (Audio-Fingerprint über Episoden einer Staffel), Download für Apps (Offline-Kopie, ggf. vorab transkodiert), Chromecast/AirPlay, SyncPlay (gemeinsam schauen).

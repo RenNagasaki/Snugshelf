@@ -6,6 +6,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
 using Snugshelf.Data.Cleanup;
+using Snugshelf.Data.Playlists;
 
 namespace Snugshelf.Data.Items;
 
@@ -125,6 +126,8 @@ public static class ItemPurgeServices
         services.AddSingleton<IItemMergeParticipant, Playback.PlaybackMergeParticipant>();
         // Lösch-Regeln (M4 Welle 0a, D106): Kandidaten, Behalten-Markierungen, Papierkorb-Zeilen, Aufbewahrung, Export.
         services.AddSnugshelfCleanupData();
+        // Playlists (D123): Einträge löschen bzw. ans Ziel hängen, Export.
+        services.AddSnugshelfPlaylistData();
         services.AddSingleton<IUserItemStateService, UserItemStateService>();
         services.AddSingleton<IJobHandler, ItemPurgeJobHandler>();
         services.AddSingleton<IJobHandler, LibraryDeleteJobHandler>();

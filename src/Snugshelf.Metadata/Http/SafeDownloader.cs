@@ -106,8 +106,15 @@ public sealed class SafeDownloader : IDisposable
     }
 
     /// <summary>Lädt höchstens <see cref="DownloadLimits.MaxBytes"/> in <see cref="DownloadLimits.Timeout"/>.</summary>
-    public async Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken)
+    public Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken) => DownloadAsync(uri, _limits.MaxBytes, null, cancellationToken);
+
+    /// <summary>
+    /// Wie <see cref="DownloadAsync(Uri, CancellationToken)"/>, höchstens <paramref name="maxBytes"/> (nie mehr als die
+    /// Grenze des Downloaders) und, wenn gesetzt, nur mit dem Content-Type <paramref name="mediaType"/> (Titelmusik, D125).
+    /// </summary>
+    public async Task<byte[]> DownloadAsync(Uri uri, long maxBytes, string? mediaType, CancellationToken cancellationToken)
     {
+        maxBytes = Math.Min(maxBytes, _limits.MaxBytes);
         ArgumentNullException.ThrowIfNull(uri);
         if (!uri.IsAbsoluteUri || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new DownloadRejectedException("Only http and https are allowed.");
@@ -121,15 +128,17 @@ public sealed class SafeDownloader : IDisposable
             using var response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 throw new DownloadRejectedException($"HTTP {(int)response.StatusCode}.");
-            if (response.Content.Headers.ContentLength > _limits.MaxBytes)
+            if (response.Content.Headers.ContentLength > maxBytes)
                 throw new DownloadRejectedException("Too large.");
+            if (mediaType is not null && !string.Equals(response.Content.Headers.ContentType?.MediaType, mediaType, StringComparison.OrdinalIgnoreCase))
+                throw new DownloadRejectedException($"Content type is not {mediaType}.");
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var buffer = new MemoryStream();
             var chunk = new byte[81920];
             int read;
             while ((read = await stream.ReadAsync(chunk, timeout.Token).ConfigureAwait(false)) > 0)
             {
-                if (buffer.Length + read > _limits.MaxBytes)
+                if (buffer.Length + read > maxBytes)
                     throw new DownloadRejectedException("Too large.");
                 buffer.Write(chunk, 0, read);
             }

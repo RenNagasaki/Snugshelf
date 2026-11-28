@@ -18,3 +18,24 @@
   outline: 3px solid var(--accent-text);
   outline-offset: 2px;
 }
+
+.search-page section + section {
+  margin-top: 1.5rem;
+}
+.search-page h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+/* Trenner vor den einzelnen Folgen (D124). */
+.search-page .search-episodes {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-strong);
+}
+.search-results.person-row {
+  display: grid;
+  grid-template-columns: none;
+}
+.search-results .person-link:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}

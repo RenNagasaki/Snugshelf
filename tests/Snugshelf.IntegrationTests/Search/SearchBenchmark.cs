@@ -65,7 +65,7 @@ public sealed class SearchBenchmark(PostgresFixture postgres)
             {
                 await using var db = await host.ContextAsync();
                 var watch = Stopwatch.StartNew();
-                hits = (await ItemSearch.FindAsync(db, provider.CreateSearchIndex(), viewer, query, ItemSearch.DefaultLimit, Ct)).Count;
+                hits = (await ItemSearch.FindAsync(db, provider.CreateSearchIndex(), viewer, query, ItemSearch.DefaultLimit, episodes: false, Ct)).Count;
                 times.Add(watch.Elapsed.TotalMilliseconds);
             }
             await Bench.ReportAsync($"search {kind} {Items} items, seed {Bench.S(seed.Elapsed)}, {name} '{query}': {hits} hits, " +

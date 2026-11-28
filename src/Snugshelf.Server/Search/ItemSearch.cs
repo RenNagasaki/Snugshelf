@@ -10,7 +10,7 @@ namespace Snugshelf.Server.Search;
 /// <summary>
 /// Sofortsuche (ARCHITECTURE §7 „Suche“, §8, Plan <c>m2-search</c>): Treffer aus <see cref="ISearchIndex"/>, verknüpft mit
 /// <c>db.VisibleItemsFor(viewer)</c> (entfernte Items, Bibliotheken im Löschen, Zugriff und Altersfreigabe), Filme, Serien
-/// und Episoden ohne Staffeln, nach Rang, bei Gleichstand nach <see cref="Item.SortKey"/>. Ohne DI-Registrierung: braucht
+/// und Episoden (getrennt, D124) ohne Staffeln, nach Rang, bei Gleichstand nach <see cref="Item.SortKey"/>. Ohne DI-Registrierung: braucht
 /// nur Kontext, Index und Sicht, der Endpunkt reicht sie herein.
 /// </summary>
 public static class ItemSearch
@@ -33,14 +33,19 @@ public static class ItemSearch
     /// <summary><paramref name="limit"/> auf 1 bis <see cref="MaxLimit"/>, ohne Angabe <see cref="DefaultLimit"/>.</summary>
     public static int Limit(int? limit) => Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
 
-    /// <summary>IDs der besten Treffer, die <paramref name="viewer"/> sehen darf, in der Reihenfolge der Antwort.</summary>
+    /// <summary>
+    /// IDs der besten Treffer, die <paramref name="viewer"/> sehen darf, in der Reihenfolge der Antwort: Filme und Serien,
+    /// mit <paramref name="episodes"/> nur Episoden (D124, getrennte Gruppen der Antwort).
+    /// </summary>
     public static async Task<List<Guid>> FindAsync(SnugshelfDbContext db, ISearchIndex index, ItemViewer viewer, string query, int limit,
-        CancellationToken cancellationToken)
+        bool episodes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(viewer);
-        var visible = db.VisibleItemsFor(viewer).Where(i => i.Kind != ItemKind.Season);
+        var visible = episodes
+            ? db.VisibleItemsFor(viewer).Where(i => i.Kind == ItemKind.Episode)
+            : db.VisibleItemsFor(viewer).Where(i => i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show);
         return await visible.Join(index.Match(db, query), i => i.Id, h => h.ItemId, (i, h) => new { i.Id, i.SortKey, h.Rank })
             .OrderByDescending(x => x.Rank).ThenBy(x => x.SortKey).ThenBy(x => x.Id)
             .Take(limit).Select(x => x.Id).ToListAsync(cancellationToken).ConfigureAwait(false);

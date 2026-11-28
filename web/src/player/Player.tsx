@@ -138,15 +138,15 @@ function PlayerStatus({ view, onRetry }: { readonly view: PlayerView; readonly o
  * stumm, kein `navigator.wakeLock` (PLAYBACK „Progress im Pausenzustand“ Folge 1). Wartet auf `stallSeconds` aus
  * `/system/info` (ohne Antwort 10).
  */
-export function Player({ item, loadHls = defaultLoadHls }: { readonly item: ItemDetail; readonly loadHls?: HlsLoader }) {
+export function Player({ item, loadHls = defaultLoadHls, onEnded }: { readonly item: ItemDetail; readonly loadHls?: HlsLoader; readonly onEnded?: () => void }) {
   const { t } = useTranslation();
   const info = useSystemInfo();
   if (info.isPending) return <p role="status">{t('player.status.starting')}</p>;
   const stallSeconds = Number(info.data?.stallSeconds ?? 10) || 10;
-  return <PlayerCore item={item} loadHls={loadHls} stallSeconds={stallSeconds} />;
+  return <PlayerCore item={item} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} />;
 }
 
-function PlayerCore({ item, loadHls, stallSeconds }: { readonly item: ItemDetail; readonly loadHls: HlsLoader; readonly stallSeconds: number }) {
+function PlayerCore({ item, loadHls, stallSeconds, onEnded }: { readonly item: ItemDetail; readonly loadHls: HlsLoader; readonly stallSeconds: number; readonly onEnded: (() => void) | undefined }) {
   const { t, i18n } = useTranslation();
   const { api, session, baseUrl } = useServices();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -214,7 +214,7 @@ function PlayerCore({ item, loadHls, stallSeconds }: { readonly item: ItemDetail
 
   return (
     <div className="player">
-      <video ref={videoRef} className="player-video" controls playsInline preload="auto" aria-label={t('player.video', { title: item.title })}>
+      <video ref={videoRef} className="player-video" controls playsInline preload="auto" aria-label={t('player.video', { title: item.title })} onEnded={onEnded}>
         {decision?.subtitles.map((s) => (
           <track
             key={s.streamId}

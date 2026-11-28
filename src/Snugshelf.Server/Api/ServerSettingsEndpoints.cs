@@ -5,7 +5,10 @@ using Snugshelf.Server.Settings;
 
 namespace Snugshelf.Server.Api;
 
-/// <summary><c>/server-settings</c> (D120): Einstellungen des Servers, die der Admin zur Laufzeit ändert. Nur Admins.</summary>
+/// <summary>
+/// <c>/server-settings</c> (D120, D125): Einstellungen des Servers, die der Admin zur Laufzeit ändert, nur Admins. Dazu
+/// <c>GET /playback/presentation</c> für alle angemeldeten User (Hintergrund und Titelmusik der Detailseiten).
+/// </summary>
 public static class ServerSettingsEndpoints
 {
     public static RouteGroupBuilder MapServerSettingsEndpoints(this RouteGroupBuilder api)
@@ -15,19 +18,33 @@ public static class ServerSettingsEndpoints
         group.MapGet("", GetAsync)
             .WithName("getServerSettings")
             .WithSummary("Settings of the server that admins change at runtime.")
-            .WithDescription("metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US.")
+            .WithDescription("metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. "
+                + "backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, "
+                + "themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id "
+                + "once, featuredLibraryIds limits the featured hub to these libraries (empty = all).")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapPut("", ReplaceAsync)
             .WithName("replaceServerSettings")
             .WithSummary("Replace the server settings.")
-            .WithDescription("400 request.invalid: metadataLanguage is not a tag like de or de-DE. A change does not refresh metadata, "
-                + "run a library refresh for that.")
+            .WithDescription("400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, "
+                + "an unknown library in featuredLibraryIds. Fields other than metadataLanguage may be left out and keep their value. "
+                + "A change does not refresh metadata, run a library refresh for that.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+        api.MapGet("/playback/presentation", PresentationAsync)
+            .WithTags("Playback")
+            .WithName("getPresentationSettings")
+            .WithSummary("Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100).")
+            .WithDescription("The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
+
+    private static async Task<Ok<PresentationSettings>> PresentationAsync(ServerSettingsService settings, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await settings.PresentationAsync(cancellationToken));
 
     private static async Task<Ok<ServerSettingsView>> GetAsync(ServerSettingsService settings, CancellationToken cancellationToken) =>
         TypedResults.Ok(await settings.GetAsync(cancellationToken));

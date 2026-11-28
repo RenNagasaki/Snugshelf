@@ -69,25 +69,19 @@ test.afterAll(async () => {
 
 test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter her', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
-  // „Zuletzt hinzugefügt“ aller Bibliotheken in einem Raster, Filter nach Art (D116).
+  // „Frisch eingeräumt“ je Bibliothek mit ihrem Namen (D121).
   const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
-  await expect(fresh.getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
-  await expect(fresh.getByRole('article', { name: 'Gamma Browse' })).toBeVisible();
+  await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
+  await expect(fresh.getByRole('region', { name: shows }).getByRole('article', { name: 'Gamma Browse' })).toBeVisible();
+  await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Gamma Browse' })).toHaveCount(0);
   await expectNoAxeViolations(page);
-  const filter = page.getByRole('group', { name: 'Filter by type' });
-  await filter.getByRole('button', { name: 'Movies' }).click();
-  await expect(fresh.getByRole('article', { name: 'Gamma Browse' })).toHaveCount(0);
-  await expect(fresh.getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
-  await filter.getByRole('button', { name: 'Shows' }).click();
-  await expect(fresh.getByRole('article', { name: 'Alpha Browse' })).toHaveCount(0);
-  await expect(fresh.getByRole('article', { name: 'Gamma Browse' })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: movies }).click();
   await expect(page.getByRole('heading', { name: movies })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
   const grid = page.getByRole('list', { name: `Items in ${movies}` });
-  await expect(grid.getByRole('link', { name: /Alpha Browse/ })).toBeVisible();
-  await expect(grid.getByRole('link', { name: /Beta Browse/ })).toBeVisible();
+  await expect(grid.getByRole('link', { name: /^Alpha Browse/ })).toBeVisible();
+  await expect(grid.getByRole('link', { name: /^Beta Browse/ })).toBeVisible();
   await expectNoAxeViolations(page);
 
   // Filter in der URL: Jahr bis 1990 lässt nur Beta übrig, Pfeiltasten bewegen den Fokus im Raster.
@@ -95,18 +89,18 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await page.getByRole('button', { name: 'Apply years' }).click();
   await expect(page).toHaveURL(/yearTo=1990/);
   await expect(page.getByRole('status').filter({ hasText: '1 item' })).toBeVisible();
-  await expect(grid.getByRole('link', { name: /Alpha Browse/ })).toHaveCount(0);
+  await expect(grid.getByRole('link', { name: /^Alpha Browse/ })).toHaveCount(0);
   await page.getByLabel('Year to').fill('');
   await page.getByRole('button', { name: 'Apply years' }).click();
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
-  await grid.getByRole('link', { name: /Alpha Browse/ }).focus();
+  await grid.getByRole('link', { name: /^Alpha Browse/ }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(grid.getByRole('link', { name: /Beta Browse/ })).toBeFocused();
+  await expect(grid.getByRole('link', { name: /^Beta Browse/ })).toBeFocused();
   await page.getByRole('navigation', { name: 'Jump to letter' }).getByRole('link', { name: 'B, 1 item' }).click();
   await expect(page).toHaveURL(/startAt=B/);
   await expect(grid.getByRole('link').first()).toHaveAccessibleName(/Beta Browse/);
 
-  await grid.getByRole('link', { name: /Beta Browse/ }).click();
+  await grid.getByRole('link', { name: /^Beta Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Beta Browse' })).toBeVisible();
   await expect(page.getByText('1987')).toBeVisible();
   await expectNoAxeViolations(page);
@@ -129,13 +123,13 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
 test('Serie → Staffel → Episode mit Brotkrumen', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: shows }).click();
-  await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /Gamma Browse/ }).click();
+  await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
   const tab = page.getByRole('tab').first();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0);
-  const episodes = page.getByRole('tabpanel').getByRole('table');
-  await expect(episodes.getByRole('row')).toHaveCount(3);
+  const episodes = page.getByRole('tabpanel').getByRole('list');
+  await expect(episodes.getByRole('listitem')).toHaveCount(2);
   await expectNoAxeViolations(page);
 
   await page.getByRole('tabpanel').getByRole('link', { name: /^Open / }).click();
@@ -144,7 +138,7 @@ test('Serie → Staffel → Episode mit Brotkrumen', async () => {
   await expect(page.getByRole('heading', { name: 'Episodes' })).toBeVisible();
   await expectNoAxeViolations(page);
 
-  await page.getByRole('table').getByRole('row').nth(1).getByRole('link').click();
+  await page.getByRole('list', { name: /^Episodes of / }).getByRole('link').first().click();
   await expect(crumbs.getByRole('link', { name: 'Gamma Browse' })).toBeVisible();
   await expect(crumbs.getByRole('listitem').nth(1).getByRole('link')).toBeVisible();
   await expect(page.getByText('S01E01')).toBeVisible();

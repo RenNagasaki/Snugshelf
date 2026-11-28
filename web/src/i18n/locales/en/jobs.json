@@ -17,7 +17,8 @@
       "import-purge": "Purge import source",
       "item-purge": "Purge item",
       "library-delete": "Delete library",
-      "housekeeping": "Housekeeping"
+      "housekeeping": "Housekeeping",
+      "trickplay": "Build previews"
     },
     "result": {
       "reactivate-ambiguous": "Not merged (ambiguous)",
@@ -50,7 +51,12 @@
       "records": "Import records removed",
       "items-rebuilt": "Play counts rebuilt",
       "blocks": "Blocks",
-      "import-runs": "Old import runs removed"
+      "import-runs": "Old import runs removed",
+      "trickplay": {
+        "created": "Previews built",
+        "failed": "Previews failed",
+        "skipped": "Skipped (no duration)"
+      }
     }
   },
   "admin": {
@@ -107,6 +113,9 @@
     },
     "nightly": {
       "housekeeping_skipped": "Nightly cleanup was skipped because the backup failed."
+    },
+    "trickplay": {
+      "ffmpeg_unavailable": "FFmpeg is not available, previews cannot be built."
     }
   }
 }

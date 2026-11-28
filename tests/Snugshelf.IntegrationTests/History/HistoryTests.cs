@@ -100,6 +100,7 @@ public sealed class HistoryTests(PostgresFixture postgres)
         await AddHistoryAsync(host, both, target.Id, 0, s =>
         {
             s.Rating = 80;
+            s.WatchlistAddedAt = T0.AddDays(3);
             s.WatchedChangedAt = T0.AddDays(10);
             s.LastPlayedAt = T0;
             s.PositionTicks = 1;
@@ -108,12 +109,13 @@ public sealed class HistoryTests(PostgresFixture postgres)
         {
             s.Favorite = true;
             s.Rating = 20;
+            s.WatchlistAddedAt = T0.AddDays(1);
             s.WatchedChangedAt = T0.AddDays(5);
             s.LastResumedAt = T0.AddDays(20);
             s.LastPlayedAt = T0.AddDays(20);
             s.PositionTicks = 99;
         });
-        await AddHistoryAsync(host, onlySource, source.Id, 1);
+        await AddHistoryAsync(host, onlySource, source.Id, 1, s => s.WatchlistAddedAt = T0.AddDays(7));
 
         var participants = host.Host.Services.GetServices<IItemMergeParticipant>().ToList();
         Assert.Contains(participants, p => p.Module == "history");
@@ -136,6 +138,7 @@ public sealed class HistoryTests(PostgresFixture postgres)
         var combined = await check.UserItemStates.SingleAsync(s => s.UserId == both && s.ItemId == target.Id, Ct);
         Assert.True(combined.Favorite);
         Assert.Equal(80, combined.Rating);
+        Assert.Equal(T0.AddDays(1), combined.WatchlistAddedAt);
         Assert.False(combined.Watched);
         Assert.Equal(T0.AddDays(10), combined.WatchedChangedAt);
         Assert.Equal(99, combined.PositionTicks);
@@ -143,6 +146,7 @@ public sealed class HistoryTests(PostgresFixture postgres)
         Assert.Equal(T0.AddDays(20), combined.LastPlayedAt);
         var moved = await check.UserItemStates.SingleAsync(s => s.UserId == onlySource, Ct);
         Assert.Equal(target.Id, moved.ItemId);
+        Assert.Equal(T0.AddDays(7), moved.WatchlistAddedAt);
         Assert.Equal(1, moved.PlayCount);
         Assert.Equal(T0, moved.LastPlayedAt);
     }

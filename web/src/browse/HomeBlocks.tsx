@@ -1,24 +1,27 @@
 import { Link } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { watchedPercent } from '../ui/format';
 import { Image } from '../ui/Image';
 import { useItemDetail } from '../ui/itemDetail';
-import type { ItemCard, ItemDetail, ItemImage } from '../ui/items';
+import type { HomeView, ItemCard, ItemDetail, ItemImage } from '../ui/items';
+import { PageBackdrop } from '../ui/PageBackdrop';
+import { ItemThemeMusic } from '../ui/ThemeMusic';
+import { isPlayable, PlayButton } from '../player/PlayButton';
 import { formatRuntime, imageOf } from '../item/detail/format';
-import { PosterCard, cardSubtitle } from '../ui/PosterCard';
-import { filterFresh, freshFilters, remainingMinutes, type FreshFilter } from './home';
+import { cardSubtitle } from '../ui/PosterCard';
+import { carouselStep, remainingMinutes } from './home';
 import { HubRow } from './HomeHubs';
 import './browse.css';
 
-const playable = (card: Pick<ItemCard, 'kind'>) => card.kind === 'movie' || card.kind === 'episode';
+type Hub = HomeView['hubs'][number];
 
 function imageOfKinds(detail: ItemDetail | undefined, first: ItemImage['kind'], second: ItemImage['kind']) {
   return imageOf(detail?.images, first) ?? imageOf(detail?.images, second);
 }
 
-/** Große Bühne mit dem neuesten Film oder der neuesten Serie (Erscheinungsbild `homeHero`). */
-export function HomeStage({ card }: { readonly card: ItemCard }) {
+/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten, Abspielen und Details. Setzt auch den Seitenhintergrund. */
+function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: string }) {
   const { t } = useTranslation();
   const detail = useItemDetail(card.id).data;
   const backdrop = imageOfKinds(detail, 'backdrop', 'thumb');
@@ -29,7 +32,9 @@ export function HomeStage({ card }: { readonly card: ItemCard }) {
     detail?.contentRating ?? null,
   ].filter((x): x is string => x !== null && x !== '');
   return (
-    <section className="stage" aria-labelledby="stage-title">
+    <div className="stage-slide" role="group" aria-roledescription={t('home.slide')} aria-label={label}>
+      <PageBackdrop image={backdrop} />
+      <ItemThemeMusic url={detail?.themeUrl} />
       {backdrop !== null && <Image image={backdrop} alt="" ratio="backdrop" sizes="100vw" className="stage-image" />}
       <div className="stage-body">
         <p className="stage-eyebrow">{t('home.stageEyebrow')}</p>
@@ -40,18 +45,118 @@ export function HomeStage({ card }: { readonly card: ItemCard }) {
         {meta.length > 0 && <p className="stage-meta">{meta.join(' · ')}</p>}
       </div>
       <div className="stage-actions">
-        {playable(card) && (
-          <Link to="/play/$id" params={{ id: card.id }} className="button primary large">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-              <path d="M4 2l10 6-10 6z" fill="currentColor" />
-            </svg>
-            {t('home.play')}
-          </Link>
-        )}
+        <PlayButton id={card.id} kind={card.kind} className="button primary large">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M4 2l10 6-10 6z" fill="currentColor" />
+          </svg>
+          {t('home.play')}
+        </PlayButton>
         <Link to="/item/$id" params={{ id: card.id }} className="button large">
           {t('home.details')}
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** Abstand, in dem das Karussell von selbst weiterspringt (D121). */
+export const carouselIntervalMs = 30_000;
+
+/**
+ * Karussell „Neu auf deinem Regal“ (D121, WAI-ARIA Carousel): die neuesten Filme und Serien, alle 30 s weiter, von Hand
+ * per Pfeilen und Punkten. Steht still, solange Maus oder Fokus darauf liegen oder „Anhalten“ gedrückt ist (WCAG 2.2.2).
+ * Der Seitenhintergrund folgt der sichtbaren Folie.
+ */
+export function HomeCarousel({ cards }: { readonly cards: readonly ItemCard[] }) {
+  const { t } = useTranslation();
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const count = cards.length;
+  const current = Math.min(index, Math.max(0, count - 1));
+  const rotating = count > 1 && !paused && !hovered && !focused;
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = setTimeout(() => {
+      setIndex((i) => carouselStep(i, 1, count));
+    }, carouselIntervalMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [rotating, current, count]);
+  const card = cards[current];
+  if (card === undefined) return null;
+  const label = t('home.slideOf', { n: current + 1, count });
+  return (
+    <section
+      className="stage"
+      aria-roledescription={t('home.carousel')}
+      aria-label={t('home.stageEyebrow')}
+      onMouseEnter={() => {
+        setHovered(true);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+      }}
+      onFocus={() => {
+        setFocused(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
+      <div className="stage-live" aria-live={rotating ? 'off' : 'polite'}>
+        <StageSlide key={card.id} card={card} label={label} />
+      </div>
+      {count > 1 && (
+        <div className="stage-controls">
+          <button
+            type="button"
+            className="stage-control"
+            aria-label={paused ? t('home.carouselResume') : t('home.carouselPause')}
+            onClick={() => {
+              setPaused((p) => !p);
+            }}
+          >
+            <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
+          </button>
+          <button
+            type="button"
+            className="stage-control"
+            aria-label={t('home.carouselPrevious')}
+            onClick={() => {
+              setIndex(carouselStep(current, -1, count));
+            }}
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
+          <div className="stage-dots" role="group" aria-label={t('home.carouselPick')}>
+            {cards.map((c, i) => (
+              <button
+                key={c.id}
+                type="button"
+                className="stage-dot"
+                aria-label={t('home.slideOf', { n: i + 1, count })}
+                aria-current={i === current ? 'true' : undefined}
+                onClick={() => {
+                  setIndex(i);
+                }}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="stage-control"
+            aria-label={t('home.carouselNext')}
+            onClick={() => {
+              setIndex(carouselStep(current, 1, count));
+            }}
+          >
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -71,7 +176,7 @@ function Progress({ card }: { readonly card: ItemCard }) {
 }
 
 function ContinueLink({ card, className, children }: { readonly card: ItemCard; readonly className: string; readonly children: ReactNode }) {
-  return playable(card) ? (
+  return isPlayable(card.kind) ? (
     <Link to="/play/$id" params={{ id: card.id }} className={className}>
       {children}
     </Link>
@@ -140,41 +245,21 @@ export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[
   );
 }
 
-/** „Frisch eingeräumt“: das Neueste aller Bibliotheken als Raster, Filter nach Art, wenn beide vorkommen. */
-export function FreshShelf({ cards }: { readonly cards: readonly ItemCard[] }) {
+/** „Frisch eingeräumt“ (D121): je Bibliothek eine Reihe mit ihrem Namen, in der Reihenfolge des Servers. */
+export function FreshShelf({ hubs, libraries }: { readonly hubs: readonly Hub[]; readonly libraries: ReadonlyMap<string, string> }) {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState<FreshFilter>('all');
-  if (cards.length === 0) return null;
-  const filters = freshFilters(cards);
-  const shown = filterFresh(cards, filters.includes(filter) ? filter : 'all');
+  if (hubs.length === 0) return null;
   return (
     <section className="fresh" aria-labelledby="fresh-title">
-      <div className="section-head">
-        <h2 id="fresh-title">{t('home.fresh')}</h2>
-        {filters.length > 0 && (
-          <div role="group" aria-label={t('home.filterLabel')} className="segmented">
-            {filters.map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filter === f}
-                onClick={() => {
-                  setFilter(f);
-                }}
-              >
-                {t(`home.filter.${f}`)}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <ul className="fresh-grid" aria-labelledby="fresh-title">
-        {shown.map((card) => (
-          <li key={card.id}>
-            <PosterCard card={card} />
-          </li>
-        ))}
-      </ul>
+      <h2 id="fresh-title">{t('home.fresh')}</h2>
+      {hubs.map((hub) => (
+        <HubRow
+          key={hub.libraryId ?? 'all'}
+          hub={hub}
+          level={3}
+          title={hub.libraryId === null ? t('home.fresh') : (libraries.get(hub.libraryId) ?? t('home.fresh'))}
+        />
+      ))}
     </section>
   );
 }

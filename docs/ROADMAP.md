@@ -335,13 +335,14 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 
 ## M5: App-Bereitschaft und Feinschliff
 **Wellen** (beschlossen 2026-11-20): Die Pakete hängen kaum voneinander ab.
-- **Welle 0 (seriell):** Schema `ApiKey` und `DeviceCode` mit Löschschritten, Job-Art `trickplay` (fehlt in `JobKinds`), Endpunkt-Dateien `DeviceCodeEndpoints`, `ApiKeyEndpoints`, `DeviceEndpoints`, `MetricsEndpoints`.
-- **Welle 1 (parallel):** `m5-devices` (Device-Code-Login, API-Keys, Geräte-Verwaltung), `m5-sync` (`updatedSince`, ETags über alle Listen, `POST /images/sign` prüfen, `oasdiff` in der CI), `m5-media-extras` (Trickplay, Collections), `m5-ops` (Prometheus-Metriken, `snugshelf db migrate`).
+- **Welle 0 (seriell):** Schema `ApiKey` und `DeviceCode` mit Löschschritten, Job-Art `trickplay` (seit D126 vorgezogen in `JobKinds`), Endpunkt-Dateien `DeviceCodeEndpoints`, `ApiKeyEndpoints`, `DeviceEndpoints`, `MetricsEndpoints`.
+- **Welle 1 (parallel):** `m5-devices` (Device-Code-Login, API-Keys, Geräte-Verwaltung), `m5-sync` (`updatedSince`, ETags über alle Listen, `POST /images/sign` prüfen, `oasdiff` in der CI), `m5-media-extras` (Collections; Trickplay vorgezogen als D126), `m5-ops` (Prometheus-Metriken, `snugshelf db migrate`).
 - **Vorziehbar:** `m5-release` (GHCR, cosign, SBOM, trivy) ändert nur `.gitlab-ci.yml` und `tools/` und kann neben jeder früheren Welle laufen, in der kein anderer Plan `.gitlab-ci.yml` in `touches` hat.
 
 - [ ] Device-Code-Login, API-Keys (`/users/me/api-keys`, jeder Key legt ein eigenes Device mit `Platform=api-key` an, D30, gebunden an die `TokenGeneration`, D33), Geräte-Verwaltung (Admin und `/users/me/devices`, einzelnes Gerät widerrufen)
 - [ ] Delta-Sync (`updatedSince`), ETags (mit Nummer des Bildfensters, `TokenGeneration` und HMAC-`kid`, D17), `POST /images/sign`, Breaking-Change-Erkennung gegen das letzte Release (z. B. `oasdiff`)
-- [ ] Trickplay-Thumbnails, Collections
+- [x] Trickplay-Thumbnails (vorgezogen am 2026-11-28, D126: 10 JPEG-Bilder je Film/Episode, `GET /items/{id}/previews`)
+- [ ] Collections
 - [ ] Prometheus-Metriken
 - [x] Admin-Bereich hinter dem Knopf „Admin“, Dashboard mit laufenden Wiedergaben und Live-Diagrammen zu Bandbreite, CPU, RAM und GPU (`GET /system/resources`, D118)
 - [ ] Migrationswerkzeug `snugshelf db migrate --to postgres|sqlite`

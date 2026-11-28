@@ -29,8 +29,11 @@ public sealed record UserPatchRequest(
     long? MaxRemoteBitrate = null,
     int? MaxKeepMarks = null);
 
-/// <summary><c>PUT /users/me</c>: eigene Präferenzen der Wiedergabe (D81), fehlend = Standard.</summary>
-public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs);
+/// <summary>
+/// <c>PUT /users/me</c>: eigene Präferenzen der Wiedergabe (D81), fehlend = Standard. <c>themeMusic</c> (D125) schaltet die
+/// Titelmusik für sich aus, fehlend = unverändert.
+/// </summary>
+public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs, bool? ThemeMusic = null);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
@@ -52,7 +55,7 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapPut("", UpdateMeAsync)
             .WithName("updateOwnUser")
-            .WithSummary("Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality).")
+            .WithSummary("Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, left out = unchanged.")
             .WithDescription("400 request.invalid: unknown language, subtitle mode or quality.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -134,7 +137,7 @@ public static class UserEndpoints
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
-        var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, cancellationToken);
+        var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, request.ThemeMusic, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
 

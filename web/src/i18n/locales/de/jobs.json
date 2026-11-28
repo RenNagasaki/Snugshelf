@@ -17,7 +17,8 @@
       "import-purge": "Import-Quelle endgültig löschen",
       "item-purge": "Eintrag endgültig löschen",
       "library-delete": "Bibliothek löschen",
-      "housekeeping": "Aufräumen"
+      "housekeeping": "Aufräumen",
+      "trickplay": "Vorschaubilder erzeugen"
     },
     "result": {
       "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
@@ -50,7 +51,12 @@
       "records": "Import-Datensätze entfernt",
       "items-rebuilt": "Wiedergabezähler neu berechnet",
       "blocks": "Blöcke",
-      "import-runs": "Alte Import-Läufe entfernt"
+      "import-runs": "Alte Import-Läufe entfernt",
+      "trickplay": {
+        "created": "Vorschaubilder erzeugt",
+        "failed": "Vorschaubilder gescheitert",
+        "skipped": "Übersprungen (ohne Laufzeit)"
+      }
     }
   },
   "admin": {
@@ -107,6 +113,9 @@
     },
     "nightly": {
       "housekeeping_skipped": "Das nächtliche Aufräumen wurde ausgesetzt, weil das Backup gescheitert ist."
+    },
+    "trickplay": {
+      "ffmpeg_unavailable": "FFmpeg ist nicht verfügbar, Vorschaubilder lassen sich nicht erzeugen."
     }
   }
 }

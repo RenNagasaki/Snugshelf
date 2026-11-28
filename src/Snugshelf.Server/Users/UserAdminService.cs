@@ -18,7 +18,8 @@ namespace Snugshelf.Server.Users;
 /// <summary>
 /// Ein User, wie ihn <c>/users</c> zeigt. Systemuser erscheinen nie. <see cref="MaxAge"/> leer = keine Grenze,
 /// <see cref="UnratedPolicy"/> (<c>hide</c>, <c>show</c>) wirkt nur mit <see cref="MaxAge"/>, beides ohne Wirkung bei Admins (D66 Punkt 5).
-/// Limits der Wiedergabe (D30, D39): leer oder 0 = unbegrenzt. <see cref="PlaybackPrefs"/> nur bei <c>/users/me</c> (D81).
+/// Limits der Wiedergabe (D30, D39): leer oder 0 = unbegrenzt. <see cref="PlaybackPrefs"/> und <see cref="ThemeMusic"/>
+/// (D125) nur bei <c>/users/me</c> (D81).
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -36,7 +37,8 @@ public sealed record UserView(
     int? MaxTranscodes = null,
     long? MaxRemoteBitrate = null,
     PlaybackPrefs? PlaybackPrefs = null,
-    int? MaxKeepMarks = null)
+    int? MaxKeepMarks = null,
+    bool? ThemeMusic = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false)
     {
@@ -44,7 +46,8 @@ public sealed record UserView(
         return new(user.Id, user.Name, AccessTokenService.RoleName(user.Role), user.IsGuest, user.Disabled, user.DisabledAt,
             user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy),
             user.MaxStreams, user.MaxTranscodes, user.MaxRemoteBitrate,
-            withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null, user.MaxKeepMarks);
+            withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null, user.MaxKeepMarks,
+            withPlaybackPrefs ? !user.ThemeMusicMuted : null);
     }
 }
 
@@ -254,9 +257,9 @@ public sealed class UserAdminService(
 
     /// <summary>
     /// <c>PUT /users/me</c> (D81, Review M-4): Präferenzen der Wiedergabe ersetzen. Sprachen werden auf ISO 639-2/B
-    /// normalisiert, ein unbekannter Wert → 400 <c>request.invalid</c>.
+    /// normalisiert, ein unbekannter Wert → 400 <c>request.invalid</c>. <paramref name="themeMusic"/> (D125) <c>null</c> = unverändert.
     /// </summary>
-    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, PlaybackPrefs? prefs, CancellationToken cancellationToken)
+    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, PlaybackPrefs? prefs, bool? themeMusic, CancellationToken cancellationToken)
     {
         var (normalized, error) = (prefs ?? PlaybackPrefs.Empty).Normalize();
         if (normalized is null)
@@ -266,6 +269,8 @@ public sealed class UserAdminService(
         if (user is null)
             return UserResult<UserView>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
         user.PlaybackPrefs = PlaybackJson.Serialize(normalized);
+        if (themeMusic is { } on)
+            user.ThemeMusicMuted = !on;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return UserResult<UserView>.Ok(UserView.From(user, withPlaybackPrefs: true));
     }

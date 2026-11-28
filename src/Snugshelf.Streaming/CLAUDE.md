@@ -40,6 +40,12 @@ Vor Arbeit an Sessions, Entscheidung, Transcode, `/files`, `/stream`, `/sessions
 - **Modul:** `Progress/ProgressModule.AddSnugshelfProgress` (letzter Aufruf in `AddSnugshelfStreaming`, seit `m3-progress` mit Sink, Hubs und Historie).
 - **Testhelfer** (`PlaybackHarness`): `AddShowAsync` (Staffeln und Folgen mit Version, Laufzeit, Spuren; weitere Serie in dieselbe Bibliothek über `libraryId`), `AddUserAsync` (Bibliotheken, `maxAge`), `MovieRuntime` an beiden Versionen von `AddMovieAsync`, `GetSessionAsync`/`ProgressAsync`/`ProgressOkAsync`/`StopAsync`/`NewDeviceAsync` (`SessionKit` ruft sie nur noch auf). Tests `Playback/PlaybackWave2ContractTests`.
 
+## Trickplay (D126, `Trickplay/`)
+- `TrickplayModule.AddSnugshelfTrickplay` (letzter Aufruf in `AddSnugshelfStreaming`): `TrickplayOptions` (`TryAdd`, Bilder 10, Breite 480, `-q:v` 5, 60 s je Bild), `TrickplayFiles` (`{Paths:Cache}/trickplay/{versionId:D}/{n}.jpg`, temporär `{id}.{zufall}.tmp`, `Complete` prüft erstes und letztes Bild), `TrickplayExtractor` (je Bild ein FFmpeg, `-ss` vor `-i`, `FfmpegTools.RunAsync(…, lowPriority: true, …)`, erstes Bild gescheitert → Abbruch), `TrickplayJobHandler` (Job `trickplay`), `TrickplayScanSubscriber` (`ItemsScanned` → ein Job je Bibliothek, ohne FFmpeg keiner), `TrickplayService` (`ListAsync`/`GetAsync`, Routen in `Server/Api/ItemEndpoints`), `TrickplayCacheStep` (`trickplay-cache`, Order 86).
+- Beste Version und Quelle nur über `TrickplayVersions` (`Best` wie `DecideFlow`, `SourceOf`, `DurationOf`). Stand `MediaVersion.TrickplayCount`/`TrickplayAt`/`TrickplaySource` (`Core/Playback/Trickplay.cs`: `TrickplaySources.Of`, `TrickplayJobParameters`, `TrickplayCounters`, `PreviewsView`). Items liest der Job über `VisibleItemsFor(ItemViewer.Admin(Guid.Empty))`, keine Zeile in `ItemVisibilityTests`. Kein Lock (Begründung D126 (4)).
+- Referenz der Token `trickplay:{versionId:N}:{n}`, die Version löst der Server beim Abruf neu auf: wechselt die beste Version, werden alte URLs 401.
+- Tests `IntegrationTests/Playback/TrickplayTests` (echtes FFmpeg auf `TestMedia`, überspringt ohne), `Core.Tests/TrickplayContractsTests`.
+
 ## Unterdateien (vor Arbeit dort lesen)
 
 | Bereich | Datei |

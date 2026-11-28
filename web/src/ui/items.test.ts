@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { applyItemEvent, applyUserState, ProgressEventType, containsItem, imageUrl, itemKeys, mapCards, type ItemCard, type UserState } from './items';
 
-const state: UserState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
+const state: UserState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
 function card(id: string, libraryId = 'lib-1'): ItemCard {
   return {
@@ -75,12 +75,18 @@ describe('items', () => {
     expect(invalid(client, itemKeys.list('lib-1'))).toBe(true);
   });
 
-  it('item-state verwirft nur Abfragen mit den Items', () => {
+  it('item-state verwirft Abfragen mit den Items und Home (Merkliste, D122)', () => {
     const client = seeded();
     applyItemEvent(client, event('item-state', { itemIds: ['c'] }));
     expect(invalid(client, itemKeys.list('lib-2'))).toBe(true);
     expect(invalid(client, itemKeys.detail('c'))).toBe(true);
     expect(invalid(client, itemKeys.list('lib-1'))).toBe(false);
+    expect(invalid(client, itemKeys.home())).toBe(true);
+  });
+
+  it('item-state ohne Items verwirft nichts', () => {
+    const client = seeded();
+    applyItemEvent(client, event('item-state', { itemIds: [] }));
     expect(invalid(client, itemKeys.home())).toBe(false);
   });
 

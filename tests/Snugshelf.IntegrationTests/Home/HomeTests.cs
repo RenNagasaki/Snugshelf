@@ -25,8 +25,14 @@ public sealed class HomeTests(PostgresFixture postgres)
 
     private static DateTimeOffset At(int hours) => BrowseSeed.Base.AddHours(hours);
 
-    private static async Task<HomeView> HomeAsync(ItemHost host, Guid? user = null) =>
+    private static async Task<HomeView> AllHubsAsync(ItemHost host, Guid? user = null) =>
         await host.ReadAsync<HomeView>(await host.SendAsync(HttpMethod.Get, "/home", userId: user));
+
+    private static async Task<HomeView> HomeAsync(ItemHost host, Guid? user = null)
+    {
+        var home = await AllHubsAsync(host, user);
+        return home with { Hubs = [.. home.Hubs.Where(h => h.Key == RecentlyAddedHub.Key)] };
+    }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -81,9 +87,53 @@ public sealed class HomeTests(PostgresFixture postgres)
         Assert.Equal([shows.Id, movies.Id, hidden.Id, onlyAdult.Id], admin.Hubs.Select(h => h.LibraryId!.Value));
         Assert.Equal(["Adult", "New", "Old"], admin.Hubs[1].Items.Select(i => i.Title));
 
+        // „Neu auf deinem Regal“: die neuesten Filme und Serien über alle sichtbaren Bibliotheken, ohne Bibliothek.
+        var featured = Assert.Single((await AllHubsAsync(host, user)).Hubs, h => h.Key == FeaturedHub.Key);
+        Assert.Null(featured.LibraryId);
+        Assert.Equal(["Dark", "New", "Lost", "Old"], featured.Items.Select(i => i.Title));
+
         // Ohne Bibliothek: keine Hubs.
         var stranger = await host.AddUserAsync();
-        Assert.Empty((await HomeAsync(host, stranger)).Hubs);
+        Assert.Empty((await AllHubsAsync(host, stranger)).Hubs);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Featured_takes_the_five_newest_across_libraries(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var a = await host.CreateLibraryAsync("A", ItemHost.Movies, host.Folder("a"));
+        var b = await host.CreateLibraryAsync("B", ItemHost.Movies, host.Folder("b"));
+        await BrowseSeed.AddAsync(host, a.Id, [.. new[] { 1, 4, 6, 8 }.Select(n => new SeedItem($"A{n}", AddedAt: At(n)))]);
+        await BrowseSeed.AddAsync(host, b.Id, [.. new[] { 2, 3, 5, 7 }.Select(n => new SeedItem($"B{n}", AddedAt: At(n)))]);
+
+        var featured = Assert.Single((await AllHubsAsync(host)).Hubs, h => h.Key == FeaturedHub.Key);
+        Assert.Equal(["A8", "B7", "A6", "B5", "A4"], featured.Items.Select(i => i.Title));
+    }
+
+    /// <summary>D125: <c>featuredLibraryIds</c> schränkt den Hub ein, weiter nur auf sichtbare Bibliotheken, leer = alle.</summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Featured_takes_only_the_configured_libraries_the_viewer_sees(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var a = await host.CreateLibraryAsync("A", ItemHost.Movies, host.Folder("a"));
+        var b = await host.CreateLibraryAsync("B", ItemHost.Movies, host.Folder("b"));
+        await BrowseSeed.AddAsync(host, a.Id, [.. new[] { 1, 4, 6, 8 }.Select(n => new SeedItem($"A{n}", AddedAt: At(n)))]);
+        await BrowseSeed.AddAsync(host, b.Id, [.. new[] { 2, 3, 5, 7 }.Select(n => new SeedItem($"B{n}", AddedAt: At(n)))]);
+        var onlyA = await BrowseSeed.UserAsync(host, a.Id);
+        async Task<string[]> FeaturedAsync(Guid? user = null) =>
+            (await AllHubsAsync(host, user)).Hubs.SingleOrDefault(h => h.Key == FeaturedHub.Key)?.Items.Select(i => i.Title).ToArray() ?? [];
+
+        var saved = await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", featuredLibraryIds = new[] { b.Id } });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        Assert.Equal(["B7", "B5", "B3", "B2"], await FeaturedAsync());
+        Assert.Empty(await FeaturedAsync(onlyA));
+
+        await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", featuredLibraryIds = Array.Empty<Guid>() });
+        Assert.Equal(["A8", "B7", "A6", "B5", "A4"], await FeaturedAsync());
+        Assert.Equal(["A8", "A6", "A4", "A1"], await FeaturedAsync(onlyA));
     }
 
     [Theory]

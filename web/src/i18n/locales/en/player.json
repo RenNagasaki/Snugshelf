@@ -88,6 +88,7 @@
       },
       "save": "Save show tracks",
       "saved": "Track settings for this show saved."
-    }
+    },
+    "playTitle": "Play {{title}}"
   }
 }

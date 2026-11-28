@@ -60,6 +60,8 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.ToTable("Person");
         builder.Property(p => p.Name).HasMaxLength(Person.MaxNameLength);
         builder.Property(p => p.NameKey).HasMaxLength(Person.MaxNameLength);
+        builder.Property(p => p.ProfilePath).HasMaxLength(Person.MaxProfilePathLength);
+        builder.Property(p => p.SearchKey).HasMaxLength(Person.MaxSearchKeyLength);
         builder.Property(p => p.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
         builder.HasIndex(p => p.NameKey);
         builder.HasIndex(p => p.TmdbId).IsUnique();

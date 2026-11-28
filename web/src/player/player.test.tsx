@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
@@ -134,6 +134,7 @@ function renderRoutes(app: AppServices, path: string, content: (id: string) => R
       </QueryClientProvider>
     </ServicesProvider>,
   );
+  return router;
 }
 
 const signedIn: AuthState = { status: 'signedIn', userId: 'u-1', role: 'user', deviceId: 'd-1' };
@@ -149,18 +150,9 @@ describe('PlayAction und PlayerPage', () => {
     expect(['movie', 'show', 'season', 'episode'].filter((k) => isPlayable(k as ItemDetail['kind']))).toEqual(['movie', 'episode']);
   });
 
-  it('Knopf verlinkt auf /play/$id, nicht bei Serien und nicht abgemeldet', async () => {
+  it('Knopf verlinkt auf /play/$id, nicht abgemeldet', async () => {
     renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => <PlayAction item={item('movie')} />);
     expect((await screen.findByRole('link', { name: /Play/ })).getAttribute('href')).toBe('/play/item-1');
-    cleanup();
-    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => (
-      <>
-        <PlayAction item={item('show')} />
-        <span>loaded</span>
-      </>
-    ));
-    await screen.findByText('loaded');
-    expect(screen.queryByRole('link')).toBeNull();
     cleanup();
     renderRoutes(services(() => json({}), { status: 'signedOut', revoked: false }), '/item/item-1', () => (
       <>
@@ -170,6 +162,28 @@ describe('PlayAction und PlayerPage', () => {
     ));
     await screen.findByText('loaded');
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('Serie: Knopf fragt das Ziel ab und springt zur ersten ungesehenen Folge, ohne Ziel steht der Fehler da (D122)', async () => {
+    const requests: string[] = [];
+    let answer: Response = new Response(JSON.stringify({ itemId: 'e-5' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const fetch = (request: Request) => {
+      requests.push(new URL(request.url).pathname);
+      return Promise.resolve(answer);
+    };
+    const router = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction item={item('show')} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Play/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/play/e-5');
+    });
+    expect(requests).toEqual(['/api/v1/items/item-1/play-target']);
+    cleanup();
+
+    answer = new Response(JSON.stringify({ code: 'item.nothing_to_play', status: 409, title: 'x' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+    const second = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction item={item('season')} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Play/ }));
+    expect((await screen.findByRole('alert')).textContent).toContain('nothing to play');
+    expect(second.state.location.pathname).toBe('/item/item-1');
   });
 
   it('Seite: Titel, decide mit Profil und UI-Sprache, Direct Play mit Untertitel, beim Verlassen letzter Progress und DELETE', async () => {

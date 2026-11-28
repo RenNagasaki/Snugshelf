@@ -10,7 +10,7 @@ import { initI18n } from '../i18n';
 import type { ItemCard } from '../ui/items';
 import { SearchBox, SearchPage, searchDelayMs, searchInputId, setSearchTerm } from './search';
 
-const userState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
+const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
 function card(id: string, title: string): ItemCard {
   return {
@@ -87,7 +87,7 @@ describe('Suche', () => {
     const requests: string[] = [];
     renderSearch((request) => {
       requests.push(new URL(request.url).searchParams.get('q') ?? '');
-      return Promise.resolve(json({ items: [card('m1', 'The Matrix')] }));
+      return Promise.resolve(json({ items: [card('m1', 'The Matrix')], episodes: [], people: [] }));
     });
     const input = await screen.findByRole('searchbox', { name: 'Search' });
     expect(screen.getByText(/Type at least 2 characters/)).toBeTruthy();
@@ -111,7 +111,7 @@ describe('Suche', () => {
             reject(new DOMException('aborted', 'AbortError'));
           });
         });
-      return Promise.resolve(json({ items: [card('f1', 'Fast')] }));
+      return Promise.resolve(json({ items: [card('f1', 'Fast')], episodes: [], people: [] }));
     });
     const input = await screen.findByRole('searchbox', { name: 'Search' });
     fireEvent.change(input, { target: { value: 'slow' } });
@@ -129,7 +129,7 @@ describe('Suche', () => {
       Promise.resolve(
         new URL(request.url).searchParams.get('q') === 'busy'
           ? json({ status: 429, code: 'request.rate_limited' }, 429)
-          : json({ items: [] }),
+          : json({ items: [], episodes: [], people: [] }),
       ),
     );
     const input = await screen.findByRole('searchbox', { name: 'Search' });
@@ -141,7 +141,7 @@ describe('Suche', () => {
   });
 
   it('übernimmt ?q=, Pfeile wandern durch die Treffer, Enter im Feld öffnet den ersten', async () => {
-    const router = renderSearch(() => Promise.resolve(json({ items: [card('a', 'Alpha'), card('b', 'Beta')] })), '/search?q=al');
+    const router = renderSearch(() => Promise.resolve(json({ items: [card('a', 'Alpha'), card('b', 'Beta')], episodes: [], people: [] })), '/search?q=al');
     const input = await screen.findByRole('searchbox', { name: 'Search' });
     await waitFor(() => {
       expect((input as HTMLInputElement).value).toBe('al');
@@ -163,8 +163,28 @@ describe('Suche', () => {
     });
   });
 
+  it('zeigt Personen, Filme und Serien, dann Folgen, nur Reihen mit Treffern, Pfeile beginnen bei den Personen (D124)', async () => {
+    const episode = { ...card('e1', 'Pilot'), kind: 'episode' as const };
+    renderSearch(
+      () => Promise.resolve(json({ items: [card('m1', 'Drive')], episodes: [episode], people: [{ id: 'p1', name: 'Ryan Gosling', photoUrl: null, itemCount: 3 }] })),
+      '/search?q=dr',
+    );
+    await screen.findByRole('article', { name: 'Pilot' });
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['People', 'Movies and shows', 'Episodes']);
+    expect(screen.getByRole('link', { name: 'Ryan Gosling 3 titles' }).getAttribute('href')).toBe('/person/p1');
+    const input = screen.getByRole('searchbox', { name: 'Search' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Ryan Gosling 3 titles' }));
+    cleanup();
+    setSearchTerm('');
+
+    renderSearch(() => Promise.resolve(json({ items: [card('m1', 'Drive')], episodes: [], people: [] })), '/search?q=dr');
+    await screen.findByRole('article', { name: 'Drive' });
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Movies and shows']);
+  });
+
   it('Taste / fokussiert das Suchfeld, Tippen auf einer anderen Seite führt zur Suche', async () => {
-    const router = renderSearch(() => Promise.resolve(json({ items: [] })), '/');
+    const router = renderSearch(() => Promise.resolve(json({ items: [], episodes: [], people: [] })), '/');
     const input = await screen.findByRole('searchbox', { name: 'Search' });
     expect(input.id).toBe(searchInputId);
     fireEvent.keyDown(document.body, { key: '/' });

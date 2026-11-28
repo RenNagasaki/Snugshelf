@@ -60,7 +60,10 @@
       "saved": "Bibliothek {{name}} gespeichert.",
       "none": "Noch keine Bibliotheken.",
       "status": "Status",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "trickplay": "Vorschaubilder erzeugen",
+      "trickplayFor": "Vorschaubilder von {{name}} erzeugen",
+      "trickplayJob": "Vorschaubilder von {{name}}"
     }
   },
   "errors": {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeView, ItemCard } from '../ui/items';
-import { continueCards, filterFresh, freshCards, freshFilters, otherHubs, pickStageCard, remainingMinutes } from './home';
+import { carouselStep, continueCards, featuredCards, freshHubs, otherHubs, remainingMinutes } from './home';
 
 type Hub = HomeView['hubs'][number];
 
@@ -15,54 +15,45 @@ const card = (id: string, kind: ItemCard['kind']): ItemCard => ({
   showId: null,
   showTitle: null,
   poster: null,
-  userState: { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null },
+  userState: { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null },
 });
 
 const hub = (key: string, libraryId: string | null, items: ItemCard[]): Hub => ({ key, libraryId, items });
 
-describe('freshCards', () => {
-  it('merges the recently added hubs of all libraries, each item once, in server order', () => {
+describe('freshHubs', () => {
+  it('keeps one recently added hub per library in server order and drops empty ones', () => {
     const hubs = [
-      hub('recently-added', 'a', [card('m1', 'movie'), card('m2', 'movie')]),
+      hub('recently-added', 'a', [card('m1', 'movie')]),
       hub('continue-watching', null, [card('c1', 'movie')]),
-      hub('recently-added', 'b', [card('s1', 'show'), card('m2', 'movie')]),
+      hub('recently-added', 'b', []),
+      hub('recently-added', 'c', [card('s1', 'show')]),
     ];
 
-    expect(freshCards(hubs).map((c) => c.id)).toEqual(['m1', 'm2', 's1']);
-  });
-
-  it('is empty without a recently added hub', () => {
-    expect(freshCards([hub('next-up', null, [card('e1', 'episode')])])).toEqual([]);
+    expect(freshHubs(hubs).map((h) => h.libraryId)).toEqual(['a', 'c']);
   });
 });
 
-describe('freshFilters and filterFresh', () => {
-  const cards = [card('m1', 'movie'), card('s1', 'show'), card('e1', 'episode'), card('x1', 'season')];
+describe('featuredCards', () => {
+  it('takes the cards of the featured hub', () => {
+    const hubs = [hub('recently-added', 'a', [card('m1', 'movie')]), hub('featured', null, [card('s1', 'show'), card('m1', 'movie')])];
 
-  it('offers the filter only when movies and shows are both present', () => {
-    expect(freshFilters(cards)).toEqual(['all', 'movies', 'shows']);
-    expect(freshFilters([card('m1', 'movie')])).toEqual([]);
-    expect(freshFilters([card('e1', 'episode')])).toEqual([]);
-    expect(freshFilters([])).toEqual([]);
+    expect(featuredCards(hubs).map((c) => c.id)).toEqual(['s1', 'm1']);
   });
 
-  it('counts seasons and episodes as shows', () => {
-    expect(filterFresh(cards, 'shows').map((c) => c.id)).toEqual(['s1', 'e1', 'x1']);
-    expect(filterFresh(cards, 'movies').map((c) => c.id)).toEqual(['m1']);
-    expect(filterFresh(cards, 'all').map((c) => c.id)).toEqual(['m1', 's1', 'e1', 'x1']);
+  it('is empty without it', () => {
+    expect(featuredCards([hub('recently-added', 'a', [card('m1', 'movie')])])).toEqual([]);
   });
 });
 
-describe('pickStageCard', () => {
-  it('takes the newest movie or show and skips seasons and episodes', () => {
-    const hubs = [hub('recently-added', 'a', [card('e1', 'episode'), card('x1', 'season'), card('s1', 'show'), card('m1', 'movie')])];
-
-    expect(pickStageCard(hubs)?.id).toBe('s1');
+describe('carouselStep', () => {
+  it('wraps around in both directions', () => {
+    expect(carouselStep(4, 1, 5)).toBe(0);
+    expect(carouselStep(0, -1, 5)).toBe(4);
+    expect(carouselStep(2, 1, 5)).toBe(3);
   });
 
-  it('is null when nothing qualifies', () => {
-    expect(pickStageCard([hub('recently-added', 'a', [card('e1', 'episode')])])).toBeNull();
-    expect(pickStageCard([])).toBeNull();
+  it('stays at 0 without slides', () => {
+    expect(carouselStep(0, 1, 0)).toBe(0);
   });
 });
 
@@ -72,6 +63,7 @@ describe('continueCards and otherHubs', () => {
     hub('continue-watching', null, [card('c1', 'movie'), card('c2', 'episode')]),
     hub('next-up', null, [card('n1', 'episode')]),
     hub('soon-deleted', null, [card('d1', 'movie')]),
+    hub('featured', null, [card('m1', 'movie')]),
   ];
 
   it('splits the hubs into their blocks', () => {

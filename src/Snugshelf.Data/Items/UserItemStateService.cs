@@ -134,6 +134,11 @@ public sealed class UserItemStateService(
             Row(item.Id).Favorite = favorite;
             changed.Add(item.Id);
         }
+        if (patch.Watchlist is { } watchlist && (own?.WatchlistAddedAt is not null) != watchlist)
+        {
+            Row(item.Id).WatchlistAddedAt = watchlist ? now : null;
+            changed.Add(item.Id);
+        }
         if (patch.ClearRating == true && own?.Rating is not null)
         {
             own.Rating = null;

@@ -21,11 +21,12 @@ public static class JobKinds
     public const string LibraryDelete = "library-delete";
     public const string Housekeeping = "housekeeping";
     public const string StreamDetails = "stream-details";
+    public const string Trickplay = "trickplay";
 
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
-        DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails,
+        DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL).</summary>
@@ -62,6 +63,7 @@ public static class JobKinds
             [Scan] = ScanJobParameters.MergeJson,
             [ImportRematch] = Import.ImportRematchJobParameters.MergeJson,
             [MetadataRefresh] = Metadata.MetadataRefreshJobParameters.MergeJson,
+            [Trickplay] = Playback.TrickplayJobParameters.MergeJson,
         };
 }
 

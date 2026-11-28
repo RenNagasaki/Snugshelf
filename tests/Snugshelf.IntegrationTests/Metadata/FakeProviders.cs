@@ -10,7 +10,7 @@ namespace Snugshelf.IntegrationTests.Metadata;
 /// <summary>Antwortet je Pfad mit festem Inhalt (TMDB-API und Bild-Server im Test). Unbekannte Pfade → 404.</summary>
 internal sealed class FakeWeb : HttpMessageHandler
 {
-    private readonly Dictionary<string, (HttpStatusCode Status, byte[] Body)> _routes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (HttpStatusCode Status, byte[] Body, string? ContentType)> _routes = new(StringComparer.Ordinal);
 
     public int Calls { get; private set; }
 
@@ -19,7 +19,7 @@ internal sealed class FakeWeb : HttpMessageHandler
 
     public FakeWeb Json(string path, string body) => Set(path, HttpStatusCode.OK, System.Text.Encoding.UTF8.GetBytes(body));
 
-    public FakeWeb Bytes(string path, byte[] body) => Set(path, HttpStatusCode.OK, body);
+    public FakeWeb Bytes(string path, byte[] body, string? contentType = null) => Set(path, HttpStatusCode.OK, body, contentType);
 
     private readonly List<(string Path, string Query, byte[] Body)> _queryRoutes = [];
 
@@ -34,10 +34,10 @@ internal sealed class FakeWeb : HttpMessageHandler
         return this;
     }
 
-    private FakeWeb Set(string path, HttpStatusCode status, byte[] body)
+    private FakeWeb Set(string path, HttpStatusCode status, byte[] body, string? contentType = null)
     {
         lock (_routes)
-            _routes[path] = (status, body);
+            _routes[path] = (status, body, contentType);
         return this;
     }
 
@@ -48,7 +48,7 @@ internal sealed class FakeWeb : HttpMessageHandler
     {
         if (OnRequest is { } hook)
             await hook(request).ConfigureAwait(false);
-        (HttpStatusCode Status, byte[] Body) route;
+        (HttpStatusCode Status, byte[] Body, string? ContentType) route;
         lock (_routes)
         {
             Calls++;
@@ -64,7 +64,10 @@ internal sealed class FakeWeb : HttpMessageHandler
             if (!_routes.TryGetValue(request.RequestUri!.AbsolutePath, out route))
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
-        return new HttpResponseMessage(route.Status) { Content = new ByteArrayContent(route.Body) };
+        var content = new ByteArrayContent(route.Body);
+        if (route.ContentType is { } type)
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(type);
+        return new HttpResponseMessage(route.Status) { Content = content };
     }
 
     public static byte[] Png(int width, int height, SKColor color)

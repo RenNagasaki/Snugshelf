@@ -6,15 +6,13 @@
   gap: 0.5rem;
 }
 
-.item-state button[aria-pressed='true'],
-.card-state[aria-pressed='true'] {
+.item-state button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }
 
-.item-state button[aria-pressed='true']:hover:not(:disabled),
-.card-state[aria-pressed='true']:hover:not(:disabled) {
+.item-state button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--accent);
   filter: brightness(1.08);
 }
@@ -43,17 +41,18 @@
 }
 
 .item-rating .star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 2.25rem;
   min-height: 36px;
   padding: 0;
   border: 0;
+  line-height: 1;
+  font-size: 1.125rem;
 }
 
 .item-rating .star[aria-pressed='true'] {
   border-radius: var(--radius-pill);
 }
 
-.card-state {
-  min-width: 2rem;
-  padding: 0.25rem;
-}

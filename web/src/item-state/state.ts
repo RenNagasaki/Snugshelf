@@ -8,7 +8,7 @@ import { applyUserState, type ItemCard, type UserState } from '../ui/items';
 /** Body von `PUT /items/{id}/state`: `null` = unverändert. */
 export type StatePatch = components['schemas']['StatePatch'];
 
-export const emptyPatch: StatePatch = { watched: null, favorite: null, rating: null, clearRating: null };
+export const emptyPatch: StatePatch = { watched: null, favorite: null, rating: null, clearRating: null, watchlist: null };
 
 /** Bewertung 0 bis 100 ↔ 5 Sterne in 20er-Schritten. */
 export const maxStars = 5;
@@ -46,6 +46,7 @@ export function optimisticState(kind: ItemCard['kind'], state: UserState, patch:
     }
   }
   if (patch.favorite !== null) next.favorite = patch.favorite;
+  if (patch.watchlist != null) next.watchlist = patch.watchlist;
   if (patch.clearRating === true) next.rating = null;
   else if (patch.rating !== null) next.rating = patch.rating;
   return next;

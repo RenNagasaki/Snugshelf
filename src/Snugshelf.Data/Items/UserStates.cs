@@ -15,16 +15,18 @@ public sealed record UserStateView(
     int? Rating,
     DateTimeOffset? LastPlayedAt,
     long PositionTicks,
-    int? UnwatchedCount)
+    int? UnwatchedCount,
+    bool Watchlist = false)
 {
     public static UserStateView Empty { get; } = new(false, 0, false, null, null, 0, null);
 }
 
 /// <summary>
 /// <c>PUT /items/{id}/state</c>: <c>null</c> = unverändert. <see cref="Rating"/> 0 bis 100, <see cref="ClearRating"/>
-/// entfernt die Bewertung, beides zusammen → 400 <c>item.state_invalid</c>.
+/// entfernt die Bewertung, beides zusammen → 400 <c>item.state_invalid</c>. <see cref="Watchlist"/> setzt oder nimmt das
+/// Item selbst von der Merkliste (D122), auch bei Serie und Staffel nur das Item.
 /// </summary>
-public sealed record StatePatch(bool? Watched, bool? Favorite, int? Rating, bool? ClearRating);
+public sealed record StatePatch(bool? Watched, bool? Favorite, int? Rating, bool? ClearRating, bool? Watchlist = null);
 
 /// <summary>Ergebnis von <see cref="IUserItemStateService.SetAsync"/>: neuer Status oder Fehlercode samt HTTP-Status.</summary>
 public sealed record StateResult(UserStateView? State, int Status, string? Code = null, string? Message = null);
@@ -89,7 +91,7 @@ public static class UserStates
         {
             int? count = item.Kind is ItemKind.Show or ItemKind.Season ? unwatched.GetValueOrDefault(item.Id) : null;
             result[item.Id] = rows.TryGetValue(item.Id, out var s)
-                ? new UserStateView(s.Watched, s.PlayCount, s.Favorite, s.Rating, s.LastPlayedAt, s.PositionTicks, count)
+                ? new UserStateView(s.Watched, s.PlayCount, s.Favorite, s.Rating, s.LastPlayedAt, s.PositionTicks, count, s.WatchlistAddedAt != null)
                 : UserStateView.Empty with { UnwatchedCount = count };
         }
         return result;

@@ -12,6 +12,23 @@ public sealed class ServerSettings : Entity, IVersioned
     /// <summary>Sprache der Metadaten (TMDB <c>language</c>), wenn die Bibliothek keine eigene hat (<see cref="Metadata.MetadataLanguages"/>).</summary>
     public required string MetadataLanguage { get; set; }
 
+    /// <summary>Hintergrundbild auf Detailseiten (D125), Standard an.</summary>
+    public bool BackdropEnabled { get; set; } = true;
+
+    /// <summary>Titelmusik auf Detailseiten (D125), Standard an. Aus = <c>themeUrl</c> immer leer.</summary>
+    public bool ThemeMusicEnabled { get; set; } = true;
+
+    public const int MaxThemeVolume = 100;
+
+    /// <summary>Lautstärke der Titelmusik 0 bis 100 (D125), Standard 50.</summary>
+    public int ThemeVolume { get; set; } = 50;
+
+    /// <summary>Titelmusik von Serien ohne lokale Datei herunterladen (D125), Standard aus.</summary>
+    public bool ThemeDownload { get; set; }
+
+    /// <summary>Bibliotheken des Hubs <c>featured</c> (D125), leer = alle sichtbaren.</summary>
+    public List<Guid> FeaturedLibraryIds { get; set; } = [];
+
     /// <summary><c>null</c>, solange nie geändert.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 

@@ -18,6 +18,42 @@ const subtitleModes: readonly SubtitleMode[] = ['forced', 'off', 'always', 'fore
 /** Wie `MaxQualities` im Server (keine API-Quelle, bei neuen Werten nachtragen). */
 const maxQualities = ['original', '2160p', '1080p', '720p', '480p'] as const;
 
+/**
+ * Titelmelodie für den eigenen User an oder aus (D125). `PUT /users/me` setzt fehlende `playbackPrefs` auf den Standard,
+ * deshalb gehen die vorhandenen mit.
+ */
+function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
+  const { t } = useTranslation();
+  const { api } = useServices();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <div className="card">
+      <h3>{t('account.theme.title')}</h3>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            const themeMusic = e.target.checked;
+            setError(null);
+            void (async () => {
+              try {
+                const me = unwrap(await api.PUT('/api/v1/users/me', { body: { playbackPrefs: prefs ?? null, themeMusic } }));
+                queryClient.setQueryData(['users', 'me'], me);
+              } catch (err: unknown) {
+                setError(err);
+              }
+            })();
+          }}
+        />
+        {t('account.theme.label')}
+      </label>
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
 /** Spurwahl-Präferenzen (`playbackPrefs` über `PUT /users/me`): Audio- und Untertitelsprache, Untertitelmodus, Qualität. */
 function PlaybackPreferences({ prefs }: { readonly prefs: PlaybackPrefs | null | undefined }) {
   const { t } = useTranslation();
@@ -203,6 +239,7 @@ export function AccountPage() {
         </dl>
       )}
       {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
+      {me.data && <ThemeMusicPreference on={me.data.themeMusic !== false} prefs={me.data.playbackPrefs} />}
       <p>
         <Link to="/keeps">{t('account.keepsLink')}</Link>
       </p>

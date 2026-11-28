@@ -1,0 +1,29 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Snugshelf.Core.Entities;
+
+namespace Snugshelf.Data.Configurations;
+
+internal sealed class PlaylistConfiguration : IEntityTypeConfiguration<Playlist>
+{
+    public void Configure(EntityTypeBuilder<Playlist> builder)
+    {
+        builder.ToTable("Playlist");
+        builder.Property(p => p.Name).HasMaxLength(Playlist.MaxNameLength);
+        builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => p.UserId);
+    }
+}
+
+internal sealed class PlaylistEntryConfiguration : IEntityTypeConfiguration<PlaylistEntry>
+{
+    public void Configure(EntityTypeBuilder<PlaylistEntry> builder)
+    {
+        builder.ToTable("PlaylistEntry");
+        builder.HasOne<Playlist>().WithMany().HasForeignKey(e => e.PlaylistId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(e => new { e.PlaylistId, e.Position });
+        builder.HasIndex(e => new { e.PlaylistId, e.ItemId }).IsUnique();
+        builder.HasIndex(e => e.ItemId);
+    }
+}

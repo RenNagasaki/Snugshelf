@@ -17,6 +17,15 @@ public sealed class TextKeysTests
         Assert.Equal(expected, TextKeys.Fold(input));
 
     [Theory]
+    [InlineData("Jean-Luc Picard", " jean luc picard")]
+    [InlineData("  Zoë  Saldaña ", " zoe saldana")]
+    [InlineData("O'Brien (II)", " o brien ii")]
+    [InlineData("---", "")]
+    [InlineData(null, "")]
+    public void Word_key_puts_a_space_before_every_folded_word(string? input, string expected) =>
+        Assert.Equal(expected, TextKeys.WordKey(input));
+
+    [Theory]
     [InlineData("Der Ölprinz", "DER OLPRINZ")]
     [InlineData("The Matrix", "THE MATRIX")]
     [InlineData("Ärger im Paradies", "ARGER IM PARADIES")]

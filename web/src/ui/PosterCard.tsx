@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useItemSlots } from '../item/slots';
 import { formatDay, watchedPercent } from './format';
 import { Image } from './Image';
+import { PreviewFrames, usePreview } from './PreviewSlideshow';
 import type { ItemCard } from './items';
 import './media.css';
 
@@ -42,10 +43,15 @@ export function PosterCard({ card }: { readonly card: ItemCard }) {
   const unwatched = state.unwatchedCount === null ? 0 : Number(state.unwatchedCount);
   const subtitle = cardSubtitle(card);
   const percent = state.watched || Number(state.positionTicks) <= 0 ? null : watchedPercent(state.positionTicks, card.runtimeSeconds);
+  const preview = usePreview(card.id);
+  const previewable = card.kind === 'movie' || card.kind === 'episode';
   return (
-    <article className="poster-card" aria-label={card.title}>
+    <article className="poster-card" aria-label={card.title} {...(previewable ? preview.handlers : {})}>
       <Link to="/item/$id" params={{ id: card.id }} className="poster-link">
-        <Image image={card.poster} alt="" />
+        <span className="poster-media">
+          <Image image={card.poster} alt="" />
+          {(card.kind === 'movie' || card.kind === 'episode') && <PreviewFrames urls={preview.urls} frame={preview.frame} />}
+        </span>
         <span className="poster-title">{card.title}</span>
         {subtitle !== null && <span className="poster-subtitle">{subtitle}</span>}
       </Link>

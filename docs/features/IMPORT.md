@@ -159,7 +159,7 @@ Regel für `SourcePath` und das Rückwärts-Mapping: Trenner der Quell-Plattform
       "externalIds": { "tmdb": "…", "tvdb": "…", "imdb": "…" },
       "show": { "externalIds": { "tvdb": "…" } }, "season": 1, "episode": 2,
       "watched": true, "watchedChangedAt": "…", "positionTicks": 0,
-      "rating": 80, "favorite": false,
+      "rating": 80, "favorite": false, "watchlistAddedAt": null,
       "plays": [ { "playedAt": "2026-10-01T20:15:00Z", "origin": "Session" } ]
     },
     {

@@ -5,22 +5,50 @@ using Entity = Snugshelf.Core.Entities.ServerSettings;
 
 namespace Snugshelf.Server.Settings;
 
-/// <summary>Serverweite Einstellungen aus der DB (D120).</summary>
-public sealed record ServerSettingsView(string MetadataLanguage, DateTimeOffset? UpdatedAt)
-{
-    public static ServerSettingsView From(Entity s) => new(s.MetadataLanguage, s.UpdatedAt);
-}
+/// <summary>
+/// Serverweite Einstellungen aus der DB (D120, D125). <see cref="FeaturedLibraryIds"/> leer = alle Bibliotheken, gelöschte
+/// Bibliotheken fallen beim Lesen heraus.
+/// </summary>
+public sealed record ServerSettingsView(
+    string MetadataLanguage,
+    DateTimeOffset? UpdatedAt,
+    bool BackdropEnabled,
+    bool ThemeMusicEnabled,
+    int ThemeVolume,
+    bool ThemeDownload,
+    IReadOnlyList<Guid> FeaturedLibraryIds);
 
-/// <summary>Ersetzt alle Einstellungen. <c>metadataLanguage</c> ist ein Tag wie <c>de</c> oder <c>de-DE</c>.</summary>
-public sealed record ServerSettingsUpdate(string MetadataLanguage);
+/// <summary>
+/// Ersetzt die Einstellungen. <c>metadataLanguage</c> ist ein Tag wie <c>de</c> oder <c>de-DE</c>. Die Felder aus D125 dürfen
+/// fehlen (<c>null</c>), dann bleibt der gespeicherte Wert.
+/// </summary>
+public sealed record ServerSettingsUpdate(
+    string MetadataLanguage,
+    bool? BackdropEnabled = null,
+    bool? ThemeMusicEnabled = null,
+    int? ThemeVolume = null,
+    bool? ThemeDownload = null,
+    IReadOnlyList<Guid>? FeaturedLibraryIds = null);
+
+/// <summary>Was jeder angemeldete Client für Detailseiten braucht (D125, <c>GET /playback/presentation</c>).</summary>
+public sealed record PresentationSettings(bool BackdropEnabled, bool ThemeMusicEnabled, int ThemeVolume);
 
 public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> contexts, TimeProvider time)
 {
+    public const int MaxFeaturedLibraries = 100;
+
     public async Task<ServerSettingsView> GetAsync(CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == Entity.SingletonId, cancellationToken).ConfigureAwait(false);
-        return ServerSettingsView.From(row);
+        return await ViewAsync(db, row, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<PresentationSettings> PresentationAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await db.ServerSettings.AsNoTracking().Where(s => s.Id == Entity.SingletonId)
+            .Select(s => new PresentationSettings(s.BackdropEnabled, s.ThemeMusicEnabled, s.ThemeVolume)).SingleAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -32,20 +60,48 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
         ArgumentNullException.ThrowIfNull(update);
         if (!MetadataLanguages.IsValid(update.MetadataLanguage))
             return (null, $"metadataLanguage '{update.MetadataLanguage}' is not a language tag like de or de-DE.");
+        if (update.ThemeVolume is < 0 or > Entity.MaxThemeVolume)
+            return (null, $"themeVolume is 0 to {Entity.MaxThemeVolume}.");
+        var featured = update.FeaturedLibraryIds?.Distinct().ToList();
+        if (featured is { Count: > MaxFeaturedLibraries })
+            return (null, $"featuredLibraryIds has at most {MaxFeaturedLibraries} entries.");
         for (var attempt = 0; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            if (featured is { Count: > 0 })
+            {
+                var known = await db.Libraries.AsNoTracking().Where(l => featured.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+                var unknown = featured.Where(id => !known.Contains(id)).ToList();
+                if (unknown.Count > 0)
+                    return (null, $"featuredLibraryIds: library {unknown[0]} does not exist.");
+            }
             var row = await db.ServerSettings.SingleAsync(s => s.Id == Entity.SingletonId, cancellationToken).ConfigureAwait(false);
             row.MetadataLanguage = update.MetadataLanguage;
+            row.BackdropEnabled = update.BackdropEnabled ?? row.BackdropEnabled;
+            row.ThemeMusicEnabled = update.ThemeMusicEnabled ?? row.ThemeMusicEnabled;
+            row.ThemeVolume = update.ThemeVolume ?? row.ThemeVolume;
+            row.ThemeDownload = update.ThemeDownload ?? row.ThemeDownload;
+            if (featured is not null)
+                row.FeaturedLibraryIds = featured;
             row.UpdatedAt = time.GetUtcNow();
             try
             {
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                return (ServerSettingsView.From(row), null);
+                return (await ViewAsync(db, row, cancellationToken).ConfigureAwait(false), null);
             }
             catch (DbUpdateConcurrencyException) when (attempt < 2)
             {
             }
         }
+    }
+
+    private static async Task<ServerSettingsView> ViewAsync(SnugshelfDbContext db, Entity row, CancellationToken cancellationToken)
+    {
+        var ids = row.FeaturedLibraryIds;
+        var existing = ids.Count == 0
+            ? []
+            : await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ServerSettingsView(row.MetadataLanguage, row.UpdatedAt, row.BackdropEnabled, row.ThemeMusicEnabled, row.ThemeVolume, row.ThemeDownload,
+            [.. ids.Where(existing.Contains)]);
     }
 }

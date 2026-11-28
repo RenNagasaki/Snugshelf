@@ -27,6 +27,17 @@ public sealed class MediaVersion : Entity
 
     public DateTimeOffset? RemovedAt { get; set; }
 
+    /// <summary>
+    /// Vorschaubilder unter <c>{Paths:Cache}/trickplay/{Id}</c> (D126): <c>null</c> = noch nicht erzeugt, <c>0</c> = ohne
+    /// Laufzeit oder gescheitert (kein erneuter Versuch, bis sich <see cref="TrickplaySource"/> ändert oder ein Admin neu baut).
+    /// </summary>
+    public int? TrickplayCount { get; set; }
+
+    public DateTimeOffset? TrickplayAt { get; set; }
+
+    /// <summary>Datei, Größe und mtime der Quelle beim Erzeugen (<c>TrickplaySources.Of</c>), eine Änderung erzeugt neu.</summary>
+    public string? TrickplaySource { get; set; }
+
     public List<MediaFile> Files { get; } = [];
 }
 

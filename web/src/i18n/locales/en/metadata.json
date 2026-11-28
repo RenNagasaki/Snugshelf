@@ -58,7 +58,8 @@
       "match_invalid": "The match needs a provider (tmdb, imdb, tvdb) with a valid ID.",
       "conflict": "The item was changed in the meantime. Please reload.",
       "cursor_invalid": "The page position is not valid. Please reload.",
-      "protected": "This item has an admin lock against deletion. Remove the lock first."
+      "protected": "This item has an admin lock against deletion. Remove the lock first.",
+      "nothing_to_play": "There is nothing to play here yet: no episode with a file."
     },
     "image": {
       "not_found": "This image does not exist.",

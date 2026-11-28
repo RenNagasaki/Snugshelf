@@ -8,7 +8,16 @@
       "metadataLanguage": "Sprache der Metadaten",
       "metadataLanguageHint": "Titel, Beschreibungen und Poster von TMDB in dieser Sprache, Englisch, wo TMDB keine Übersetzung hat. Eine Bibliothek kann eine eigene Sprache wählen.",
       "save": "Speichern",
-      "saved": "Gespeichert. Vorhandene Metadaten ändern sich nach „Metadaten aktualisieren“ auf der Seite Bibliotheken."
+      "saved": "Gespeichert. Vorhandene Metadaten ändern sich nach „Metadaten aktualisieren“ auf der Seite Bibliotheken.",
+      "presentation": "Darstellung",
+      "backdrop": "Unscharfes Hintergrundbild auf Detail- und Startseite",
+      "themeMusic": "Titelmelodie auf Film- und Serienseiten abspielen",
+      "themeVolume": "Lautstärke der Titelmelodie: {{volume}} %",
+      "themeDownload": "Titelmelodien für Serien automatisch laden",
+      "themeHint": "Eine theme.mp3 im Film- oder Serienordner hat immer Vorrang. Der Download holt Serienmelodien einmal je Serie nach TVDB-ID von einem Fremddienst; User können die Titelmelodie im Konto abschalten.",
+      "featured": "Bibliotheken in „Neu auf deinem Regal“",
+      "featuredHint": "Keine gewählt = alle Bibliotheken.",
+      "savedPlain": "Gespeichert."
     }
   }
 }

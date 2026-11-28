@@ -45,6 +45,7 @@ public static class CoreUserDeletionSteps
         new SecurityAuditStep(),
         new History.HistoryUserDeletionStep(),
         new Import.ImportUserDeletionStep(),
+        new Playlists.PlaylistUserDeletionStep(),
     ];
 
     /// <summary><c>Device</c> löschen, <c>RefreshToken</c> hängen per FK <c>CASCADE</c> daran (D57).</summary>

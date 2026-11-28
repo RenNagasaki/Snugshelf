@@ -110,6 +110,8 @@ public static class MetadataLinks
                 }
                 people[cacheKey] = person;
             }
+            if (credit.ProfilePath is { Length: > 0 and <= Person.MaxProfilePathLength } photo && person.ProfilePath != photo)
+                person.ProfilePath = photo;
             var role = credit.Role is { Length: > Credit.MaxRoleLength } r ? r[..Credit.MaxRoleLength] : credit.Role;
             db.Credits.Add(new Credit { ItemId = itemId, PersonId = person.Id, Kind = credit.Kind, Role = role, Order = order++ });
         }

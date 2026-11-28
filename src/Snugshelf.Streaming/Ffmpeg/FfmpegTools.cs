@@ -48,7 +48,11 @@ public static class FfmpegTools
     /// Ein Abbruch über <paramref name="cancellationToken"/> wirft <see cref="OperationCanceledException"/>, ein Timeout
     /// liefert <see cref="ProcessResult.TimedOut"/>.
     /// </summary>
-    public static async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public static Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RunAsync(executable, arguments, timeout, lowPriority: false, cancellationToken);
+
+    /// <summary>Wie oben, mit <paramref name="lowPriority"/> läuft der Prozess unter niedriger Priorität (Hintergrundarbeit wie Trickplay, D126).</summary>
+    public static async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, TimeSpan timeout, bool lowPriority, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(executable);
         ArgumentNullException.ThrowIfNull(arguments);
@@ -66,6 +70,8 @@ public static class FfmpegTools
         limit.CancelAfter(timeout);
         using var process = new Process { StartInfo = start };
         process.Start();
+        if (lowPriority)
+            Lower(process);
         var errors = ReadTailAsync(process.StandardError, CancellationToken.None);
         try
         {
@@ -120,6 +126,18 @@ public static class FfmpegTools
         catch (System.ComponentModel.Win32Exception)
         {
             // Kein Zugriff mehr, der Prozess ist weg.
+        }
+    }
+
+    private static void Lower(Process process)
+    {
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+        {
+            // Schon beendet oder nicht erlaubt: läuft dann mit normaler Priorität.
         }
     }
 

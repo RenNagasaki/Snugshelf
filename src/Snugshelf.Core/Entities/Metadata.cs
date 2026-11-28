@@ -53,6 +53,19 @@ public sealed class Person : Entity
     public required string NameKey { get; set; }
 
     public string? TmdbId { get; set; }
+
+    public const int MaxProfilePathLength = 100;
+
+    /// <summary>TMDB-Pfad des Fotos (<c>/abc.jpg</c>, D124), Snugshelf reicht es durch, der Browser spricht nie mit TMDB.</summary>
+    public string? ProfilePath { get; set; }
+
+    public const int MaxSearchKeyLength = 300;
+
+    /// <summary>
+    /// Gefaltete Wörter des Namens mit führendem Leerzeichen je Wort (<c>" tom hanks"</c>, D124), Suche per
+    /// <c>Contains(" " + wort)</c> auf beiden Providern. Setzt nur <c>SnugshelfDbContext</c> beim Speichern.
+    /// </summary>
+    public string SearchKey { get; set; } = "";
 }
 
 /// <summary>Mitwirkung einer Person an einem Item. Je Item sortiert nach <see cref="Order"/>.</summary>

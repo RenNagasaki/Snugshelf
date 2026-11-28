@@ -1,0 +1,10 @@
+{
+  "people": {
+    "appearsIn": "Spielt mit in"
+  },
+  "errors": {
+    "person": {
+      "not_found": "Diese Person spielt in nichts mit, was du sehen kannst."
+    }
+  }
+}

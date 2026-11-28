@@ -2,6 +2,9 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image } from '../../ui/Image';
+import { PageBackdrop } from '../../ui/PageBackdrop';
+import { PersonCard } from '../../ui/PersonCard';
+import { ItemThemeMusic } from '../../ui/ThemeMusic';
 import { useItemDetail } from '../../ui/itemDetail';
 import type { ItemDetail } from '../../ui/items';
 import { EpisodeList, SeasonTabs } from './Episodes';
@@ -63,7 +66,7 @@ function Facts({ item }: { readonly item: ItemDetail }) {
   );
 }
 
-/** Besetzung und Stab aus `credits` (Darsteller mit Rolle). */
+/** Besetzung als Fotoreihe nach Relevanz (D124, bei Episoden erst die Serie, dann Gäste), darunter der Stab als Liste. */
 function Credits({ item }: { readonly item: ItemDetail }) {
   const { t } = useTranslation();
   const credits = listOf(item.credits);
@@ -74,14 +77,16 @@ function Credits({ item }: { readonly item: ItemDetail }) {
     <section className="credits" aria-labelledby="item-credits">
       <h3 id="item-credits">{t('item.credits')}</h3>
       {cast.length > 0 && (
-        <ul aria-label={t('item.cast')}>
+        <ul className="person-row" aria-label={t('item.cast')}>
           {cast.map((c, i) => (
-            <li key={`${c.name}-${String(i)}`}>{c.role === null || c.role === '' ? c.name : t('item.asRole', { name: c.name, role: c.role })}</li>
+            <li key={`${c.personId}-${String(i)}`}>
+              <PersonCard id={c.personId} name={c.name} photoUrl={c.photoUrl} detail={c.role} />
+            </li>
           ))}
         </ul>
       )}
       {crew.length > 0 && (
-        <ul aria-label={t('item.crew')}>
+        <ul className="crew" aria-label={t('item.crew')}>
           {crew.map((c, i) => (
             <li key={`${c.name}-${String(i)}`}>
               {c.name} ({t(`item.creditKinds.${c.kind}`)})
@@ -135,7 +140,8 @@ export function ItemDetailView({ item, actions, panels }: { readonly item: ItemD
   return (
     <article className="item-page">
       <Breadcrumbs item={item} />
-      {backdrop !== null && <Image image={backdrop} alt="" ratio="backdrop" sizes="100vw" className="item-backdrop" />}
+      <PageBackdrop image={backdrop ?? imageOf(item.images, 'poster')} />
+      <ItemThemeMusic url={item.themeUrl} />
       <div className="item-head">
         {poster !== null && (
           <div className="item-poster">

@@ -6,11 +6,11 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
-import { itemKeys, type ItemCard, type ItemDetail, type UserState } from '../ui/items';
-import { CardStateActions, ItemStateActions } from './ItemStateActions';
+import { itemKeys, type ItemDetail, type UserState } from '../ui/items';
+import { ItemStateActions } from './ItemStateActions';
 import { isWatched, optimisticState, ratingToStars, starsToRating, emptyPatch } from './state';
 
-const state: UserState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 5, unwatchedCount: null };
+const state: UserState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 5, unwatchedCount: null };
 
 describe('state', () => {
   it('Sterne ↔ Bewertung in 20er-Schritten', () => {
@@ -36,6 +36,7 @@ describe('state', () => {
     expect(optimisticState('show', { ...state, unwatchedCount: 4 }, { ...emptyPatch, watched: true }).unwatchedCount).toBe(0);
     expect(optimisticState('show', { ...state, unwatchedCount: 0 }, { ...emptyPatch, watched: false }).unwatchedCount).toBe(0);
     expect(optimisticState('movie', state, emptyPatch)).toEqual(state);
+    expect(optimisticState('show', state, { ...emptyPatch, watchlist: true }).watchlist).toBe(true);
   });
 });
 
@@ -97,7 +98,20 @@ describe('ItemStateActions', () => {
     await waitFor(() => {
       expect(client.getQueryData<ItemDetail>(itemKeys.detail('item-1'))?.userState.playCount).toBe(2);
     });
-    expect(bodies).toEqual([{ watched: true, favorite: null, rating: null, clearRating: null }]);
+    expect(bodies).toEqual([{ watched: true, favorite: null, rating: null, clearRating: null, watchlist: null }]);
+  });
+
+  it('Merkliste: sendet nur watchlist und zeigt den Knopf gedrückt (D122)', async () => {
+    const bodies: unknown[] = [];
+    renderDetail(async (request) => {
+      bodies.push(await request.json());
+      return json({ ...state, watchlist: true });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Watchlist' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Watchlist' }).getAttribute('aria-pressed')).toBe('true');
+    });
+    expect(bodies).toEqual([{ watched: null, favorite: null, rating: null, clearRating: null, watchlist: true }]);
   });
 
   it('nimmt den Stand bei einem Fehler zurück und zeigt den Text', async () => {
@@ -111,17 +125,5 @@ describe('ItemStateActions', () => {
   it('nicht angemeldet: nichts', () => {
     renderDetail(() => json({}), { status: 'signedOut', revoked: false });
     expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  it('Karte: Gesehen-Schalter mit Titel', () => {
-    const card = { ...detail, userState: { ...state, watched: true } } as unknown as ItemCard;
-    render(
-      <ServicesProvider services={services(() => json({}), signedIn)}>
-        <QueryClientProvider client={new QueryClient()}>
-          <CardStateActions card={card} />
-        </QueryClientProvider>
-      </ServicesProvider>,
-    );
-    expect(screen.getByRole('button', { name: 'Watched: Big Buck Bunny' }).getAttribute('aria-pressed')).toBe('true');
   });
 });

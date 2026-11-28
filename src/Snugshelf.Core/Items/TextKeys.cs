@@ -86,6 +86,32 @@ public static class TextKeys
         return string.Join(' ', parts);
     }
 
+    /// <summary>
+    /// Gefaltete Wörter mit je einem führenden Leerzeichen (<c>"Jean-Luc Picard"</c> → <c>" jean luc picard"</c>, D124): jedes
+    /// Zeichen außer Buchstabe und Ziffer trennt. Ein Wort beginnt mit <c>t</c>, wenn der Schlüssel <c>" " + t</c> enthält.
+    /// </summary>
+    public static string WordKey(string? text)
+    {
+        var folded = Fold(text);
+        var builder = new StringBuilder(folded.Length + 1);
+        var inWord = false;
+        foreach (var c in folded)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                if (!inWord)
+                    builder.Append(' ');
+                builder.Append(c);
+                inWord = true;
+            }
+            else
+            {
+                inWord = false;
+            }
+        }
+        return builder.ToString();
+    }
+
     /// <summary>Buchstabe der A–Z-Leiste: <c>A</c> bis <c>Z</c>, alles andere <c>#</c>.</summary>
     public static char Letter(string sortKey)
     {

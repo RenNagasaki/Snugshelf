@@ -221,7 +221,8 @@ public sealed record UserExportItem(
     bool? Favorite,
     JsonObject? SourceExternalIds,
     ImportedSourceState? SourceState,
-    IReadOnlyList<UserExportPlay> Plays);
+    IReadOnlyList<UserExportPlay> Plays,
+    DateTimeOffset? WatchlistAddedAt = null);
 
 public sealed record UserExportUser(string Name, string? Locale);
 

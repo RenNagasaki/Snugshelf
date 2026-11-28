@@ -156,7 +156,8 @@ public sealed class UserExporter
                 state?.Favorite,
                 null,
                 null,
-                [.. (eventsByItem.GetValueOrDefault(id) ?? []).Select(e => new UserExportPlay(e.PlayedAt, e.Origin))]));
+                [.. (eventsByItem.GetValueOrDefault(id) ?? []).Select(e => new UserExportPlay(e.PlayedAt, e.Origin))],
+                state?.WatchlistAddedAt));
         }
         return result;
     }

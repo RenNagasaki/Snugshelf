@@ -12,19 +12,22 @@
     "remaining_other": "{{count}} min left",
     "continueMore": "More to continue",
     "fresh": "Fresh on the shelf",
-    "filterLabel": "Filter by type",
-    "filter": {
-      "all": "All",
-      "movies": "Movies",
-      "shows": "Shows"
-    }
+    "carousel": "carousel",
+    "slide": "slide",
+    "slideOf": "{{n}} of {{count}}",
+    "carouselPause": "Pause rotation",
+    "carouselResume": "Resume rotation",
+    "carouselPrevious": "Previous",
+    "carouselNext": "Next",
+    "carouselPick": "Choose a title"
   },
   "browse": {
     "hubs": {
       "recently-added": "Recently added in {{library}}",
       "continue-watching": "Continue watching",
       "next-up": "Next up",
-      "soon-deleted": "Leaving soon"
+      "soon-deleted": "Leaving soon",
+      "watchlist": "Watchlist"
     },
     "grid": {
       "filters": "Filters and sorting",

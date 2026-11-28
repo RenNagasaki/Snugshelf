@@ -26,6 +26,33 @@ public sealed class DatabaseMigrator(IDbContextFactory<SnugshelfDbContext> conte
         await using var context = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         await BackfillTextKeysAsync(cancellationToken).ConfigureAwait(false);
+        await BackfillPersonKeysAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Trägt <see cref="Person.SearchKey"/> für Personen vor der Migration <c>AddCastPhotosAndThemes</c> nach (D124), wie
+    /// <see cref="BackfillTextKeysAsync"/>: Faltung im Code, danach ohne Treffer.
+    /// </summary>
+    public async Task<int> BackfillPersonKeysAsync(CancellationToken cancellationToken)
+    {
+        var skipped = new HashSet<Guid>();
+        var updated = 0;
+        while (true)
+        {
+            await using var context = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            var skip = skipped.ToList();
+            var people = await context.People.Where(p => p.SearchKey == "" && !skip.Contains(p.Id)).OrderBy(p => p.Id)
+                .Take(TextKeyBatchSize).ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (people.Count == 0)
+                return updated;
+            foreach (var person in people)
+            {
+                SnugshelfDbContext.ApplySearchKey(person);
+                if (person.SearchKey.Length == 0)
+                    skipped.Add(person.Id);
+            }
+            updated += await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Batch-Größe beim Nachtragen von <see cref="Item.SortKey"/> und <see cref="Item.SearchText"/>.</summary>

@@ -7,6 +7,7 @@ using Snugshelf.Streaming.Playback;
 using Snugshelf.Streaming.Progress;
 using Snugshelf.Streaming.Sessions;
 using Snugshelf.Streaming.Transcoding;
+using Snugshelf.Streaming.Trickplay;
 
 namespace Snugshelf.Streaming;
 
@@ -15,7 +16,7 @@ namespace Snugshelf.Streaming;
 /// Direct Play, Register ohne Limits, URL-Fabrik für <c>/files</c>, kein Transcode). Die Pläne ersetzen sie in ihrer
 /// eigenen Modul-Methode (Welle 0b, H-10), die hier nach den Welle-0-Registrierungen fest aufgerufen wird:
 /// <c>AddSnugshelfSessions</c> (<c>m3-sessions</c>), <c>AddSnugshelfDirectPlay</c> (<c>m3-direct</c>),
-/// <c>AddSnugshelfTranscoding</c> (<c>m3-transcode</c>), <c>AddSnugshelfProgress</c> (<c>m3-progress</c>, M3 Welle 0d). Der zuletzt registrierte Dienst gewinnt, URL-Fabriken kommen dazu.
+/// <c>AddSnugshelfTranscoding</c> (<c>m3-transcode</c>), <c>AddSnugshelfProgress</c> (<c>m3-progress</c>, M3 Welle 0d), <c>AddSnugshelfTrickplay</c> (D126). Der zuletzt registrierte Dienst gewinnt, URL-Fabriken kommen dazu.
 /// Endpunkte, Schreibpuffer und Timer liegen im Host.
 /// </summary>
 public static class StreamingModule
@@ -41,6 +42,7 @@ public static class StreamingModule
         services.AddSnugshelfDirectPlay();
         services.AddSnugshelfTranscoding();
         services.AddSnugshelfProgress();
+        services.AddSnugshelfTrickplay();
         return services;
     }
 

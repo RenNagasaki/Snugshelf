@@ -8,7 +8,16 @@
       "metadataLanguage": "Metadata language",
       "metadataLanguageHint": "Titles, descriptions and posters from TMDB in this language, English where TMDB has no translation. A library can choose its own language.",
       "save": "Save",
-      "saved": "Saved. Existing metadata changes after “Refresh metadata” on the libraries page."
+      "saved": "Saved. Existing metadata changes after “Refresh metadata” on the libraries page.",
+      "presentation": "Presentation",
+      "backdrop": "Blurred background image on item pages and the home page",
+      "themeMusic": "Play theme music on movie and show pages",
+      "themeVolume": "Theme music volume: {{volume}} %",
+      "themeDownload": "Download theme music for shows automatically",
+      "themeHint": "A theme.mp3 in the movie or show folder always wins. The download fetches show themes by TVDB ID from a third-party service once per show; users can switch theme music off in their account.",
+      "featured": "Libraries in “New on your shelf”",
+      "featuredHint": "None selected = all libraries.",
+      "savedPlain": "Saved."
     }
   }
 }

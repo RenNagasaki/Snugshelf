@@ -46,6 +46,10 @@
         "480p": "480p"
       }
     },
-    "keepsLink": "Meine Behalten-Markierungen"
+    "keepsLink": "Meine Behalten-Markierungen",
+    "theme": {
+      "title": "Titelmelodie",
+      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
+    }
   }
 }

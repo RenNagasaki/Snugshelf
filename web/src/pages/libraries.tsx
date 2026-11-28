@@ -180,6 +180,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
   const queries = useQueryClient();
   const [scanJob, setScanJob] = useState<string | null>(null);
   const [refreshJob, setRefreshJob] = useState<string | null>(null);
+  const [trickplayJob, setTrickplayJob] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const path = { params: { path: { id: library.id } } };
   const run = useMutation({
@@ -195,6 +196,12 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
   const refresh = () => {
     run.mutate(async () => {
       setRefreshJob(unwrap(await api.POST('/api/v1/libraries/{id}/refresh', path)).jobId);
+    });
+  };
+  // Vorschaubilder für das Überfahren neu erzeugen (D126), auch für Dateien, die früher scheiterten.
+  const trickplay = () => {
+    run.mutate(async () => {
+      setTrickplayJob(unwrap(await api.POST('/api/v1/libraries/{id}/trickplay', path)).jobId);
     });
   };
   const remove = () => {
@@ -230,6 +237,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
         )}
         {scanJob !== null && <JobStatus key={scanJob} id={scanJob} label={t('admin.libraries.scanJob', { name: library.name })} />}
         {refreshJob !== null && <JobStatus key={refreshJob} id={refreshJob} label={t('admin.libraries.refreshJob', { name: library.name })} />}
+        {trickplayJob !== null && <JobStatus key={trickplayJob} id={trickplayJob} label={t('admin.libraries.trickplayJob', { name: library.name })} />}
         <ErrorText error={run.error} />
       </td>
       <td className="actions">
@@ -247,6 +255,9 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
             </button>
             <button type="button" onClick={refresh} disabled={run.isPending} aria-label={t('admin.libraries.refreshFor', { name: library.name })}>
               {t('admin.libraries.refresh')}
+            </button>
+            <button type="button" onClick={trickplay} disabled={run.isPending} aria-label={t('admin.libraries.trickplayFor', { name: library.name })}>
+              {t('admin.libraries.trickplay')}
             </button>
             {confirming ? (
               <span className="confirm">

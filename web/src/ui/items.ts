@@ -178,6 +178,8 @@ export function applyItemEvent(client: QueryClient, event: ServerEvent): void {
           queryKey: itemKeys.all,
           predicate: (query) => hasItem(query, ids),
         });
+      // Merkliste, Weiterschauen und Nächste Folge können ein Item aufnehmen, das die Startseite noch nicht zeigt (D122).
+      if (ids.size > 0) void client.invalidateQueries({ queryKey: itemKeys.home() });
       break;
     }
     case ItemEventTypes.cleanupCandidate: {

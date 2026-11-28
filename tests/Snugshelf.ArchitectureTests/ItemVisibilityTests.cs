@@ -39,6 +39,7 @@ public class ItemVisibilityTests
         ["Snugshelf.Metadata.Refresh.MetadataRefresher"] = "Refresh und Match, Job",
         ["Snugshelf.Metadata.Refresh.MetadataRefreshJobHandler"] = "Refresh, Job",
         ["Snugshelf.Metadata.Items.ItemService"] = "Admin-Sicht von /items (M1 nur Admins). Die User-Sicht ab M2 nimmt VisibleItemsFor",
+        ["Snugshelf.Metadata.Housekeeping.ThemeCacheStep"] = "housekeeping: heruntergeladene Titelmusik ohne Item, auch entfernte Items zählen (D125, D126), Job",
         ["Snugshelf.Server.Libraries.LibraryService"] = "Admin: Bibliotheken verwalten (Zähler beim Entfernen)",
     };
 

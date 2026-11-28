@@ -1193,6 +1193,20 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(20000)
                         .HasColumnType("character varying(20000)");
 
+                    b.Property<string>("ThemePath")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<long?>("ThemeSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ThemeSource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("ThemeUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -1638,6 +1652,16 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<TimeSpan?>("Runtime")
                         .HasColumnType("interval");
 
+                    b.Property<DateTimeOffset?>("TrickplayAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("TrickplayCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TrickplaySource")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("VideoRange")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
@@ -1702,6 +1726,15 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ProfilePath")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SearchKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<string>("TmdbId")
                         .HasMaxLength(200)
@@ -1852,6 +1885,65 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("PlaybackSession", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.Playlist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Playlist", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.PlaylistEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PlaylistId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("PlaylistId", "ItemId")
+                        .IsUnique();
+
+                    b.HasIndex("PlaylistId", "Position");
+
+                    b.ToTable("PlaylistEntry", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1950,10 +2042,27 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("BackdropEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("FeaturedLibraryIds")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
                     b.Property<string>("MetadataLanguage")
                         .IsRequired()
                         .HasMaxLength(5)
                         .HasColumnType("character varying(5)");
+
+                    b.Property<bool>("ThemeDownload")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ThemeMusicEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ThemeVolume")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1970,7 +2079,12 @@ namespace Snugshelf.Data.Postgres.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-000000000002"),
+                            BackdropEnabled = true,
+                            FeaturedLibraryIds = "",
                             MetadataLanguage = "en-US",
+                            ThemeDownload = false,
+                            ThemeMusicEnabled = true,
+                            ThemeVolume = 50,
                             Version = 0L
                         });
                 });
@@ -2129,6 +2243,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<bool>("ThemeMusicMuted")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("TokenGeneration")
                         .HasColumnType("bigint");
 
@@ -2161,6 +2278,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                             NameKey = "system:deleted",
                             PasswordHash = "",
                             Role = "User",
+                            ThemeMusicMuted = false,
                             TokenGeneration = 0L,
                             UnratedPolicy = "Hide",
                             Version = 0L
@@ -2201,6 +2319,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset?>("WatchedChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("WatchlistAddedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("UserId", "ItemId");
@@ -2694,6 +2815,30 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.Playlist", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.PlaylistEntry", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Playlist", null)
+                        .WithMany()
+                        .HasForeignKey("PlaylistId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

@@ -1,4 +1,4 @@
-import { CardStateActions, ItemStateActions } from '../item-state/ItemStateActions';
+import { CardWatchlistAction, ItemStateActions } from '../item-state/ItemStateActions';
 import type { ItemSlots } from '../item/slots';
 import type { NavEntry } from './root';
 
@@ -12,5 +12,5 @@ export const nav: readonly NavEntry[] = [];
 
 export const slots: ItemSlots = {
   actions: [{ order: 10, Component: ItemStateActions }],
-  cardActions: [{ order: 10, Component: CardStateActions }],
+  cardActions: [{ order: 10, Component: CardWatchlistAction }],
 };

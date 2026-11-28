@@ -36,9 +36,9 @@ public sealed partial class NightlyChain(
     /// <summary>Ab so vielen ausgesetzten Nächten (insgesamt, <c>AdminNotice.Count</c>) steigt der Hinweis auf <c>Error</c>.</summary>
     public const int ErrorAfterNights = 7;
 
-    /// <summary>Reihenfolge aus D57.</summary>
+    /// <summary>Reihenfolge aus D57, <c>trickplay</c> (D126) zuletzt, weil er beim ersten Lauf Stunden braucht.</summary>
     public static IReadOnlyList<string> Links { get; } =
-        [JobKinds.Backup, JobKinds.Housekeeping, JobKinds.TrashPurge, JobKinds.CleanupImportOrphans, JobKinds.DbMaintenance];
+        [JobKinds.Backup, JobKinds.Housekeeping, JobKinds.TrashPurge, JobKinds.CleanupImportOrphans, JobKinds.DbMaintenance, JobKinds.Trickplay];
 
     /// <summary>Was nach einem gescheiterten <c>backup</c> in dieser Nacht aussetzt (D57).</summary>
     public static IReadOnlySet<string> SkippedAfterFailedBackup { get; } =

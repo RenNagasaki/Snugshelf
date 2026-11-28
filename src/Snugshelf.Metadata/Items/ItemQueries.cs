@@ -44,6 +44,15 @@ public static class ItemQueries
     /// <summary>Buchstabe der A–Z-Leiste für alles, was nicht mit A bis Z beginnt (Ziffern, Zeichen, andere Schriften).</summary>
     public const string OtherLetter = "#";
 
+    /// <summary>Items mit einer nicht entfernten Version und einer vorhandenen Datei (abspielbar, D122, D123).</summary>
+    public static IQueryable<Item> WithPresentFile(SnugshelfDbContext db, IQueryable<Item> items)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(items);
+        return items.Where(e => db.MediaVersions.Any(v => v.ItemId == e.Id && v.RemovedAt == null
+            && db.MediaFiles.Any(f => f.MediaVersionId == v.Id && f.MissingSince == null)));
+    }
+
     /// <summary>Fehlertext für ungültige Filter, sonst <c>null</c> (400 <c>item.field_invalid</c>).</summary>
     public static string? Validate(ItemQuery query)
     {

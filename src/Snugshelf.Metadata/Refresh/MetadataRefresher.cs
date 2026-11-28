@@ -14,6 +14,7 @@ using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Themes;
 
 namespace Snugshelf.Metadata.Refresh;
 
@@ -77,6 +78,7 @@ public sealed partial class MetadataRefresher(
     AgeRatingTables ageRatings,
     IEnumerable<ILibraryTypeHandler> handlers,
     IEnumerable<IItemMergeParticipant> participants,
+    ThemeFiles themes,
     SnugshelfSettings settings,
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
@@ -140,7 +142,12 @@ public sealed partial class MetadataRefresher(
     {
         var settings = LibrarySettingKeys.Parse(library.Settings);
         var server = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
-        return new Run(db, library, settings, LibrarySettingKeys.LanguageOf(settings, server), time.GetUtcNow(), request, remote, prefetch);
+        var themeDownload = await db.ServerSettings.AsNoTracking().Where(s => s.Id == Core.Entities.ServerSettings.SingletonId).Select(s => s.ThemeDownload)
+            .SingleAsync(cancellationToken).ConfigureAwait(false);
+        return new Run(db, library, settings, LibrarySettingKeys.LanguageOf(settings, server), time.GetUtcNow(), request, remote, prefetch)
+        {
+            ThemeDownload = themeDownload,
+        };
     }
 
     private sealed class Run(
@@ -197,6 +204,9 @@ public sealed partial class MetadataRefresher(
         public int UnmappedRatings { get; set; }
 
         public Dictionary<string, Person> People { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Server-Einstellung <c>ThemeDownload</c> (D125), je Lauf gelesen.</summary>
+        public bool ThemeDownload { get; init; }
     }
 
     private async Task RefreshMovieAsync(Run run, Item item, CancellationToken cancellationToken)
@@ -215,6 +225,7 @@ public sealed partial class MetadataRefresher(
         if (remote is not null)
             record.FillFrom(remote);
         await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
+        await ApplyThemeAsync(run, item, file is null ? null : Path.GetDirectoryName(file), wanted, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task RefreshShowAsync(Run run, Item show, CancellationToken cancellationToken)
@@ -240,6 +251,7 @@ public sealed partial class MetadataRefresher(
         if (remote is not null)
             record.FillFrom(remote);
         await ApplyAsync(run, show, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
+        await ApplyThemeAsync(run, show, showFolder, wanted, cancellationToken).ConfigureAwait(false);
 
         var ordering = EpisodeOrderings.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson));
         var showTmdb = wanted.GetValueOrDefault("tmdb");
@@ -470,6 +482,44 @@ public sealed partial class MetadataRefresher(
         if (await MetadataLinks.SetExternalIdsAsync(db, item.Id, before, wanted, cancellationToken).ConfigureAwait(false))
             run.Changed.Add(item.Id);
         await ApplyImagesAsync(run, item, record.Images, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Titelmusik eines Films oder einer Serie (D125): lokale Datei im Ordner vor Download. Download nur für Serien mit
+    /// TVDB-ID bei <c>ThemeDownload</c>, über den Zwischenspeicher der Netzabrufe (Vorlauf lädt, die Transaktion liest nur).
+    /// Ein gescheiterter Download bleibt als <see cref="ThemeSource.Missing"/> für diesen Dateinamen stehen und wird nur bei
+    /// einem ausdrücklichen Refresh erneut versucht. Ohne Treffer und ohne Download verschwindet eine frühere Titelmusik.
+    /// </summary>
+    private async Task ApplyThemeAsync(Run run, Item item, string? folder, IReadOnlyDictionary<string, string> wanted, CancellationToken cancellationToken)
+    {
+        if (folder is not null && ThemeFiles.FindLocal(folder) is { } local)
+        {
+            SetTheme(run, item, ThemeSource.Local, local.Path, local.Size);
+            return;
+        }
+        var name = item.Kind == ItemKind.Show && run.ThemeDownload ? ThemeFiles.DownloadNameFor(wanted.GetValueOrDefault("tvdb")) : null;
+        if (name is null)
+        {
+            if (item.ThemeSource is not null)
+                SetTheme(run, item, null, null, null);
+            return;
+        }
+        if (item.ThemeSource == ThemeSource.Downloaded && item.ThemePath == name && themes.DownloadExists(name))
+            return;
+        if (item.ThemeSource == ThemeSource.Missing && item.ThemePath == name && !run.Request.Explicit)
+            return;
+        var size = await CallAsync(run, RemoteCalls.CacheKey("theme", name), () => themes.DownloadAsync(name, cancellationToken)).ConfigureAwait(false);
+        SetTheme(run, item, size is null ? ThemeSource.Missing : ThemeSource.Downloaded, name, size);
+    }
+
+    private static void SetTheme(Run run, Item item, ThemeSource? source, string? path, long? size)
+    {
+        if (run.Prefetch || (item.ThemeSource == source && item.ThemePath == path && item.ThemeSize == size))
+            return;
+        item.ThemeSource = source;
+        item.ThemePath = path;
+        item.ThemeSize = size;
+        item.ThemeUpdatedAt = run.Now;
     }
 
     /// <summary>

@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
-import { ContinueWatching, FreshShelf, HomeStage } from '../browse/HomeBlocks';
-import { continueCards, freshCards, otherHubs, pickStageCard } from '../browse/home';
+import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks';
+import { continueCards, featuredCards, freshHubs, otherHubs } from '../browse/home';
 import { HomeHubs } from '../browse/HomeHubs';
 import { LibraryGrid } from '../browse/LibraryGrid';
 import type { GridSearch } from '../browse/gridState';
@@ -15,8 +15,8 @@ import { useMe } from '../ui/me';
 import '../browse/browse.css';
 
 /**
- * Startseite (Vorlage „Startseite“, D116): Begrüßung, Bühne mit dem Neuesten (abschaltbar im Erscheinungsbild),
- * Weiterschauen, „Frisch eingeräumt“ über alle Bibliotheken, die übrigen Hubs als Reihen. Bibliotheken stehen in der
+ * Startseite (Vorlage „Startseite“, D116): Begrüßung, Karussell „Neu auf deinem Regal“ (abschaltbar im Erscheinungsbild, D121),
+ * Weiterschauen, „Frisch eingeräumt“ je Bibliothek, die übrigen Hubs als Reihen. Bibliotheken stehen in der
  * Hauptnavigation.
  */
 export function BrowseHomePage() {
@@ -29,15 +29,15 @@ export function BrowseHomePage() {
   const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null);
   const names = new Map(visible.map((l) => [l.id, l.name]));
   const hubs = home.data?.hubs ?? [];
-  const stage = appearance.data?.homeHero === false ? null : pickStageCard(hubs);
+  const featured = appearance.data?.homeHero === false ? [] : featuredCards(hubs);
   return (
     <div className="home">
       <h2 className="home-welcome">{t('home.welcome', { name: me.data?.name ?? '' })}</h2>
       {libraries.isSuccess && visible.length === 0 && <p>{t('home.empty')}</p>}
       {home.isError && <ErrorText error={home.error} />}
-      {stage !== null && <HomeStage key={stage.id} card={stage} />}
+      <HomeCarousel cards={featured} />
       <ContinueWatching cards={continueCards(hubs)} />
-      <FreshShelf cards={freshCards(hubs)} />
+      <FreshShelf hubs={freshHubs(hubs)} libraries={names} />
       <HomeHubs hubs={otherHubs(hubs)} libraries={names} />
     </div>
   );

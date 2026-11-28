@@ -56,6 +56,12 @@ public sealed class User : Entity, IVersioned
     /// <summary>Spurwahl und Qualität als JSON (Schema M3 Welle 0b, D81), leer = Standard.</summary>
     public string? PlaybackPrefs { get; set; }
 
+    /// <summary>
+    /// Titelmusik für diesen User aus (D125, API <c>themeMusic</c> = nicht <see cref="ThemeMusicMuted"/>). Umgekehrt
+    /// gespeichert, damit Bestand und neue Zeilen ohne DB-Standard <c>true</c> auskommen.
+    /// </summary>
+    public bool ThemeMusicMuted { get; set; }
+
     /// <summary>Systemuser wie <c>deleted</c> (D37): nie anmeldbar, nie in <c>/users</c>.</summary>
     public bool IsSystem { get; set; }
 

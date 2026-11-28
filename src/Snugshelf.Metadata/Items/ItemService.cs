@@ -21,7 +21,11 @@ namespace Snugshelf.Metadata.Items;
 
 public sealed record ItemImageView(Guid Id, ImageKind Kind, string Url, string? BlurHash);
 
-public sealed record ItemCreditView(string Name, CreditKind Kind, string? Role);
+/// <summary>
+/// Eine Mitwirkung (D124). <see cref="PhotoUrl"/>: signiertes Foto über Snugshelf (TMDB-Durchreiche), relativ zu
+/// <c>Http:BaseUrl</c>, leer ohne Foto. Seite der Person: <c>GET /people/{personId}</c>.
+/// </summary>
+public sealed record ItemCreditView(string Name, CreditKind Kind, string? Role, Guid PersonId, string? PhotoUrl);
 
 /// <summary>Eine Version eines Items, ohne Grabsteine (<c>RemovedAt</c>). Auswahl und Wiedergabe kommen mit M3.</summary>
 public sealed record MediaVersionView(Guid Id, string? Name, int? Width, int? Height, string? VideoRange);
@@ -29,7 +33,10 @@ public sealed record MediaVersionView(Guid Id, string? Name, int? Width, int? He
 /// <summary>
 /// Ein Item, wie <c>GET /items/{id}</c> es zeigt. Bild-URLs sind signiert (<c>st</c>, D17) und relativ zu
 /// <c>Http:BaseUrl</c>. Admin-Felder (<see cref="AddedAtSource"/>, <see cref="RemovedAt"/>, <see cref="ReactivatedAt"/>,
-/// <see cref="LockedFields"/>) sind für User <c>null</c> (M2 Welle 0b).
+/// <see cref="LockedFields"/>) sind für User <c>null</c> (M2 Welle 0b). <see cref="Credits"/> einer Episode: erst die
+/// Darsteller der Serie, dann die eigenen Gastrollen, dann der Stab der Folge (D124). <see cref="ThemeUrl"/> (D125):
+/// signierte Titelmusik des Films bzw. der Serie (auch für Staffeln und Episoden), leer ohne Datei oder wenn der Server sie
+/// abgeschaltet hat.
 /// </summary>
 public sealed record ItemView(
     Guid Id,
@@ -65,7 +72,8 @@ public sealed record ItemView(
     IReadOnlyList<string>? LockedFields,
     string? EpisodeOrdering,
     long Version,
-    CleanupBadge? Cleanup = null);
+    CleanupBadge? Cleanup = null,
+    string? ThemeUrl = null);
 
 /// <summary>Seite der Admin-Liste „Ungematcht“ (<c>GET /libraries/{id}/unmatched</c>), volle Items.</summary>
 public sealed record ItemPage(IReadOnlyList<ItemView> Items, string? NextCursor);
@@ -192,6 +200,7 @@ public sealed partial class ItemService(
     AgeRatingTables ageRatings,
     IItemVisibilityCache visibility,
     IItemCleanupInfo cleanup,
+    Themes.ThemeService themes,
     TimeProvider time)
 {
     public const int MaxCandidates = 20;
@@ -665,10 +674,8 @@ public sealed partial class ItemService(
             .ToListAsync(cancellationToken).ConfigureAwait(false))
             .OrderByDescending(v => v.Height ?? -1).ThenBy(v => v.Id)
             .ToLookup(v => v.ItemId, v => new MediaVersionView(v.Id, v.Name, v.Width, v.Height, v.VideoRange));
-        var credits = withCredits
-            ? (await (from c in db.Credits join p in db.People on c.PersonId equals p.Id where ids.Contains(c.ItemId) orderby c.Order select new { c.ItemId, p.Name, c.Kind, c.Role })
-                .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(x => x.ItemId, x => new ItemCreditView(x.Name, x.Kind, x.Role))
-            : null;
+        var credits = withCredits ? await CreditsAsync(db, viewer, generation, items, cancellationToken).ConfigureAwait(false) : null;
+        var themeUrls = await ThemeUrlsAsync(db, viewer, generation, items, cancellationToken).ConfigureAwait(false);
 
         return [.. items.Select(i => new ItemView(
             i.Id, i.LibraryId, i.ParentId, i.Kind, i.Title, i.SortTitle, i.OriginalTitle, i.Year, i.IndexNumber, i.ParentIndexNumber,
@@ -679,14 +686,100 @@ public sealed partial class ItemService(
             [.. genres[i.Id].Order(StringComparer.Ordinal)],
             [.. tags[i.Id].Order(StringComparer.Ordinal)],
             [.. collections[i.Id].Order(StringComparer.Ordinal)],
-            credits is null ? null : [.. credits[i.Id]],
+            credits is null ? null : credits[i.Id],
             [.. images[i.Id].OrderBy(x => x.Kind).Select(x => new ItemImageView(x.Id, x.Kind, ImageUrl(userId, generation, x.Id), x.BlurHash))],
             [.. versions[i.Id]],
             states[i.Id],
             admin ? [.. LockedFields.Read(i.LockedFields)] : null,
             LibrarySettingKeys.ReadString(Parse(i.ExtraJson), LibrarySettingKeys.EpisodeOrdering),
             i.Version,
-            badges.GetValueOrDefault(i.Id)))];
+            badges.GetValueOrDefault(i.Id),
+            themeUrls.GetValueOrDefault(i.Id)))];
+    }
+
+    /// <summary>
+    /// Credits je Item nach <c>Order</c>. Bei Episoden zuerst die Darsteller der Serie (in deren Reihenfolge), dann die
+    /// Gastrollen der Folge, die dort noch fehlen, dann ihr Stab (D124).
+    /// </summary>
+    private async Task<Dictionary<Guid, List<ItemCreditView>>> CreditsAsync(
+        SnugshelfDbContext db, ItemViewer viewer, long generation, IReadOnlyList<Item> items, CancellationToken cancellationToken)
+    {
+        var showOf = await ShowsOfAsync(db, viewer, items.Where(i => i.Kind == ItemKind.Episode).ToList(), cancellationToken).ConfigureAwait(false);
+        var ids = items.Select(i => i.Id).Concat(showOf.Values).Distinct().ToList();
+        var rows = await (from c in db.Credits
+                          join p in db.People on c.PersonId equals p.Id
+                          where ids.Contains(c.ItemId)
+                          orderby c.Order
+                          select new { c.ItemId, c.PersonId, p.Name, p.ProfilePath, c.Kind, c.Role })
+            .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var byItem = rows.ToLookup(r => r.ItemId, r => new ItemCreditView(r.Name, r.Kind, r.Role, r.PersonId, posters.ProfileUrlFor(viewer.UserId, generation, r.ProfilePath)));
+        var result = new Dictionary<Guid, List<ItemCreditView>>();
+        foreach (var item in items)
+        {
+            var own = byItem[item.Id].ToList();
+            if (!showOf.TryGetValue(item.Id, out var showId))
+            {
+                result[item.Id] = own;
+                continue;
+            }
+            var merged = byItem[showId].Where(c => c.Kind == CreditKind.Actor).ToList();
+            var listed = merged.Select(c => c.PersonId).ToHashSet();
+            merged.AddRange(own.Where(c => c.Kind == CreditKind.Actor && listed.Add(c.PersonId)));
+            merged.AddRange(own.Where(c => c.Kind != CreditKind.Actor));
+            result[item.Id] = merged;
+        }
+        return result;
+    }
+
+    /// <summary>Serie je Staffel bzw. Episode, nur wenn der Aufrufer sie sieht.</summary>
+    private static async Task<Dictionary<Guid, Guid>> ShowsOfAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Item> items, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, Guid>();
+        if (items.Count == 0)
+            return result;
+        var parentIds = items.Where(i => i.ParentId is not null).Select(i => i.ParentId!.Value).Distinct().ToList();
+        var parents = await RowsAsync(db, viewer, parentIds, cancellationToken).ConfigureAwait(false);
+        var grandIds = parents.Values.Where(p => p.Kind == ItemKind.Season && p.ParentId is not null).Select(p => p.ParentId!.Value)
+            .Where(id => !parents.ContainsKey(id)).Distinct().ToList();
+        foreach (var (id, row) in await RowsAsync(db, viewer, grandIds, cancellationToken).ConfigureAwait(false))
+            parents[id] = row;
+        foreach (var item in items)
+        {
+            if (item.ParentId is not { } parentId || !parents.TryGetValue(parentId, out var parent))
+                continue;
+            if (parent.Kind == ItemKind.Show)
+                result[item.Id] = parent.Id;
+            else if (parent.ParentId is { } showId && parents.TryGetValue(showId, out var show) && show.Kind == ItemKind.Show)
+                result[item.Id] = show.Id;
+        }
+        return result;
+    }
+
+    /// <summary>Titelmusik je Item (D125): Film und Serie die eigene, Staffel und Episode die der Serie.</summary>
+    private async Task<Dictionary<Guid, string>> ThemeUrlsAsync(
+        SnugshelfDbContext db, ItemViewer viewer, long generation, IReadOnlyList<Item> items, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, string>();
+        var enabled = await db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.SingletonId).Select(s => s.ThemeMusicEnabled)
+            .SingleAsync(cancellationToken).ConfigureAwait(false);
+        if (!enabled)
+            return result;
+        var showOf = await ShowsOfAsync(db, viewer, items.Where(i => i.Kind is ItemKind.Season or ItemKind.Episode).ToList(), cancellationToken).ConfigureAwait(false);
+        var showIds = showOf.Values.Distinct().ToList();
+        HashSet<Guid> playableShows = showIds.Count == 0
+            ? []
+            : (await Readable(db, viewer, includeRemoved: viewer.IsAdmin).Where(i => showIds.Contains(i.Id))
+                .Select(i => new { i.Id, i.ThemeSource }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Where(i => Themes.ThemeService.Playable(i.ThemeSource)).Select(i => i.Id).ToHashSet();
+        foreach (var item in items)
+        {
+            Guid? owner = item.Kind is ItemKind.Movie or ItemKind.Show
+                ? (Themes.ThemeService.Playable(item.ThemeSource) ? item.Id : null)
+                : showOf.TryGetValue(item.Id, out var showId) && playableShows.Contains(showId) ? showId : null;
+            if (owner is { } id)
+                result[item.Id] = themes.UrlFor(viewer.UserId, generation, id);
+        }
+        return result;
     }
 
     /// <summary>

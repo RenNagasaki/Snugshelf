@@ -327,6 +327,8 @@ public sealed partial class TmdbClient
             if (e["runtime"]?.GetValueKind() == System.Text.Json.JsonValueKind.Number && e["runtime"]!.GetValue<int>() > 0)
                 record.Runtime = TimeSpan.FromMinutes(e["runtime"]!.GetValue<int>());
             record.ExternalIds["tmdb"] = id;
+            // Gastrollen und Stab der Folge (D124), die Hauptrollen trägt die Serie.
+            AddCredits(e["guest_stars"] as JsonArray, e["crew"] as JsonArray, record);
             AddImage(record, ImageKind.Thumb, Str(e, "still_path"));
             episodes.Add(new TmdbEpisode(season, number, id, record));
         }
@@ -383,15 +385,23 @@ public sealed partial class TmdbClient
 
     private static void AddCredits(JsonObject? credits, MetadataRecord record)
     {
-        if (credits is null)
-            return;
+        if (credits is not null)
+            AddCredits(credits["cast"] as JsonArray, credits["crew"] as JsonArray, record);
+    }
+
+    /// <summary>Darsteller in der Reihenfolge von TMDB (<c>order</c>, sonst wie geliefert), danach Regie, Buch, Produktion.</summary>
+    private static void AddCredits(JsonArray? castList, JsonArray? crewList, MetadataRecord record)
+    {
         var order = 0;
-        foreach (var cast in (credits["cast"] as JsonArray ?? []).OfType<JsonObject>().Take(50))
+        var cast = (castList ?? []).OfType<JsonObject>().Select((c, i) => (Json: c, Index: i))
+            .OrderBy(c => c.Json["order"]?.GetValueKind() == System.Text.Json.JsonValueKind.Number ? c.Json["order"]!.GetValue<int>() : int.MaxValue)
+            .ThenBy(c => c.Index).Select(c => c.Json).Take(50);
+        foreach (var actor in cast)
         {
-            if (Str(cast, "name") is { } name)
-                record.Credits.Add(new CreditRecord(name, CreditKind.Actor, Str(cast, "character"), order++, cast["id"]?.ToString()));
+            if (Str(actor, "name") is { } name)
+                record.Credits.Add(new CreditRecord(name, CreditKind.Actor, Str(actor, "character"), order++, actor["id"]?.ToString(), ProfileOf(actor)));
         }
-        foreach (var crew in (credits["crew"] as JsonArray ?? []).OfType<JsonObject>())
+        foreach (var crew in (crewList ?? []).OfType<JsonObject>())
         {
             CreditKind? kind = Str(crew, "job") switch
             {
@@ -401,9 +411,11 @@ public sealed partial class TmdbClient
                 _ => null,
             };
             if (kind is { } k && Str(crew, "name") is { } name)
-                record.Credits.Add(new CreditRecord(name, k, Str(crew, "job"), order++, crew["id"]?.ToString()));
+                record.Credits.Add(new CreditRecord(name, k, Str(crew, "job"), order++, crew["id"]?.ToString(), ProfileOf(crew)));
         }
     }
+
+    private static string? ProfileOf(JsonObject person) => Str(person, "profile_path") is { } path && IsImagePath(path) ? path : null;
 
     private static string? MovieCertification(JsonObject json, string country) =>
         (json["release_dates"]?["results"] as JsonArray ?? []).OfType<JsonObject>()

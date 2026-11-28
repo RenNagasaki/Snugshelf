@@ -1,9 +1,4 @@
 /* Detailseite (Bereich item, Plan m2-browse). Keine Inline-Styles (CSP). */
-.item-backdrop {
-  max-height: 24rem;
-  margin-bottom: 1.5rem;
-  border-radius: var(--radius-card);
-}
 .item-head {
   display: flex;
   flex-wrap: wrap;
@@ -114,21 +109,78 @@
 .season-panel {
   margin-top: 1rem;
 }
-.episodes,
 .versions {
   max-width: 56rem;
 }
-.episode-watched {
-  color: var(--ok);
-}
-.credits ul {
+.credits .crew {
   columns: 3 14rem;
   column-gap: 2rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.credits li {
+.credits .crew li {
   break-inside: avoid;
   padding: 0.25rem 0;
+}
+/* Episoden als Kacheln (D121): Laufzeit unten rechts, Gesehen oben rechts, Titel darunter. */
+.episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.episode-link {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.episode-link:hover .episode-title {
+  text-decoration: underline;
+}
+.episode-still {
+  position: relative;
+  display: block;
+}
+.episode-runtime,
+.episode-watched {
+  position: absolute;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: rgb(19 17 21 / 78%);
+  color: #f4f1f7;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.episode-runtime {
+  right: 0.5rem;
+  bottom: 0.5rem;
+}
+.episode-watched {
+  top: 0.5rem;
+  right: 0.5rem;
+  min-width: 1.5rem;
+  text-align: center;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.episode-progress {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.25rem;
+  width: auto;
+  height: 4px;
+}
+.episode-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.episode-number {
+  color: var(--muted);
 }

@@ -94,14 +94,14 @@ describe('Detailseite', () => {
     renderAt('/item/m', services({
       '/api/v1/items/m': detail({
         id: 'm', title: 'Big Buck Bunny', year: 2008, runtimeSeconds: 6000, contentRating: 'PG', rating: 72, genres: ['Animation'],
-        summary: 'A rabbit.', credits: [{ name: 'Bunny', kind: 'actor', role: 'Himself' }, { name: 'Sacha', kind: 'director', role: null }],
+        summary: 'A rabbit.', credits: [{ name: 'Bunny', kind: 'actor', role: 'Himself', personId: 'p1', photoUrl: null }, { name: 'Sacha', kind: 'director', role: null, personId: 'p2', photoUrl: null }],
         versions: [{ id: 'v1', name: null, width: 3840, height: 2160, videoRange: 'HDR10' }],
       }),
     }));
     expect(await screen.findByRole('heading', { name: 'Big Buck Bunny' })).toBeDefined();
     expect(screen.getByText('1 h 40 min')).toBeDefined();
     expect(screen.getByText('72 / 100')).toBeDefined();
-    expect(screen.getByText('Bunny as Himself')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Bunny Himself' }).getAttribute('href')).toBe('/person/p1');
     expect(screen.getByText('Sacha (Director)')).toBeDefined();
     const versions = screen.getByRole('table');
     expect(within(versions).getByText('3840×2160')).toBeDefined();
@@ -119,13 +119,13 @@ describe('Detailseite', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual(['Season 1', 'Season 2']);
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
-    expect(await screen.findByRole('link', { name: 'Secrets' })).toBeDefined();
+    expect(await screen.findByRole('link', { name: /Secrets/ })).toBeDefined();
     expect(screen.getByText('50 min')).toBeDefined();
     expect(screen.getAllByText('Watched').length).toBeGreaterThan(0);
 
     fireEvent.keyDown(tabs[0] as HTMLElement, { key: 'ArrowRight' });
     expect((await screen.findAllByRole('tab'))[1]?.getAttribute('aria-selected')).toBe('true');
-    expect(await screen.findByRole('link', { name: 'Lies' })).toBeDefined();
+    expect(await screen.findByRole('link', { name: /Lies/ })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Open Season 2' })).toBeDefined();
   });
 

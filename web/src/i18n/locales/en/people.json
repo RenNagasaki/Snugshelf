@@ -1,0 +1,10 @@
+{
+  "people": {
+    "appearsIn": "Appears in"
+  },
+  "errors": {
+    "person": {
+      "not_found": "This person does not appear in anything you can see."
+    }
+  }
+}

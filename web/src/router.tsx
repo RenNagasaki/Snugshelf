@@ -15,7 +15,9 @@ import * as itemState from './routes/item-state';
 import * as libraries from './routes/libraries';
 import * as metadata from './routes/metadata';
 import * as notices from './routes/notices';
+import * as people from './routes/people';
 import * as player from './routes/player';
+import * as playlists from './routes/playlists';
 import { rootRoute } from './routes/root';
 import * as search from './routes/search';
 import * as settings from './routes/settings';
@@ -42,7 +44,9 @@ const areas = [
   libraries,
   metadata,
   notices,
+  people,
   player,
+  playlists,
   search,
   settings,
   users,
@@ -64,7 +68,9 @@ const routeTree = rootRoute.addChildren([
   ...libraries.routes,
   ...metadata.routes,
   ...notices.routes,
+  ...people.routes,
   ...player.routes,
+  ...playlists.routes,
   ...search.routes,
   ...settings.routes,
   ...users.routes,

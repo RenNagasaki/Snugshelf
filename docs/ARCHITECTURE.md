@@ -203,6 +203,7 @@ Fortschritt meldet der Client alle ~10 s per `POST /api/v1/sessions/{id}/progres
   | `KeepMark` mit `Locked` (Admin-Schutz) | `UserId` an `deleted`, bleibt wirksam, mit `CleanupAuditEntry` `KeepTransferred` (Pseudonym des gelöschten Admins in `Detail.subject`, löschender Admin als `ActorId`, D105) |
   | `PlayEvent` | an `deleted` (anonymisieren) oder mit `purgeHistory=true` löschen. Geparkte Import-Events (`ItemId = null`) immer löschen, sie zählen nirgends |
   | `PasswordResetCode` | löschen |
+  | `Playlist`, `PlaylistEntry` | löschen (D123, private Playlists ohne Wert für andere) |
   | `Invitation` (`CreatedBy`), `AdminNotice` (`AcknowledgedBy`), `DeviceCode` (`ApprovedBy`, M5) | `null`, offene Einladungen bleiben gültig |
   | `ImportAccountMap` | `UserId = null` („überspringen“) |
   | `SecurityAudit` (`UserId`, `ActorId`), `CleanupAuditEntry` (`ActorId`) | auf `null`, bleibt für die Aufbewahrungsfrist (`Audit:RetentionDays`, `Cleanup:AuditRetentionDays`). Vorhandene Zeilen des Users bekommen das Audit-Pseudonym in `Detail.subject` (er war `UserId`) bzw. in `Detail.actor` (er war `ActorId`). So bleibt erkennbar, ob er Betroffener oder Handelnder war, auch wenn später beide gelöscht sind |

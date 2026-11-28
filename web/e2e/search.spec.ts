@@ -32,14 +32,14 @@ test('Suchen über die Kopfzeile, Treffer mit der Tastatur öffnen', async () =>
   await expect(page.getByText('Type at least 2 characters')).toBeVisible();
 
   await box.pressSequentially('unny');
-  const results = page.getByRole('list', { name: 'Search results' });
+  const results = page.getByRole('list', { name: 'Movies and shows' });
   const hit = results.getByRole('article', { name: 'Big Buck Bunny' });
   await expect(hit).toBeVisible();
   await expect(page).toHaveURL(/[?&]q=bunny/);
   await expectNoAxeViolations(page);
 
   await box.press('ArrowDown');
-  await expect(hit.getByRole('link')).toBeFocused();
+  await expect(hit.getByRole('link', { name: /^Big Buck Bunny/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/item\//);
   await expect(page.getByRole('heading', { name: 'Big Buck Bunny' })).toBeVisible();

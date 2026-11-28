@@ -5,7 +5,8 @@ namespace Snugshelf.Metadata.Providers;
 /// <summary>Eine Bildquelle: lokale Datei (<see cref="LocalPath"/>) oder URL aus fremden Daten (<see cref="Url"/>).</summary>
 public sealed record ImageCandidate(ImageKind Kind, Uri? Url = null, string? LocalPath = null);
 
-public sealed record CreditRecord(string Name, CreditKind Kind, string? Role, int Order, string? TmdbId = null);
+/// <summary>Eine Mitwirkung. <see cref="ProfilePath"/>: TMDB-Pfad des Fotos (<c>/abc.jpg</c>, D124), sonst leer.</summary>
+public sealed record CreditRecord(string Name, CreditKind Kind, string? Role, int Order, string? TmdbId = null, string? ProfilePath = null);
 
 /// <summary>
 /// Metadaten aus einer Quelle (NFO, TMDB, lokale Dateien), neutral. Die Kette legt sie übereinander: was die erste

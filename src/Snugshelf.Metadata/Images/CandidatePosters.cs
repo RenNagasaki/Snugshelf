@@ -21,7 +21,9 @@ public sealed record CandidatePosterResult(CandidatePoster? Poster, int Status, 
 /// Poster der Fix-Match-Kandidaten (D120, löst D64 hier ab): Snugshelf lädt <c>w185</c> von TMDB und reicht es durch, der
 /// Browser spricht nie mit TMDB (CSP <c>img-src 'self'</c>). URL mit Bild-Token wie <c>/images/{id}</c>, signiert über den
 /// TMDB-Pfad, nur für Admins (nur sie sehen Kandidaten). Pfad streng nach <see cref="TmdbClient.IsImagePath"/> (SSRF).
-/// Bytes kurz im Speicher, damit Blättern im Dialog TMDB nicht erneut fragt.
+/// Bytes kurz im Speicher, damit Blättern im Dialog TMDB nicht erneut fragt. Fotos von Personen (D124) laufen über dieselbe
+/// Route, signiert über eine eigene Referenz (<see cref="ProfileUrlFor"/>), und gelten für jeden aktiven User: Die URL
+/// bekommt nur, wer ein Item mit dieser Person sieht.
 /// </summary>
 public sealed class CandidatePosters(
     IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, SafeDownloader downloader, TimeProvider time)
@@ -41,6 +43,12 @@ public sealed class CandidatePosters(
             ? $"api/v1/images/tmdb{posterPath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, Reference(posterPath!)))}"
             : null;
 
+    /// <summary>Relative URL für das Foto einer Person (<c>Person.ProfilePath</c>), sonst <c>null</c>.</summary>
+    public string? ProfileUrlFor(Guid userId, long tokenGeneration, string? profilePath) =>
+        TmdbClient.IsImagePath(profilePath)
+            ? $"api/v1/images/tmdb{profilePath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, ProfileReference(profilePath!)))}"
+            : null;
+
     public async Task<CandidatePosterResult> GetAsync(string name, string? token, CancellationToken cancellationToken)
     {
         var path = "/" + name;
@@ -52,9 +60,12 @@ public sealed class CandidatePosters(
         {
             var user = await db.Users.AsNoTracking().Where(u => u.Id == info.UserId)
                 .Select(u => new { u.TokenGeneration, u.Disabled, u.Role }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-            if (user is null || user.Disabled || user.Role != UserRole.Admin)
+            if (user is null || user.Disabled)
                 return Invalid();
-            switch (signer.VerifyProviderImage(token, Reference(path), user.TokenGeneration))
+            var status = user.Role == UserRole.Admin ? signer.VerifyProviderImage(token, Reference(path), user.TokenGeneration) : MediaTokenStatus.Invalid;
+            if (status == MediaTokenStatus.Invalid)
+                status = signer.VerifyProviderImage(token, ProfileReference(path), user.TokenGeneration);
+            switch (status)
             {
                 case MediaTokenStatus.Valid:
                     break;
@@ -93,4 +104,6 @@ public sealed class CandidatePosters(
     }
 
     private static string Reference(string path) => "tmdb:" + path;
+
+    private static string ProfileReference(string path) => "tmdb-profile:" + path;
 }

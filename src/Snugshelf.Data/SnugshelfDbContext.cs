@@ -121,6 +121,10 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ArrUnmonitorPending> ArrUnmonitorPending => Set<ArrUnmonitorPending>();
 
+    public DbSet<Playlist> Playlists => Set<Playlist>();
+
+    public DbSet<PlaylistEntry> PlaylistEntries => Set<PlaylistEntry>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
@@ -166,6 +170,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
                 versioned.Version++;
             if (entry.Entity is Item item)
                 ApplyTextKeys(item);
+            else if (entry.Entity is Person person)
+                ApplySearchKey(person);
             foreach (var property in entry.Properties)
             {
                 if (property.CurrentValue is DateTimeOffset value && value.Ticks % TimeSpan.TicksPerMicrosecond != 0)
@@ -187,6 +193,15 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
         var searchText = Clip(TextKeys.SearchText(item.Title, item.OriginalTitle, item.SortTitle), Item.MaxSearchTextLength);
         if (!string.Equals(item.SearchText, searchText, StringComparison.Ordinal))
             item.SearchText = searchText;
+    }
+
+    /// <summary><see cref="Person.SearchKey"/> aus dem Namen (D124), Wörter wie bei der Item-Suche (<c>SearchTerms</c>).</summary>
+    public static void ApplySearchKey(Person person)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        var key = Clip(TextKeys.WordKey(person.Name), Person.MaxSearchKeyLength);
+        if (!string.Equals(person.SearchKey, key, StringComparison.Ordinal))
+            person.SearchKey = key;
     }
 
     private static string Clip(string value, int length) => value.Length <= length ? value : value[..length];
