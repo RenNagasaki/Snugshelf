@@ -8,6 +8,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Home;
+using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.ItemState;
@@ -87,5 +88,48 @@ public sealed class WatchlistTests(PostgresFixture postgres)
         Assert.Equal([show.Id], marked);
         Assert.False(await db.UserItemStates.AnyAsync(s => s.ItemId == season.Id, Ct));
         Assert.Equal(["Lang"], await WatchlistAsync(host, user));
+    }
+
+    private static async Task<ItemCardPage> ListAsync(ItemHost host, Guid userId, string query) =>
+        await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, "/items?" + query, userId: userId));
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Items_filter_by_own_watchlist_and_favorites_across_libraries(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var more = await host.CreateLibraryAsync("More", ItemHost.Movies, host.Folder("more"));
+        var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
+        var a = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Alpha", AgeRating: 0), new SeedItem("Beta", AgeRating: 0));
+        var b = (await BrowseSeed.AddAsync(host, more.Id, new SeedItem("Gamma", AgeRating: 0)))[0];
+        var secret = (await BrowseSeed.AddAsync(host, hidden.Id, new SeedItem("Secret", AgeRating: 0)))[0];
+        var user = await ItemStateSeed.UserWithAccessAsync(host, movies.Id);
+        var other = await ItemStateSeed.UserWithAccessAsync(host, movies.Id);
+        await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { movies.Id, more.Id } });
+
+        var now = DateTimeOffset.UtcNow;
+        await using (var db = await host.ContextAsync())
+        {
+            db.UserItemStates.AddRange(
+                new UserItemState { UserId = user, ItemId = a[0].Id, WatchlistAddedAt = now.AddMinutes(-3), Favorite = true },
+                new UserItemState { UserId = user, ItemId = b.Id, WatchlistAddedAt = now.AddMinutes(-1) },
+                new UserItemState { UserId = user, ItemId = a[1].Id, Rating = 60 },
+                new UserItemState { UserId = user, ItemId = secret.Id, WatchlistAddedAt = now, Favorite = true },
+                new UserItemState { UserId = other, ItemId = a[1].Id, WatchlistAddedAt = now, Favorite = true });
+            await db.SaveChangesAsync(Ct);
+        }
+        BrowseSeed.InvalidateVisibility(host);
+
+        var newest = await ListAsync(host, user, "watchlist=true&sort=watchlistAddedAt&desc=true&limit=1");
+        Assert.Equal(["Gamma"], newest.Items.Select(i => i.Title));
+        var rest = await ListAsync(host, user, $"watchlist=true&sort=watchlistAddedAt&desc=true&limit=1&cursor={Uri.EscapeDataString(newest.NextCursor!)}");
+        Assert.Equal(["Alpha"], rest.Items.Select(i => i.Title));
+        Assert.Null(rest.NextCursor);
+        Assert.Equal(["Alpha"], (await ListAsync(host, user, "favorite=true")).Items.Select(i => i.Title));
+        Assert.Equal(["Beta", "Gamma"], (await ListAsync(host, user, "favorite=false")).Items.Select(i => i.Title));
+        Assert.Equal(["Beta"], (await ListAsync(host, user, "watchlist=false")).Items.Select(i => i.Title));
+        Assert.Equal(["Beta"], (await ListAsync(host, other, "watchlist=true")).Items.Select(i => i.Title));
+        Assert.Equal(["Beta"], (await ListAsync(host, other, "favorite=true")).Items.Select(i => i.Title));
     }
 }

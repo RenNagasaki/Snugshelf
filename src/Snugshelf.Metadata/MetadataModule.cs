@@ -49,6 +49,7 @@ public static class MetadataModule
         services.AddSingleton<ItemService>();
         services.AddSingleton<Playlists.PlaylistService>();
         services.AddSingleton<People.PersonService>();
+        services.AddSingleton<Discover.DiscoverService>();
         services.AddSingleton<Themes.ThemeFiles>();
         services.AddSingleton<Themes.ThemeService>();
         services.AddSingleton<IHomeHub, RecentlyAddedHub>();

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Data;
@@ -7,22 +9,37 @@ using Snugshelf.Data.Items;
 using Snugshelf.Data.Search;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.People;
 
 /// <summary>Ein Treffer der Personensuche (D124). <see cref="ItemCount"/>: sichtbare Filme und Serien mit einer Rolle der Person.</summary>
 public sealed record PersonHit(Guid Id, string Name, string? PhotoUrl, int ItemCount);
 
-/// <summary>Seite einer Person (D124): sichtbare Filme und Serien mit einer Rolle, neueste zuerst.</summary>
-public sealed record PersonView(Guid Id, string Name, string? PhotoUrl, IReadOnlyList<ItemCard> Items);
+/// <summary>
+/// Seite einer Person (D124): sichtbare Filme und Serien mit einer Rolle, neueste zuerst. Biografie und Lebensdaten von TMDB
+/// (D127), leer ohne TMDB-ID oder ohne Angaben dort. <see cref="KnownFor"/> roh von TMDB (<c>Acting</c>, <c>Directing</c>, …).
+/// </summary>
+public sealed record PersonView(
+    Guid Id, string Name, string? PhotoUrl, IReadOnlyList<ItemCard> Items,
+    string? Biography = null, DateOnly? BirthDate = null, DateOnly? DeathDate = null, string? BirthPlace = null, string? KnownFor = null);
 
 /// <summary>
 /// Personen in Suche und Personenseite (D124). Gezählt werden nur Rollen (<see cref="CreditKind.Actor"/>) an Items, die der
 /// Aufrufer über <c>VisibleItemsFor</c> sieht; eine Gastrolle in einer Episode zählt für ihre Serie, wenn er die Serie sieht.
 /// Namen passen, wenn jedes Suchwort (<see cref="SearchTerms.Split"/>) ein Wort des Namens beginnt (<c>Person.SearchKey</c>).
 /// </summary>
-public sealed class PersonService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters)
+public sealed partial class PersonService(
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, ITmdbClientProvider tmdb, TimeProvider time,
+    ILogger<PersonService> logger)
 {
+    /// <summary>So lange gelten Biografie und Lebensdaten, danach fragt die nächste Personenseite TMDB erneut (D127).</summary>
+    public static readonly TimeSpan DetailsFor = TimeSpan.FromDays(30);
+
+    /// <summary>Höchstens so lange wartet die Personenseite auf TMDB, danach zeigt sie den gespeicherten Stand.</summary>
+    public static readonly TimeSpan DetailsTimeout = TimeSpan.FromSeconds(5);
+
     public const string NotFoundCode = "person.not_found";
 
     private const int IdChunk = 500;
@@ -48,7 +65,7 @@ public sealed class PersonService(IDbContextFactory<SnugshelfDbContext> contexts
         var found = new List<Person>();
         foreach (var chunk in ids.Chunk(IdChunk))
             found.AddRange(await db.People.AsNoTracking().Where(p => chunk.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false));
-        var generation = await GenerationAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return [.. found.OrderByDescending(p => counts[p.Id]).ThenBy(p => p.SearchKey, StringComparer.Ordinal).ThenBy(p => p.Id).Take(limit)
             .Select(p => new PersonHit(p.Id, p.Name, posters.ProfileUrlFor(viewer.UserId, generation, p.ProfilePath), counts[p.Id]))];
     }
@@ -75,9 +92,11 @@ public sealed class PersonService(IDbContextFactory<SnugshelfDbContext> contexts
         var cards = await items.CardsAsync(viewer, sorted, cancellationToken).ConfigureAwait(false);
         if (cards.Count == 0)
             return NotFound();
-        var generation = await GenerationAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        person = await WithDetailsAsync(db, person, cancellationToken).ConfigureAwait(false);
         return new ItemResult<PersonView>(
-            new PersonView(person.Id, person.Name, posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath), cards), StatusCodes.Status200OK);
+            new PersonView(person.Id, person.Name, posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath), cards,
+                person.Biography, person.BirthDate, person.DeathDate, person.BirthPlace, person.KnownFor), StatusCodes.Status200OK);
 
         static ItemResult<PersonView> NotFound() => ItemResult<PersonView>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Person not found.");
     }
@@ -122,6 +141,55 @@ public sealed class PersonService(IDbContextFactory<SnugshelfDbContext> contexts
         return [.. result];
     }
 
-    private static Task<long> GenerationAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken) =>
-        db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration).FirstOrDefaultAsync(cancellationToken);
+    /// <summary>
+    /// Biografie und Lebensdaten frisch halten (D127): nur mit TMDB-ID und Key, wenn nie geholt, älter als <see cref="DetailsFor"/>
+    /// oder in einer anderen Sprache. Ohne Antwort (Ausfall, Zeitlimit) bleibt der gespeicherte Stand und der nächste Aufruf
+    /// versucht es erneut. Kein Lock: zwei gleichzeitige Aufrufe schreiben dieselben Werte.
+    /// </summary>
+    private async Task<Person> WithDetailsAsync(SnugshelfDbContext db, Person person, CancellationToken cancellationToken)
+    {
+        if (person.TmdbId is not { } tmdbId || tmdb.Client is not { } client)
+            return person;
+        var language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
+        var now = time.GetUtcNow();
+        if (person.DetailsFetchedAt is { } fetched && now - fetched < DetailsFor && person.DetailsLanguage == language)
+            return person;
+        TmdbPerson? details;
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        {
+            timeout.CancelAfter(DetailsTimeout);
+            try
+            {
+                details = await client.GetPersonAsync(tmdbId, language, timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is TmdbUnavailableException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                LogDetailsFailed(logger, person.Id, e.Message);
+                return person;
+            }
+        }
+        var biography = Clip(details?.Biography, Person.MaxBiographyLength);
+        var place = Clip(details?.BirthPlace, Person.MaxPlaceLength);
+        var knownFor = Clip(details?.KnownFor, Person.MaxDepartmentLength);
+        await db.People.Where(p => p.Id == person.Id).ExecuteUpdateAsync(u => u
+            .SetProperty(p => p.Biography, biography)
+            .SetProperty(p => p.BirthDate, details == null ? null : details.BirthDate)
+            .SetProperty(p => p.DeathDate, details == null ? null : details.DeathDate)
+            .SetProperty(p => p.BirthPlace, place)
+            .SetProperty(p => p.KnownFor, knownFor)
+            .SetProperty(p => p.DetailsFetchedAt, now)
+            .SetProperty(p => p.DetailsLanguage, language), cancellationToken).ConfigureAwait(false);
+        person.Biography = biography;
+        person.BirthDate = details?.BirthDate;
+        person.DeathDate = details?.DeathDate;
+        person.BirthPlace = place;
+        person.KnownFor = knownFor;
+        return person;
+
+        static string? Clip(string? text, int max) => text is null ? null : text.Length <= max ? text : text[..max];
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Person details for {PersonId} not fetched from TMDB: {Reason}")]
+    private static partial void LogDetailsFailed(ILogger logger, Guid personId, string reason);
+
 }

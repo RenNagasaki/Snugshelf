@@ -29,10 +29,17 @@ public static class JobKinds
         DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
     };
 
-    /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL).</summary>
+    /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL, D127).</summary>
     public static IReadOnlySet<string> StartableByAdmin { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        RebuildPlayCounts, CleanupImportOrphans, Backup, DbMaintenance,
+        RebuildPlayCounts, CleanupImportOrphans, Backup, DbMaintenance, Housekeeping, TrashPurge, StreamDetails,
+        Scan, MetadataRefresh, Trickplay,
+    };
+
+    /// <summary>Arten aus <see cref="StartableByAdmin"/> mit einer Bibliothek als Ziel: <c>POST /jobs</c> nimmt <c>libraryId</c>, ohne alle (D127).</summary>
+    public static IReadOnlySet<string> PerLibrary { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Scan, MetadataRefresh, Trickplay,
     };
 
     /// <summary>

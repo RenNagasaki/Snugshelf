@@ -940,8 +940,8 @@ export interface paths {
         get: operations["listJobs"];
         put?: never;
         /**
-         * Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup or db-maintenance.
-         * @description 400 jobs.kind_not_allowed, 409 jobs.kind_unavailable (this server version cannot run the kind yet).
+         * Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup, db-maintenance, housekeeping, trash-purge, stream-details, scan, metadata-refresh or trickplay.
+         * @description scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).
          */
         post: operations["startJob"];
         delete?: never;
@@ -1061,7 +1061,7 @@ export interface paths {
         };
         /**
          * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).
-         * @description Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version). sort = title|addedAt|year|rating|userRating|releaseDate, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).
+         * @description Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).
          */
         get: operations["listItems"];
         put?: never;
@@ -1402,6 +1402,64 @@ export interface paths {
         /** Create a new webhook secret. The old one stops working at once. */
         post: operations["renewArrWebhookSecret"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated, kind = show|movie (anime only, default show), page 1 to 500.
+         * @description Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).
+         */
+        get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own watchlist entries for titles that are in no visible library, newest first. A title that arrived in a library becomes the watchlist mark of its item (keeping the time) and leaves this list. */
+        get: operations["listWishes"];
+        /**
+         * Put a TMDB title on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from TMDB is stored. Again keeps the time.
+         * @description 400 discover.id_invalid, 404 discover.not_found (TMDB does not know it), 503 metadata.provider_unavailable.
+         */
+        put: operations["addWish"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/watchlist/{kind}/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an own wish (kind = movie|show). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state. */
+        delete: operations["removeWish"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2522,6 +2580,31 @@ export interface components {
             maxBitrate?: null | number | string;
             maxResolution?: null | string;
         };
+        DiscoverEntry: {
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            overview: null | string;
+            posterUrl: null | string;
+            /** Format: int32 */
+            rating: null | number | string;
+            /** Format: uuid */
+            itemId: null | string;
+            watchlist: boolean;
+            /** Format: date-time */
+            addedAt?: null | string;
+        };
+        /** @enum {unknown} */
+        DiscoverKind: "movie" | "show";
+        DiscoverView: {
+            items: components["schemas"]["DiscoverEntry"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+        };
         EncoderTest: {
             encoder: string;
             ok: boolean;
@@ -2957,8 +3040,15 @@ export interface components {
             jobId: string;
             created: boolean;
         };
+        JobsAccepted: {
+            /** Format: uuid */
+            jobId: string;
+            jobIds: string[];
+        };
         JobStartRequest: {
             kind: null | string;
+            /** Format: uuid */
+            libraryId?: null | string;
         };
         /** @enum {unknown} */
         JobState: "queued" | "waitingForApproval" | "running" | "succeeded" | "failed" | "interrupted";
@@ -3123,6 +3213,13 @@ export interface components {
             name: string;
             photoUrl: null | string;
             items: components["schemas"]["ItemCard"][];
+            biography?: null | string;
+            /** Format: date */
+            birthDate?: null | string;
+            /** Format: date */
+            deathDate?: null | string;
+            birthPlace?: null | string;
+            knownFor?: null | string;
         };
         PlaybackLanguageView: {
             code: string;
@@ -3538,6 +3635,10 @@ export interface components {
             profiles?: null | string[];
             /** Format: int32 */
             maxBitDepth?: null | number | string;
+        };
+        WishRequest: {
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
         };
     };
     responses: never;
@@ -6165,7 +6266,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobAccepted"];
+                    "application/json": components["schemas"]["JobsAccepted"];
                 };
             };
             /** @description Bad Request */
@@ -6188,6 +6289,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6700,6 +6810,8 @@ export interface operations {
                 sort?: string;
                 desc?: boolean;
                 startAt?: string;
+                favorite?: boolean;
+                watchlist?: boolean;
             };
             header?: never;
             path?: never;
@@ -7953,6 +8065,186 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    discover: {
+        parameters: {
+            query?: {
+                category?: string;
+                list?: string;
+                kind?: string;
+                page?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listWishes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverEntry"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    addWish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverEntry"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    removeWish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                tmdbId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

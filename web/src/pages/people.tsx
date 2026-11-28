@@ -1,13 +1,71 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
+import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
+import { formatCalendarDay, yearsBetween } from '../ui/format';
 import { ErrorText } from '../ui/forms';
 import { imageUrl } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import '../ui/media.css';
 
-/** `/person/$id` (D124): Foto, Name und die sichtbaren Filme und Serien, in denen die Person mitspielt. */
+type PersonView = components['schemas']['PersonView'];
+
+/** Ab so vielen Zeichen zeigt die Seite die Biografie gekürzt mit „Mehr anzeigen“. */
+export const bioPreviewLength = 600;
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Geburt und Tod in einer Zeile, mit Alter (D127). Ohne Geburtstag nur der Ort. */
+function LifeLine({ person }: { readonly person: PersonView }) {
+  const { t, i18n } = useTranslation();
+  const born = person.birthDate ?? null;
+  const died = person.deathDate ?? null;
+  const place = person.birthPlace ?? null;
+  if (born === null && place === null && died === null) return null;
+  const parts: string[] = [];
+  if (born !== null) {
+    parts.push(
+      died === null
+        ? t('people.bornAge', { date: formatCalendarDay(born, i18n.language), age: yearsBetween(born, today()) })
+        : t('people.born', { date: formatCalendarDay(born, i18n.language) }),
+    );
+  }
+  if (place !== null) parts.push(t('people.bornIn', { place }));
+  if (died !== null) {
+    parts.push(
+      born === null
+        ? t('people.died', { date: formatCalendarDay(died, i18n.language) })
+        : t('people.diedAge', { date: formatCalendarDay(died, i18n.language), age: yearsBetween(born, died) }),
+    );
+  }
+  return <p className="person-life">{parts.join(' · ')}</p>;
+}
+
+function Biography({ text }: { readonly text: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const long = text.length > bioPreviewLength;
+  const shown = long && !open ? `${text.slice(0, bioPreviewLength).trimEnd()}…` : text;
+  return (
+    <div className="person-bio">
+      {shown.split(/\n\s*\n/).map((paragraph, i) => (
+        <p key={i}>{paragraph}</p>
+      ))}
+      {long && (
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); }}>
+          {open ? t('people.less') : t('people.more')}
+        </button>
+      )}
+      <p className="person-source">{t('people.source')}</p>
+    </div>
+  );
+}
+
+/** `/person/$id` (D124, D127): Foto, Name, Lebensdaten und Biografie von TMDB, dazu die sichtbaren Filme und Serien. */
 export function PersonPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const { api, baseUrl } = useServices();
@@ -18,12 +76,18 @@ export function PersonPage({ id }: { readonly id: string }) {
   if (person.isPending) return <p>{t('app.loading')}</p>;
   if (person.isError) return <ErrorText error={person.error} />;
   const view = person.data;
+  const knownFor = view.knownFor ?? null;
   return (
     <section className="person-page" aria-labelledby="person-title">
       <div className="person-head">
         {view.photoUrl !== null && <img className="person-photo person-photo-large" src={imageUrl(baseUrl, view.photoUrl)} alt="" />}
-        <h2 id="person-title">{view.name}</h2>
+        <div className="person-facts">
+          <h2 id="person-title">{view.name}</h2>
+          {knownFor !== null && <p className="person-known">{t(`people.knownFor.${knownFor}`, { defaultValue: knownFor })}</p>}
+          <LifeLine person={view} />
+        </div>
       </div>
+      {view.biography != null && <Biography text={view.biography} />}
       <h3 id="person-items">{t('people.appearsIn')}</h3>
       <ul className="person-items" aria-labelledby="person-items">
         {view.items.map((card) => (

@@ -176,6 +176,7 @@ public static class SnugshelfHost
         api.MapItemStateEndpoints();
         api.MapSearchEndpoints();
         api.MapPersonEndpoints();
+        api.MapDiscoverEndpoints();
         api.MapPlaylistEndpoints();
         // Andockstellen der M3-Pläne (Welle 0b, D81), jede in eigener Datei.
         api.MapPlaybackEndpoints();

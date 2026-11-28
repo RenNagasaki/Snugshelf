@@ -1,6 +1,29 @@
 {
   "people": {
-    "appearsIn": "Spielt mit in"
+    "appearsIn": "Spielt mit in",
+    "born": "Geboren am {{date}}",
+    "bornAge": "Geboren am {{date}} ({{age}} Jahre)",
+    "bornIn": "in {{place}}",
+    "died": "Gestorben am {{date}}",
+    "diedAge": "Gestorben am {{date}} ({{age}} Jahre)",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "source": "Biografie von TMDB.",
+    "knownFor": {
+      "Acting": "Schauspiel",
+      "Directing": "Regie",
+      "Writing": "Drehbuch",
+      "Production": "Produktion",
+      "Sound": "Musik",
+      "Camera": "Kamera",
+      "Editing": "Schnitt",
+      "Art": "Szenenbild",
+      "Crew": "Crew",
+      "Visual Effects": "Visuelle Effekte",
+      "Costume & Make-Up": "Kostüm und Maske",
+      "Lighting": "Licht",
+      "Creator": "Idee"
+    }
   },
   "errors": {
     "person": {

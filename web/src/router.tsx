@@ -7,6 +7,7 @@ import { collectSlots } from './item/slots';
 import * as auth from './routes/auth';
 import * as browse from './routes/browse';
 import * as cleanup from './routes/cleanup';
+import * as discover from './routes/discover';
 import * as importArea from './routes/import';
 import * as jobs from './routes/jobs';
 import * as item from './routes/item';
@@ -36,6 +37,7 @@ const areas = [
   auth,
   browse,
   cleanup,
+  discover,
   importArea,
   item,
   itemEdit,
@@ -60,6 +62,7 @@ const routeTree = rootRoute.addChildren([
   ...auth.routes,
   ...browse.routes,
   ...cleanup.routes,
+  ...discover.routes,
   ...importArea.routes,
   ...item.routes,
   ...itemEdit.routes,

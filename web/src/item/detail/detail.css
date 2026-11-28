@@ -88,23 +88,14 @@
 .item-page .card h3 {
   margin-top: 0;
 }
-/* Staffel-Tabs wie die segmentierte Auswahl. */
-.season-tabs {
+.season-select {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px;
-  border-radius: calc(var(--radius-pill) + 6px);
-  background: var(--surface);
-}
-.season-tabs [role='tab'] {
-  border: 0;
-  color: var(--text-2);
+  align-items: center;
+  gap: 0.75rem;
   font-weight: 600;
 }
-.season-tabs [role='tab'][aria-selected='true'] {
-  background: var(--text);
-  color: var(--bg);
+.season-select select {
+  min-width: 12rem;
 }
 .season-panel {
   margin-top: 1rem;

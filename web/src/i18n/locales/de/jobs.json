@@ -18,6 +18,7 @@
       "item-purge": "Eintrag endgültig löschen",
       "library-delete": "Bibliothek löschen",
       "housekeeping": "Aufräumen",
+      "stream-details": "Fehlende Stream-Details lesen",
       "trickplay": "Vorschaubilder erzeugen"
     },
     "result": {
@@ -64,7 +65,11 @@
       "title": "Aufgaben",
       "startKind": "Aufgabe zum Starten",
       "start": "Aufgabe starten",
-      "started": "{{kind}} eingereiht.",
+      "started_one": "{{kind}} eingereiht.",
+      "started_other": "{{kind}} für {{count}} Bibliotheken eingereiht.",
+      "library": "Bibliothek",
+      "allLibraries": "Alle Bibliotheken",
+      "trickplayAllHint": "Für alle Bibliotheken entstehen nur fehlende Vorschaubilder. Für eine einzelne Bibliothek werden alle neu erzeugt.",
       "filter": "Anzeigen",
       "allStates": "Alle Zustände",
       "states": {
@@ -106,6 +111,7 @@
       "not_found": "Diesen Auftrag gibt es nicht.",
       "kind_not_allowed": "Diese Art von Auftrag lässt sich nicht von Hand starten.",
       "kind_unavailable": "Diese Version des Servers kann diese Art von Auftrag noch nicht ausführen.",
+      "no_libraries": "Es gibt keine Bibliothek für diese Aufgabe.",
       "no_handler": "Für diesen Auftrag gibt es keine Verarbeitung.",
       "restarted": "Der Auftrag wurde durch einen Neustart des Servers unterbrochen.",
       "shutdown": "Der Auftrag wurde beim Herunterfahren des Servers abgebrochen.",

@@ -1,0 +1,98 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createApiClient } from '../api/client';
+import { ServicesProvider, type AppServices } from '../app/context';
+import type { AuthSession, AuthState } from '../auth/session';
+import type { EventHub } from '../events/eventHub';
+import { initI18n } from '../i18n';
+import { collectSlots } from '../item/slots';
+import { rootRoute, type NavEntry } from '../routes/root';
+import { slots as itemStateSlots } from '../routes/item-state';
+import { slots as searchSlots } from '../routes/search';
+import { StateListPage } from './StateList';
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+const userState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null, watchlist: false };
+
+function card(id: string, title: string, over: Partial<typeof userState>) {
+  return { id, libraryId: 'lib', kind: 'movie', title, year: null, indexNumber: null, parentIndexNumber: null, showId: null, showTitle: null, poster: null, userState: { ...userState, ...over } };
+}
+
+function renderAt(path: string, role: 'admin' | 'user', requests: string[] = []) {
+  const state: AuthState = { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
+  const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
+  const fetch = (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/v1/items') {
+      requests.push(url.search);
+      // Eine Karte, die der Server noch liefert, deren Merker der User gerade entfernt hat: bleibt unsichtbar.
+      return Promise.resolve(json({ items: [card('a', 'Arrival', { watchlist: true }), card('b', 'Brazil', { favorite: true })], nextCursor: null }));
+    }
+    return Promise.resolve(json(url.pathname === '/api/v1/users/me' ? { name: 'Ada' } : {}));
+  };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const nav: readonly NavEntry[] = [{ order: 10, group: 'admin', visible: 'admin', Link: () => null }];
+  const watchlist = createRoute({ getParentRoute: () => rootRoute, path: '/watchlist', component: () => <StateListPage list="watchlist" /> });
+  const favorites = createRoute({ getParentRoute: () => rootRoute, path: '/favorites', component: () => <StateListPage list="favorites" /> });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([watchlist, favorites]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+    context: { nav, slots: collectSlots([searchSlots, itemStateSlots]) },
+  });
+  render(
+    <ServicesProvider services={services}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ServicesProvider>,
+  );
+}
+
+beforeAll(async () => {
+  await initI18n(['en']);
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('Merkliste und Favoriten (D127)', () => {
+  it('header shows icon-only links between search and Admin', async () => {
+    renderAt('/watchlist', 'admin');
+    const header = await screen.findByRole('banner');
+    const watchlist = await within(header).findByRole('link', { name: 'Watchlist' });
+    expect(watchlist.textContent).toBe('');
+    expect(watchlist.getAttribute('href')).toBe('/watchlist');
+    expect(within(header).getByRole('link', { name: 'Favorites' }).getAttribute('href')).toBe('/favorites');
+
+    const order = Array.from(header.querySelectorAll('.top-tools input, .top-tools a, .top-tools button')).map(
+      (el) => el.getAttribute('aria-label') ?? el.textContent,
+    );
+    const at = (name: string) => order.indexOf(name);
+    expect(at('Watchlist')).toBeGreaterThan(0);
+    expect(at('Favorites')).toBe(at('Watchlist') + 1);
+    expect(at('Admin')).toBe(at('Favorites') + 1);
+  });
+
+  it('watchlist page asks for the own watchlist newest first and hides cards no longer marked', async () => {
+    const requests: string[] = [];
+    renderAt('/watchlist', 'user', requests);
+    const grid = await screen.findByRole('list', { name: 'Watchlist' });
+    expect(within(grid).getByRole('link', { name: /Arrival/ })).toBeDefined();
+    expect(within(grid).queryByRole('link', { name: /Brazil/ })).toBeNull();
+    expect(new URLSearchParams(requests[0])).toEqual(new URLSearchParams('limit=100&watchlist=true&sort=watchlistAddedAt&desc=true'));
+  });
+
+  it('favorites page asks for favorites only', async () => {
+    const requests: string[] = [];
+    renderAt('/favorites', 'user', requests);
+    const grid = await screen.findByRole('list', { name: 'Favorites' });
+    expect(within(grid).getByRole('link', { name: /Brazil/ })).toBeDefined();
+    expect(within(grid).queryByRole('link', { name: /Arrival/ })).toBeNull();
+    expect(new URLSearchParams(requests[0]).get('favorite')).toBe('true');
+    expect(new URLSearchParams(requests[0]).has('watchlist')).toBe(false);
+  });
+});

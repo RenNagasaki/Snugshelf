@@ -1,0 +1,88 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
+using Snugshelf.Metadata.Discover;
+using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Providers;
+using Snugshelf.Server.Auth;
+using Snugshelf.Server.Http;
+
+namespace Snugshelf.Server.Api;
+
+/// <summary><c>/discover</c> (D127): Listen von TMDB und die Merkliste für Titel, die noch nicht im Regal stehen. Alle angemeldeten User.</summary>
+public static class DiscoverEndpoints
+{
+    public static RouteGroupBuilder MapDiscoverEndpoints(this RouteGroupBuilder api)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        var discover = api.MapGroup("/discover").WithTags("Discover").RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        discover.MapGet("/", ListAsync)
+            .WithName("discover")
+            .WithSummary("A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated, kind = show|movie (anime only, default show), page 1 to 500.")
+            .WithDescription("Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        discover.MapGet("/watchlist", WishesAsync)
+            .WithName("listWishes")
+            .WithSummary("Own watchlist entries for titles that are in no visible library, newest first. A title that arrived in a library becomes the watchlist mark of its item (keeping the time) and leaves this list.");
+        discover.MapPut("/watchlist", AddAsync)
+            .WithName("addWish")
+            .WithSummary("Put a TMDB title on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from TMDB is stored. Again keeps the time.")
+            .WithDescription("400 discover.id_invalid, 404 discover.not_found (TMDB does not know it), 503 metadata.provider_unavailable.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        discover.MapDelete("/watchlist/{kind}/{tmdbId}", RemoveAsync)
+            .WithName("removeWish")
+            .WithSummary("Remove an own wish (kind = movie|show). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state.")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+        return api;
+    }
+
+    private static async Task<Results<Ok<DiscoverView>, ProblemHttpResult>> ListAsync(
+        ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken,
+        string? category = null, string? list = null, string? kind = null, int page = 1)
+    {
+        if (!Enum.TryParse<DiscoverCategory>(category ?? nameof(DiscoverCategory.Movies), true, out var c) || !Enum.IsDefined(c)
+            || !Enum.TryParse<DiscoverList>(list ?? nameof(DiscoverList.Trending), true, out var l) || !Enum.IsDefined(l)
+            || !Enum.TryParse<DiscoverKind>(kind ?? nameof(DiscoverKind.Show), true, out var k) || !Enum.IsDefined(k))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown category, list or kind.");
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await discover.ListAsync(viewer, c, l, k, page, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<DiscoverEntry>>, ProblemHttpResult>> WishesAsync(
+        ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return TypedResults.Ok(await discover.WishesAsync(viewer, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<DiscoverEntry>, ProblemHttpResult>> AddAsync(
+        WishRequest request, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await discover.AddAsync(viewer, request, cancellationToken);
+        return result.Value is { } entry ? TypedResults.Ok(entry) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(
+        string kind, string tmdbId, ClaimsPrincipal user, DiscoverService discover, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k) || !DiscoverService.IsTmdbId(tmdbId))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        await discover.RemoveAsync(userId, k, tmdbId.Trim(), cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
+}

@@ -112,6 +112,9 @@ public enum ItemSort
     Rating,
     UserRating,
     ReleaseDate,
+
+    /// <summary>Zeitpunkt, zu dem der Aufrufer das Item auf die Merkliste gesetzt hat (D127), ohne Eintrag zuletzt.</summary>
+    WatchlistAddedAt,
 }
 
 /// <summary>
@@ -119,7 +122,8 @@ public enum ItemSort
 /// Plan <c>m2-browse</c>). <see cref="Watched"/> aus dem eigenen Status (Serie und Staffel: keine ungesehene sichtbare
 /// Episode), <see cref="Resolution"/> <c>sd|hd|uhd</c> aus der höchsten Version (<see cref="ItemResolutions"/>),
 /// <see cref="StartAt"/> Buchstabe der A–Z-Leiste (<c>A</c> bis <c>Z</c>, <c>#</c>) als Keyset-Anfang, nur mit
-/// <see cref="ItemSort.Title"/>.
+/// <see cref="ItemSort.Title"/>. <see cref="Favorite"/> und <see cref="Watchlist"/> aus dem eigenen Status, nur das Item
+/// selbst (D127, Seiten „Favoriten“ und „Merkliste“).
 /// </summary>
 public sealed record ItemQuery(
     Guid? LibraryId,
@@ -136,7 +140,9 @@ public sealed record ItemQuery(
     string? Resolution = null,
     ItemSort Sort = ItemSort.Title,
     bool Desc = false,
-    string? StartAt = null);
+    string? StartAt = null,
+    bool? Favorite = null,
+    bool? Watchlist = null);
 
 /// <summary>Anzahl je Wert für die Filter der Rasterseite (<c>GET /items/facets</c>, <c>ItemQueries.FacetsAsync</c>).</summary>
 public sealed record FacetCount(string Value, int Count);
@@ -586,9 +592,6 @@ public sealed partial class ItemService(
         _ => false,
     };
 
-    private static Task<long> GenerationAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken) =>
-        db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration).FirstOrDefaultAsync(cancellationToken);
-
     private sealed record ParentRow(Guid Id, ItemKind Kind, string Title, Guid? ParentId);
 
     private async Task<List<ItemCard>> CardsAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Item> items, CancellationToken cancellationToken)
@@ -596,7 +599,7 @@ public sealed partial class ItemService(
         if (items.Count == 0)
             return [];
         var ids = items.Select(i => i.Id).ToList();
-        var generation = await GenerationAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         var states = await UserStates.LoadAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
         var badges = await cleanup.GetAsync(viewer, ids, cancellationToken).ConfigureAwait(false);
         var images = (await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.ItemId) && (i.Kind == ImageKind.Poster || i.Kind == ImageKind.Thumb))
@@ -657,7 +660,7 @@ public sealed partial class ItemService(
         var ids = items.Select(i => i.Id).ToList();
         var userId = viewer.UserId;
         var admin = viewer.IsAdmin;
-        var generation = await GenerationAsync(db, userId, cancellationToken).ConfigureAwait(false);
+        var generation = await TokenGenerations.OfAsync(db, userId, cancellationToken).ConfigureAwait(false);
         var states = await UserStates.LoadAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
         var badges = await cleanup.GetAsync(viewer, ids, cancellationToken).ConfigureAwait(false);
         var externalIds = (await db.ExternalIds.AsNoTracking().Where(e => ids.Contains(e.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))

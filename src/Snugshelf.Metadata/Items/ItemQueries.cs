@@ -101,6 +101,11 @@ public static class ItemQueries
             items = items.Where(WatchedFilter(db, viewer, watched));
         if (query.Resolution is { } resolution)
             items = ResolutionFilter(db, items, resolution);
+        var userId = viewer.UserId;
+        if (query.Favorite is { } favorite)
+            items = items.Where(i => db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.Favorite) == favorite);
+        if (query.Watchlist is { } watchlist)
+            items = items.Where(i => db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.WatchlistAddedAt != null) == watchlist);
         return items;
     }
 
@@ -170,6 +175,12 @@ public static class ItemQueries
                 select new Row<int?> { Item = i, Key = s == null ? null : s.Rating },
                 r => r.Item, r => r.Key, query, limit, Codecs.Number, cancellationToken),
             ItemSort.ReleaseDate => PageAsync(filtered, i => i.ReleaseDate, query, limit, Codecs.Date, cancellationToken),
+            ItemSort.WatchlistAddedAt => PageAsync(
+                from i in filtered
+                join s in db.UserItemStates.Where(s => s.UserId == userId) on i.Id equals s.ItemId into states
+                from s in states.DefaultIfEmpty()
+                select new Row<DateTimeOffset?> { Item = i, Key = s == null ? null : s.WatchlistAddedAt },
+                r => r.Item, r => r.Key, query, limit, Codecs.Instant, cancellationToken),
             _ => PageAsync(filtered, i => i.SortKey, query, limit, Codecs.Text, cancellationToken),
         };
     }

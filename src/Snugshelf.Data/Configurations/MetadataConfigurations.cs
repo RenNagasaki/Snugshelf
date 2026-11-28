@@ -63,6 +63,10 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.ProfilePath).HasMaxLength(Person.MaxProfilePathLength);
         builder.Property(p => p.SearchKey).HasMaxLength(Person.MaxSearchKeyLength);
         builder.Property(p => p.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(p => p.Biography).HasMaxLength(Person.MaxBiographyLength);
+        builder.Property(p => p.BirthPlace).HasMaxLength(Person.MaxPlaceLength);
+        builder.Property(p => p.KnownFor).HasMaxLength(Person.MaxDepartmentLength);
+        builder.Property(p => p.DetailsLanguage).HasMaxLength(Person.MaxDepartmentLength);
         builder.HasIndex(p => p.NameKey);
         builder.HasIndex(p => p.TmdbId).IsUnique();
     }

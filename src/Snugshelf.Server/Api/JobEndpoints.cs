@@ -6,10 +6,14 @@ using Snugshelf.Data;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Jobs;
+using Snugshelf.Server.Scanning;
 
 namespace Snugshelf.Server.Api;
 
-public sealed record JobStartRequest(string? Kind);
+public sealed record JobStartRequest(string? Kind, Guid? LibraryId = null);
+
+/// <summary>Antwort von <c>POST /jobs</c>: <see cref="JobId"/> ist der erste Job, <see cref="JobIds"/> alle (je Bibliothek einer bei <c>scan</c>/<c>metadata-refresh</c> ohne <c>libraryId</c>).</summary>
+public sealed record JobsAccepted(Guid JobId, IReadOnlyList<Guid> JobIds);
 
 public sealed record JobAccepted(Guid JobId);
 
@@ -19,6 +23,7 @@ public static class JobEndpoints
     public const string NotFoundCode = "jobs.not_found";
     public const string KindNotAllowedCode = "jobs.kind_not_allowed";
     public const string KindUnavailableCode = "jobs.kind_unavailable";
+    public const string NoLibrariesCode = "jobs.no_libraries";
     public const int MaxLimit = 500;
 
     public static RouteGroupBuilder MapJobEndpoints(this RouteGroupBuilder api)
@@ -35,9 +40,10 @@ public static class JobEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         jobs.MapPost("/", StartAsync)
             .WithName("startJob")
-            .WithSummary("Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup or db-maintenance.")
-            .WithDescription("400 jobs.kind_not_allowed, 409 jobs.kind_unavailable (this server version cannot run the kind yet).")
+            .WithSummary("Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup, db-maintenance, housekeeping, trash-purge, stream-details, scan, metadata-refresh or trickplay.")
+            .WithDescription("scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         return api;
     }
@@ -65,15 +71,54 @@ public static class JobEndpoints
             : ApiProblem.Create(StatusCodes.Status404NotFound, NotFoundCode, "Job not found.");
     }
 
-    private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> StartAsync(
-        JobStartRequest request, JobScheduler scheduler, CancellationToken cancellationToken)
+    private static async Task<Results<Accepted<JobsAccepted>, ProblemHttpResult>> StartAsync(
+        JobStartRequest request, JobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, CancellationToken cancellationToken)
     {
         var kind = request.Kind?.Trim() ?? string.Empty;
         if (!JobKinds.StartableByAdmin.Contains(kind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, KindNotAllowedCode, $"Jobs of kind '{kind}' cannot be started by hand.");
+        var perLibrary = JobKinds.PerLibrary.Contains(kind);
+        if (request.LibraryId is not null && !perLibrary)
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"Jobs of kind '{kind}' have no library.");
         if (!scheduler.CanRun(kind))
             return ApiProblem.Create(StatusCodes.Status409Conflict, KindUnavailableCode, $"This server cannot run jobs of kind '{kind}' yet.");
+
+        if (request.LibraryId is { } libraryId)
+        {
+            var single = kind switch
+            {
+                JobKinds.Scan => await ScanRequests.StartAsync(libraryId, null, contexts, scheduler, cancellationToken),
+                JobKinds.MetadataRefresh => await ScanRequests.RefreshAsync(libraryId, contexts, scheduler, cancellationToken),
+                _ => await ScanRequests.TrickplayAsync(libraryId, contexts, scheduler, cancellationToken),
+            };
+            return single.JobId is { } id ? Accepted([id]) : ApiProblem.Create(single.Status, single.Code!, single.Message!);
+        }
+
+        if (kind is JobKinds.Scan or JobKinds.MetadataRefresh)
+        {
+            List<Guid> libraries;
+            await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
+            {
+                libraries = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null).OrderBy(l => l.Name).ThenBy(l => l.Id)
+                    .Select(l => l.Id).ToListAsync(cancellationToken);
+            }
+            var ids = new List<Guid>();
+            foreach (var id in libraries)
+            {
+                var started = kind == JobKinds.Scan
+                    ? await ScanRequests.StartAsync(id, null, contexts, scheduler, cancellationToken)
+                    : await ScanRequests.RefreshAsync(id, contexts, scheduler, cancellationToken);
+                if (started.JobId is { } jobId)
+                    ids.Add(jobId);
+            }
+            return ids.Count == 0
+                ? ApiProblem.Create(StatusCodes.Status409Conflict, NoLibrariesCode, "There is no library to run this job for.")
+                : Accepted(ids);
+        }
+
         var result = await scheduler.EnqueueAsync(new JobRequest(kind), cancellationToken);
-        return TypedResults.Accepted($"jobs/{result.JobId}", new JobAccepted(result.JobId));
+        return Accepted([result.JobId]);
+
+        static Accepted<JobsAccepted> Accepted(IReadOnlyList<Guid> ids) => TypedResults.Accepted($"jobs/{ids[0]}", new JobsAccepted(ids[0], ids));
     }
 }

@@ -8,6 +8,7 @@ using Snugshelf.Cleanup.Actions.Trash;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
@@ -392,7 +393,7 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         var accepted = await PostAsync(JobKinds.Backup);
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         var jobId = (await accepted.Content.ReadFromJsonAsync<JobAccepted>(Ct))!.JobId;
-        Assert.Contains("jobs.kind_not_allowed", await (await PostAsync(JobKinds.Scan)).Content.ReadAsStringAsync(Ct));
+        Assert.Contains("jobs.kind_not_allowed", await (await PostAsync(JobKinds.LibraryDelete)).Content.ReadAsStringAsync(Ct));
         // Im Test-Host ohne Handler (siehe oben).
         var unavailable = await PostAsync(JobKinds.CleanupImportOrphans);
         Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
@@ -405,6 +406,79 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         Assert.Contains(jobId.ToString(), jobs);
         Assert.DoesNotContain("parameters", jobs, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Library_jobs_start_by_hand_for_one_or_every_library(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var probe = new Probe { Behavior = (_, ct) => Task.Delay(Timeout.Infinite, ct) };
+        await using var host = await StartAsync(db, services =>
+        {
+            services.RemoveAll<IJobHandler>();
+            WithProbe(probe)(services);
+            services.AddSingleton<IJobHandler>(new ProbeHandler(JobKinds.MetadataRefresh, probe));
+            services.AddSingleton<IJobHandler>(new ProbeHandler(JobKinds.Trickplay, probe));
+        });
+        using var client = host.CreateClient();
+        var admin = Guid.CreateVersion7();
+
+        async Task<HttpResponseMessage> PostAsync(object body)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/jobs") { Content = JsonContent.Create(body) };
+            request.Headers.Authorization = TestAuth.Admin(admin);
+            return await client.SendAsync(request, Ct);
+        }
+
+        var none = await PostAsync(new { kind = JobKinds.Scan });
+        Assert.Equal(HttpStatusCode.Conflict, none.StatusCode);
+        Assert.Contains("jobs.no_libraries", await none.Content.ReadAsStringAsync(Ct));
+
+        var films = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow };
+        var shows = new Library { Name = "Shows", Type = LibraryTypeNames.Shows, CreatedAt = DateTimeOffset.UtcNow };
+        var gone = new Library { Name = "Gone", Type = LibraryTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow, DeletingAt = DateTimeOffset.UtcNow };
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            context.Libraries.AddRange(films, shows, gone);
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var all = await PostAsync(new { kind = JobKinds.Scan });
+        Assert.Equal(HttpStatusCode.Accepted, all.StatusCode);
+        var started = (await all.Content.ReadFromJsonAsync<JobsAccepted>(Ct))!;
+        Assert.Equal(2, started.JobIds.Count);
+        Assert.Equal(started.JobIds[0], started.JobId);
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            var targets = await context.Jobs.AsNoTracking().Where(j => started.JobIds.Contains(j.Id)).Select(j => new { j.Kind, j.TargetType, j.TargetId }).ToListAsync(Ct);
+            Assert.All(targets, t => Assert.Equal((JobKinds.Scan, JobTargetTypes.Library), (t.Kind, t.TargetType)));
+            Assert.Equal(new[] { films.Id, shows.Id }.Order(), targets.Select(t => t.TargetId!.Value).Order());
+        }
+
+        var one = await PostAsync(new { kind = JobKinds.MetadataRefresh, libraryId = shows.Id });
+        Assert.Equal(HttpStatusCode.Accepted, one.StatusCode);
+        var refresh = (await one.Content.ReadFromJsonAsync<JobsAccepted>(Ct))!;
+        Assert.Equal([refresh.JobId], refresh.JobIds);
+
+        var trickplay = (await (await PostAsync(new { kind = JobKinds.Trickplay })).Content.ReadFromJsonAsync<JobsAccepted>(Ct))!;
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            var job = await context.Jobs.AsNoTracking().SingleAsync(j => j.Id == refresh.JobId, Ct);
+            Assert.Equal((JobKinds.MetadataRefresh, shows.Id), (job.Kind, job.TargetId));
+            var everyLibrary = await context.Jobs.AsNoTracking().SingleAsync(j => j.Id == trickplay.JobId, Ct);
+            Assert.Equal((JobKinds.Trickplay, (Guid?)null), (everyLibrary.Kind, everyLibrary.TargetId));
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(new { kind = JobKinds.Scan, libraryId = Guid.CreateVersion7() })).StatusCode);
+        var deleting = await PostAsync(new { kind = JobKinds.Trickplay, libraryId = gone.Id });
+        Assert.Equal(HttpStatusCode.Conflict, deleting.StatusCode);
+        Assert.Contains("library.deleting", await deleting.Content.ReadAsStringAsync(Ct));
+        var foreign = await PostAsync(new { kind = JobKinds.Backup, libraryId = films.Id });
+        Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+        Assert.Contains("request.invalid", await foreign.Content.ReadAsStringAsync(Ct));
+    }
+
+    private sealed record JobsAccepted(Guid JobId, IReadOnlyList<Guid> JobIds);
 
     private sealed record JobAccepted(Guid JobId);
 }

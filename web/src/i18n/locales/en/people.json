@@ -1,6 +1,29 @@
 {
   "people": {
-    "appearsIn": "Appears in"
+    "appearsIn": "Appears in",
+    "born": "Born {{date}}",
+    "bornAge": "Born {{date}} (age {{age}})",
+    "bornIn": "in {{place}}",
+    "died": "Died {{date}}",
+    "diedAge": "Died {{date}} (aged {{age}})",
+    "more": "Show more",
+    "less": "Show less",
+    "source": "Biography from TMDB.",
+    "knownFor": {
+      "Acting": "Actor",
+      "Directing": "Director",
+      "Writing": "Writer",
+      "Production": "Producer",
+      "Sound": "Music",
+      "Camera": "Cinematography",
+      "Editing": "Editing",
+      "Art": "Art",
+      "Crew": "Crew",
+      "Visual Effects": "Visual effects",
+      "Costume & Make-Up": "Costume and make-up",
+      "Lighting": "Lighting",
+      "Creator": "Creator"
+    }
   },
   "errors": {
     "person": {

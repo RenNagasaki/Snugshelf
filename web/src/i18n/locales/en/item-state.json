@@ -10,7 +10,17 @@
     "clearRating": "Remove rating",
     "watchlist": "Watchlist",
     "watchlistAdd": "Add {{title}} to the watchlist",
-    "watchlistRemove": "Remove {{title}} from the watchlist"
+    "watchlistRemove": "Remove {{title}} from the watchlist",
+    "lists": {
+      "watchlist": {
+        "title": "Watchlist",
+        "empty": "Nothing on your watchlist yet. Use + on a poster to add something."
+      },
+      "favorites": {
+        "title": "Favorites",
+        "empty": "No favorites yet. Mark something as a favorite on its page."
+      }
+    }
   },
   "errors": {
     "item": {

@@ -69,3 +69,16 @@ export function niceMax(value: number, floor: number): number {
   }
   return 10 * magnitude;
 }
+
+/** Kalendertag ohne Uhrzeit (`2026-11-28`, z. B. Geburtstag) in der Sprache der Oberfläche, unabhängig von der Zeitzone. */
+export function formatCalendarDay(value: string, locale: string): string {
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Volle Jahre zwischen zwei Kalendertagen (`yyyy-mm-dd`), z. B. das Alter am Todestag oder heute. */
+export function yearsBetween(from: string, to: string): number {
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  if (fy === undefined || fm === undefined || fd === undefined || ty === undefined || tm === undefined || td === undefined) return 0;
+  return ty - fy - (tm < fm || (tm === fm && td < fd) ? 1 : 0);
+}

@@ -18,6 +18,7 @@
       "item-purge": "Purge item",
       "library-delete": "Delete library",
       "housekeeping": "Housekeeping",
+      "stream-details": "Read missing stream details",
       "trickplay": "Build previews"
     },
     "result": {
@@ -64,7 +65,11 @@
       "title": "Jobs",
       "startKind": "Job to start",
       "start": "Start job",
-      "started": "{{kind}} queued.",
+      "started_one": "{{kind}} queued.",
+      "started_other": "{{kind}} queued for {{count}} libraries.",
+      "library": "Library",
+      "allLibraries": "All libraries",
+      "trickplayAllHint": "For all libraries only missing previews are built. Pick a library to rebuild all of its previews.",
       "filter": "Show",
       "allStates": "All states",
       "states": {
@@ -106,6 +111,7 @@
       "not_found": "This job does not exist.",
       "kind_not_allowed": "This kind of job cannot be started by hand.",
       "kind_unavailable": "This server version cannot run this kind of job yet.",
+      "no_libraries": "There is no library to run this job for.",
       "no_handler": "There is no handler for this job.",
       "restarted": "The job was interrupted by a server restart.",
       "shutdown": "The job was stopped when the server shut down.",

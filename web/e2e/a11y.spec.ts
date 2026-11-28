@@ -36,7 +36,7 @@ test('Seiten des Admins', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await signIn(page, admin.name, admin.password);
-    for (const path of ['', 'account', 'about', 'search', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings']) {
+    for (const path of ['', 'account', 'about', 'search', 'watchlist', 'favorites', 'discover', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings']) {
       await expectPage(page, path);
     }
   } finally {

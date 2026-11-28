@@ -66,6 +66,29 @@ public sealed class Person : Entity
     /// <c>Contains(" " + wort)</c> auf beiden Providern. Setzt nur <c>SnugshelfDbContext</c> beim Speichern.
     /// </summary>
     public string SearchKey { get; set; } = "";
+
+    public const int MaxBiographyLength = 20000;
+
+    public const int MaxPlaceLength = 300;
+
+    public const int MaxDepartmentLength = 50;
+
+    /// <summary>Biografie von TMDB in der Sprache des Servers, sonst Englisch (D127). Gelesen beim Öffnen der Personenseite.</summary>
+    public string? Biography { get; set; }
+
+    public DateOnly? BirthDate { get; set; }
+
+    public DateOnly? DeathDate { get; set; }
+
+    public string? BirthPlace { get; set; }
+
+    /// <summary>TMDB <c>known_for_department</c> (<c>Acting</c>, <c>Directing</c>, …), roh.</summary>
+    public string? KnownFor { get; set; }
+
+    /// <summary>Letzter Abruf der Angaben oben (auch ohne Ergebnis), <c>null</c> = nie. Sprache in <see cref="DetailsLanguage"/>.</summary>
+    public DateTimeOffset? DetailsFetchedAt { get; set; }
+
+    public string? DetailsLanguage { get; set; }
 }
 
 /// <summary>Mitwirkung einer Person an einem Item. Je Item sortiert nach <see cref="Order"/>.</summary>

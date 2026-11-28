@@ -1,0 +1,55 @@
+{
+  "discover": {
+    "title": "Entdecken",
+    "category": "Bereich",
+    "list": "Liste",
+    "kind": "Art",
+    "categories": {
+      "movies": "Filme",
+      "shows": "Serien",
+      "anime": "Anime"
+    },
+    "lists": {
+      "trending": {
+        "movie": "Im Trend",
+        "show": "Im Trend"
+      },
+      "popular": {
+        "movie": "Beliebt",
+        "show": "Beliebt"
+      },
+      "nowPlaying": {
+        "movie": "Im Kino",
+        "show": "Läuft gerade"
+      },
+      "upcoming": {
+        "movie": "Demnächst",
+        "show": "Bald neu"
+      },
+      "topRated": {
+        "movie": "Bestbewertet",
+        "show": "Bestbewertet"
+      }
+    },
+    "kinds": {
+      "show": "Serien",
+      "movie": "Filme"
+    },
+    "results": "Titel",
+    "none": "Keine Titel in dieser Liste.",
+    "more": "Mehr laden",
+    "loadingMore": "Lade mehr …",
+    "add": "{{title}} auf die Merkliste",
+    "remove": "{{title}} von der Merkliste nehmen",
+    "open": "{{title}} öffnen",
+    "onShelf": "Im Regal",
+    "wishes": "Noch nicht im Regal",
+    "source": "Listen, Titel und Poster von TMDB."
+  },
+  "errors": {
+    "discover": {
+      "not_found": "TMDB kennt diesen Titel nicht.",
+      "id_invalid": "Das ist kein gültiger TMDB-Titel."
+    }
+  }
+}

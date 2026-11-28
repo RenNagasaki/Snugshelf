@@ -5,6 +5,7 @@
     "adminOnly": "Diese Seite ist nur für Admins."
   },
   "nav": {
+    "discover": "Entdecken",
     "label": "Hauptnavigation",
     "logout": "Abmelden",
     "profile": "Profil und Einstellungen von {{name}}",

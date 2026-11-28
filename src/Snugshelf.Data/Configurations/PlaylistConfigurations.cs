@@ -27,3 +27,18 @@ internal sealed class PlaylistEntryConfiguration : IEntityTypeConfiguration<Play
         builder.HasIndex(e => e.ItemId);
     }
 }
+
+internal sealed class WatchlistWishConfiguration : IEntityTypeConfiguration<WatchlistWish>
+{
+    public void Configure(EntityTypeBuilder<WatchlistWish> builder)
+    {
+        builder.ToTable("WatchlistWish");
+        builder.Property(w => w.Kind).HasConversion<string>().HasMaxLength(10);
+        builder.Property(w => w.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(w => w.Title).HasMaxLength(WatchlistWish.MaxTitleLength);
+        builder.Property(w => w.PosterPath).HasMaxLength(Person.MaxProfilePathLength);
+        builder.HasOne<User>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(w => new { w.UserId, w.Kind, w.TmdbId }).IsUnique();
+        builder.HasIndex(w => new { w.Kind, w.TmdbId });
+    }
+}

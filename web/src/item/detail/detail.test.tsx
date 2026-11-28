@@ -109,24 +109,24 @@ describe('Detailseite', () => {
     expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull();
   });
 
-  it('Serie: Staffel-Tabs mit Pfeiltasten, Episodenliste mit Gesehen-Marke', async () => {
+  it('Serie: Staffel per Auswahlliste, Episodenliste mit Gesehen-Marke', async () => {
     renderAt('/item/s', services({
       '/api/v1/items/s': detail({ id: 's', kind: 'show', title: 'Dark' }),
       '/api/v1/items/s/children': [card({ id: 's1', kind: 'season', title: 'Season 1', indexNumber: 1 }), card({ id: 's2', kind: 'season', title: '', indexNumber: 2 })],
       '/api/v1/items/s1/children': [card({ id: 'e1', title: 'Secrets', indexNumber: 1, runtimeSeconds: 3000, userState: { ...userState, watched: true } })],
       '/api/v1/items/s2/children': [card({ id: 'e2', title: 'Lies', indexNumber: 1 })],
     }));
-    const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Season 1', 'Season 2']);
-    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+    const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Season' });
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Season 1', 'Season 2']);
+    expect(select.value).toBe('s1');
     expect(await screen.findByRole('link', { name: /Secrets/ })).toBeDefined();
     expect(screen.getByText('50 min')).toBeDefined();
     expect(screen.getAllByText('Watched').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: /^Open / })).toBeNull();
 
-    fireEvent.keyDown(tabs[0] as HTMLElement, { key: 'ArrowRight' });
-    expect((await screen.findAllByRole('tab'))[1]?.getAttribute('aria-selected')).toBe('true');
+    fireEvent.change(select, { target: { value: 's2' } });
     expect(await screen.findByRole('link', { name: /Lies/ })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Open Season 2' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: /Secrets/ })).toBeNull();
   });
 
   it('Episode: Brotkrumen Serie → Staffel → Episode', async () => {

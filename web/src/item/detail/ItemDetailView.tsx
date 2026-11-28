@@ -7,7 +7,7 @@ import { PersonCard } from '../../ui/PersonCard';
 import { ItemThemeMusic } from '../../ui/ThemeMusic';
 import { useItemDetail } from '../../ui/itemDetail';
 import type { ItemDetail } from '../../ui/items';
-import { EpisodeList, SeasonTabs } from './Episodes';
+import { EpisodeList, SeasonPicker } from './Episodes';
 import { episodeCode, formatResolution, formatRuntime, imageOf, listOf } from './format';
 import './detail.css';
 
@@ -158,7 +158,7 @@ export function ItemDetailView({ item, actions, panels }: { readonly item: ItemD
           {item.summary !== null && item.summary !== '' && <p className="item-summary">{item.summary}</p>}
         </div>
       </div>
-      {item.kind === 'show' && <SeasonTabs showId={item.id} />}
+      {item.kind === 'show' && <SeasonPicker showId={item.id} />}
       {item.kind === 'season' && (
         <section aria-labelledby="item-episodes">
           <h3 id="item-episodes">{t('item.episodes')}</h3>

@@ -113,6 +113,21 @@ internal sealed class PlaylistUserDeletionStep : IUserDeletionStep
     }
 }
 
+/// <summary>Merklisten-Einträge aus Discover (D127) gehören nur dem User und werden mit ihm gelöscht.</summary>
+internal sealed class WatchlistWishUserDeletionStep : IUserDeletionStep
+{
+    public IReadOnlyList<string> Tables { get; } = ["WatchlistWish"];
+
+    public int Order => 40;
+
+    public Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(context);
+        return db.WatchlistWishes.Where(w => w.UserId == context.UserId).ExecuteDeleteAsync(cancellationToken);
+    }
+}
+
 /// <summary>
 /// Datenexport <c>playlists</c> (D101, D123), nur bei <c>scope=full</c>: Der Datei-Import (IMPORT „Datei-Format“) kennt
 /// keine Playlists, ein Teil im Scope <c>History</c> würde ihn stillschweigend erweitern. Einträge mit Item-ID, externen

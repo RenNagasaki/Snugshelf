@@ -10,7 +10,21 @@ export const jobStates: readonly JobState[] = ['queued', 'waitingForApproval', '
  * Was `POST /jobs` annimmt (`JobKinds.StartableByAdmin`, Beschreibung von `startJob` in der OpenAPI). Die API hat keine
  * Liste dazu, eine neue Art braucht hier eine Zeile und einen Text unter `jobs.kinds`.
  */
-export const startableJobKinds = ['rebuild-playcounts', 'cleanup-import-orphans', 'backup', 'db-maintenance'] as const;
+export const startableJobKinds = [
+  'scan',
+  'metadata-refresh',
+  'trickplay',
+  'housekeeping',
+  'trash-purge',
+  'stream-details',
+  'backup',
+  'db-maintenance',
+  'rebuild-playcounts',
+  'cleanup-import-orphans',
+] as const;
+
+/** Arten mit einer Bibliothek als Ziel (`JobKinds.PerLibrary`): `POST /jobs` nimmt `libraryId`, ohne gilt es für alle. */
+export const perLibraryJobKinds: ReadonlySet<string> = new Set(['scan', 'metadata-refresh', 'trickplay']);
 
 const finished: ReadonlySet<JobState> = new Set<JobState>(['succeeded', 'failed', 'interrupted']);
 

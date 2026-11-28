@@ -1,0 +1,55 @@
+{
+  "discover": {
+    "title": "Discover",
+    "category": "Category",
+    "list": "List",
+    "kind": "Kind",
+    "categories": {
+      "movies": "Movies",
+      "shows": "Shows",
+      "anime": "Anime"
+    },
+    "lists": {
+      "trending": {
+        "movie": "Trending",
+        "show": "Trending"
+      },
+      "popular": {
+        "movie": "Popular",
+        "show": "Popular"
+      },
+      "nowPlaying": {
+        "movie": "In cinemas",
+        "show": "On the air"
+      },
+      "upcoming": {
+        "movie": "Coming soon",
+        "show": "New soon"
+      },
+      "topRated": {
+        "movie": "Top rated",
+        "show": "Top rated"
+      }
+    },
+    "kinds": {
+      "show": "Series",
+      "movie": "Films"
+    },
+    "results": "Titles",
+    "none": "No titles in this list.",
+    "more": "Load more",
+    "loadingMore": "Loading more …",
+    "add": "Add {{title}} to the watchlist",
+    "remove": "Remove {{title}} from the watchlist",
+    "open": "Open {{title}}",
+    "onShelf": "On your shelf",
+    "wishes": "Not on the shelf yet",
+    "source": "Lists, titles and posters from TMDB."
+  },
+  "errors": {
+    "discover": {
+      "not_found": "TMDB does not know this title.",
+      "id_invalid": "This is not a valid TMDB title."
+    }
+  }
+}

@@ -10,7 +10,17 @@
     "clearRating": "Bewertung entfernen",
     "watchlist": "Merkliste",
     "watchlistAdd": "{{title}} auf die Merkliste",
-    "watchlistRemove": "{{title}} von der Merkliste nehmen"
+    "watchlistRemove": "{{title}} von der Merkliste nehmen",
+    "lists": {
+      "watchlist": {
+        "title": "Merkliste",
+        "empty": "Deine Merkliste ist noch leer. Mit + auf einem Poster merkst du dir etwas."
+      },
+      "favorites": {
+        "title": "Favoriten",
+        "empty": "Noch keine Favoriten. Markiere etwas auf seiner Seite als Favorit."
+      }
+    }
   },
   "errors": {
     "item": {

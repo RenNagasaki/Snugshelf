@@ -120,33 +120,28 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
 });
 
-test('Serie → Staffel → Episode mit Brotkrumen', async () => {
+test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: shows }).click();
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
-  const tab = page.getByRole('tab').first();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'Seasons' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0);
-  const episodes = page.getByRole('tabpanel').getByRole('list');
+  const episodes = page.getByRole('list', { name: /^Episodes of / });
   await expect(episodes.getByRole('listitem')).toHaveCount(2);
   await expectNoAxeViolations(page);
 
-  await page.getByRole('tabpanel').getByRole('link', { name: /^Open / }).click();
+  await episodes.getByRole('link').first().click();
   const crumbs = page.getByRole('navigation', { name: 'Breadcrumbs' });
-  await expect(crumbs.getByRole('link', { name: 'Gamma Browse' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Episodes' })).toBeVisible();
-  await expectNoAxeViolations(page);
-
-  await page.getByRole('list', { name: /^Episodes of / }).getByRole('link').first().click();
   await expect(crumbs.getByRole('link', { name: 'Gamma Browse' })).toBeVisible();
   await expect(crumbs.getByRole('listitem').nth(1).getByRole('link')).toBeVisible();
   await expect(page.getByText('S01E01')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
   await expectNoAxeViolations(page);
 
-  await page.goBack();
+  await crumbs.getByRole('listitem').nth(1).getByRole('link').click();
   await expect(page.getByRole('heading', { name: 'Episodes' })).toBeVisible();
+  await expectNoAxeViolations(page);
   await crumbs.getByRole('link', { name: 'Gamma Browse' }).click();
-  await expect(page.getByRole('tab').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Seasons' })).toBeVisible();
 });

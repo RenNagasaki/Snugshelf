@@ -49,6 +49,12 @@ public sealed class CandidatePosters(
             ? $"api/v1/images/tmdb{profilePath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, ProfileReference(profilePath!)))}"
             : null;
 
+    /// <summary>Relative URL für ein Poster aus Discover (D127), für jeden aktiven User wie <see cref="ProfileUrlFor"/>.</summary>
+    public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string? posterPath) =>
+        TmdbClient.IsImagePath(posterPath)
+            ? $"api/v1/images/tmdb{posterPath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, DiscoverReference(posterPath!)))}"
+            : null;
+
     public async Task<CandidatePosterResult> GetAsync(string name, string? token, CancellationToken cancellationToken)
     {
         var path = "/" + name;
@@ -65,6 +71,8 @@ public sealed class CandidatePosters(
             var status = user.Role == UserRole.Admin ? signer.VerifyProviderImage(token, Reference(path), user.TokenGeneration) : MediaTokenStatus.Invalid;
             if (status == MediaTokenStatus.Invalid)
                 status = signer.VerifyProviderImage(token, ProfileReference(path), user.TokenGeneration);
+            if (status == MediaTokenStatus.Invalid)
+                status = signer.VerifyProviderImage(token, DiscoverReference(path), user.TokenGeneration);
             switch (status)
             {
                 case MediaTokenStatus.Valid:
@@ -106,4 +114,6 @@ public sealed class CandidatePosters(
     private static string Reference(string path) => "tmdb:" + path;
 
     private static string ProfileReference(string path) => "tmdb-profile:" + path;
+
+    private static string DiscoverReference(string path) => "tmdb-discover:" + path;
 }

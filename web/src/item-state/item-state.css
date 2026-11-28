@@ -56,3 +56,22 @@
   border-radius: var(--radius-pill);
 }
 
+
+/* Symbol-Knöpfe der Kopfzeile (D127): rund wie das Profil, Name nur als aria-label und Tooltip. */
+.top-tools a.icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.top-tools a.icon-link[aria-current='page'],
+.top-tools a.icon-link.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}

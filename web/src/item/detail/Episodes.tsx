@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { Link } from '@tanstack/react-router';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../../api/client';
 import { useServices } from '../../app/context';
 import { ErrorText } from '../../ui/forms';
 import { itemKeys, type ItemCard } from '../../ui/items';
-import { rowTarget } from '../../browse/keyboard';
 import { watchedPercent } from '../../ui/format';
 import { Image } from '../../ui/Image';
 import { PreviewFrames, usePreview } from '../../ui/PreviewSlideshow';
@@ -79,64 +78,40 @@ function seasonLabel(t: TFunction, season: ItemCard): string {
   return season.title.trim() !== '' ? season.title : t('item.seasonLabel', { n: String(season.indexNumber ?? '') });
 }
 
-/**
- * Staffel-Tabs einer Serie (WAI-ARIA Tabs): Pfeile wechseln den Tab, ein Tab-Halt. Das Panel zeigt die Episoden der
- * gewählten Staffel und verlinkt die Staffelseite.
- */
-export function SeasonTabs({ showId }: { readonly showId: string }) {
+/** Staffelwahl einer Serie als Auswahlliste, darunter die Episoden der gewählten Staffel. */
+export function SeasonPicker({ showId }: { readonly showId: string }) {
   const { t } = useTranslation();
   const seasons = useChildren(showId);
-  const [selected, setSelected] = useState(0);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
   const id = useId();
   if (seasons.isPending) return <p>{t('app.loading')}</p>;
   if (seasons.isError) return <ErrorText error={seasons.error} />;
   const list = seasons.data;
-  if (list.length === 0) return <p>{t('item.noSeasons')}</p>;
-  const index = Math.min(selected, list.length - 1);
-  const current = list[index];
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const next = rowTarget(event.key, index, list.length);
-    if (next === null) return;
-    event.preventDefault();
-    setSelected(next);
-    tabs.current[next]?.focus();
-  };
+  const current = list.find((s) => s.id === selected) ?? list[0];
+  if (current === undefined) return <p>{t('item.noSeasons')}</p>;
   return (
     <section className="seasons" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>{t('item.seasons')}</h3>
-      <div role="tablist" aria-labelledby={`${id}-title`} className="season-tabs">
-        {list.map((season, i) => (
-          <button
-            key={season.id}
-            ref={(node) => {
-              tabs.current[i] = node;
+      {list.length > 1 && (
+        <label className="season-select">
+          <span>{t('item.season')}</span>
+          <select
+            value={current.id}
+            onChange={(event) => {
+              setSelected(event.target.value);
             }}
-            type="button"
-            role="tab"
-            id={`${id}-tab-${String(i)}`}
-            aria-selected={i === index}
-            aria-controls={`${id}-panel`}
-            tabIndex={i === index ? 0 : -1}
-            onClick={() => {
-              setSelected(i);
-            }}
-            onKeyDown={onKeyDown}
           >
-            {seasonLabel(t, season)}
-          </button>
-        ))}
-      </div>
-      {current !== undefined && (
-        <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${String(index)}`} className="season-panel">
-          <p>
-            <Link to="/item/$id" params={{ id: current.id }}>
-              {t('item.openSeason', { season: seasonLabel(t, current) })}
-            </Link>
-          </p>
-          <EpisodeList key={current.id} seasonId={current.id} label={t('item.episodesOf', { season: seasonLabel(t, current) })} />
-        </div>
+            {list.map((season) => (
+              <option key={season.id} value={season.id}>
+                {seasonLabel(t, season)}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
+      <div className="season-panel">
+        <EpisodeList key={current.id} seasonId={current.id} label={t('item.episodesOf', { season: seasonLabel(t, current) })} />
+      </div>
     </section>
   );
 }

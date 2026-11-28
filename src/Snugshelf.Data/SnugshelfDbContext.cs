@@ -123,6 +123,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<Playlist> Playlists => Set<Playlist>();
 
+    public DbSet<WatchlistWish> WatchlistWishes => Set<WatchlistWish>();
+
     public DbSet<PlaylistEntry> PlaylistEntries => Set<PlaylistEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

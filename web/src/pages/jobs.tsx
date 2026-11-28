@@ -6,7 +6,7 @@ import { useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { ErrorText, Notice } from '../ui/forms';
 import { JobDetails, useJobEvents } from '../ui/jobStatus';
-import { jobStates, startableJobKinds, upsertJob, type JobState, type JobView } from '../ui/jobs';
+import { jobStates, perLibraryJobKinds, startableJobKinds, upsertJob, type JobState, type JobView } from '../ui/jobs';
 import { useLibraries } from '../ui/libraries';
 
 const listKey = ['jobs', 'list'] as const;
@@ -16,10 +16,11 @@ export function AdminJobsPage() {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
-  const ids = { state: useId(), kind: useId() };
+  const ids = { state: useId(), kind: useId(), library: useId() };
   const [state, setState] = useState<JobState | ''>('');
   const [kind, setKind] = useState<string>(startableJobKinds[0]);
-  const [started, setStarted] = useState<string | null>(null);
+  const [library, setLibrary] = useState('');
+  const [started, setStarted] = useState<{ kind: string; count: number } | null>(null);
   const libraries = useLibraries();
   const jobs = useQuery({
     queryKey: [...listKey, state],
@@ -45,18 +46,18 @@ export function AdminJobsPage() {
     ),
   );
   const start = useMutation({
-    mutationFn: async (startKind: string) => unwrap(await api.POST('/api/v1/jobs', { body: { kind: startKind } })),
+    mutationFn: async (request: { kind: string; libraryId: string | null }) => unwrap(await api.POST('/api/v1/jobs', { body: request })),
     onMutate: () => {
       setStarted(null);
     },
-    onSuccess: () => {
-      setStarted(kind);
+    onSuccess: (result, request) => {
+      setStarted({ kind: request.kind, count: result.jobIds.length });
       void queries.invalidateQueries({ queryKey: listKey });
     },
   });
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    start.mutate(kind);
+    start.mutate({ kind, libraryId: perLibraryJobKinds.has(kind) && library !== '' ? library : null });
   };
   const kindText = (k: string) => t(`jobs.kinds.${k}`, { defaultValue: k });
   const libraryName = new Map(libraries.data?.map((l) => [l.id, l.name]));
@@ -80,11 +81,25 @@ export function AdminJobsPage() {
             ))}
           </select>
         </div>
+        {perLibraryJobKinds.has(kind) && (
+          <div className="field">
+            <label htmlFor={ids.library}>{t('admin.jobs.library')}</label>
+            <select id={ids.library} value={library} onChange={(e) => { setLibrary(e.target.value); }}>
+              <option value="">{t('admin.jobs.allLibraries')}</option>
+              {libraries.data?.filter((l) => l.deletingAt === null).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <button type="submit" disabled={start.isPending}>
           {t('admin.jobs.start')}
         </button>
+        {kind === 'trickplay' && library === '' && <p className="hint">{t('admin.jobs.trickplayAllHint')}</p>}
       </form>
-      {started !== null && <Notice>{t('admin.jobs.started', { kind: kindText(started) })}</Notice>}
+      {started !== null && <Notice>{t('admin.jobs.started', { kind: kindText(started.kind), count: started.count })}</Notice>}
       <ErrorText error={start.error ?? jobs.error} />
       <div className="field">
         <label htmlFor={ids.state}>{t('admin.jobs.filter')}</label>

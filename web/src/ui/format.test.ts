@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBitRate, formatBytes, formatGigabytes, formatPercent, niceMax, ticksPerSecond, watchedPercent } from './format';
+import { formatBitRate, formatBytes, formatCalendarDay, formatGigabytes, formatPercent, niceMax, ticksPerSecond, watchedPercent, yearsBetween } from './format';
 
 describe('formatGigabytes', () => {
   it('rechnet dezimal und rundet auf eine Nachkommastelle', () => {
@@ -59,5 +59,20 @@ describe('niceMax', () => {
   it('hält die Untergrenze und fällt ohne Wert auf 1', () => {
     expect(niceMax(10, 125_000)).toBe(200_000);
     expect(niceMax(0, 0)).toBe(1);
+  });
+});
+
+describe('Kalendertage (D127)', () => {
+  it('formats a birthday without shifting it by the time zone', () => {
+    expect(formatCalendarDay('1964-09-02', 'en-US')).toBe('September 2, 1964');
+    expect(formatCalendarDay('1964-01-01', 'de-DE')).toBe('1. Januar 1964');
+  });
+
+  it('counts full years, the birthday itself included', () => {
+    expect(yearsBetween('1964-09-02', '2026-09-01')).toBe(61);
+    expect(yearsBetween('1964-09-02', '2026-09-02')).toBe(62);
+    expect(yearsBetween('1964-09-02', '2026-11-28')).toBe(62);
+    expect(yearsBetween('2000-02-29', '2001-02-28')).toBe(0);
+    expect(yearsBetween('bad', '2026-01-01')).toBe(0);
   });
 });

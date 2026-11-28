@@ -28,7 +28,7 @@
     "hdr": "HDR",
     "seasons": "Seasons",
     "seasonLabel": "Season {{n}}",
-    "openSeason": "Open {{season}}",
+    "season": "Season",
     "episodes": "Episodes",
     "episodeNumbered": "{{n}}. ",
     "episodesOf": "Episodes of {{season}}",
