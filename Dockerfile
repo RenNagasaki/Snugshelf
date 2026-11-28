@@ -39,13 +39,6 @@ COPY LICENSE.md THIRD-PARTY-NOTICES.m[d] third-party-programs.jso[n] /app/
 
 # 3) Runtime (aspnet:10.0 = Ubuntu 24.04 „noble“)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-ARG VERSION=0.0.0-local
-ARG SOURCE_REVISION=
-LABEL org.opencontainers.image.title="Snugshelf" \
-      org.opencontainers.image.description="Self-hosted media server" \
-      org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.version="$VERSION" \
-      org.opencontainers.image.revision="$SOURCE_REVISION"
 
 # jellyfin-ffmpeg (NVENC/VAAPI/QSV, Spike b) und postgresql-client für alle unterstützten Majors (D25, Spike c)
 COPY --chmod=0755 tools/install-jellyfin-ffmpeg.sh tools/install-postgresql-client.sh /tmp/tools/
@@ -74,13 +67,23 @@ RUN mkdir -p /config /cache /transcode \
 VOLUME ["/config", "/cache", "/transcode"]
 EXPOSE 8420
 
+# Erst nach dem letzten RUN: Buildkit gibt ein ARG an jeden folgenden RUN weiter, der Wert ändert sich je Pipeline und
+# baute sonst die ffmpeg-Installation jedes Mal neu (unter QEMU für arm64 über 3 min). tools/verify/dockerfile-cache.test.mjs
+ARG VERSION=0.0.0-local
+ARG SOURCE_REVISION=
+LABEL org.opencontainers.image.title="Snugshelf" \
+      org.opencontainers.image.description="Self-hosted media server" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$SOURCE_REVISION"
+
 # Der Unterbefehl zweigt vor dem Host ab und fragt nur /health/live auf Loopback ab (aspnet enthält kein curl).
 # start-period deckt Migration und Backup vor dem Öffnen des Ports ab.
 HEALTHCHECK --start-period=10m --interval=30s --timeout=5s CMD ["snugshelf", "healthcheck"]
 USER 1000:1000
 # Arbeitsordner = Content-Root des Hosts: ohne ihn ist es "/" und die WebUI unter /app/wwwroot liefert 404 (Pipeline vom 2026-11-19).
 WORKDIR /app
-# WebUI als letzter Layer: Eine reine Frontend-Änderung baut weder den .NET-Publish noch die Runtime-Schichten neu,
-# und ein Update lädt beim Betreiber nur diesen Layer.
+# WebUI als letzter Layer: Eine reine Frontend-Änderung baut die Runtime-Schichten nicht neu (der .NET-Publish läuft
+# wegen VERSION immer, ~20 s), und ein Update lädt beim Betreiber nur /app und diesen Layer.
 COPY --from=web /src/src/Snugshelf.Server/wwwroot /app/wwwroot
 ENTRYPOINT ["dotnet", "/app/Snugshelf.Server.dll"]
