@@ -251,7 +251,7 @@ license:check:
   before_script:
     - ./tools/ci/install-node.sh
   script:
-    - node --test "tools/licenses/*.test.mjs"
+    - node --test "tools/licenses/*.test.mjs" "tools/verify/*.test.mjs"
     - (cd web && npm ci --no-audit --no-fund --ignore-scripts)
     - ./tools/check-licenses.sh THIRD-PARTY-NOTICES.md
     # Release-Sperre: Tags erst, wenn sourceUrl und das Quellarchiv von jellyfin-ffmpeg ohne Token mit 200 antworten

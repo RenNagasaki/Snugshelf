@@ -21,6 +21,11 @@
 // Stufen (Verify-Konvention): ohne VERIFY_LEVEL bzw. =full alles. VERIFY_LEVEL=quick (Stop-Hook) prüft Build,
 // Web ohne build, Migrationen, tools und alle .NET-Testmodule außer Snugshelf.IntegrationTests (der volle Lauf
 // dauert dort ~9 min und braucht Docker), ohne E2E. Vor „fertig“ läuft immer full.
+//
+// Umfang (2026-11-28, tools/verify/scope.js): Hat ein grüner Lauf derselben oder einer höheren Stufe genau den
+// jetzigen Stand aller Backend-Dateien (alles außer web/, docs/ und *.md) gesehen, prüft verify nur das Frontend:
+// Web ohne E2E, kein .NET, kein Docker. Ein quick-Lauf deckt nur quick ab, ein full-Lauf beides.
+// VERIFY_SCOPE=all erzwingt den ganzen Lauf.
 
 const { spawnSync } = require("child_process");
 const fs = require("fs");
@@ -36,6 +41,14 @@ if (level !== "full" && level !== "quick") {
 }
 const quick = level === "quick";
 const integrationProject = "Snugshelf.IntegrationTests";
+const scope = require(path.join(root, "tools", "verify", "scope.js"));
+const backendFp = scope.backendFingerprint(root);
+const webOnly = process.env.VERIFY_SCOPE !== "all" && scope.backendCovered(scope.readRecord(root), backendFp, level);
+
+// Nur wenn die Backend-Dateien während des Laufs gleich blieben, sonst bürgte die Marke für ungeprüften Code.
+function recordBackendGreen() {
+  if (backendFp && scope.backendFingerprint(root) === backendFp) scope.writeRecord(root, backendFp, level);
+}
 
 // Ein Aufruf. Die Ausgabe geht unverändert durch, damit der erste echte
 // Fehler im Klartext sichtbar bleibt statt in einem Puffer zu verschwinden.
@@ -95,7 +108,9 @@ function useDockerContext() {
 }
 useDockerContext();
 
-if (!quick && run("docker", ["info"], root, true) !== 0) {
+if (webOnly) console.log(`verify: Backend unverändert seit dem letzten grünen ${scope.readRecord(root).level}-Lauf, prüfe nur das Frontend (alles: VERIFY_SCOPE=all)`);
+
+if (!quick && !webOnly && run("docker", ["info"], root, true) !== 0) {
   fail(
     3,
     "kein Docker für die Integrationstests (Testcontainers: PgBouncer und postgres:17 für die Startprüfungen, " +
@@ -105,7 +120,7 @@ if (!quick && run("docker", ["info"], root, true) !== 0) {
 }
 
 // --- .NET-Build (Debug schreibt docs/api/openapi.json, die Web-Typen prüfen dagegen) --------------
-step("dotnet: build", "dotnet", ["build", "Snugshelf.slnx", "--nologo", "-v", "q"]);
+if (!webOnly) step("dotnet: build", "dotnet", ["build", "Snugshelf.slnx", "--nologo", "-v", "q"]);
 
 // --- Web -------------------------------------------------------------------
 const lock = path.join(web, "package-lock.json");
@@ -122,12 +137,16 @@ const testModules = process.env.SNUGSHELF_TEST_MODULES || "2";
 const testThreads = process.env.SNUGSHELF_TEST_THREADS || "4";
 step("web: test", "npm", ["test", "--", `--maxWorkers=${testThreads}`], web);
 if (!quick) step("web: build", "npm", ["run", "build"], web);
+if (webOnly) {
+  console.log(`\nverify: GRÜN (${level}, nur Frontend: Backend unverändert, ohne .NET und E2E)`);
+  process.exit(0);
+}
 
 // --- Migrationen: Modell ohne Migration, beide Provider gleich (wie CI-Job migrations:check) ----------
 step("migrations: check", "bash", ["tools/check-migrations.sh"]);
 
 // --- tools: Lizenz-Helfer (jellyfin-ffmpeg-Version, Quell-Link, docker-build.sh-Parser; wie CI-Job license:check) ---
-step("tools: test", "node", ["--test", "tools/licenses/*.test.mjs"]);
+step("tools: test", "node", ["--test", "tools/licenses/*.test.mjs", "tools/verify/*.test.mjs"]);
 
 // --- .NET-Tests -------------------------------------------------------------
 if (quick) {
@@ -138,6 +157,7 @@ if (quick) {
     step(`dotnet: test ${name} (quick)`, "dotnet", ["test", "--project", path.join("tests", name), "--no-build",
       "--max-threads", testThreads]);
   }
+  recordBackendGreen();
   console.log(`\nverify: GRÜN (quick, ohne ${integrationProject} und E2E)`);
   process.exit(0);
 }
@@ -178,4 +198,5 @@ step(
 );
 fs.rmSync(runResults, { recursive: true, force: true });
 
+recordBackendGreen();
 console.log("\nverify: GRÜN");
