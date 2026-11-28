@@ -36,6 +36,9 @@ public sealed class TrashTests(PostgresFixture postgres)
         var f = await ActionFixture.StartAsync(kind, postgres, CleanupAction.MoveToTrash);
         var (itemId, _) = await f.AddMovieAsync("Film", (0, relative));
         Assert.True((await f.RunAsync(await f.ExecutingAsync(itemId))).Succeeded);
+        // Wartet der Teil-Scan des Verschiebens noch, führt der Scheduler einen späteren Scan der Bibliothek in ihn zusammen:
+        // dann gäbe es keinen eigenen Scan des Zurückholens zu prüfen.
+        await f.Host.WaitForIdleAsync(JobKinds.Scan);
         return (f, Assert.Single(await f.TrashAsync()));
     }
 
