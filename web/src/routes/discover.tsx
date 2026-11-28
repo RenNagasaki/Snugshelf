@@ -28,7 +28,7 @@ export const routes = [discoverRoute] as const;
 
 export const nav: readonly NavEntry[] = [
   {
-    order: 9,
+    order: 6,
     group: 'main',
     visible: 'signedIn',
     Link: function DiscoverLink() {

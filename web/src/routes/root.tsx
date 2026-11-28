@@ -1,12 +1,14 @@
 import { createRootRouteWithContext, Link, Outlet, useMatchRoute, useNavigate } from '@tanstack/react-router';
-import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../app/context';
 import { ItemSlotsContext, type CollectedSlots } from '../item/slots';
 import { hasSecureContext } from '../platform/secure';
 import { useAppearance } from '../ui/appearance';
 import { graphemes } from '../ui/format';
+import { useDisclosure } from '../ui/disclosure';
 import { useMe } from '../ui/me';
+import { NavCompactContext, useNavFit } from '../ui/navCompact';
 import { ThemeMusicHost } from '../ui/ThemeMusic';
 
 /**
@@ -53,55 +55,16 @@ function BrandMark() {
 function ProfileMenu({ entries, onLogout }: { readonly entries: readonly NavEntry[]; readonly onLogout: () => void }) {
   const { t } = useTranslation();
   const me = useMe();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && box.current?.contains(event.target) !== true) setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-    };
-  }, [open]);
+  const { open, menuId, boxRef, toggleRef, onKeyDown, onToggle, onMenuClick } = useDisclosure();
   const name = me.data?.name ?? '';
   return (
-    <div
-      className="profile"
-      ref={box}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          setOpen(false);
-          toggle.current?.focus();
-        }
-      }}
-    >
-      <button
-        ref={toggle}
-        type="button"
-        className="avatar"
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => {
-          setOpen((v) => !v);
-        }}
-      >
+    <div className="profile" ref={boxRef} onKeyDown={onKeyDown}>
+      <button ref={toggleRef} type="button" className="avatar" aria-expanded={open} aria-controls={menuId} onClick={onToggle}>
         {/* Name nur für Screenreader, sichtbar die Initialen (axe label-content-name-mismatch bei aria-label). */}
         <span aria-hidden="true">{initials(name)}</span>
         <span className="sr-only">{t('nav.profile', { name })}</span>
       </button>
-      {/* Ein Link im Menü führt weg: Menü zu (Klick bubbelt vom Link herauf). */}
-      <div
-        id={menuId}
-        className="profile-menu"
-        hidden={!open}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a') !== null) setOpen(false);
-        }}
-      >
+      <div id={menuId} className="profile-menu" hidden={!open} onClick={onMenuClick}>
         {name !== '' && <span className="who">{t('nav.signedInAs', { name })}</span>}
         {entries.map((entry) => (
           <entry.Link key={entry.order} />
@@ -130,6 +93,7 @@ function RootLayout() {
   const group = (name: NavEntry['group']) => shown.filter((e) => e.group === name);
   const main = group('main');
   const adminEntries = group('admin');
+  const { level: navLevel, headerRef, slotRef, navRef } = useNavFit(main.length > 0);
   const matchRoute = useMatchRoute();
   // Admin-Seiten tragen die Seitenleiste, alle anderen Seiten bleiben frei von Verwaltung.
   const inAdmin = admin && matchRoute({ to: '/admin', fuzzy: true }) !== false;
@@ -139,20 +103,24 @@ function RootLayout() {
       <a className="skip-link" href="#main">
         {t('nav.skip')}
       </a>
-      <header className="top">
+      <header className={navLevel === 'stacked' ? 'top stacked' : 'top'} ref={headerRef}>
         <h1 className="brand">
           <Link to="/">
             <BrandMark />
             {brand === '' ? t('app.name') : brand}
           </Link>
         </h1>
-        {main.length > 0 && (
-          <nav aria-label={t('nav.label')} className="pill-nav main-nav">
-            {main.map((entry) => (
-              <entry.Link key={entry.order} />
-            ))}
-          </nav>
-        )}
+        <div className="main-nav-slot" ref={slotRef}>
+          {main.length > 0 && (
+            <NavCompactContext.Provider value={navLevel !== 'expanded'}>
+              <nav aria-label={t('nav.label')} className="pill-nav main-nav" ref={navRef}>
+                {main.map((entry) => (
+                  <entry.Link key={entry.order} />
+                ))}
+              </nav>
+            </NavCompactContext.Provider>
+          )}
+        </div>
         <div className="top-tools">
           {slots.header.map((entry) => (
             <entry.Component key={entry.order} />

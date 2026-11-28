@@ -127,21 +127,30 @@ a {
   top: 1rem;
 }
 
-/* Kopfzeile: Marke, Hauptnavigation als Pille, rechts Suche und Profil. */
+/* Kopfzeile: Marke, Hauptnavigation als Pille, rechts Suche und Profil, in einer Zeile. Reicht der Platz nicht,
+   fasst die Pille Bibliotheken zusammen (`ui/navCompact.ts`), statt die Werkzeuge in eine zweite Zeile zu schieben. */
 header.top {
   max-width: 90rem;
   margin: 0 auto;
   box-sizing: border-box;
   padding: 1rem 2rem 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
 }
 
 .brand {
+  flex-shrink: 0;
   margin: 0;
   font-size: 1.375rem;
+}
+
+.main-nav-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
 }
 
 .brand a {
@@ -179,27 +188,76 @@ header.top {
   text-decoration: none;
 }
 
-.pill-nav a:hover {
+.pill-nav a:hover,
+.pill-nav button.pill:hover {
   color: var(--text);
   background: var(--surface-2);
 }
 
 .pill-nav a[aria-current='page'],
-.pill-nav a.active {
+.pill-nav a.active,
+.pill-nav button.pill.active {
   background: var(--text);
   color: var(--bg);
   font-weight: 600;
 }
 
 header.top .main-nav {
-  margin: 0 auto;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.pill-nav button.pill {
+  gap: 0.375rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nav-menu {
+  position: relative;
+  display: flex;
 }
 
 .top-tools {
+  flex-shrink: 0;
+  margin-left: auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.625rem;
+}
+
+/* Passt auch die zusammengefasste Pille nicht neben Marke und Werkzeuge (`ui/navCompact.ts`, gemessen): Pille in eine
+   eigene Zeile, Werkzeuge rechts neben der Marke, auf dem Telefon darunter (das Suchfeld nimmt dann den Rest). */
+header.top.stacked {
+  flex-wrap: wrap;
+}
+
+header.top.stacked .top-tools {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+header.top.stacked .search-box {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+header.top.stacked .main-nav-slot {
+  order: 3;
+  flex-basis: 100%;
+  justify-content: flex-start;
+}
+
+header.top.stacked .nav-menu-list {
+  left: auto;
+  right: 0;
+  min-width: 11rem;
 }
 
 .top-tools a.admin-button {
@@ -277,7 +335,8 @@ button.avatar {
   font-weight: 600;
 }
 
-.profile-menu {
+.profile-menu,
+.nav-menu-list {
   position: absolute;
   right: 0;
   top: calc(100% + 0.5rem);
@@ -294,6 +353,16 @@ button.avatar {
   box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
 }
 
+.nav-menu-list a[aria-current='page'] {
+  font-weight: 600;
+}
+
+.nav-menu-list {
+  right: auto;
+  left: 0;
+  top: calc(100% + 0.75rem);
+}
+
 .profile-menu .who {
   padding: 0.5rem 0.75rem;
   color: var(--muted);
@@ -301,7 +370,8 @@ button.avatar {
 }
 
 .profile-menu a,
-.profile-menu button {
+.profile-menu button,
+.nav-menu-list a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -317,7 +387,8 @@ button.avatar {
 }
 
 .profile-menu a:hover,
-.profile-menu button:hover {
+.profile-menu button:hover,
+.nav-menu-list a:hover {
   background: var(--surface-2);
 }
 
@@ -334,10 +405,9 @@ main {
     padding-right: 1rem;
   }
 
-  header.top .main-nav {
-    order: 3;
-    margin: 0;
-    width: 100%;
+  header.top .main-nav a,
+  header.top .main-nav .pill {
+    padding: 0 0.75rem;
   }
 
   main {

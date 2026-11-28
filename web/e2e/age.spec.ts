@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signInForToken, submitPastRateLimit, waitForJob, withBearer } from './helpers';
+import { admin, expectNoAxeViolations, openLibrary, signInForToken, submitPastRateLimit, waitForJob, withBearer } from './helpers';
 
 /**
  * Ausstiegskriterium M2: Ein User mit `MaxAge` sieht in Suche, Hubs und Bildern nichts über seiner Altersgrenze.
@@ -103,7 +103,7 @@ test('User mit MaxAge 12: Hub, Raster und Suche zeigen nichts über 12, Bild und
   await expect(recent.getByRole('article', { name: 'Adult Age' })).toHaveCount(0);
   await expectNoAxeViolations(userPage);
 
-  await userPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: library }).click();
+  await openLibrary(userPage, library);
   await expect(userPage.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
   await expect(userPage.getByRole('list', { name: `Items in ${library}` }).getByRole('link', { name: /^Adult Age/ })).toHaveCount(0);
 

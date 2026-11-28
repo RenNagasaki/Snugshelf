@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn, waitForJob } from './helpers';
+import { admin, expectNoAxeViolations, openLibrary, signIn, waitForJob } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-browse`): Startseite → Bibliothek → Filter → Film → Serie → Staffel → Episode, axe auf jeder
@@ -76,7 +76,7 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Gamma Browse' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: movies }).click();
+  await openLibrary(page, movies);
   await expect(page.getByRole('heading', { name: movies })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
   const grid = page.getByRole('list', { name: `Items in ${movies}` });
@@ -122,7 +122,7 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
 
 test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: shows }).click();
+  await openLibrary(page, shows);
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Seasons' })).toBeVisible();

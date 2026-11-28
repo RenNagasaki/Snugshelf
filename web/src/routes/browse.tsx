@@ -2,9 +2,9 @@ import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import { parseGridSearch } from '../browse/gridState';
+import { LibraryNav } from '../browse/LibraryNav';
 import type { ItemSlots } from '../item/slots';
 import { BrowseHomePage, LibraryPage } from '../pages/browse';
-import { useLibraries } from '../ui/libraries';
 import { rootRoute, type NavEntry } from './root';
 
 /** Bereich `browse`: Startseite mit Hubs und Bibliotheksraster (Plan `m2-browse`, Texte `locales/<sprache>/browse.json`). */
@@ -36,7 +36,7 @@ const libraryRoute = createRoute({
 
 export const routes = [homeRoute, libraryRoute] as const;
 
-/** Hauptnavigation: „Start“, danach je sichtbarer Bibliothek ein Link (Bibliotheken im Löschen nicht). */
+/** Hauptnavigation: „Start“ (5), „Entdecken“ (6, Bereich `discover`), dann je sichtbarer Bibliothek ein Link (Bibliotheken im Löschen nicht), bei Platzmangel als Aufklappmenü. */
 export const nav: readonly NavEntry[] = [
   {
     order: 5,
@@ -52,19 +52,10 @@ export const nav: readonly NavEntry[] = [
     },
   },
   {
-    order: 6,
+    order: 7,
     group: 'main',
     visible: 'signedIn',
-    Link: function LibraryLinks() {
-      const libraries = useLibraries();
-      return (libraries.data ?? [])
-        .filter((l) => l.deletingAt === null)
-        .map((l) => (
-          <Link key={l.id} to="/library/$id" params={{ id: l.id }} search={{}}>
-            {l.name}
-          </Link>
-        ));
-    },
+    Link: LibraryNav,
   },
 ];
 
