@@ -22,10 +22,11 @@
   color: var(--text-2);
 }
 
-/* Bühne (Karussell, D121): Szenenbild vollflächig, Text unten links auf einer festen Abdunklung (Kontrast unabhängig vom Bild). */
+/* Bühne (Karussell, D121): Szenenbild vollflächig, Text unten links auf einer festen Abdunklung (Kontrast unabhängig vom Bild).
+   Feste Höhe, damit die Seite beim Folienwechsel nicht springt; Titel und Inhalt sind dafür auf Zeilen begrenzt. */
 .stage {
   position: relative;
-  min-height: 27.5rem;
+  height: 27.5rem;
   border-radius: var(--radius-card);
   overflow: hidden;
   background: #26202e;
@@ -154,8 +155,13 @@
 .stage-title {
   margin: 0;
   font-size: clamp(2.5rem, 6vw, 4.5rem);
-  line-height: 0.98;
+  /* über 1, sonst schneidet overflow die Unterlängen der letzten Zeile ab */
+  line-height: 1.05;
   letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .stage-summary {

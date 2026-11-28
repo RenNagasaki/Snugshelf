@@ -7,6 +7,7 @@ import { hasSecureContext } from '../platform/secure';
 import { useAppearance } from '../ui/appearance';
 import { graphemes } from '../ui/format';
 import { useMe } from '../ui/me';
+import { ThemeMusicHost } from '../ui/ThemeMusic';
 
 /**
  * Eintrag der Navigation, den ein Bereich beiträgt (`routes/<bereich>.tsx` › `nav`). `order` legt die Reihenfolge
@@ -168,6 +169,7 @@ function RootLayout() {
           )}
         </div>
       </header>
+      <ThemeMusicHost />
       <main id="main" tabIndex={-1}>
         {inAdmin ? (
           <div className="admin-layout">

@@ -220,7 +220,7 @@ progress.poster-progress {
   aspect-ratio: auto;
   border-radius: 0;
   background: transparent;
-  filter: blur(48px) saturate(1.2);
+  filter: blur(38px) saturate(1.2);
   opacity: 0.45;
 }
 
