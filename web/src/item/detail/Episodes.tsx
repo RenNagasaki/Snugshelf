@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../../api/client';
 import { useServices } from '../../app/context';
@@ -83,18 +83,16 @@ export function SeasonPicker({ showId }: { readonly showId: string }) {
   const { t } = useTranslation();
   const seasons = useChildren(showId);
   const [selected, setSelected] = useState<string | null>(null);
-  const id = useId();
   if (seasons.isPending) return <p>{t('app.loading')}</p>;
   if (seasons.isError) return <ErrorText error={seasons.error} />;
   const list = seasons.data;
   const current = list.find((s) => s.id === selected) ?? list[0];
   if (current === undefined) return <p>{t('item.noSeasons')}</p>;
   return (
-    <section className="seasons" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{t('item.seasons')}</h3>
+    <section className="seasons" aria-label={t('item.seasons')}>
       {list.length > 1 && (
         <label className="season-select">
-          <span>{t('item.season')}</span>
+          <span className="sr-only">{t('item.season')}</span>
           <select
             value={current.id}
             onChange={(event) => {

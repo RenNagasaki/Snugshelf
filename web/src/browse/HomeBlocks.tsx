@@ -45,7 +45,7 @@ function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: 
         {meta.length > 0 && <p className="stage-meta">{meta.join(' · ')}</p>}
       </div>
       <div className="stage-actions">
-        <Link to="/item/$id" params={{ id: card.id }} className="button primary large">
+        <Link to="/item/$id" params={{ id: card.id }} className="button primary">
           {t('home.details')}
         </Link>
       </div>

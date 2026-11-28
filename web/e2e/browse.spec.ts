@@ -125,7 +125,7 @@ test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await openLibrary(page, shows);
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Seasons' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Seasons' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0);
   const episodes = page.getByRole('list', { name: /^Episodes of / });
   await expect(episodes.getByRole('listitem')).toHaveCount(2);
@@ -143,5 +143,5 @@ test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await expect(page.getByRole('heading', { name: 'Episodes' })).toBeVisible();
   await expectNoAxeViolations(page);
   await crumbs.getByRole('link', { name: 'Gamma Browse' }).click();
-  await expect(page.getByRole('heading', { name: 'Seasons' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Seasons' })).toBeVisible();
 });

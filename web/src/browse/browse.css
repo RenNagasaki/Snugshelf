@@ -39,12 +39,12 @@
   flex: 1 1 auto;
 }
 
+/* Kein Umbruch: „Details“ bleibt unten rechts, egal wie lang Titel und Text des Eintrags sind. */
 .stage-slide {
   flex: 1 1 auto;
   box-sizing: border-box;
   padding: 2.5rem 2.5rem 4.5rem;
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 1.5rem;
@@ -139,10 +139,11 @@
 }
 
 .stage-body {
+  flex: 0 1 40rem;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  max-width: 40rem;
 }
 
 .stage-eyebrow {
@@ -183,8 +184,8 @@
 }
 
 .stage-actions {
+  flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
@@ -440,6 +441,17 @@
 }
 /* Schmal: Beschriftung links, Feld rechts, je Paar eine Zeile; Häkchen und Knopf über beide Spalten. */
 @media (max-width: 40rem) {
+  /* Schmal: Text über dem Knopf, der Knopf bleibt unten links. */
+  .stage-slide {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+  }
+
+  .stage-body {
+    flex: 0 1 auto;
+  }
+
   .grid-filters {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);

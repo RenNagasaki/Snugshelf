@@ -50,16 +50,21 @@
   color: var(--text);
   text-decoration: none;
 }
-.poster-link .media {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+/* Hover: der Rahmen liegt innen und das Bild rückt um seine Breite ein, die Karte selbst bewegt sich nicht. */
+.poster-link .media-img,
+.poster-link .media-blur {
+  border-radius: inherit;
+  transition: opacity 0.2s, inset 0.15s ease, width 0.15s ease, height 0.15s ease;
 }
 .poster-link:hover .media {
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .poster-link:hover .media {
-    transform: translateY(-3px);
-  }
+.poster-link:hover .media-img,
+.poster-link:hover .media-blur {
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: calc(var(--radius-tile) - 2px);
 }
 .poster-title {
   font-weight: 600;
