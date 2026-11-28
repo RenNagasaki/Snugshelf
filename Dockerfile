@@ -25,7 +25,6 @@ COPY Directory.Build.props Directory.Packages.props global.json nuget.config ./
 COPY --from=restore-files /out/ ./
 RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode
 COPY src/ src/
-COPY --from=web /src/src/Snugshelf.Server/wwwroot src/Snugshelf.Server/wwwroot
 ARG VERSION=0.0.0-local
 ARG SOURCE_REVISION=
 # Quellcode-Link für „Über“ und /system/info (AGPL §13). Leer = Standard aus Snugshelf.Server.csproj. Nur gesetzt
@@ -81,4 +80,7 @@ HEALTHCHECK --start-period=10m --interval=30s --timeout=5s CMD ["snugshelf", "he
 USER 1000:1000
 # Arbeitsordner = Content-Root des Hosts: ohne ihn ist es "/" und die WebUI unter /app/wwwroot liefert 404 (Pipeline vom 2026-11-19).
 WORKDIR /app
+# WebUI als letzter Layer: Eine reine Frontend-Änderung baut weder den .NET-Publish noch die Runtime-Schichten neu,
+# und ein Update lädt beim Betreiber nur diesen Layer.
+COPY --from=web /src/src/Snugshelf.Server/wwwroot /app/wwwroot
 ENTRYPOINT ["dotnet", "/app/Snugshelf.Server.dll"]
