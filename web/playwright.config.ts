@@ -14,6 +14,8 @@ import { defineConfig, devices } from '@playwright/test';
  * (item-state.spec.ts, search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
  * Zuletzt `<lauf>-browse`, `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits), `<lauf>-media` (echte Medien),
  * `<lauf>-import` und `<lauf>-cleanup` (M4, Lösch-Regeln).
+ * Lokal läuft vom Lauf `lan` nur die Ersteinrichtung (D36 als Rauchtest, die Kette dahinter prüft nichts Eigenes zum
+ * Secure Context und verdoppelte die Dauer). Die CI und `E2E_LAN_FULL=1` fahren beide Ketten ganz.
  */
 function lanAddress(): string {
   for (const list of Object.values(networkInterfaces())) {
@@ -53,6 +55,7 @@ if (process.env.E2E_MEDIA_PATH === undefined) {
 }
 
 const external = process.env.E2E_PREFIX_URL !== undefined && process.env.E2E_LAN_URL !== undefined;
+const lanChain = external || process.env.E2E_LAN_FULL === '1';
 const prefixUrl = process.env.E2E_PREFIX_URL ?? `http://127.0.0.1:${prefixPort}/snug/`;
 const lanUrl = process.env.E2E_LAN_URL ?? `http://${lanAddress()}:${lanPort}/`;
 
@@ -106,7 +109,7 @@ export default defineConfig({
     { name: 'lan-import', testMatch: importSpec, dependencies: ['lan-media'], use: lanUse },
     { name: 'prefix-cleanup', testMatch: cleanupSpec, dependencies: ['prefix-import'], use: prefixUse },
     { name: 'lan-cleanup', testMatch: cleanupSpec, dependencies: ['lan-import'], use: lanUse },
-  ],
+  ].filter((project) => lanChain || !project.name.startsWith('lan-')),
   webServer: external
     ? []
     : [

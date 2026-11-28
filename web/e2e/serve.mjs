@@ -34,6 +34,11 @@ const child = spawn('dotnet', [dll], {
     SNUGSHELF__Import__TestSource: 'true',
     SNUGSHELF__Database__SqlitePath: join(root, 'config/data/snugshelf.db'),
     SNUGSHELF__Setup__Token: process.env.E2E_SETUP_TOKEN ?? 'e2e-setup-token-0123456789',
+    // Alle Anmeldungen der Kette laufen von einer IP und wenigen Usern: mit den Standards (auth 10, api 300 je Minute)
+    // wartete der Lauf ~3 min auf das nächste Fenster. Die Limits prüfen die RateLimitTests, die progressive
+    // Verzögerung bleibt (D69). Gleiche Werte in .gitlab-ci.yml (APP_AUTH_LIMIT, APP_API_LIMIT).
+    SNUGSHELF__Http__RateLimits__Auth__PermitLimit: '1000',
+    SNUGSHELF__Http__RateLimits__Api__PermitLimit: '100000',
   },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

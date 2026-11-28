@@ -13,9 +13,9 @@ export async function signIn(page: Page, name: string, password: string) {
 }
 
 /**
- * Setup, Login, Einlösen und Passwortwechsel teilen sich je Server und IP das Limit `auth` (10 je Minute, nicht
- * einstellbar, RateLimiting.cs). Die Abläufe beider Dateien kommen zusammen darüber: nach 429 im nächsten Fenster
- * erneut absenden (abgelehnte Requests verbrauchen keine Erlaubnis). Aufrufer brauchen dafür bis zu 90 s.
+ * Setup, Login, Einlösen und Passwortwechsel teilen sich je Server und IP das Limit `auth` (Standard 10 je Minute).
+ * serve.mjs und die CI heben es für die E2E an (D69). Läuft ein Server mit dem Standard, kommen die Abläufe darüber:
+ * nach 429 im nächsten Fenster erneut absenden (abgelehnte Requests verbrauchen keine Erlaubnis), bis zu 90 s.
  */
 export async function submitPastRateLimit(button: Locator, done: Locator) {
   await expect(async () => {
