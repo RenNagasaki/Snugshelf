@@ -48,7 +48,7 @@ export function AdminKeepsPage() {
       {keeps.isSuccess && items.length === 0 && <p>{t('admin.cleanup.keeps.empty')}</p>}
       {items.length > 0 && (
         <table>
-          <caption>{t('admin.cleanup.keeps.title')}</caption>
+          <caption className="sr-only">{t('admin.cleanup.keeps.title')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('admin.cleanup.candidates.item')}</th>
@@ -72,7 +72,7 @@ export function AdminKeepsPage() {
                   {formatDay(keep.expiresAt, i18n.language)}
                   {isExpired(keep, now) && ` (${t('cleanup.keeps.expired')})`}
                 </td>
-                <td>
+                <td className="actions">
                   {keep.locked && (
                     <button type="button" disabled={unkeep.isPending} onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: true }); }}>
                       {t('cleanup.keep.unlockOf', { title: keep.title ?? keep.itemId })}

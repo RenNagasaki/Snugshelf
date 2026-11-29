@@ -33,7 +33,7 @@ export function TrashPage() {
       {trash.isSuccess && items.length === 0 && <p>{t('admin.cleanup.trash.empty')}</p>}
       {items.length > 0 && (
         <table>
-          <caption>{t('admin.cleanup.trash.title')}</caption>
+          <caption className="sr-only">{t('admin.cleanup.trash.title')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('admin.cleanup.candidates.item')}</th>

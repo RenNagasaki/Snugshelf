@@ -243,7 +243,7 @@ export function AdminUnmatchedPage() {
               <tr key={item.id}>
                 <th scope="row">{titleOf(item)}</th>
                 <td>{t(`admin.unmatched.kinds.${item.kind}`)}</td>
-                <td>
+                <td className="actions">
                   {open === item.id ? (
                     <FixMatch
                       item={item}

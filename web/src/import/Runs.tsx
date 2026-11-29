@@ -153,7 +153,7 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
                     {run.status === 'running' && live !== undefined && <ImportProgressView progress={live} />}
                   </td>
                   <td>{formatDate(run.finishedAt, i18n.language)}</td>
-                  <td>
+                  <td className="actions">
                     <button
                       type="button"
                       aria-expanded={open === run.id}

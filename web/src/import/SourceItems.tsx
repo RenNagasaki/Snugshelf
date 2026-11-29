@@ -334,7 +334,7 @@ export function SourceItems({ source }: { readonly source: ImportSourceView }) {
                     <td>{t(`admin.import.kinds.${row.kind}`, { defaultValue: row.kind })}</td>
                     <StatusCell row={row} error={entryErrors.get(row.id)} />
                     <td>{row.suggestions.length}</td>
-                    <td>
+                    <td className="actions">
                       <button
                         type="button"
                         aria-expanded={row.id === open}

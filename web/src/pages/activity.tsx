@@ -136,7 +136,7 @@ export function AdminDashboardPage() {
                     {formatTicks(row.positionTicks)}
                     {row.paused && ` (${t('admin.activity.paused')})`}
                   </td>
-                  <td>
+                  <td className="actions">
                     <button
                       type="button"
                       disabled={stop.isPending}

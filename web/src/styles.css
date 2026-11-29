@@ -965,9 +965,12 @@ th[scope='row'] {
   font-size: inherit;
 }
 
-/* Knopfgruppe in einer Zelle bleibt Tabellenzelle (eine flex-Zelle verliert ihre Rahmenlinie). */
+/* Knopfgruppe in einer Zelle bleibt Tabellenzelle (eine flex-Zelle verliert ihre Rahmenlinie). Weniger Abstand oben,
+   sonst stehen die 44 px hohen Knöpfe tiefer als die erste Textzeile der Nachbarzellen. Per Klasse statt :has(),
+   der CSS-Minifier des Builds verwirft :has() mit Kind-Kombinator. */
 td.actions {
   display: table-cell;
+  padding-top: 0.125rem;
 }
 
 td.actions > * {
@@ -1035,6 +1038,11 @@ td.actions > * {
 
   td:has(code) {
     min-width: 12rem;
+  }
+
+  /* Knopfgruppen stapelten sich sonst einzeln untereinander und machten jede Zeile mehrere Bildschirme hoch. */
+  td.actions {
+    min-width: 16rem;
   }
 
   .card,

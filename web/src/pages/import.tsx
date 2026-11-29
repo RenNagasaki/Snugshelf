@@ -116,7 +116,7 @@ export function AdminImportPage() {
                     <p className="hint">{t('admin.import.lastSuccess', { date: formatDate(source.lastSuccessAt, i18n.language) })}</p>
                   )}
                 </td>
-                <td>
+                <td className="actions">
                   <button
                     type="button"
                     aria-expanded={source.id === selected}

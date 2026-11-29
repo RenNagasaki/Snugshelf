@@ -52,7 +52,7 @@ export function RulesPage() {
       {rules.isSuccess && rules.data.length === 0 && <p>{t('admin.cleanup.rules.empty')}</p>}
       {rules.isSuccess && rules.data.length > 0 && (
         <table>
-          <caption>{t('admin.cleanup.rules.title')}</caption>
+          <caption className="sr-only">{t('admin.cleanup.rules.title')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('admin.cleanup.editor.name')}</th>

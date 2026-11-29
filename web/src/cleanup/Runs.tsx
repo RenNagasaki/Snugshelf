@@ -62,7 +62,7 @@ export function RunsPage() {
       {runs.isSuccess && runs.data.length === 0 && <p>{t('admin.cleanup.runs.empty')}</p>}
       {runs.isSuccess && runs.data.length > 0 && (
         <table>
-          <caption>{t('admin.cleanup.runs.title')}</caption>
+          <caption className="sr-only">{t('admin.cleanup.runs.title')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('admin.cleanup.runs.started')}</th>

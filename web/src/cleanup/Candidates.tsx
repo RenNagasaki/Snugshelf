@@ -88,7 +88,7 @@ export function CandidatesPage() {
       {candidates.isSuccess && items.length === 0 && <p>{t('admin.cleanup.candidates.empty')}</p>}
       {items.length > 0 && (
         <table>
-          <caption>{t('admin.cleanup.candidates.title')}</caption>
+          <caption className="sr-only">{t('admin.cleanup.candidates.title')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('admin.cleanup.candidates.item')}</th>
@@ -159,7 +159,7 @@ function CandidateRow({ candidate, library, rules }: { readonly candidate: Clean
       <td>{formatDay(candidate.deleteAt, i18n.language)}</td>
       <td>{t(`admin.cleanup.actions.${candidate.action ?? 'notifyOnly'}`)}</td>
       <td>{formatGigabytes(candidate.bytes, i18n.language)}</td>
-      <td>
+      <td className="actions">
         {active &&
           (asking ? (
             <Confirm confirmLabel={t('admin.cleanup.candidates.protect')} busy={protect.isPending} onConfirm={() => { protect.mutate(); }} onCancel={() => { setAsking(false); }}>
