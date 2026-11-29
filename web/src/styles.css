@@ -497,7 +497,7 @@ main > .banner:first-child {
   }
 
   /* Schmal reicht der Platz nur für Suche und Profil; „Fächer“ steht im Menü. */
-  .app-topbar .rearrange {
+  .app-topbar .rearrange-nav {
     display: none;
   }
 

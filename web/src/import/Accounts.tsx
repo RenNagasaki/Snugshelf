@@ -5,12 +5,7 @@ import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText, Notice } from '../ui/forms';
 import { accountChoice, importKeys, skipAccount, toAccountAssignments, type ImportAccountView, type ImportSourceView } from './model';
-
-/** Alle User (für Zuordnung und Bericht), gleicher Schlüssel wie die Seite Bibliotheken. */
-export function useUsers() {
-  const { api } = useServices();
-  return useQuery({ queryKey: ['users'], queryFn: async () => unwrap(await api.GET('/api/v1/users')) });
-}
+import { useUsers } from '../ui/users';
 
 function choicesOf(accounts: readonly ImportAccountView[]): Record<string, string> {
   return Object.fromEntries(accounts.map((a) => [a.sourceAccountKey, accountChoice(a)]));

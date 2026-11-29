@@ -210,14 +210,15 @@ test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', as
   await page.goto(home);
   const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  // Nicht `networkidle`: die Event-Verbindung `/events` bleibt offen, das Netz wird nie still.
+  await page.waitForLoadState('load');
   expect(await layoutShift(page)).toBeLessThan(0.1);
 
   const href = (await fresh.getByRole('region', { name: movies }).getByRole('link', { name: /^Alpha Browse/ }).getAttribute('href')) ?? '';
   expect(href).toMatch(/\/item\//);
   await page.goto(href);
   await expect(page.getByRole('heading', { name: 'Alpha Browse' })).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('load');
   expect(await layoutShift(page)).toBeLessThan(0.1);
 });
 

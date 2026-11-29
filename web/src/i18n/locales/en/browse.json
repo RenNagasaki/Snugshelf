@@ -72,7 +72,7 @@
   "sections": {
     "title": "Sections",
     "lead": "Each section is its own block. Choose what shows on your home page.",
-    "rearrange": "Arrange home",
+    "rearrange": "Rearrange shelf",
     "heroOff": "Turned off for everyone in the admin settings.",
     "items": {
       "featured": {

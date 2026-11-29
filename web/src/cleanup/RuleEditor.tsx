@@ -44,14 +44,10 @@ import {
 } from './ruleForm';
 import { useDebounced } from '../ui/debounce';
 import { PageHeader } from '../ui/blocks';
+import { useUsers } from '../ui/users';
 
 /** Verzögerung der Live-Vorschau nach der letzten Änderung. */
 export const previewDelayMs = 500;
-
-export function useUsers() {
-  const { api } = useServices();
-  return useQuery({ queryKey: ['users'], queryFn: async () => unwrap(await api.GET('/api/v1/users')) });
-}
 
 /** Zustand einer Regel als Text: DryRun mit Grund (`errors.<code>`) oder „scharf seit …“. */
 export function useRuleState(): (rule: Pick<CleanupRuleView, 'dryRun' | 'dryRunReason' | 'armedAt'>) => string {

@@ -95,9 +95,11 @@ function RearrangeLink() {
   const matchRoute = useMatchRoute();
   if (auth.status !== 'signedIn' || matchRoute({ to: '/admin', fuzzy: true }) !== false) return null;
   return (
-    <Link to="/sections" className="button rearrange">
-      {t('sections.rearrange')}
-    </Link>
+    <nav aria-label={t('sections.title')} className="rearrange-nav">
+      <Link to="/sections" className="button rearrange">
+        {t('sections.rearrange')}
+      </Link>
+    </nav>
   );
 }
 

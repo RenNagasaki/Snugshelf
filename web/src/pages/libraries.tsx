@@ -9,6 +9,7 @@ import { ErrorText, Field, Notice } from '../ui/forms';
 import { JobStatus, useJobEvents } from '../ui/jobStatus';
 import { languageName, languageOptions } from '../ui/languages';
 import { isFinished, type JobView } from '../ui/jobs';
+import { useUsers } from '../ui/users';
 import {
   countryName,
   countryOptions,
@@ -21,11 +22,6 @@ import {
   type LibraryView,
   useLibraries,
 } from '../ui/libraries';
-
-function useUsers() {
-  const { api } = useServices();
-  return useQuery({ queryKey: ['users'], queryFn: async () => unwrap(await api.GET('/api/v1/users')) });
-}
 
 /** Land der Altersfreigabe (D66 Punkt 10): Auswahl aus `rating-countries`, bei leerer Liste nur der aktuelle Wert. */
 function RatingCountryField({ value, onChange }: { readonly value: string; readonly onChange: (code: string) => void }) {

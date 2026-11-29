@@ -104,7 +104,7 @@ test('Kandidaten warten 7 Tage, Hub „Leaving soon“ und Banner zeigen sie', a
 
   await page.goto('');
   const hub = page.getByRole('region', { name: 'Leaving soon' });
-  for (const title of titles) await expect(hub.getByText(title)).toBeVisible();
+  for (const title of titles) await expect(hub.getByRole('article', { name: title })).toBeVisible();
 
   await page.goto('admin/cleanup/candidates');
   await page.getByRole('table', { name: 'Candidates' }).getByRole('link', { name: titles[0] }).click();

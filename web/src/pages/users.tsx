@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type InvitationCreated, type ResetCodeCreated, type UserView } from '../api/client';
@@ -9,6 +9,7 @@ import { formatDate } from '../ui/format';
 import { CopyField, ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
 import { PageHeader } from '../ui/blocks';
+import { useUsers } from '../ui/users';
 
 type UserPatch = components['schemas']['UserPatchRequest'];
 
@@ -221,7 +222,7 @@ export function AdminUsersPage() {
   const { api } = useServices();
   const auth = useAuth();
   const queries = useQueryClient();
-  const users = useQuery({ queryKey: ['users'], queryFn: async () => unwrap(await api.GET('/api/v1/users')) });
+  const users = useUsers();
   const [role, setRole] = useState<'user' | 'admin'>('user');
   const [isGuest, setIsGuest] = useState(false);
   // Bibliotheksauswahl beim Einladen (ROADMAP M1): nur für die Rolle User, Admins sehen alles.

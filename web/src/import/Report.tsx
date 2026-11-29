@@ -6,7 +6,7 @@ import { useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { ErrorText, Notice } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
-import { useUsers } from './Accounts';
+import { useUsers } from '../ui/users';
 import {
   canConfirmBaseline,
   formatRatio,
