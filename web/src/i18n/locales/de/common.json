@@ -5,14 +5,14 @@
     "adminOnly": "Diese Seite ist nur für Admins."
   },
   "nav": {
-    "discover": "Entdecken",
+    "discover": "Stöbern",
     "label": "Hauptnavigation",
     "logout": "Abmelden",
     "profile": "Profil und Einstellungen von {{name}}",
     "signedInAs": "Angemeldet als {{name}}",
     "skip": "Zum Inhalt springen",
     "admin": "Verwaltung",
-    "adminButton": "Admin"
+    "adminButton": "Verwaltung"
   },
   "banner": {
     "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."
@@ -39,30 +39,30 @@
     "manual": "Markiert – mit Strg+C (Mac: ⌘+C) kopieren."
   },
   "errors": {
-    "generic": "Das hat nicht geklappt (HTTP {{status}}).",
-    "network": "Der Server ist nicht erreichbar.",
+    "generic": "Das hat nicht geklappt (HTTP {{status}}). Versuch es noch einmal.",
+    "network": "Der Server ist nicht erreichbar. Prüf die Verbindung und lade die Seite neu.",
     "request": {
-      "rate_limited": "Zu viele Anfragen. Bitte kurz warten.",
+      "rate_limited": "Zu viele Anfragen auf einmal. Warte kurz und versuch es noch einmal.",
       "invalid": "Die Anfrage ist ungültig.",
-      "not_found": "Nicht gefunden.",
+      "not_found": "Nicht gefunden. Vielleicht wurde es inzwischen entfernt.",
       "method_not_allowed": "Diese Aktion ist hier nicht erlaubt.",
       "not_acceptable": "Der Server kann dieses Antwortformat nicht liefern.",
-      "conflict": "Das widerspricht dem aktuellen Stand. Bitte neu laden.",
+      "conflict": "Das wurde inzwischen geändert. Lade die Seite neu und versuch es noch einmal.",
       "too_large": "Die Anfrage ist zu groß.",
       "unsupported_media_type": "Das Format der Anfrage wird nicht unterstützt.",
-      "not_implemented": "Das ist noch nicht verfügbar."
+      "not_implemented": "Das gibt es noch nicht."
     },
     "server": {
       "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",
-      "unavailable": "Der Server ist gerade nicht verfügbar. Bitte später erneut versuchen."
+      "unavailable": "Der Server ist gerade nicht verfügbar. Versuch es später noch einmal."
     }
   },
   "cards": {
     "marks": "Status",
     "watched": "Gesehen",
-    "favorite": "Favorit",
-    "unwatched_one": "{{count}} ungesehene Episode",
-    "unwatched_other": "{{count}} ungesehene Episoden",
+    "favorite": "Im Lieblingsregal",
+    "unwatched_one": "{{count}} ungesehene Folge",
+    "unwatched_other": "{{count}} ungesehene Folgen",
     "progress": "{{percent}} % gesehen",
     "deleteAt": "Wird am {{date}} gelöscht"
   },

@@ -5,62 +5,98 @@
 :root,
 .theme-scope {
   color-scheme: dark;
-  --bg: #131115;
-  --surface: #1d1a21;
-  --surface-2: #2b2732;
-  --surface-3: #37313f;
-  --border: #4a4354;
-  --border-strong: #6e6679;
-  --text: #f4f1f7;
-  --text-2: #d9d3e0;
-  --muted: #b3acbd;
-  --on-accent: #131115;
-  --danger: #ff9e8a;
-  --danger-surface: #4a2620;
-  --ok: #7be0b0;
-  --warn: #f2d06b;
-  --warn-surface: #3b3000;
-  --accent: #b9a6ff;
-  --accent-text: var(--accent);
-  --radius-card: 28px;
-  --radius-tile: 18px;
+  --bg: #0e0f13;
+  --sidebar: #12131a;
+  --surface: #171922;
+  --surface-2: #262a38;
+  --surface-3: #3a4054;
+  --hero: #1b2440;
+  --hero-2: #2a3560;
+  --hero-track: #33406b;
+  --on-hero: #ffffff;
+  --on-hero-2: #d5d9ea;
+  --eyebrow: #c5cef5;
+  --border: #262a38;
+  --border-strong: #3a4054;
+  --text: #ecedf3;
+  --text-2: #d5d9ea;
+  --muted: #a2a8bc;
+  --focus: #ffffff;
+  --on-accent: #0e0f13;
+  --danger: #ffb1b1;
+  --danger-surface: #3a2024;
+  --ok: #7fe0a8;
+  --warn: #ffb454;
+  --warn-surface: #3a2e17;
+  --live: #ffb454;
+  --accent: #8fa8ff;
+  --accent-text: #a9bbff;
+  --poster-1: #2b3a67;
+  --poster-2: #1f4d46;
+  --poster-3: #5b2a3c;
+  --poster-4: #5a4521;
+  --poster-5: #3d2f5e;
+  --poster-6: #24485e;
+  --poster-7: #4a3a24;
+  --poster-8: #2d4a33;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-card: 14px;
+  --radius-hero: 18px;
+  --radius-tile: 12px;
   --radius-pill: 999px;
-  --radius-input: 12px;
+  --radius-input: 10px;
+  --sidebar-width: 220px;
+  --fs-hero: 44px;
+  --fs-page: 32px;
+  --fs-section: 20px;
+  --fs-card: 17px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-label: 12px;
   --font-body: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--font-body);
+  --font-heading: 'Space Grotesk Variable', 'Space Grotesk', var(--font-body);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   background: var(--bg);
   color: var(--text);
 }
 
+/* Heller Grundton: Hero und Poster-Platzhalter bleiben dunkle Flächen mit hellem Text. */
 :where(:root, .theme-scope)[data-mode='light'] {
   color-scheme: light;
-  --bg: #f6f3f8;
+  --bg: #f3f4f8;
+  --sidebar: #e8eaf1;
   --surface: #ffffff;
-  --surface-2: #e4deea;
-  --surface-3: #d6cfdd;
-  --border: #c9c1d1;
-  --border-strong: #7a7284;
-  --text: #1b1820;
-  --text-2: #3d3745;
-  --muted: #5e5768;
+  --surface-2: #e1e4ee;
+  --surface-3: #c9cedc;
+  --border: #d3d7e2;
+  --border-strong: #6e7488;
+  --text: #14161d;
+  --text-2: #3a3f4e;
+  --muted: #565c6e;
+  --focus: #14161d;
   --danger: #a3301c;
   --danger-surface: #fde4de;
-  --ok: #1f7a52;
-  --warn: #7a5a00;
-  --warn-surface: #fff3c4;
+  --ok: #17643f;
+  --warn: #8a5300;
+  --warn-surface: #fff1d9;
+  --live: #8a5300;
 }
 
-:where(:root, .theme-scope)[data-accent='mint'] { --accent: #7be0b0; }
-:where(:root, .theme-scope)[data-accent='sky'] { --accent: #8cc4ff; }
-:where(:root, .theme-scope)[data-accent='coral'] { --accent: #ff9e8a; }
-:where(:root, .theme-scope)[data-accent='honey'] { --accent: #f2d06b; }
-:where(:root, .theme-scope)[data-accent='pink'] { --accent: #f29bc6; }
+:where(:root, .theme-scope)[data-accent='mint'] { --accent: #7fe0a8; --accent-text: #7fe0a8; }
+:where(:root, .theme-scope)[data-accent='sky'] { --accent: #8cc4ff; --accent-text: #8cc4ff; }
+:where(:root, .theme-scope)[data-accent='coral'] { --accent: #ff9e8a; --accent-text: #ff9e8a; }
+:where(:root, .theme-scope)[data-accent='honey'] { --accent: #ffb454; --accent-text: #ffb454; }
+:where(:root, .theme-scope)[data-accent='pink'] { --accent: #f08fb0; --accent-text: #f08fb0; }
 
 /* Helle Akzente sind auf hellem Grund als Text zu schwach: dunklere Stufe für Links, Fokus und Markierungen. */
-:where(:root, .theme-scope)[data-mode='light'] { --accent-text: #5b45c9; }
+:where(:root, .theme-scope)[data-mode='light'] { --accent-text: #3a52c2; }
 :where(:root, .theme-scope)[data-mode='light'][data-accent='mint'] { --accent-text: #196a45; }
 :where(:root, .theme-scope)[data-mode='light'][data-accent='sky'] { --accent-text: #1f5fa8; }
 :where(:root, .theme-scope)[data-mode='light'][data-accent='coral'] { --accent-text: #b23a22; }
@@ -68,14 +104,16 @@
 :where(:root, .theme-scope)[data-mode='light'][data-accent='pink'] { --accent-text: #a8326e; }
 
 :where(:root, .theme-scope)[data-corners='soft'] {
-  --radius-card: 14px;
-  --radius-tile: 14px;
-  --radius-pill: 14px;
-  --radius-input: 10px;
+  --radius-card: 10px;
+  --radius-hero: 12px;
+  --radius-tile: 8px;
+  --radius-pill: 10px;
+  --radius-input: 8px;
 }
 
 :where(:root, .theme-scope)[data-corners='square'] {
   --radius-card: 6px;
+  --radius-hero: 6px;
   --radius-tile: 4px;
   --radius-pill: 6px;
   --radius-input: 4px;
@@ -103,13 +141,63 @@ h3 {
   line-height: 1.15;
 }
 
+h2 {
+  font-size: var(--fs-section);
+}
+
+h3 {
+  font-size: var(--fs-card);
+}
+
 a {
   color: var(--accent-text);
 }
 
+a:hover {
+  color: var(--text);
+}
+
 :focus-visible {
-  outline: 3px solid var(--accent-text);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Kategorie-Label über Titeln (Hero, Detailseite, Gruppen der Seitenleiste). */
+.eyebrow {
+  font-size: var(--fs-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Status-Tag: kurze Angabe als Pill, Farbe über die Variante. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tag.ok {
+  color: var(--ok);
+}
+
+.tag.warn,
+.tag.live {
+  color: var(--warn);
+}
+
+.tag.danger {
+  color: var(--danger);
+}
+
+.tag.info {
+  color: var(--accent-text);
 }
 
 .skip-link {
@@ -426,16 +514,26 @@ main {
 
 .page-title {
   margin: 0 0 0.5rem;
-  font-size: 2.75rem;
-  letter-spacing: -0.02em;
+  font-size: var(--fs-page);
+  letter-spacing: -0.01em;
 }
 
+/* Karte: Fläche mit 1 px Rahmen, ohne Schatten und Verlauf. */
 .card {
   background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 1.5rem;
-  margin: 1rem 0;
+  padding: var(--space-5);
+  margin: var(--space-4) 0;
   max-width: 36rem;
+}
+
+/* Hervorgehobene Fläche (Hero): bleibt in beiden Grundtönen dunkel mit hellem Text. */
+.card-hero {
+  background: var(--hero);
+  border-radius: var(--radius-hero);
+  padding: var(--space-6);
+  color: var(--on-hero);
 }
 
 .field {
@@ -461,7 +559,8 @@ textarea {
   background: var(--bg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-input);
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
 }
 
 input[type='checkbox'],
@@ -471,19 +570,30 @@ input[type='radio'] {
   accent-color: var(--accent);
 }
 
+/* Knopf: gefüllte Fläche mit 10 px Radius, primär in Akzentfarbe (Designvorlage 2026-11-29). */
 button {
   cursor: pointer;
   min-height: 44px;
-  padding: 0 1.25rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: transparent;
+  padding: 0 1rem;
+  border-radius: var(--radius-input);
+  border: 1px solid transparent;
+  background: var(--surface-2);
   color: var(--text);
   font-weight: 500;
 }
 
 button:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--surface-3);
+}
+
+/* Umschalt-Knopf (Merkregal, Lieblingsregal, Gesehen): an = helle Fläche mit dunklem Text. */
+button.toggle[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+button.toggle[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--text-2);
 }
 
 button[type='submit'],
@@ -507,16 +617,18 @@ a.button {
   gap: 0.625rem;
   min-height: 44px;
   box-sizing: border-box;
-  padding: 0 1.25rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
+  padding: 0 1rem;
+  border-radius: var(--radius-input);
+  border: 1px solid transparent;
+  background: var(--surface-2);
   color: var(--text);
   font-weight: 500;
   text-decoration: none;
 }
 
 a.button:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 a.button.primary {
@@ -527,13 +639,13 @@ a.button.primary {
 }
 
 a.button.primary:hover {
+  color: var(--on-accent);
   filter: brightness(1.08);
 }
 
 a.button.large {
-  min-height: 56px;
-  padding: 0 1.75rem;
-  font-size: 1rem;
+  min-height: 46px;
+  padding: 0 1.5rem;
 }
 
 button:disabled {
@@ -541,9 +653,8 @@ button:disabled {
   opacity: 0.6;
 }
 
+/* Destruktiv: nur die Schrift in Warnrot, die Fläche bleibt wie bei jedem Knopf. */
 button.danger {
-  border-color: var(--danger);
-  background: var(--danger-surface);
   color: var(--danger);
 }
 
@@ -595,7 +706,7 @@ fieldset {
 
 .hint {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-small);
 }
 
 .actions {
@@ -611,25 +722,31 @@ fieldset {
   align-items: center;
 }
 
-/* Segmentierte Auswahl (Filter, Optionen): Knöpfe mit aria-pressed in einer Pille. */
+/* Filter-Pillen (Auswahl aus mehreren): einzelne Pillen mit aria-pressed, aktiv in Akzentfarbe. */
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px;
-  border-radius: calc(var(--radius-pill) + 6px);
-  background: var(--surface);
+  gap: var(--space-2);
 }
 
 .segmented button {
-  border: 0;
-  color: var(--text-2);
-  font-weight: 600;
+  padding: 0 1.125rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 500;
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.segmented button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 /* Tabellen als Fläche: separate statt collapse, sonst greift der Radius nicht. */
@@ -639,7 +756,8 @@ table {
   border-spacing: 0;
   margin: 1rem 0;
   background: var(--surface);
-  border-radius: var(--radius-tile);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 

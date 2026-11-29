@@ -108,12 +108,12 @@ button.swatch[aria-pressed='true'] {
   border-color: var(--text);
 }
 
-.accent-lilac { --swatch: #b9a6ff; }
-.accent-mint { --swatch: #7be0b0; }
+.accent-lilac { --swatch: #8fa8ff; }
+.accent-mint { --swatch: #7fe0a8; }
 .accent-sky { --swatch: #8cc4ff; }
 .accent-coral { --swatch: #ff9e8a; }
-.accent-honey { --swatch: #f2d06b; }
-.accent-pink { --swatch: #f29bc6; }
+.accent-honey { --swatch: #ffb454; }
+.accent-pink { --swatch: #f08fb0; }
 
 .swatch-dot,
 button.swatch,
@@ -293,12 +293,12 @@ button.swatch:hover:not(:disabled) {
   border-radius: var(--radius-tile);
 }
 
-.tone-0 { background: #2f4a44; }
-.tone-1 { background: #4a3340; }
-.tone-2 { background: #4d4230; }
-.tone-3 { background: #27464f; }
-.tone-4 { background: #3d3a5c; }
-.tone-5 { background: #51362f; }
+.tone-0 { background: var(--poster-2); }
+.tone-1 { background: var(--poster-3); }
+.tone-2 { background: var(--poster-4); }
+.tone-3 { background: var(--poster-6); }
+.tone-4 { background: var(--poster-5); }
+.tone-5 { background: var(--poster-1); }
 
 .preview-tabbar {
   margin-top: auto;

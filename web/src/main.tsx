@@ -15,7 +15,7 @@ import { createAppRouter } from './router';
 import { applyAppearance, readCachedAppearance } from './ui/appearance';
 import { bindItemEvents } from './ui/items';
 import '@fontsource-variable/inter/wght.css';
-import '@fontsource-variable/bricolage-grotesque/wght.css';
+import '@fontsource-variable/space-grotesk/wght.css';
 import './styles.css';
 
 // Letzter bekannter Stand vor dem ersten Rendern, sonst blitzt der Standard auf (D116).
