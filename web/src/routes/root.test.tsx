@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRoute, createRouter, Link, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
@@ -21,6 +21,9 @@ function services(role: 'admin' | 'user'): AppServices {
 
 const nav: readonly NavEntry[] = [
   { order: 5, group: 'main', visible: 'signedIn', Link: () => <Link to="/">Home</Link> },
+  { order: 7, group: 'library', visible: 'signedIn', Link: () => <Link to="/">Movies</Link> },
+  { order: 9, group: 'mine', visible: 'signedIn', Link: () => <Link to="/">Playlists</Link> },
+  { order: 10, group: 'account', visible: 'signedIn', Link: () => <Link to="/">Account</Link> },
   { order: 10, group: 'admin', visible: 'admin', Link: () => <Link to="/admin">Dashboard</Link> },
   { order: 20, group: 'admin', visible: 'admin', Link: () => <Link to="/admin/users">Users</Link> },
 ];
@@ -86,5 +89,49 @@ describe('Admin-Bereich (D118)', () => {
 
     expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Administration' })).toBeNull();
+  });
+});
+
+describe('Seitenleiste (D129)', () => {
+  it('groups the main navigation under labels, account links and Admin sit at the bottom', async () => {
+    renderAt('/', 'admin');
+    await screen.findByRole('heading', { name: 'home page' });
+
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Movies', 'Playlists']);
+    expect(within(nav).getByText('Libraries').parentElement?.textContent).toBe('LibrariesMovies');
+    expect(within(nav).getByText('My media').parentElement?.textContent).toBe('My mediaPlaylists');
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('link', { name: 'Account' })).toBeDefined();
+    expect(within(nav).queryByRole('link', { name: 'Account' })).toBeNull();
+  });
+
+  it('administration replaces the main navigation and offers a way back to the app', async () => {
+    renderAt('/admin/users', 'admin');
+    await screen.findByRole('heading', { name: 'users page' });
+
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to app' }).getAttribute('href')).toBe('/');
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Admin' })).toBeNull();
+  });
+
+  it('the menu button opens the panel, a link inside and Escape close it again', async () => {
+    renderAt('/', 'user');
+    await screen.findByRole('heading', { name: 'home page' });
+
+    const toggle = screen.getByRole('button', { name: 'Menu' });
+    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(panel?.contains(screen.getByRole('link', { name: 'Home' }))).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('link', { name: 'Playlists' }));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    fireEvent.keyDown(screen.getByRole('link', { name: 'Home' }), { key: 'Escape' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
   });
 });

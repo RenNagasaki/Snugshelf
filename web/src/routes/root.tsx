@@ -9,20 +9,19 @@ import { useAppearance } from '../ui/appearance';
 import { graphemes } from '../ui/format';
 import { useDisclosure } from '../ui/disclosure';
 import { useMe } from '../ui/me';
-import { NavCompactContext, useNavFit } from '../ui/navCompact';
 import { PageBackdropHost } from '../ui/PageBackdrop';
 import { ThemeMusicHost } from '../ui/ThemeMusic';
 
 /**
  * Eintrag der Navigation, den ein Bereich beiträgt (`routes/<bereich>.tsx` › `nav`). `order` legt die Reihenfolge
- * fest (Lücken lassen), `visible` die Sichtbarkeit, `group` den Ort: `main` die Pille in der Kopfzeile, `admin` die
- * Seitenleiste des Admin-Bereichs (nur unter `/admin`, erreichbar über den Knopf „Admin“ der Kopfzeile), `account` das
- * Profilmenü (abgemeldet als Link rechts). `Link` rendert den Link samt
+ * fest (Lücken lassen), `visible` die Sichtbarkeit, `group` den Ort in der Seitenleiste (D129): `main` oben,
+ * `library` unter „Regale“, `mine` unter „Meine Medien“, `account` unten (Einstellungen, Über), `admin` die
+ * Seitenleiste der Verwaltung (nur unter `/admin`, statt der übrigen Gruppen). `Link` rendert den Link samt
  * übersetztem Text (auch mehrere, z. B. je Bibliothek).
  */
 export interface NavEntry {
   readonly order: number;
-  readonly group: 'main' | 'admin' | 'account';
+  readonly group: 'main' | 'library' | 'mine' | 'admin' | 'account';
   readonly visible: 'always' | 'signedIn' | 'admin';
   readonly Link: ComponentType;
 }
@@ -53,8 +52,29 @@ function BrandMark() {
   );
 }
 
+function MenuIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}
+
+/** Gruppe der Seitenleiste mit Label (Großbuchstaben); leer = gar nicht. */
+function NavGroup({ label, entries }: { readonly label?: string; readonly entries: readonly NavEntry[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <div className="sidebar-group">
+      {label !== undefined && <p className="eyebrow sidebar-label">{label}</p>}
+      {entries.map((entry) => (
+        <entry.Link key={entry.order} />
+      ))}
+    </div>
+  );
+}
+
 /** Profilmenü als Disclosure: Escape, ein Klick daneben und ein Link darin schließen es. */
-function ProfileMenu({ entries, onLogout }: { readonly entries: readonly NavEntry[]; readonly onLogout: () => void }) {
+function ProfileMenu({ onLogout }: { readonly onLogout: () => void }) {
   const { t } = useTranslation();
   const me = useMe();
   const { open, menuId, boxRef, toggleRef, onKeyDown, onToggle, onMenuClick } = useDisclosure();
@@ -68,9 +88,6 @@ function ProfileMenu({ entries, onLogout }: { readonly entries: readonly NavEntr
       </button>
       <div id={menuId} className="profile-menu" hidden={!open} onClick={onMenuClick}>
         {name !== '' && <span className="who">{t('nav.signedInAs', { name })}</span>}
-        {entries.map((entry) => (
-          <entry.Link key={entry.order} />
-        ))}
         <button type="button" onClick={onLogout}>
           {t('nav.logout')}
         </button>
@@ -93,76 +110,85 @@ function RootLayout() {
   };
   const shown = nav.filter((e) => e.visible === 'always' || (e.visible === 'signedIn' && signedIn) || (e.visible === 'admin' && admin));
   const group = (name: NavEntry['group']) => shown.filter((e) => e.group === name);
-  const main = group('main');
   const adminEntries = group('admin');
-  const { level: navLevel, headerRef, slotRef, navRef } = useNavFit(main.length > 0);
   const matchRoute = useMatchRoute();
-  // Admin-Seiten tragen die Seitenleiste, alle anderen Seiten bleiben frei von Verwaltung.
+  // Verwaltung trägt ihre eigene Seitenleiste, alle anderen Seiten bleiben frei von Verwaltungslinks.
   const inAdmin = admin && matchRoute({ to: '/admin', fuzzy: true }) !== false;
   const brand = appearance.data?.serverName?.trim() ?? '';
+  const { open: menuOpen, menuId, boxRef, toggleRef, onKeyDown, onToggle, onMenuClick } = useDisclosure();
   return (
     <ItemSlotsContext.Provider value={slots}>
       <a className="skip-link" href="#main">
         {t('nav.skip')}
       </a>
-      <header className={navLevel === 'stacked' ? 'top stacked' : 'top'} ref={headerRef}>
-        <h1 className="brand">
-          <Link to="/">
-            <BrandMark />
-            {brand === '' ? t('app.name') : brand}
-          </Link>
-        </h1>
-        <div className="main-nav-slot" ref={slotRef}>
-          {main.length > 0 && (
-            <NavCompactContext.Provider value={navLevel !== 'expanded'}>
-              <nav aria-label={t('nav.label')} className="pill-nav main-nav" ref={navRef}>
-                {main.map((entry) => (
+      <div className="app-shell">
+        {/* Seitenleiste = Kopf der Seite (banner): Marke und Navigation. Unter 50rem rutscht das Panel über den Inhalt. */}
+        <header className="app-sidebar">
+          <h1 className="brand">
+            <Link to="/">
+              <BrandMark />
+              {brand === '' ? t('app.name') : brand}
+            </Link>
+          </h1>
+          <div className={menuOpen ? 'sidebar-box open' : 'sidebar-box'} ref={boxRef} onKeyDown={onKeyDown}>
+            <button
+              ref={toggleRef}
+              type="button"
+              className="sidebar-toggle"
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              onClick={onToggle}
+            >
+              <MenuIcon />
+              <span className="sr-only">{t('nav.menu')}</span>
+            </button>
+            <div id={menuId} className="sidebar-panel" onClick={onMenuClick}>
+              {inAdmin ? (
+                <>
+                  <Link to="/" className="sidebar-back">
+                    {t('nav.backToApp')}
+                  </Link>
+                  <nav aria-label={t('nav.admin')} className="sidebar-nav">
+                    <NavGroup entries={adminEntries} />
+                  </nav>
+                </>
+              ) : (
+                <nav aria-label={t('nav.label')} className="sidebar-nav">
+                  <NavGroup entries={group('main')} />
+                  <NavGroup label={t('nav.shelves')} entries={group('library')} />
+                  <NavGroup label={t('nav.mine')} entries={group('mine')} />
+                </nav>
+              )}
+              <div className="sidebar-foot">
+                {group('account').map((entry) => (
                   <entry.Link key={entry.order} />
                 ))}
-              </nav>
-            </NavCompactContext.Provider>
-          )}
-        </div>
-        <div className="top-tools">
-          {slots.header.map((entry) => (
-            <entry.Component key={entry.order} />
-          ))}
-          {admin && adminEntries.length > 0 && (
-            <Link to="/admin" className="button admin-button">
-              {t('nav.adminButton')}
-            </Link>
-          )}
-          {signedIn ? (
-            <ProfileMenu entries={group('account')} onLogout={logout} />
-          ) : (
-            group('account').map((entry) => <entry.Link key={entry.order} />)
-          )}
-        </div>
-      </header>
-      <PageBackdropHost />
-      <ThemeMusicHost />
-      <main id="main" tabIndex={-1}>
-        {inAdmin ? (
-          <div className="admin-layout">
-            <nav aria-label={t('nav.admin')} className="admin-side">
-              {adminEntries.map((entry) => (
-                <entry.Link key={entry.order} />
-              ))}
-            </nav>
-            <div className="admin-content">
-              {/* D36: ohne Secure Context (z. B. http://<LAN-IP>) fehlen Web Locks, Zwischenablage und PWA. */}
-              {!hasSecureContext() && (
-                <p className="banner" role="status">
-                  {t('banner.insecure')}
-                </p>
-              )}
-              <Outlet />
+                {admin && !inAdmin && adminEntries.length > 0 && <Link to="/admin">{t('nav.adminButton')}</Link>}
+              </div>
             </div>
           </div>
-        ) : (
-          <Outlet />
-        )}
-      </main>
+        </header>
+        <div className="app-main">
+          <div className="app-topbar">
+            {slots.header.map((entry) => (
+              <entry.Component key={entry.order} />
+            ))}
+            {signedIn && <ProfileMenu onLogout={logout} />}
+          </div>
+          <PageBackdropHost />
+          <ThemeMusicHost />
+          <main id="main" tabIndex={-1}>
+            {/* D36: ohne Secure Context (z. B. http://<LAN-IP>) fehlen Web Locks, Zwischenablage und PWA. */}
+            {inAdmin && !hasSecureContext() && (
+              <p className="banner" role="status">
+                {t('banner.insecure')}
+              </p>
+            )}
+            <Outlet />
+          </main>
+        </div>
+        {menuOpen && <div className="sidebar-scrim" aria-hidden="true" />}
+      </div>
     </ItemSlotsContext.Provider>
   );
 }

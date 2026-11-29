@@ -215,36 +215,50 @@ a:hover {
   top: 1rem;
 }
 
-/* Kopfzeile: Marke, Hauptnavigation als Pille, rechts Suche und Profil, in einer Zeile. Reicht der Platz nicht,
-   fasst die Pille Bibliotheken zusammen (`ui/navCompact.ts`), statt die Werkzeuge in eine zweite Zeile zu schieben. */
-header.top {
-  max-width: 90rem;
-  margin: 0 auto;
+/* App-Shell (D129): Seitenleiste links als Kopf der Seite (Marke, Navigation), rechts Leiste oben und Inhalt.
+   Unter 50rem wird die Seitenleiste zur Kopfzeile mit Menüknopf, ihr Panel rutscht über den Inhalt. */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* Fläche und Rahmen der Spalte über die ganze Seitenhöhe; die Leiste selbst klebt nur eine Fensterhöhe hoch. */
+.app-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-width);
   box-sizing: border-box;
-  padding: 1rem 2rem 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
   display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0.75rem 1.25rem;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
 }
 
 .brand {
   flex-shrink: 0;
   margin: 0;
-  font-size: 1.375rem;
-}
-
-.main-nav-slot {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
+  padding: 0 var(--space-2);
+  font-size: 20px;
 }
 
 .brand a {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 10px;
+  min-height: 44px;
   color: var(--text);
   text-decoration: none;
 }
@@ -254,157 +268,88 @@ header.top {
   stroke: var(--accent);
 }
 
-.pill-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px;
-  border-radius: calc(var(--radius-pill) + 6px);
-  background: var(--surface);
-}
-
-.pill-nav a,
-.pill-nav .pill {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 0 1.25rem;
-  border-radius: var(--radius-pill);
-  color: var(--text-2);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.pill-nav a:hover,
-.pill-nav button.pill:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.pill-nav a[aria-current='page'],
-.pill-nav a.active,
-.pill-nav button.pill.active {
-  background: var(--text);
-  color: var(--bg);
-  font-weight: 600;
-}
-
-header.top .main-nav {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
-
-.pill-nav button.pill {
-  gap: 0.375rem;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.nav-menu {
-  position: relative;
-  display: flex;
-}
-
-.top-tools {
-  flex-shrink: 0;
-  margin-left: auto;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0.625rem;
-}
-
-/* Passt auch die zusammengefasste Pille nicht neben Marke und Werkzeuge (`ui/navCompact.ts`, gemessen): Pille in eine
-   eigene Zeile, Werkzeuge rechts neben der Marke, auf dem Telefon darunter (das Suchfeld nimmt dann den Rest). */
-header.top.stacked {
-  flex-wrap: wrap;
-}
-
-header.top.stacked .top-tools {
+.sidebar-box,
+.sidebar-panel {
   flex: 1 1 auto;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-header.top.stacked .search-box {
-  flex: 1 1 6rem;
-  min-width: 0;
-}
-
-header.top.stacked .main-nav-slot {
-  order: 3;
-  flex-basis: 100%;
-  justify-content: flex-start;
-}
-
-header.top.stacked .nav-menu-list {
-  left: auto;
-  right: 0;
-  min-width: 11rem;
-}
-
-.top-tools a.admin-button {
-  min-height: 44px;
-}
-
-.top-tools a.admin-button[aria-current='page'],
-.top-tools a.admin-button.active {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
-}
-
-/* Admin-Bereich: Seitenleiste nur unter /admin (D118), die übrigen Seiten zeigen keine Verwaltung. */
-.admin-layout {
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
-  gap: 2rem;
-  align-items: start;
-}
-
-.admin-side {
-  position: sticky;
-  top: 1rem;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0.5rem;
-  border-radius: var(--radius-tile);
-  background: var(--surface);
+  gap: var(--space-5);
 }
 
-.admin-side a {
+.sidebar-toggle,
+.sidebar-scrim {
+  display: none;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sidebar-group,
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sidebar-foot {
+  margin-top: auto;
+}
+
+.sidebar-label {
+  margin: 0;
+  padding: 0 var(--space-3) 6px;
+  font-size: var(--fs-label);
+}
+
+.sidebar-panel a {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   box-sizing: border-box;
-  padding: 0 0.875rem;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-input);
-  color: var(--text-2);
+  color: var(--muted);
   font-weight: 500;
   text-decoration: none;
 }
 
-.admin-side a:hover {
+.sidebar-panel a:hover {
+  background: var(--surface);
   color: var(--text);
+}
+
+.sidebar-panel a[aria-current='page'],
+.sidebar-panel a.active {
   background: var(--surface-2);
+  color: var(--text);
 }
 
-.admin-side a[aria-current='page'],
-.admin-side a.active {
-  background: var(--text);
-  color: var(--bg);
-  font-weight: 600;
+.sidebar-panel a.sidebar-back {
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
 }
 
-.admin-content > .banner:first-child {
-  margin-top: 0;
-  margin-bottom: 1rem;
+.sidebar-back::before {
+  content: '←' / '';
+  margin-right: var(--space-2);
+}
+
+.app-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) 0;
 }
 
 /* Profilmenü (Disclosure, kein ARIA-Menü: es enthält Links und einen Knopf). */
@@ -418,48 +363,35 @@ button.avatar {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--surface-3);
-  color: var(--text);
+  background: var(--poster-1);
+  color: var(--on-hero);
   font-weight: 600;
 }
 
-.profile-menu,
-.nav-menu-list {
+.profile-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 0.5rem);
   z-index: 20;
   min-width: 14rem;
   box-sizing: border-box;
-  padding: 0.5rem;
-  border-radius: var(--radius-tile);
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
   border: 1px solid var(--border);
   background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
-}
-
-.nav-menu-list a[aria-current='page'] {
-  font-weight: 600;
-}
-
-.nav-menu-list {
-  right: auto;
-  left: 0;
-  top: calc(100% + 0.75rem);
 }
 
 .profile-menu .who {
   padding: 0.5rem 0.75rem;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .profile-menu a,
-.profile-menu button,
-.nav-menu-list a {
+.profile-menu button {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -475,31 +407,96 @@ button.avatar {
 }
 
 .profile-menu a:hover,
-.profile-menu button:hover,
-.nav-menu-list a:hover {
+.profile-menu button:hover {
   background: var(--surface-2);
 }
 
 main {
+  width: 100%;
   max-width: 90rem;
-  margin: 0 auto;
   box-sizing: border-box;
-  padding: 2rem 2rem 3.5rem;
+  padding: var(--space-5) var(--space-6) 48px;
 }
 
-@media (max-width: 40rem) {
-  header.top {
-    padding-left: 1rem;
-    padding-right: 1rem;
+main > .banner:first-child {
+  margin: 0 0 var(--space-4);
+}
+
+@media (max-width: 49.99rem) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  header.top .main-nav a,
-  header.top .main-nav .pill {
-    padding: 0 0.75rem;
+  .app-shell::before {
+    display: none;
+  }
+
+  .app-sidebar {
+    z-index: 40;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-4);
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-box {
+    flex: 0 0 auto;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .sidebar-panel {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(20rem, 85vw);
+    box-sizing: border-box;
+    padding: var(--space-5) var(--space-4);
+    overflow-y: auto;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s 0.2s;
+  }
+
+  .sidebar-box.open .sidebar-panel {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
+
+  .sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgb(0 0 0 / 55%);
+  }
+
+  .app-topbar {
+    padding: var(--space-3) var(--space-4) 0;
   }
 
   main {
-    padding: 1.5rem 1rem 2.5rem;
+    padding: var(--space-4) var(--space-4) 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-panel {
+    transition: none !important;
   }
 }
 
@@ -880,28 +877,5 @@ td.actions > * {
 
   .page-title {
     font-size: 2rem;
-  }
-
-  /* Umbrechende Pillen-Leisten: die volle Pillen-Rundung wird bei zwei Zeilen zum Klecks. */
-  .pill-nav,
-  .segmented {
-    border-radius: calc(var(--radius-input) + 6px);
-  }
-}
-
-@media (max-width: 52rem) {
-  .admin-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-
-  .admin-side {
-    position: static;
-    flex-direction: row;
-    overflow-x: auto;
-  }
-
-  .admin-side a {
-    flex-shrink: 0;
   }
 }

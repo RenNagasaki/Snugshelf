@@ -8,7 +8,7 @@ import { DiscoverPage } from '../pages/discover';
 import { rootRoute, type NavEntry } from './root';
 
 /**
- * Bereich `discover` (D127): `/discover?category=&list=&kind=`, Hauptnavigation order 9, Bausteine in `src/discover/`
+ * Bereich `discover` (D127): `/discover?category=&list=&kind=`, Seitenleiste „Meine Medien“ order 6, Bausteine in `src/discover/`
  * (auch der Abschnitt „Noch nicht im Regal“ der Merkliste), Texte `locales/<sprache>/discover.json`.
  */
 const discoverRoute = createRoute({
@@ -36,7 +36,7 @@ export const routes = [discoverRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 6,
-    group: 'main',
+    group: 'mine',
     visible: 'signedIn',
     Link: function DiscoverLink() {
       const { t } = useTranslation();

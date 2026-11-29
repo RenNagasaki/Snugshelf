@@ -1,10 +1,13 @@
-/* Suchfeld in der Kopfzeile und Trefferliste der Suchseite (Plan m2-search). */
+/* Suchfeld links in der Leiste oben (D129) und Trefferliste der Suchseite (Plan m2-search). */
 .search-box {
-  flex: 1 1 12rem;
-  max-width: 24rem;
+  flex: 1 1 16rem;
+  max-width: 30rem;
+  margin-right: auto;
 }
 .search-box input {
   width: 100%;
+  background: var(--surface);
+  border-color: var(--border);
 }
 .search-results {
   display: grid;

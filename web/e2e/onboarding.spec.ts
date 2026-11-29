@@ -92,7 +92,6 @@ test('Passwortwechsel in Tab A, Tab B bleibt angemeldet', async ({ browser }) =>
   await tabB.goto('account');
   await expect(tabB.getByRole('heading', { name: 'Account' })).toBeVisible();
 
-  await openProfileMenu(tabA);
   await tabA.getByRole('link', { name: 'Account' }).click();
   await tabA.getByLabel('Current password').fill(alice.password);
   await tabA.getByLabel('New password').fill(alice.changed);
@@ -104,7 +103,6 @@ test('Passwortwechsel in Tab A, Tab B bleibt angemeldet', async ({ browser }) =>
   // IndexedDB und bleibt angemeldet, ohne Neuladen.
   await tabB.getByRole('link', { name: 'Snugshelf' }).click();
   await expect(tabB.getByRole('heading', { name: `Welcome, ${alice.name}` })).toBeVisible();
-  await openProfileMenu(tabB);
   await tabB.getByRole('link', { name: 'Account' }).click();
   await expect(tabB.getByRole('heading', { name: 'Account' })).toBeVisible();
   await expect(tabB).toHaveURL(/\/account$/);

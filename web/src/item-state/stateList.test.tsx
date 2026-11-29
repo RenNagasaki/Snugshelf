@@ -9,7 +9,7 @@ import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { collectSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from '../routes/root';
-import { slots as itemStateSlots } from '../routes/item-state';
+import { nav as itemStateNav, slots as itemStateSlots } from '../routes/item-state';
 import { slots as searchSlots } from '../routes/search';
 import { StateListPage } from './StateList';
 
@@ -34,7 +34,7 @@ function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [])
     return Promise.resolve(json(url.pathname === '/api/v1/users/me' ? { name: 'Ada' } : {}));
   };
   const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
-  const nav: readonly NavEntry[] = [{ order: 10, group: 'admin', visible: 'admin', Link: () => null }];
+  const nav: readonly NavEntry[] = [...itemStateNav, { order: 10, group: 'admin', visible: 'admin', Link: () => null }];
   const watchlist = createRoute({ getParentRoute: () => rootRoute, path: '/watchlist', component: () => <StateListPage list="watchlist" /> });
   const favorites = createRoute({ getParentRoute: () => rootRoute, path: '/favorites', component: () => <StateListPage list="favorites" /> });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,21 +61,14 @@ afterEach(() => {
 });
 
 describe('Merkliste und Favoriten (D127)', () => {
-  it('header shows icon-only links between search and Admin', async () => {
+  it('sidebar lists watchlist and favorites under "My media", the open list marked as current', async () => {
     renderAt('/watchlist', 'admin');
-    const header = await screen.findByRole('banner');
-    const watchlist = await within(header).findByRole('link', { name: 'Watchlist' });
-    expect(watchlist.textContent).toBe('');
-    expect(watchlist.getAttribute('href')).toBe('/watchlist');
-    expect(within(header).getByRole('link', { name: 'Favorites' }).getAttribute('href')).toBe('/favorites');
-
-    const order = Array.from(header.querySelectorAll('.top-tools input, .top-tools a, .top-tools button')).map(
-      (el) => el.getAttribute('aria-label') ?? el.textContent,
-    );
-    const at = (name: string) => order.indexOf(name);
-    expect(at('Watchlist')).toBeGreaterThan(0);
-    expect(at('Favorites')).toBe(at('Watchlist') + 1);
-    expect(at('Admin')).toBe(at('Favorites') + 1);
+    const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
+    const group = within(nav).getByText('My media').parentElement;
+    if (group === null) throw new Error('group missing');
+    expect(within(group).getAllByRole('link').map((a) => a.textContent)).toEqual(['Watchlist', 'Favorites']);
+    expect(within(group).getByRole('link', { name: 'Watchlist' }).getAttribute('aria-current')).toBe('page');
+    expect(within(group).getByRole('link', { name: 'Favorites' }).getAttribute('href')).toBe('/favorites');
   });
 
   it('watchlist page asks for the own watchlist newest first and hides cards no longer marked', async () => {

@@ -1,9 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
-import { useAuth, useServices } from '../app/context';
+import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { itemKeys, type ItemCard } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
@@ -64,40 +63,5 @@ export function StateListPage({ list, children }: { readonly list: StateList; re
       )}
       {children}
     </section>
-  );
-}
-
-function BookmarkIcon() {
-  return (
-    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M6 3h12v18l-6-4.5L6 21z" />
-    </svg>
-  );
-}
-
-function HeartIcon() {
-  return (
-    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z" />
-    </svg>
-  );
-}
-
-/** Knöpfe nur mit Symbol in der Kopfzeile (Slot `header`, nach der Suche, vor „Admin“ und Profil). */
-export function StateListLinks() {
-  const { t } = useTranslation();
-  const auth = useAuth();
-  if (auth.status !== 'signedIn') return null;
-  const watchlist = t('itemState.lists.watchlist.title');
-  const favorites = t('itemState.lists.favorites.title');
-  return (
-    <>
-      <Link to="/watchlist" className="button icon-link" aria-label={watchlist} title={watchlist}>
-        <BookmarkIcon />
-      </Link>
-      <Link to="/favorites" className="button icon-link" aria-label={favorites} title={favorites}>
-        <HeartIcon />
-      </Link>
-    </>
   );
 }

@@ -1,8 +1,9 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import { WatchlistWishes } from '../discover/WatchlistWishes';
 import { CardWatchlistAction, ItemStateActions } from '../item-state/ItemStateActions';
-import { StateListLinks, StateListPage } from '../item-state/StateList';
+import { StateListPage } from '../item-state/StateList';
 import type { ItemSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from './root';
 
@@ -34,10 +35,29 @@ const favoritesRoute = createRoute({
 
 export const routes = [watchlistRoute, favoritesRoute] as const;
 
-export const nav: readonly NavEntry[] = [];
+/** Seitenleiste, Gruppe „Meine Medien“: nach „Stöbern“ (6), vor „Playlists“ (9). */
+export const nav: readonly NavEntry[] = [
+  {
+    order: 7,
+    group: 'mine',
+    visible: 'signedIn',
+    Link: function WatchlistLink() {
+      const { t } = useTranslation();
+      return <Link to="/watchlist">{t('itemState.lists.watchlist.title')}</Link>;
+    },
+  },
+  {
+    order: 8,
+    group: 'mine',
+    visible: 'signedIn',
+    Link: function FavoritesLink() {
+      const { t } = useTranslation();
+      return <Link to="/favorites">{t('itemState.lists.favorites.title')}</Link>;
+    },
+  },
+];
 
 export const slots: ItemSlots = {
   actions: [{ order: 10, Component: ItemStateActions }],
   cardActions: [{ order: 10, Component: CardWatchlistAction }],
-  header: [{ order: 20, Component: StateListLinks }],
 };

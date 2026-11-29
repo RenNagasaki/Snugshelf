@@ -43,7 +43,7 @@ const libraryRoute = createRoute({
 
 export const routes = [homeRoute, libraryRoute] as const;
 
-/** Hauptnavigation: „Start“ (5), „Entdecken“ (6, Bereich `discover`), dann je sichtbarer Bibliothek ein Link (Bibliotheken im Löschen nicht), bei Platzmangel als Aufklappmenü. */
+/** Seitenleiste: „Start“ (5, Gruppe `main`), je sichtbarer Bibliothek ein Link in der Gruppe `library` („Regale“). */
 export const nav: readonly NavEntry[] = [
   {
     order: 5,
@@ -60,7 +60,7 @@ export const nav: readonly NavEntry[] = [
   },
   {
     order: 7,
-    group: 'main',
+    group: 'library',
     visible: 'signedIn',
     Link: LibraryNav,
   },

@@ -113,14 +113,9 @@ export async function openProfileMenu(page: Page) {
   await page.getByRole('button', { name: /^Profile and settings for / }).click();
 }
 
-/** Öffnet eine Bibliothek über die Hauptnavigation, bei Platzmangel über das Aufklappmenü „Libraries“ (`ui/navCompact.ts`). */
+/** Öffnet eine Bibliothek über die Gruppe „Libraries“ der Seitenleiste (D129). */
 export async function openLibrary(page: Page, name: string) {
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  const menu = nav.getByRole('button', { name: 'Libraries', exact: true });
-  const link = nav.getByRole('link', { name });
-  await expect(link.or(menu).first()).toBeVisible();
-  if (await menu.isVisible()) await menu.click();
-  await link.click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name }).click();
 }
 
 /** Öffnet eine Admin-Seite über den Knopf „Admin“ der Kopfzeile und die Seitenleiste des Admin-Bereichs (D118). */
