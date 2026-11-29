@@ -126,7 +126,11 @@ public sealed partial class TmdbClient
             (_, DiscoverList.Trending) => $"trending/{media}/week",
             (_, DiscoverList.Popular) => $"{media}/popular",
             (_, DiscoverList.TopRated) => $"{media}/top_rated",
-            (DiscoverKind.Movie, DiscoverList.NowPlaying) => $"movie/now_playing?{regionPart}",
+            // movie/now_playing filtert nur auf den Kinostart in der Region und nimmt so Wiederaufführungen alter Filme mit.
+            // Die Grenze auf die Erstaufführung lässt Festival-Premieren mit späterem Kinostart drin.
+            (DiscoverKind.Movie, DiscoverList.NowPlaying) =>
+                $"discover/movie?sort_by=popularity.desc&release_date.gte={Day(today.AddDays(-60))}&release_date.lte={day}"
+                + $"&primary_release_date.gte={Day(today.AddYears(-1))}&with_release_type=2%7C3&{regionPart}",
             // movie/upcoming listet auch Wiederaufführungen alter Filme, deshalb nur Erstaufführungen mit Kinostart in der Region.
             (DiscoverKind.Movie, DiscoverList.Upcoming) =>
                 $"discover/movie?sort_by=popularity.desc&primary_release_date.gte={day}&with_release_type=2%7C3&{regionPart}",

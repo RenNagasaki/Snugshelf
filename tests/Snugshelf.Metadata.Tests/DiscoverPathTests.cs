@@ -12,7 +12,8 @@ public sealed class DiscoverPathTests
     [Theory]
     [InlineData(DiscoverCategory.Movies, DiscoverList.Trending, DiscoverKind.Movie, "trending/movie/week")]
     [InlineData(DiscoverCategory.Shows, DiscoverList.Trending, DiscoverKind.Show, "trending/tv/week")]
-    [InlineData(DiscoverCategory.Movies, DiscoverList.NowPlaying, DiscoverKind.Movie, "movie/now_playing?region=DE")]
+    // Kinostart in der Region in den letzten 60 Tagen, Erstaufführung höchstens ein Jahr her: movie/now_playing nimmt auch Wiederaufführungen alter Filme.
+    [InlineData(DiscoverCategory.Movies, DiscoverList.NowPlaying, DiscoverKind.Movie, "discover/movie?sort_by=popularity.desc&release_date.gte=2026-09-29&release_date.lte=2026-11-28&primary_release_date.gte=2025-11-28&with_release_type=2%7C3&region=DE")]
     // Nur Erstaufführungen ab heute: movie/upcoming nimmt auch Wiederaufführungen alter Filme (1993 unter „Demnächst“).
     [InlineData(DiscoverCategory.Movies, DiscoverList.Upcoming, DiscoverKind.Movie, "discover/movie?sort_by=popularity.desc&primary_release_date.gte=2026-11-28&with_release_type=2%7C3&region=DE")]
     [InlineData(DiscoverCategory.Shows, DiscoverList.NowPlaying, DiscoverKind.Show, "tv/on_the_air")]
