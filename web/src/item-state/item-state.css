@@ -44,3 +44,18 @@
   font-size: 1.125rem;
 }
 
+/* Leeres Merkregal/Lieblingsregal: Karte mit Satz und dem Weg zum Stöbern. */
+.state-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.state-empty p {
+  margin: 0;
+}
+
+.state-empty-title {
+  font-weight: 600;
+}

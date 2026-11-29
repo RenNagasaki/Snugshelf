@@ -14,12 +14,16 @@
     "lists": {
       "watchlist": {
         "title": "Watchlist",
-        "empty": "Nothing on your watchlist yet. Use + on a poster to add something."
+        "empty": "Nothing on your watchlist yet. Use + on a poster to add something.",
+        "lead": "What you set aside for later."
       },
       "favorites": {
         "title": "Favorites",
-        "empty": "No favorites yet. Mark something as a favorite on its page."
-      }
+        "empty": "No favorites yet. Mark something as a favorite on its page.",
+        "lead": "The place of honour on your shelf."
+      },
+      "empty": "This shelf is empty.",
+      "discover": "Go browsing"
     }
   },
   "errors": {

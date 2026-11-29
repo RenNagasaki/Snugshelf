@@ -14,12 +14,16 @@
     "lists": {
       "watchlist": {
         "title": "Merkregal",
-        "empty": "Deine Merkliste ist noch leer. Mit + auf einem Poster merkst du dir etwas."
+        "empty": "Mit + auf einem Poster stellst du etwas hinein.",
+        "lead": "Was du dir zurechtgestellt hast."
       },
       "favorites": {
         "title": "Lieblingsregal",
-        "empty": "Noch keine Favoriten. Markiere etwas auf seiner Seite als Favorit."
-      }
+        "empty": "Auf der Seite eines Titels stellst du ihn ins Lieblingsregal.",
+        "lead": "Der Ehrenplatz in deinem Regal."
+      },
+      "empty": "Dieses Regal ist leer.",
+      "discover": "Stöbern gehen"
     }
   },
   "errors": {

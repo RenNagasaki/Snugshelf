@@ -3,6 +3,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayButton } from '../player/PlayButton';
 import { moveEntry, usePlaylist, usePlaylistActions, usePlaylists, type PlaylistView } from '../playlists/api';
+import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { Image } from '../ui/Image';
 import { cardSubtitle } from '../ui/PosterCard';
@@ -32,7 +33,7 @@ export function PlaylistsPage() {
   };
   return (
     <section className="playlists-page" aria-labelledby="playlists-title">
-      <h2 id="playlists-title">{t('playlists.title')}</h2>
+      <PageHeader id="playlists-title" title={t('playlists.title')} lead={t('playlists.lead')} />
       {playlists.isPending && (
         <Skeleton>
           <ListBones />
@@ -43,8 +44,8 @@ export function PlaylistsPage() {
       {playlists.data !== undefined && playlists.data.length > 0 && (
         <ul className="playlist-list">
           {playlists.data.map((p) => (
-            <li key={p.id}>
-              <Link to="/playlists/$id" params={{ id: p.id }}>
+            <li key={p.id} className="card">
+              <Link to="/playlists/$id" params={{ id: p.id }} className="playlist-name">
                 {p.name}
               </Link>
               <span className="playlist-count">{t('playlists.count', { count: Number(p.entryCount) })}</span>
@@ -52,7 +53,7 @@ export function PlaylistsPage() {
           ))}
         </ul>
       )}
-      <form onSubmit={create} className="playlist-new">
+      <form onSubmit={create} className="playlist-new card">
         <label htmlFor="playlist-new-name">{t('playlists.newName')}</label>
         <input id="playlist-new-name" value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
         <button type="submit" disabled={actions.create.isPending || name.trim() === ''}>
@@ -111,10 +112,14 @@ export function PlaylistPage({ id }: { readonly id: string }) {
   const error = actions.reorder.error ?? actions.remove.error ?? actions.destroy.error;
   return (
     <section className="playlist-page" aria-labelledby="playlist-title">
-      <p>
-        <Link to="/playlists">{t('playlists.back')}</Link>
-      </p>
-      <h2 id="playlist-title">{view.name}</h2>
+      <Link to="/playlists" className="back-link">
+        {t('playlists.back')}
+      </Link>
+      <PageHeader
+        id="playlist-title"
+        title={view.name}
+        lead={t('playlists.count', { count: view.entries.length })}
+      />
       <div className="actions">
         {first !== undefined && (
           <PlayButton id={first.item.id} kind={first.item.kind} className="button primary" playlist={view.id}>
@@ -124,6 +129,7 @@ export function PlaylistPage({ id }: { readonly id: string }) {
         )}
         <button
           type="button"
+          className="danger"
           onClick={() => {
             if (!confirm) {
               setConfirm(true);
@@ -145,6 +151,9 @@ export function PlaylistPage({ id }: { readonly id: string }) {
             const subtitle = cardSubtitle(entry.item);
             return (
               <li key={entry.entryId} className="playlist-entry">
+                <span className="playlist-number" aria-hidden="true">
+                  {i + 1}
+                </span>
                 <Image image={entry.item.poster} alt="" sizes="4rem" className="playlist-thumb" />
                 <span className="playlist-entry-body">
                   <Link to="/item/$id" params={{ id: entry.item.id }}>
@@ -181,7 +190,7 @@ export function PlaylistPage({ id }: { readonly id: string }) {
                       actions.remove.mutate({ id: view.id, entryId: entry.entryId });
                     }}
                   >
-                    <span aria-hidden="true">✕</span>
+                    {t('playlists.removeShort')}
                   </button>
                 </span>
               </li>

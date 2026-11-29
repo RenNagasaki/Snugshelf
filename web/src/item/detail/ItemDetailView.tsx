@@ -47,7 +47,7 @@ function BackToShelf({ libraryId }: { readonly libraryId: string }) {
   const name = libraries.data?.find((l) => l.id === libraryId)?.name;
   if (name === undefined) return null;
   return (
-    <Link to="/library/$id" params={{ id: libraryId }} className="item-back">
+    <Link to="/library/$id" params={{ id: libraryId }} className="back-link">
       {name}
     </Link>
   );

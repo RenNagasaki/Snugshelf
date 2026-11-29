@@ -99,27 +99,6 @@
   margin: 2rem 0 0.875rem;
   font-size: var(--fs-section);
 }
-/* Rücklink aufs Regal (Vorlage: „← Regal · Filme“). */
-.item-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  box-sizing: border-box;
-  margin-bottom: var(--space-4);
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  color: var(--muted);
-  font-weight: 500;
-  text-decoration: none;
-}
-.item-back::before {
-  content: '←' / '';
-}
-.item-back:hover {
-  color: var(--text);
-}
 .item-page .card h3 {
   margin-top: 0;
 }

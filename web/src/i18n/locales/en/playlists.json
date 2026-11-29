@@ -23,7 +23,9 @@
     "up": "Move {{title}} up",
     "down": "Move {{title}} down",
     "remove": "Remove {{title}}",
-    "nextUp": "Next in the playlist: {{title}}"
+    "nextUp": "Next in the playlist: {{title}}",
+    "lead": "Put together your own rows from across the shelf: movies and episodes, mixed if you like.",
+    "removeShort": "Remove"
   },
   "errors": {
     "playlist": {

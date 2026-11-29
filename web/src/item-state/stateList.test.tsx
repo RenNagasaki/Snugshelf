@@ -21,7 +21,7 @@ function card(id: string, title: string, over: Partial<typeof userState>) {
   return { id, libraryId: 'lib', kind: 'movie', title, year: null, indexNumber: null, parentIndexNumber: null, showId: null, showTitle: null, poster: null, userState: { ...userState, ...over } };
 }
 
-function renderAt(path: string, role: 'admin' | 'user', requests: string[] = []) {
+function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [], items: unknown[] = [card('a', 'Arrival', { watchlist: true }), card('b', 'Brazil', { favorite: true })]) {
   const state: AuthState = { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
   const fetch = (request: Request) => {
@@ -29,7 +29,7 @@ function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [])
     if (url.pathname === '/api/v1/items') {
       requests.push(url.search);
       // Eine Karte, die der Server noch liefert, deren Merker der User gerade entfernt hat: bleibt unsichtbar.
-      return Promise.resolve(json({ items: [card('a', 'Arrival', { watchlist: true }), card('b', 'Brazil', { favorite: true })], nextCursor: null }));
+      return Promise.resolve(json({ items, nextCursor: null }));
     }
     return Promise.resolve(json(url.pathname === '/api/v1/users/me' ? { name: 'Ada' } : {}));
   };
@@ -78,6 +78,14 @@ describe('Merkliste und Favoriten (D127)', () => {
     expect(within(grid).getByRole('link', { name: /Arrival/ })).toBeDefined();
     expect(within(grid).queryByRole('link', { name: /Brazil/ })).toBeNull();
     expect(new URLSearchParams(requests[0])).toEqual(new URLSearchParams('limit=100&watchlist=true&sort=watchlistAddedAt&desc=true'));
+  });
+
+  it('empty list says so, explains how to fill it and links to browsing', async () => {
+    renderAt('/favorites', 'user', [], []);
+    expect(await screen.findByText('This shelf is empty.')).toBeDefined();
+    expect(screen.getByText('No favorites yet. Mark something as a favorite on its page.')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Go browsing' }).getAttribute('href')).toBe('/discover');
+    expect(screen.queryByRole('list', { name: 'Favorites' })).toBeNull();
   });
 
   it('favorites page asks for favorites only', async () => {
