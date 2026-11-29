@@ -41,13 +41,24 @@ export interface ImageProps {
   readonly className?: string;
   /** Sobald das Bild steht (auch sofort aus dem Cache), z. B. für das Überblenden des Hintergrunds. */
   readonly onReady?: () => void;
+  /** Ohne Bild: Titel auf einer Farbfläche (Poster-Kachel der Vorlage), sonst nur die leere Fläche. */
+  readonly fallbackTitle?: string;
+}
+
+const posterTones = 8;
+
+/** Farbe der Fläche ohne Bild, fest je Titel, damit sie beim Neuladen nicht wechselt. */
+export function posterTone(title: string): number {
+  let sum = 0;
+  for (const char of title) sum = (sum * 31 + (char.codePointAt(0) ?? 0)) % 9973;
+  return (sum % posterTones) + 1;
 }
 
 /**
  * Bild eines Items (ROADMAP M2 „0c WebUI“): `srcset` aus den festen Breiten des Servers (ARCHITECTURE §5), darunter
  * der BlurHash als Platzhalter, bis das Bild geladen ist. Keine Inline-Styles (CSP): Größe und Lage über Klassen.
  */
-export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className, onReady }: ImageProps) {
+export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className, onReady, fallbackTitle }: ImageProps) {
   const { baseUrl } = useServices();
   const canvas = useRef<HTMLCanvasElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -75,9 +86,13 @@ export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ra
 
   const classes = ['media', `media-${ratio}`, className].filter(Boolean).join(' ');
   if (image === null)
-    return (
+    return fallbackTitle === undefined ? (
       <div className={`${classes} media-empty`} aria-hidden="true">
         <span>{alt.slice(0, 1)}</span>
+      </div>
+    ) : (
+      <div className={`${classes} media-fallback poster-tone-${String(posterTone(fallbackTitle))}`} aria-hidden="true">
+        <span>{fallbackTitle}</span>
       </div>
     );
   const imgClasses = ['media-img', loaded ? 'media-loaded' : null, instant ? 'media-instant' : null].filter(Boolean).join(' ');

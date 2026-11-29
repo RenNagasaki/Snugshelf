@@ -50,10 +50,11 @@ export function PosterCard({ card }: { readonly card: ItemCard }) {
     <article className="poster-card" aria-label={card.title} {...(previewable ? preview.handlers : {})}>
       <Link to="/item/$id" params={{ id: card.id }} className="poster-link">
         <span className="poster-media">
-          <Image image={card.poster} alt="" />
+          <Image image={card.poster} alt="" fallbackTitle={card.title} />
           {(card.kind === 'movie' || card.kind === 'episode') && <PreviewFrames urls={preview.urls} frame={preview.frame} />}
         </span>
-        <span className="poster-title">{card.title}</span>
+        {/* Ohne Poster steht der Titel schon sichtbar auf der Fläche; hier bleibt er der Name des Links. */}
+        <span className={card.poster === null ? 'poster-title sr-only' : 'poster-title'}>{card.title}</span>
         {subtitle !== null && <span className="poster-subtitle">{subtitle}</span>}
       </Link>
       {percent !== null && (

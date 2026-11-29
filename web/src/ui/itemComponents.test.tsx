@@ -11,6 +11,7 @@ import type { ServerEvent } from '../events/sse';
 import { initI18n } from '../i18n';
 import { collectSlots, ItemSlotsContext, type CardSlotProps, type ItemSlotProps, type ItemSlots } from '../item/slots';
 import { ItemPage } from '../pages/item';
+import { posterTone } from './Image';
 import type { ItemCard, ItemDetail } from './items';
 import { cardSubtitle, PosterCard } from './PosterCard';
 import { gridColumns, gridRows, VirtualGrid } from './VirtualGrid';
@@ -119,7 +120,19 @@ describe('PosterCard', () => {
     renderWithRouter(() => <PosterCard card={card({ kind: 'show', poster: null, userState: { ...userState, unwatchedCount: 3 } })} />, {}, services(() => json({})));
     expect((await screen.findAllByText('3 unwatched episodes')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('img')).toBeNull();
-    expect(document.querySelector('.media-empty')?.getAttribute('aria-hidden')).toBe('true');
+    const fallback = document.querySelector('.media-fallback');
+    expect(fallback?.getAttribute('aria-hidden')).toBe('true');
+    expect(fallback?.textContent).toBe(card({}).title);
+    expect(fallback?.classList.contains(`poster-tone-${String(posterTone(card({}).title))}`)).toBe(true);
+    expect(screen.getByRole('link', { name: new RegExp(`^${card({}).title}`) })).toBeTruthy();
+    expect(screen.getAllByText(card({}).title).filter((el) => !el.classList.contains('sr-only') && el.closest('[aria-hidden="true"]') === null)).toEqual([]);
+  });
+
+  it('posterTone: fest je Titel und immer eine der acht Flächen', () => {
+    expect(posterTone('Alpha Browse')).toBe(posterTone('Alpha Browse'));
+    const tones = new Set(['', 'a', 'Alpha', 'Beta', 'Gamma', 'Delta', 'Ω', 'x'.repeat(500)].map(posterTone));
+    for (const tone of tones) expect(tone >= 1 && tone <= 8).toBe(true);
+    expect(tones.size).toBeGreaterThan(1);
   });
 
   it('Fortschritt nur angefangen, nicht gesehen und mit Laufzeit (positionTicks zu runtimeSeconds)', async () => {

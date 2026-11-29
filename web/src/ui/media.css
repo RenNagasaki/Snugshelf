@@ -32,6 +32,29 @@
 .media-img.media-instant {
   transition: none;
 }
+/* Poster ohne Bild (D129): Farbfläche mit dem Titel unten links, weiß; die Flächen sind dunkel genug für 4,5:1. */
+.media-fallback {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  padding: 0.875rem;
+  color: #fff;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.poster-tone-1 { background: var(--poster-1); }
+.poster-tone-2 { background: var(--poster-2); }
+.poster-tone-3 { background: var(--poster-3); }
+.poster-tone-4 { background: var(--poster-4); }
+.poster-tone-5 { background: var(--poster-5); }
+.poster-tone-6 { background: var(--poster-6); }
+.poster-tone-7 { background: var(--poster-7); }
+.poster-tone-8 { background: var(--poster-8); }
+
 .media-empty {
   display: flex;
   align-items: center;

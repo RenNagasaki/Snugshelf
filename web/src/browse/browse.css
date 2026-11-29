@@ -394,42 +394,49 @@
   margin: 0 0 1rem;
 }
 
-.library-grid > h2 {
-  margin: 0 0 1.25rem;
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  letter-spacing: -0.02em;
+.library-grid .page-head {
+  margin-bottom: var(--space-4);
 }
 
-/* Filter als Fläche, Beschriftung klein über der Zeile der Felder. */
+/* Filter als Leiste: je Feld die Beschriftung klein darüber, bricht um; keine eigene Fläche (Vorlage „Regal“). */
 .grid-filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem 0.75rem;
-  margin-block: 0 1rem;
-  padding: 1rem 1.25rem;
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin-block: 0 var(--space-4);
 }
-.grid-filters > label {
-  color: var(--text-2);
-  font-size: 0.875rem;
+
+.grid-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.grid-field > label {
+  color: var(--muted);
+  font-size: var(--fs-small);
   font-weight: 600;
 }
-.grid-filters > select {
-  margin-right: 0.5rem;
+
+.grid-field > select,
+.grid-field > input {
+  background: var(--surface);
+  border-color: var(--border);
 }
+
 .grid-year {
   width: 6.5rem;
 }
+
 .grid-check {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  margin-right: 0.5rem;
 }
-/* Schmal: Beschriftung links, Feld rechts, je Paar eine Zeile; Häkchen und Knopf über beide Spalten. */
+
+/* Schmal: Filter in zwei Spalten, Häkchen und Knopf über beide. */
 @media (max-width: 40rem) {
   /* Schmal: Text über dem Knopf, der Knopf bleibt unten links. */
   .stage-slide {
@@ -444,29 +451,31 @@
 
   .grid-filters {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    padding: 1rem;
-    border-radius: var(--radius-tile);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .grid-filters > select,
+  .grid-field > select,
   .grid-year {
     width: 100%;
-    margin-right: 0;
   }
 
   .grid-check,
   .grid-filters > button {
     grid-column: 1 / -1;
   }
-
-  .grid-check {
-    margin-right: 0;
-  }
 }
-.library-grid > p[role='status'] {
+
+.grid-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.grid-meta > p[role='status'] {
+  margin: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-small);
 }
 
 /* A–Z als runde Sprungmarken, der aktive Buchstabe gefüllt wie in der Pillen-Navigation. */

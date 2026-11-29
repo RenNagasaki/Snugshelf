@@ -5,11 +5,14 @@ const classes = (...names: readonly (string | false | undefined)[]) => names.fil
 /** Kopf einer Seite: Überschrift (`h2`, die Marke ist `h1`), darüber eine Zeile Einordnung, darunter ein Satz, rechts Knöpfe. */
 export function PageHeader({
   title,
+  id,
   eyebrow,
   lead,
   actions,
 }: {
   readonly title: ReactNode;
+  /** `id` der Überschrift, wenn ein Bereich (`aria-labelledby`) sie als Namen nimmt. */
+  readonly id?: string;
   readonly eyebrow?: ReactNode;
   readonly lead?: ReactNode;
   readonly actions?: ReactNode;
@@ -18,7 +21,9 @@ export function PageHeader({
     <header className="page-head">
       <div className="page-head-text">
         {eyebrow !== undefined && <p className="eyebrow">{eyebrow}</p>}
-        <h2 className="page-title">{title}</h2>
+        <h2 id={id} className="page-title">
+          {title}
+        </h2>
         {lead !== undefined && <p className="page-lead">{lead}</p>}
       </div>
       {actions !== undefined && <div className="actions">{actions}</div>}

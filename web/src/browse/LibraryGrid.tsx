@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
+import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import type { ItemCard } from '../ui/items';
 import { libraryQuery } from '../ui/libraries';
@@ -54,28 +55,32 @@ function GridFilters({
   const watched = search.watched === undefined ? '' : String(search.watched);
   return (
     <form className="grid-filters" aria-label={t('browse.grid.filters')} onSubmit={applyYears}>
-      <label htmlFor={`${id}-genre`}>{t('browse.grid.genre')}</label>
-      <select id={`${id}-genre`} value={search.genre ?? ''} onChange={(e) => {
-        onChange(updateGridSearch(search, { genre: e.target.value || undefined }));
-      }}>
-        <option value="">{t('browse.grid.allGenres')}</option>
-        {search.genre !== undefined && !genres.includes(search.genre) && <option value={search.genre}>{search.genre}</option>}
-        {genres.map((g) => (
-          <option key={g} value={g}>
-            {g}
-          </option>
-        ))}
-      </select>
-      <label htmlFor={`${id}-watched`}>{t('browse.grid.watched')}</label>
-      <select id={`${id}-watched`} value={watched} onChange={(e) => {
-        onChange(updateGridSearch(search, { watched: e.target.value === '' ? undefined : e.target.value === 'true' }));
-      }}>
-        <option value="">{t('browse.grid.any')}</option>
-        <option value="false">{t('browse.grid.unwatched')}</option>
-        <option value="true">{t('browse.grid.watchedOnly')}</option>
-      </select>
+      <div className="grid-field">
+        <label htmlFor={`${id}-genre`}>{t('browse.grid.genre')}</label>
+        <select id={`${id}-genre`} value={search.genre ?? ''} onChange={(e) => {
+          onChange(updateGridSearch(search, { genre: e.target.value || undefined }));
+        }}>
+          <option value="">{t('browse.grid.allGenres')}</option>
+          {search.genre !== undefined && !genres.includes(search.genre) && <option value={search.genre}>{search.genre}</option>}
+          {genres.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid-field">
+        <label htmlFor={`${id}-watched`}>{t('browse.grid.watched')}</label>
+        <select id={`${id}-watched`} value={watched} onChange={(e) => {
+          onChange(updateGridSearch(search, { watched: e.target.value === '' ? undefined : e.target.value === 'true' }));
+        }}>
+          <option value="">{t('browse.grid.any')}</option>
+          <option value="false">{t('browse.grid.unwatched')}</option>
+          <option value="true">{t('browse.grid.watchedOnly')}</option>
+        </select>
+      </div>
       {showsResolutionFilter(kind) && (
-        <>
+        <div className="grid-field">
           <label htmlFor={`${id}-resolution`}>{t('browse.grid.resolution')}</label>
           <select id={`${id}-resolution`} value={search.resolution ?? ''} onChange={(e) => {
             const value = e.target.value;
@@ -88,33 +93,39 @@ function GridFilters({
               </option>
             ))}
           </select>
-        </>
+        </div>
       )}
-      <label htmlFor={`${id}-sort`}>{t('browse.grid.sort')}</label>
-      <select id={`${id}-sort`} value={search.sort ?? 'title'} onChange={(e) => {
-        const value = e.target.value;
-        onChange(updateGridSearch(search, { sort: gridSorts.find((s) => s === value) }));
-      }}>
-        {gridSorts.map((s) => (
-          <option key={s} value={s}>
-            {t(`browse.grid.sorts.${s}`)}
-          </option>
-        ))}
-      </select>
+      <div className="grid-field">
+        <label htmlFor={`${id}-sort`}>{t('browse.grid.sort')}</label>
+        <select id={`${id}-sort`} value={search.sort ?? 'title'} onChange={(e) => {
+          const value = e.target.value;
+          onChange(updateGridSearch(search, { sort: gridSorts.find((s) => s === value) }));
+        }}>
+          {gridSorts.map((s) => (
+            <option key={s} value={s}>
+              {t(`browse.grid.sorts.${s}`)}
+            </option>
+          ))}
+        </select>
+      </div>
       <label className="grid-check">
         <input type="checkbox" checked={search.desc === true} onChange={(e) => {
           onChange(updateGridSearch(search, { desc: e.target.checked || undefined }));
         }} />
         {t('browse.grid.desc')}
       </label>
-      <label htmlFor={`${id}-from`}>{t('browse.grid.yearFrom')}</label>
-      <input id={`${id}-from`} type="number" inputMode="numeric" className="grid-year" value={yearFrom} onChange={(e) => {
-        setYearFrom(e.target.value);
-      }} />
-      <label htmlFor={`${id}-to`}>{t('browse.grid.yearTo')}</label>
-      <input id={`${id}-to`} type="number" inputMode="numeric" className="grid-year" value={yearTo} onChange={(e) => {
-        setYearTo(e.target.value);
-      }} />
+      <div className="grid-field">
+        <label htmlFor={`${id}-from`}>{t('browse.grid.yearFrom')}</label>
+        <input id={`${id}-from`} type="number" inputMode="numeric" className="grid-year" value={yearFrom} onChange={(e) => {
+          setYearFrom(e.target.value);
+        }} />
+      </div>
+      <div className="grid-field">
+        <label htmlFor={`${id}-to`}>{t('browse.grid.yearTo')}</label>
+        <input id={`${id}-to`} type="number" inputMode="numeric" className="grid-year" value={yearTo} onChange={(e) => {
+          setYearTo(e.target.value);
+        }} />
+      </div>
       <button type="submit">{t('browse.grid.applyYears')}</button>
     </form>
   );
@@ -186,25 +197,25 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
   const filtered = Object.keys(facetQuery(search)).length > 0;
   return (
     <section className="library-grid" aria-labelledby={`library-${libraryId}`}>
-      <h2 id={`library-${libraryId}`}>{library.data.name}</h2>
+      <PageHeader id={`library-${libraryId}`} title={library.data.name} />
       <GridFilters key={`${String(search.yearFrom)}-${String(search.yearTo)}`} search={search} genres={genres} kind={kind} onChange={change} />
-      {filtered && (
-        <p>
+      <div className="grid-meta">
+        <p role="status">
+          {total === null ? (
+            <>
+              {'\u00a0'}
+              <span className="sr-only">{t('app.loading')}</span>
+            </>
+          ) : (
+            t('browse.grid.total', { count: total })
+          )}
+        </p>
+        {filtered && (
           <Link to="/library/$id" params={{ id: libraryId }} search={{}} {...keepScroll}>
             {t('browse.grid.reset')}
           </Link>
-        </p>
-      )}
-      <p role="status">
-        {total === null ? (
-          <>
-            {'\u00a0'}
-            <span className="sr-only">{t('app.loading')}</span>
-          </>
-        ) : (
-          t('browse.grid.total', { count: total })
         )}
-      </p>
+      </div>
       <LetterBar libraryId={libraryId} search={search} counts={letterCounts(facets.data)} />
       {items.isError && <ErrorText error={items.error} />}
       {items.isSuccess && cards.length === 0 && <p>{t('browse.grid.empty')}</p>}
