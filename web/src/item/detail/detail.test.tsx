@@ -109,6 +109,24 @@ describe('Detailseite', () => {
     expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull();
   });
 
+  it('Film: Art als Zeile über dem Titel, Rücklink auf sein Regal', async () => {
+    renderAt('/item/m', services({
+      '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', libraryId: 'lib-2' }),
+      '/api/v1/libraries': [{ id: 'lib-1', name: 'Shows' }, { id: 'lib-2', name: 'Movies' }],
+    }));
+    expect(await screen.findByRole('link', { name: 'Movies' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Movies' }).getAttribute('href')).toBe('/library/lib-2');
+    expect(screen.getByText('Movie').className).toBe('eyebrow');
+  });
+
+  it('Folge: kein Rücklink aufs Regal und keine Abfrage der Bibliotheken', async () => {
+    const requests: string[] = [];
+    renderAt('/item/e', services({ '/api/v1/items/e': detail({ id: 'e', kind: 'episode', title: 'Pilot', parentId: null }) }, requests));
+    expect(await screen.findByRole('heading', { name: 'Pilot' })).toBeDefined();
+    expect(screen.getByText('Episode').className).toBe('eyebrow');
+    expect(requests.filter((r) => r.startsWith('/api/v1/libraries'))).toEqual([]);
+  });
+
   it('Serie: Staffel per Auswahlliste, Episodenliste mit Gesehen-Marke', async () => {
     renderAt('/item/s', services({
       '/api/v1/items/s': detail({ id: 's', kind: 'show', title: 'Dark' }),

@@ -3,11 +3,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: 46px;
   box-sizing: border-box;
   padding: 0 1.5rem;
   border: 1px solid var(--accent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-input);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;

@@ -11,7 +11,7 @@ import type { ItemCard } from '../../ui/items';
 import { watchedPercent } from '../../ui/format';
 import { Image } from '../../ui/Image';
 import { PreviewFrames, usePreview } from '../../ui/PreviewSlideshow';
-import { formatRuntime } from './format';
+import { episodeCode, formatRuntime } from './format';
 import { Skeleton, TileBones } from '../../ui/Skeleton';
 
 /** Kinder eines Items unter dem gemeinsamen Schlüssel (`itemChildrenQuery`), damit Events sie treffen. */
@@ -39,7 +39,7 @@ function EpisodeTile({ episode }: { readonly episode: ItemCard }) {
           {episode.title}
         </span>
         <span className="episode-still">
-          <Image image={episode.poster} alt="" ratio="thumb" sizes="(min-width: 60rem) 18rem, 50vw" />
+          <Image image={episode.poster} alt="" ratio="thumb" sizes="(min-width: 60rem) 18rem, 50vw" fallbackTitle={episodeCode(episode) ?? episode.title} />
           <PreviewFrames urls={preview.urls} frame={preview.frame} />
           {runtime !== null && <span className="episode-runtime">{runtime}</span>}
           {state.watched && (
@@ -96,24 +96,27 @@ export function SeasonPicker({ showId }: { readonly showId: string }) {
   const current = list.find((s) => s.id === selected) ?? list[0];
   if (current === undefined) return <p>{t('item.noSeasons')}</p>;
   return (
-    <section className="seasons" aria-label={t('item.seasons')}>
-      {list.length > 1 && (
-        <label className="season-select">
-          <span className="sr-only">{t('item.season')}</span>
-          <select
-            value={current.id}
-            onChange={(event) => {
-              setSelected(event.target.value);
-            }}
-          >
-            {list.map((season) => (
-              <option key={season.id} value={season.id}>
-                {seasonLabel(t, season)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+    <section className="seasons" aria-labelledby="item-seasons">
+      <div className="seasons-head">
+        <h3 id="item-seasons">{t('item.seasonsAndEpisodes')}</h3>
+        {list.length > 1 && (
+          <label className="season-select">
+            <span className="sr-only">{t('item.season')}</span>
+            <select
+              value={current.id}
+              onChange={(event) => {
+                setSelected(event.target.value);
+              }}
+            >
+              {list.map((season) => (
+                <option key={season.id} value={season.id}>
+                  {seasonLabel(t, season)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
       <div className="season-panel">
         <EpisodeList key={current.id} seasonId={current.id} label={t('item.episodesOf', { season: seasonLabel(t, current) })} />
       </div>

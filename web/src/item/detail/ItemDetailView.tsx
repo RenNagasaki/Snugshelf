@@ -6,6 +6,7 @@ import { PageBackdrop } from '../../ui/PageBackdrop';
 import { PersonCard } from '../../ui/PersonCard';
 import { ItemThemeMusic } from '../../ui/ThemeMusic';
 import { useItemDetail } from '../../ui/itemDetail';
+import { useLibraries } from '../../ui/libraries';
 import type { ItemDetail } from '../../ui/items';
 import { EpisodeList, SeasonPicker } from './Episodes';
 import { episodeCode, formatResolution, formatRuntime, imageOf, listOf } from './format';
@@ -37,6 +38,18 @@ function Breadcrumbs({ item }: { readonly item: ItemDetail }) {
         <li aria-current="page">{item.title}</li>
       </ol>
     </nav>
+  );
+}
+
+/** Rücklink aufs Regal (Vorlage: „← Regal · Filme“), nur bei Film und Serie; Staffel und Folge haben die Brotkrumen. */
+function BackToShelf({ libraryId }: { readonly libraryId: string }) {
+  const libraries = useLibraries();
+  const name = libraries.data?.find((l) => l.id === libraryId)?.name;
+  if (name === undefined) return null;
+  return (
+    <Link to="/library/$id" params={{ id: libraryId }} className="item-back">
+      {name}
+    </Link>
   );
 }
 
@@ -140,22 +153,24 @@ export function ItemDetailView({ item, actions, panels }: { readonly item: ItemD
   return (
     <article className="item-page">
       <Breadcrumbs item={item} />
+      {(item.kind === 'movie' || item.kind === 'show') && <BackToShelf libraryId={item.libraryId} />}
       <PageBackdrop image={backdrop ?? imageOf(item.images, 'poster')} />
       <ItemThemeMusic url={item.themeUrl} />
       <div className="item-head">
         {poster !== null && (
-          <div className="item-poster">
+          <div className={poster.kind === 'thumb' ? 'item-poster item-poster-wide' : 'item-poster'}>
             <Image image={poster} alt={t('item.posterOf', { title: item.title })} ratio={poster.kind === 'thumb' ? 'thumb' : 'poster'} sizes="12rem" />
           </div>
         )}
         <div className="item-main">
+          <p className="eyebrow">{t(`item.kinds.${item.kind}`)}</p>
           <h2>{item.title}</h2>
           {item.originalTitle !== null && item.originalTitle !== item.title && (
             <p className="item-original">{item.originalTitle}</p>
           )}
           <Facts item={item} />
-          {actions}
           {item.summary !== null && item.summary !== '' && <p className="item-summary">{item.summary}</p>}
+          {actions}
         </div>
       </div>
       {item.kind === 'show' && <SeasonPicker showId={item.id} />}

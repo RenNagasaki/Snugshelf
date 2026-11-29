@@ -3,14 +3,14 @@
     "group": "Eigener Status",
     "watched": "Gesehen",
     "watchedAll": "Alles gesehen",
-    "favorite": "Favorit",
+    "favorite": "Lieblingsregal",
     "rating": "Bewertung",
     "stars_one": "{{count}} Stern",
     "stars_other": "{{count}} Sterne",
     "clearRating": "Bewertung entfernen",
-    "watchlist": "Merkliste",
-    "watchlistAdd": "{{title}} auf die Merkliste",
-    "watchlistRemove": "{{title}} von der Merkliste nehmen",
+    "watchlist": "Merkregal",
+    "watchlistAdd": "{{title}} ins Merkregal stellen",
+    "watchlistRemove": "{{title}} aus dem Merkregal nehmen",
     "lists": {
       "watchlist": {
         "title": "Merkregal",
@@ -25,7 +25,7 @@
   "errors": {
     "item": {
       "state_invalid": "Diese Änderung des Status ist nicht gültig.",
-      "state_too_large": "Zu viele Episoden auf einmal (höchstens 5.000). Bitte einzelne Staffeln markieren."
+      "state_too_large": "Zu viele Folgen auf einmal (höchstens 5.000). Markiere einzelne Staffeln."
     }
   }
 }

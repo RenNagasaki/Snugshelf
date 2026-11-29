@@ -34,6 +34,13 @@
     "episodesOf": "Episodes of {{season}}",
     "watched": "Watched",
     "noEpisodes": "No episodes.",
-    "noSeasons": "No seasons."
+    "noSeasons": "No seasons.",
+    "kinds": {
+      "movie": "Movie",
+      "show": "Show",
+      "season": "Season",
+      "episode": "Episode"
+    },
+    "seasonsAndEpisodes": "Seasons and episodes"
   }
 }

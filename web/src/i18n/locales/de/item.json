@@ -1,6 +1,6 @@
 {
   "item": {
-    "breadcrumbs": "Brotkrumen",
+    "breadcrumbs": "Navigationspfad",
     "episode": "Folge",
     "year": "Jahr",
     "runtime": "Laufzeit",
@@ -34,6 +34,13 @@
     "episodesOf": "Folgen von {{season}}",
     "watched": "Gesehen",
     "noEpisodes": "Keine Folgen.",
-    "noSeasons": "Keine Staffeln."
+    "noSeasons": "Keine Staffeln.",
+    "kinds": {
+      "movie": "Film",
+      "show": "Serie",
+      "season": "Staffel",
+      "episode": "Folge"
+    },
+    "seasonsAndEpisodes": "Staffeln und Folgen"
   }
 }
