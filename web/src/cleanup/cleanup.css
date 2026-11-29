@@ -83,10 +83,13 @@
   min-width: 0;
 }
 
+/* Nur die linke Kante: der globale Fieldset-Rahmen rundum machte aus jeder Ebene einen Kasten im Kasten. */
 .cleanup-group {
   margin: 0;
-  padding: 0.75rem 1rem 1rem;
+  padding: 0 0 0.25rem 1rem;
+  border: 0;
   border-left: 3px solid var(--border-strong);
+  border-radius: 0;
 }
 
 .cleanup-tree > .cleanup-group {
@@ -94,12 +97,17 @@
   border: 0;
 }
 
+/* Legende schwebend statt im Rahmen: Name und Verknüpfung stehen so in einer Zeile, die Nummer der Liste daneben. */
 .cleanup-group > legend {
-  padding: 0 0.375rem;
+  float: left;
+  margin: 0 1rem 0.75rem 0;
+  padding: 0;
+  line-height: 40px;
   font-weight: 600;
 }
 
 .cleanup-group > .field {
+  display: flow-root;
   margin: 0 0 0.75rem;
 }
 
@@ -119,12 +127,23 @@
   font-weight: 400;
 }
 
+.cleanup-group > .error,
+.cleanup-group > .hint,
+.cleanup-group > .cleanup-children,
+.cleanup-group > .actions {
+  clear: both;
+}
+
 .cleanup-children {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
   margin: 0 0 1rem;
   padding: 0 0 0 1.75rem;
+}
+
+.cleanup-children > li:has(> .cleanup-group) {
+  margin-block: 0.375rem;
 }
 
 .cleanup-children > li::marker {
@@ -182,6 +201,10 @@
   max-width: 100%;
 }
 
+.cleanup-group > .actions > button.danger {
+  margin-left: auto;
+}
+
 .cleanup-group > .actions select {
   color: var(--text);
   font-size: 0.9375rem;
@@ -198,7 +221,17 @@
   }
 
   .cleanup-group {
-    padding: 0.5rem 0.5rem 0.75rem 0.625rem;
+    padding-left: 0.625rem;
+  }
+
+  .cleanup-tree > .cleanup-group {
+    padding-left: 0;
+  }
+
+  .cleanup-group > legend {
+    float: none;
+    margin-bottom: 0.375rem;
+    line-height: inherit;
   }
 
   .cleanup-children {
@@ -219,5 +252,26 @@
 
   .cleanup-condition > input {
     max-width: none;
+  }
+
+  /* Eigene Zeile statt im Knopf umbrechen. */
+  .cleanup-condition > button {
+    white-space: nowrap;
+  }
+
+  .cleanup-group > .actions > label {
+    flex-basis: 100%;
+  }
+
+  .cleanup-group > .actions select {
+    width: 100%;
+  }
+
+  .cleanup-group > .actions > button {
+    flex: 1 1 auto;
+  }
+
+  .cleanup-group > .actions > button.danger {
+    margin-left: 0;
   }
 }
