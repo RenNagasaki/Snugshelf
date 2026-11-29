@@ -187,22 +187,40 @@ test('Vorladen (D128): Überfahren lädt das Detail vorab, der Klick fragt nicht
   expect(requests).toHaveLength(1);
 });
 
-/** Summe aller Layout-Verschiebungen ohne vorherige Eingabe seit dem Laden des Dokuments (Chromium, `layout-shift`). */
-async function layoutShift(page: Page): Promise<number> {
+/** Layout-Verschiebungen ohne vorherige Eingabe seit dem Laden des Dokuments (Chromium, `layout-shift`), mit Quellen. */
+async function layoutShift(page: Page): Promise<{ sum: number; shifts: string[] }> {
   return page.evaluate(
     () =>
-      new Promise<number>((resolve) => {
+      new Promise<{ sum: number; shifts: string[] }>((resolve) => {
         let sum = 0;
+        const shifts: string[] = [];
+        const describe = (node: Node | null) => {
+          if (!(node instanceof Element)) return node?.nodeName ?? 'null';
+          const classes = typeof node.className === 'string' && node.className ? `.${node.className.trim().split(/\s+/).join('.')}` : '';
+          return `${node.tagName.toLowerCase()}${classes}`;
+        };
+        const rect = (r: DOMRectReadOnly) => [r.x, r.y, r.width, r.height].map((v) => String(Math.round(v))).join(',');
+        type Source = { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly };
+        type Shift = { value: number; hadRecentInput: boolean; startTime: number; sources: Source[] };
         new PerformanceObserver((list) => {
-          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
-            if (!entry.hadRecentInput) sum += entry.value;
+          for (const entry of list.getEntries() as unknown as Shift[]) {
+            if (entry.hadRecentInput) continue;
+            sum += entry.value;
+            const sources = entry.sources.map((s) => `${describe(s.node)} ${rect(s.previousRect)} -> ${rect(s.currentRect)}`);
+            shifts.push(`${entry.value.toFixed(3)} @${String(Math.round(entry.startTime))}ms: ${sources.join('; ')}`);
           }
         }).observe({ type: 'layout-shift', buffered: true });
         setTimeout(() => {
-          resolve(sum);
+          resolve({ sum, shifts });
         }, 500);
       }),
   );
+}
+
+async function expectStable(page: Page) {
+  const { sum, shifts } = await layoutShift(page);
+  if (process.env.E2E_LOG_SHIFTS) console.log(`CLS ${sum.toFixed(3)} ${page.url()}\n  ${shifts.join('\n  ')}`);
+  expect(sum, shifts.join('\n')).toBeLessThan(0.1);
 }
 
 test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', async () => {
@@ -212,14 +230,14 @@ test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', as
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
   // Nicht `networkidle`: die Event-Verbindung `/events` bleibt offen, das Netz wird nie still.
   await page.waitForLoadState('load');
-  expect(await layoutShift(page)).toBeLessThan(0.1);
+  await expectStable(page);
 
   const href = (await fresh.getByRole('region', { name: movies }).getByRole('link', { name: /^Alpha Browse/ }).getAttribute('href')) ?? '';
   expect(href).toMatch(/\/item\//);
   await page.goto(href);
   await expect(page.getByRole('heading', { name: 'Alpha Browse' })).toBeVisible();
   await page.waitForLoadState('load');
-  expect(await layoutShift(page)).toBeLessThan(0.1);
+  await expectStable(page);
 });
 
 test('Serie → Episode → Staffel über Brotkrumen', async () => {
