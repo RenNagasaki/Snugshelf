@@ -180,7 +180,7 @@ probe:runner:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  timeout: 25m   # pg18 ~20 min, mit fsync off weiter ~20,5 min (2026-11-29, 18,5 min IntegrationTests), Ursache CPU statt Platte (DEPLOYMENT)
+  timeout: 25m   # pg18 ~21 min, mit 4 statt 12 Threads gleich lang (2026-11-29), Durchsatz wie auf ~2 Kernen, Ursache offen (DEPLOYMENT)
   variables:
     POSTGRES_PASSWORD: test
     # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter
@@ -232,7 +232,8 @@ probe:runner:
     - dotnet build Snugshelf.slnx --no-restore -c Debug
     # Parallelität wie verify.js (MTP-Optionen), ohne Angabe nimmt xUnit ProcessorCount = 12 Threads je Modul.
     # CPU-Druck vor und nach den Tests: Die Differenz zeigt, wie lange Threads auf die CPU warteten (DEPLOYMENT).
-    - &cpu-pressure cat /proc/pressure/cpu /sys/fs/cgroup/cpu.stat 2>/dev/null || true
+    # `cpu`-Zeile aus /proc/stat (8. Wert = steal): Zeit, die der Hypervisor der VM des Knotens die Kerne vorenthielt.
+    - &cpu-pressure '{ cat /proc/pressure/cpu /sys/fs/cgroup/cpu.stat /proc/loadavg; head -n 1 /proc/stat; } 2>/dev/null || true'
     - dotnet test --solution Snugshelf.slnx --no-build --report-xunit-junit --results-directory "$CI_PROJECT_DIR/junit"
       --max-parallel-test-modules "$SNUGSHELF_TEST_MODULES" --max-threads "$SNUGSHELF_TEST_THREADS"
     - *cpu-pressure
