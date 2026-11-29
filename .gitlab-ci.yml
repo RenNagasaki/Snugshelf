@@ -190,6 +190,8 @@ probe:runner:
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_VERIFY: "1"
     DOCKER_CERT_PATH: "/certs/client"
+    SNUGSHELF_TEST_MODULES: "2"
+    SNUGSHELF_TEST_THREADS: "4"
   before_script:
     # Messwerte für die Dauer der Tests: Kerne, CPU-Quote der cgroup, fsync-Latenz des Temp-Ordners (SQLite-Testordner).
     - |
@@ -228,7 +230,12 @@ probe:runner:
   script:
     - dotnet restore Snugshelf.slnx --locked-mode
     - dotnet build Snugshelf.slnx --no-restore -c Debug
+    # Parallelität wie verify.js (MTP-Optionen), ohne Angabe nimmt xUnit ProcessorCount = 12 Threads je Modul.
+    # CPU-Druck vor und nach den Tests: Die Differenz zeigt, wie lange Threads auf die CPU warteten (DEPLOYMENT).
+    - &cpu-pressure cat /proc/pressure/cpu /sys/fs/cgroup/cpu.stat 2>/dev/null || true
     - dotnet test --solution Snugshelf.slnx --no-build --report-xunit-junit --results-directory "$CI_PROJECT_DIR/junit"
+      --max-parallel-test-modules "$SNUGSHELF_TEST_MODULES" --max-threads "$SNUGSHELF_TEST_THREADS"
+    - *cpu-pressure
   artifacts:
     when: always
     reports:
