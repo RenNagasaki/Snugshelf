@@ -152,24 +152,24 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
                 received.Add(e);
         });
 
-        await publisher.PublishChangedAsync(library, [show.Id, episode.Id]);
+        await publisher.PublishChangedAsync(library, [show.Id, episode.Id], TestContext.Current.CancellationToken);
         Assert.Equal([show.Id, episode.Id], received.OfType<ItemChangedEvent>().Select(e => e.ItemId));
         Assert.Empty(received.OfType<LibraryChangedEvent>());
 
         received.Clear();
-        await publisher.PublishChangedAsync(library, [.. Enumerable.Range(0, 1000).Select(_ => Guid.CreateVersion7())]);
+        await publisher.PublishChangedAsync(library, [.. Enumerable.Range(0, 1000).Select(_ => Guid.CreateVersion7())], TestContext.Current.CancellationToken);
         Assert.Empty(received.OfType<ItemChangedEvent>());
         Assert.Equal(library, Assert.Single(received.OfType<LibraryChangedEvent>()).LibraryId);
 
         // Ein inzwischen verborgenes Item: kein Item-Event, die Listen der Bibliothek werden neu geladen.
         received.Clear();
-        await publisher.PublishChangedAsync(library, [season.Id, Guid.CreateVersion7()]);
+        await publisher.PublishChangedAsync(library, [season.Id, Guid.CreateVersion7()], TestContext.Current.CancellationToken);
         Assert.Equal([season.Id], received.OfType<ItemChangedEvent>().Select(e => e.ItemId));
         Assert.Single(received.OfType<LibraryChangedEvent>());
 
         received.Clear();
         var from = Guid.CreateVersion7();
-        await publisher.PublishMergedAsync(new ItemsMerged(library, [new MergedItem(from, show.Id)]));
+        await publisher.PublishMergedAsync(new ItemsMerged(library, [new MergedItem(from, show.Id)]), TestContext.Current.CancellationToken);
         var merged = Assert.Single(received.OfType<ItemMergedEvent>());
         Assert.Equal(from, merged.FromItemId);
         Assert.Equal(show.Id, merged.ItemId);
