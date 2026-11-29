@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
@@ -15,7 +15,10 @@ import { createMediaEngine, type MediaElementLike, type MediaEngine } from './me
 import { PlaybackMachine, type DecideInput, type DecideResponse, type PlayerView } from './playbackMachine';
 import { secondsToTicks, startProgressReporter } from './progress';
 import { parseSessionEvent, PlaybackEventTypes } from './sessionEvents';
+import { media as control, useMediaState } from './mediaState';
+import { idleMs, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, type PlayerHeading } from './PlayerControls';
 import { TrackMenu, type TrackChange } from './TrackMenu';
+import { useViewMode } from './viewMode';
 import './player.css';
 
 type DecideRequest = components['schemas']['DecideRequest'];
@@ -132,28 +135,54 @@ function PlayerStatus({ view, onRetry }: { readonly view: PlayerView; readonly o
   }
 }
 
+interface PlayerProps {
+  readonly item: ItemDetail;
+  readonly heading: PlayerHeading;
+  readonly next?: NextTarget | null;
+  readonly loadHls?: HlsLoader;
+  readonly onEnded?: () => void;
+}
+
 /**
  * Der Player auf `/play/$id` (M3 Welle 2, `m3-player-web`): `decide` mit Geräteprofil, UI-Sprache und Position, dann
  * Direct Play oder HLS (`MediaEngine`), Ablauf D35 (`PlaybackMachine`), Spurwechsel (`TrackMenu`). Kein `loop`, nicht
  * stumm, kein `navigator.wakeLock` (PLAYBACK „Progress im Pausenzustand“ Folge 1). Wartet auf `stallSeconds` aus
- * `/system/info` (ohne Antwort 10).
+ * `/system/info` (ohne Antwort 10). Bedienung über `PlayerControls` statt `controls`, Ansichten Seite, Browser-Vollbild
+ * und Vollbild über `useViewMode`.
  */
-export function Player({ item, loadHls = defaultLoadHls, onEnded }: { readonly item: ItemDetail; readonly loadHls?: HlsLoader; readonly onEnded?: () => void }) {
+export function Player({ item, heading, next = null, loadHls = defaultLoadHls, onEnded }: PlayerProps) {
   const { t } = useTranslation();
   const info = useSystemInfo();
   if (info.isPending) return <p role="status">{t('player.status.starting')}</p>;
   const stallSeconds = Number(info.data?.stallSeconds ?? 10) || 10;
-  return <PlayerCore item={item} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} />;
+  return <PlayerCore item={item} heading={heading} next={next} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} />;
 }
 
-function PlayerCore({ item, loadHls, stallSeconds, onEnded }: { readonly item: ItemDetail; readonly loadHls: HlsLoader; readonly stallSeconds: number; readonly onEnded: (() => void) | undefined }) {
+interface CoreProps {
+  readonly item: ItemDetail;
+  readonly heading: PlayerHeading;
+  readonly next: NextTarget | null;
+  readonly loadHls: HlsLoader;
+  readonly stallSeconds: number;
+  readonly onEnded: (() => void) | undefined;
+}
+
+/** Auf diesen Elementen behalten Leertaste und Pfeile ihre eigene Bedeutung. */
+const ownKeys = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A']);
+
+function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: CoreProps) {
   const { t, i18n } = useTranslation();
   const { api, session, baseUrl } = useServices();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<PlaybackMachine | null>(null);
   const languageRef = useRef(i18n.language);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [view, setView] = useState<PlayerView>({ kind: 'starting' });
   const [decision, setDecision] = useState<DecideResponse | undefined>(undefined);
+  const [active, setActive] = useState(true);
+  const media = useMediaState(videoRef, Number(item.runtimeSeconds ?? 0) || 0);
+  const { mode, setMode } = useViewMode(stageRef, videoRef);
   const itemId = item.id;
   // Unvollständige DTOs in Tests: `userState` kann fehlen.
   const [resume] = useState(() => Number((item as Partial<ItemDetail>).userState?.positionTicks ?? 0));
@@ -174,9 +203,9 @@ function PlayerCore({ item, loadHls, stallSeconds, onEnded }: { readonly item: I
       video,
       stallSeconds,
       loadHls,
-      onView: (next) => {
-        setView(next);
-        if (next.kind === 'playing') setDecision(next.decision);
+      onView: (nextView) => {
+        setView(nextView);
+        if (nextView.kind === 'playing') setDecision(nextView.decision);
       },
     });
     machineRef.current = wired.machine;
@@ -197,6 +226,13 @@ function PlayerCore({ item, loadHls, stallSeconds, onEnded }: { readonly item: I
     if (view.kind === 'signIn') void session.refresh().catch(() => false);
   }, [view.kind, session]);
 
+  useEffect(
+    () => () => {
+      clearTimeout(idleTimer.current);
+    },
+    [],
+  );
+
   useServerEvent(
     PlaybackEventTypes.session,
     useCallback((event: ServerEvent) => {
@@ -212,30 +248,107 @@ function PlayerCore({ item, loadHls, stallSeconds, onEnded }: { readonly item: I
     void machineRef.current?.retry();
   }, []);
 
+  const wake = () => {
+    setActive(true);
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      setActive(false);
+    }, idleMs);
+  };
+
+  const toggleFullscreen = () => {
+    setMode(mode === 'fullscreen' ? 'page' : 'fullscreen');
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    wake();
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape' && mode === 'window') {
+      setMode('page');
+      return;
+    }
+    if (e.target instanceof HTMLElement && ownKeys.has(e.target.tagName)) return;
+    const video = videoRef.current;
+    switch (e.key) {
+      case ' ':
+      case 'k':
+        togglePlay(video);
+        break;
+      case 'ArrowLeft':
+        seekBy(video, -seekStep, media.duration);
+        break;
+      case 'ArrowRight':
+        seekBy(video, seekStep, media.duration);
+        break;
+      case 'm':
+        control.toggleMute(video);
+        break;
+      case 'f':
+        toggleFullscreen();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  };
+
   return (
     <div className="player">
-      <video ref={videoRef} className="player-video" controls playsInline preload="auto" aria-label={t('player.video', { title: item.title })} onEnded={onEnded}>
-        {decision?.subtitles.map((s) => (
-          <track
-            key={s.streamId}
-            kind="subtitles"
-            src={imageUrl(baseUrl, s.url)}
-            data-stream-id={s.streamId}
-            {...(s.language == null || s.language === '' ? {} : { srcLang: s.language })}
-            label={decision.subtitleTracks.find((o) => o.streamId === s.streamId)?.title ?? s.language ?? t('player.tracks.unknownLanguage')}
-            default={s.streamId === decision.subtitleStreamId && !decision.subtitleBurned}
-          />
-        ))}
-      </video>
-      <PlayerStatus view={view} onRetry={retry} />
+      <div
+        ref={stageRef}
+        className={`player-stage player-stage--${mode}`}
+        role="region"
+        aria-label={t('player.region', { title: item.title })}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onPointerMove={wake}
+        onFocus={wake}
+      >
+        <video
+          ref={videoRef}
+          className="player-video"
+          playsInline
+          preload="auto"
+          aria-label={t('player.video', { title: item.title })}
+          onEnded={onEnded}
+          onClick={() => {
+            togglePlay(videoRef.current);
+          }}
+          onDoubleClick={toggleFullscreen}
+        >
+          {decision?.subtitles.map((s) => (
+            <track
+              key={s.streamId}
+              kind="subtitles"
+              src={imageUrl(baseUrl, s.url)}
+              data-stream-id={s.streamId}
+              {...(s.language == null || s.language === '' ? {} : { srcLang: s.language })}
+              label={decision.subtitleTracks.find((o) => o.streamId === s.streamId)?.title ?? s.language ?? t('player.tracks.unknownLanguage')}
+              default={s.streamId === decision.subtitleStreamId && !decision.subtitleBurned}
+            />
+          ))}
+        </video>
+        <PlayerControls
+          video={videoRef}
+          media={media}
+          heading={heading}
+          mode={mode}
+          onMode={setMode}
+          next={next}
+          active={active}
+          tracks={decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} />}
+        />
+        {view.kind !== 'playing' && (
+          <div className="player-status">
+            <PlayerStatus view={view} onRetry={retry} />
+          </div>
+        )}
+      </div>
       {decision !== undefined && (
-        <>
-          <p className="player-mode">
-            {t('player.mode', { mode: t(`player.modes.${decision.mode}`) })}
-            {decision.reasons.length > 0 && ` (${decision.reasons.map((r) => t(`playback.reasons.${r}`, { defaultValue: r })).join(', ')})`}
-          </p>
-          <TrackMenu decision={decision} onChange={changeTracks} />
-        </>
+        <p className="player-mode">
+          {t('player.mode', { mode: t(`player.modes.${decision.mode}`) })}
+          {decision.reasons.length > 0 && ` (${decision.reasons.map((r) => t(`playback.reasons.${r}`, { defaultValue: r })).join(', ')})`}
+        </p>
       )}
     </div>
   );

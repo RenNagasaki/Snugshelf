@@ -23,12 +23,376 @@
   outline-offset: 2px;
 }
 
+/* Player (Designvorlage „Player“): Bühne mit eigener Bedienung, drei Ansichten. Das Video ist immer dunkel, auch im
+   hellen Erscheinungsbild, die Farben der Bedienung sind deshalb fest. */
+.player-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.player-column {
+  flex: 3 1 620px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.player-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 80vh;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+  color: #fff;
+  box-shadow: 0 30px 60px -30px #000;
+  font-size: var(--fs-body);
+}
+
+.player-stage:focus {
+  outline: none;
+}
+
+.player-stage--window {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  aspect-ratio: auto;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.player-stage--fullscreen,
+.player-stage:fullscreen {
+  aspect-ratio: auto;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+:root.player-window-open {
+  overflow: hidden;
+}
+
 .player-video {
   display: block;
   width: 100%;
-  max-height: 75vh;
-  border-radius: var(--radius-card);
+  height: 100%;
+  object-fit: contain;
   background: #000;
+}
+
+.player-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  background:
+    linear-gradient(#000c, transparent 140px),
+    linear-gradient(transparent calc(100% - 220px), #000e);
+  transition: opacity 0.25s ease;
+}
+
+.player-overlay > * {
+  pointer-events: auto;
+}
+
+.player-overlay.is-idle {
+  opacity: 0;
+  cursor: none;
+}
+
+.player-overlay.is-idle > * {
+  pointer-events: none;
+}
+
+.player-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.player-heading {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.player-heading strong {
+  font-family: var(--font-heading);
+  font-size: 18px;
+}
+
+.player-heading span {
+  font-size: var(--fs-small);
+  color: #e3e7f5;
+}
+
+.player-center {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.player-big-play {
+  pointer-events: auto;
+  width: 88px;
+  height: 88px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 16px 40px -12px #000;
+}
+
+.player-bottom {
+  position: relative;
+  padding: 0 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.player-seek {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.player-icon,
+.player-text-button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: none;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}
+
+.player-text-button {
+  padding: 0 14px;
+  font-size: var(--fs-small);
+  background: #0007;
+}
+
+.player-text-button[aria-expanded='true'] {
+  background: #3a4054;
+}
+
+.player-icon:hover,
+.player-text-button:hover {
+  background: #fff2;
+}
+
+.player-icon:focus-visible,
+.player-text-button:focus-visible,
+.player-big-play:focus-visible,
+.player-seek:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.player-back {
+  background: #0006;
+}
+
+.player-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.player-volume input {
+  width: 90px;
+  accent-color: #fff;
+}
+
+.player-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  padding: 0 8px;
+}
+
+.player-spacer {
+  flex: 1 1 auto;
+}
+
+.player-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: #0007;
+}
+
+.player-modes .player-icon[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.player-panel {
+  position: absolute;
+  right: 20px;
+  bottom: calc(100% + 8px);
+  width: 300px;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #171922f2;
+  border: 1px solid #262a38;
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 50px -20px #000;
+  color: #ecedf3;
+}
+
+.player-panel .player-tracks {
+  margin: 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.player-panel select {
+  width: 100%;
+}
+
+.player-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.player-status > * {
+  pointer-events: auto;
+  max-width: 32rem;
+  padding: 12px 18px;
+  border-radius: var(--radius-card);
+  background: #000b;
+  color: #fff;
+}
+
+.player-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.player-details .page-title {
+  margin: 0;
+}
+
+.player-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.player-summary {
+  margin: 0;
+  max-width: 720px;
+  line-height: 1.55;
+}
+
+.player-next-up {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.player-next-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.player-next-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.player-next-up ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-next-link {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  grid-template-areas: 'still title' 'still meta';
+  column-gap: 12px;
+  align-items: center;
+  padding: 14px 0 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.player-next-title {
+  grid-area: title;
+  font-weight: 600;
+}
+
+.player-next-still {
+  grid-area: still;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.player-next-meta {
+  grid-area: meta;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 40rem) {
+  .player-volume input,
+  .player-text-button span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-overlay {
+    transition: none;
+  }
 }
 
 .player-tracks {

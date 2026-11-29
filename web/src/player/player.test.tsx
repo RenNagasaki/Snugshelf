@@ -11,6 +11,7 @@ import { initI18n } from '../i18n';
 import { PlayerPage } from '../pages/player';
 import type { ItemDetail } from '../ui/items';
 import { PlayAction, isPlayable } from './PlayAction';
+import { clampSeek, formatClock } from './mediaState';
 import { startProgressReporter, secondsToTicks, type ProgressReason } from './progress';
 
 afterEach(() => {
@@ -215,7 +216,7 @@ describe('PlayAction und PlayerPage', () => {
     const loadHls = vi.fn();
     renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={loadHls} />);
     expect(await screen.findByRole('heading', { name: 'Playing Big Buck Bunny' })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Back to details' }).getAttribute('href')).toBe('/item/item-1');
+    expect((await screen.findByRole('link', { name: 'Back to details' })).getAttribute('href')).toBe('/item/item-1');
     await screen.findByText('Playback: Direct Play');
     const decide = calls.find((c) => c.path === '/api/v1/playback/decide')?.body as Record<string, unknown>;
     expect(decide.itemId).toBe('item-1');
@@ -238,5 +239,143 @@ describe('PlayAction und PlayerPage', () => {
         'DELETE /api/v1/sessions/s-1',
       ]);
     });
+  });
+});
+
+describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  const decision = {
+    sessionId: 's-1',
+    mode: 'directPlay',
+    reasons: [],
+    streamUrl: 'api/v1/files/f-1?st=tok',
+    subtitles: [],
+    startPositionTicks: 0,
+    audioTracks: [],
+    subtitleTracks: [],
+    audioStreamId: null,
+    subtitleStreamId: null,
+    subtitleBurned: false,
+  };
+  const card = (id: string, n: number, title: string) => ({ id, title, kind: 'episode', indexNumber: n, parentIndexNumber: 1, runtimeSeconds: 1500, poster: null, userState: { watched: n === 3, positionTicks: 0 } });
+
+  function renderPlayer(detail: unknown) {
+    const fetch = (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/system/info') return json({ stallSeconds: 10 });
+      if (path === '/api/v1/playback/decide') return json(decision);
+      if (path.startsWith('/api/v1/sessions/')) return json({ id: 's-1', itemId: 'item-1', mode: 'directPlay', state: 'active' });
+      if (path === '/api/v1/items/season-1/children') return json([card('e-3', 3, 'Third'), card('e-0', 0, 'Pilot'), card('e-2', 2, 'Second'), card('item-1', 1, 'First')]);
+      if (path === '/api/v1/items/season-1') return json({ id: 'season-1', kind: 'season', title: 'Season 1', parentId: 'show-1' });
+      if (path === '/api/v1/items/show-1') return json({ id: 'show-1', kind: 'show', title: 'Tides', parentId: null });
+      return json(detail);
+    };
+    const base = services(fetch, signedIn);
+    const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
+    return renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={vi.fn()} />);
+  }
+
+  let fullscreenElement: Element | null = null;
+  beforeAll(() => {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      value: () => {
+        fullscreenElement = null;
+        document.dispatchEvent(new Event('fullscreenchange'));
+        return Promise.resolve();
+      },
+    });
+  });
+
+  it('Browser-Vollbild bis Esc, echtes Vollbild kehrt beim Verlassen in die Ansicht davor zurück', async () => {
+    const request = vi.fn(() => {
+      fullscreenElement = document.querySelector('.player-stage');
+      return Promise.resolve();
+    });
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: request });
+    renderPlayer(item('movie'));
+    const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+    expect(stage.className).toBe('player-stage player-stage--page');
+    expect(screen.getByRole('button', { name: 'In page' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+    expect(stage.className).toBe('player-stage player-stage--window');
+    expect(document.documentElement.classList.contains('player-window-open')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Browser window' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(stage, { key: 'Escape' });
+    expect(stage.className).toBe('player-stage player-stage--page');
+    expect(document.documentElement.classList.contains('player-window-open')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    await waitFor(() => {
+      expect(stage.className).toBe('player-stage player-stage--fullscreen');
+    });
+    expect(request.mock.contexts[0]).toBe(stage);
+    // Der Browser verlässt das Vollbild selbst (Esc): zurück ins Browser-Vollbild, nicht in die Seite.
+    fullscreenElement = null;
+    fireEvent(document, new Event('fullscreenchange'));
+    expect(stage.className).toBe('player-stage player-stage--window');
+  });
+
+  it('Leertaste auf der Bühne spielt ab, auf einem Knopf nicht; Abspielen darf scheitern', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.reject(new DOMException('blocked', 'NotAllowedError')));
+    renderPlayer(item('movie'));
+    const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+    // Nach dem Laden versucht die Engine selbst zu starten (Autoplay), gezählt wird ab da.
+    await screen.findByText('Playback: Direct Play');
+    await waitFor(() => {
+      expect(play).toHaveBeenCalled();
+    });
+    const before = play.mock.calls.length;
+    fireEvent.keyDown(stage, { key: ' ' });
+    expect(play).toHaveBeenCalledTimes(before + 1);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Audio & subtitles' }), { key: ' ' });
+    expect(play).toHaveBeenCalledTimes(before + 1);
+    expect(screen.getAllByRole('button', { name: 'Play' })).toHaveLength(2);
+    play.mockRestore();
+  });
+
+  it('Folge: Titelzeile mit Serie, „Up next“ in Reihenfolge ab der nächsten Nummer, Knopf spielt die nächste', async () => {
+    const episode = { ...item('episode'), title: 'First', parentId: 'season-1', indexNumber: 1, parentIndexNumber: 1, summary: 'Mara finds the log.' };
+    const router = renderPlayer(episode);
+    expect(await screen.findByText('Tides · Season 1 · Episode 1')).toBeDefined();
+    const aside = await screen.findByRole('complementary', { name: 'Up next' });
+    await waitFor(() => {
+      expect([...aside.querySelectorAll('.player-next-title')].map((e) => e.textContent)).toEqual(['2. Second', '3. Third']);
+    });
+    expect(aside.querySelector('.player-next-meta')?.textContent).toBe('25 min');
+    expect(screen.getByText('Mara finds the log.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Up next: Second' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/play/e-2');
+    });
+  });
+
+  it('Film ohne Playlist: kein Knopf für den nächsten Titel, kein „Up next“', async () => {
+    renderPlayer(item('movie'));
+    await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+    expect(screen.queryByRole('button', { name: /^Up next/ })).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});
+
+describe('Zeit der Bedienung', () => {
+  it('Sprung bleibt in [0, Dauer], ohne Dauer nur nach unten begrenzt', () => {
+    expect(clampSeek(5, -10, 100)).toBe(0);
+    expect(clampSeek(95, 10, 100)).toBe(100);
+    expect(clampSeek(40, 10, 100)).toBe(50);
+    expect(clampSeek(95, 10, 0)).toBe(105);
+  });
+
+  it('Uhr als m:ss bzw. h:mm:ss, negativ und Bruchteile abgeschnitten', () => {
+    expect(formatClock(-3)).toBe('0:00');
+    expect(formatClock(59.9)).toBe('0:59');
+    expect(formatClock(3599)).toBe('59:59');
+    expect(formatClock(3600)).toBe('1:00:00');
   });
 });

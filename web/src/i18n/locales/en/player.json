@@ -89,6 +89,29 @@
       "save": "Save show tracks",
       "saved": "Track settings for this show saved."
     },
-    "playTitle": "Play {{title}}"
+    "playTitle": "Play {{title}}",
+    "region": "Player: {{title}}",
+    "nextUp": "Up next",
+    "seasonEpisode": "Season {{season}} · Episode {{episode}}",
+    "controls": {
+      "pause": "Pause",
+      "rewind": "Back {{seconds}} seconds",
+      "forward": "Forward {{seconds}} seconds",
+      "next": "Up next: {{title}}",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "volume": "Volume",
+      "position": "Position",
+      "tracks": "Audio & subtitles",
+      "speed": "Speed",
+      "rate": "{{rate}}×",
+      "pip": "Picture in picture",
+      "view": "View"
+    },
+    "views": {
+      "page": "In page",
+      "window": "Browser window",
+      "fullscreen": "Full screen"
+    }
   }
 }

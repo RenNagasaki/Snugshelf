@@ -15,8 +15,8 @@ import './detail.css';
 /** Ein Eltern-Item für die Brotkrumen (dieselbe Abfrage wie seine Detailseite). */
 const useParent = useItemDetail;
 
-/** Brotkrumen Serie → Staffel → Episode, nur bei Staffel und Episode. */
-function Breadcrumbs({ item }: { readonly item: ItemDetail }) {
+/** Brotkrumen Serie → Staffel → Episode, nur bei Staffel und Episode. `linkCurrent`: auch das Item selbst als Link (Player). */
+export function Breadcrumbs({ item, linkCurrent = false }: { readonly item: ItemDetail; readonly linkCurrent?: boolean }) {
   const { t } = useTranslation();
   const nested = item.kind === 'season' || item.kind === 'episode';
   const parent = useParent(nested ? item.parentId : null);
@@ -35,7 +35,15 @@ function Breadcrumbs({ item }: { readonly item: ItemDetail }) {
             </Link>
           </li>
         ))}
-        <li aria-current="page">{item.title}</li>
+        {linkCurrent ? (
+          <li>
+            <Link to="/item/$id" params={{ id: item.id }}>
+              {item.title}
+            </Link>
+          </li>
+        ) : (
+          <li aria-current="page">{item.title}</li>
+        )}
       </ol>
     </nav>
   );
