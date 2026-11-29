@@ -27,5 +27,9 @@ public sealed class Device : Entity, IVersioned
 
     public DateTimeOffset? AccessRevokedAt { get; set; }
 
+    /// <summary>D56: gültig nur, was nach dem Widerruf ausgestellt wurde, in Millisekunden.</summary>
+    public static bool AccessAllowed(DateTimeOffset? accessRevokedAt, long issuedAtMs) =>
+        accessRevokedAt is not { } revoked || issuedAtMs > revoked.ToUnixTimeMilliseconds();
+
     public long Version { get; set; }
 }

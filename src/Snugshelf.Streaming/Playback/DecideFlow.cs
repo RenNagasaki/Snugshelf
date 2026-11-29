@@ -31,10 +31,12 @@ public sealed class DecideFlow(
     private readonly IReadOnlyList<IStreamUrlFactory> _factories = [.. urlFactories];
 
     /// <summary>Ein Aufruf: <paramref name="isRemote"/> bestimmt der Host über <c>Http/NetworkPolicy</c>.</summary>
-    public async Task<PlaybackResult<DecideResponse>> DecideAsync(Guid userId, Guid deviceId, bool isAdmin, bool isRemote, DecideRequest request,
+    public async Task<PlaybackResult<DecideResponse>> DecideAsync(DecideCaller caller, bool isRemote, DecideRequest request,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(request);
+        var (userId, deviceId, issuedAtMs, isAdmin) = caller;
         if (request.DeviceProfile is null)
             return Fail(400, PlaybackErrors.ProfileInvalid, "deviceProfile is required.");
         if (request.DeviceProfile.Validate() is { } profileError)
@@ -47,7 +49,8 @@ public sealed class DecideFlow(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
         var device = await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == deviceId, cancellationToken).ConfigureAwait(false);
-        if (user is null || user.Disabled || device is null || device.UserId != userId || device.AccessRevokedAt is not null)
+        if (user is null || user.Disabled || device is null || device.UserId != userId
+            || !Device.AccessAllowed(device.AccessRevokedAt, issuedAtMs))
             return Fail(401, "auth.token_revoked", "The sign-in is no longer valid.");
 
         var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
@@ -162,3 +165,6 @@ public sealed class DecideFlow(
 
     private static PlaybackResult<DecideResponse> Fail(int status, string code, string message) => PlaybackResult<DecideResponse>.Fail(status, code, message);
 }
+
+/// <summary>Wer <c>decide</c> aufruft, aus dem Access-Token. <paramref name="IssuedAtMs"/> = <c>iatms</c> (D56).</summary>
+public sealed record DecideCaller(Guid UserId, Guid DeviceId, long IssuedAtMs, bool IsAdmin);

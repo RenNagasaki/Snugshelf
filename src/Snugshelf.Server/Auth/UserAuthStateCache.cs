@@ -57,8 +57,7 @@ public sealed class UserAuthStateCache(IServiceProvider services, TimeProvider t
             return false;
         if (!state.Devices.TryGetValue(claims.DeviceId, out var revokedAt))
             return false;
-        // D56: gültig nur, was nach dem Widerruf ausgestellt wurde, in Millisekunden.
-        return revokedAt is not { } revoked || claims.IssuedAtMs > revoked.ToUnixTimeMilliseconds();
+        return Device.AccessAllowed(revokedAt, claims.IssuedAtMs);
     }
 
     public void Invalidate(Guid userId)

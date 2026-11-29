@@ -115,6 +115,27 @@ public sealed class PlaybackFlowTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task After_logout_a_new_login_of_the_same_device_can_play_again(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind);
+        await using var _ = host;
+        var media = await AddMovieAsync(host, admin);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Post, "/api/v1/auth/logout", admin.AccessToken, Ct)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        var again = await host.LoginAsync(PlaybackHarness.AdminName, PlaybackHarness.AdminPassword, Ct, admin.DeviceId);
+        var old = await PlaybackHarness.SendDecideAsync(host, admin, new { itemId = media.ItemId, deviceProfile = Profile }, Ct);
+        var decided = await DecideAsync(host, again, media.ItemId);
+
+        // D56: Die Anmeldung behält das Device, AccessRevokedAt bleibt stehen. Nur Tokens von vor dem Logout sind gesperrt.
+        Assert.Equal(admin.DeviceId, again.DeviceId);
+        Assert.Equal(HttpStatusCode.Unauthorized, old.StatusCode);
+        Assert.Equal("auth.token_revoked", await AuthHost.CodeAsync(old, Ct));
+        Assert.Equal(PlaybackMode.DirectPlay, decided.Mode);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Two_simultaneous_starts_of_a_device_leave_one_open_session(DatabaseKind kind)
     {
         var (host, admin) = await StartAsync(kind);

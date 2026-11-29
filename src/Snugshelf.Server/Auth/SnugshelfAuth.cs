@@ -33,6 +33,17 @@ public static class SnugshelfClaims
         return user.Identity?.IsAuthenticated == true && Guid.TryParse(user.FindFirstValue(Device), out var id) ? id : null;
     }
 
+    /// <summary>Ausstellzeit des Access-Tokens in ms (<c>iatms</c>), Vergleich mit <c>Device.AccessRevokedAt</c> (D56).</summary>
+    public const string IssuedAtMs = "iatms";
+
+    public static long? IssuedAtMsOf(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.Identity?.IsAuthenticated == true
+            && long.TryParse(user.FindFirstValue(IssuedAtMs), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var ms)
+            ? ms : null;
+    }
+
     public static bool IsAdmin(ClaimsPrincipal user)
     {
         ArgumentNullException.ThrowIfNull(user);

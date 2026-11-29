@@ -53,6 +53,7 @@ public sealed class AccessTokenHandler(
                 new Claim(SnugshelfClaims.Subject, claims.UserId.ToString()),
                 new Claim(SnugshelfClaims.Role, claims.Role),
                 new Claim(SnugshelfClaims.Device, claims.DeviceId.ToString()),
+                new Claim(SnugshelfClaims.IssuedAtMs, claims.IssuedAtMs.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 new Claim(AccessTokenService.GenerationClaim, claims.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             ],
             SnugshelfAuth.Scheme, SnugshelfClaims.Subject, SnugshelfClaims.Role);

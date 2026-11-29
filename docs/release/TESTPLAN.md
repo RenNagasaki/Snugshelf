@@ -70,6 +70,8 @@ Gilt für jedes Image, das an einen laufenden Betrieb geht. Grundlage: Ausstiegs
 - [x] Direct Play, Remux, Transcode mit echten Medien im Browser: `playback-media.spec.ts` (Direct Play, Remux, Transcode, Aktivität)
 - [x] Session-Limits, eine Session je Device, Widerruf: Klassen `SessionLimitTests`, `SessionLifecycleTests`, `SessionRevocationTests`, `PlaybackFlowTests`, `TranscodeTests`
 - [x] Player nach 429 und Admin-Stopp: `player.spec.ts` (4 Fälle)
+- [x] Wiedergabe nach Abmelden und Neuanmelden auf demselben Device (Befund 2026-11-29: `decide` sperrte jedes einmal abgemeldete Device dauerhaft mit 401 `auth.token_revoked`): `PlaybackFlowTests.After_logout_a_new_login_of_the_same_device_can_play_again`
+- [ ] Von Hand nach dem Rollout: im Safari mit dem zuvor gesperrten Device (Websitedaten nicht gelöscht) neu anmelden und abspielen
 - [ ] Transcode-Start < 3 s mit NVENC: älterer Stand (PLAYBACK „Transcode-Start mit NVENC“), auf `59a090e` nicht gelaufen
 - [ ] Von Hand: GPU im Pod sichtbar, ein Transcode läuft mit NVENC (Admin „Aktivität“ nennt den Encoder)
 - [ ] Von Hand: NVENC-Sitzungslimit mit Plex geteilt. Bei vollem Limit fällt Snugshelf je Session auf Software zurück, Plex-Transcodes laufen weiter

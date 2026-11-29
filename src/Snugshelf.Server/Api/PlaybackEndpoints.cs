@@ -111,10 +111,12 @@ public static class PlaybackEndpoints
     private static async Task<Results<Ok<DecideResponse>, ProblemHttpResult>> DecideAsync(
         DecideRequest request, ClaimsPrincipal user, HttpContext context, DecideFlow flow, NetworkPolicy network, CancellationToken cancellationToken)
     {
-        if (SnugshelfClaims.UserId(user) is not { } userId || SnugshelfClaims.DeviceId(user) is not { } deviceId)
+        if (SnugshelfClaims.UserId(user) is not { } userId || SnugshelfClaims.DeviceId(user) is not { } deviceId
+            || SnugshelfClaims.IssuedAtMsOf(user) is not { } issuedAtMs)
             return ApiProblem.NotSignedIn();
         var isRemote = !network.IsLocal(context.Connection.RemoteIpAddress);
-        var result = await flow.DecideAsync(userId, deviceId, SnugshelfClaims.IsAdmin(user), isRemote, request, cancellationToken);
+        var result = await flow.DecideAsync(new DecideCaller(userId, deviceId, issuedAtMs, SnugshelfClaims.IsAdmin(user)), isRemote, request,
+            cancellationToken);
         return result.Value is { } value ? TypedResults.Ok(value) : PlaybackProblems.From(result.Failure!);
     }
 }
