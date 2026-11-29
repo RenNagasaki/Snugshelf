@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks';
-import { continueCards, featuredCards, freshHubs, homeShape, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
+import { continueCards, featuredCards, featuredKey, freshHubs, homeShape, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
 import { HomeSkeleton } from '../browse/HomeSkeleton';
 import { HomeHubs } from '../browse/HomeHubs';
 import { homeQuery } from '../browse/queries';
 import { LibraryGrid } from '../browse/LibraryGrid';
 import type { GridSearch } from '../browse/gridState';
+import { shelfHubs, isShelfOn, useShelves } from '../browse/shelves';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
@@ -16,9 +17,9 @@ import { useMe } from '../ui/me';
 import '../browse/browse.css';
 
 /**
- * Startseite (Vorlage „Startseite“, D116): Begrüßung, Karussell „Neu auf deinem Regal“ (abschaltbar im Erscheinungsbild, D121),
- * Weiterschauen, „Frisch eingeräumt“ je Bibliothek, die übrigen Hubs als Reihen. Bibliotheken stehen in der
- * Hauptnavigation.
+ * Startseite (Vorlage „Startseite“, D116, D129): Begrüßung, dann die Fächer, jedes eine eigene Komponente: Karussell
+ * „Neu auf deinem Regal“ (abschaltbar im Erscheinungsbild für alle, D121), Griffbereit, „Frisch eingeräumt“ je Bibliothek,
+ * die übrigen Hubs als Reihen. Welche Fächer stehen, wählt jede Person unter `/sections` (`browse/shelves.ts`).
  */
 export function BrowseHomePage() {
   const { t } = useTranslation();
@@ -29,13 +30,14 @@ export function BrowseHomePage() {
   const home = useQuery(homeQuery(api));
   const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null);
   const names = new Map(visible.map((l) => [l.id, l.name]));
-  const hubs = home.data?.hubs ?? [];
-  const homeHero = appearance.data?.homeHero ?? readCachedAppearance().homeHero;
+  const shelves = useShelves(me.data?.id);
+  const hubs = useMemo(() => shelfHubs(home.data?.hubs ?? [], shelves.choice), [home.data, shelves.choice]);
+  const homeHero = (appearance.data?.homeHero ?? readCachedAppearance().homeHero) && isShelfOn(shelves.choice, featuredKey);
   const featured = homeHero ? featuredCards(hubs) : [];
-  const loaded = home.data;
+  const loaded = home.data !== undefined;
   useEffect(() => {
-    if (loaded !== undefined) rememberHomeShape(homeShape(loaded.hubs, homeHero));
-  }, [loaded, homeHero]);
+    if (loaded) rememberHomeShape(homeShape(hubs, homeHero));
+  }, [loaded, hubs, homeHero]);
   return (
     <div className="home">
       <h2 className="home-welcome">{t('home.welcome', { name: me.data?.name ?? '' })}</h2>

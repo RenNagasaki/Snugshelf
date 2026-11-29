@@ -183,7 +183,6 @@ function ContinueLink({ card, className, children }: { readonly card: ItemCard; 
 }
 
 function ContinueFeature({ card }: { readonly card: ItemCard }) {
-  const { t } = useTranslation();
   const detail = useItemDetail(card.id).data;
   const still = imageOfKinds(detail, 'thumb', 'backdrop');
   const title = card.kind === 'episode' && card.showTitle !== null ? card.showTitle : card.title;
@@ -191,7 +190,6 @@ function ContinueFeature({ card }: { readonly card: ItemCard }) {
     <li className="continue-feature">
       <ContinueLink card={card} className="continue-feature-link">
         {still !== null && <Image image={still} alt="" ratio="backdrop" sizes="(min-width: 60rem) 50vw, 100vw" className="continue-still" />}
-        <span className="continue-badge">{t('browse.hubs.continue-watching')}</span>
         <span className="continue-feature-body">
           <span className="continue-feature-title">{title}</span>
           <Remaining card={card} />
@@ -217,7 +215,7 @@ function ContinueRow({ card }: { readonly card: ItemCard }) {
   );
 }
 
-/** Weiterschauen: das jüngste groß, drei daneben, weitere als Reihe darunter. */
+/** Griffbereit (Weiterschauen): das jüngste groß, drei daneben, weitere als Reihe darunter. */
 export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[] }) {
   const { t } = useTranslation();
   const [first, ...rest] = cards;
@@ -226,7 +224,7 @@ export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[
   const more = rest.slice(3);
   return (
     <section className="continue" aria-labelledby="continue-title">
-      <h2 id="continue-title" className="sr-only">
+      <h2 id="continue-title">
         {t('browse.hubs.continue-watching')}
       </h2>
       <ul className="continue-grid">

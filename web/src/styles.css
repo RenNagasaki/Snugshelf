@@ -352,6 +352,11 @@ a:hover {
   padding: var(--space-5) var(--space-6) 0;
 }
 
+.app-topbar a.button.rearrange {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
 /* Profilmenü (Disclosure, kein ARIA-Menü: es enthält Links und einen Knopf). */
 .profile {
   position: relative;
@@ -489,6 +494,11 @@ main > .banner:first-child {
     padding: var(--space-3) var(--space-4) 0;
   }
 
+  /* Schmal reicht der Platz nur für Suche und Profil; „Fächer“ steht im Menü. */
+  .app-topbar .rearrange {
+    display: none;
+  }
+
   main {
     padding: var(--space-4) var(--space-4) 40px;
   }
@@ -620,14 +630,14 @@ input[type='checkbox'].switch {
   margin: 0;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
-  background: radial-gradient(circle at 14px 50%, var(--muted) 10px, transparent 11px), var(--surface-3);
+  background: radial-gradient(circle at 14px 50%, #fff 10px, transparent 11px), var(--border-strong);
   cursor: pointer;
   transition: background 0.15s ease;
 }
 
 input[type='checkbox'].switch:checked {
   border-color: var(--accent);
-  background: radial-gradient(circle at 36px 50%, var(--on-accent) 10px, transparent 11px), var(--accent);
+  background: radial-gradient(circle at 36px 50%, #fff 10px, transparent 11px), var(--accent);
 }
 
 input[type='checkbox'].switch:disabled {

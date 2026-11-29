@@ -1,5 +1,6 @@
-import { createRoute, Link } from '@tanstack/react-router';
+import { createRoute, Link, useMatchRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../app/context';
 import { RequireAuth } from '../app/guards';
 import { parseGridSearch } from '../browse/gridState';
 import { HomeRouteSkeleton } from '../browse/HomeSkeleton';
@@ -8,6 +9,7 @@ import { preloadGrid, preloadHome } from '../browse/queries';
 import { preload } from '../app/preload';
 import type { ItemSlots } from '../item/slots';
 import { BrowseHomePage, LibraryPage } from '../pages/browse';
+import { SectionsPage } from '../pages/sections';
 import { GridSkeleton } from '../browse/LibraryGrid';
 import { rootRoute, type NavEntry } from './root';
 
@@ -41,9 +43,20 @@ const libraryRoute = createRoute({
   },
 });
 
-export const routes = [homeRoute, libraryRoute] as const;
+/** Fächer der Startseite je Person (D129). */
+const sectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sections',
+  component: () => (
+    <RequireAuth>
+      <SectionsPage />
+    </RequireAuth>
+  ),
+});
 
-/** Seitenleiste: „Start“ (5, Gruppe `main`), je sichtbarer Bibliothek ein Link in der Gruppe `library` („Regale“). */
+export const routes = [homeRoute, libraryRoute, sectionsRoute] as const;
+
+/** Seitenleiste: „Start“ (5) und „Fächer“ (6) in der Gruppe `main`, je sichtbarer Bibliothek ein Link in der Gruppe `library` („Regale“). */
 export const nav: readonly NavEntry[] = [
   {
     order: 5,
@@ -59,6 +72,15 @@ export const nav: readonly NavEntry[] = [
     },
   },
   {
+    order: 6,
+    group: 'main',
+    visible: 'signedIn',
+    Link: function SectionsLink() {
+      const { t } = useTranslation();
+      return <Link to="/sections">{t('nav.sections')}</Link>;
+    },
+  },
+  {
     order: 7,
     group: 'library',
     visible: 'signedIn',
@@ -66,4 +88,17 @@ export const nav: readonly NavEntry[] = [
   },
 ];
 
-export const slots: ItemSlots = {};
+/** „Regal umräumen“ in der Leiste oben, außerhalb der Verwaltung (Vorlage App-Shell). */
+function RearrangeLink() {
+  const { t } = useTranslation();
+  const auth = useAuth();
+  const matchRoute = useMatchRoute();
+  if (auth.status !== 'signedIn' || matchRoute({ to: '/admin', fuzzy: true }) !== false) return null;
+  return (
+    <Link to="/sections" className="button rearrange">
+      {t('sections.rearrange')}
+    </Link>
+  );
+}
+
+export const slots: ItemSlots = { header: [{ order: 20, Component: RearrangeLink }] };

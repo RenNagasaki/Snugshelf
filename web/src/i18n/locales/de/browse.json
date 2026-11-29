@@ -1,6 +1,7 @@
 {
   "nav": {
-    "home": "Start"
+    "home": "Start",
+    "sections": "Fächer"
   },
   "home": {
     "welcome": "Willkommen, {{name}}",
@@ -23,10 +24,10 @@
   "browse": {
     "hubs": {
       "recently-added": "Zuletzt hinzugefügt in {{library}}",
-      "continue-watching": "Weiterschauen",
+      "continue-watching": "Griffbereit",
       "next-up": "Nächste Folge",
       "soon-deleted": "Bald gelöscht",
-      "watchlist": "Merkliste"
+      "watchlist": "Merkregal"
     },
     "grid": {
       "filters": "Filter und Sortierung",
@@ -66,6 +67,38 @@
       "items": "Einträge in {{library}}",
       "empty": "Nichts gefunden.",
       "loadingMore": "Lade weitere …"
+    }
+  },
+  "sections": {
+    "title": "Fächer",
+    "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf deiner Startseite stehen soll.",
+    "rearrange": "Regal umräumen",
+    "heroOff": "In der Verwaltung für alle ausgeschaltet.",
+    "items": {
+      "featured": {
+        "label": "Neu auf deinem Regal",
+        "hint": "Die neuesten Filme und Serien, groß im Wechsel"
+      },
+      "continue-watching": {
+        "label": "Griffbereit",
+        "hint": "Angefangenes, das noch vorn im Regal liegt"
+      },
+      "recently-added": {
+        "label": "Frisch eingeräumt",
+        "hint": "Was zuletzt ins Regal kam, je Regal eine Reihe"
+      },
+      "next-up": {
+        "label": "Nächste Folge",
+        "hint": "Die nächste Folge der Serien, die du schaust"
+      },
+      "watchlist": {
+        "label": "Merkregal",
+        "hint": "Was du dir für später gemerkt hast"
+      },
+      "soon-deleted": {
+        "label": "Bald gelöscht",
+        "hint": "Titel, die eine Lösch-Regel bald entfernt"
+      }
     }
   }
 }

@@ -85,6 +85,6 @@ export function rememberHomeShape(shape: HomeShape, storage: Pick<Storage, 'setI
   }
 }
 
-function browserStorage(): Storage | null {
+export function browserStorage(): Storage | null {
   return typeof localStorage === 'undefined' ? null : localStorage;
 }

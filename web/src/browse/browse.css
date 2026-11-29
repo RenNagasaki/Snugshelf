@@ -14,6 +14,22 @@
   gap: 2rem;
 }
 
+/* Fächer (D129): Karten mit Schalter, Raster bricht um. */
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sections > .card {
+  margin: 0;
+  max-width: none;
+  padding: var(--space-3) var(--space-5);
+}
+
 .home-welcome {
   margin: 0;
   font-size: 1.125rem;
@@ -27,10 +43,10 @@
 .stage {
   position: relative;
   height: 27.5rem;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-hero);
   overflow: hidden;
-  background: #26202e;
-  color: #f4f1f7;
+  background: var(--hero);
+  color: var(--on-hero);
   display: flex;
 }
 
@@ -63,10 +79,10 @@
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0;
-  border-color: #8a8294;
+  border-color: var(--hero-track);
   border-radius: var(--radius-pill);
-  background: rgb(19 17 21 / 55%);
-  color: #f4f1f7;
+  background: var(--hero-2);
+  color: var(--on-hero);
   font-size: 1.125rem;
   line-height: 1;
 }
@@ -110,12 +126,14 @@
   position: absolute;
   inset: calc(50% - 4px);
   border-radius: 50%;
-  background: #8a8294;
+  background: var(--on-hero-2);
+  opacity: 0.6;
 }
 
 .stage .stage-dot[aria-current='true']::before {
   inset: calc(50% - 5px);
-  background: #f4f1f7;
+  background: var(--on-hero);
+  opacity: 1;
 }
 
 .stage .stage-image {
@@ -130,7 +148,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(19 17 21 / 92%) 0%, rgb(19 17 21 / 70%) 45%, rgb(19 17 21 / 25%) 100%);
+  background: linear-gradient(to top, rgb(14 15 19 / 92%) 0%, rgb(14 15 19 / 70%) 45%, rgb(14 15 19 / 25%) 100%);
 }
 
 .stage-body,
@@ -150,7 +168,9 @@
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--accent);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
 }
 
 .stage-title {
@@ -170,7 +190,7 @@
   max-width: 48ch;
   font-size: 1rem;
   line-height: 1.55;
-  color: #d9d3e0;
+  color: var(--on-hero-2);
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
@@ -180,7 +200,7 @@
 .stage-meta {
   margin: 0;
   font-size: 0.875rem;
-  color: #d9d3e0;
+  color: var(--on-hero-2);
 }
 
 .stage-actions {
@@ -190,8 +210,8 @@
 }
 
 .stage-actions a.button:not(.primary) {
-  border-color: #8a8294;
-  color: #f4f1f7;
+  border-color: var(--hero-track);
+  color: var(--on-hero);
 }
 
 .stage-actions a.button:not(.primary):hover {
@@ -233,13 +253,13 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
   min-height: 21rem;
   height: 100%;
   box-sizing: border-box;
   padding: 1.75rem;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-hero);
   overflow: hidden;
   background: var(--surface-2);
   color: var(--text);
@@ -255,29 +275,18 @@
 }
 
 .continue-feature-link:has(.continue-still) {
-  color: #f4f1f7;
+  color: var(--on-hero);
 }
 
 .continue-feature-link .continue-still::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(19 17 21 / 90%) 0%, rgb(19 17 21 / 40%) 60%, rgb(19 17 21 / 10%) 100%);
+  background: linear-gradient(to top, rgb(14 15 19 / 90%) 0%, rgb(14 15 19 / 40%) 60%, rgb(14 15 19 / 10%) 100%);
 }
 
-.continue-badge,
 .continue-feature-body {
   position: relative;
-}
-
-.continue-badge {
-  align-self: flex-start;
-  padding: 0.375rem 0.75rem;
-  border-radius: var(--radius-pill);
-  background: #131115;
-  color: #f4f1f7;
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 
 .continue-feature-body {

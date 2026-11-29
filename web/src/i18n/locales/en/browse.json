@@ -1,6 +1,7 @@
 {
   "nav": {
-    "home": "Home"
+    "home": "Home",
+    "sections": "Sections"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -66,6 +67,38 @@
       "items": "Items in {{library}}",
       "empty": "Nothing found.",
       "loadingMore": "Loading more…"
+    }
+  },
+  "sections": {
+    "title": "Sections",
+    "lead": "Each section is its own block. Choose what shows on your home page.",
+    "rearrange": "Arrange home",
+    "heroOff": "Turned off for everyone in the admin settings.",
+    "items": {
+      "featured": {
+        "label": "New on your shelf",
+        "hint": "The newest movies and shows, large and rotating"
+      },
+      "continue-watching": {
+        "label": "Continue watching",
+        "hint": "Things you started and haven't finished"
+      },
+      "recently-added": {
+        "label": "Fresh on the shelf",
+        "hint": "What was added last, one row per library"
+      },
+      "next-up": {
+        "label": "Next up",
+        "hint": "The next episode of shows you are watching"
+      },
+      "watchlist": {
+        "label": "Watchlist",
+        "hint": "What you saved for later"
+      },
+      "soon-deleted": {
+        "label": "Leaving soon",
+        "hint": "Titles a deletion rule will remove soon"
+      }
     }
   }
 }
