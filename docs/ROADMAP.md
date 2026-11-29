@@ -349,6 +349,8 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [ ] Veröffentlichung auf GHCR (D23): Multi-Arch, Kopie per Digest, trivy und SBOM je Plattform, cosign, Release-Notes
 - [x] Quellcode für Dritte (AGPL §13, GPLv3 §6): GitHub-Mirror als Snapshot mit `gitleaks` und Datenschutz-Gate, Quellarchiv jellyfin-ffmpeg als Release am Mirror, Release-Sperre in `license:check` (DEPLOYMENT „Veröffentlichung“)
 - [ ] GitHub-Mirror öffentlich schalten und `SNUGSHELF_FFMPEG_SOURCE_URL` setzen, damit die Release-Sperre durchlässt
+- [x] Seitenwechsel ohne Neulade-Gefühl, Stufe 1 Scrollen (D128: Parameter-Wechsel ohne Sprung, Zurück stellt die Stelle her)
+- [ ] Seitenwechsel ohne Neulade-Gefühl, Stufen 2 bis 5 (D128: Vorladen und Loader, Skelette mit CLS < 0,1, Bilder aus dem Cache ohne Einblenden, `server-updated` ohne harten Reload)
 - [ ] TMDB-Key per WebUI: in der Ersteinrichtung und unter Admin › Einstellungen, in der DB, Vorrang vor `Metadata:TmdbApiKey` (D63, aus M2 verschoben)
 
 **Ausstiegskriterien:** Device-Code-Login E2E grün. `oasdiff` meldet gegen das letzte Release keinen Breaking Change. Ein signiertes Multi-Arch-Release auf GHCR ist mit `cosign verify` prüfbar und trägt eine SBOM-Attestation. Migrationstest SQLite → Postgres grün.

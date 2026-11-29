@@ -8,6 +8,7 @@ import { useItemSlots } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { useItemDetail } from '../ui/itemDetail';
 import { ItemEventTypes } from '../ui/items';
+import { keepScroll } from '../ui/scroll';
 
 /** Leitet um, wenn das Item in ein anderes zusammengeführt wurde (`item-merged`, D67 Punkt 7). */
 function useItemMerged(id: string, onMerged: (into: string) => void): void {
@@ -41,7 +42,7 @@ export function ItemPage({ id }: { readonly id: string }) {
     id,
     useCallback(
       (into: string) => {
-        void navigate({ to: '/item/$id', params: { id: into }, replace: true });
+        void navigate({ to: '/item/$id', params: { id: into }, replace: true, ...keepScroll });
       },
       [navigate],
     ),

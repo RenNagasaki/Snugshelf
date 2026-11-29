@@ -7,6 +7,7 @@ import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { itemKeys, type ItemCard } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
+import { keepScroll } from '../ui/scroll';
 import { VirtualGrid } from '../ui/VirtualGrid';
 import {
   facetQuery,
@@ -134,6 +135,7 @@ function LetterBar({ libraryId, search, counts }: { readonly libraryId: string; 
                   to="/library/$id"
                   params={{ id: libraryId }}
                   search={jumpTo(search, letter)}
+                  {...keepScroll}
                   aria-label={t('browse.grid.jump', { letter: label, count })}
                 >
                   {letter}
@@ -188,7 +190,7 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
   });
   const change = useCallback(
     (next: GridSearch) => {
-      void navigate({ to: '/library/$id', params: { id: libraryId }, search: next });
+      void navigate({ to: '/library/$id', params: { id: libraryId }, search: next, ...keepScroll });
     },
     [navigate, libraryId],
   );
@@ -209,7 +211,7 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
       <GridFilters key={`${String(search.yearFrom)}-${String(search.yearTo)}`} search={search} genres={genres} kind={kind} onChange={change} />
       {filtered && (
         <p>
-          <Link to="/library/$id" params={{ id: libraryId }} search={{}}>
+          <Link to="/library/$id" params={{ id: libraryId }} search={{}} {...keepScroll}>
             {t('browse.grid.reset')}
           </Link>
         </p>

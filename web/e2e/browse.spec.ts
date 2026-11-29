@@ -120,6 +120,51 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
 });
 
+test('Scrollen (D128): Sprung im Raster bleibt stehen, neue Seite oben, Zurück stellt die Stelle her, kein Neuladen', async () => {
+  // Niedriges Fenster, damit die Seite mit zwei Filmen überhaupt scrollt.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 360 });
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  try {
+    await openLibrary(page, movies);
+    await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
+    await page.evaluate(() => {
+      (window as unknown as { spaMarker?: number }).spaMarker = 1;
+    });
+    const letters = page.getByRole('navigation', { name: 'Jump to letter' });
+    await letters.evaluate((el) => {
+      el.scrollIntoView({ block: 'start' });
+    });
+    const atLetters = await scrollY();
+    expect(atLetters).toBeGreaterThan(0);
+
+    await letters.getByRole('link', { name: 'B, 1 item' }).click();
+    await expect(page).toHaveURL(/startAt=B/);
+    const grid = page.getByRole('list', { name: `Items in ${movies}` });
+    await expect(grid.getByRole('link').first()).toHaveAccessibleName(/Beta Browse/);
+    expect(await scrollY()).toBe(atLetters);
+
+    await page.getByLabel('Descending').check();
+    await expect(page).toHaveURL(/desc=true/);
+    // Playwright scrollt vor dem Klick zum Ziel: erst dorthin, dann die Stelle merken.
+    const poster = grid.getByRole('link', { name: /^Beta Browse/ });
+    await poster.scrollIntoViewIfNeeded();
+    const beforeOpen = await scrollY();
+    expect(beforeOpen).toBeGreaterThan(0);
+
+    await poster.click();
+    await expect(page.getByRole('heading', { name: 'Beta Browse' })).toBeVisible();
+    expect(await scrollY()).toBe(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/desc=true/);
+    await expect.poll(scrollY).toBe(beforeOpen);
+    expect(await page.evaluate(() => (window as unknown as { spaMarker?: number }).spaMarker)).toBe(1);
+  } finally {
+    if (size !== null) await page.setViewportSize(size);
+  }
+});
+
 test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
   await openLibrary(page, shows);

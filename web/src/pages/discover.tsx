@@ -6,6 +6,7 @@ import { useServices } from '../app/context';
 import { animeKinds, discoverCategories, discoverKeys, discoverLists, type DiscoverSearch } from '../discover/discover';
 import { DiscoverCard } from '../discover/DiscoverCard';
 import { ErrorText } from '../ui/forms';
+import { keepScroll } from '../ui/scroll';
 
 /** `/discover` (D127): aktuelle Filme, Serien und Anime von TMDB durchstöbern und auf die Merkliste setzen. */
 export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
@@ -16,7 +17,7 @@ export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
   const list = search.list ?? 'trending';
   const kind = category === 'movies' ? 'movie' : category === 'shows' ? 'show' : (search.kind ?? 'show');
   const go = (next: DiscoverSearch) => {
-    void navigate({ to: '/discover', search: next });
+    void navigate({ to: '/discover', search: next, ...keepScroll });
   };
   const pages = useInfiniteQuery({
     queryKey: discoverKeys.list(category, list, kind),

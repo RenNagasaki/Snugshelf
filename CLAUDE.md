@@ -47,7 +47,7 @@ Selbst gehosteter Medienserver mit WebUI. Ein Typ pro Bibliothek. Phase 1: Filme
 | Release-Testplan, Stand, Mischstände (vor Rollout) | `docs/release/TESTPLAN.md` |
 | M0 in Schritten T0 bis T15 mit Fertig-Kriterien und M0-Sicherheitstests | `docs/M0_TASKS.md` |
 | Reviews (Befunde, nicht der Plan selbst) | `docs/reviews/` |
-| Entscheidungen D1 bis D127, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
+| Entscheidungen D1 bis D128, offen nur Q7 (Apps) | `docs/OPEN_QUESTIONS.md` |
 
 **Release-Check:** Jeder grüne `main`-Stand geht über `:edge` live. git-guard meldet den Testplan-Stand bei `git tag` und bei Commits mit Migrationen (nach dem Live-Gang nur per Restore umkehrbar), `Dockerfile` oder `.gitlab-ci.yml` (`publish:edge`, `deploy:trigger`).
 

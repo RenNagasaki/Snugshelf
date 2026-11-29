@@ -84,7 +84,7 @@ const slots = collectSlots(areas.map((area) => area.slots));
 
 /** basepath = Http:BaseUrl aus dem Datenblock (ARCHITECTURE §8). */
 export function createAppRouter(basepath: string) {
-  return createRouter({ routeTree, basepath: basepath === '' ? '/' : basepath, context: { nav, slots } });
+  return createRouter({ routeTree, basepath: basepath === '' ? '/' : basepath, context: { nav, slots }, scrollRestoration: true });
 }
 
 declare module '@tanstack/react-router' {

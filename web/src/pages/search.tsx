@@ -9,6 +9,7 @@ import { ErrorText } from '../ui/forms';
 import { itemKeys, type SearchResult } from '../ui/items';
 import { PersonCard } from '../ui/PersonCard';
 import { PosterCard } from '../ui/PosterCard';
+import { keepScroll } from '../ui/scroll';
 import './search.css';
 import { useDebounced } from '../ui/debounce';
 
@@ -240,7 +241,7 @@ export function SearchPage({ q }: { readonly q?: string }) {
       if (debounced === initial.current) initial.current = undefined;
       return;
     }
-    void navigate({ to: '/search', search: debounced === '' ? {} : { q: debounced }, replace: true });
+    void navigate({ to: '/search', search: debounced === '' ? {} : { q: debounced }, replace: true, ...keepScroll });
   }, [debounced, navigate]);
 
   const rateLimited = query.error instanceof ApiError && query.error.problem.status === 429;
