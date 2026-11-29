@@ -13,6 +13,7 @@ import { keepScroll } from '../ui/scroll';
 import './search.css';
 import { useDebounced } from '../ui/debounce';
 import { PosterRowBones, Skeleton } from '../ui/Skeleton';
+import { PageHeader } from '../ui/blocks';
 
 /** Grenzen von `GET /search` (`ItemSearch` im Server): Begriff nach Trim 2 bis 100 Zeichen. */
 export const minQueryLength = 2;
@@ -270,7 +271,7 @@ export function SearchPage({ q }: { readonly q?: string }) {
   else body = <SearchResults result={query.data} />;
   return (
     <section className="search-page" aria-busy={query.isFetching}>
-      <h2>{t('search.title')}</h2>
+      <PageHeader title={t('search.title')} />
       {body}
     </section>
   );

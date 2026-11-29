@@ -86,7 +86,7 @@ export function PersonPage({ id }: { readonly id: string }) {
       <div className="person-head">
         {view.photoUrl !== null && <img className="person-photo person-photo-large" src={imageUrl(baseUrl, view.photoUrl)} alt="" />}
         <div className="person-facts">
-          <h2 id="person-title">{view.name}</h2>
+          <h2 id="person-title" className="page-title">{view.name}</h2>
           {knownFor !== null && <p className="person-known">{t(`people.knownFor.${knownFor}`, { defaultValue: knownFor })}</p>}
           <LifeLine person={view} />
         </div>

@@ -35,7 +35,7 @@ export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; rea
         };
   return (
     <section className="player-page" aria-labelledby="player-title">
-      <h2 id="player-title">{t('player.title', { title: item.data.title })}</h2>
+      <h2 id="player-title" className="page-title">{t('player.title', { title: item.data.title })}</h2>
       <Player item={item.data} {...(loadHls === undefined ? {} : { loadHls })} {...(onEnded === undefined ? {} : { onEnded })} />
       {next !== null && <p className="player-next">{t('playlists.nextUp', { title: next.item.title })}</p>}
       <Link to="/item/$id" params={{ id }}>

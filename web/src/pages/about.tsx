@@ -5,6 +5,7 @@ import { useServices } from '../app/context';
 import tmdbLogo from '../assets/tmdb-logo.svg';
 import '../ui/admin.css';
 import { useSystemInfo } from '../ui/system';
+import { PageHeader } from '../ui/blocks';
 
 /** „Über“ (ARCHITECTURE §8, AGPL §13): Version, Lizenz, Quellcode, Drittsoftware samt Quell-Version von jellyfin-ffmpeg. */
 export function AboutPage() {
@@ -14,7 +15,7 @@ export function AboutPage() {
   const licenses = useQuery({ queryKey: ['system', 'licenses'], queryFn: async () => unwrap(await api.GET('/api/v1/system/licenses')) });
   return (
     <section>
-      <h2>{t('about.title')}</h2>
+      <PageHeader title={t('about.title')} />
       {info.data && (
         <dl className="facts">
           <dt>{t('about.version')}</dt>

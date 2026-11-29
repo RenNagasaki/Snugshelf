@@ -75,11 +75,11 @@
     },
     "showPrefs": {
       "title": "Spuren für diese Serie",
-      "text": "Gilt für jede Folge dieser Serie. Leere Felder nehmen die Einstellungen deines Kontos.",
+      "text": "Gilt für jede Folge dieser Serie. Leere Felder übernehmen deine Einstellungen.",
       "audioLang": "Audiosprache",
       "subtitleMode": "Untertitel",
       "subtitleLang": "Untertitelsprache",
-      "asAccount": "wie im Konto",
+      "asAccount": "wie in den Einstellungen",
       "modes": {
         "off": "aus",
         "forced": "nur erzwungene",
