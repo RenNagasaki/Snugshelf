@@ -32,7 +32,6 @@
       "close": "Schließen",
       "closeFor": "{{name}} schließen",
       "saved": "{{name}} gespeichert.",
-      "loading": "Lädt …",
       "settingsTitle": "Einstellungen von {{name}}",
       "archivedReadonly": "Diese Quelle ist archiviert. Nur Pfad-Mapping und Bibliotheks-Zuordnung lassen sich ändern.",
       "test": "Erneut testen",

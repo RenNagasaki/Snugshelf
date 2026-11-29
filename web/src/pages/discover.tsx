@@ -1,32 +1,23 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
-import { animeKinds, discoverCategories, discoverKeys, discoverLists, type DiscoverSearch } from '../discover/discover';
+import { animeKinds, discoverCategories, discoverListQuery, discoverLists, discoverSelection, type DiscoverSearch } from '../discover/discover';
 import { DiscoverCard } from '../discover/DiscoverCard';
 import { ErrorText } from '../ui/forms';
 import { keepScroll } from '../ui/scroll';
+import { PosterGridBones, Skeleton } from '../ui/Skeleton';
 
 /** `/discover` (D127): aktuelle Filme, Serien und Anime von TMDB durchstöbern und auf die Merkliste setzen. */
 export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
   const { t } = useTranslation();
   const { api } = useServices();
   const navigate = useNavigate();
-  const category = search.category ?? 'movies';
-  const list = search.list ?? 'trending';
-  const kind = category === 'movies' ? 'movie' : category === 'shows' ? 'show' : (search.kind ?? 'show');
+  const { category, list, kind } = discoverSelection(search);
   const go = (next: DiscoverSearch) => {
     void navigate({ to: '/discover', search: next, ...keepScroll });
   };
-  const pages = useInfiniteQuery({
-    queryKey: discoverKeys.list(category, list, kind),
-    initialPageParam: 1,
-    queryFn: async ({ pageParam }) =>
-      unwrap(await api.GET('/api/v1/discover', { params: { query: { category, list, kind, page: pageParam } } })),
-    getNextPageParam: (last) => (Number(last.page) < Number(last.totalPages) ? Number(last.page) + 1 : undefined),
-    retry: false,
-  });
+  const pages = useInfiniteQuery(discoverListQuery(api, category, list, kind));
   const entries = pages.data?.pages.flatMap((p) => p.items) ?? [];
   const seen = new Set<string>();
   const unique = entries.filter((e) => {
@@ -64,7 +55,11 @@ export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
         )}
       </div>
       <ErrorText error={pages.error} />
-      {pages.isPending && <p>{t('app.loading')}</p>}
+      {pages.isPending && (
+        <Skeleton>
+          <PosterGridBones />
+        </Skeleton>
+      )}
       {pages.isSuccess && unique.length === 0 && <p>{t('discover.none')}</p>}
       {unique.length > 0 && (
         <ul className="discover-grid" aria-label={t('discover.results')}>

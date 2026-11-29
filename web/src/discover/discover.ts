@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { unwrap } from '../api/client';
+import { infiniteQueryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { itemKeys } from '../ui/items';
@@ -39,6 +39,26 @@ export const discoverKeys = {
   list: (category: DiscoverCategory, list: DiscoverList, kind: DiscoverKind) => ['discover', 'list', category, list, kind] as const,
   wishes: () => ['discover', 'wishes'] as const,
 };
+
+/** Werte einer Discover-Ansicht aus den Suchparametern (Standard: Filme, Trends). */
+export function discoverSelection(search: DiscoverSearch) {
+  const category = search.category ?? 'movies';
+  const list = search.list ?? 'trending';
+  const kind: DiscoverKind = category === 'movies' ? 'movie' : category === 'shows' ? 'show' : (search.kind ?? 'show');
+  return { category, list, kind };
+}
+
+/** `GET /discover` seitenweise, für Seite und Loader (D128). */
+export function discoverListQuery(api: ApiClient, category: DiscoverCategory, list: DiscoverList, kind: DiscoverKind) {
+  return infiniteQueryOptions({
+    queryKey: discoverKeys.list(category, list, kind),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) =>
+      unwrap(await api.GET('/api/v1/discover', { params: { query: { category, list, kind, page: pageParam } } })),
+    getNextPageParam: (last) => (Number(last.page) < Number(last.totalPages) ? Number(last.page) + 1 : undefined),
+    retry: false,
+  });
+}
 
 /** Eigene Einträge ohne Item (`GET /discover/watchlist`). */
 export function useWishes() {

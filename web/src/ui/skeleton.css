@@ -1,0 +1,131 @@
+/* Skelette (D128 Stufe 3) in den Maßen der echten Bausteine. Unsichtbar bis `.skeleton-shown`, der Platz ist sofort belegt. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  visibility: hidden;
+}
+.skeleton.skeleton-shown {
+  visibility: visible;
+}
+
+.bone {
+  background: var(--surface-2);
+  border-radius: 0.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shown .bone {
+    animation: bone-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes bone-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.bone.media-poster,
+.bone.media-thumb {
+  width: 100%;
+  border-radius: var(--radius-tile);
+}
+.bone.media-poster {
+  aspect-ratio: 2 / 3;
+}
+.bone.media-thumb {
+  aspect-ratio: 16 / 9;
+}
+
+.bone-title-page {
+  height: 2.75rem;
+  width: min(24rem, 70%);
+}
+.bone-title-row {
+  height: 1.8rem;
+  width: min(14rem, 50%);
+  margin-bottom: 1rem;
+}
+.bone-title-line {
+  height: 1.4rem;
+  width: min(12rem, 50%);
+}
+.bone-text {
+  height: 1.2rem;
+  width: 100%;
+}
+.bone-text-short {
+  width: 60%;
+}
+
+.bones-section {
+  display: flex;
+  flex-direction: column;
+}
+.bones-poster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.bones-poster-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 10.5rem;
+  gap: 1rem;
+  padding: 0 0 0.75rem;
+  overflow: hidden;
+}
+.bones-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+.bones-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1.5rem 1rem;
+}
+.bones-tile-grid .bones-poster {
+  flex-direction: column-reverse;
+}
+
+.bone-carousel {
+  height: 27.5rem;
+  border-radius: var(--radius-card);
+}
+
+.bones-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  align-items: flex-start;
+}
+.bones-detail-poster {
+  flex: 0 0 14rem;
+}
+.bones-detail-main {
+  flex: 1 1 20rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.bones-detail-main .bone-text {
+  max-width: 48rem;
+}
+.bone-chips {
+  height: 2rem;
+  width: min(28rem, 90%);
+}
+.bone-actions {
+  height: 2.75rem;
+  width: min(16rem, 60%);
+  border-radius: 999px;
+}
+
+.bones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.bone-list-row {
+  height: 3rem;
+}

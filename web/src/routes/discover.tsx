@@ -1,7 +1,8 @@
 import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
-import { parseDiscoverSearch } from '../discover/discover';
+import { discoverListQuery, discoverSelection, parseDiscoverSearch } from '../discover/discover';
+import { preload } from '../app/preload';
 import type { ItemSlots } from '../item/slots';
 import { DiscoverPage } from '../pages/discover';
 import { rootRoute, type NavEntry } from './root';
@@ -14,6 +15,12 @@ const discoverRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/discover',
   validateSearch: parseDiscoverSearch,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, cause, deps }) =>
+    preload(context, cause, (client, api) => {
+      const { category, list, kind } = discoverSelection(deps);
+      return client.infiniteQuery({ ...discoverListQuery(api, category, list, kind), staleTime: 'static' });
+    }),
   component: function DiscoverRoute() {
     const search = discoverRoute.useSearch();
     return (

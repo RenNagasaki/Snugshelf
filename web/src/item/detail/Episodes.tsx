@@ -3,23 +3,20 @@ import type { TFunction } from 'i18next';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../../api/client';
 import { useServices } from '../../app/context';
 import { ErrorText } from '../../ui/forms';
-import { itemKeys, type ItemCard } from '../../ui/items';
+import { itemChildrenQuery } from '../../ui/itemDetail';
+import type { ItemCard } from '../../ui/items';
 import { watchedPercent } from '../../ui/format';
 import { Image } from '../../ui/Image';
 import { PreviewFrames, usePreview } from '../../ui/PreviewSlideshow';
 import { formatRuntime } from './format';
+import { Skeleton, TileBones } from '../../ui/Skeleton';
 
-/** Kinder eines Items (`GET /items/{id}/children`) unter dem gemeinsamen Schlüssel, damit Events sie treffen. */
+/** Kinder eines Items unter dem gemeinsamen Schlüssel (`itemChildrenQuery`), damit Events sie treffen. */
 export function useChildren(id: string, enabled = true) {
   const { api } = useServices();
-  return useQuery({
-    queryKey: itemKeys.children(id),
-    enabled,
-    queryFn: async () => unwrap(await api.GET('/api/v1/items/{id}/children', { params: { path: { id } } })),
-  });
+  return useQuery({ ...itemChildrenQuery(api, id), enabled });
 }
 
 /**
@@ -57,11 +54,20 @@ function EpisodeTile({ episode }: { readonly episode: ItemCard }) {
   );
 }
 
+/** Skelett der Episodenliste (D128 Stufe 3). */
+function EpisodesSkeleton() {
+  return (
+    <Skeleton>
+      <TileBones />
+    </Skeleton>
+  );
+}
+
 /** Episoden einer Staffel als Kacheln (D121), Link je Episode, Reihenfolge des Servers. */
 export function EpisodeList({ seasonId, label }: { readonly seasonId: string; readonly label: string }) {
   const { t } = useTranslation();
   const episodes = useChildren(seasonId);
-  if (episodes.isPending) return <p>{t('app.loading')}</p>;
+  if (episodes.isPending) return <EpisodesSkeleton />;
   if (episodes.isError) return <ErrorText error={episodes.error} />;
   if (episodes.data.length === 0) return <p>{t('item.noEpisodes')}</p>;
   return (
@@ -83,7 +89,7 @@ export function SeasonPicker({ showId }: { readonly showId: string }) {
   const { t } = useTranslation();
   const seasons = useChildren(showId);
   const [selected, setSelected] = useState<string | null>(null);
-  if (seasons.isPending) return <p>{t('app.loading')}</p>;
+  if (seasons.isPending) return <EpisodesSkeleton />;
   if (seasons.isError) return <ErrorText error={seasons.error} />;
   const list = seasons.data;
   const current = list.find((s) => s.id === selected) ?? list[0];

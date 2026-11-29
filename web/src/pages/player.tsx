@@ -6,6 +6,7 @@ import { nextEntry, usePlaylist } from '../playlists/api';
 import { ErrorText } from '../ui/forms';
 import { useItemDetail } from '../ui/itemDetail';
 import '../player/player.css';
+import { Skeleton, TitleBones } from '../ui/Skeleton';
 
 /**
  * Wiedergabe `/play/$id` (Bereich `player`): Überschrift „Playing …“ (bleibt, `browse.spec.ts` prüft sie), der Player aus
@@ -17,7 +18,13 @@ export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; rea
   const item = useItemDetail(id);
   const list = usePlaylist(playlist);
   const navigate = useNavigate();
-  if (item.isPending) return <p>{t('app.loading')}</p>;
+  if (item.isPending)
+    return (
+      <Skeleton>
+        <TitleBones />
+        <div className="bone media-thumb" />
+      </Skeleton>
+    );
   if (item.isError) return <ErrorText error={item.error} />;
   const next = list.data === undefined ? null : nextEntry(list.data, id);
   const onEnded =

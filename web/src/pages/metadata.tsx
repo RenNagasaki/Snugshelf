@@ -9,6 +9,7 @@ import { ErrorText, Field, Notice } from '../ui/forms';
 import { imageUrl } from '../ui/items';
 import { JobStatus } from '../ui/jobStatus';
 import { useLibraries } from '../ui/libraries';
+import { ListBones, Skeleton } from '../ui/Skeleton';
 
 type ItemView = components['schemas']['ItemView'];
 type MatchCandidate = components['schemas']['MatchCandidate'];
@@ -103,7 +104,11 @@ function FixMatch({ item, onMatched, onClose }: { readonly item: ItemView; reado
         <Field label={t('admin.unmatched.year')} value={year} inputMode="numeric" onChange={(e) => { setYear(e.target.value); }} />
         <button type="submit">{t('admin.unmatched.search')}</button>
       </form>
-      {candidates.isPending && <p>{t('app.loading')}</p>}
+      {candidates.isPending && (
+        <Skeleton>
+          <ListBones rows={3} />
+        </Skeleton>
+      )}
       {!unavailable && <ErrorText error={candidates.error} />}
       {unavailable && (
         <>

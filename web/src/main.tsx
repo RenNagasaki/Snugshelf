@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { createApiClient } from './api/client';
 import { ServicesProvider, type AppServices } from './app/context';
+import { bindServerUpdate } from './app/serverUpdate';
 import { takeCodeFromLocation } from './auth/fragment';
 import { AuthSession } from './auth/session';
 import { IndexedDbStore, MemoryStore } from './auth/storage';
@@ -34,9 +35,9 @@ const api = createApiClient({ baseUrl: config.baseUrl, fetch: session.fetch });
 const events = new EventHub({ url: `${config.baseUrl}/api/v1/events`, session, channel: channel('snugshelf-events') });
 const services: AppServices = { baseUrl: config.baseUrl, session, api, events };
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+// 30 s frisch: Seitenwechsel innerhalb davon laden nicht neu, Events (ui/items.ts) halten den Cache aktuell (D128).
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } } });
 events.subscribe((event) => {
-  if (event.type === EventTypes.serverUpdated) window.location.reload();
   if (event.type === EventTypes.resync) void queryClient.invalidateQueries();
 });
 
@@ -48,7 +49,11 @@ session.subscribe(() => {
   if (session.getState().status === 'signedOut') queryClient.clear();
 });
 
-const router = createAppRouter(config.baseUrl);
+const router = createAppRouter(config.baseUrl, { queryClient, services });
+// Neue Server-Version: das neue Dokument beim nächsten Seitenwechsel, kein Reload mitten in der Seite (D128).
+bindServerUpdate(events, router, (href) => {
+  window.location.assign(href);
+});
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) throw new Error('#root fehlt in index.html');

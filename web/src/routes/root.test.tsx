@@ -29,14 +29,16 @@ function renderAt(path: string, role: 'admin' | 'user') {
   const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h2>home page</h2> });
   const dashboard = createRoute({ getParentRoute: () => rootRoute, path: '/admin', component: () => <h2>dashboard page</h2> });
   const users = createRoute({ getParentRoute: () => rootRoute, path: '/admin/users', component: () => <h2>users page</h2> });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const appServices = services(role);
   const router = createRouter({
     routeTree: rootRoute.addChildren([home, dashboard, users]),
     history: createMemoryHistory({ initialEntries: [path] }),
-    context: { nav, slots: noSlots },
+    context: { nav, slots: noSlots, queryClient, services: appServices },
   });
   render(
-    <ServicesProvider services={services(role)}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ServicesProvider services={appServices}>
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ServicesProvider>,

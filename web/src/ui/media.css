@@ -28,6 +28,10 @@
 .media-img.media-loaded {
   opacity: 1;
 }
+/* Aus dem Cache (D128 Stufe 4): sofort da, ohne Einblenden. */
+.media-img.media-instant {
+  transition: none;
+}
 .media-empty {
   display: flex;
   align-items: center;
@@ -55,6 +59,9 @@
 .poster-link .media-blur {
   border-radius: inherit;
   transition: opacity 0.2s, inset 0.15s ease, width 0.15s ease, height 0.15s ease;
+}
+.poster-link .media-img.media-instant {
+  transition: inset 0.15s ease, width 0.15s ease, height 0.15s ease;
 }
 .poster-link:hover .media {
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -236,15 +243,20 @@ progress.poster-progress {
   background: linear-gradient(to bottom, transparent 0%, var(--bg) 85%);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .page-backdrop {
-    animation: page-backdrop-in 0.8s ease-out;
-  }
+/* Überblenden (D128 Stufe 4): eine neue Ebene liegt über der alten und blendet ein, sobald ihr Bild steht. */
+.page-backdrop-layer {
+  position: absolute;
+  inset: 0;
 }
-
-@keyframes page-backdrop-in {
-  from {
-    opacity: 0;
+.page-backdrop-layer.page-backdrop-fade {
+  opacity: 0;
+}
+.page-backdrop-layer.page-backdrop-fade.page-backdrop-ready {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-backdrop-layer.page-backdrop-fade {
+    transition: opacity 0.8s ease-out;
   }
 }
 

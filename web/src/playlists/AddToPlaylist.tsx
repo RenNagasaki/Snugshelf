@@ -5,6 +5,7 @@ import type { CardSlotProps, ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { usePlaylistActions, usePlaylists } from './api';
 import './playlists.css';
+import { ListBones, Skeleton } from '../ui/Skeleton';
 
 /**
  * Menü „Zur Playlist hinzufügen“ (D123): vorhandene Playlists als Knöpfe, darunter eine neue anlegen. Serie und Staffel
@@ -76,7 +77,11 @@ function AddToPlaylistMenu({ itemId, title, compact }: { readonly itemId: string
       </button>
       {open && (
         <div id={`${id}-menu`} className="playlist-menu" role="group" aria-label={label}>
-          {playlists.isPending && <p>{t('app.loading')}</p>}
+          {playlists.isPending && (
+            <Skeleton>
+              <ListBones rows={3} />
+            </Skeleton>
+          )}
           {playlists.isError && <ErrorText error={playlists.error} />}
           {playlists.data !== undefined && playlists.data.length > 0 && (
             <ul>

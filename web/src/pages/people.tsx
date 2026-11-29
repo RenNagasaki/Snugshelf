@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
+import { personQuery } from '../people/person';
 import { formatCalendarDay, yearsBetween } from '../ui/format';
 import { ErrorText } from '../ui/forms';
 import { imageUrl } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import '../ui/media.css';
+import { DetailBones, PosterRowBones, Skeleton } from '../ui/Skeleton';
 
 type PersonView = components['schemas']['PersonView'];
 
@@ -69,11 +70,14 @@ function Biography({ text }: { readonly text: string }) {
 export function PersonPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const { api, baseUrl } = useServices();
-  const person = useQuery({
-    queryKey: ['people', id],
-    queryFn: async () => unwrap(await api.GET('/api/v1/people/{id}', { params: { path: { id } } })),
-  });
-  if (person.isPending) return <p>{t('app.loading')}</p>;
+  const person = useQuery(personQuery(api, id));
+  if (person.isPending)
+    return (
+      <Skeleton>
+        <DetailBones />
+        <PosterRowBones />
+      </Skeleton>
+    );
   if (person.isError) return <ErrorText error={person.error} />;
   const view = person.data;
   const knownFor = view.knownFor ?? null;

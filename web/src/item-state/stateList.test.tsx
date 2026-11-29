@@ -37,14 +37,15 @@ function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [])
   const nav: readonly NavEntry[] = [{ order: 10, group: 'admin', visible: 'admin', Link: () => null }];
   const watchlist = createRoute({ getParentRoute: () => rootRoute, path: '/watchlist', component: () => <StateListPage list="watchlist" /> });
   const favorites = createRoute({ getParentRoute: () => rootRoute, path: '/favorites', component: () => <StateListPage list="favorites" /> });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree: rootRoute.addChildren([watchlist, favorites]),
     history: createMemoryHistory({ initialEntries: [path] }),
-    context: { nav, slots: collectSlots([searchSlots, itemStateSlots]) },
+    context: { nav, slots: collectSlots([searchSlots, itemStateSlots]), queryClient, services },
   });
   render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ServicesProvider>,

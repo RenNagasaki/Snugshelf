@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import type { ItemSlots } from '../item/slots';
 import { PlaylistPage, PlaylistsPage } from '../pages/playlists';
+import { playlistQuery } from '../playlists/api';
 import { CardPlaylistAction, PlaylistAction } from '../playlists/AddToPlaylist';
+import { preload } from '../app/preload';
 import { rootRoute, type NavEntry } from './root';
 
 /**
@@ -23,6 +25,7 @@ const listRoute = createRoute({
 const detailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/playlists/$id',
+  loader: ({ context, cause, params }) => preload(context, cause, (client, api) => client.query({ ...playlistQuery(api, params.id), staleTime: 'static' })),
   component: function PlaylistRoute() {
     const { id } = detailRoute.useParams();
     return (

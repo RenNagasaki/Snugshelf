@@ -1,4 +1,5 @@
 import { createRouter } from '@tanstack/react-router';
+import type { LoaderContext } from './app/preload';
 import * as about from './routes/about';
 import * as account from './routes/account';
 import * as activity from './routes/activity';
@@ -82,9 +83,20 @@ const routeTree = rootRoute.addChildren([
 const nav = areas.flatMap((area) => area.nav).sort((a, b) => a.order - b.order);
 const slots = collectSlots(areas.map((area) => area.slots));
 
-/** basepath = Http:BaseUrl aus dem Datenblock (ARCHITECTURE §8). */
-export function createAppRouter(basepath: string) {
-  return createRouter({ routeTree, basepath: basepath === '' ? '/' : basepath, context: { nav, slots }, scrollRestoration: true });
+/**
+ * basepath = Http:BaseUrl aus dem Datenblock (ARCHITECTURE §8). Vorladen beim Überfahren oder Fokussieren eines Links
+ * (D128 Stufe 2): Die Loader füllen den Cache von React Query (`app/preload.ts`), `defaultPreloadStaleTime: 0` lässt
+ * React Query über die Frische entscheiden, nicht den Router.
+ */
+export function createAppRouter(basepath: string, loader: LoaderContext) {
+  return createRouter({
+    routeTree,
+    basepath: basepath === '' ? '/' : basepath,
+    context: { nav, slots, ...loader },
+    scrollRestoration: true,
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 0,
+  });
 }
 
 declare module '@tanstack/react-router' {

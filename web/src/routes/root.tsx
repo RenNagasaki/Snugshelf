@@ -2,6 +2,7 @@ import { createRootRouteWithContext, Link, Outlet, useMatchRoute, useNavigate } 
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../app/context';
+import type { LoaderContext } from '../app/preload';
 import { ItemSlotsContext, type CollectedSlots } from '../item/slots';
 import { hasSecureContext } from '../platform/secure';
 import { useAppearance } from '../ui/appearance';
@@ -9,6 +10,7 @@ import { graphemes } from '../ui/format';
 import { useDisclosure } from '../ui/disclosure';
 import { useMe } from '../ui/me';
 import { NavCompactContext, useNavFit } from '../ui/navCompact';
+import { PageBackdropHost } from '../ui/PageBackdrop';
 import { ThemeMusicHost } from '../ui/ThemeMusic';
 
 /**
@@ -25,7 +27,7 @@ export interface NavEntry {
   readonly Link: ComponentType;
 }
 
-export interface RouterContext {
+export interface RouterContext extends LoaderContext {
   readonly nav: readonly NavEntry[];
   /** Slots aller Bereiche (`item/slots.ts`), für die Seiten über `ItemSlotsContext`. */
   readonly slots: CollectedSlots;
@@ -137,6 +139,7 @@ function RootLayout() {
           )}
         </div>
       </header>
+      <PageBackdropHost />
       <ThemeMusicHost />
       <main id="main" tabIndex={-1}>
         {inAdmin ? (

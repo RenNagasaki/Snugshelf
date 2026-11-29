@@ -7,6 +7,7 @@ import { ErrorText, Notice } from '../ui/forms';
 import { languageName, languageOptions } from '../ui/languages';
 import { useLibraries } from '../ui/libraries';
 import type { components } from '../api/schema.gen';
+import { ListBones, Skeleton } from '../ui/Skeleton';
 
 const settingsKey = ['server-settings'] as const;
 
@@ -28,7 +29,11 @@ export function AdminSettingsPage() {
     <section>
       <h2>{t('admin.settings.title')}</h2>
       <ErrorText error={settings.error} />
-      {settings.isPending && <p>{t('app.loading')}</p>}
+      {settings.isPending && (
+        <Skeleton>
+          <ListBones />
+        </Skeleton>
+      )}
       {settings.data !== undefined && <SettingsForm saved={settings.data} />}
     </section>
   );

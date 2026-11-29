@@ -32,7 +32,6 @@
       "close": "Close",
       "closeFor": "Close {{name}}",
       "saved": "{{name}} saved.",
-      "loading": "Loading …",
       "settingsTitle": "Settings of {{name}}",
       "archivedReadonly": "This source is archived. Only path mappings and library mappings can be changed.",
       "test": "Test again",

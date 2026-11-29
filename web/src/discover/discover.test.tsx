@@ -44,14 +44,15 @@ function renderAt(path: string, routes: Record<string, unknown>, calls: Call[]) 
   });
   const wishes = createRoute({ getParentRoute: () => rootRoute, path: '/wishes', component: WatchlistWishes });
   const item = createRoute({ getParentRoute: () => rootRoute, path: '/item/$id', component: () => <h2>item</h2> });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree: rootRoute.addChildren([discover, wishes, item]),
     history: createMemoryHistory({ initialEntries: [path] }),
-    context: { nav: [], slots: collectSlots([]) },
+    context: { nav: [], slots: collectSlots([]), queryClient, services },
   });
   render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ServicesProvider>,

@@ -513,3 +513,14 @@
   color: var(--muted);
   font-weight: 500;
 }
+
+/* Skelett von „Weiterschauen“ (D128 Stufe 3): Höhe des großen Felds. */
+.bone-continue {
+  min-height: 21rem;
+  border-radius: var(--radius-card);
+}
+
+.bone-grid-filters {
+  height: 4.5rem;
+  border-radius: var(--radius-tile);
+}

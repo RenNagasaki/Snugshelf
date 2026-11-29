@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { unwrap } from '../api/client';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 
@@ -23,13 +23,16 @@ export function usePlaylists(enabled = true) {
   });
 }
 
+export function playlistQuery(api: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: playlistKeys.detail(id),
+    queryFn: async () => unwrap(await api.GET('/api/v1/playlists/{id}', { params: { path: { id } } })),
+  });
+}
+
 export function usePlaylist(id: string | undefined) {
   const { api } = useServices();
-  return useQuery({
-    queryKey: playlistKeys.detail(id ?? ''),
-    enabled: id !== undefined,
-    queryFn: async () => unwrap(await api.GET('/api/v1/playlists/{id}', { params: { path: { id: id ?? '' } } })),
-  });
+  return useQuery({ ...playlistQuery(api, id ?? ''), enabled: id !== undefined });
 }
 
 /**

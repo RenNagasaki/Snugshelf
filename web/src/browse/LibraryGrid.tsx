@@ -2,11 +2,12 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
-import { itemKeys, type ItemCard } from '../ui/items';
+import type { ItemCard } from '../ui/items';
+import { libraryQuery } from '../ui/libraries';
 import { PosterCard } from '../ui/PosterCard';
+import { PosterGridBones, Skeleton, TitleBones } from '../ui/Skeleton';
 import { keepScroll } from '../ui/scroll';
 import { VirtualGrid } from '../ui/VirtualGrid';
 import {
@@ -16,7 +17,6 @@ import {
   letterCounts,
   letters,
   otherLetter,
-  pageSize,
   parseGridSearch,
   resolutions,
   showsResolutionFilter,
@@ -25,6 +25,7 @@ import {
   type GridSearch,
 } from './gridState';
 import { handleGridKey } from './keyboard';
+import { gridFacetsQuery, gridItemsQuery } from './queries';
 import './browse.css';
 
 /** Leere Eingabe = kein Filter. */
@@ -162,32 +163,10 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
   const { t } = useTranslation();
   const { api } = useServices();
   const navigate = useNavigate();
-  const library = useQuery({
-    queryKey: ['libraries', libraryId],
-    queryFn: async () => unwrap(await api.GET('/api/v1/libraries/{id}', { params: { path: { id: libraryId } } })),
-  });
+  const library = useQuery(libraryQuery(api, libraryId));
   const kind = library.data === undefined ? undefined : topKind(library.data.type);
-  const kindParam = kind === undefined ? {} : { kind };
-  const filters = { ...kindParam, ...facetQuery(search) };
-  const query = { ...kindParam, ...search };
-  const facets = useQuery({
-    queryKey: itemKeys.facets(libraryId, filters),
-    enabled: library.isSuccess,
-    placeholderData: keepPreviousData,
-    queryFn: async () => unwrap(await api.GET('/api/v1/items/facets', { params: { query: { libraryId, ...filters } } })),
-  });
-  const items = useInfiniteQuery({
-    queryKey: itemKeys.list(libraryId, query),
-    enabled: library.isSuccess,
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }) =>
-      unwrap(
-        await api.GET('/api/v1/items', {
-          params: { query: { libraryId, limit: pageSize, ...query, ...(pageParam === null ? {} : { cursor: pageParam }) } },
-        }),
-      ),
-    getNextPageParam: (last) => last.nextCursor ?? null,
-  });
+  const facets = useQuery({ ...gridFacetsQuery(api, libraryId, search, kind), enabled: library.isSuccess, placeholderData: keepPreviousData });
+  const items = useInfiniteQuery({ ...gridItemsQuery(api, libraryId, search, kind), enabled: library.isSuccess });
   const change = useCallback(
     (next: GridSearch) => {
       void navigate({ to: '/library/$id', params: { id: libraryId }, search: next, ...keepScroll });
@@ -199,7 +178,7 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  if (library.isPending) return <p>{t('app.loading')}</p>;
+  if (library.isPending) return <GridSkeleton />;
   if (library.isError) return <ErrorText error={library.error} />;
   const cards: ItemCard[] = items.data?.pages.flatMap((p) => p.items) ?? [];
   const total = facets.data === undefined ? null : Number(facets.data.total);
@@ -216,11 +195,25 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
           </Link>
         </p>
       )}
-      <p role="status">{total === null ? t('app.loading') : t('browse.grid.total', { count: total })}</p>
+      <p role="status">
+        {total === null ? (
+          <>
+            {'\u00a0'}
+            <span className="sr-only">{t('app.loading')}</span>
+          </>
+        ) : (
+          t('browse.grid.total', { count: total })
+        )}
+      </p>
       <LetterBar libraryId={libraryId} search={search} counts={letterCounts(facets.data)} />
       {items.isError && <ErrorText error={items.error} />}
       {items.isSuccess && cards.length === 0 && <p>{t('browse.grid.empty')}</p>}
       {/* Pfeiltasten bewegen den Fokus zwischen den Karten (keyboard.ts), der Container selbst ist kein Tab-Halt. */}
+      {items.isPending && (
+        <Skeleton>
+          <PosterGridBones />
+        </Skeleton>
+      )}
       <div className="grid-keys" role="presentation" onKeyDown={handleGridKey}>
         <VirtualGrid
           items={cards}
@@ -232,6 +225,18 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
       </div>
       {isFetchingNextPage && <p>{t('browse.grid.loadingMore')}</p>}
     </section>
+  );
+}
+
+/** Skelett des Rasters (D128 Stufe 3): Überschrift, Filterfläche, Zeile der Gesamtzahl, A–Z, Poster. */
+export function GridSkeleton() {
+  return (
+    <Skeleton>
+      <TitleBones />
+      <div className="bone bone-grid-filters" />
+      <TitleBones size="line" />
+      <PosterGridBones />
+    </Skeleton>
   );
 }
 

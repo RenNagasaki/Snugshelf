@@ -1,10 +1,17 @@
 import { decode } from 'blurhash';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useServices } from '../app/context';
 import { imageUrl, imageWidths, type ItemImage } from './items';
 import './media.css';
 
 const blurSize = 32;
+
+/**
+ * Bilder, die in dieser Sitzung schon geladen wurden (URL wie im DTO). Sie liegen im Browser-Cache und erscheinen
+ * beim nächsten Mount ohne BlurHash und ohne Einblenden (D128 Stufe 4); `img.complete` hilft bei `loading="lazy"` nicht,
+ * solange der Browser das Laden noch aufschiebt.
+ */
+const loadedImages = new Set<string>();
 
 /** Malt den BlurHash in ein kleines Canvas. Ohne Canvas (jsdom) oder mit ungültigem Hash bleibt es leer. */
 function paintBlurHash(canvas: HTMLCanvasElement, hash: string): void {
@@ -32,21 +39,39 @@ export interface ImageProps {
   /** Seitenverhältnis der Fläche (Klasse `media-<ratio>` in `media.css`). */
   readonly ratio?: 'poster' | 'backdrop' | 'thumb';
   readonly className?: string;
+  /** Sobald das Bild steht (auch sofort aus dem Cache), z. B. für das Überblenden des Hintergrunds. */
+  readonly onReady?: () => void;
 }
 
 /**
  * Bild eines Items (ROADMAP M2 „0c WebUI“): `srcset` aus den festen Breiten des Servers (ARCHITECTURE §5), darunter
  * der BlurHash als Platzhalter, bis das Bild geladen ist. Keine Inline-Styles (CSP): Größe und Lage über Klassen.
  */
-export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className }: ImageProps) {
+export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className, onReady }: ImageProps) {
   const { baseUrl } = useServices();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [loaded, setLoaded] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  const url = image?.url ?? null;
+  const [cached] = useState(() => url !== null && loadedImages.has(url));
+  const [loaded, setLoaded] = useState(cached);
+  const [instant, setInstant] = useState(cached);
   const hash = image?.blurHash ?? null;
+
+  useLayoutEffect(() => {
+    const el = img.current;
+    if (el !== null && el.complete && el.naturalWidth > 0) {
+      setInstant(true);
+      setLoaded(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (canvas.current !== null && hash !== null) paintBlurHash(canvas.current, hash);
   }, [hash]);
+
+  useEffect(() => {
+    if (loaded) onReady?.();
+  }, [loaded, onReady]);
 
   const classes = ['media', `media-${ratio}`, className].filter(Boolean).join(' ');
   if (image === null)
@@ -55,11 +80,13 @@ export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ra
         <span>{alt.slice(0, 1)}</span>
       </div>
     );
+  const imgClasses = ['media-img', loaded ? 'media-loaded' : null, instant ? 'media-instant' : null].filter(Boolean).join(' ');
   return (
     <div className={classes}>
       {hash !== null && !loaded && <canvas ref={canvas} className="media-blur" width={blurSize} height={blurSize} aria-hidden="true" />}
       <img
-        className={loaded ? 'media-img media-loaded' : 'media-img'}
+        ref={img}
+        className={imgClasses}
         src={imageUrl(baseUrl, image.url, 320)}
         srcSet={imageWidths.map((w) => `${imageUrl(baseUrl, image.url, w)} ${String(w)}w`).join(', ')}
         sizes={sizes}
@@ -67,6 +94,7 @@ export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ra
         loading="lazy"
         decoding="async"
         onLoad={() => {
+          loadedImages.add(image.url);
           setLoaded(true);
         }}
       />

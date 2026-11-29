@@ -165,6 +165,62 @@ test('Scrollen (D128): Sprung im Raster bleibt stehen, neue Seite oben, Zurück 
   }
 });
 
+test('Vorladen (D128): Überfahren lädt das Detail vorab, der Klick fragt nicht noch einmal', async () => {
+  // Neu laden leert den Cache von React Query, sonst läge das Detail aus einem früheren Test schon vor.
+  await page.reload();
+  await openLibrary(page, movies);
+  const poster = page.getByRole('list', { name: `Items in ${movies}` }).getByRole('link', { name: /^Alpha Browse/ });
+  const href = (await poster.getAttribute('href')) ?? '';
+  const id = /\/item\/([^/?#]+)/.exec(href)?.[1] ?? '';
+  expect(id, href).not.toBe('');
+  const detail = new RegExp(`/api/v1/items/${id}(\\?|$)`);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (detail.test(request.url())) requests.push(request.url());
+  });
+
+  const preloaded = page.waitForResponse((response) => detail.test(response.url()));
+  await poster.hover();
+  await preloaded;
+  await poster.click();
+  await expect(page.getByRole('heading', { name: 'Alpha Browse' })).toBeVisible();
+  expect(requests).toHaveLength(1);
+});
+
+/** Summe aller Layout-Verschiebungen ohne vorherige Eingabe seit dem Laden des Dokuments (Chromium, `layout-shift`). */
+async function layoutShift(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let sum = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+            if (!entry.hadRecentInput) sum += entry.value;
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => {
+          resolve(sum);
+        }, 500);
+      }),
+  );
+}
+
+test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', async () => {
+  const home = (await page.getByRole('link', { name: 'Home' }).getAttribute('href')) ?? '/';
+  await page.goto(home);
+  const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
+  await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await layoutShift(page)).toBeLessThan(0.1);
+
+  const href = (await fresh.getByRole('region', { name: movies }).getByRole('link', { name: /^Alpha Browse/ }).getAttribute('href')) ?? '';
+  expect(href).toMatch(/\/item\//);
+  await page.goto(href);
+  await expect(page.getByRole('heading', { name: 'Alpha Browse' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await layoutShift(page)).toBeLessThan(0.1);
+});
+
 test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await page.getByRole('link', { name: 'Home' }).click();
   await openLibrary(page, shows);

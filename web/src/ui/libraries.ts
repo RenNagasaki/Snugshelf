@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { unwrap } from '../api/client';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 
@@ -7,9 +7,21 @@ export type LibraryView = components['schemas']['LibraryView'];
 export type LibraryInput = components['schemas']['LibraryInput'];
 
 /** Alle Bibliotheken (Admins sehen auch die im Löschen, mit `deletingAt`/`deleteJobId`). */
+export function librariesQuery(api: ApiClient) {
+  return queryOptions({ queryKey: ['libraries'], queryFn: async () => unwrap(await api.GET('/api/v1/libraries')) });
+}
+
+/** Eine Bibliothek (`GET /libraries/{id}`), Kopf des Rasters. */
+export function libraryQuery(api: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: ['libraries', id],
+    queryFn: async () => unwrap(await api.GET('/api/v1/libraries/{id}', { params: { path: { id } } })),
+  });
+}
+
 export function useLibraries() {
   const { api } = useServices();
-  return useQuery({ queryKey: ['libraries'], queryFn: async () => unwrap(await api.GET('/api/v1/libraries')) });
+  return useQuery(librariesQuery(api));
 }
 
 /** Typen aus `LibraryTypeNames` (Core). Die API hat keine Liste dazu. */

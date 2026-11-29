@@ -20,6 +20,7 @@ import {
   type ImportRunReport,
   type ImportRunView,
 } from './model';
+import { ListBones, Skeleton } from '../ui/Skeleton';
 
 /** `GET /import/runs/{id}` mit Bericht (JSON; dieselbe Route liefert mit `format=csv` die CSV, `useCsvDownload`). */
 function useRun(id: string) {
@@ -266,7 +267,11 @@ export function RunReport({
     <section className="card wide-card" aria-labelledby={`report-${runId}`}>
       <h4 id={`report-${runId}`}>{t('admin.import.report.heading')}</h4>
       <ErrorText error={run.error} />
-      {run.isPending && <p role="status">{t('admin.import.loading')}</p>}
+      {run.isPending && (
+        <Skeleton>
+          <ListBones rows={3} />
+        </Skeleton>
+      )}
       {run.data !== undefined && report === null && <p>{t('admin.import.report.none')}</p>}
       {run.data !== undefined && report !== null && (
         <>

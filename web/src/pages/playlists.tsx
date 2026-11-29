@@ -7,6 +7,7 @@ import { ErrorText } from '../ui/forms';
 import { Image } from '../ui/Image';
 import { cardSubtitle } from '../ui/PosterCard';
 import '../playlists/playlists.css';
+import { ListBones, Skeleton, TitleBones } from '../ui/Skeleton';
 
 /** `/playlists` (D123): eigene Playlists, zuletzt geändert zuerst, und eine neue anlegen. */
 export function PlaylistsPage() {
@@ -32,7 +33,11 @@ export function PlaylistsPage() {
   return (
     <section className="playlists-page" aria-labelledby="playlists-title">
       <h2 id="playlists-title">{t('playlists.title')}</h2>
-      {playlists.isPending && <p>{t('app.loading')}</p>}
+      {playlists.isPending && (
+        <Skeleton>
+          <ListBones />
+        </Skeleton>
+      )}
       {playlists.isError && <ErrorText error={playlists.error} />}
       {playlists.data?.length === 0 && <p>{t('playlists.empty')}</p>}
       {playlists.data !== undefined && playlists.data.length > 0 && (
@@ -92,7 +97,13 @@ export function PlaylistPage({ id }: { readonly id: string }) {
   const actions = usePlaylistActions();
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
-  if (playlist.isPending) return <p>{t('app.loading')}</p>;
+  if (playlist.isPending)
+    return (
+      <Skeleton>
+        <TitleBones />
+        <ListBones />
+      </Skeleton>
+    );
   if (playlist.isError) return <ErrorText error={playlist.error} />;
   const view = playlist.data;
   const ids = view.entries.map((e) => e.entryId);

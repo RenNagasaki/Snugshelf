@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeView, ItemCard } from '../ui/items';
-import { carouselStep, continueCards, featuredCards, freshHubs, otherHubs, remainingMinutes } from './home';
+import { carouselStep, continueCards, featuredCards, freshHubs, homeShape, otherHubs, readHomeShape, rememberHomeShape, remainingMinutes } from './home';
 
 type Hub = HomeView['hubs'][number];
 
@@ -97,5 +97,43 @@ describe('remainingMinutes', () => {
 
   it('accepts numbers as strings (int64 from the API)', () => {
     expect(remainingMinutes(String(ticks(0)), '600')).toBe(10);
+  });
+});
+
+describe('Form der Startseite fürs Skelett (D128 Stufe 3)', () => {
+  const memory = () => {
+    const values = new Map<string, string>();
+    return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, v) };
+  };
+  const hubs = [
+    hub('featured', null, [card('f', 'movie')]),
+    hub('continue-watching', null, [card('c', 'episode')]),
+    hub('recently-added', 'a', [card('a1', 'movie')]),
+    hub('recently-added', 'b', [card('b1', 'show')]),
+    hub('recently-added', 'c', []),
+    hub('watchlist', null, [card('w', 'movie')]),
+  ];
+
+  it('zählt die Blöcke wie die Seite sie zeigt', () => {
+    expect(homeShape(hubs, true)).toEqual({ carousel: true, continue: true, fresh: 2, rows: 1 });
+    expect(homeShape(hubs, false).carousel).toBe(false);
+    expect(homeShape([], true)).toEqual({ carousel: false, continue: false, fresh: 0, rows: 0 });
+  });
+
+  it('liest die gemerkte Form zurück, das abgeschaltete Karussell gewinnt', () => {
+    const storage = memory();
+    rememberHomeShape({ carousel: true, continue: true, fresh: 2, rows: 1 }, storage);
+    expect(readHomeShape(true, storage)).toEqual({ carousel: true, continue: true, fresh: 2, rows: 1 });
+    expect(readHomeShape(false, storage).carousel).toBe(false);
+  });
+
+  it('ohne oder mit kaputtem Stand: Annahme, Zahlen begrenzt', () => {
+    expect(readHomeShape(true, memory())).toEqual({ carousel: true, continue: false, fresh: 1, rows: 0 });
+    const broken = memory();
+    broken.setItem('snugshelf-home-shape', '{nope');
+    expect(readHomeShape(false, broken)).toEqual({ carousel: false, continue: false, fresh: 1, rows: 0 });
+    const huge = memory();
+    huge.setItem('snugshelf-home-shape', JSON.stringify({ carousel: true, continue: 'yes', fresh: 999, rows: -3 }));
+    expect(readHomeShape(true, huge)).toEqual({ carousel: true, continue: false, fresh: 12, rows: 0 });
   });
 });

@@ -9,6 +9,7 @@ import { itemKeys, type ItemCard } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import { VirtualGrid } from '../ui/VirtualGrid';
 import './item-state.css';
+import { PosterGridBones, Skeleton } from '../ui/Skeleton';
 
 export type StateList = 'watchlist' | 'favorites';
 
@@ -46,7 +47,11 @@ export function StateListPage({ list, children }: { readonly list: StateList; re
     <section className="state-list">
       <h2>{t(`itemState.lists.${list}.title`)}</h2>
       <ErrorText error={items.error} />
-      {items.isPending && <p>{t('app.loading')}</p>}
+      {items.isPending && (
+        <Skeleton>
+          <PosterGridBones />
+        </Skeleton>
+      )}
       {items.isSuccess && cards.length === 0 && <p>{t(`itemState.lists.${list}.empty`)}</p>}
       {cards.length > 0 && (
         <VirtualGrid

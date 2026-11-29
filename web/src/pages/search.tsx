@@ -12,6 +12,7 @@ import { PosterCard } from '../ui/PosterCard';
 import { keepScroll } from '../ui/scroll';
 import './search.css';
 import { useDebounced } from '../ui/debounce';
+import { PosterRowBones, Skeleton } from '../ui/Skeleton';
 
 /** Grenzen von `GET /search` (`ItemSearch` im Server): Begriff nach Trim 2 bis 100 Zeichen. */
 export const minQueryLength = 2;
@@ -254,7 +255,12 @@ export function SearchPage({ q }: { readonly q?: string }) {
       </p>
     );
   else if (query.isError) body = <ErrorText error={query.error} />;
-  else if (query.data === undefined) body = <p>{t('app.loading')}</p>;
+  else if (query.data === undefined)
+    body = (
+      <Skeleton>
+        <PosterRowBones />
+      </Skeleton>
+    );
   else if (resultCount(query.data) === 0)
     body = (
       <p role="status">
