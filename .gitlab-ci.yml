@@ -180,7 +180,7 @@ probe:runner:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  timeout: 25m   # pg18 gemessen ~20 min (Lauf vom 2026-11-28, 17 min davon IntegrationTests), Ziel deutlich darunter
+  timeout: 25m   # pg18 ~20 min, mit fsync off weiter ~20,5 min (2026-11-29, 18,5 min IntegrationTests), Ursache CPU statt Platte (DEPLOYMENT)
   variables:
     POSTGRES_PASSWORD: test
     # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter
