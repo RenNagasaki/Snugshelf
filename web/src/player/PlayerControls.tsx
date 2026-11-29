@@ -14,6 +14,7 @@ const icons = {
   volume: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6',
   muted: 'M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6',
   tracks: 'M3 6h18v12H3zM7 12h4M13 12h4M7 15h7',
+  quality: 'M3 6h18v12H3zM7 10v4M7 12h3M10 10v4M13 10v4h2a2 2 0 0 0 0-4z',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z',
   page: 'M3 5h18v14H3zM7 9h10v6H7z',
   window: 'M3 4h18v16H3zM3 8h18',
@@ -61,7 +62,11 @@ interface ControlsProps {
   readonly active: boolean;
   /** Spurwahl (`TrackMenu`) für das Feld „Audio & Untertitel“. */
   readonly tracks: ReactNode;
+  /** Qualitätswahl (`QualityMenu`) und die gewählte Stufe als Text auf dem Knopf, `null` vor dem ersten `decide`. */
+  readonly quality: { readonly menu: ReactNode; readonly label: string } | null;
 }
+
+type Panel = 'tracks' | 'quality';
 
 /** Wiedergabe umschalten; `play()` darf scheitern (Autoplay-Sperre), dann bleibt der Knopf auf „Abspielen“. */
 export function togglePlay(video: HTMLVideoElement | null) {
@@ -78,13 +83,16 @@ const pipSupported = () => typeof document !== 'undefined' && document.pictureIn
 
 /**
  * Eigene Bedienung über dem Video (Designvorlage „Player“): oben Rückweg und Titel, in der Mitte Abspielen, unten
- * Zeitleiste, Sprünge, nächster Titel, Lautstärke, Zeit, „Audio & Untertitel“ (Spuren und Tempo), Bild-in-Bild und
+ * Zeitleiste, Sprünge, nächster Titel, Lautstärke, Zeit, Qualität, „Audio & Untertitel“ (Spuren und Tempo), Bild-in-Bild und
  * die drei Ansichten. Blendet sich beim Abspielen nach 3 s ohne Bewegung aus (`active`).
  */
-export function PlayerControls({ video, media, heading, mode, onMode, next, active, tracks }: ControlsProps) {
+export function PlayerControls({ video, media, heading, mode, onMode, next, active, tracks, quality }: ControlsProps) {
   const { t } = useTranslation();
   const panelId = useId();
-  const [panel, setPanel] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const toggle = (which: Panel) => {
+    setPanel(panel === which ? null : which);
+  };
   const playLabel = media.paused ? t('player.play') : t('player.controls.pause');
 
   const iconButton = (label: string, d: string, onClick: () => void, pressed?: boolean) => (
@@ -92,7 +100,7 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
   );
 
   return (
-    <div className={active || media.paused || panel ? 'player-overlay' : 'player-overlay is-idle'}>
+    <div className={active || media.paused || panel !== null ? 'player-overlay' : 'player-overlay is-idle'}>
       <div className="player-top">
         <Link to="/item/$id" params={{ id: heading.backTo }} className="player-icon player-back" aria-label={t('player.back')} title={t('player.back')}>
           <Icon d={icons.back} />
@@ -117,7 +125,12 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
       </div>
 
       <div className="player-bottom">
-        {panel && (
+        {panel === 'quality' && quality !== null && (
+          <div className="player-panel" id={`${panelId}-quality`}>
+            {quality.menu}
+          </div>
+        )}
+        {panel === 'tracks' && (
           <div className="player-panel" id={panelId}>
             {tracks}
             <div className="field">
@@ -181,13 +194,27 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
             {formatClock(media.currentTime)} / {formatClock(media.duration)}
           </span>
           <span className="player-spacer" />
+          {quality !== null && (
+            <button
+              type="button"
+              className="player-text-button"
+              aria-expanded={panel === 'quality'}
+              aria-controls={`${panelId}-quality`}
+              onClick={() => {
+                toggle('quality');
+              }}
+            >
+              <Icon d={icons.quality} />
+              <span>{t('player.controls.quality', { quality: quality.label })}</span>
+            </button>
+          )}
           <button
             type="button"
             className="player-text-button"
-            aria-expanded={panel}
+            aria-expanded={panel === 'tracks'}
             aria-controls={panelId}
             onClick={() => {
-              setPanel(!panel);
+              toggle('tracks');
             }}
           >
             <Icon d={icons.tracks} />

@@ -288,6 +288,16 @@
   width: 100%;
 }
 
+.player-quality {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.player-panel .hint {
+  margin: 0;
+}
+
 .player-status {
   position: absolute;
   inset: 0;

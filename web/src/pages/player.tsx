@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useChildren } from '../item/detail/Episodes';
 import { formatRuntime } from '../item/detail/format';
 import { Breadcrumbs } from '../item/detail/ItemDetailView';
+import { useItemSlots } from '../item/slots';
 import type { HlsLoader } from '../player/hls';
+import { PlayAction } from '../player/PlayAction';
 import { Player } from '../player/Player';
 import type { NextTarget } from '../player/PlayerControls';
 import { nextEntry, usePlaylist } from '../playlists/api';
@@ -64,7 +66,8 @@ function NextEpisodes({ episodes, season }: { readonly episodes: readonly ItemCa
 /**
  * Wiedergabe `/play/$id` (Bereich `player`, Designvorlage „Player“): Navigationspfad, der Player aus `player/Player.tsx`
  * (eigene Bedienung, Ansichten Seite, Browser-Vollbild und Vollbild), darunter Folge, Titel als Überschrift (Name
- * „Playing …“, `browse.spec.ts` prüft ihn), Eckdaten und Inhalt, daneben „Als Nächstes“. Der Rückweg steht im Player.
+ * „Playing …“, `browse.spec.ts` prüft ihn), Eckdaten, die Knöpfe des Slots `actions` ohne `PlayAction` (Merkregal,
+ * Lieblingsregal, Playlist) und Inhalt, daneben „Als Nächstes“. Der Rückweg steht im Player.
  * Mit `?playlist=` (D123) springt er am Ende zum nächsten Eintrag und nennt ihn vorab, sonst führt „Als Nächstes“ im
  * Player zur nächsten Folge der Staffel.
  */
@@ -76,6 +79,8 @@ export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; rea
   const show = useItemDetail(season.data?.parentId ?? null);
   const following = useFollowingEpisodes(item.data);
   const navigate = useNavigate();
+  // Wer schon spielt, braucht keinen Abspielknopf: die übrigen Knöpfe der Detailseite (Regale, Playlist, …).
+  const actions = useItemSlots().actions.filter((entry) => entry.Component !== PlayAction);
   if (item.isPending)
     return (
       <Skeleton>
@@ -126,6 +131,13 @@ export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; rea
               <div className="player-tags">
                 {runtime !== null && <span className="tag">{runtime}</span>}
                 {rating !== null && <span className="tag">{rating}</span>}
+              </div>
+            )}
+            {actions.length > 0 && (
+              <div className="actions player-actions">
+                {actions.map((entry) => (
+                  <entry.Component key={entry.order} item={data} />
+                ))}
               </div>
             )}
             {summary !== null && <p className="player-summary">{summary}</p>}

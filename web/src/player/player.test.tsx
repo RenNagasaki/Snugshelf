@@ -9,6 +9,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { PlayerPage } from '../pages/player';
+import { collectSlots, ItemSlotsContext, type ItemSlotProps } from '../item/slots';
 import type { ItemDetail } from '../ui/items';
 import { PlayAction, isPlayable } from './PlayAction';
 import { clampSeek, formatClock } from './mediaState';
@@ -361,6 +362,91 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
     expect(screen.queryByRole('button', { name: /^Up next/ })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});
+
+describe('Regal-Knöpfe und Qualität im Player (Designvorlage „Player“)', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  const decision = (streamUrl: string, mode: string) => ({
+    sessionId: 's-1',
+    mode,
+    reasons: [],
+    streamUrl,
+    subtitles: [],
+    startPositionTicks: 0,
+    audioTracks: [],
+    subtitleTracks: [],
+    audioStreamId: null,
+    subtitleStreamId: null,
+    subtitleBurned: false,
+  });
+
+  function ShelfAction({ item: shown }: ItemSlotProps) {
+    return <button type="button">{`Shelve ${shown.title}`}</button>;
+  }
+
+  function renderWith(maxQuality: string | null, decide: (body: Record<string, unknown>) => Promise<Response>) {
+    const fetch = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/system/info') return json({ stallSeconds: 10 });
+      if (path === '/api/v1/users/me') return json({ id: 'u-1', playbackPrefs: maxQuality === null ? null : { maxQuality } });
+      if (path === '/api/v1/playback/decide') return decide((await request.json()) as Record<string, unknown>);
+      if (path.startsWith('/api/v1/sessions/')) return json({ id: 's-1', itemId: 'item-1', mode: 'directPlay', state: 'active' });
+      return json(item('movie'));
+    };
+    const base = services(fetch, signedIn);
+    const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
+    const slots = collectSlots([{ actions: [{ order: 5, Component: PlayAction }] }, { actions: [{ order: 10, Component: ShelfAction }] }]);
+    renderRoutes(app, '/play/item-1', (id) => (
+      <ItemSlotsContext.Provider value={slots}>
+        <PlayerPage id={id} loadHls={vi.fn()} />
+      </ItemSlotsContext.Provider>
+    ));
+  }
+
+  it('unter dem Player stehen die Knöpfe des Slots actions, aber kein Abspielknopf', async () => {
+    renderWith(null, () => json(decision('api/v1/files/f-1?st=a', 'directPlay')));
+    expect(await screen.findByRole('button', { name: 'Shelve Big Buck Bunny' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+  });
+
+  it('Qualität: Stufen ab der Grenze der Einstellungen, Wechsel per decide mit sessionId, Position und maxResolution', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    renderWith('1080p', (body) => {
+      bodies.push(body);
+      return json(decision(`api/v1/files/f-1?st=${String(bodies.length)}`, 'directPlay'));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Quality: 1080p' }));
+    const select = screen.getByRole('combobox', { name: 'Quality' });
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['1080p', '720p', '480p']);
+    expect((bodies[0]?.deviceProfile as Record<string, unknown>).maxResolution).toBeUndefined();
+
+    fireEvent.change(select, { target: { value: '720p' } });
+    expect(await screen.findByRole('button', { name: 'Quality: 720p' })).toBeDefined();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.sessionId).toBe('s-1');
+    expect(bodies[1]?.positionTicks).toBe(0);
+    expect((bodies[1]?.deviceProfile as Record<string, unknown>).maxResolution).toBe('720p');
+    expect(document.querySelector('video')?.getAttribute('src')).toBe('http://test/api/v1/files/f-1?st=2');
+  });
+
+  it('Qualität: abgelehnter Wechsel zeigt den Fehler, die Stufe bleibt', async () => {
+    let calls = 0;
+    renderWith(null, () => {
+      calls += 1;
+      if (calls === 1) return json(decision('api/v1/files/f-1?st=a', 'directPlay'));
+      return Promise.resolve(new Response(JSON.stringify({ code: 'playback.limit_reached', status: 429, title: 'x' }), { status: 429, headers: { 'Content-Type': 'application/problem+json' } }));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Quality: Original' }));
+    const select = screen.getByRole('combobox', { name: 'Quality' });
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Original', '4K (2160p)', '1080p', '720p', '480p']);
+    fireEvent.change(select, { target: { value: '480p' } });
+    expect((await screen.findByRole('alert')).textContent).toContain('playback limit');
+    expect(screen.getByRole('button', { name: 'Quality: Original' })).toBeDefined();
+    expect(screen.getByText('Playback: Direct Play')).toBeDefined();
   });
 });
 

@@ -6,6 +6,7 @@ import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { LanguageSelect } from '../player/languages';
+import { maxQualities } from '../player/quality';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useMe } from '../ui/me';
 import { PasswordFields } from './auth';
@@ -17,8 +18,6 @@ type SubtitleMode = NonNullable<PlaybackPrefs['subtitleMode']>;
 
 /** Untertitelmodi in der Reihenfolge der Auswahl; leer gilt wie `forced` (normale Untertitel aus, Forced-Subs nach Regel). */
 const subtitleModes: readonly SubtitleMode[] = ['forced', 'off', 'always', 'foreignAudio'];
-/** Wie `MaxQualities` im Server (keine API-Quelle, bei neuen Werten nachtragen). */
-const maxQualities = ['original', '2160p', '1080p', '720p', '480p'] as const;
 
 /**
  * Titelmelodie für den eigenen User an oder aus (D125). `PUT /users/me` setzt fehlende `playbackPrefs` auf den Standard,

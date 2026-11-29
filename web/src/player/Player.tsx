@@ -8,6 +8,7 @@ import type { ServerEvent } from '../events/sse';
 import { ErrorText } from '../ui/forms';
 import { ticksPerSecond } from '../ui/format';
 import { imageUrl, type ItemDetail } from '../ui/items';
+import { useMe } from '../ui/me';
 import { useSystemInfo } from '../ui/system';
 import { detectDeviceProfile } from './deviceProfile';
 import { loadHls as defaultLoadHls, type HlsLoader } from './hls';
@@ -17,6 +18,8 @@ import { secondsToTicks, startProgressReporter } from './progress';
 import { parseSessionEvent, PlaybackEventTypes } from './sessionEvents';
 import { media as control, useMediaState } from './mediaState';
 import { idleMs, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, type PlayerHeading } from './PlayerControls';
+import { playerQualities, type MaxQuality } from './quality';
+import { QualityMenu } from './QualityMenu';
 import { TrackMenu, type TrackChange } from './TrackMenu';
 import { useViewMode } from './viewMode';
 import './player.css';
@@ -27,7 +30,7 @@ type DecideRequest = components['schemas']['DecideRequest'];
 export function decideBody(itemId: string, uiLanguage: string, input: DecideInput): DecideRequest {
   return {
     itemId,
-    deviceProfile: detectDeviceProfile(),
+    deviceProfile: input.maxResolution === undefined ? detectDeviceProfile() : { ...detectDeviceProfile(), maxResolution: input.maxResolution },
     uiLanguage,
     subtitleOff: input.subtitleOff ?? false,
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
@@ -145,7 +148,7 @@ interface PlayerProps {
 
 /**
  * Der Player auf `/play/$id` (M3 Welle 2, `m3-player-web`): `decide` mit Geräteprofil, UI-Sprache und Position, dann
- * Direct Play oder HLS (`MediaEngine`), Ablauf D35 (`PlaybackMachine`), Spurwechsel (`TrackMenu`). Kein `loop`, nicht
+ * Direct Play oder HLS (`MediaEngine`), Ablauf D35 (`PlaybackMachine`), Spurwechsel (`TrackMenu`), Qualität nur für diese Wiedergabe (`QualityMenu`). Kein `loop`, nicht
  * stumm, kein `navigator.wakeLock` (PLAYBACK „Progress im Pausenzustand“ Folge 1). Wartet auf `stallSeconds` aus
  * `/system/info` (ohne Antwort 10). Bedienung über `PlayerControls` statt `controls`, Ansichten Seite, Browser-Vollbild
  * und Vollbild über `useViewMode`.
@@ -181,6 +184,9 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
   const [view, setView] = useState<PlayerView>({ kind: 'starting' });
   const [decision, setDecision] = useState<DecideResponse | undefined>(undefined);
   const [active, setActive] = useState(true);
+  const [quality, setQuality] = useState<MaxQuality | null>(null);
+  const qualities = playerQualities(useMe().data?.playbackPrefs?.maxQuality);
+  const currentQuality = quality ?? qualities[0] ?? 'original';
   const media = useMediaState(videoRef, Number(item.runtimeSeconds ?? 0) || 0);
   const { mode, setMode } = useViewMode(stageRef, videoRef);
   const itemId = item.id;
@@ -243,6 +249,15 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
 
   const changeTracks = useCallback(async (change: TrackChange) => {
     await machineRef.current?.changeTracks(change);
+  }, []);
+  const changeQuality = useCallback(async (next: MaxQuality) => {
+    const machine = machineRef.current;
+    try {
+      await machine?.changeQuality(next === 'original' ? null : next);
+    } finally {
+      // Die Anzeige folgt dem Automaten: nach abgelehntem `decide` die alte Stufe, nach einem Ladefehler die neue.
+      setQuality((machine?.quality ?? null) as MaxQuality | null);
+    }
   }, []);
   const retry = useCallback(() => {
     void machineRef.current?.retry();
@@ -337,6 +352,14 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
           next={next}
           active={active}
           tracks={decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} />}
+          quality={
+            decision === undefined
+              ? null
+              : {
+                  label: t(`player.quality.levels.${currentQuality}`),
+                  menu: <QualityMenu qualities={qualities} value={currentQuality} onChange={changeQuality} />,
+                }
+          }
         />
         {view.kind !== 'playing' && (
           <div className="player-status">

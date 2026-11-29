@@ -106,12 +106,24 @@
       "speed": "Tempo",
       "rate": "{{rate}}×",
       "pip": "Bild-in-Bild",
-      "view": "Ansicht"
+      "view": "Ansicht",
+      "quality": "Qualität: {{quality}}"
     },
     "views": {
       "page": "Normalbild",
       "window": "Browser-Vollbild",
       "fullscreen": "Vollbild"
+    },
+    "quality": {
+      "label": "Qualität",
+      "hint": "Gilt nur für diese Wiedergabe. Den Standard legst du unter Einstellungen fest.",
+      "levels": {
+        "original": "Original",
+        "2160p": "4K (2160p)",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p"
+      }
     }
   }
 }

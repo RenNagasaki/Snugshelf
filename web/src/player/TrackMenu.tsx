@@ -21,18 +21,11 @@ export function trackLabel(track: TrackOption, t: TFunction, uiLanguage: string)
   return parts.join(' · ');
 }
 
-/**
- * Spurwechsel (D84): Auswahl nur aus `decide` (`audioTracks`, `subtitleTracks`, gewählte Spuren, `subtitleBurned`). Ein
- * Wechsel ruft `decide` mit `sessionId` (über `onChange`), ein 429 lässt die Wiedergabe im alten Modus laufen.
- */
-export function TrackMenu({ decision, onChange }: { readonly decision: DecideResponse; readonly onChange: (change: TrackChange) => Promise<void> }) {
-  const { t, i18n } = useTranslation();
-  const id = useId();
+/** Ein Wechsel über `decide` (Spur, Qualität): sperrt die Auswahl, solange er läuft, und hält seinen Fehler fest. */
+export function usePendingChange<T>(onChange: (value: T) => Promise<void>) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const subtitle = decision.subtitleTracks.find((s) => s.streamId === decision.subtitleStreamId);
-
-  const change = (value: TrackChange) => {
+  const change = (value: T) => {
     setError(null);
     setBusy(true);
     onChange(value)
@@ -43,6 +36,18 @@ export function TrackMenu({ decision, onChange }: { readonly decision: DecideRes
         setBusy(false);
       });
   };
+  return { error, busy, change };
+}
+
+/**
+ * Spurwechsel (D84): Auswahl nur aus `decide` (`audioTracks`, `subtitleTracks`, gewählte Spuren, `subtitleBurned`). Ein
+ * Wechsel ruft `decide` mit `sessionId` (über `onChange`), ein 429 lässt die Wiedergabe im alten Modus laufen.
+ */
+export function TrackMenu({ decision, onChange }: { readonly decision: DecideResponse; readonly onChange: (change: TrackChange) => Promise<void> }) {
+  const { t, i18n } = useTranslation();
+  const id = useId();
+  const { error, busy, change } = usePendingChange(onChange);
+  const subtitle = decision.subtitleTracks.find((s) => s.streamId === decision.subtitleStreamId);
 
   return (
     <div className="player-tracks">

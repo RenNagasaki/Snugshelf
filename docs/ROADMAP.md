@@ -352,8 +352,8 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [x] Seitenwechsel ohne Neulade-Gefühl, Stufe 1 Scrollen (D128: Parameter-Wechsel ohne Sprung, Zurück stellt die Stelle her)
 - [x] Seitenwechsel ohne Neulade-Gefühl, Stufen 2 bis 5 (D128: Vorladen und Loader, Skelette mit CLS < 0,1, Bilder aus dem Cache ohne Einblenden, `server-updated` ohne harten Reload)
 - [ ] TMDB-Key per WebUI: in der Ersteinrichtung und unter Admin › Einstellungen, in der DB, Vorrang vor `Metadata:TmdbApiKey` (D63, aus M2 verschoben)
-- [ ] Player-Vorlage: Merkregal, Lieblingsregal und Playlist unter dem Player (Slot `actions` ohne `PlayAction`, keine API)
-- [ ] Player-Vorlage: Qualitätswahl im Player (`decide` mit `sessionId`, Position und `maxResolution`/`maxBitrate`, nur für diese Wiedergabe, keine API)
+- [x] Player-Vorlage: Merkregal, Lieblingsregal und Playlist unter dem Player (Slot `actions` ohne `PlayAction`, keine API)
+- [x] Player-Vorlage: Qualitätswahl im Player (`decide` mit `sessionId`, Position und `maxResolution`/`maxBitrate`, nur für diese Wiedergabe, keine API)
 - [ ] Player-Vorlage: Nächste Folge automatisch, Einstellung `autoplayNext`, `GET /items/{id}/next` (D130)
 - [ ] Player-Vorlage: Intro-Marken aus Kapiteln und „Intro überspringen“, Tabelle `MediaMarker`, `markers[]` in `decide` (D131)
 - [ ] Player-Vorlage: Spike „Auf Gerät streamen“ (Cast-SDK und CSP, Secure Context, AirPlay mit hls.js, Profil und Session des Empfängers, D132), Ergebnis in PLAYBACK

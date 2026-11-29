@@ -13,6 +13,8 @@ export interface DecideInput {
   readonly audioStreamId?: string;
   readonly subtitleStreamId?: string;
   readonly subtitleOff?: boolean;
+  /** Höchste Auflösung nur für diese Wiedergabe (`MaxQualities`, `deviceProfile.maxResolution`), fehlt = Original. */
+  readonly maxResolution?: string;
 }
 
 /** Meldungen an den User (Texte `player.messages.<name>`). */
@@ -102,6 +104,7 @@ export class PlaybackMachine {
   private timer: number | undefined;
   private left = false;
   private lastPosition = 0;
+  private maxResolution: string | undefined;
 
   constructor(private readonly deps: PlaybackMachineDeps) {
     this.timers = deps.timers ?? defaultTimers;
@@ -175,13 +178,41 @@ export class PlaybackMachine {
 
   /** Spurwechsel: `decide` mit `sessionId`, Spur und aktueller Position. Fehler gehen an den Aufrufer, die Wiedergabe läuft weiter. */
   async changeTracks(change: Pick<DecideInput, 'audioStreamId' | 'subtitleStreamId' | 'subtitleOff'>): Promise<void> {
+    await this.redecide(change);
+  }
+
+  /**
+   * Qualitätswahl im Player: `decide` mit `sessionId`, aktueller Position und `maxResolution` (`null` = Original). Gilt
+   * für diese Wiedergabe, auch für spätere `decide` im Ablauf D35. Scheitert `decide`, bleibt die alte Qualität.
+   */
+  async changeQuality(maxResolution: string | null): Promise<void> {
+    if (this.decision === undefined || this.left) return;
+    const previous = this.maxResolution;
+    this.maxResolution = maxResolution ?? undefined;
+    try {
+      await this.redecide({});
+    } catch (error) {
+      this.maxResolution = previous;
+      throw error;
+    }
+  }
+
+  get quality(): string | null {
+    return this.maxResolution ?? null;
+  }
+
+  /** `decide` mit `sessionId` und aktueller Position; gleiche URL (z. B. Text-Untertitel bei Direct Play) lädt nicht neu. */
+  private async redecide(change: DecideInput): Promise<void> {
     const decision = this.decision;
     if (decision === undefined || this.left) return;
     const position = this.deps.position();
-    const next = await this.deps.decide({ sessionId: decision.sessionId, positionTicks: position, ...change });
+    const next = await this.decide({ sessionId: decision.sessionId, positionTicks: position, ...change });
     if (this.isLeft()) return;
-    // Gleiche URL (z. B. Text-Untertitel bei Direct Play): nicht neu laden, nur Spuren übernehmen.
     await this.adopt(next, position, next.streamUrl !== decision.streamUrl || next.mode !== decision.mode);
+  }
+
+  private decide(input: DecideInput): Promise<DecideResponse> {
+    return this.deps.decide(this.maxResolution === undefined ? input : { ...input, maxResolution: this.maxResolution });
   }
 
   /** Seite verlassen: letzter Progress, dann `DELETE /sessions/{id}` (D35, CON-2). */
@@ -206,7 +237,7 @@ export class PlaybackMachine {
 
   private async begin(input: DecideInput): Promise<void> {
     try {
-      const decision = await this.deps.decide(input);
+      const decision = await this.decide(input);
       if (this.left) return;
       await this.adopt(decision, Number(decision.startPositionTicks));
     } catch (error) {
@@ -296,7 +327,7 @@ export class PlaybackMachine {
   /** `decide` mit `sessionId` für frische URLs (oder eine andere Version nach einem Grabstein). */
   private async refresh(decision: DecideResponse, mediaGone: boolean): Promise<void> {
     try {
-      const next = await this.deps.decide({ sessionId: decision.sessionId, positionTicks: this.lastPosition });
+      const next = await this.decide({ sessionId: decision.sessionId, positionTicks: this.lastPosition });
       if (this.left) return;
       await this.adopt(next, this.lastPosition);
     } catch (error) {

@@ -317,6 +317,36 @@ describe('PlaybackMachine: Spurwechsel und Verlassen', () => {
     expect(h.calls.load).toHaveLength(1);
   });
 
+  it('Qualitätswahl: decide mit sessionId, Position und maxResolution; neue URL lädt neu, gilt auch für späteres decide', async () => {
+    const transcode = decision({ mode: 'transcode', streamUrl: 'api/v1/stream/s-1/t/master.m3u8' });
+    const h = harness({ decides: [decision(), transcode, transcode, transcode], sessions: [session('active'), session('active')] });
+    await h.machine.start();
+    h.setPosition(300_000_000);
+    await h.machine.changeQuality('720p');
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 300_000_000, maxResolution: '720p' });
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/t/master.m3u8', startTicks: 300_000_000 });
+    expect(h.machine.quality).toBe('720p');
+
+    await h.machine.changeTracks({ subtitleOff: true });
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 300_000_000, subtitleOff: true, maxResolution: '720p' });
+    expect(h.calls.load).toHaveLength(2);
+
+    await h.machine.changeQuality(null);
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 300_000_000 });
+    expect(h.machine.quality).toBeNull();
+  });
+
+  it('Qualitätswahl scheitert: wirft, alte Qualität und Wiedergabe bleiben', async () => {
+    const h = harness({ decides: [decision(), apiError(429, 'playback.limit_reached'), decision()] });
+    await h.machine.start();
+    await expect(h.machine.changeQuality('480p')).rejects.toBeInstanceOf(ApiError);
+    expect(h.machine.quality).toBeNull();
+    expect(h.last()?.kind).toBe('playing');
+    expect(h.calls.load).toHaveLength(1);
+    await h.machine.changeTracks({ subtitleOff: true });
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 0, subtitleOff: true });
+  });
+
   it('Verlassen: letzter Progress, dann DELETE; danach keine Reaktion mehr', async () => {
     const h = harness();
     await h.machine.start();

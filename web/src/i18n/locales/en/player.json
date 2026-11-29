@@ -106,12 +106,24 @@
       "speed": "Speed",
       "rate": "{{rate}}×",
       "pip": "Picture in picture",
-      "view": "View"
+      "view": "View",
+      "quality": "Quality: {{quality}}"
     },
     "views": {
       "page": "In page",
       "window": "Browser window",
       "fullscreen": "Full screen"
+    },
+    "quality": {
+      "label": "Quality",
+      "hint": "Only for this playback. Set the default in your settings.",
+      "levels": {
+        "original": "Original",
+        "2160p": "4K (2160p)",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p"
+      }
     }
   }
 }

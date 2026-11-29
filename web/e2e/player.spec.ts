@@ -54,9 +54,10 @@ const json = (route: Route, body: unknown, status = 200) => route.fulfill({ stat
  * `decide`-Aufrufe zurück.
  */
 async function mockPlayback(streamStatus: number, session: Record<string, unknown>) {
-  const counter = { decide: 0, getSession: 0 };
+  const counter = { decide: 0, getSession: 0, bodies: [] as Record<string, unknown>[] };
   await page.route('**/api/v1/playback/decide', async (route) => {
     counter.decide += 1;
+    counter.bodies.push(route.request().postDataJSON() as Record<string, unknown>);
     await json(route, {
       sessionId: fakeSession,
       mode: 'remux',
@@ -114,6 +115,50 @@ test('Admin-Stopp (Stopped) → „Wiedergabe wurde beendet“', async () => {
   await openPlayer();
   await expect(page.getByRole('alert').filter({ hasText: 'Playback was stopped.' })).toBeVisible();
   expect(counter.decide).toBe(1);
+});
+
+test('Unter dem Player: Regal-Knöpfe und Playlist, kein Abspielknopf; Lieblingsregal schaltet um', async () => {
+  await mockPlayback(429, { state: 'dormant', blockedBy: 'limit' });
+  await openPlayer();
+  const status = page.getByRole('group', { name: 'Your status' });
+  const topShelf = status.getByRole('button', { name: 'Top shelf' });
+  await expect(topShelf).toHaveAttribute('aria-pressed', 'false');
+  await expect(status.getByRole('button', { name: 'To-watch shelf' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Playlist', exact: true })).toBeVisible();
+  await expect(page.locator('.player-actions').getByRole('link', { name: 'Play' })).toHaveCount(0);
+
+  const saved = page.waitForResponse((r) => r.url().includes(`/items/${episodeId}/state`) && r.request().method() === 'PUT');
+  await topShelf.click();
+  expect((await saved).ok()).toBe(true);
+  await expect(topShelf).toHaveAttribute('aria-pressed', 'true');
+  const detail = await api.get(`api/v1/items/${episodeId}`, { headers: { authorization } });
+  expect(((await detail.json()) as { userState: { favorite: boolean } }).userState.favorite).toBe(true);
+  await expectNoAxeViolations(page);
+
+  const reset = page.waitForResponse((r) => r.url().includes(`/items/${episodeId}/state`) && r.request().method() === 'PUT');
+  await topShelf.click();
+  expect((await reset).ok()).toBe(true);
+  await expect(topShelf).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Qualität im Player: Original zuerst, Wechsel ruft decide mit sessionId, Position und maxResolution', async () => {
+  const counter = await mockPlayback(429, { state: 'dormant', blockedBy: 'limit' });
+  await openPlayer();
+  await expect(page.getByRole('alert').filter({ hasText: 'The playback limit is reached.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Quality: Original' }).click();
+  const select = page.getByRole('combobox', { name: 'Quality' });
+  await expect(select.locator('option')).toHaveText(['Original', '4K (2160p)', '1080p', '720p', '480p']);
+  await expect(select).toHaveValue('original');
+  await expectNoAxeViolations(page);
+
+  await select.selectOption('720p');
+  await expect(page.getByRole('button', { name: 'Quality: 720p' })).toBeVisible();
+  expect(counter.decide).toBe(2);
+  const [first, second] = counter.bodies as [Record<string, unknown>, Record<string, unknown>];
+  expect((first.deviceProfile as Record<string, unknown>).maxResolution).toBeUndefined();
+  expect(second.sessionId).toBe(fakeSession);
+  expect(typeof second.positionTicks).toBe('number');
+  expect((second.deviceProfile as Record<string, unknown>).maxResolution).toBe('720p');
 });
 
 test('Spurwahl je Serie: speichern, neu laden, zurücksetzen', async () => {
