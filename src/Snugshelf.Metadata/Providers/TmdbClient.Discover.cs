@@ -120,7 +120,7 @@ public sealed partial class TmdbClient
                     : $"discover/movie?{AnimeFilter}&sort_by=popularity.desc&{dateField}.lte={day}&{dateField}.gte={Day(today.AddDays(-60))}",
             };
         }
-        var regionPart = $"region={Uri.EscapeDataString(region)}";
+        var cinemaFirstRun = $"&primary_release_date.gte={Day(today.AddYears(-1))}&with_release_type=2%7C3&region={Uri.EscapeDataString(region)}";
         return (kind, list) switch
         {
             (_, DiscoverList.Trending) => $"trending/{media}/week",
@@ -129,11 +129,10 @@ public sealed partial class TmdbClient
             // movie/now_playing filtert nur auf den Kinostart in der Region und nimmt so Wiederaufführungen alter Filme mit.
             // Die Grenze auf die Erstaufführung lässt Festival-Premieren mit späterem Kinostart drin.
             (DiscoverKind.Movie, DiscoverList.NowPlaying) =>
-                $"discover/movie?sort_by=popularity.desc&release_date.gte={Day(today.AddDays(-60))}&release_date.lte={day}"
-                + $"&primary_release_date.gte={Day(today.AddYears(-1))}&with_release_type=2%7C3&{regionPart}",
-            // movie/upcoming listet auch Wiederaufführungen alter Filme, deshalb nur Erstaufführungen mit Kinostart in der Region.
+                $"discover/movie?sort_by=popularity.desc&release_date.gte={Day(today.AddDays(-60))}&release_date.lte={day}{cinemaFirstRun}",
+            // Wie NowPlaying: movie/upcoming listet auch Wiederaufführungen alter Filme.
             (DiscoverKind.Movie, DiscoverList.Upcoming) =>
-                $"discover/movie?sort_by=popularity.desc&primary_release_date.gte={day}&with_release_type=2%7C3&{regionPart}",
+                $"discover/movie?sort_by=popularity.desc&release_date.gte={day}{cinemaFirstRun}",
             (DiscoverKind.Show, DiscoverList.NowPlaying) => "tv/on_the_air",
             (DiscoverKind.Show, DiscoverList.Upcoming) => $"discover/tv?sort_by=popularity.desc&first_air_date.gte={day}",
             _ => null,
