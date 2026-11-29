@@ -1,6 +1,6 @@
 {
   "discover": {
-    "title": "Entdecken",
+    "title": "Stöbern",
     "category": "Bereich",
     "list": "Liste",
     "kind": "Art",
@@ -38,13 +38,14 @@
     "results": "Titel",
     "none": "Keine Titel in dieser Liste.",
     "more": "Mehr laden",
-    "loadingMore": "Lade mehr …",
-    "add": "{{title}} auf die Merkliste",
-    "remove": "{{title}} von der Merkliste nehmen",
+    "loadingMore": "Lädt mehr …",
+    "add": "{{title}} ins Merkregal stellen",
+    "remove": "{{title}} aus dem Merkregal nehmen",
     "open": "{{title}} öffnen",
-    "onShelf": "Im Regal",
+    "onShelf": "Steht in deinem Regal",
     "wishes": "Noch nicht im Regal",
-    "source": "Listen, Titel und Poster von TMDB."
+    "source": "Listen, Titel und Poster von TMDB.",
+    "lead": "Was es gerade gibt, auch außerhalb deines Regals."
   },
   "errors": {
     "discover": {

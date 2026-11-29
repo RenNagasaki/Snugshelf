@@ -5,10 +5,12 @@
   gap: 1.25rem;
 }
 
+/* Je Gruppe (Bereich, Liste, Art) eine eigene Zeile, sonst fließen die Pillen ineinander. */
 .discover-filters {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 
 .discover-grid {
@@ -39,28 +41,18 @@
   width: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tile);
   background: var(--surface-2);
 }
 
-.discover-poster.media-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2rem;
-  border: 1px solid var(--border);
+/* Platzhalter ohne Poster: `media-fallback` aus media.css; ohne `.media` fehlt sonst das Abschneiden langer Titel. */
+.discover-poster.media-fallback {
+  overflow: hidden;
 }
 
-.discover-badge {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  padding: 0.125rem 0.5rem;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 0.75rem;
-  font-weight: 600;
+.discover-card .tag {
+  align-self: flex-start;
+  margin-top: 0.25rem;
 }
 
 .discover-action {

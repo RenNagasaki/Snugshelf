@@ -428,8 +428,10 @@ main > .banner:first-child {
 }
 
 @media (max-width: 49.99rem) {
+  /* Kopfzeile nur so hoch wie ihr Inhalt; bei kurzem Inhalt streckt sonst das Raster beide Zeilen auf 100vh. */
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .app-shell::before {

@@ -54,6 +54,15 @@ export function posterTone(title: string): number {
   return (sum % posterTones) + 1;
 }
 
+/** Fläche ohne Bild mit dem Titel darauf (Poster-Kachel der Vorlage), für Screenreader verborgen. */
+export function PosterFallback({ title, className }: { readonly title: string; readonly className: string }) {
+  return (
+    <div className={`${className} media-fallback poster-tone-${String(posterTone(title))}`} aria-hidden="true">
+      <span>{title}</span>
+    </div>
+  );
+}
+
 /**
  * Bild eines Items (ROADMAP M2 „0c WebUI“): `srcset` aus den festen Breiten des Servers (ARCHITECTURE §5), darunter
  * der BlurHash als Platzhalter, bis das Bild geladen ist. Keine Inline-Styles (CSP): Größe und Lage über Klassen.
@@ -91,9 +100,7 @@ export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ra
         <span>{alt.slice(0, 1)}</span>
       </div>
     ) : (
-      <div className={`${classes} media-fallback poster-tone-${String(posterTone(fallbackTitle))}`} aria-hidden="true">
-        <span>{fallbackTitle}</span>
-      </div>
+      <PosterFallback title={fallbackTitle} className={classes} />
     );
   const imgClasses = ['media-img', loaded ? 'media-loaded' : null, instant ? 'media-instant' : null].filter(Boolean).join(' ');
   return (

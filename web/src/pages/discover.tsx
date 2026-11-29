@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { animeKinds, discoverCategories, discoverListQuery, discoverLists, discoverSelection, type DiscoverSearch } from '../discover/discover';
 import { DiscoverCard } from '../discover/DiscoverCard';
+import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { keepScroll } from '../ui/scroll';
 import { PosterGridBones, Skeleton } from '../ui/Skeleton';
 
-/** `/discover` (D127): aktuelle Filme, Serien und Anime von TMDB durchstöbern und auf die Merkliste setzen. */
+/** `/discover` (D127, „Stöbern“): aktuelle Filme, Serien und Anime von TMDB durchstöbern und ins Merkregal stellen. */
 export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
   const { t } = useTranslation();
   const { api } = useServices();
@@ -28,7 +29,7 @@ export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
   });
   return (
     <section className="discover-page" aria-labelledby="discover-title">
-      <h2 id="discover-title">{t('discover.title')}</h2>
+      <PageHeader id="discover-title" title={t('discover.title')} lead={t('discover.lead')} />
       <div className="discover-filters">
         <div className="segmented" role="group" aria-label={t('discover.category')}>
           {discoverCategories.map((c) => (

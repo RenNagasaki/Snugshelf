@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
+import { Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
+import { PosterFallback } from '../ui/Image';
 import { imageUrl } from '../ui/items';
 import { useToggleWatchlist, type DiscoverEntry } from './discover';
 import './discover.css';
@@ -9,9 +11,7 @@ import './discover.css';
 function Poster({ entry }: { readonly entry: DiscoverEntry }) {
   const { baseUrl } = useServices();
   return entry.posterUrl === null ? (
-    <div className="discover-poster media-empty" aria-hidden="true">
-      <span>{entry.title.slice(0, 1)}</span>
-    </div>
+    <PosterFallback title={entry.title} className="discover-poster" />
   ) : (
     <img className="discover-poster" src={imageUrl(baseUrl, entry.posterUrl)} alt="" loading="lazy" />
   );
@@ -35,7 +35,6 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
             <Poster entry={entry} />
           </Link>
         )}
-        {entry.itemId !== null && <span className="discover-badge">{t('discover.onShelf')}</span>}
         <button
           type="button"
           className="card-action discover-action"
@@ -52,6 +51,7 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
       </div>
       <h3 className="discover-title">{entry.title}</h3>
       {meta !== '' && <p className="discover-meta">{meta}</p>}
+      {entry.itemId !== null && <Tag tone="ok">{t('discover.onShelf')}</Tag>}
       {entry.overview !== null && <p className="discover-overview">{entry.overview}</p>}
       <ErrorText error={toggle.error} />
     </article>
