@@ -23,7 +23,7 @@
   },
   "browse": {
     "hubs": {
-      "recently-added": "Zuletzt hinzugefügt in {{library}}",
+      "recently-added": "Frisch eingeräumt in {{library}}",
       "continue-watching": "Griffbereit",
       "next-up": "Nächste Folge",
       "soon-deleted": "Bald gelöscht",

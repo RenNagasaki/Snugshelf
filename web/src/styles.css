@@ -316,6 +316,12 @@ a:hover {
   text-decoration: none;
 }
 
+/* Freier Platz eines Regal-Links, solange die Bibliotheken laden (`LibraryNav`). */
+.sidebar-slot {
+  display: block;
+  min-height: 44px;
+}
+
 .sidebar-panel a:hover {
   background: var(--surface);
   color: var(--text);
@@ -350,6 +356,9 @@ a:hover {
   justify-content: flex-end;
   gap: var(--space-3);
   padding: var(--space-5) var(--space-6) 0;
+  /* Höhe der Knöpfe (44px) von Anfang an: Suche und Profil erscheinen erst nach der Anmeldeprüfung (CLS, D128). */
+  box-sizing: content-box;
+  min-height: 44px;
 }
 
 .app-topbar a.button.rearrange {
@@ -363,6 +372,8 @@ a:hover {
 }
 
 button.avatar {
+  /* Block: leer (Name lädt noch) stünde der Knopf als Inline-Block auf der Grundlinie, die Leiste würde höher. */
+  display: block;
   width: 44px;
   height: 44px;
   padding: 0;

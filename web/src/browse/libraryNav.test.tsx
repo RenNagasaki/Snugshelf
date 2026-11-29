@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
-import { LibraryNav } from './LibraryNav';
+import { LibraryNav, readLibraryCount, rememberLibraryCount } from './LibraryNav';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
@@ -17,8 +17,7 @@ const libraries = [
   { id: 'x', name: 'Old', deletingAt: '2026-11-01T00:00:00Z' },
 ];
 
-function renderNav(path = '/') {
-  const fetch = () => Promise.resolve(json(libraries));
+function renderNav(path = '/', fetch: () => Promise<Response> = () => Promise.resolve(json(libraries))) {
   const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
   const root = createRootRoute({
     component: () => (
@@ -33,7 +32,7 @@ function renderNav(path = '/') {
   const home = createRoute({ getParentRoute: () => root, path: '/', component: () => <h2>home</h2> });
   const library = createRoute({ getParentRoute: () => root, path: '/library/$id', component: () => <h2>library</h2> });
   const router = createRouter({ routeTree: root.addChildren([home, library]), history: createMemoryHistory({ initialEntries: [path] }) });
-  render(
+  return render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <RouterProvider router={router} />
@@ -48,6 +47,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
 
 describe('Bibliotheken in der Hauptnavigation', () => {
@@ -62,5 +62,43 @@ describe('Bibliotheken in der Hauptnavigation', () => {
     renderNav('/library/a');
     expect((await screen.findByRole('link', { name: 'Anime' })).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Movies' }).getAttribute('aria-current')).toBeNull();
+  });
+});
+
+describe('Platz der Regale beim Laden (D128, CLS)', () => {
+  it('while loading, reserves one slot per library remembered from the last load', async () => {
+    rememberLibraryCount(3);
+    const { container } = renderNav('/', () => new Promise<Response>(() => undefined));
+    await screen.findByRole('navigation', { name: 'Main' });
+    expect(container.querySelectorAll('.sidebar-slot[aria-hidden="true"]')).toHaveLength(3);
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('after loading, remembers the visible libraries only and drops the slots', async () => {
+    rememberLibraryCount(5);
+    const { container } = renderNav();
+    await screen.findByRole('link', { name: 'Anime' });
+    expect(container.querySelectorAll('.sidebar-slot')).toHaveLength(0);
+    expect(readLibraryCount()).toBe(2);
+  });
+
+  it('on an error, keeps no empty slots', async () => {
+    rememberLibraryCount(2);
+    const { container } = renderNav('/', () => Promise.resolve(new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } })));
+    await waitFor(() => {
+      expect(container.querySelectorAll('.sidebar-slot')).toHaveLength(0);
+    });
+    expect(readLibraryCount()).toBe(2);
+  });
+
+  it('reads nothing usable as no reservation', () => {
+    const storage = (value: string | null) => ({ getItem: () => value });
+    expect(readLibraryCount(storage(null))).toBe(0);
+    expect(readLibraryCount(storage('abc'))).toBe(0);
+    expect(readLibraryCount(storage('-2'))).toBe(0);
+    expect(readLibraryCount(storage('1.5'))).toBe(0);
+    expect(readLibraryCount(storage('999'))).toBe(50);
+    expect(readLibraryCount({ getItem: () => { throw new Error('denied'); } })).toBe(0);
+    expect(readLibraryCount(null)).toBe(0);
   });
 });
