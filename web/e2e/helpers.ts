@@ -16,12 +16,23 @@ export async function signIn(page: Page, name: string, password: string) {
  * Setup, Login, Einlösen und Passwortwechsel teilen sich je Server und IP das Limit `auth` (Standard 10 je Minute).
  * serve.mjs und die CI heben es für die E2E an (D69). Läuft ein Server mit dem Standard, kommen die Abläufe darüber:
  * nach 429 im nächsten Fenster erneut absenden (abgelehnte Requests verbrauchen keine Erlaubnis), bis zu 90 s.
+ * Nur nach einem 429 erneut absenden: Während der Request läuft, ist der Knopf deaktiviert, ein zweiter Klick wartete
+ * dort bis zum Test-Timeout (CI 2026-11-29, ein 20-s-Login wurde so zum roten Test).
  */
 export async function submitPastRateLimit(button: Locator, done: Locator) {
-  await expect(async () => {
-    if (!(await done.isVisible())) await button.click();
-    await expect(done).toBeVisible({ timeout: 3_000 });
-  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 90_000 });
+  const page = button.page();
+  const deadline = Date.now() + 90_000;
+  for (;;) {
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/api/v1/'), { timeout: 60_000 });
+    await button.click();
+    const response = await answered;
+    if (response.status() !== 429) break;
+    const waitMs = Math.max(1, Number(response.headers()['retry-after'] ?? '5')) * 1_000;
+    expect(Date.now() + waitMs, 'Rate-Limit auth nach 90 s noch nicht frei').toBeLessThan(deadline);
+    await expect(button).toBeEnabled();
+    await page.waitForTimeout(waitMs);
+  }
+  await expect(done).toBeVisible({ timeout: 60_000 });
 }
 
 /** Meldet an und gibt das Bearer-Token zurück, das die WebUI danach sendet (für API-Abfragen wie eine App, ohne zweite Anmeldung). */

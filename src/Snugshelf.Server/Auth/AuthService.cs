@@ -56,6 +56,7 @@ public sealed partial class AuthService(
     public const string RefreshReuseNoticeCode = "auth.refresh_reuse";
 
     private const int FamilyStripes = 64;
+    private const int MaxLoginAttempts = 3;
     private readonly SemaphoreSlim[] _familyLocks = Enumerable.Range(0, FamilyStripes).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
     private TimeSpan ReuseInterval => TimeSpan.FromSeconds(settings.Auth.RefreshReuseSeconds);
@@ -74,35 +75,56 @@ public sealed partial class AuthService(
 
         var ip = address?.ToString();
         var audit = services.GetRequiredService<SecurityAuditService>();
-        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var nameKey = User.NormalizeName(userName);
-        var user = await db.Users.SingleOrDefaultAsync(u => u.NameKey == nameKey, cancellationToken).ConfigureAwait(false);
-        var passwordOk = hasher.Verify(password, user is { IsSystem: false } ? user.PasswordHash : null);
-        if (user is null || !passwordOk)
+        string? verifiedHash = null;
+        for (var attempt = 1; ; attempt++)
         {
-            throttle.RecordFailure(throttleKey);
-            await audit.RecordLoginFailedAsync(user?.Id, user is null ? userName : null, ip, "credentials", cancellationToken).ConfigureAwait(false);
-            return AuthResult.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.InvalidCredentials, "Wrong user name or password.");
-        }
-        throttle.RecordSuccess(throttleKey);
-        if (user.Disabled)
-        {
-            await audit.RecordLoginFailedAsync(user.Id, null, ip, "disabled", cancellationToken).ConfigureAwait(false);
-            return AuthResult.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.UserDisabled, "This account is disabled.");
-        }
+            await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+            var user = await db.Users.SingleOrDefaultAsync(u => u.NameKey == nameKey, cancellationToken).ConfigureAwait(false);
+            // Ein neuer Versuch prüft das Passwort nur erneut, wenn sich der Hash inzwischen geändert hat.
+            var passwordOk = user is { IsSystem: false } && verifiedHash is not null && user.PasswordHash == verifiedHash
+                || hasher.Verify(password, user is { IsSystem: false } ? user.PasswordHash : null);
+            if (user is null || !passwordOk)
+            {
+                throttle.RecordFailure(throttleKey);
+                await audit.RecordLoginFailedAsync(user?.Id, user is null ? userName : null, ip, "credentials", cancellationToken).ConfigureAwait(false);
+                return AuthResult.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.InvalidCredentials, "Wrong user name or password.");
+            }
+            verifiedHash = user.PasswordHash;
+            throttle.RecordSuccess(throttleKey);
+            if (user.Disabled)
+            {
+                await audit.RecordLoginFailedAsync(user.Id, null, ip, "disabled", cancellationToken).ConfigureAwait(false);
+                return AuthResult.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.UserDisabled, "This account is disabled.");
+            }
 
-        var now = time.GetUtcNow();
-        if (hasher.NeedsRehash(user.PasswordHash))
-            user.PasswordHash = hasher.Hash(password);
-        var (target, clockJump) = await ResolveDeviceAsync(db, user, device, now, cancellationToken).ConfigureAwait(false);
-        var (refreshToken, refreshRow) = NewRefreshToken(target.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
-        db.RefreshTokens.Add(refreshRow);
-        user.LastLoginAt = now;
-        user.LastActivityAt = now;
-        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.Login, new JsonObject { ["deviceId"] = target.Id.ToString() }, user.Id, Ip: ip), now);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        // Neues Device: Der Cache-Eintrag des Users kennt es noch nicht.
-        cache.Invalidate(user.Id);
+            var now = time.GetUtcNow();
+            if (hasher.NeedsRehash(user.PasswordHash))
+                user.PasswordHash = hasher.Hash(password);
+            var (target, clockJump) = await ResolveDeviceAsync(db, user, device, now, cancellationToken).ConfigureAwait(false);
+            var (refreshToken, refreshRow) = NewRefreshToken(target.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
+            db.RefreshTokens.Add(refreshRow);
+            user.LastLoginAt = now;
+            user.LastActivityAt = now;
+            SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.Login, new JsonObject { ["deviceId"] = target.Id.ToString() }, user.Id, Ip: ip), now);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxLoginAttempts)
+            {
+                // Ein paralleler Login desselben Users (oder eine Admin-Änderung) hat User oder Device gerade gespeichert.
+                continue;
+            }
+            // Neues Device: Der Cache-Eintrag des Users kennt es noch nicht.
+            cache.Invalidate(user.Id);
+            return await LoggedInAsync(user, target.Id, refreshToken, refreshRow.ExpiresAt, clockJump, now, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<AuthResult> LoggedInAsync(User user, Guid deviceId, string refreshToken, DateTimeOffset refreshExpiresAt,
+        DateTimeOffset? clockJump, DateTimeOffset now, CancellationToken cancellationToken)
+    {
 
         if (clockJump is { } revokedAt)
         {
@@ -111,7 +133,7 @@ public sealed partial class AuthService(
                 $"A device was revoked at {revokedAt:O}, which is after the current server time {now:O}. The server clock jumped back.",
                 cancellationToken).ConfigureAwait(false);
         }
-        return AuthResult.Ok(Tokens(user, target.Id, refreshToken, refreshRow.ExpiresAt));
+        return AuthResult.Ok(Tokens(user, deviceId, refreshToken, refreshExpiresAt));
     }
 
     public async Task<AuthResult> RefreshAsync(string? refreshToken, IPAddress? address, CancellationToken cancellationToken)
