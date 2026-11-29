@@ -1,7 +1,7 @@
 # Sprache der Oberfläche
 
 Gilt für alle sichtbaren Texte der WebUI (`web/src/i18n/locales/de/`), auch für Fehler, Leerzustände, Dialoge,
-Tooltips und neue Features. Englisch folgt eigenen Regeln und ist hier nicht erfasst.
+Tooltips und neue Features. Englisch (`locales/en/`) folgt demselben Bild, Glossar am Ende.
 
 ## Bild und Tonfall
 
@@ -56,3 +56,31 @@ Die Sammlung ist ein Regal. Titel stehen darin, werden eingeräumt, herausgenomm
 | Benutzer | Rolle ohne Admin-Rechte | User |
 | Nicht zugeordnet | Dateien ohne Treffer bei den Metadaten | Ungematcht |
 | Zuordnung korrigieren | manuell einen Metadaten-Treffer wählen | Fix-Match |
+
+## Englisch
+
+Gleiches Bild, gleiche Grenzen, knapp und freundlich, ohne „Please“. Die Verwaltung bleibt technisch
+(Library, Scan, Metadata, User, Unmatched, Fix match). E2E sucht englische Texte: Neue Namen sollen keinen anderen
+Link- oder Knopfnamen als Teilstring enthalten (sonst sucht der Test mit `exact: true`).
+
+| Deutsch | Englisch | Nicht verwenden |
+|---|---|---|
+| Regal / Regale | shelf / Shelves | Libraries (außer in der Verwaltung) |
+| Fach / Fächer | section / Sections | module, widget |
+| Regal umräumen | Rearrange shelf | Customize home |
+| Merkregal | To-watch shelf | Watchlist |
+| Lieblingsregal | Top shelf | Favorites |
+| Ins Merkregal / aus dem Merkregal nehmen | Put … on the to-watch shelf / Take … off the to-watch shelf | Add to watchlist |
+| Im Lieblingsregal (Karte) | On the top shelf | Favorite |
+| Herausnehmen | Take out | Remove (wo nichts gelöscht wird) |
+| Stöbern | Browse | Discover |
+| Steht in deinem Regal / Noch nicht im Regal | On your shelf / Not on the shelf yet | In library |
+| Frisch eingeräumt | Fresh on the shelf | Recently added |
+| Eingeräumt am (Sortierung) | Date shelved | Date added |
+| Griffbereit | Within reach | Continue watching |
+| Nächste Folge | Next up | |
+| Bald gelöscht | Up for deletion | Leaving soon |
+| Einstellungen (eigenes Konto) | Settings | Account (als Seitenname) |
+| Server-Einstellungen (Verwaltung) | Server settings | Settings |
+| Verwaltung | Administration, Knopf „Admin“ | |
+| Folge | episode | |

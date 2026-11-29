@@ -5,7 +5,7 @@
     "adminOnly": "This page is for admins only."
   },
   "nav": {
-    "discover": "Discover",
+    "discover": "Browse",
     "label": "Main navigation",
     "logout": "Sign out",
     "profile": "Profile and settings for {{name}}",
@@ -15,7 +15,7 @@
     "adminButton": "Admin",
     "menu": "Menu",
     "backToApp": "Back to app",
-    "shelves": "Libraries",
+    "shelves": "Shelves",
     "mine": "My media",
     "settingsGroup": "My account",
     "accountSettings": "Settings",
@@ -46,28 +46,28 @@
     "manual": "Selected – press Ctrl+C (Mac: ⌘+C) to copy."
   },
   "errors": {
-    "generic": "That did not work (HTTP {{status}}).",
-    "network": "The server cannot be reached.",
+    "generic": "That did not work (HTTP {{status}}). Try again.",
+    "network": "The server cannot be reached. Check the connection and reload the page.",
     "request": {
-      "rate_limited": "Too many requests. Please wait a moment.",
+      "rate_limited": "Too many requests at once. Wait a moment and try again.",
       "invalid": "The request is not valid.",
-      "not_found": "Not found.",
+      "not_found": "Not found. It may have been removed in the meantime.",
       "method_not_allowed": "This action is not allowed here.",
       "not_acceptable": "The server cannot deliver this response format.",
-      "conflict": "This conflicts with the current state. Please reload.",
+      "conflict": "This was changed in the meantime. Reload the page and try again.",
       "too_large": "The request is too large.",
       "unsupported_media_type": "The request format is not supported.",
-      "not_implemented": "This is not available yet."
+      "not_implemented": "This does not exist yet."
     },
     "server": {
       "internal_error": "An error occurred on the server.",
-      "unavailable": "The server is not available right now. Please try again later."
+      "unavailable": "The server is not available right now. Try again later."
     }
   },
   "cards": {
     "marks": "Status",
     "watched": "Watched",
-    "favorite": "Favorite",
+    "favorite": "On the top shelf",
     "unwatched_one": "{{count}} unwatched episode",
     "unwatched_other": "{{count}} unwatched episodes",
     "progress": "{{percent}} % watched",

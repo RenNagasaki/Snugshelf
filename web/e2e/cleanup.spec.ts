@@ -91,7 +91,7 @@ test('Regel aus Vorlage anlegen, Bedingungen ersetzen, Vorschau, scharf schalten
   await expect(page.locator('.job-status').filter({ hasText: 'Succeeded' })).toBeVisible({ timeout: 60_000 });
 });
 
-test('Kandidaten warten 7 Tage, Hub „Leaving soon“ und Banner zeigen sie', async () => {
+test('Kandidaten warten 7 Tage, Hub „Up for deletion“ und Banner zeigen sie', async () => {
   await tab('Candidates').click();
   const table = page.getByRole('table', { name: 'Candidates' });
   const deleteAt = new Date(Date.now() + 7 * 24 * 3600 * 1000).toLocaleDateString('en-US');
@@ -103,7 +103,7 @@ test('Kandidaten warten 7 Tage, Hub „Leaving soon“ und Banner zeigen sie', a
   }
 
   await page.goto('');
-  const hub = page.getByRole('region', { name: 'Leaving soon' });
+  const hub = page.getByRole('region', { name: 'Up for deletion' });
   for (const title of titles) await expect(hub.getByRole('article', { name: title })).toBeVisible();
 
   await page.goto('admin/cleanup/candidates');

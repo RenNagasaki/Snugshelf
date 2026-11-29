@@ -129,7 +129,7 @@ test('Fix-Match eines ungematchten Items per ID-Eingabe', async () => {
 });
 
 test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () => {
-  await openAdmin(page, 'Settings');
+  await openAdmin(page, 'Server settings');
   const server = page.getByLabel('Metadata language');
   await expect(server).toHaveValue('en-US');
   await expectNoAxeViolations(page);
@@ -153,7 +153,7 @@ test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () 
   // Zurück auf die Standards, damit folgende Specs englische Metadaten sehen.
   await again.getByLabel('Metadata language').selectOption('');
   await saved(page, () => again.getByRole('button', { name: 'Save library' }).click());
-  await openAdmin(page, 'Settings');
+  await openAdmin(page, 'Server settings');
   await page.getByLabel('Metadata language').selectOption('en-US');
   await saved(page, () => page.getByRole('button', { name: 'Save' }).click());
 });

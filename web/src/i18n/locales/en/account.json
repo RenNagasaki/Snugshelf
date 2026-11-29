@@ -1,9 +1,9 @@
 {
   "nav": {
-    "account": "Account"
+    "account": "Settings"
   },
   "account": {
-    "title": "Account",
+    "title": "Settings",
     "role": "Role",
     "password": "Change password",
     "changePassword": "Change password",

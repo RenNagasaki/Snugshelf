@@ -103,7 +103,7 @@ describe('PosterCard', () => {
     expect(img?.getAttribute('src')).toBe('/base/api/v1/images/img-1?st=abc&w=320');
     expect(img?.getAttribute('srcset')).toContain('/base/api/v1/images/img-1?st=abc&w=1920 1920w');
     expect(screen.getAllByText('Watched').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Favorite').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('On the top shelf').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'act Big Buck Bunny' })).toBeDefined();
   });
 

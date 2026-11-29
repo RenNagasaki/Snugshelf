@@ -101,7 +101,7 @@ describe('PlaylistPage', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Delete playlist' }));
     expect(methods).not.toContain('DELETE');
-    fireEvent.click(screen.getByRole('button', { name: 'Really delete?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete playlist' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/playlists');
     });

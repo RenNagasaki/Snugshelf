@@ -75,11 +75,11 @@
     },
     "showPrefs": {
       "title": "Tracks for this show",
-      "text": "Applies to every episode of this show. Empty fields use the settings of your account.",
+      "text": "Applies to every episode of this show. Empty fields use your settings.",
       "audioLang": "Audio language",
       "subtitleMode": "Subtitles",
       "subtitleLang": "Subtitle language",
-      "asAccount": "as in my account",
+      "asAccount": "as in your settings",
       "modes": {
         "off": "off",
         "forced": "forced only",

@@ -101,7 +101,7 @@ describe('Seitenleiste (D129)', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Movies', 'Playlists']);
-    expect(within(nav).getByText('Libraries').parentElement?.textContent).toBe('LibrariesMovies');
+    expect(within(nav).getByText('Shelves').parentElement?.textContent).toBe('ShelvesMovies');
     expect(within(nav).getByText('My media').parentElement?.textContent).toBe('My mediaPlaylists');
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Account' })).toBeDefined();

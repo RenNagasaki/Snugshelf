@@ -23,11 +23,11 @@
   },
   "browse": {
     "hubs": {
-      "recently-added": "Recently added in {{library}}",
-      "continue-watching": "Continue watching",
+      "recently-added": "Fresh on the shelf in {{library}}",
+      "continue-watching": "Within reach",
       "next-up": "Next up",
-      "soon-deleted": "Leaving soon",
-      "watchlist": "Watchlist"
+      "soon-deleted": "Up for deletion",
+      "watchlist": "To-watch shelf"
     },
     "grid": {
       "filters": "Filters and sorting",
@@ -46,7 +46,7 @@
       "sort": "Sort by",
       "sorts": {
         "title": "Title",
-        "addedAt": "Date added",
+        "addedAt": "Date shelved",
         "year": "Year",
         "rating": "Rating",
         "userRating": "My rating",
@@ -71,7 +71,7 @@
   },
   "sections": {
     "title": "Sections",
-    "lead": "Each section is its own block. Choose what shows on your home page.",
+    "lead": "Each section is its own block. Pick what goes on your home page.",
     "rearrange": "Rearrange shelf",
     "heroOff": "Turned off for everyone in the admin settings.",
     "items": {
@@ -80,23 +80,23 @@
         "hint": "The newest movies and shows, large and rotating"
       },
       "continue-watching": {
-        "label": "Continue watching",
-        "hint": "Things you started and haven't finished"
+        "label": "Within reach",
+        "hint": "Things you started that still sit at the front of the shelf"
       },
       "recently-added": {
         "label": "Fresh on the shelf",
-        "hint": "What was added last, one row per library"
+        "hint": "What came onto the shelf last, one row per shelf"
       },
       "next-up": {
         "label": "Next up",
         "hint": "The next episode of shows you are watching"
       },
       "watchlist": {
-        "label": "Watchlist",
+        "label": "To-watch shelf",
         "hint": "What you saved for later"
       },
       "soon-deleted": {
-        "label": "Leaving soon",
+        "label": "Up for deletion",
         "hint": "Titles a deletion rule will remove soon"
       }
     }

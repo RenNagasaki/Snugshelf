@@ -107,9 +107,9 @@ describe('ItemStateActions', () => {
       bodies.push(await request.json());
       return json({ ...state, watchlist: true });
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(screen.getByRole('button', { name: 'To-watch shelf' }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Watchlist' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('button', { name: 'To-watch shelf' }).getAttribute('aria-pressed')).toBe('true');
     });
     expect(bodies).toEqual([{ watched: null, favorite: null, rating: null, clearRating: null, watchlist: true }]);
   });

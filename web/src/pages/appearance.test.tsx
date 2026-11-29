@@ -101,7 +101,7 @@ describe('AdminAppearancePage', () => {
     expect(screen.getByRole('button', { name: 'Mint' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(discard());
 
-    expect(screen.getByRole('button', { name: 'Lilac' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Blue' }).getAttribute('aria-pressed')).toBe('true');
     expect(publish().disabled).toBe(true);
     expect(puts).toEqual([]);
   });
@@ -111,7 +111,7 @@ describe('AdminAppearancePage', () => {
     await screen.findByRole('button', { name: 'Mint' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Mint' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lilac' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
 
     expect(publish().disabled).toBe(true);
   });

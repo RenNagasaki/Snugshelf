@@ -58,8 +58,8 @@ test('Film als gesehen markieren, Bewertung und Favorit, zurücknehmen', async (
   await saved(page, () => watched.click());
   await expect(watched).toHaveAttribute('aria-pressed', 'true');
   await saved(page, () => status.getByRole('button', { name: '4 stars' }).click());
-  await saved(page, () => status.getByRole('button', { name: 'Favorite' }).click());
-  await expect(status.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true');
+  await saved(page, () => status.getByRole('button', { name: 'Top shelf' }).click());
+  await expect(status.getByRole('button', { name: 'Top shelf' })).toHaveAttribute('aria-pressed', 'true');
   await expect(status.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true');
   await expectNoAxeViolations(page);
 
@@ -73,10 +73,10 @@ test('Film als gesehen markieren, Bewertung und Favorit, zurücknehmen', async (
   await saved(page, () => watched.click());
   await expect(watched).toHaveAttribute('aria-pressed', 'false');
   await saved(page, () => status.getByRole('button', { name: 'Remove rating' }).click());
-  await saved(page, () => status.getByRole('button', { name: 'Favorite' }).click());
+  await saved(page, () => status.getByRole('button', { name: 'Top shelf' }).click());
   await page.reload();
   await expect(watched).toHaveAttribute('aria-pressed', 'false');
-  await expect(status.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(status.getByRole('button', { name: 'Top shelf' })).toHaveAttribute('aria-pressed', 'false');
   await expect(status.getByRole('button', { name: 'Remove rating' })).toHaveCount(0);
 });
 

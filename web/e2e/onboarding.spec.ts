@@ -90,9 +90,9 @@ test('Passwortwechsel in Tab A, Tab B bleibt angemeldet', async ({ browser }) =>
   await signIn(tabA, alice.name, alice.password);
   const tabB = await context.newPage();
   await tabB.goto('account');
-  await expect(tabB.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(tabB.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 
-  await tabA.getByRole('link', { name: 'Account' }).click();
+  await tabA.getByRole('link', { name: 'Settings', exact: true }).click();
   await tabA.getByLabel('Current password').fill(alice.password);
   await tabA.getByLabel('New password').fill(alice.changed);
   await tabA.getByLabel('Repeat password').fill(alice.changed);
@@ -103,8 +103,8 @@ test('Passwortwechsel in Tab A, Tab B bleibt angemeldet', async ({ browser }) =>
   // IndexedDB und bleibt angemeldet, ohne Neuladen.
   await tabB.getByRole('link', { name: 'Snugshelf' }).click();
   await expect(tabB.getByRole('heading', { name: `Welcome, ${alice.name}` })).toBeVisible();
-  await tabB.getByRole('link', { name: 'Account' }).click();
-  await expect(tabB.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await tabB.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(tabB.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await expect(tabB).toHaveURL(/\/account$/);
 
   // Ein anderes Gerät mit dem alten Passwort kommt nicht mehr hinein.

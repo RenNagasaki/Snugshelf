@@ -4,7 +4,7 @@
   },
   "playlists": {
     "title": "Playlists",
-    "empty": "No playlists yet.",
+    "empty": "No playlists yet. Create the first one below.",
     "count_one": "{{count}} entry",
     "count_other": "{{count}} entries",
     "newName": "New playlist",
@@ -15,25 +15,25 @@
     "back": "All playlists",
     "playAll": "Play all",
     "delete": "Delete playlist",
-    "deleteConfirm": "Really delete?",
+    "deleteConfirm": "Yes, delete playlist",
     "rename": "Name",
     "save": "Save",
-    "noEntries": "This playlist is empty. Add movies or episodes from their cards.",
+    "noEntries": "This playlist is empty. Put movies and episodes in from their cards.",
     "entriesOf": "Entries of {{name}}",
     "up": "Move {{title}} up",
     "down": "Move {{title}} down",
-    "remove": "Remove {{title}}",
+    "remove": "Take {{title}} out",
     "nextUp": "Next in the playlist: {{title}}",
     "lead": "Put together your own rows from across the shelf: movies and episodes, mixed if you like.",
-    "removeShort": "Remove"
+    "removeShort": "Take out"
   },
   "errors": {
     "playlist": {
       "not_found": "This playlist does not exist (anymore).",
       "entry_not_found": "This entry is no longer in the playlist.",
       "too_large": "A playlist holds at most 1,000 entries.",
-      "order_invalid": "The playlist changed in the meantime. Please reload.",
-      "conflict": "The playlist changed in the meantime. Please try again."
+      "order_invalid": "The playlist changed in the meantime. Reload the page.",
+      "conflict": "The playlist changed in the meantime. Try again."
     }
   }
 }

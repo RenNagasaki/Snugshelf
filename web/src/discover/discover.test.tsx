@@ -111,11 +111,11 @@ describe('Discover (D127)', () => {
     const calls: Call[] = [];
     const page = { items: [entry({ tmdbId: '550', title: 'Fight Club' }), entry({ tmdbId: '603', title: 'The Matrix', itemId: 'i1', watchlist: true })], page: 1, totalPages: 1 };
     renderAt('/discover', { '/api/v1/discover': page }, calls);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Fight Club to the watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Put Fight Club on the to-watch shelf' }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT')).toBe(true);
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove The Matrix from the watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Take The Matrix off the to-watch shelf' }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(2);
     });
@@ -129,7 +129,7 @@ describe('Discover (D127)', () => {
     const calls: Call[] = [];
     renderAt('/wishes', { '/api/v1/discover/watchlist': [entry({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones', watchlist: true })] }, calls);
     const list = await screen.findByRole('list', { name: 'Not on the shelf yet' });
-    fireEvent.click(within(list).getByRole('button', { name: 'Remove Game of Thrones from the watchlist' }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Take Game of Thrones off the to-watch shelf' }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/v1/discover/watchlist/show/1399')).toBe(true);
     });

@@ -131,8 +131,8 @@ test('Spurwahl je Serie: speichern, neu laden, zurücksetzen', async () => {
   await expect(reloaded.getByLabel('Audio language')).toHaveValue('ger');
   await expect(reloaded.getByLabel('Subtitles')).toHaveValue('always');
 
-  await reloaded.getByLabel('Audio language').selectOption({ label: 'as in my account' });
-  await reloaded.getByLabel('Subtitles').selectOption({ label: 'as in my account' });
+  await reloaded.getByLabel('Audio language').selectOption({ label: 'as in your settings' });
+  await reloaded.getByLabel('Subtitles').selectOption({ label: 'as in your settings' });
   await reloaded.getByRole('button', { name: 'Save show tracks' }).click();
   await expect(reloaded.getByText('Track settings for this show saved.')).toBeVisible();
   const prefs = await api.get(`api/v1/items/${showId}/playback-prefs`, { headers: { authorization } });

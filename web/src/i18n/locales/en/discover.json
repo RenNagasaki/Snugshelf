@@ -1,6 +1,6 @@
 {
   "discover": {
-    "title": "Discover",
+    "title": "Browse",
     "category": "Category",
     "list": "List",
     "kind": "Kind",
@@ -39,8 +39,8 @@
     "none": "No titles in this list.",
     "more": "Load more",
     "loadingMore": "Loading more …",
-    "add": "Add {{title}} to the watchlist",
-    "remove": "Remove {{title}} from the watchlist",
+    "add": "Put {{title}} on the to-watch shelf",
+    "remove": "Take {{title}} off the to-watch shelf",
     "open": "Open {{title}}",
     "onShelf": "On your shelf",
     "wishes": "Not on the shelf yet",

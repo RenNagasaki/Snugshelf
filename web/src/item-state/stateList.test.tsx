@@ -66,15 +66,15 @@ describe('Merkliste und Favoriten (D127)', () => {
     const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
     const group = within(nav).getByText('My media').parentElement;
     if (group === null) throw new Error('group missing');
-    expect(within(group).getAllByRole('link').map((a) => a.textContent)).toEqual(['Watchlist', 'Favorites']);
-    expect(within(group).getByRole('link', { name: 'Watchlist' }).getAttribute('aria-current')).toBe('page');
-    expect(within(group).getByRole('link', { name: 'Favorites' }).getAttribute('href')).toBe('/favorites');
+    expect(within(group).getAllByRole('link').map((a) => a.textContent)).toEqual(['To-watch shelf', 'Top shelf']);
+    expect(within(group).getByRole('link', { name: 'To-watch shelf' }).getAttribute('aria-current')).toBe('page');
+    expect(within(group).getByRole('link', { name: 'Top shelf' }).getAttribute('href')).toBe('/favorites');
   });
 
   it('watchlist page asks for the own watchlist newest first and hides cards no longer marked', async () => {
     const requests: string[] = [];
     renderAt('/watchlist', 'user', requests);
-    const grid = await screen.findByRole('list', { name: 'Watchlist' });
+    const grid = await screen.findByRole('list', { name: 'To-watch shelf' });
     expect(within(grid).getByRole('link', { name: /Arrival/ })).toBeDefined();
     expect(within(grid).queryByRole('link', { name: /Brazil/ })).toBeNull();
     expect(new URLSearchParams(requests[0])).toEqual(new URLSearchParams('limit=100&watchlist=true&sort=watchlistAddedAt&desc=true'));
@@ -83,15 +83,15 @@ describe('Merkliste und Favoriten (D127)', () => {
   it('empty list says so, explains how to fill it and links to browsing', async () => {
     renderAt('/favorites', 'user', [], []);
     expect(await screen.findByText('This shelf is empty.')).toBeDefined();
-    expect(screen.getByText('No favorites yet. Mark something as a favorite on its page.')).toBeDefined();
+    expect(screen.getByText('Put a title on the top shelf from its page.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Go browsing' }).getAttribute('href')).toBe('/discover');
-    expect(screen.queryByRole('list', { name: 'Favorites' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Top shelf' })).toBeNull();
   });
 
   it('favorites page asks for favorites only', async () => {
     const requests: string[] = [];
     renderAt('/favorites', 'user', requests);
-    const grid = await screen.findByRole('list', { name: 'Favorites' });
+    const grid = await screen.findByRole('list', { name: 'Top shelf' });
     expect(within(grid).getByRole('link', { name: /Brazil/ })).toBeDefined();
     expect(within(grid).queryByRole('link', { name: /Arrival/ })).toBeNull();
     expect(new URLSearchParams(requests[0]).get('favorite')).toBe('true');
