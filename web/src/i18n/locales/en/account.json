@@ -46,10 +46,17 @@
         "480p": "480p"
       }
     },
-    "keepsLink": "My keep marks",
     "theme": {
       "title": "Theme music",
       "label": "Play theme music quietly on movie and show pages"
-    }
+    },
+    "lead": "Applies to your account on all your devices.",
+    "profile": "Profile",
+    "sections": {
+      "profile": "Profile and security",
+      "playback": "Playback",
+      "data": "Your data"
+    },
+    "keepsNav": "Keep marks"
   }
 }

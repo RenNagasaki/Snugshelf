@@ -26,16 +26,18 @@ const nav: readonly NavEntry[] = [
   { order: 10, group: 'account', visible: 'signedIn', Link: () => <Link to="/">Account</Link> },
   { order: 10, group: 'admin', visible: 'admin', Link: () => <Link to="/admin">Dashboard</Link> },
   { order: 20, group: 'admin', visible: 'admin', Link: () => <Link to="/admin/users">Users</Link> },
+  { order: 10, group: 'settings', visible: 'signedIn', Link: () => <Link to="/account">Profile and security</Link> },
 ];
 
 function renderAt(path: string, role: 'admin' | 'user') {
   const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h2>home page</h2> });
   const dashboard = createRoute({ getParentRoute: () => rootRoute, path: '/admin', component: () => <h2>dashboard page</h2> });
   const users = createRoute({ getParentRoute: () => rootRoute, path: '/admin/users', component: () => <h2>users page</h2> });
+  const account = createRoute({ getParentRoute: () => rootRoute, path: '/account', component: () => <h2>account page</h2> });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const appServices = services(role);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, dashboard, users]),
+    routeTree: rootRoute.addChildren([home, dashboard, users, account]),
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { nav, slots: noSlots, queryClient, services: appServices },
   });
@@ -113,6 +115,26 @@ describe('Seitenleiste (D129)', () => {
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to app' }).getAttribute('href')).toBe('/');
     expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Admin' })).toBeNull();
+  });
+
+  it('settings replace the main navigation with their own group and a way back to the app', async () => {
+    renderAt('/account', 'user');
+    await screen.findByRole('heading', { name: 'account page' });
+
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    const settings = screen.getByRole('navigation', { name: 'Settings' });
+    expect(within(settings).getByText('My account')).toBeDefined();
+    expect(within(settings).getByRole('link', { name: 'Profile and security' }).getAttribute('href')).toBe('/account');
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to app' }).getAttribute('href')).toBe('/');
+  });
+
+  it('other pages keep the main navigation and show no settings group', async () => {
+    renderAt('/', 'user');
+    await screen.findByRole('heading', { name: 'home page' });
+
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeDefined();
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Profile and security' })).toBeNull();
   });
 
   it('the menu button opens the panel, a link inside and Escape close it again', async () => {

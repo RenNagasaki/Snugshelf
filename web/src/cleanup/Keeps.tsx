@@ -11,6 +11,7 @@ import { useMe } from '../ui/me';
 import { cleanupKeys } from './keys';
 import { MoreButton, pageSize, useCursorList } from './paging';
 import { countedKeeps, isExpired, toNumber, type KeepMarkView } from './model';
+import { PageHeader } from '../ui/blocks';
 
 /** Markierung entfernen (eigene, mit `locked` den Admin-Schutz), danach Listen und Detail neu. */
 function useUnkeep() {
@@ -99,7 +100,7 @@ export function KeepsPage() {
   const quota = toNumber(me.data?.maxKeepMarks);
   return (
     <section aria-labelledby="keeps-title">
-      <h2 id="keeps-title">{t('cleanup.keeps.title')}</h2>
+      <PageHeader id="keeps-title" title={t('cleanup.keeps.title')} />
       <ErrorText error={keeps.error ?? unkeep.error} />
       {quota > 0 && keeps.data !== undefined && <p role="status">{t('cleanup.keeps.quota', { used: countedKeeps(keeps.data, now), max: quota })}</p>}
       {keeps.isSuccess && keeps.data.length === 0 && <p>{t('cleanup.keeps.empty')}</p>}

@@ -3,7 +3,7 @@
     "account": "Einstellungen"
   },
   "account": {
-    "title": "Konto",
+    "title": "Einstellungen",
     "role": "Rolle",
     "password": "Passwort ändern",
     "changePassword": "Passwort ändern",
@@ -46,10 +46,17 @@
         "480p": "480p"
       }
     },
-    "keepsLink": "Meine Behalten-Markierungen",
     "theme": {
       "title": "Titelmelodie",
       "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
-    }
+    },
+    "lead": "Gilt für dein Konto, auf allen deinen Geräten.",
+    "profile": "Profil",
+    "sections": {
+      "profile": "Profil und Sicherheit",
+      "playback": "Wiedergabe",
+      "data": "Deine Daten"
+    },
+    "keepsNav": "Behalten-Markierungen"
   }
 }

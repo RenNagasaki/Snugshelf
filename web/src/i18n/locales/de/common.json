@@ -16,7 +16,9 @@
     "menu": "Menü",
     "backToApp": "Zurück zur App",
     "shelves": "Regale",
-    "mine": "Meine Medien"
+    "mine": "Meine Medien",
+    "settingsGroup": "Mein Konto",
+    "accountSettings": "Einstellungen"
   },
   "banner": {
     "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."

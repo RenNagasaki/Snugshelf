@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
@@ -9,7 +9,8 @@ import { LanguageSelect } from '../player/languages';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useMe } from '../ui/me';
 import { PasswordFields } from './auth';
-import { Switch } from '../ui/blocks';
+import './account.css';
+import { Card, PageHeader, Switch } from '../ui/blocks';
 
 type PlaybackPrefs = components['schemas']['PlaybackPrefs'];
 type SubtitleMode = NonNullable<PlaybackPrefs['subtitleMode']>;
@@ -88,40 +89,42 @@ function PlaybackPreferences({ prefs }: { readonly prefs: PlaybackPrefs | null |
   return (
     <form className="card" onSubmit={save}>
       <h3>{t('account.playback.title')}</h3>
-      <p>{t('account.playback.text')}</p>
-      <LanguageSelect
-        id={`${id}-audio`}
-        label={t('account.playback.audioLang')}
-        emptyLabel={t('account.playback.original')}
-        value={audioLang}
-        onChange={setAudioLang}
-      />
-      <div className="field">
-        <label htmlFor={`${id}-mode`}>{t('account.playback.subtitleMode')}</label>
-        <select id={`${id}-mode`} value={subtitleMode} onChange={(e) => { setSubtitleMode(e.target.value as SubtitleMode); }}>
-          {subtitleModes.map((mode) => (
-            <option key={mode} value={mode}>
-              {t(`account.playback.modes.${mode}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <LanguageSelect
-        id={`${id}-subtitle`}
-        label={t('account.playback.subtitleLang')}
-        emptyLabel={t('account.playback.interfaceLanguage')}
-        value={subtitleLang}
-        onChange={setSubtitleLang}
-      />
-      <div className="field">
-        <label htmlFor={`${id}-quality`}>{t('account.playback.maxQuality')}</label>
-        <select id={`${id}-quality`} value={maxQuality} onChange={(e) => { setMaxQuality(e.target.value); }}>
-          {maxQualities.map((q) => (
-            <option key={q} value={q}>
-              {t(`account.playback.qualities.${q}`)}
-            </option>
-          ))}
-        </select>
+      <p className="hint">{t('account.playback.text')}</p>
+      <div className="settings-grid">
+        <LanguageSelect
+          id={`${id}-audio`}
+          label={t('account.playback.audioLang')}
+          emptyLabel={t('account.playback.original')}
+          value={audioLang}
+          onChange={setAudioLang}
+        />
+        <div className="field">
+          <label htmlFor={`${id}-mode`}>{t('account.playback.subtitleMode')}</label>
+          <select id={`${id}-mode`} value={subtitleMode} onChange={(e) => { setSubtitleMode(e.target.value as SubtitleMode); }}>
+            {subtitleModes.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`account.playback.modes.${mode}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <LanguageSelect
+          id={`${id}-subtitle`}
+          label={t('account.playback.subtitleLang')}
+          emptyLabel={t('account.playback.interfaceLanguage')}
+          value={subtitleLang}
+          onChange={setSubtitleLang}
+        />
+        <div className="field">
+          <label htmlFor={`${id}-quality`}>{t('account.playback.maxQuality')}</label>
+          <select id={`${id}-quality`} value={maxQuality} onChange={(e) => { setMaxQuality(e.target.value); }}>
+            {maxQualities.map((q) => (
+              <option key={q} value={q}>
+                {t(`account.playback.qualities.${q}`)}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <ErrorText error={error} />
       {saved && <Notice>{t('account.playback.saved')}</Notice>}
@@ -225,51 +228,65 @@ export function AccountPage() {
   };
 
   return (
-    <section>
-      <h2>{t('account.title')}</h2>
-      {me.data && (
-        <dl className="facts">
-          <dt>{t('fields.username')}</dt>
-          <dd>{me.data.name}</dd>
-          <dt>{t('account.role')}</dt>
-          <dd>{t(`roles.${me.data.role}`)}</dd>
-        </dl>
-      )}
-      {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
-      {me.data && <ThemeMusicPreference on={me.data.themeMusic !== false} prefs={me.data.playbackPrefs} />}
-      <p>
-        <Link to="/keeps">{t('account.keepsLink')}</Link>
-      </p>
-      <form className="card" onSubmit={changePassword}>
-        <h3>{t('account.password')}</h3>
-        <Field label={t('fields.currentPassword')} type="password" autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />
-        <PasswordFields pair={pair} />
-        <ErrorText error={error} />
-        {changed && <Notice>{t('account.passwordChanged')}</Notice>}
-        <button type="submit" disabled={!pair.matches}>
-          {t('account.changePassword')}
-        </button>
-      </form>
-      <DataExport />
-      <div className="card">
-        <h3>{t('account.logoutAll')}</h3>
-        <p>{t('account.logoutAllText')}</p>
-        {confirmAll ? (
-          <div className="actions">
-            <button type="button" className="danger" onClick={logoutAll}>
-              {t('account.logoutAllConfirm')}
-            </button>
-            <button type="button" onClick={() => { setConfirmAll(false); }}>
-              {t('actions.cancel')}
-            </button>
-          </div>
-        ) : (
-          <button type="button" onClick={() => { setConfirmAll(true); }}>
-            {t('account.logoutAll')}
-          </button>
+    <div className="settings-page">
+      <PageHeader title={t('account.title')} lead={t('account.lead')} />
+      <section id="profile" className="settings-section" aria-labelledby="account-profile">
+        <h3 id="account-profile" className="sr-only">
+          {t('account.sections.profile')}
+        </h3>
+        {me.data && (
+          <Card title={t('account.profile')}>
+            <dl className="facts">
+              <dt>{t('fields.username')}</dt>
+              <dd>{me.data.name}</dd>
+              <dt>{t('account.role')}</dt>
+              <dd>{t(`roles.${me.data.role}`)}</dd>
+            </dl>
+          </Card>
         )}
-        <ErrorText error={allError} />
-      </div>
-    </section>
+        <form className="card" onSubmit={changePassword}>
+          <h3>{t('account.password')}</h3>
+          <Field label={t('fields.currentPassword')} type="password" autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />
+          <PasswordFields pair={pair} />
+          <ErrorText error={error} />
+          {changed && <Notice>{t('account.passwordChanged')}</Notice>}
+          <button type="submit" disabled={!pair.matches}>
+            {t('account.changePassword')}
+          </button>
+        </form>
+        <div className="card">
+          <h3>{t('account.logoutAll')}</h3>
+          <p>{t('account.logoutAllText')}</p>
+          {confirmAll ? (
+            <div className="actions">
+              <button type="button" className="danger" onClick={logoutAll}>
+                {t('account.logoutAllConfirm')}
+              </button>
+              <button type="button" onClick={() => { setConfirmAll(false); }}>
+                {t('actions.cancel')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => { setConfirmAll(true); }}>
+              {t('account.logoutAll')}
+            </button>
+          )}
+          <ErrorText error={allError} />
+        </div>
+      </section>
+      <section id="playback" className="settings-section" aria-labelledby="account-playback">
+        <h3 id="account-playback" className="sr-only">
+          {t('account.sections.playback')}
+        </h3>
+        {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
+        {me.data && <ThemeMusicPreference on={me.data.themeMusic !== false} prefs={me.data.playbackPrefs} />}
+      </section>
+      <section id="data" className="settings-section" aria-labelledby="account-data">
+        <h3 id="account-data" className="sr-only">
+          {t('account.sections.data')}
+        </h3>
+        <DataExport />
+      </section>
+    </div>
   );
 }

@@ -21,7 +21,7 @@ import { ThemeMusicHost } from '../ui/ThemeMusic';
  */
 export interface NavEntry {
   readonly order: number;
-  readonly group: 'main' | 'library' | 'mine' | 'admin' | 'account';
+  readonly group: 'main' | 'library' | 'mine' | 'admin' | 'account' | 'settings';
   readonly visible: 'always' | 'signedIn' | 'admin';
   readonly Link: ComponentType;
 }
@@ -61,7 +61,7 @@ function MenuIcon() {
 }
 
 /** Gruppe der Seitenleiste mit Label (Großbuchstaben); leer = gar nicht. */
-function NavGroup({ label, entries }: { readonly label?: string; readonly entries: readonly NavEntry[] }) {
+function NavGroup({ label, entries }: { readonly label?: string | undefined; readonly entries: readonly NavEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <div className="sidebar-group">
@@ -70,6 +70,21 @@ function NavGroup({ label, entries }: { readonly label?: string; readonly entrie
         <entry.Link key={entry.order} />
       ))}
     </div>
+  );
+}
+
+/** Eigene Leiste eines Bereichs (Verwaltung, Einstellungen): Rückweg zur App, darunter nur seine Einträge. */
+function SectionNav({ label, groupLabel, entries }: { readonly label: string; readonly groupLabel?: string; readonly entries: readonly NavEntry[] }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Link to="/" className="sidebar-back">
+        {t('nav.backToApp')}
+      </Link>
+      <nav aria-label={label} className="sidebar-nav">
+        <NavGroup label={groupLabel} entries={entries} />
+      </nav>
+    </>
   );
 }
 
@@ -114,6 +129,9 @@ function RootLayout() {
   const matchRoute = useMatchRoute();
   // Verwaltung trägt ihre eigene Seitenleiste, alle anderen Seiten bleiben frei von Verwaltungslinks.
   const inAdmin = admin && matchRoute({ to: '/admin', fuzzy: true }) !== false;
+  // Einstellungen ebenso (Vorlage „Benutzer-Einstellungen“): eigene Leiste mit Rückweg.
+  const settingsEntries = group('settings');
+  const inSettings = signedIn && settingsEntries.length > 0 && (matchRoute({ to: '/account' }) !== false || matchRoute({ to: '/keeps' }) !== false);
   const brand = appearance.data?.serverName?.trim() ?? '';
   const { open: menuOpen, menuId, boxRef, toggleRef, onKeyDown, onToggle, onMenuClick } = useDisclosure();
   return (
@@ -144,14 +162,9 @@ function RootLayout() {
             </button>
             <div id={menuId} className="sidebar-panel" onClick={onMenuClick}>
               {inAdmin ? (
-                <>
-                  <Link to="/" className="sidebar-back">
-                    {t('nav.backToApp')}
-                  </Link>
-                  <nav aria-label={t('nav.admin')} className="sidebar-nav">
-                    <NavGroup entries={adminEntries} />
-                  </nav>
-                </>
+                <SectionNav label={t('nav.admin')} entries={adminEntries} />
+              ) : inSettings ? (
+                <SectionNav label={t('nav.accountSettings')} groupLabel={t('nav.settingsGroup')} entries={settingsEntries} />
               ) : (
                 <nav aria-label={t('nav.label')} className="sidebar-nav">
                   <NavGroup entries={group('main')} />

@@ -20,6 +20,9 @@ export const routes = [accountRoute] as const;
 
 export const slots: ItemSlots = {};
 
+/** Abschnitte der Seite `/account` (Sprungziele) und die eigenen Behalten-Markierungen. */
+export const accountSections = ['profile', 'playback', 'data'] as const;
+
 export const nav: readonly NavEntry[] = [
   {
     order: 10,
@@ -28,6 +31,24 @@ export const nav: readonly NavEntry[] = [
     Link: function AccountLink() {
       const { t } = useTranslation();
       return <Link to="/account">{t('nav.account')}</Link>;
+    },
+  },
+  {
+    order: 10,
+    group: 'settings',
+    visible: 'signedIn',
+    Link: function SettingsLinks() {
+      const { t } = useTranslation();
+      return (
+        <>
+          {accountSections.map((section) => (
+            <Link key={section} to="/account" hash={section} activeOptions={{ includeHash: true }}>
+              {t(`account.sections.${section}`)}
+            </Link>
+          ))}
+          <Link to="/keeps">{t('account.keepsNav')}</Link>
+        </>
+      );
     },
   },
 ];
