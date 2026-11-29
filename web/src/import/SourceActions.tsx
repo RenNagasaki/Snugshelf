@@ -36,7 +36,7 @@ export function ArchiveSource({ source }: { readonly source: ImportSourceView })
           </button>
         </span>
       ) : (
-        <button type="button" onClick={() => { setConfirming(true); }}>
+        <button type="button" className="danger" onClick={() => { setConfirming(true); }}>
           {t('admin.import.archive')}
         </button>
       )}

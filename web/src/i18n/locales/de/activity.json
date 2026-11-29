@@ -8,7 +8,7 @@
       "empty": "Gerade läuft keine Wiedergabe.",
       "caption": "{{count}} laufende Wiedergaben",
       "columns": {
-        "user": "User",
+        "user": "Benutzer",
         "device": "Gerät",
         "title": "Titel",
         "mode": "Modus",

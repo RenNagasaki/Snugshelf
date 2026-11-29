@@ -18,7 +18,8 @@
     "shelves": "Regale",
     "mine": "Meine Medien",
     "settingsGroup": "Mein Konto",
-    "accountSettings": "Einstellungen"
+    "accountSettings": "Einstellungen",
+    "adminGroup": "Server"
   },
   "banner": {
     "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."
@@ -35,7 +36,7 @@
   },
   "roles": {
     "admin": "Admin",
-    "user": "User"
+    "user": "Benutzer"
   },
   "actions": {
     "cancel": "Abbrechen"

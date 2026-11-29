@@ -13,6 +13,7 @@ import { cleanupKeys } from './keys';
 import { candidateStates, toNumber, type CleanupCandidateView } from './model';
 import { MoreButton, pageSize, useCursorList } from './paging';
 import { useRules } from './RuleList';
+import { PageHeader } from '../ui/blocks';
 
 export interface CandidateFilter {
   readonly state: string;
@@ -47,7 +48,7 @@ export function CandidatesPage() {
   const libraryName = (id: string) => libraries.data?.find((l) => l.id === id)?.name ?? id;
   return (
     <section aria-labelledby="cleanup-candidates-title">
-      <h2 id="cleanup-candidates-title">{t('admin.cleanup.candidates.title')}</h2>
+      <PageHeader id="cleanup-candidates-title" title={t('admin.cleanup.candidates.title')} />
       <div className="toolbar">
         <div className="field">
           <label htmlFor={stateId}>{t('admin.cleanup.candidates.state')}</label>

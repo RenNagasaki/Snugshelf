@@ -1,4 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PageHeader } from '../ui/blocks';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type UserView } from '../api/client';
@@ -269,7 +270,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
                 </button>
               </span>
             ) : (
-              <button type="button" onClick={() => { setConfirming(true); }} aria-label={t('admin.libraries.deleteFor', { name: library.name })}>
+              <button type="button" className="danger" onClick={() => { setConfirming(true); }} aria-label={t('admin.libraries.deleteFor', { name: library.name })}>
                 {t('admin.libraries.delete')}
               </button>
             )}
@@ -382,7 +383,7 @@ export function AdminLibrariesPage() {
   };
   return (
     <section>
-      <h2>{t('admin.libraries.title')}</h2>
+      <PageHeader title={t('admin.libraries.title')} />
       {editing === null ? (
         <button type="button" onClick={() => { setSaved(null); setEditing('new'); }}>
           {t('admin.libraries.add')}

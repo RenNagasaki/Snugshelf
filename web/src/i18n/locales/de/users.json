@@ -3,7 +3,7 @@
     "users": {
       "inviteLibraries": "Bibliotheken",
       "noLibraries": "Noch keine Bibliotheken.",
-      "title": "User",
+      "title": "Benutzer",
       "invite": "Einladen",
       "guest": "Gast",
       "createInvite": "Einladung erstellen",
@@ -25,7 +25,7 @@
       "enable": "Entsperren",
       "disable": "Sperren",
       "makeAdmin": "Zum Admin machen",
-      "makeUser": "Zum User machen",
+      "makeUser": "Zum Benutzer machen",
       "delete": "Löschen",
       "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
       "confirmDelete": "{{name}} endgültig löschen",
@@ -57,13 +57,13 @@
     }
   },
   "nav": {
-    "users": "User"
+    "users": "Benutzer"
   },
   "errors": {
     "user": {
       "name_invalid": "Der Name muss 1 bis 64 Zeichen lang sein und darf keine Steuerzeichen enthalten.",
       "name_taken": "Dieser Name ist schon vergeben.",
-      "not_found": "Diesen User gibt es nicht.",
+      "not_found": "Diesen Benutzer gibt es nicht.",
       "last_admin": "Der letzte aktive Admin lässt sich nicht sperren, löschen oder herabstufen.",
       "self_lockout": "Du kannst dich nicht selbst sperren oder löschen."
     }

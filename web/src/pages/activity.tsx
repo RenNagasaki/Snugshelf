@@ -10,6 +10,7 @@ import { ResourceCharts } from '../activity/ResourceCharts';
 import { ErrorText } from '../ui/forms';
 import { formatDate, formatGigabytes } from '../ui/format';
 import '../player/player.css';
+import { PageHeader } from '../ui/blocks';
 
 type ActivityView = components['schemas']['ActivityView'];
 type TranscodingStatus = components['schemas']['TranscodingStatus'];
@@ -97,7 +98,7 @@ export function AdminDashboardPage() {
   const rows = activity.data ?? [];
   return (
     <section aria-labelledby="dashboard-title">
-      <h2 id="dashboard-title">{t('admin.dashboard.title')}</h2>
+      <PageHeader id="dashboard-title" title={t('admin.dashboard.title')} />
       <h3>{t('admin.activity.title')}</h3>
       <ErrorText error={activity.error ?? stop.error} />
       {activity.isSuccess && rows.length === 0 && <p role="status">{t('admin.activity.empty')}</p>}

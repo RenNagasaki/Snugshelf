@@ -13,6 +13,7 @@ import { cleanupKeys } from './keys';
 import { errorCode, type CleanupAction, type CleanupRuleTemplate, type CleanupScope } from './model';
 import { ActionField, LibraryChoice, useRuleState } from './RuleEditor';
 import { actionBlocked, defaultAction, fieldOfCode, fitScope, scopesFor } from './ruleForm';
+import { PageHeader } from '../ui/blocks';
 
 export function useRules() {
   const { api } = useServices();
@@ -36,7 +37,7 @@ export function RulesPage() {
   };
   return (
     <section aria-labelledby="cleanup-rules-title">
-      <h2 id="cleanup-rules-title">{t('admin.cleanup.rules.title')}</h2>
+      <PageHeader id="cleanup-rules-title" title={t('admin.cleanup.rules.title')} />
       <ErrorText error={rules.error} />
       <div className="actions">
         <button type="button" aria-haspopup="dialog" onClick={(e) => { open('empty', e.currentTarget); }}>

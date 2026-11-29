@@ -14,6 +14,7 @@ import { formatDate } from '../ui/format';
 import { ErrorText, Notice } from '../ui/forms';
 import { useJobEvents } from '../ui/jobStatus';
 import { isFinished, type JobView } from '../ui/jobs';
+import { PageHeader } from '../ui/blocks';
 
 /** Jobs des Bereichs, nach deren Ende Quellen und Läufe neu geladen werden. */
 const importJobKinds: ReadonlySet<string> = new Set(['import-run', 'import-purge', 'import-rematch']);
@@ -75,7 +76,7 @@ export function AdminImportPage() {
   };
   return (
     <section aria-labelledby="import-title">
-      <h2 id="import-title">{t('admin.import.title')}</h2>
+      <PageHeader id="import-title" title={t('admin.import.title')} />
       <p className="hint">{t('admin.import.intro')}</p>
       {creating ? (
         <SourceCreateForm onDone={created} />

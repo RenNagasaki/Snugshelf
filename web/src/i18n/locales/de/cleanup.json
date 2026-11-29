@@ -40,7 +40,7 @@
         "watchedDaysAgo": "Gesehen (vor Tagen)",
         "playCount": "Anzahl Wiedergaben",
         "rating": "Bewertung (0–100)",
-        "userRating": "Bewertung der User (0–100)",
+        "userRating": "Bewertung der Benutzer (0–100)",
         "releaseYear": "Erscheinungsjahr",
         "resolution": "Auflösung",
         "sizeGb": "Größe (GB)",
@@ -60,14 +60,14 @@
         "notIn": "ist keines von"
       },
       "watchedBy": {
-        "allUsers": "allen Usern",
-        "anyUser": "irgendeinem User",
-        "noUser": "keinem User"
+        "allUsers": "allen Benutzern",
+        "anyUser": "irgendeinem Benutzer",
+        "noUser": "keinem Benutzer"
       },
       "help": {
         "diskFreePercent": "Auslöser: die Regel läuft nur, solange das Volume der Bibliothek weniger frei hat. Nur auf der obersten Ebene „alle“.",
-        "watchedDaysAgo": "Zählt ab dem spätesten Gesehen-Zeitpunkt der gezählten User.",
-        "watchedBy": "Bezieht sich auf die Zählmenge der Regel (User unten).",
+        "watchedDaysAgo": "Zählt ab dem spätesten Gesehen-Zeitpunkt der gezählten Benutzer.",
+        "watchedBy": "Bezieht sich auf die Zählmenge der Regel (Benutzer unten).",
         "genre": "Kommagetrennt. Verglichen ohne Groß-/Kleinschreibung und Akzente.",
         "tag": "Kommagetrennt. Verglichen ohne Groß-/Kleinschreibung und Akzente. „Ist keines von“ nur auf der obersten Ebene „alle“.",
         "collection": "Kommagetrennt. Verglichen ohne Groß-/Kleinschreibung und Akzente. „Ist keines von“ nur auf der obersten Ebene „alle“.",
@@ -162,9 +162,9 @@
         "users": {
           "title": "Zählmenge",
           "set": "Wer für „Gesehen von“ zählt",
-          "automatic": "Automatisch: aktive User mit Zugriff",
+          "automatic": "Automatisch: aktive Benutzer mit Zugriff",
           "explicit": "Feste Auswahl",
-          "user": "User",
+          "user": "Benutzer",
           "mode": "Zählt",
           "modeOf": "Zählung von {{name}}",
           "byActivity": "nach Aktivität",
@@ -173,8 +173,8 @@
           "exclude": "zählt nie",
           "disabled": "gesperrt",
           "guest": "Gast",
-          "dropped_one": "Eine feste Auswahl kennt nur gewählte User: {{count}} Ausschluss wurde entfernt.",
-          "dropped_other": "Eine feste Auswahl kennt nur gewählte User: {{count}} Ausschlüsse wurden entfernt."
+          "dropped_one": "Eine feste Auswahl kennt nur gewählte Benutzer: {{count}} Ausschluss wurde entfernt.",
+          "dropped_other": "Eine feste Auswahl kennt nur gewählte Benutzer: {{count}} Ausschlüsse wurden entfernt."
         }
       },
       "preview": {
@@ -302,7 +302,7 @@
       "keeps": {
         "title": "Behalten-Markierungen",
         "empty": "Niemand behält etwas.",
-        "user": "User",
+        "user": "Benutzer",
         "locked": "Admin-Schutz",
         "expires": "Läuft ab",
         "yes": "ja",
@@ -367,13 +367,13 @@
         "action_invalid": "Diese Aktion passt nicht zur Regel.",
         "schedule_invalid": "Der Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
         "library_invalid": "Eine Bibliothek gibt es nicht oder sie wird gerade gelöscht.",
-        "user_invalid": "Die User-Auswahl prüfen: jeder User einmal, keiner gesperrt, eine feste Auswahl braucht mindestens einen.",
+        "user_invalid": "Die Benutzerauswahl prüfen: jeder Benutzer einmal, keiner gesperrt, eine feste Auswahl braucht mindestens einen.",
         "limits_invalid": "Die Grenzen je Lauf müssen 1 oder größer sein.",
         "history_baseline_missing": "Für Bedingungen zur Wiedergabe-Historie erst die Historie importieren oder bestätigen, dass es keine gibt.",
         "read_only_mount": "Ein Ordner der Bibliothek ist nur lesbar eingebunden, die Aktion kann dort nicht löschen.",
         "arr_missing": "„Über Sonarr/Radarr löschen“ braucht eine *arr-Instanz an jeder Bibliothek der Regel.",
         "no_library": "Der Regel ist keine Bibliothek geblieben, sie läuft nur noch als Probelauf.",
-        "user_set_changed": "Die feste Auswahl der User hat sich geändert, die Regel läuft nur noch als Probelauf.",
+        "user_set_changed": "Die feste Auswahl der Benutzer hat sich geändert, die Regel läuft nur noch als Probelauf.",
         "arr_changed": "Die *arr-Instanz einer Bibliothek hat sich geändert, die Regel läuft nur noch als Probelauf.",
         "changed": "Die Regel wurde geändert und läuft wieder als Probelauf."
       },

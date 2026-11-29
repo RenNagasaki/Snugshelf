@@ -162,7 +162,7 @@ function RootLayout() {
             </button>
             <div id={menuId} className="sidebar-panel" onClick={onMenuClick}>
               {inAdmin ? (
-                <SectionNav label={t('nav.admin')} entries={adminEntries} />
+                <SectionNav label={t('nav.admin')} groupLabel={t('nav.adminGroup')} entries={adminEntries} />
               ) : inSettings ? (
                 <SectionNav label={t('nav.accountSettings')} groupLabel={t('nav.settingsGroup')} entries={settingsEntries} />
               ) : (

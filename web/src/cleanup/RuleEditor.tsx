@@ -43,6 +43,7 @@ import {
   type RuleField,
 } from './ruleForm';
 import { useDebounced } from '../ui/debounce';
+import { PageHeader } from '../ui/blocks';
 
 /** Verzögerung der Live-Vorschau nach der letzten Änderung. */
 export const previewDelayMs = 500;
@@ -83,7 +84,7 @@ export function RuleEditorPage({ id }: { readonly id: string }) {
   if (rule.data === undefined || vocabulary.data === undefined)
     return (
       <section aria-labelledby="cleanup-rule-title">
-        <h2 id="cleanup-rule-title">{t('admin.cleanup.editor.title')}</h2>
+        <PageHeader id="cleanup-rule-title" title={t('admin.cleanup.editor.title')} />
         <ErrorText error={rule.error ?? vocabulary.error} />
         {(rule.isPending || vocabulary.isPending) && <p>…</p>}
       </section>
@@ -175,7 +176,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
 
   return (
     <section aria-labelledby="cleanup-rule-title">
-      <h2 id="cleanup-rule-title">{t('admin.cleanup.editor.titleOf', { name: base.name })}</h2>
+      <PageHeader id="cleanup-rule-title" title={t('admin.cleanup.editor.titleOf', { name: base.name })} />
       <p role="status">{ruleState(base)}</p>
       <form className="card cleanup-editor" onSubmit={submit} aria-label={t('admin.cleanup.editor.title')}>
         <TextField label={t('admin.cleanup.editor.name')} value={draft.name} onChange={(v) => { set('name', v); }} error={fieldError('name')} />

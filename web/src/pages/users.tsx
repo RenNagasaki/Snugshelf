@@ -8,6 +8,7 @@ import { useAuth, useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { CopyField, ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
+import { PageHeader } from '../ui/blocks';
 
 type UserPatch = components['schemas']['UserPatchRequest'];
 
@@ -290,7 +291,7 @@ export function AdminUsersPage() {
   const self = auth.status === 'signedIn' ? auth.userId : '';
   return (
     <section>
-      <h2>{t('admin.users.title')}</h2>
+      <PageHeader title={t('admin.users.title')} />
       <form className="card" onSubmit={invite}>
         <h3>{t('admin.users.invite')}</h3>
         <div className="field">
@@ -370,7 +371,7 @@ export function AdminUsersPage() {
                 </button>
                 {user.id !== self && (
                   <>
-                    <button type="button" onClick={() => { toggleDisabled(user); }}>
+                    <button type="button" className={user.disabled ? undefined : 'danger'} onClick={() => { toggleDisabled(user); }}>
                       {user.disabled ? t('admin.users.enable') : t('admin.users.disable')}
                     </button>
                     <button type="button" onClick={() => { toggleRole(user); }}>
@@ -390,7 +391,7 @@ export function AdminUsersPage() {
                         </button>
                       </span>
                     ) : (
-                      <button type="button" onClick={() => { setDeleting(user.id); }}>
+                      <button type="button" className="danger" onClick={() => { setDeleting(user.id); }}>
                         {t('admin.users.delete')}
                       </button>
                     )}

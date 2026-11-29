@@ -43,7 +43,7 @@ export function AdminKeepsPage() {
   const [now] = useState(() => Date.now());
   return (
     <section aria-labelledby="cleanup-keeps-title">
-      <h2 id="cleanup-keeps-title">{t('admin.cleanup.keeps.title')}</h2>
+      <PageHeader id="cleanup-keeps-title" title={t('admin.cleanup.keeps.title')} />
       <ErrorText error={keeps.error ?? unkeep.error} />
       {keeps.isSuccess && items.length === 0 && <p>{t('admin.cleanup.keeps.empty')}</p>}
       {items.length > 0 && (

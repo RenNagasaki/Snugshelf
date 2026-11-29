@@ -8,6 +8,7 @@ import { ErrorText, Notice } from '../ui/forms';
 import { JobDetails, useJobEvents } from '../ui/jobStatus';
 import { jobStates, perLibraryJobKinds, startableJobKinds, upsertJob, type JobState, type JobView } from '../ui/jobs';
 import { useLibraries } from '../ui/libraries';
+import { PageHeader } from '../ui/blocks';
 
 const listKey = ['jobs', 'list'] as const;
 
@@ -69,7 +70,7 @@ export function AdminJobsPage() {
   };
   return (
     <section>
-      <h2>{t('admin.jobs.title')}</h2>
+      <PageHeader title={t('admin.jobs.title')} />
       <form className="card toolbar" onSubmit={submit}>
         <div className="field">
           <label htmlFor={ids.kind}>{t('admin.jobs.startKind')}</label>

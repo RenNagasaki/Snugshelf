@@ -18,7 +18,8 @@
     "shelves": "Libraries",
     "mine": "My media",
     "settingsGroup": "My account",
-    "accountSettings": "Settings"
+    "accountSettings": "Settings",
+    "adminGroup": "Server"
   },
   "banner": {
     "insecure": "This connection is not a secure context (no HTTPS). Snugshelf works, but without PWA and copy buttons, and every tab keeps its own event connection. For regular use, set up HTTPS through a reverse proxy."

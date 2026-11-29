@@ -3,7 +3,7 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
-import { Switch } from '../ui/blocks';
+import { Switch, PageHeader } from '../ui/blocks';
 import { ErrorText, Notice } from '../ui/forms';
 import { languageName, languageOptions } from '../ui/languages';
 import { useLibraries } from '../ui/libraries';
@@ -28,7 +28,7 @@ export function AdminSettingsPage() {
   const settings = useServerSettings();
   return (
     <section>
-      <h2>{t('admin.settings.title')}</h2>
+      <PageHeader title={t('admin.settings.title')} />
       <ErrorText error={settings.error} />
       {settings.isPending && (
         <Skeleton>

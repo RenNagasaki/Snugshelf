@@ -11,6 +11,7 @@ import { Confirm } from './Dialogs';
 import { cleanupKeys } from './keys';
 import { listLimit, toNumber, type CleanupRuleView, type CleanupRunView } from './model';
 import { useRules } from './RuleList';
+import { PageHeader } from '../ui/blocks';
 
 function useRuns() {
   const { api } = useServices();
@@ -44,7 +45,7 @@ export function RunsPage() {
   const paused = (runs.data ?? []).filter((r) => r.state === 'paused');
   return (
     <section aria-labelledby="cleanup-runs-title">
-      <h2 id="cleanup-runs-title">{t('admin.cleanup.runs.title')}</h2>
+      <PageHeader id="cleanup-runs-title" title={t('admin.cleanup.runs.title')} />
       <ErrorText error={runs.error} />
       {paused.length > 0 && (
         <section className="card" aria-labelledby="cleanup-paused">
@@ -173,7 +174,7 @@ export function RunDetailPage({ id }: { readonly id: string }) {
   const data = run.data;
   return (
     <section aria-labelledby="cleanup-run-title">
-      <h2 id="cleanup-run-title">{data === undefined ? t('admin.cleanup.runs.detail') : t('admin.cleanup.runs.detailOf', { name: label(data) })}</h2>
+      <PageHeader id="cleanup-run-title" title={data === undefined ? t('admin.cleanup.runs.detail') : t('admin.cleanup.runs.detailOf', { name: label(data) })} />
       <ErrorText error={run.error} />
       {data !== undefined && (
         <>

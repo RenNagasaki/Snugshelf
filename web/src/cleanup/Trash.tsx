@@ -10,6 +10,7 @@ import { Confirm } from './Dialogs';
 import { cleanupKeys } from './keys';
 import { type TrashEntryView } from './model';
 import { MoreButton, pageSize, useCursorList } from './paging';
+import { PageHeader } from '../ui/blocks';
 
 /**
  * `/admin/cleanup/trash`: Dateien im Papierkorb (mit „auch erledigte“ = `includeDone`). Pfade nur als Anzeige, nie als
@@ -24,7 +25,7 @@ export function TrashPage() {
   );
   return (
     <section aria-labelledby="cleanup-trash-title">
-      <h2 id="cleanup-trash-title">{t('admin.cleanup.trash.title')}</h2>
+      <PageHeader id="cleanup-trash-title" title={t('admin.cleanup.trash.title')} />
       <label className="choice">
         <input type="checkbox" checked={includeDone} onChange={(e) => { setIncludeDone(e.target.checked); }} /> {t('admin.cleanup.trash.includeDone')}
       </label>

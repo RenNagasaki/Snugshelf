@@ -6,6 +6,7 @@ import { useServerEvent, useServices } from '../app/context';
 import { EventTypes } from '../events/eventHub';
 import { formatDate } from '../ui/format';
 import { ErrorText } from '../ui/forms';
+import { PageHeader } from '../ui/blocks';
 
 export function AdminNoticesPage() {
   const { t, i18n } = useTranslation();
@@ -29,7 +30,7 @@ export function AdminNoticesPage() {
   const noticeText = (code: string, message: string) => t(`errors.${code}`, { defaultValue: message });
   return (
     <section>
-      <h2>{t('admin.notices.title')}</h2>
+      <PageHeader title={t('admin.notices.title')} />
       <label className="choice">
         <input type="checkbox" checked={includeAcknowledged} onChange={(e) => { setIncludeAcknowledged(e.target.checked); }} />
         {t('admin.notices.showAcknowledged')}

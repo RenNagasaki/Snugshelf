@@ -14,7 +14,7 @@
       "themeMusic": "Titelmelodie auf Film- und Serienseiten abspielen",
       "themeVolume": "Lautstärke der Titelmelodie: {{volume}} %",
       "themeDownload": "Titelmelodien für Serien automatisch laden",
-      "themeHint": "Eine theme.mp3 im Film- oder Serienordner hat immer Vorrang. Der Download holt Serienmelodien einmal je Serie nach TVDB-ID von einem Fremddienst; User können die Titelmelodie im Konto abschalten.",
+      "themeHint": "Eine theme.mp3 im Film- oder Serienordner hat immer Vorrang. Der Download holt Serienmelodien einmal je Serie nach TVDB-ID von einem Fremddienst; Benutzer können die Titelmelodie im Konto abschalten.",
       "featured": "Bibliotheken in „Neu auf deinem Regal“",
       "featuredHint": "Keine gewählt = alle Bibliotheken.",
       "savedPlain": "Gespeichert."

@@ -10,6 +10,7 @@ import { imageUrl } from '../ui/items';
 import { JobStatus } from '../ui/jobStatus';
 import { useLibraries } from '../ui/libraries';
 import { ListBones, Skeleton } from '../ui/Skeleton';
+import { PageHeader } from '../ui/blocks';
 
 type ItemView = components['schemas']['ItemView'];
 type MatchCandidate = components['schemas']['MatchCandidate'];
@@ -199,7 +200,7 @@ export function AdminUnmatchedPage() {
   const list = items.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <section>
-      <h2>{t('admin.unmatched.title')}</h2>
+      <PageHeader title={t('admin.unmatched.title')} />
       <ErrorText error={libraries.error ?? items.error} />
       {libraries.data !== undefined && usable.length === 0 && <p>{t('admin.unmatched.noLibraries')}</p>}
       {selected !== undefined && (
