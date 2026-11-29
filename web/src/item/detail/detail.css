@@ -229,3 +229,19 @@
 .item-head button.link {
   color: var(--eyebrow);
 }
+/* Dialoge aus den Slots (Metadaten-Editor, Behalten) liegen im DOM in .item-head, sind aber eigene Flächen im
+   Grundton: dort gelten wieder die Farben aus styles.css, sonst steht --eyebrow im hellen Grundton auf Weiß. */
+.item-head dialog button:not(.primary, [type='submit'], .link, .play-action) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.item-head dialog button:not(.primary, [type='submit'], .link, .play-action):hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.item-head dialog a:not(.button, .play-action),
+.item-head dialog button.link {
+  color: var(--accent-text);
+}
+.item-head dialog a:not(.button, .play-action):hover {
+  color: var(--text);
+}
