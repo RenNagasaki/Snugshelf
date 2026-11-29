@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../../app/context';
+import { ProgressBar } from '../../ui/blocks';
 import { ErrorText } from '../../ui/forms';
 import { itemChildrenQuery } from '../../ui/itemDetail';
 import type { ItemCard } from '../../ui/items';
@@ -47,7 +48,7 @@ function EpisodeTile({ episode }: { readonly episode: ItemCard }) {
               <span className="sr-only">{t('item.watched')}</span>
             </span>
           )}
-          {percent !== null && <progress className="episode-progress" max={100} value={percent} aria-label={t('cards.progress', { percent })} />}
+          {percent !== null && <ProgressBar className="episode-progress" percent={percent} label={t('cards.progress', { percent })} />}
         </span>
       </Link>
     </li>

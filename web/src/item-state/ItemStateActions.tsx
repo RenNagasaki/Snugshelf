@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
+import { ToggleButton } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { isContainer, isWatched, maxStars, ratingToStars, starsToRating, useSetItemState } from './state';
 import './item-state.css';
@@ -19,36 +20,33 @@ export function ItemStateActions({ item }: ItemSlotProps) {
   const container = isContainer(item.kind);
   return (
     <div className="item-state" role="group" aria-label={t('itemState.group')}>
-      <button
-        type="button"
-        aria-pressed={watched}
-        onClick={() => {
-          state.set({ watched: !watched });
+      <ToggleButton
+        pressed={watched}
+        onPressedChange={(on) => {
+          state.set({ watched: on });
         }}
       >
         <span aria-hidden="true">{watched ? '✓ ' : ''}</span>
         {t(container ? 'itemState.watchedAll' : 'itemState.watched')}
-      </button>
-      <button
-        type="button"
-        aria-pressed={item.userState.favorite}
-        onClick={() => {
-          state.set({ favorite: !item.userState.favorite });
+      </ToggleButton>
+      <ToggleButton
+        pressed={item.userState.favorite}
+        onPressedChange={(favorite) => {
+          state.set({ favorite });
         }}
       >
         <span aria-hidden="true">{item.userState.favorite ? '★ ' : '☆ '}</span>
         {t('itemState.favorite')}
-      </button>
-      <button
-        type="button"
-        aria-pressed={item.userState.watchlist}
-        onClick={() => {
-          state.set({ watchlist: !item.userState.watchlist });
+      </ToggleButton>
+      <ToggleButton
+        pressed={item.userState.watchlist}
+        onPressedChange={(watchlist) => {
+          state.set({ watchlist });
         }}
       >
         <span aria-hidden="true">{item.userState.watchlist ? '✓ ' : '+ '}</span>
         {t('itemState.watchlist')}
-      </button>
+      </ToggleButton>
       <fieldset className="item-rating">
         <legend>{t('itemState.rating')}</legend>
         {Array.from({ length: maxStars }, (_, i) => i + 1).map((n) => (

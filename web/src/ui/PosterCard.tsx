@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useItemSlots } from '../item/slots';
+import { ProgressBar } from './blocks';
 import { formatDay, watchedPercent } from './format';
 import { Image } from './Image';
 import { PreviewFrames, usePreview } from './PreviewSlideshow';
@@ -56,7 +57,7 @@ export function PosterCard({ card }: { readonly card: ItemCard }) {
         {subtitle !== null && <span className="poster-subtitle">{subtitle}</span>}
       </Link>
       {percent !== null && (
-        <progress className="poster-progress" max={100} value={percent} aria-label={t('cards.progress', { percent })} />
+        <ProgressBar className="poster-progress" percent={percent} label={t('cards.progress', { percent })} />
       )}
       {card.deleteAt != null && (
         <p className="poster-delete-at">{t('cards.deleteAt', { date: formatDay(card.deleteAt, i18n.language) })}</p>

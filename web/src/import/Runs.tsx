@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServerEvent, useServices } from '../app/context';
 import type { ServerEvent } from '../events/sse';
+import { ProgressBar } from '../ui/blocks';
 import { formatDate } from '../ui/format';
 import { ErrorText, Notice } from '../ui/forms';
 import { JobStatus } from '../ui/jobStatus';
@@ -46,9 +47,7 @@ export function ImportProgressView({ progress }: { readonly progress: ImportProg
   return (
     <div className="import-progress" role="status">
       <span>{t(`admin.import.phases.${progress.phase}`, { defaultValue: progress.phase })}</span>
-      <progress max={100} value={percent} aria-label={t('admin.import.progress')}>
-        {percent} %
-      </progress>
+      <ProgressBar percent={percent} label={t('admin.import.progress')} />
       <span>{percent} %</span>
       {counters.length > 0 && (
         <ul className="job-result">

@@ -343,31 +343,12 @@
 
 .continue-progress {
   width: 100%;
-  height: 6px;
-  border: 0;
-  border-radius: 3px;
-  background: #131115;
-  appearance: none;
-  overflow: hidden;
+  background: var(--hero-track);
 }
 
 .continue-row .continue-progress {
   height: 4px;
   background: var(--surface-3);
-}
-
-.continue-progress::-webkit-progress-bar {
-  background: transparent;
-}
-
-.continue-progress::-webkit-progress-value {
-  background: var(--accent);
-  border-radius: 3px;
-}
-
-.continue-progress::-moz-progress-bar {
-  background: var(--accent);
-  border-radius: 3px;
 }
 
 /* Frisch eingeräumt: je Bibliothek eine Reihe (D121). */

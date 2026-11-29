@@ -5,6 +5,7 @@ import { unwrap } from '../api/client';
 import { useServerEvent, useServices } from '../app/context';
 import { EventTypes } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
+import { ProgressBar } from './blocks';
 import { newerJob, parseJobEvent, progressPercent, resultEntries, type JobView } from './jobs';
 import './admin.css';
 
@@ -60,9 +61,7 @@ export function JobDetails({ job }: { readonly job: JobView }) {
     <>
       <span className={`job-state job-${job.state}`}>{t(`admin.jobs.states.${job.state}`)}</span>
       {job.state === 'running' && percent !== null && (
-        <progress max={100} value={percent} aria-label={t('admin.jobs.progressOf', { kind: t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind }) })}>
-          {percent} %
-        </progress>
+        <ProgressBar percent={percent} label={t('admin.jobs.progressOf', { kind: t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind }) })} />
       )}
       {job.error !== null && <span className="error">{errorText(job.error)}</span>}
       {results.length > 0 && (

@@ -17,6 +17,7 @@ import {
   useAppearance,
   type AppearanceInput,
 } from '../ui/appearance';
+import { Switch } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import './appearance.css';
 
@@ -274,16 +275,13 @@ export function AdminAppearancePage() {
             </label>
           </Setting>
           <Setting title={t('admin.appearance.blocks')}>
-            <label className="choice">
-              <input
-                type="checkbox"
-                checked={value.homeHero}
-                onChange={(e) => {
-                  change({ homeHero: e.target.checked });
-                }}
-              />
-              {t('admin.appearance.homeHero')}
-            </label>
+            <Switch
+              label={t('admin.appearance.homeHero')}
+              checked={value.homeHero}
+              onChange={(homeHero) => {
+                change({ homeHero });
+              }}
+            />
           </Setting>
         </form>
         <div className="appearance-side">

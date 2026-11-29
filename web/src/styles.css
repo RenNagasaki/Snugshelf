@@ -515,6 +515,132 @@ main > .banner:first-child {
   letter-spacing: -0.01em;
 }
 
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.page-head .page-title {
+  margin: 0;
+}
+
+.page-head .eyebrow {
+  margin: 0 0 var(--space-2);
+}
+
+.page-lead {
+  margin: var(--space-2) 0 0;
+  max-width: 44rem;
+  color: var(--muted);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.card-head h2,
+.card-head h3,
+.card-head h4 {
+  margin: 0;
+}
+
+.card-head .eyebrow {
+  margin: 0 0 var(--space-1);
+}
+
+.card.card-wide {
+  max-width: none;
+}
+
+/* Fortschritt: schmale Leiste, Spur in Flächenfarbe, Füllung in Akzent (Chromium/WebKit und Firefox getrennt). */
+progress {
+  appearance: none;
+  height: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+/* Schalter-Zeile: Text links, Schalter rechts, die ganze Zeile ist die Klickfläche (≥ 44 px). */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid var(--border);
+}
+
+.switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.switch-label {
+  font-weight: 500;
+}
+
+/* 52 × 30 aus der Vorlage; der Knopf ist ein Verlauf, weil ::before an <input> nicht in jedem Browser greift. */
+input[type='checkbox'].switch {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: radial-gradient(circle at 14px 50%, var(--muted) 10px, transparent 11px), var(--surface-3);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+input[type='checkbox'].switch:checked {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 36px 50%, var(--on-accent) 10px, transparent 11px), var(--accent);
+}
+
+input[type='checkbox'].switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='checkbox'].switch {
+    transition: none;
+  }
+}
+
 /* Karte: Fläche mit 1 px Rahmen, ohne Schatten und Verlauf. */
 .card {
   background: var(--surface);

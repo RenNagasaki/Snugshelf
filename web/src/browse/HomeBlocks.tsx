@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ProgressBar } from '../ui/blocks';
 import { watchedPercent } from '../ui/format';
 import { Image } from '../ui/Image';
 import { useItemDetail } from '../ui/itemDetail';
@@ -166,7 +167,7 @@ function Remaining({ card }: { readonly card: ItemCard }) {
 function Progress({ card }: { readonly card: ItemCard }) {
   const { t } = useTranslation();
   const percent = watchedPercent(card.userState.positionTicks, card.runtimeSeconds);
-  return percent === null ? null : <progress className="continue-progress" max={100} value={percent} aria-label={t('cards.progress', { percent })} />;
+  return percent === null ? null : <ProgressBar className="continue-progress" percent={percent} label={t('cards.progress', { percent })} />;
 }
 
 function ContinueLink({ card, className, children }: { readonly card: ItemCard; readonly className: string; readonly children: ReactNode }) {

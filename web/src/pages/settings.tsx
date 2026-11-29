@@ -3,6 +3,7 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
+import { Switch } from '../ui/blocks';
 import { ErrorText, Notice } from '../ui/forms';
 import { languageName, languageOptions } from '../ui/languages';
 import { useLibraries } from '../ui/libraries';
@@ -94,14 +95,8 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
       </div>
       <fieldset className="field">
         <legend>{t('admin.settings.presentation')}</legend>
-        <label className="choice">
-          <input type="checkbox" checked={form.backdropEnabled} onChange={(e) => { change({ backdropEnabled: e.target.checked }); }} />
-          {t('admin.settings.backdrop')}
-        </label>
-        <label className="choice">
-          <input type="checkbox" checked={form.themeMusicEnabled} onChange={(e) => { change({ themeMusicEnabled: e.target.checked }); }} />
-          {t('admin.settings.themeMusic')}
-        </label>
+        <Switch label={t('admin.settings.backdrop')} checked={form.backdropEnabled} onChange={(backdropEnabled) => { change({ backdropEnabled }); }} />
+        <Switch label={t('admin.settings.themeMusic')} checked={form.themeMusicEnabled} onChange={(themeMusicEnabled) => { change({ themeMusicEnabled }); }} />
         <label htmlFor={`${id}-volume`}>{t('admin.settings.themeVolume', { volume: form.themeVolume })}</label>
         <input
           id={`${id}-volume`}
@@ -113,10 +108,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
           disabled={!form.themeMusicEnabled}
           onChange={(e) => { change({ themeVolume: Number(e.target.value) }); }}
         />
-        <label className="choice">
-          <input type="checkbox" checked={form.themeDownload} onChange={(e) => { change({ themeDownload: e.target.checked }); }} />
-          {t('admin.settings.themeDownload')}
-        </label>
+        <Switch label={t('admin.settings.themeDownload')} checked={form.themeDownload} onChange={(themeDownload) => { change({ themeDownload }); }} />
         <p className="hint">{t('admin.settings.themeHint')}</p>
       </fieldset>
       <fieldset className="field">

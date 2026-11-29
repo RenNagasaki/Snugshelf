@@ -9,6 +9,7 @@ import { LanguageSelect } from '../player/languages';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useMe } from '../ui/me';
 import { PasswordFields } from './auth';
+import { Switch } from '../ui/blocks';
 
 type PlaybackPrefs = components['schemas']['PlaybackPrefs'];
 type SubtitleMode = NonNullable<PlaybackPrefs['subtitleMode']>;
@@ -30,12 +31,10 @@ function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly pr
   return (
     <div className="card">
       <h3>{t('account.theme.title')}</h3>
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => {
-            const themeMusic = e.target.checked;
+      <Switch
+        label={t('account.theme.label')}
+        checked={on}
+        onChange={(themeMusic) => {
             setError(null);
             void (async () => {
               try {
@@ -45,10 +44,8 @@ function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly pr
                 setError(err);
               }
             })();
-          }}
-        />
-        {t('account.theme.label')}
-      </label>
+        }}
+      />
       <ErrorText error={error} />
     </div>
   );

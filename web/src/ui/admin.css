@@ -63,7 +63,6 @@ section:not(.card) > .field {
 }
 
 progress {
-  accent-color: var(--accent);
   width: 8rem;
 }
 
