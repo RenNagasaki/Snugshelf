@@ -390,7 +390,7 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Metadata (optional, B1-d follow-up): NFO reading on slow media disks still runs under the SQLite write lock; benchmark without NFOs
 - [ ] Scan: `scan.DeletedFileIds` can grow through `Job.Parameters` (100000) when `MaxItemsPerRun` is null; own semantics, not replaceable by a full scan; check
 - [ ] Match: take the country suffix (US)/(DE) in series folders into account (7 unmatched items)
-- [ ] Timers: `PeriodicTimer` on the injected clock also in `CleanupScheduleService`, `ScanTriggerService`, `ImportScheduleService`; check the runtime in tests with large clock jumps, switch like `ResourceMonitor` if needed
+- [x] Timers: `PeriodicTimer` on the injected clock also in `CleanupScheduleService`, `ScanTriggerService`, `ImportScheduleService`; check the runtime in tests with large clock jumps, switch like `ResourceMonitor` if needed
 - [ ] Match: "NCIS: Hawai'i" matches NCIS despite the search term (TMDB spells it with an okina); check the normalization in the search rule D117
 - [ ] Search: measure the people search (`Person.SearchKey` Contains) with 50,000 people and short prefixes
 - [ ] Auth: sign-in returns 500 `DbUpdateConcurrencyException` when the same user signs in twice at the same time (CI e2e lan, 2026-11-29)

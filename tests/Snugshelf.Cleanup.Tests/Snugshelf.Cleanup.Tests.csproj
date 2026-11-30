@@ -4,4 +4,9 @@
     <ProjectReference Include="../../src/Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <Compile Include="../Snugshelf.Scanning.Tests/TimerCountingTimeProvider.cs" Link="Shared/TimerCountingTimeProvider.cs" />
+  </ItemGroup>
+
 </Project>

@@ -45,11 +45,13 @@ public sealed partial class CleanupScheduleService(IServiceProvider services, Ti
         }
         var zone = CronPlan.Zone(settings.Server.TimeZone);
         var checkedUntil = time.GetUtcNow();
-        using var timer = new PeriodicTimer(Interval, time);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            // One timer per round instead of PeriodicTimer: after a clock jump (FakeTimeProvider) PeriodicTimer fires
+            // once per missed period, 91 days are 131,040 ticks at one minute.
+            while (!stoppingToken.IsCancellationRequested)
             {
+                await Task.Delay(Interval, time, stoppingToken).ConfigureAwait(false);
                 var now = time.GetUtcNow();
                 try
                 {

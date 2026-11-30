@@ -53,11 +53,13 @@ public sealed partial class ScanTriggerService(IServiceProvider services, TimePr
         var zone = CronPlan.Zone(settings.Server.TimeZone);
         var checkedUntil = time.GetUtcNow();
         var lastSync = DateTimeOffset.MinValue;
-        using var timer = new PeriodicTimer(Tick, time);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            // One timer per round instead of PeriodicTimer: after a clock jump (FakeTimeProvider) PeriodicTimer fires
+            // once per missed period, 91 days are 1,572,480 ticks at 5 s.
+            while (!stoppingToken.IsCancellationRequested)
             {
+                await Task.Delay(Tick, time, stoppingToken).ConfigureAwait(false);
                 var now = time.GetUtcNow();
                 if (now - lastSync >= SyncInterval)
                 {

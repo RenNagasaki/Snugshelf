@@ -45,11 +45,13 @@ public sealed partial class ImportScheduleService(IServiceProvider services, Tim
         }
         var zone = CronPlan.Zone(settings.Server.TimeZone);
         var checkedUntil = time.GetUtcNow();
-        using var timer = new PeriodicTimer(options.ScheduleInterval, time);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            // One timer per round instead of PeriodicTimer: after a clock jump (FakeTimeProvider) PeriodicTimer fires
+            // once per missed period, 91 days are 131,040 ticks at the default minute.
+            while (!stoppingToken.IsCancellationRequested)
             {
+                await Task.Delay(options.ScheduleInterval, time, stoppingToken).ConfigureAwait(false);
                 var now = time.GetUtcNow();
                 try
                 {
