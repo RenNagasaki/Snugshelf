@@ -6665,6 +6665,239 @@
         }
       }
     },
+    "/api/v1/subtitles/{id}.ass": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "A text subtitle track of the session's version as ASS (styles, positions, typesetting). Needs st from decide, no header.",
+        "description": "An ASS/SSA source keeps its script, other text formats are converted. Image subtitles answer 404, a multi-part version whose ASS parts differ in resolution, layout or styles answers 404 (use the WebVTT file). 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached. 500 server.internal_error when the conversion fails.",
+        "operationId": "getSubtitleAss",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subtitles/{id}/info": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Whether a text subtitle track needs an ASS renderer (typeset) and the font attachments of its version. Needs st from decide, no header.",
+        "description": "typeset: ASS/SSA source or override tags beyond bold, italic, underline and strike-out; false when the dialogue has letters outside Latin, Greek and Cyrillic and neither the version nor the script brings fonts. fonts only when typeset. Same answers as the .ass file for image subtitles and incompatible parts (404). 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached. 500 server.internal_error when the conversion fails.",
+        "operationId": "getSubtitleInfo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtitleInfo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subtitles/{id}/fonts/{hash}": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "A font attachment of the subtitle track's version, by the URL from info. Needs st from decide, no header.",
+        "description": "Content-Type from the font format (font/ttf, font/otf, font/collection, font/woff, font/woff2), ETag = hash. A hash that is not a font of the version answers 404. 401 media.token_invalid, playback.session_ended. 403 playback.not_in_session. 404 request.not_found. 429 playback.limit_reached.",
+        "operationId": "getSubtitleFont",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/sessions/{id}": {
       "get": {
         "tags": [
@@ -14866,6 +15099,51 @@
           }
         }
       },
+      "SubtitleFont": {
+        "required": [
+          "url",
+          "names",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SubtitleInfo": {
+        "required": [
+          "typeset",
+          "fonts"
+        ],
+        "type": "object",
+        "properties": {
+          "typeset": {
+            "type": "boolean"
+          },
+          "fonts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtitleFont"
+            }
+          }
+        }
+      },
       "SubtitleMode": {
         "enum": [
           "off",
@@ -14898,7 +15176,9 @@
           "streamId",
           "language",
           "url",
-          "forced"
+          "forced",
+          "assUrl",
+          "infoUrl"
         ],
         "type": "object",
         "properties": {
@@ -14917,6 +15197,12 @@
           },
           "forced": {
             "type": "boolean"
+          },
+          "assUrl": {
+            "type": "string"
+          },
+          "infoUrl": {
+            "type": "string"
           }
         }
       },

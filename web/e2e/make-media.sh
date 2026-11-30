@@ -11,6 +11,8 @@
 # - Open GOP (plan player-playback-fixes): HEVC and H.264 in MKV, 90 s, keyframes at the irregular times of $keyframes
 #   with leading pictures before each of them (WebKit stalled on such remux fragments).
 # - Two audio tracks: H.264 MKV with AAC `eng` (default) and `ger` plus an SRT track (audio change and subtitles).
+# - Anime Probe: black H.264 MKV with an embedded ASS track `eng` that draws a red vector box (libass, D134). Black,
+#   not testsrc2: the spec looks for red pixels. A drawing needs no font, so no attachment and no coverage rule.
 # A missing encoder skips only its own file; the spec skips the tests of a missing file.
 set -eu
 # Silent audio: the players autoplay before a test can mute them, a tone was audible on the machine running E2E.
@@ -70,7 +72,38 @@ if has_encoder libx264; then
     "$dir/Two Audio Probe (2026).mkv"
   rm -f "$srt"
   test -s "$dir/Two Audio Probe (2026).mkv"
+
+  dir="$target/Anime Probe (2024)"
+  mkdir -p "$dir"
+  ass=$(mktemp)
+  # Box 400x200 at (480,300) of 1920x1080 from 0:05 to 0:08; keep in sync with the libass test in playback-media.spec.ts.
+  cat >"$ass" <<'ASS'
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sign,Arial,48,&H000000FF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:05.00,0:00:08.00,Sign,,0,0,0,,{\an7\pos(480,300)\bord0\shad0\p1}m 0 0 l 400 0 400 200 0 200{\p0}
+ASS
+  # shellcheck disable=SC2086
+  "$ffmpeg" -hide_banner -nostdin -loglevel error -y -threads 2 \
+    -f lavfi -i color=c=black:size=320x180:rate=24:duration=30 \
+    -f lavfi -t 30 -i anullsrc=channel_layout=stereo:sample_rate=48000 \
+    -f ass -i "$ass" \
+    -map 0:v -map 1:a -map 2:s $h264 -c:a aac -ac 2 -b:a 96k -c:s copy \
+    -metadata:s:a:0 language=eng -metadata:s:s:0 language=eng -disposition:s:0 0 \
+    "$dir/Anime Probe (2024).mkv"
+  rm -f "$ass"
+  test -s "$dir/Anime Probe (2024).mkv"
 else
-  echo "make-media.sh: no libx264 in $ffmpeg, Open GOP H264 and Two Audio Probe skipped" >&2
+  echo "make-media.sh: no libx264 in $ffmpeg, Open GOP H264, Two Audio Probe and Anime Probe skipped" >&2
 fi
 echo "e2e media in $target"

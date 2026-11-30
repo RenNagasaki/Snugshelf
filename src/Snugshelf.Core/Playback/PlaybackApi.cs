@@ -48,8 +48,25 @@ public sealed record DecideResponse(
 /// </summary>
 public sealed record TrackOption(Guid StreamId, string? Language, string? Title, string? Codec, int? Channels, bool Forced, bool Default, bool Image);
 
-/// <summary>Ein Text-Untertitel als WebVTT. <see cref="Language"/> als BCP 47 (für <c>srclang</c>), leer wenn unbekannt.</summary>
-public sealed record SubtitleTrack(Guid StreamId, string? Language, string Url, bool Forced);
+/// <summary>
+/// A text subtitle track. <see cref="Url"/> is the WebVTT file, <see cref="AssUrl"/> the same track as ASS (styles,
+/// positions, typesetting), <see cref="InfoUrl"/> its <see cref="SubtitleInfo"/> (D134). <see cref="Language"/> as BCP 47
+/// (for <c>srclang</c>), empty when unknown.
+/// </summary>
+public sealed record SubtitleTrack(Guid StreamId, string? Language, string Url, bool Forced, string AssUrl, string InfoUrl);
+
+/// <summary>
+/// <c>GET /subtitles/{id}/info</c> (D134): <see cref="Typeset"/> = the ASS output needs libass (ASS/SSA source or override
+/// tags beyond bold, italic, underline and strike-out, and its letters are covered by the fonts it gets). <see cref="Fonts"/>
+/// = the font attachments of the track's version, filled only when <see cref="Typeset"/>.
+/// </summary>
+public sealed record SubtitleInfo(bool Typeset, IReadOnlyList<SubtitleFont> Fonts);
+
+/// <summary>
+/// A font attachment of the version: <see cref="Url"/> relative like <see cref="SubtitleTrack.Url"/>, <see cref="Names"/> =
+/// family, full and PostScript names from the sfnt <c>name</c> table (empty for WOFF/WOFF2), <see cref="Size"/> in bytes.
+/// </summary>
+public sealed record SubtitleFont(string Url, IReadOnlyList<string> Names, long Size);
 
 /// <summary><c>POST /sessions/{id}/progress</c> alle 10 s, bei Pause, Seek und Stop (PLAYBACK „Fortschritt“).</summary>
 public sealed record ProgressRequest(long PositionTicks, bool Paused);

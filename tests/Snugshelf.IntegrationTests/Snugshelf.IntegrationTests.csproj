@@ -18,6 +18,7 @@
     <!-- Fake-Plex aus Snugshelf.Import.Tests (m35-plex), nicht kopiert. -->
     <Compile Include="../Snugshelf.Import.Tests/Plex/PlexFakeServer.cs" Link="Shared/Plex/PlexFakeServer.cs" />
     <Compile Include="../Snugshelf.Import.Tests/Plex/PlexScenario.cs" Link="Shared/Plex/PlexScenario.cs" />
+    <Compile Include="../Snugshelf.Streaming.Tests/Subtitles/TestFonts.cs" Link="Shared/Subtitles/TestFonts.cs" />
   </ItemGroup>
 
   <ItemGroup>

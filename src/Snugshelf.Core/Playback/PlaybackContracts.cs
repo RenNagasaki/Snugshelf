@@ -67,6 +67,13 @@ public static class MediaPaths
 
     public static string Subtitle(Guid streamId, string token) => $"api/v1/subtitles/{streamId}.vtt?st={Uri.EscapeDataString(token)}";
 
+    public static string SubtitleAss(Guid streamId, string token) => $"api/v1/subtitles/{streamId}.ass?st={Uri.EscapeDataString(token)}";
+
+    public static string SubtitleInfo(Guid streamId, string token) => $"api/v1/subtitles/{streamId}/info?st={Uri.EscapeDataString(token)}";
+
+    public static string SubtitleFont(Guid streamId, string hash, string token) =>
+        $"api/v1/subtitles/{streamId}/fonts/{hash}?st={Uri.EscapeDataString(token)}";
+
     public static string Stream(Guid sessionId, string token, string revision, string path) =>
         $"api/v1/stream/{sessionId}/{Uri.EscapeDataString(token)}/{revision}/{path}";
 }

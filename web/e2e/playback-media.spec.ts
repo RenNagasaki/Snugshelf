@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { expect, test, type APIRequestContext, type BrowserContext, type Page, type Response } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type ConsoleMessage, type Page, type Response } from '@playwright/test';
 import { addScannedLibrary, apiSignInAdmin, createAdmin, signInForToken, waitForJob } from './helpers';
 
 /**
@@ -13,6 +13,7 @@ import { addScannedLibrary, apiSignInAdmin, createAdmin, signInForToken, waitFor
  * same server) with its own admin and library name. `afterAll` removes the library, because a second library on the
  * same folder is refused (`library.folder_overlap`). Added: open-GOP remux plays through, seek-bar clicks, audio change
  * in remux (new stream revision, subtitle kept), subtitles above the control bar. A codec the engine cannot play skips.
+ * Plan styled-subtitles (D134): an ASS sign of "Anime Probe" renders through libass on its canvas.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -26,6 +27,7 @@ const media = {
   openGopHevc: 'Open GOP HEVC (2024)',
   openGopH264: 'Open GOP H264 (2025)',
   twoAudio: 'Two Audio Probe (2026)',
+  anime: 'Anime Probe (2024)',
 } as const;
 type Medium = keyof typeof media;
 type Mode = 'directPlay' | 'remux' | 'transcode';
@@ -322,6 +324,7 @@ test('Subtitles: the cue box sits above the control bar while the controls are s
   const cues = page.locator('.player-subtitles');
   await expect(cues).toHaveText(subtitleText, { timeout: 15_000 });
   await expect(cues).toBeVisible();
+  await expect(page.locator('.player-stage')).toHaveAttribute('data-subtitle-renderer', 'webvtt');
 
   const separated = async () => {
     const [cueBox, bottomBox] = await Promise.all([cues.boundingBox(), page.locator('.player-bottom').boundingBox()]);
@@ -335,6 +338,139 @@ test('Subtitles: the cue box sits above the control bar while the controls are s
   await showControls();
   await expect.poll(separated, { timeout: 5_000 }).toBe('separate');
   await expect(cues).toHaveText(subtitleText);
+});
+
+interface RedPixels {
+  readonly topLeft: number;
+  readonly bottom: number;
+}
+
+interface Sample {
+  readonly red: RedPixels;
+  /** `currentTime` right after the screenshot. */
+  readonly after: number;
+}
+
+/** Counts strongly red pixels (R >= 200, G <= 60, B <= 60) of the video box; the browser decodes the screenshot itself. */
+async function redPixels(): Promise<Sample> {
+  const png = await page.locator('.player-video').screenshot({ animations: 'allow' });
+  return page.evaluate(async (base64) => {
+    const after = document.querySelector<HTMLVideoElement>('video.player-video')?.currentTime ?? Number.NaN;
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    if (context === null) throw new Error('no 2d context');
+    context.drawImage(bitmap, 0, 0);
+    const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    let topLeft = 0;
+    let bottom = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        if ((data[i] ?? 0) < 200 || (data[i + 1] ?? 255) > 60 || (data[i + 2] ?? 255) > 60) continue;
+        if (y >= height / 2) bottom++;
+        else if (x < width / 2) topLeft++;
+      }
+    }
+    return { red: { topLeft, bottom }, after };
+  }, png.toString('base64'));
+}
+
+/** Screenshots while `currentTime` stays inside [from, to] before and after the shot; at least one is required. */
+async function samplesBetween(medium: Medium, from: number, to: number): Promise<RedPixels[]> {
+  const samples: RedPixels[] = [];
+  for (;;) {
+    const before = await currentTime(medium);
+    if (before > to) break;
+    if (before < from) {
+      await expect.poll(() => currentTime(medium), { intervals: [50], timeout: 15_000 }).toBeGreaterThanOrEqual(from);
+      continue;
+    }
+    const sample = await redPixels();
+    if (sample.after <= to) samples.push(sample.red);
+  }
+  expect(samples.length, `screenshots between ${String(from)} s and ${String(to)} s`).toBeGreaterThan(0);
+  return samples;
+}
+
+/** Same box within a pixel (sub-pixel offsets of the letterbox math). */
+function sameBox(a: Box | null, b: Box | null) {
+  if (a === null || b === null) return `boxes missing: ${JSON.stringify({ a, b })}`;
+  const close = Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
+  return close ? 'same' : `different: ${JSON.stringify({ a, b })}`;
+}
+
+// libass logs its font selection only while it renders an event that shows text or a drawing (the sign at 5 to 8 s).
+const renderLog = /JASSUB: fontselect: /;
+const workerCanvasUncaptured = 'Playwright WebKit captures no canvas drawn by a worker (probe 2026-11-30)';
+
+test('Subtitles: ASS typesetting renders through libass', async ({ browserName }) => {
+  test.setTimeout(180_000);
+  const medium = 'anime';
+  test.skip(!generated(medium), `${media[medium]} not generated (encoder missing, e2e/make-media.sh)`);
+  const offscreen = await page.evaluate(() => typeof OffscreenCanvas !== 'undefined');
+  test.skip(!offscreen, `${browserName} has no OffscreenCanvas, JASSUB cannot run`);
+  const pixels = browserName !== 'webkit';
+  if (!pixels) test.info().annotations.push({ type: 'skip pixel checks', description: workerCanvasUncaptured });
+  const logs: string[] = [];
+  const collect = (message: ConsoleMessage) => {
+    logs.push(message.text());
+  };
+  page.on('console', collect);
+  try {
+    const first = await playIfSupported(medium, 'remux', 'h264', browserName);
+    const subtitle = first.subtitleTracks.at(0);
+    if (subtitle === undefined) throw new Error(`no subtitle track in ${JSON.stringify(first)}`);
+    await video(medium).evaluate((v: HTMLVideoElement) => {
+      v.pause();
+      v.currentTime = 0;
+    });
+
+    await openTracks();
+    await chooseTrack('Subtitles', subtitle.streamId);
+    const stage = page.locator('.player-stage');
+    const canvas = page.locator('canvas.player-subtitles-ass');
+    await expect(stage).toHaveAttribute('data-subtitle-renderer', 'libass', { timeout: 30_000 });
+    await expect(canvas).toHaveCount(1);
+    await tracksButton().click();
+    await expect(page.locator('.player-panel')).toHaveCount(0);
+
+    // The controls hide only while playing: play until they are gone, then start again at 0 without touching the stage.
+    // A quarter of the speed: a WebKit screenshot takes up to 2 s, the windows below are 2 s of media time.
+    await page.mouse.move(1, 1);
+    await video(medium).evaluate(async (v: HTMLVideoElement) => {
+      await v.play();
+    });
+    const overlay = page.locator('.player-overlay');
+    await expect(overlay).toHaveClass(/is-idle/, { timeout: 15_000 });
+    await expect.poll(() => overlay.evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
+    await video(medium).evaluate((v: HTMLVideoElement) => {
+      v.playbackRate = 0.25;
+      v.currentTime = 0;
+    });
+    await expect.poll(() => currentTime(medium), { intervals: [50] }).toBeLessThan(1);
+
+    if (pixels) {
+      for (const sample of await samplesBetween(medium, 0, 4.5)) expect(sample).toEqual({ topLeft: 0, bottom: 0 });
+      for (const sample of await samplesBetween(medium, 5.5, 7.5)) {
+        expect(sample.bottom).toBe(0);
+        expect(sample.topLeft).toBeGreaterThan(100);
+      }
+    } else {
+      await expect.poll(async () => sameBox(await canvas.boundingBox(), await video(medium).boundingBox())).toBe('same');
+      expect(logs.filter((line) => renderLog.test(line)), 'libass render log before the sign').toEqual([]);
+      await expect.poll(() => currentTime(medium), { intervals: [50], timeout: 30_000 }).toBeGreaterThan(5.5);
+      await expect.poll(() => logs.some((line) => renderLog.test(line)), { timeout: 15_000 }).toBe(true);
+      await expect(canvas).toHaveCount(1);
+    }
+    await expect(stage).toHaveAttribute('data-subtitle-renderer', 'libass');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally {
+    page.off('console', collect);
+  }
 });
 
 // Last: an open-GOP seek lands next to leading pictures, the case the operator saw as "seeking does not work".

@@ -195,7 +195,16 @@ describe('PlayAction und PlayerPage', () => {
       mode: 'directPlay',
       reasons: [],
       streamUrl: 'api/v1/files/f-1?st=tok',
-      subtitles: [{ streamId: 't-1', language: 'en', url: 'api/v1/subtitles/t-1.vtt?st=tok', forced: false }],
+      subtitles: [
+        {
+          streamId: 't-1',
+          language: 'en',
+          url: 'api/v1/subtitles/t-1.vtt?st=tok',
+          forced: false,
+          assUrl: 'api/v1/subtitles/t-1.ass?st=tok',
+          infoUrl: 'api/v1/subtitles/t-1/info?st=tok',
+        },
+      ],
       startPositionTicks: 0,
       audioTracks: [],
       subtitleTracks: [{ streamId: 't-1', language: 'en', title: 'SDH', codec: 'srt', channels: null, forced: false, default: false, image: false }],
@@ -378,7 +387,16 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     });
     decision = {
       ...decision,
-      subtitles: [{ streamId: 't-1', language: 'en', url: 'api/v1/subtitles/t-1.vtt?st=tok', forced: false }],
+      subtitles: [
+        {
+          streamId: 't-1',
+          language: 'en',
+          url: 'api/v1/subtitles/t-1.vtt?st=tok',
+          forced: false,
+          assUrl: 'api/v1/subtitles/t-1.ass?st=tok',
+          infoUrl: 'api/v1/subtitles/t-1/info?st=tok',
+        },
+      ],
       subtitleTracks: [{ streamId: 't-1', language: 'en', title: null, codec: 'srt', channels: null, forced: false, default: false, image: false }],
       subtitleStreamId: 't-1',
     };

@@ -15,9 +15,10 @@ public static class SnugshelfSecurity
     /// <summary>
     /// <c>blob:</c> für hls.js (MediaSource, Worker), <c>data:</c> für kleine Bilder aus dem Build. <c>style-src 'self'</c>
     /// sperrt nur <c>style</c>-Attribute im HTML, Styles per CSSOM (React <c>style={…}</c>) bleiben erlaubt.
+    /// <c>'wasm-unsafe-eval'</c> lets the subtitle renderer (JASSUB, D134) compile its WebAssembly; it allows no JavaScript eval.
     /// </summary>
     public const string ContentSecurityPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
         + "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
         + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 

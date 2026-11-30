@@ -356,7 +356,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - [x] Player template: quality selection in the player (`decide` with `sessionId`, position and `maxResolution`/`maxBitrate`, only for this playback, no API)
 - [ ] Player template: next episode automatically, setting `autoplayNext`, `GET /items/{id}/next` (D130)
 - [ ] Player template: intro marks from chapters and `Intro überspringen` (skip intro), table `MediaMarker`, `markers[]` in `decide` (D131)
-- [ ] Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)
+- [x] Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)
 - [ ] Player template: spike "Stream to device" (Cast SDK and CSP, secure context, AirPlay with hls.js, profile and session of the receiver, D132), result in PLAYBACK
 
 **Exit criteria:** Device code login E2E green. `oasdiff` reports no breaking change against the last release. A signed multi-arch release on GHCR can be checked with `cosign verify` and carries an SBOM attestation. Migration test SQLite -> Postgres green.

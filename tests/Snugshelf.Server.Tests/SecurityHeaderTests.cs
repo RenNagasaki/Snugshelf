@@ -3,7 +3,7 @@ using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Tests;
 
-/// <summary>Security-Header, CSP ohne <c>unsafe-inline</c> und CORS nur für <c>Http:CorsOrigins</c> (§11).</summary>
+/// <summary>Security-Header, CSP ohne <c>unsafe-inline</c> und <c>unsafe-eval</c> (WebAssembly only, D134) und CORS nur für <c>Http:CorsOrigins</c> (§11).</summary>
 public sealed class SecurityHeaderTests
 {
     private const string Info = "/api/v1/system/info";
@@ -22,17 +22,56 @@ public sealed class SecurityHeaderTests
 
         using var response = await client.GetAsync(path, Ct);
 
-        var csp = response.Headers.GetValues("Content-Security-Policy").Single();
-        Assert.Contains("script-src 'self'", csp, StringComparison.Ordinal);
-        Assert.DoesNotContain("unsafe-inline", csp, StringComparison.Ordinal);
-        Assert.DoesNotContain("unsafe-eval", csp, StringComparison.Ordinal);
-        Assert.Contains("frame-ancestors 'none'", csp, StringComparison.Ordinal);
+        AssertCsp(response);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         // Plain HTTP: nie HSTS.
         Assert.False(response.Headers.Contains("Strict-Transport-Security"));
         Assert.False(response.Headers.Contains("Server"));
+    }
+
+    /// <summary>The WebUI page and a hashed bundle (JASSUB compiles WebAssembly from it, D134) carry the same CSP.</summary>
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/assets/index-B1a2C3d4.js")]
+    public async Task Webui_page_and_hashed_assets_carry_the_csp(string path)
+    {
+        var webRoot = Path.Combine(Path.GetTempPath(), "snugshelf-tests", "wwwroot-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"),
+                """<!doctype html><html><head><script type="module" src="./assets/index-B1a2C3d4.js"></script></head><body></body></html>""", Ct);
+            await File.WriteAllTextAsync(Path.Combine(webRoot, "assets", "index-B1a2C3d4.js"), "console.log('app');", Ct);
+            using var factory = new PublicAccessFactory(webRoot: webRoot);
+            using var client = factory.CreateClient();
+
+            using var response = await client.GetAsync(path, Ct);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            AssertCsp(response);
+        }
+        finally
+        {
+            Directory.Delete(webRoot, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// <c>script-src</c> is exactly <c>'self' 'wasm-unsafe-eval'</c> (WebAssembly only), no directive has the token
+    /// <c>'unsafe-eval'</c> and nothing allows <c>unsafe-inline</c>.
+    /// </summary>
+    private static void AssertCsp(HttpResponseMessage response)
+    {
+        var csp = response.Headers.GetValues("Content-Security-Policy").Single();
+        var directives = csp.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .ToDictionary(d => d[0], d => d[1..], StringComparer.Ordinal);
+        Assert.Equal(["'self'", "'wasm-unsafe-eval'"], directives["script-src"]);
+        Assert.All(directives.Values, tokens => Assert.DoesNotContain("'unsafe-eval'", tokens));
+        Assert.DoesNotContain("unsafe-inline", csp, StringComparison.Ordinal);
+        Assert.Equal(["'none'"], directives["frame-ancestors"]);
     }
 
     [Fact]

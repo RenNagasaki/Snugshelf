@@ -133,7 +133,8 @@ public sealed class DecideFlow(
         var subtitles = streams
             .Where(s => s.Type == MediaStreamType.Subtitle && !IsImageSubtitle(s))
             .OrderBy(s => s.Index)
-            .Select(s => new SubtitleTrack(s.Id, PlaybackLanguages.ToBcp47(s.Language), MediaPaths.Subtitle(s.Id, token), s.IsForced))
+            .Select(s => new SubtitleTrack(s.Id, PlaybackLanguages.ToBcp47(s.Language), MediaPaths.Subtitle(s.Id, token), s.IsForced,
+                MediaPaths.SubtitleAss(s.Id, token), MediaPaths.SubtitleInfo(s.Id, token)))
             .ToList();
         // Spuren der abgespielten Datei (die mit der gewählten Videospur, sonst alle), für den Spurwechsel (Welle 0d, B-2).
         var played = decision.VideoStreamId is { } videoId && streams.FirstOrDefault(s => s.Id == videoId) is { } video

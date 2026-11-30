@@ -1,6 +1,6 @@
 ---
 title: Styled subtitles through libass (JASSUB)
-status: active
+status: done
 roadmap: "Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)"
 roadmap_reason: 
 claims: [src/Snugshelf.Streaming/Subtitles/**, src/Snugshelf.Streaming/Direct/DirectModule.cs, src/Snugshelf.Streaming/Playback/DecideFlow.cs, src/Snugshelf.Streaming/CLAUDE.md, src/Snugshelf.Streaming/Decision/CLAUDE.md, src/Snugshelf.Core/Playback/PlaybackApi.cs, src/Snugshelf.Core/Playback/PlaybackContracts.cs, src/Snugshelf.Server/Api/MediaFileEndpoints.cs, src/Snugshelf.Server/Http/SecurityHeaders.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.Streaming.Tests/Subtitles/**, tests/Snugshelf.IntegrationTests/Playback/**, tests/Snugshelf.Server.Tests/SecurityHeaderTests.cs, tests/CLAUDE.md, web/src/player/**, web/src/api/schema.gen.ts, web/package.json, web/package-lock.json, web/vite.config.ts, web/e2e/playback-media.spec.ts, web/e2e/make-media.sh, web/e2e/CLAUDE.md, web/CLAUDE.md, docs/api/openapi.json, docs/features/PLAYBACK.md, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/DEPLOYMENT.md, tools/licenses/exceptions.json, tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj]

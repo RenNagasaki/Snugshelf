@@ -115,6 +115,16 @@
   display: none;
 }
 
+/* Typeset subtitles (libass, D134): JASSUB sets size and position over the letterboxed picture; never raised.
+   z-index 0 keeps the canvas under the controls, which follow it in the DOM. */
+.player-subtitles-ass {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
 /* No box behind the text: a dark outline keeps it readable on bright and dark scenes alike. */
 .player-subtitles-cue {
   max-width: 100%;

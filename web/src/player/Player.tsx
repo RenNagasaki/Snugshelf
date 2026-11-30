@@ -21,7 +21,7 @@ import { idleMs, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, 
 import { playerQualities, type MaxQuality } from './quality';
 import { QualityMenu } from './QualityMenu';
 import { TrackMenu, type TrackChange } from './TrackMenu';
-import { SubtitleOverlay } from './subtitles';
+import { SubtitleOverlay, type SubtitleRenderer } from './subtitles';
 import { useViewMode } from './viewMode';
 import './player.css';
 
@@ -177,6 +177,7 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
   const [decision, setDecision] = useState<DecideResponse | undefined>(undefined);
   const [active, setActive] = useState(true);
   const [quality, setQuality] = useState<MaxQuality | null>(null);
+  const [subtitleRenderer, setSubtitleRenderer] = useState<SubtitleRenderer>('webvtt');
   const qualities = playerQualities(useMe().data?.playbackPrefs?.maxQuality);
   const currentQuality = quality ?? qualities[0] ?? 'original';
   const media = useMediaState(videoRef, Number(item.runtimeSeconds ?? 0) || 0);
@@ -300,6 +301,7 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
       <div
         ref={stageRef}
         className={`player-stage player-stage--${mode}`}
+        data-subtitle-renderer={subtitleRenderer}
         role="region"
         aria-label={t('player.region', { title: item.title })}
         tabIndex={-1}
@@ -338,7 +340,9 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
           onMode={setMode}
           next={next}
           active={active}
-          subtitles={(placement) => <SubtitleOverlay video={videoRef} decision={decision} placement={placement} />}
+          subtitles={(placement) => (
+            <SubtitleOverlay video={videoRef} decision={decision} placement={placement} baseUrl={baseUrl} onRenderer={setSubtitleRenderer} />
+          )}
           tracks={decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} />}
           quality={
             decision === undefined

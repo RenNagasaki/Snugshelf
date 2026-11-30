@@ -32,7 +32,7 @@ Read before working on sessions, decision, transcode, `/files`, `/stream`, `/ses
 - **Data:** `MediaStream.Profile`/`Level`/`BitDepth` (migration `AddStreamVideoDetails`, `FfprobeOutput` reads `profile`, `level`, `bits_per_raw_sample` or `pix_fmt`).
 - **Host:** `GET /playback/languages` (`PlaybackLanguages.Known`), `/activity` only active sessions with `UserName`/`DeviceName`/`ItemTitle` (items via `VisibleItemsFor(ItemViewer.Admin)`) and `Encoder`, `POST /system/transcoding/selftest` -> `SelfTestAsync`. `IShutdownStep` in `Data/Lifecycle`.
 - **Modules per plan (H-10):** `Sessions/SessionsModule` (`AddSnugshelfSessions`, `AddSnugshelfSessionGenerationSteps`), `Direct/DirectModule` (`AddSnugshelfDirectPlay`), `Transcoding/TranscodingModule` (`AddSnugshelfTranscoding`), called fixed at the end of `AddSnugshelfStreaming`. `Ffmpeg/FfmpegTools` (locator jellyfin-ffmpeg/`PATH`, `RunAsync` with timeout and process-tree kill, end of stderr).
-- **Test helpers:** `IntegrationTests/Playback/PlaybackHarness` (`StartAsync`, `AddMovieAsync` without a file, `AddGeneratedMovieAsync` with a real file, `DecideAsync`/`SendDecideAsync`, `Profiles.Mkv`/`Browser`), `TestMedia` (lavfi, `TestMediaSpec` with GOP, audio languages, SRT embedded/external, skips without ffmpeg), `TestDoubles.UseMode`/`UseDecision` (fixed decider + `FakeHlsUrlFactory`). `Streaming.Tests` copies `tests/fixtures/playback/**` and has `TimeProvider.Testing`. Tests of the 0b contracts: `PlaybackContractTests`.
+- **Test helpers:** `IntegrationTests/Playback/PlaybackHarness` (`StartAsync`, `AddMovieAsync` without a file, `AddGeneratedMovieAsync` with a real file, `DecideAsync`/`SendDecideAsync`, `Profiles.Mkv`/`Browser`), `TestMedia` (lavfi, `TestMediaSpec` with GOP, audio languages, SRT embedded/external, `EmbeddedAss` and MKV `Attachments` since D134, skips without ffmpeg), `TestDoubles.UseMode`/`UseDecision` (fixed decider + `FakeHlsUrlFactory`). `Streaming.Tests` copies `tests/fixtures/playback/**` and has `TimeProvider.Testing`. Tests of the 0b contracts: `PlaybackContractTests`.
 
 ## Preparation of wave 2 (wave 0d, D84)
 - **Contracts:** `PlaybackProgress.MediaVersionId` (from `registry.Find`, in `ProgressEndpoints` and `SessionEndpoints`), `ProgressClientEvent.Watched`, write path in the comment of `IPlaybackProgressSink` (directly per report, on watched additionally `item-state`). `DecideResponse.AudioTracks`/`SubtitleTracks` (`TrackOption`, tracks of the file with the chosen video track, image subtitles with `Image`), `AudioStreamId`/`SubtitleStreamId`/`SubtitleBurned`, filled at the end of `DecideFlow`.
@@ -51,7 +51,7 @@ Read before working on sessions, decision, transcode, `/files`, `/stream`, `/ses
 | Area | File |
 |---|---|
 | Session register, limits, timeout, revocation (`m3-sessions`) | `src/Snugshelf.Streaming/Sessions/CLAUDE.md` |
-| Decision, track selection, `/files`, `/subtitles`, device profile (`m3-direct`, also for `Direct/` and `Subtitles/`) | `src/Snugshelf.Streaming/Decision/CLAUDE.md` |
+| Decision, track selection, `/files`, `/subtitles` (`.vtt`, `.ass`, `/info`, `/fonts`, font cache D134), device profile (`m3-direct`, also for `Direct/` and `Subtitles/`) | `src/Snugshelf.Streaming/Decision/CLAUDE.md` |
 | Remux/transcode, HLS, throttle, hardware (`m3-transcode`) | `src/Snugshelf.Streaming/Transcoding/CLAUDE.md` |
 | Progress, watched threshold, hubs, history (`m3-progress`, also for `Server/Api/HistoryEndpoints`) | `src/Snugshelf.Streaming/Progress/CLAUDE.md` |
 
