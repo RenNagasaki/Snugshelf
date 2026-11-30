@@ -361,6 +361,31 @@ Comes before M4, because the deletion rules need the history from day one.
 
 **Exit criteria:** Device code login E2E green. `oasdiff` reports no breaking change against the last release. A signed multi-arch release on GHCR can be checked with `cosign verify` and carries an SBOM attestation. Migration test SQLite -> Postgres green.
 
+## M6: Live TV
+Simulated 24/7 channels from movies, series, seasons, episodes and playlists with fillers (ads, idents) between and inside items; something plays only while somebody watches. Decisions so far: D135. Reference for the scheduling semantics: ErsatzTV (only its documented behavior, no code).
+
+**Waves** (planned 2026-12-01):
+- **Spikes (before wave 0, plan `m6-spikes`, docs and fixtures only):** shared live HLS across program boundaries, gap of client stitching, ErsatzTV semantics, chapter coverage. Result in `docs/features/LIVE_TV.md`; it fixes the contracts of wave 0.
+- **Wave 0 (serial, on `main`):** schema and migrations of both providers for the whole milestone (channels, members, blocks, schedule entries, filler presets, source positions, materialized programs, chapters, item kind `Clip`, library type `clips`, `User.CanCreateChannels`), purge, merge and user deletion participants, contracts in Core, job kind `channel-schedule`, lock key `channel:{id}`, client event `channel`, settings section `LiveTv`, endpoint files, WebUI area `livetv`.
+- **Wave 1 (parallel):** `m6-clips` (library type), `m6-schedule` (engine, materialization, rating, channel API, guide API), `m6-chapters` (chapters at scan and backfill).
+- **Wave 2 (parallel, after wave 1):** `m6-stitch` (client stitching API and live mode of the WebUI player), `m6-livehls` (shared channel stream), `m6-web` (channel management, schedule and filler editor, EPG grid).
+- **Wave 3:** `m6-iptv` (M3U/XMLTV), depends on `m6-livehls` and the M5 API keys (`m5-devices`).
+
+- [ ] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
+- [ ] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
+- [ ] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
+- [ ] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
+- [ ] Channels: create permission by server setting (admins only or admins and allowed users), visibility private, all users or selected users, channel rating = highest rating of its content, hidden for viewers without access
+- [ ] Scheduling engine: entries with source, order (chronological, shuffle, random) and play mode (one, N, duration, flood to the next fixed start), positions per source across rounds, time blocks per weekday and time of day, round start times, deterministic for the same seed
+- [ ] Fillers: pre-, mid- (chapters or every N minutes), post-roll with condition (always, kind change, series change), tail padding to round start times, fallback, channel ident, logo overlay
+- [ ] Materialized program window (`LiveTv:HorizonHours`), rebuilt on schedule edits and library changes without cutting the running program, guide API now/next and range
+- [ ] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
+- [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
+- [ ] WebUI: channel management, schedule and filler editor, EPG grid over all channels
+- [ ] M3U/XMLTV export for IPTV clients with an API key (after `m5-devices`)
+
+**Exit criteria:** The schedule of a channel with three blocks and mixed orders is identical for the same seed over 7 days (test). A tune-in at any time lands within 1 s of the planned position. Live HLS plays in Chromium and WebKit E2E across three program boundaries with different sources without a stall. Two viewers of one channel use one FFmpeg; 60 s after the last viewer no FFmpeg runs for the channel. A viewer below the channel rating does not see the channel in any list, guide or `now` call (404).
+
 ## Afterwards (own planning rounds)
 - Apps: iOS/macOS (SwiftUI, AVPlayer), Android/Android TV (Kotlin, Media3/ExoPlayer). Alternatively a shared Flutter codebase (see Q7).
 - New library types in this order: audiobooks (feature scope of audiobookshelf, including import) -> podcasts -> music -> comics/manga -> e-books.
