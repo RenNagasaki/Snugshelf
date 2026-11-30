@@ -249,10 +249,17 @@ public static class PlaybackReasons
     /// </summary>
     public const string PartsDiffer = "parts_differ";
 
+    /// <summary>
+    /// The chosen audio track is not the one a browser plays from the file by itself (default disposition, otherwise the
+    /// first audio track of <see cref="MediaParts.Primary"/>, D133): no direct play, remux with the chosen track.
+    /// </summary>
+    public const string AudioTrackNotDefault = "audio_track_not_default";
+
     public static IReadOnlySet<string> All { get; } = new[]
     {
         ContainerUnsupported, VideoCodecUnsupported, AudioCodecUnsupported, AudioChannelsExceeded, BitrateExceeded,
         RemoteBitrateLimit, ResolutionExceeded, MaxQuality, SubtitleBurnIn, HdrTonemap, UnknownCodec, MultiPart, PartsDiffer,
+        AudioTrackNotDefault,
     }.ToFrozenSet(StringComparer.Ordinal);
 }
 

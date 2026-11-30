@@ -58,6 +58,8 @@ public static class PlaybackErrors
 /// <summary>
 /// Pfade der Medien-URLs, die einzige Stelle für ihre Form (relativ zur Basis wie Bild-URLs). <c>/files</c> und
 /// <c>/subtitles</c> tragen <c>st</c> als Query, <c>/stream</c> als Pfadsegment (relative URIs in Playlists, PLAYBACK).
+/// <c>/stream</c> also carries the revision of the stream-relevant decision, so every stream change gives new URLs and
+/// no HTTP cache serves segments of the previous decision.
 /// </summary>
 public static class MediaPaths
 {
@@ -65,7 +67,8 @@ public static class MediaPaths
 
     public static string Subtitle(Guid streamId, string token) => $"api/v1/subtitles/{streamId}.vtt?st={Uri.EscapeDataString(token)}";
 
-    public static string Stream(Guid sessionId, string token, string path) => $"api/v1/stream/{sessionId}/{Uri.EscapeDataString(token)}/{path}";
+    public static string Stream(Guid sessionId, string token, string revision, string path) =>
+        $"api/v1/stream/{sessionId}/{Uri.EscapeDataString(token)}/{revision}/{path}";
 }
 
 /// <summary>

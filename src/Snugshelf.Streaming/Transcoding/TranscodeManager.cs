@@ -78,6 +78,13 @@ public sealed partial class TranscodeManager(
     /// <summary>Fertige Kopie von <c>init.mp4</c>, nur diese wird ausgeliefert.</summary>
     public const string ReadyInitFile = "init.ready.mp4";
 
+    /// <summary>
+    /// Subfolder FFmpeg writes into. The monitor moves each finished fragment from there into the session folder, except the
+    /// pre-roll fragment (<see cref="HlsCommand.FirstWrittenFragment"/>), which is deleted: it neither gets served nor replaces
+    /// a correct file of an earlier run.
+    /// </summary>
+    public const string RunFolder = "run";
+
     /// <summary>Segmentnummer von <c>init.mp4</c> in der Warnung bei 503.</summary>
     private const int InitSegment = -1;
 
@@ -194,7 +201,7 @@ public sealed partial class TranscodeManager(
     {
         ArgumentNullException.ThrowIfNull(command);
         if (command.Kind == PlaybackSessionChangeKind.DecisionChanged && _sessions.TryGetValue(command.SessionId, out var state)
-            && sessions.Find(command.SessionId) is { } active && DecisionKey(active.Decision) == state.DecisionKey)
+            && sessions.Find(command.SessionId) is { } active && StreamRevision.DecisionKey(active.Decision) == state.DecisionKey)
         {
             return;
         }
@@ -360,7 +367,7 @@ public sealed partial class TranscodeManager(
     private static void CopyInit(SessionState state)
     {
         var temp = Path.Combine(state.Folder, ReadyInitFile + ".tmp");
-        File.Copy(Path.Combine(state.Folder, HlsCommand.InitFile), temp, overwrite: true);
+        File.Copy(Path.Combine(state.Folder, RunFolder, HlsCommand.InitFile), temp, overwrite: true);
         File.Move(temp, Path.Combine(state.Folder, ReadyInitFile), overwrite: true);
     }
 
@@ -444,7 +451,7 @@ public sealed partial class TranscodeManager(
                 await NoticeHardwareUnavailableAsync(cancellationToken).ConfigureAwait(false);
             var run = StartRun(state, index, encoder);
             state.Run = run;
-            if (run.HardwareDecode && !await StartedAsync(run, state, cancellationToken).ConfigureAwait(false))
+            if (run.HardwareDecode && !await StartedAsync(run, cancellationToken).ConfigureAwait(false))
             {
                 // Rückfall dieser Session auf Software-Dekodieren (z. B. Treiber ohne NVDEC), der Encoder bleibt.
                 LogDecoderFallback(logger, state.SessionId, encoder, LastLine(await run.Errors.ConfigureAwait(false)));
@@ -454,7 +461,7 @@ public sealed partial class TranscodeManager(
                 run = StartRun(state, index, encoder);
                 state.Run = run;
             }
-            if (HardwareKinds.FamilyOf(encoder) != HardwareKinds.None && !await StartedAsync(run, state, cancellationToken).ConfigureAwait(false))
+            if (HardwareKinds.FamilyOf(encoder) != HardwareKinds.None && !await StartedAsync(run, cancellationToken).ConfigureAwait(false))
             {
                 // Rückfall dieser Session auf Software (z. B. NVENC-Sitzungslimit), Hinweis je Encoder (dedupliziert).
                 LogEncoderFallback(logger, state.SessionId, encoder, LastLine(await run.Errors.ConfigureAwait(false)));
@@ -472,13 +479,12 @@ public sealed partial class TranscodeManager(
     }
 
     /// <summary>Wartet, bis der Prozess Ausgabe schreibt oder endet; <c>false</c> = Fehler vor der ersten Ausgabe.</summary>
-    private static async Task<bool> StartedAsync(FfmpegRun run, SessionState state, CancellationToken cancellationToken)
+    private static async Task<bool> StartedAsync(FfmpegRun run, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
-        var first = Path.Combine(state.Folder, HlsCommand.FragmentFile(run.StartFragment));
         while (Stopwatch.GetElapsedTime(started) < StartupWait)
         {
-            if (File.Exists(first))
+            if (run.Produced >= run.FirstWrittenFragment)
                 return true;
             if (run.HasExited)
                 return run.ExitCode == 0;
@@ -491,13 +497,16 @@ public sealed partial class TranscodeManager(
     {
         var ffmpeg = FfmpegTools.Ffmpeg ?? throw new InvalidOperationException("ffmpeg not found.");
         var source = state.Source;
-        var job = new HlsJob(source.Path, state.Folder, state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
+        var job = new HlsJob(source.Path, Path.Combine(state.Folder, RunFolder), state.Plan, index, state.Decision, source.VideoIndex, source.AudioIndex, encoder,
             state.Decision.VideoCopy ? null : source.Burn, source.Hdr, source.Height, settings.Transcode.VaapiDevice, features.Filters, options.Threads,
             options.ReadRate, settings.Transcode.SegmentsAhead, source.Concat, state.Decision.VideoCopy ? null : source.FrameSize,
             state.Decision.AudioCopy ? null : source.AudioSampleRate,
             HardwareDecode: !state.SoftwareDecode && capabilities.Current.HardwareDecode && HardwareKinds.FamilyOf(encoder) == HardwareKinds.Nvenc);
+        DeleteFolder(job.Folder);
+        Directory.CreateDirectory(job.Folder);
         var (process, errors) = FfmpegTools.Start(ffmpeg, HlsCommand.Build(job));
-        var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, encoder, job.HardwareDecode);
+        var run = new FfmpegRun(process, errors, index, state.Plan.Segments[index].FirstFragment, HlsCommand.FirstWrittenFragment(job), encoder,
+            job.HardwareDecode);
         run.Monitor = Task.Run(() => MonitorAsync(run, state));
         LogStarted(logger, state.SessionId, index, encoder);
         return run;
@@ -544,11 +553,30 @@ public sealed partial class TranscodeManager(
         }
     }
 
+    /// <summary>Moves the run's finished fragments into the session folder, the pre-roll fragment is deleted instead.</summary>
     private static void UpdateProduced(FfmpegRun run, SessionState state)
     {
         var before = run.Produced;
-        while (run.Produced + 1 < state.Plan.FragmentCount && File.Exists(Path.Combine(state.Folder, HlsCommand.FragmentFile(run.Produced + 1))))
-            run.Produced++;
+        while (run.Produced + 1 < state.Plan.FragmentCount)
+        {
+            var fragment = run.Produced + 1;
+            var name = HlsCommand.FragmentFile(fragment);
+            var written = Path.Combine(state.Folder, RunFolder, name);
+            if (!File.Exists(written))
+                break;
+            try
+            {
+                if (fragment < run.StartFragment)
+                    File.Delete(written);
+                else
+                    File.Move(written, Path.Combine(state.Folder, name), overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                break;
+            }
+            run.Produced = fragment;
+        }
         if (run.Produced != before)
             run.FragmentProduced();
     }
@@ -656,7 +684,7 @@ public sealed partial class TranscodeManager(
 
     private async Task<SessionState?> StateAsync(HlsSessionInfo session, CancellationToken cancellationToken)
     {
-        var key = DecisionKey(session.Decision);
+        var key = StreamRevision.DecisionKey(session.Decision);
         if (_sessions.TryGetValue(session.SessionId, out var existing) && existing.DecisionKey == key && existing.MediaVersionId == session.MediaVersionId)
             return existing;
 
@@ -830,8 +858,6 @@ public sealed partial class TranscodeManager(
             .Append("main.m3u8\n")
             .ToString();
     }
-
-    private static string DecisionKey(PlaybackDecision decision) => PlaybackJson.Serialize(decision);
 
     private string Folder(Guid sessionId) => Path.Combine(Root, sessionId.ToString("D"));
 
@@ -1017,7 +1043,8 @@ public sealed partial class TranscodeManager(
         public bool SoftwareDecode { get; set; }
     }
 
-    private sealed class FfmpegRun(Process process, Task<string> errors, int startSegment, int startFragment, string encoder, bool hardwareDecode)
+    private sealed class FfmpegRun(Process process, Task<string> errors, int startSegment, int startFragment, int firstWrittenFragment, string encoder,
+        bool hardwareDecode)
     {
         public bool HardwareDecode { get; } = hardwareDecode;
 
@@ -1027,7 +1054,10 @@ public sealed partial class TranscodeManager(
 
         public int StartSegment { get; } = startSegment;
 
+        /// <summary>First fragment the run serves; fragments from <see cref="FirstWrittenFragment"/> up to it are pre-roll.</summary>
         public int StartFragment { get; } = startFragment;
+
+        public int FirstWrittenFragment { get; } = firstWrittenFragment;
 
         public string Encoder { get; } = encoder;
 
@@ -1038,7 +1068,7 @@ public sealed partial class TranscodeManager(
 
         public Task? Monitor { get; set; }
 
-        public int Produced { get; set; } = startFragment - 1;
+        public int Produced { get; set; } = firstWrittenFragment - 1;
 
         private long _lastFragmentAt = Stopwatch.GetTimestamp();
 

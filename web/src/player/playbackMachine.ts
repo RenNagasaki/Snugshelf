@@ -105,6 +105,8 @@ export class PlaybackMachine {
   private left = false;
   private lastPosition = 0;
   private maxResolution: string | undefined;
+  private pendingChanges = 0;
+  private deferredFailure: MediaFailure | undefined;
 
   constructor(private readonly deps: PlaybackMachineDeps) {
     this.timers = deps.timers ?? defaultTimers;
@@ -140,6 +142,11 @@ export class PlaybackMachine {
   /** Abspielfehler aus der Engine. */
   fail(failure: MediaFailure): void {
     if (this.busy || this.left || this.decision === undefined) return;
+    if (this.pendingChanges > 0) {
+      // Requests on the old URL get 404 once the server has the new decision; the outcome of the change decides.
+      this.deferredFailure ??= failure;
+      return;
+    }
     if (failure.cause === 'unsupported') {
       this.setView({ kind: 'message', message: 'unsupported', canRetry: false });
       return;
@@ -201,14 +208,41 @@ export class PlaybackMachine {
     return this.maxResolution ?? null;
   }
 
-  /** `decide` mit `sessionId` und aktueller Position; gleiche URL (z. B. Text-Untertitel bei Direct Play) lädt nicht neu. */
+  /**
+   * `decide` with `sessionId` and the current position; reloads only when `streamUrl` or the mode differ (the server
+   * changes the URL on every stream-relevant change). While the change is pending no failure starts the flow D35; a held
+   * back failure counts only when the old URL keeps playing (`decide` fails or returns the same URL).
+   */
   private async redecide(change: DecideInput): Promise<void> {
     const decision = this.decision;
     if (decision === undefined || this.left) return;
     const position = this.deps.position();
-    const next = await this.decide({ sessionId: decision.sessionId, positionTicks: position, ...change });
+    this.pendingChanges += 1;
+    let next: DecideResponse;
+    try {
+      next = await this.decide({ sessionId: decision.sessionId, positionTicks: position, ...change });
+    } catch (error) {
+      this.finishChange(false);
+      throw error;
+    }
     if (this.isLeft()) return;
-    await this.adopt(next, position, next.streamUrl !== decision.streamUrl || next.mode !== decision.mode);
+    if (next.streamUrl === decision.streamUrl && next.mode === decision.mode) {
+      await this.adopt(next, position, false);
+      this.finishChange(false);
+      return;
+    }
+    // Finished before `load`: the engine reports only the first failure per source, a swallowed one would stop the flow.
+    this.finishChange(true);
+    await this.adopt(next, position);
+  }
+
+  private finishChange(reloading: boolean): void {
+    this.pendingChanges -= 1;
+    if (reloading) this.deferredFailure = undefined;
+    if (this.pendingChanges > 0) return;
+    const deferred = this.deferredFailure;
+    this.deferredFailure = undefined;
+    if (deferred !== undefined) this.fail(deferred);
   }
 
   private decide(input: DecideInput): Promise<DecideResponse> {

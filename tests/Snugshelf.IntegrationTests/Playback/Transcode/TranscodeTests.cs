@@ -17,9 +17,10 @@ using Snugshelf.Streaming.Transcoding;
 namespace Snugshelf.IntegrationTests.Playback.Transcode;
 
 /// <summary>
-/// Plan <c>m3-transcode</c>: Remux und Transcode nach HLS-fMP4 mit echtem FFmpeg (Software, <c>-threads 2</c>). Alle Tests
-/// in einer Klasse, damit höchstens zwei FFmpeg-Prozesse gleichzeitig laufen (Ressourcen-Deckel).
+/// Plan <c>m3-transcode</c>: Remux und Transcode nach HLS-fMP4 mit echtem FFmpeg (Software, <c>-threads 2</c>). Alle
+/// FFmpeg-Klassen teilen <see cref="TranscodeCollection"/>, damit höchstens zwei FFmpeg-Prozesse gleichzeitig laufen.
 /// </summary>
+[Collection(typeof(TranscodeCollection))]
 public sealed class TranscodeTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

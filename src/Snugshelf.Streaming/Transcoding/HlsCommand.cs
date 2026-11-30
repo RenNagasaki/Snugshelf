@@ -50,7 +50,7 @@ public sealed record HlsJob(
 
 /// <summary>
 /// Kommandozeile für FFmpeg nach HLS-fMP4 (PLAYBACK „Transcoding“, Entscheidung H-5 in <see cref="HlsPlan"/>). Immer
-/// <c>-copyts</c> mit festem Versatz <see cref="TimestampOffset"/> und <c>movflags=+frag_discont</c>: Jedes Fragment trägt
+/// <c>-copyts</c> mit festem Versatz <see cref="TimestampOffset"/> und <see cref="SegmentOptions"/>: Jedes Fragment trägt
 /// die Zeit der Quelle, Fragmente verschiedener Läufe passen aneinander (ohne den Versatz verschiebt der mp4-Muxer
 /// bei B-Frames nur den Lauf ab 0). <c>-readrate</c> mit Anfangs-Burst von <c>SegmentsAhead</c> Segmenten begrenzt das
 /// Schreiben nach einem Start, die Drossel (<c>SIGSTOP</c>) hält den Vorlauf. Keine URLs auf der Kommandozeile (N-5).
@@ -68,15 +68,38 @@ public static class HlsCommand
     /// <summary>So viele Sekunden vor dem Ziel beginnt ein externes Bild-Untertitel beim Neustart (länger steht keiner).</summary>
     public const double SubtitleLeadSeconds = 30;
 
+    /// <summary>
+    /// Options of the mp4 muxer behind hls (hlsenc adds <c>+frag_custom+dash+delay_moov</c>). <c>skip_sidx</c>: with
+    /// <c>dash</c> and a sidx, movenc sets the PTS of each fragment's first sample to the end of the previous fragment
+    /// (FFmpeg 8/9 <c>mov_write_packet</c>); with an open GOP that is a leading picture's time, the keyframe's own time
+    /// vanished (measured 2026-11-30). No edit list: it holds the CTS of a run's first packet, which differs between a
+    /// start at 0 and a restart at an open-GOP keyframe, so fragments of two runs no longer fit one <c>init.mp4</c>;
+    /// <c>avoid_negative_ts=disabled</c> keeps movenc from then shifting to 0 (<see cref="TimestampOffset"/> keeps DTS positive).
+    /// </summary>
+    public const string SegmentOptions = "movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled";
+
     /// <summary>Dateiname eines Fragments.</summary>
     public static string FragmentFile(int fragment) => $"f{fragment.ToString("D6", CultureInfo.InvariantCulture)}.m4s";
+
+    /// <summary>
+    /// First fragment the run writes (<c>-start_number</c>). A copy run that starts inside the file begins one fragment
+    /// before its start segment (pre-roll); that fragment may carry a wrong presentation time and is never served
+    /// (<see cref="TranscodeManager"/>). Transcode decodes exactly from <c>-ss</c> and needs no pre-roll.
+    /// </summary>
+    public static int FirstWrittenFragment(HlsJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var first = job.Plan.Segments[job.StartSegment].FirstFragment;
+        // Matroska stores no DTS: after a seek libavformat guesses it for the first reordered packets, fftools then
+        // shifts the PTS of one leading picture in the run's first fragment (measured 2026-11-30, HEVC 12.917 -> 12.958).
+        return job.Plan.VideoCopy && job.VideoEncoder == "copy" && first > 0 ? first - 1 : first;
+    }
 
     public static IReadOnlyList<string> Build(HlsJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
         var inv = CultureInfo.InvariantCulture;
         var plan = job.Plan;
-        var segment = plan.Segments[job.StartSegment];
         var transcode = job.VideoEncoder != "copy";
         var family = transcode ? HardwareKinds.FamilyOf(job.VideoEncoder) : HardwareKinds.None;
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-y" };
@@ -92,13 +115,12 @@ public static class HlsCommand
             args.AddRange(["-hwaccel", "cuda"]);
 
         args.Add("-copyts");
-        var firstFragment = segment.FirstFragment;
+        var firstFragment = FirstWrittenFragment(job);
         var seek = plan.FragmentStart(firstFragment) - plan.StartTime;
         var inputSeek = seek;
-        // Concat-Demuxer mit Copy (D88): Ein Seek genau auf einen Keyframe landet einen Keyframe zu früh (gemessen mit
-        // FFmpeg 8: -ss 12 → 10, -ss 12.03 → 12), die Fragmentnummern stimmten dann nicht. Ziel deshalb mitten zwischen
-        // diesem und dem nächsten Keyframe, Copy beginnt am Keyframe davor. Transcode dekodiert ab -ss genau.
-        if (job.ConcatInput && !transcode && seek > 0)
+        // Copy seeks halfway to the next keyframe: concat (D88) and B-frame sources without PTS seek land one keyframe early
+        // (measured: concat -ss 12 -> 10, Matroska -ss 20.02 -> 18.018); transcode decodes from -ss exactly.
+        if (!transcode && seek > 0)
         {
             var next = firstFragment + 1 < plan.FragmentCount ? plan.FragmentStart(firstFragment + 1) : plan.StartTime + plan.Duration;
             inputSeek = seek + ((next - plan.FragmentStart(firstFragment)) / 2);
@@ -151,7 +173,7 @@ public static class HlsCommand
         args.AddRange(["-output_ts_offset", TimestampOffset.ToString("0.###", inv), "-max_muxing_queue_size", "2048",
             "-f", "hls", "-hls_time", job.VideoIndex is null ? HlsPlan.SegmentSeconds.ToString(inv) : "0",
             "-hls_list_size", "0", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", InitFile,
-            "-hls_segment_options", "movflags=+frag_discont", "-hls_flags", "temp_file",
+            "-hls_segment_options", SegmentOptions, "-hls_flags", "temp_file",
             "-start_number", firstFragment.ToString(inv),
             "-hls_segment_filename", Path.Combine(job.Folder, "f%06d.m4s"),
             Path.Combine(job.Folder, "ffmpeg.m3u8")]);

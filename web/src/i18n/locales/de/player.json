@@ -34,7 +34,8 @@
       "hdr_tonemap": "HDR in SDR umgewandelt",
       "unknown_codec": "Unbekannter Codec",
       "multi_part": "Film aus mehreren Dateien",
-      "parts_differ": "Teile des Films unterschiedlich kodiert"
+      "parts_differ": "Teile des Films unterschiedlich kodiert",
+      "audio_track_not_default": "Andere Audiospur als die Standardspur"
     }
   },
   "player": {

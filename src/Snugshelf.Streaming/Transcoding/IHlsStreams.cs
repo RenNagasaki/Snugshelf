@@ -25,7 +25,8 @@ public abstract record HlsResponse
 }
 
 /// <summary>
-/// Auslieferung von <c>/stream/{sessionId}/{st}/{path}</c> (<c>StreamEndpoints</c>): <c>master.m3u8</c>,
+/// Auslieferung von <c>/stream/{sessionId}/{st}/{rev}/{path}</c> (<c>StreamEndpoints</c>, which checks <c>{rev}</c> against
+/// <see cref="StreamRevision"/> and passes only <c>{path}</c>): <c>master.m3u8</c>,
 /// <c>main.m3u8</c> (VOD mit allen Segmenten), <c>init.mp4</c>, <c>{n}.m4s</c>. Startet FFmpeg beim ersten Abruf und nach
 /// einem Seek neu. Umsetzung <see cref="TranscodeManager"/>.
 /// </summary>

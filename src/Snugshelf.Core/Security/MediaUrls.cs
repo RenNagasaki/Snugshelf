@@ -60,7 +60,7 @@ public interface IMediaUrlSigner
     string SignSession(Guid sessionId, Guid userId);
 
     /// <summary>
-    /// Prüft ein Session-Token. <paramref name="pathSessionId"/> ist die SessionId aus dem Pfad (<c>/stream/{sessionId}/{st}/…</c>),
+    /// Prüft ein Session-Token. <paramref name="pathSessionId"/> ist die SessionId aus dem Pfad (<c>/stream/{sessionId}/{st}/{rev}/…</c>),
     /// bei <c>/files</c> und <c>/subtitles</c> leer. Ob Datei oder Spur zur Session gehören, prüft der Aufrufer.
     /// </summary>
     ValueTask<SessionTokenResult> VerifySessionAsync(string? token, Guid? pathSessionId, CancellationToken cancellationToken);

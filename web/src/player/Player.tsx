@@ -21,6 +21,7 @@ import { idleMs, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, 
 import { playerQualities, type MaxQuality } from './quality';
 import { QualityMenu } from './QualityMenu';
 import { TrackMenu, type TrackChange } from './TrackMenu';
+import { SubtitleOverlay } from './subtitles';
 import { useViewMode } from './viewMode';
 import './player.css';
 
@@ -99,15 +100,6 @@ export function wirePlayer(w: Wiring): { readonly machine: PlaybackMachine; read
       engine.destroy();
     },
   };
-}
-
-/** Text-Untertitel als `<track>`: die gewählte zeigen, die anderen aus (bei `subtitleBurned` keine). */
-function applySubtitleModes(video: HTMLVideoElement, decision: DecideResponse | undefined) {
-  const chosen = decision?.subtitleBurned === true ? null : (decision?.subtitleStreamId ?? null);
-  for (const element of video.querySelectorAll('track')) {
-    const track = element.track as TextTrack | undefined;
-    if (track !== undefined) track.mode = element.dataset.streamId === chosen ? 'showing' : 'disabled';
-  }
 }
 
 function PlayerStatus({ view, onRetry }: { readonly view: PlayerView; readonly onRetry: () => void }) {
@@ -223,10 +215,6 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
     };
   }, [api, session, baseUrl, itemId, stallSeconds, loadHls, resume]);
 
-  useEffect(() => {
-    if (videoRef.current !== null) applySubtitleModes(videoRef.current, decision);
-  }, [decision]);
-
   // Revoked: Refresh versuchen; scheitert er, meldet die Sitzung ab und `RequireAuth` geht zur Anmeldung.
   useEffect(() => {
     if (view.kind === 'signIn') void session.refresh().catch(() => false);
@@ -339,7 +327,6 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
               data-stream-id={s.streamId}
               {...(s.language == null || s.language === '' ? {} : { srcLang: s.language })}
               label={decision.subtitleTracks.find((o) => o.streamId === s.streamId)?.title ?? s.language ?? t('player.tracks.unknownLanguage')}
-              default={s.streamId === decision.subtitleStreamId && !decision.subtitleBurned}
             />
           ))}
         </video>
@@ -351,6 +338,7 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
           onMode={setMode}
           next={next}
           active={active}
+          subtitles={(placement) => <SubtitleOverlay video={videoRef} decision={decision} placement={placement} />}
           tracks={decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} />}
           quality={
             decision === undefined

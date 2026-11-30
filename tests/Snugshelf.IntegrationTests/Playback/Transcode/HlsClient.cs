@@ -98,6 +98,18 @@ public static class HlsProbe
         return $"{values.GetValueOrDefault("codec_name")},{values.GetValueOrDefault("channels")},{values.GetValueOrDefault("sample_rate")}";
     }
 
+    /// <summary>
+    /// MD5 of the first <paramref name="count"/> packets of audio track <paramref name="audioIndex"/>. A copy remux keeps the
+    /// packets, so this tells which source track a segment carries (the fMP4 has no language tag).
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> AudioPacketHashesAsync(string path, int audioIndex, int count, CancellationToken cancellationToken)
+    {
+        var result = await FfmpegTools.RunAsync(FfmpegTools.Ffprobe!, ["-v", "error", "-select_streams", $"a:{audioIndex.ToString(CultureInfo.InvariantCulture)}",
+            "-show_data_hash", "md5", "-show_entries", "packet=data_hash", "-of", "csv=p=0", path], TimeSpan.FromMinutes(1), cancellationToken);
+        Assert.True(result.ExitCode == 0, result.Errors);
+        return [.. result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.TrimEnd(',')).Take(count)];
+    }
+
     /// <summary>Dekodierte Länge der ersten Audiospur in Sekunden (Samples durch Abtastrate), Dekodierfehler brechen den Test ab.</summary>
     public static async Task<double> DecodedAudioSecondsAsync(string path, CancellationToken cancellationToken)
     {

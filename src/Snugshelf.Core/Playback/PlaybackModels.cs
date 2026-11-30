@@ -196,6 +196,8 @@ public static class PlaybackLimits
 /// <summary>
 /// Eingabe des Deciders. <see cref="Version"/> mit <c>Files</c> und deren <c>Streams</c> geladen. <see cref="SubtitleOff"/>:
 /// der Client hat Untertitel ausdrücklich ausgeschaltet (Welle 0b, H-6), dann ist <see cref="SubtitleStreamId"/> leer.
+/// <see cref="AudioCarried"/>/<see cref="SubtitleCarried"/>: the value was not named by the request but kept from the running
+/// session (<c>decide</c> with <c>sessionId</c>, D133); it decides like a named track but is never a series preference.
 /// </summary>
 public sealed record PlaybackDecisionInput(
     PlaybackContext Context,
@@ -203,7 +205,20 @@ public sealed record PlaybackDecisionInput(
     DeviceProfile Profile,
     Guid? AudioStreamId,
     Guid? SubtitleStreamId,
-    bool SubtitleOff = false);
+    bool SubtitleOff = false,
+    bool AudioCarried = false,
+    bool SubtitleCarried = false)
+{
+    /// <summary>Only what the request named, the input for <see cref="IPlaybackDecider.ShowPrefsFor"/>.</summary>
+    public PlaybackDecisionInput Requested() => this with
+    {
+        AudioStreamId = AudioCarried ? null : AudioStreamId,
+        SubtitleStreamId = SubtitleCarried ? null : SubtitleStreamId,
+        SubtitleOff = !SubtitleCarried && SubtitleOff,
+        AudioCarried = false,
+        SubtitleCarried = false,
+    };
+}
 
 /// <summary>
 /// Was <c>DecideFlow</c> nach einer ausdrücklichen Spurwahl einer Episode an die Serie schreibt (<c>UserShowPrefs</c>), aus

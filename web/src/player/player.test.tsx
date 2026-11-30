@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
@@ -248,7 +248,7 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     await initI18n(['en']);
   });
 
-  const decision = {
+  const baseDecision: Record<string, unknown> = {
     sessionId: 's-1',
     mode: 'directPlay',
     reasons: [],
@@ -261,6 +261,7 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     subtitleStreamId: null,
     subtitleBurned: false,
   };
+  let decision = baseDecision;
   const card = (id: string, n: number, title: string) => ({ id, title, kind: 'episode', indexNumber: n, parentIndexNumber: 1, runtimeSeconds: 1500, poster: null, userState: { watched: n === 3, positionTicks: 0 } });
 
   function renderPlayer(detail: unknown) {
@@ -355,6 +356,67 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/play/e-2');
     });
+  });
+
+  it('subtitles: no default track, above the control bar while it is shown, at the bottom once it fades out', async () => {
+    const observed: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe() {
+          observed.push(this.callback);
+          this.callback();
+        }
+        disconnect() {
+          return undefined;
+        }
+      },
+    );
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('player-bottom') ? 96 : 0;
+    });
+    decision = {
+      ...decision,
+      subtitles: [{ streamId: 't-1', language: 'en', url: 'api/v1/subtitles/t-1.vtt?st=tok', forced: false }],
+      subtitleTracks: [{ streamId: 't-1', language: 'en', title: null, codec: 'srt', channels: null, forced: false, default: false, image: false }],
+      subtitleStreamId: 't-1',
+    };
+    try {
+      renderPlayer(item('movie'));
+      const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+      await screen.findByText('Playback: Direct Play');
+      const track = await waitFor(() => {
+        const found = document.querySelector('track');
+        expect(found).not.toBeNull();
+        return found as HTMLTrackElement;
+      });
+      expect(track.hasAttribute('default')).toBe(false);
+      const overlay = stage.querySelector<HTMLElement>('.player-subtitles');
+      expect(overlay?.className).toBe('player-subtitles is-raised');
+      expect(overlay?.style.getPropertyValue('--player-subtitles-offset')).toBe('96px');
+
+      const video = stage.querySelector('video') as HTMLVideoElement;
+      Object.defineProperty(video, 'paused', { configurable: true, get: () => false });
+      vi.useFakeTimers();
+      fireEvent(video, new Event('play'));
+      fireEvent.pointerMove(stage);
+      act(() => {
+        vi.advanceTimersByTime(2999);
+      });
+      expect(overlay?.className).toBe('player-subtitles is-raised');
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(stage.querySelector('.player-overlay')?.className).toBe('player-overlay is-idle');
+      expect(overlay?.className).toBe('player-subtitles');
+      fireEvent.pointerMove(stage);
+      expect(overlay?.className).toBe('player-subtitles is-raised');
+    } finally {
+      decision = baseDecision;
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('Film ohne Playlist: kein Knopf für den nächsten Titel, kein „Up next“', async () => {

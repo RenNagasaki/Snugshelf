@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router';
-import { useId, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clampSeek, formatClock, media as control, type MediaState } from './mediaState';
+import type { SubtitlePlacement } from './subtitles';
 import { viewModes, type ViewMode } from './viewMode';
 
 const icons = {
@@ -64,6 +65,8 @@ interface ControlsProps {
   readonly tracks: ReactNode;
   /** Qualitätswahl (`QualityMenu`) und die gewählte Stufe als Text auf dem Knopf, `null` vor dem ersten `decide`. */
   readonly quality: { readonly menu: ReactNode; readonly label: string } | null;
+  /** Subtitle overlay (`SubtitleOverlay`), placed above the bottom bar while the controls are shown. */
+  readonly subtitles: (placement: SubtitlePlacement) => ReactNode;
 }
 
 type Panel = 'tracks' | 'quality';
@@ -79,6 +82,23 @@ export function seekBy(video: HTMLVideoElement | null, delta: number, duration: 
   if (video !== null) video.currentTime = clampSeek(video.currentTime, delta, duration);
 }
 
+/** Height of an element in px, updated on resize (0 without `ResizeObserver`). */
+function useElementHeight(ref: RefObject<HTMLElement | null>): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      setHeight(element.offsetHeight);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return height;
+}
+
 const pipSupported = () => typeof document !== 'undefined' && document.pictureInPictureEnabled;
 
 /**
@@ -86,10 +106,13 @@ const pipSupported = () => typeof document !== 'undefined' && document.pictureIn
  * Zeitleiste, Sprünge, nächster Titel, Lautstärke, Zeit, Qualität, „Audio & Untertitel“ (Spuren und Tempo), Bild-in-Bild und
  * die drei Ansichten. Blendet sich beim Abspielen nach 3 s ohne Bewegung aus (`active`).
  */
-export function PlayerControls({ video, media, heading, mode, onMode, next, active, tracks, quality }: ControlsProps) {
+export function PlayerControls({ video, media, heading, mode, onMode, next, active, tracks, quality, subtitles }: ControlsProps) {
   const { t } = useTranslation();
   const panelId = useId();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const bottomHeight = useElementHeight(bottomRef);
+  const shown = active || media.paused || panel !== null;
   const toggle = (which: Panel) => {
     setPanel(panel === which ? null : which);
   };
@@ -100,145 +123,148 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
   );
 
   return (
-    <div className={active || media.paused || panel !== null ? 'player-overlay' : 'player-overlay is-idle'}>
-      <div className="player-top">
-        <Link to="/item/$id" params={{ id: heading.backTo }} className="player-icon player-back" aria-label={t('player.back')} title={t('player.back')}>
-          <Icon d={icons.back} />
-        </Link>
-        <div className="player-heading">
-          <strong>{heading.title}</strong>
-          {heading.subtitle !== null && <span>{heading.subtitle}</span>}
-        </div>
-      </div>
-
-      <div className="player-center">
-        <button
-          type="button"
-          className="player-big-play"
-          aria-label={playLabel}
-          onClick={() => {
-            togglePlay(video.current);
-          }}
-        >
-          <Icon d={media.paused ? icons.play : icons.pause} size={34} filled />
-        </button>
-      </div>
-
-      <div className="player-bottom">
-        {panel === 'quality' && quality !== null && (
-          <div className="player-panel" id={`${panelId}-quality`}>
-            {quality.menu}
+    <>
+      <div className={shown ? 'player-overlay' : 'player-overlay is-idle'}>
+        <div className="player-top">
+          <Link to="/item/$id" params={{ id: heading.backTo }} className="player-icon player-back" aria-label={t('player.back')} title={t('player.back')}>
+            <Icon d={icons.back} />
+          </Link>
+          <div className="player-heading">
+            <strong>{heading.title}</strong>
+            {heading.subtitle !== null && <span>{heading.subtitle}</span>}
           </div>
-        )}
-        {panel === 'tracks' && (
-          <div className="player-panel" id={panelId}>
-            {tracks}
-            <div className="field">
-              <label htmlFor={`${panelId}-rate`}>{t('player.controls.speed')}</label>
-              <select
-                id={`${panelId}-rate`}
-                value={String(media.rate)}
+        </div>
+
+        <div className="player-center">
+          <button
+            type="button"
+            className="player-big-play"
+            aria-label={playLabel}
+            onClick={() => {
+              togglePlay(video.current);
+            }}
+          >
+            <Icon d={media.paused ? icons.play : icons.pause} size={34} filled />
+          </button>
+        </div>
+
+        <div className="player-bottom" ref={bottomRef}>
+          {panel === 'quality' && quality !== null && (
+            <div className="player-panel" id={`${panelId}-quality`}>
+              {quality.menu}
+            </div>
+          )}
+          {panel === 'tracks' && (
+            <div className="player-panel" id={panelId}>
+              {tracks}
+              <div className="field">
+                <label htmlFor={`${panelId}-rate`}>{t('player.controls.speed')}</label>
+                <select
+                  id={`${panelId}-rate`}
+                  value={String(media.rate)}
+                  onChange={(e) => {
+                    control.setRate(video.current, Number(e.target.value));
+                  }}
+                >
+                  {rates.map((r) => (
+                    <option key={r} value={String(r)}>
+                      {t('player.controls.rate', { rate: r.toLocaleString(undefined, { maximumFractionDigits: 2 }) })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+          <input
+            type="range"
+            className="player-seek"
+            aria-label={t('player.controls.position')}
+            aria-valuetext={`${formatClock(media.currentTime)} / ${formatClock(media.duration)}`}
+            min={0}
+            max={Math.max(media.duration, 0)}
+            step={1}
+            value={Math.min(media.currentTime, media.duration)}
+            onChange={(e) => {
+              control.setTime(video.current, Number(e.target.value));
+            }}
+          />
+          <div className="player-bar">
+            {iconButton(playLabel, media.paused ? icons.play : icons.pause, () => {
+              togglePlay(video.current);
+            })}
+            {iconButton(t('player.controls.rewind', { seconds: seekStep }), icons.rewind, () => {
+              seekBy(video.current, -seekStep, media.duration);
+            })}
+            {iconButton(t('player.controls.forward', { seconds: seekStep }), icons.forward, () => {
+              seekBy(video.current, seekStep, media.duration);
+            })}
+            {next !== null && iconButton(t('player.controls.next', { title: next.title }), icons.next, next.go)}
+            <div className="player-volume">
+              {iconButton(media.muted ? t('player.controls.unmute') : t('player.controls.mute'), media.muted || media.volume === 0 ? icons.muted : icons.volume, () => {
+                control.toggleMute(video.current);
+              })}
+              <input
+                type="range"
+                aria-label={t('player.controls.volume')}
+                min={0}
+                max={100}
+                value={media.muted ? 0 : Math.round(media.volume * 100)}
                 onChange={(e) => {
-                  control.setRate(video.current, Number(e.target.value));
+                  control.setVolume(video.current, Number(e.target.value));
+                }}
+              />
+            </div>
+            <span className="player-time">
+              {formatClock(media.currentTime)} / {formatClock(media.duration)}
+            </span>
+            <span className="player-spacer" />
+            {quality !== null && (
+              <button
+                type="button"
+                className="player-text-button"
+                aria-expanded={panel === 'quality'}
+                aria-controls={`${panelId}-quality`}
+                onClick={() => {
+                  toggle('quality');
                 }}
               >
-                {rates.map((r) => (
-                  <option key={r} value={String(r)}>
-                    {t('player.controls.rate', { rate: r.toLocaleString(undefined, { maximumFractionDigits: 2 }) })}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
-        <input
-          type="range"
-          className="player-seek"
-          aria-label={t('player.controls.position')}
-          aria-valuetext={`${formatClock(media.currentTime)} / ${formatClock(media.duration)}`}
-          min={0}
-          max={Math.max(media.duration, 0)}
-          step={1}
-          value={Math.min(media.currentTime, media.duration)}
-          onChange={(e) => {
-            control.setTime(video.current, Number(e.target.value));
-          }}
-        />
-        <div className="player-bar">
-          {iconButton(playLabel, media.paused ? icons.play : icons.pause, () => {
-            togglePlay(video.current);
-          })}
-          {iconButton(t('player.controls.rewind', { seconds: seekStep }), icons.rewind, () => {
-            seekBy(video.current, -seekStep, media.duration);
-          })}
-          {iconButton(t('player.controls.forward', { seconds: seekStep }), icons.forward, () => {
-            seekBy(video.current, seekStep, media.duration);
-          })}
-          {next !== null && iconButton(t('player.controls.next', { title: next.title }), icons.next, next.go)}
-          <div className="player-volume">
-            {iconButton(media.muted ? t('player.controls.unmute') : t('player.controls.mute'), media.muted || media.volume === 0 ? icons.muted : icons.volume, () => {
-              control.toggleMute(video.current);
-            })}
-            <input
-              type="range"
-              aria-label={t('player.controls.volume')}
-              min={0}
-              max={100}
-              value={media.muted ? 0 : Math.round(media.volume * 100)}
-              onChange={(e) => {
-                control.setVolume(video.current, Number(e.target.value));
-              }}
-            />
-          </div>
-          <span className="player-time">
-            {formatClock(media.currentTime)} / {formatClock(media.duration)}
-          </span>
-          <span className="player-spacer" />
-          {quality !== null && (
+                <Icon d={icons.quality} />
+                <span>{t('player.controls.quality', { quality: quality.label })}</span>
+              </button>
+            )}
             <button
               type="button"
               className="player-text-button"
-              aria-expanded={panel === 'quality'}
-              aria-controls={`${panelId}-quality`}
+              aria-expanded={panel === 'tracks'}
+              aria-controls={panelId}
               onClick={() => {
-                toggle('quality');
+                toggle('tracks');
               }}
             >
-              <Icon d={icons.quality} />
-              <span>{t('player.controls.quality', { quality: quality.label })}</span>
+              <Icon d={icons.tracks} />
+              <span>{t('player.controls.tracks')}</span>
             </button>
-          )}
-          <button
-            type="button"
-            className="player-text-button"
-            aria-expanded={panel === 'tracks'}
-            aria-controls={panelId}
-            onClick={() => {
-              toggle('tracks');
-            }}
-          >
-            <Icon d={icons.tracks} />
-            <span>{t('player.controls.tracks')}</span>
-          </button>
-          {pipSupported() &&
-            iconButton(t('player.controls.pip'), icons.pip, () => {
-              control.togglePictureInPicture(video.current);
-            })}
-          <div role="group" aria-label={t('player.controls.view')} className="player-modes">
-            {viewModes.map((m) =>
-              iconButton(
-                t(`player.views.${m}`),
-                icons[m],
-                () => {
-                  onMode(m);
-                },
-                m === mode,
-              ),
-            )}
+            {pipSupported() &&
+              iconButton(t('player.controls.pip'), icons.pip, () => {
+                control.togglePictureInPicture(video.current);
+              })}
+            <div role="group" aria-label={t('player.controls.view')} className="player-modes">
+              {viewModes.map((m) =>
+                iconButton(
+                  t(`player.views.${m}`),
+                  icons[m],
+                  () => {
+                    onMode(m);
+                  },
+                  m === mode,
+                ),
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+      {subtitles({ raised: shown, offset: bottomHeight })}
+    </>
   );
 }
 

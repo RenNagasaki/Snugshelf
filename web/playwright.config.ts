@@ -81,6 +81,10 @@ const importSpec = /(^|\/)import\.spec\.ts$/;
 const cleanupSpec = /(^|\/)cleanup\.spec\.ts$/;
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
+// The media spec again in WebKit (plan player-playback-fixes, Safari stalls): after `<lauf>-media` on the same server, and
+// `<lauf>-import` waits for it so that the two never run at the same time.
+const prefixWebkitUse = { ...devices['Desktop Safari'], baseURL: prefixUrl };
+const lanWebkitUse = { ...devices['Desktop Safari'], baseURL: lanUrl };
 
 export default defineConfig({
   testDir: 'e2e',
@@ -105,8 +109,10 @@ export default defineConfig({
     { name: 'lan-playback', testMatch: playbackSpec, dependencies: ['lan-browse'], use: lanUse },
     { name: 'prefix-media', testMatch: mediaSpec, dependencies: ['prefix-playback'], use: prefixUse },
     { name: 'lan-media', testMatch: mediaSpec, dependencies: ['lan-playback'], use: lanUse },
-    { name: 'prefix-import', testMatch: importSpec, dependencies: ['prefix-media'], use: prefixUse },
-    { name: 'lan-import', testMatch: importSpec, dependencies: ['lan-media'], use: lanUse },
+    { name: 'prefix-media-webkit', testMatch: mediaSpec, dependencies: ['prefix-media'], use: prefixWebkitUse },
+    { name: 'lan-media-webkit', testMatch: mediaSpec, dependencies: ['lan-media'], use: lanWebkitUse },
+    { name: 'prefix-import', testMatch: importSpec, dependencies: ['prefix-media-webkit'], use: prefixUse },
+    { name: 'lan-import', testMatch: importSpec, dependencies: ['lan-media-webkit'], use: lanUse },
     { name: 'prefix-cleanup', testMatch: cleanupSpec, dependencies: ['prefix-import'], use: prefixUse },
     { name: 'lan-cleanup', testMatch: cleanupSpec, dependencies: ['lan-import'], use: lanUse },
   ].filter((project) => lanChain || !project.name.startsWith('lan-')),

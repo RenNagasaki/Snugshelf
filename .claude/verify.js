@@ -10,7 +10,7 @@
 // Schritte (M0 T4, T5): .NET-Build ohne Warnung (schreibt docs/api/openapi.json neu), dann Web (npm ci bei
 // Bedarf, api:check gegen die frische openapi.json, lint, typecheck, test, build nach Server/wwwroot),
 // dann alle .NET-Tests inkl. Architektur- und Integrationstests, zuletzt die Playwright-E2E (T14) gegen zwei
-// lokal gestartete Server (web/e2e/serve.mjs) auf zwei freien Ports je Lauf. Die E2E braucht einmal `cd web && npx playwright install chromium`,
+// lokal gestartete Server (web/e2e/serve.mjs) auf zwei freien Ports je Lauf. Die E2E braucht einmal `cd web && npx playwright install chromium webkit`,
 // auf macOS zusätzlich Google Chrome für den Lauf über die LAN-Adresse (playwright.config.ts).
 //
 // Postgres für die Integrationstests (D58): SNUGSHELF_TEST_PG (Connection-String, z. B. CI-Service
@@ -189,7 +189,7 @@ for (const entry of fs.existsSync(results) ? fs.readdirSync(results) : []) {
 }
 const runResults = path.join(results, `verify-${process.pid}-${prefixPort}`);
 step(
-  `web: e2e auf Port ${prefixPort}/${lanPort} (Playwright; Browser fehlt: cd web && npx playwright install chromium; ` +
+  `web: e2e auf Port ${prefixPort}/${lanPort} (Playwright; Browser fehlt: cd web && npx playwright install chromium webkit; ` +
     `Ergebnisse in ${path.relative(root, runResults)})`,
   "npx",
   ["playwright", "test"],

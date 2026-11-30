@@ -27,6 +27,8 @@ public static class PlaybackEndpoints
             .WithName("decidePlayback")
             .WithSummary("Decide direct play, remux or transcode, start or change the session and return signed stream and subtitle URLs.")
             .WithDescription("With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). "
+                + "Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while "
+                + "they belong to the chosen version; kept tracks are never written as series preferences. "
                 + "400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. "
                 + "409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.")
             .RequireAuthorization()

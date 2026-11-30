@@ -28,7 +28,7 @@ const session = (state: SessionView['state'], extra: Partial<SessionView> = {}):
 const apiError = (status: number, code: string) => new ApiError({ status, code });
 
 /** Automat mit Fälschungen: `decide` und `GET /sessions/{id}` per Warteschlange, `load` und Reporter protokolliert. */
-function harness(options: { decides?: (DecideResponse | Error)[]; sessions?: (SessionView | null | Error)[] } = {}) {
+function harness(options: { decides?: (DecideResponse | Error | Promise<DecideResponse>)[]; sessions?: (SessionView | null | Error)[] } = {}) {
   const decides = [...(options.decides ?? [decision()])];
   const sessions = [...(options.sessions ?? [])];
   const calls = {
@@ -46,6 +46,7 @@ function harness(options: { decides?: (DecideResponse | Error)[]; sessions?: (Se
     decide: (input) => {
       calls.decide.push(input);
       const next = decides.shift() ?? decision();
+      if (next instanceof Promise) return next;
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
     },
     getSession: (id) => {
@@ -86,6 +87,17 @@ function harness(options: { decides?: (DecideResponse | Error)[]; sessions?: (Se
     },
     reporter: () => reporter,
   };
+}
+
+/** `decide` answer the test releases by hand (a change that is still pending). */
+function pending() {
+  let resolve: (value: DecideResponse) => void = () => undefined;
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<DecideResponse>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 const settle = async () => {
@@ -358,5 +370,98 @@ describe('PlaybackMachine: Spurwechsel und Verlassen', () => {
     h.machine.fail({ cause: 'media' });
     await settle();
     expect(h.calls.get).toHaveLength(0);
+  });
+});
+
+describe('PlaybackMachine: pending track or quality change', () => {
+  const remux = (revision: string) => decision({ mode: 'remux', streamUrl: `api/v1/stream/s-1/${revision}/master.m3u8` });
+
+  it('a 404 of the old URL while changeTracks waits for decide does not start the flow D35; afterwards failures count again', async () => {
+    const change = pending();
+    const h = harness({ decides: [remux('r1'), change.promise], sessions: [session('active')] });
+    await h.machine.start();
+    h.setPosition(400_000_000);
+    const done = h.machine.changeTracks({ audioStreamId: 'a-2' });
+    await settle();
+    h.machine.fail({ cause: 'http', status: 404 });
+    await settle();
+    expect(h.calls.get).toEqual([]);
+    expect(h.last()?.kind).toBe('playing');
+
+    change.resolve(remux('r2'));
+    await done;
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/r2/master.m3u8', startTicks: 400_000_000 });
+    expect(h.calls.get).toEqual([]);
+
+    h.machine.fail({ cause: 'http', status: 401 });
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/r2/master.m3u8', startTicks: 400_000_000 });
+  });
+
+  it('a 404 while changeQuality waits does not start the flow D35 either', async () => {
+    const change = pending();
+    const h = harness({ decides: [remux('r1'), change.promise] });
+    await h.machine.start();
+    const done = h.machine.changeQuality('720p');
+    await settle();
+    h.machine.fail({ cause: 'http', status: 404 });
+    change.resolve(remux('r2'));
+    await done;
+    expect(h.calls.get).toEqual([]);
+    expect(h.calls.load.map((l) => l.url)).toEqual(['api/v1/stream/s-1/r1/master.m3u8', 'api/v1/stream/s-1/r2/master.m3u8']);
+  });
+
+  it('decide fails: the old URL keeps playing and a failure held back meanwhile starts the flow D35 afterwards', async () => {
+    const change = pending();
+    const h = harness({ decides: [remux('r1'), change.promise], sessions: [session('active')] });
+    await h.machine.start();
+    h.setPosition(200_000_000);
+    const done = h.machine.changeTracks({ audioStreamId: 'a-2' });
+    await settle();
+    h.machine.fail({ cause: 'stall' });
+    await settle();
+    expect(h.calls.get).toEqual([]);
+    change.reject(apiError(429, 'playback.limit_reached'));
+    await expect(done).rejects.toBeInstanceOf(ApiError);
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/r1/master.m3u8', startTicks: 200_000_000 });
+  });
+
+  it('same URL and mode (text subtitle on direct play): no reload, a failure held back meanwhile is handled', async () => {
+    const change = pending();
+    const h = harness({ decides: [decision(), change.promise], sessions: [session('active')] });
+    await h.machine.start();
+    const done = h.machine.changeTracks({ subtitleStreamId: 'sub-2' });
+    await settle();
+    h.machine.fail({ cause: 'media' });
+    change.resolve(decision({ subtitleStreamId: 'sub-2' }));
+    await done;
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.load).toHaveLength(2);
+    expect(h.last()).toMatchObject({ kind: 'playing', decision: { subtitleStreamId: 'sub-2' } });
+  });
+
+  it('reloads when only the streamUrl changes (new revision, same mode)', async () => {
+    const h = harness({ decides: [remux('r1'), remux('r2')] });
+    await h.machine.start();
+    h.setPosition(100_000_000);
+    await h.machine.changeTracks({ audioStreamId: 'a-2' });
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 100_000_000, audioStreamId: 'a-2' });
+    expect(h.calls.load).toEqual([
+      { url: 'api/v1/stream/s-1/r1/master.m3u8', startTicks: 0 },
+      { url: 'api/v1/stream/s-1/r2/master.m3u8', startTicks: 100_000_000 },
+    ]);
+  });
+
+  it('reloads when only the mode changes (same streamUrl)', async () => {
+    const url = 'api/v1/stream/s-1/r1/master.m3u8';
+    const h = harness({ decides: [decision({ mode: 'remux', streamUrl: url }), decision({ mode: 'transcode', streamUrl: url })] });
+    await h.machine.start();
+    await h.machine.changeQuality('480p');
+    expect(h.calls.load.map((l) => l.url)).toEqual([url, url]);
+    expect(h.last()).toMatchObject({ kind: 'playing', decision: { mode: 'transcode' } });
   });
 });

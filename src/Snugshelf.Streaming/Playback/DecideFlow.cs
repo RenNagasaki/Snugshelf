@@ -106,6 +106,11 @@ public sealed class DecideFlow(
         var uiLanguage = PlaybackLanguages.Normalize(request.UiLanguage) ?? PlaybackLanguages.Normalize(user.Locale);
         var context = new PlaybackContext(user, device, isRemote, maxBitrate, PlaybackJson.ReadPrefs(user.PlaybackPrefs), show, capabilities.Current, uiLanguage);
         var input = new PlaybackDecisionInput(context, version, request.DeviceProfile, audio?.Id, subtitle?.Id, request.SubtitleOff);
+        if (request.SessionId is { } sessionId)
+        {
+            var running = await SessionDecisionAsync(db, sessionId, userId, deviceId, item.Id, version.Id, cancellationToken).ConfigureAwait(false);
+            input = WithSessionTracks(input, request, running, streams);
+        }
         var decision = decider.Decide(input);
         if (_factories.FirstOrDefault(f => f.Modes.Contains(decision.Mode)) is not { } factory)
             return Fail(501, "request.not_implemented", $"Playback mode {decision.Mode} is not available yet.");
@@ -120,7 +125,7 @@ public sealed class DecideFlow(
         if (started.Value is not { } session)
             return PlaybackResult<DecideResponse>.Fail(started.Failure!);
 
-        if (showId is { } target && decider.ShowPrefsFor(input, decision) is { } change)
+        if (showId is { } target && decider.ShowPrefsFor(input.Requested(), decision) is { } change)
             await showPrefs.WriteAsync(userId, target, change, cancellationToken).ConfigureAwait(false);
 
         var token = signer.SignSession(session.SessionId, userId);
@@ -140,6 +145,42 @@ public sealed class DecideFlow(
         return PlaybackResult<DecideResponse>.Ok(new DecideResponse(session.SessionId, decision.Mode, decision.Reasons, url, subtitles,
             session.StartPositionTicks, audioTracks, subtitleTracks, decision.AudioStreamId, decision.SubtitleStreamId,
             decision.Burn && decision.SubtitleStreamId is not null));
+    }
+
+    /// <summary>
+    /// Current decision of the open session <paramref name="sessionId"/> of this user, device and item on the chosen version,
+    /// otherwise <c>null</c> (another version has other streams; the session check itself stays in the registry).
+    /// </summary>
+    private static async Task<PlaybackDecision?> SessionDecisionAsync(SnugshelfDbContext db, Guid sessionId, Guid userId, Guid deviceId,
+        Guid itemId, Guid versionId, CancellationToken cancellationToken)
+    {
+        var json = await db.PlaybackSessions.AsNoTracking()
+            .Where(s => s.Id == sessionId && s.EndedAt == null && s.UserId == userId && s.DeviceId == deviceId && s.ItemId == itemId
+                && s.MediaVersionId == versionId)
+            .Select(s => s.Decision).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return PlaybackJson.ReadDecision(json);
+    }
+
+    /// <summary>
+    /// Session tracks (D133): a track the request does not name keeps the session's value as long as the stream still belongs
+    /// to the version; a session without subtitle keeps them off. Carried values never become series preferences.
+    /// </summary>
+    private static PlaybackDecisionInput WithSessionTracks(PlaybackDecisionInput input, DecideRequest request, PlaybackDecision? running,
+        List<MediaStream> streams)
+    {
+        if (running is null)
+            return input;
+        bool Present(Guid id, MediaStreamType type) => streams.Any(s => s.Id == id && s.Type == type);
+        if (request.AudioStreamId is null && running.AudioStreamId is { } audioId && Present(audioId, MediaStreamType.Audio))
+            input = input with { AudioStreamId = audioId, AudioCarried = true };
+        if (request.SubtitleStreamId is null && !request.SubtitleOff)
+        {
+            if (running.SubtitleStreamId is null)
+                input = input with { SubtitleOff = true, SubtitleCarried = true };
+            else if (Present(running.SubtitleStreamId.Value, MediaStreamType.Subtitle))
+                input = input with { SubtitleStreamId = running.SubtitleStreamId, SubtitleCarried = true };
+        }
+        return input;
     }
 
     private static bool IsImageSubtitle(MediaStream stream) => SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, stream.Codec));

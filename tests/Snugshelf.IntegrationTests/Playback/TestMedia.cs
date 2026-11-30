@@ -9,7 +9,8 @@ namespace Snugshelf.IntegrationTests.Playback;
 /// Auflösung, Keyframe-Abstand (<see cref="GopSeconds"/>, für Remux-Segmentgrenzen), Audiospuren je Sprache (ISO 639-2/B),
 /// eine eingebettete SRT-Spur (nur MKV), eine externe <c>.srt</c> und eine externe VobSub-<c>.sub</c>
 /// (<see cref="TestMedia.WriteVobSubAsync"/>) neben der Datei. <see cref="Pattern"/>: Bildquelle von <c>lavfi</c>
-/// (Standard <c>testsrc2</c>, z. B. <c>color=c=black</c> für Pixelprüfungen).
+/// (Standard <c>testsrc2</c>, z. B. <c>color=c=black</c> für Pixelprüfungen). <see cref="OpenGop"/>: <c>hevc</c> (libx265) oder
+/// <c>h264</c> (libx264) mit offener GOP und B-Frames, nach jedem Keyframe außer dem ersten folgen Leading Pictures mit kleinerer PTS.
 /// </summary>
 public sealed record TestMediaSpec(
     string Container = "mkv",
@@ -25,7 +26,8 @@ public sealed record TestMediaSpec(
     string AudioCodec = "aac",
     int AudioChannels = 2,
     int SampleRate = 48_000,
-    bool VobSubIndex = false)
+    bool VobSubIndex = false,
+    string? OpenGop = null)
 {
     public IReadOnlyList<string> Audio => AudioLanguages ?? ["ger"];
 }
@@ -93,12 +95,26 @@ public static class TestMedia
             args.AddRange(["-map", $"{(i + 1).ToString(inv)}:a"]);
         if (embedded is not null)
             args.AddRange(["-map", $"{(spec.Audio.Count + 1).ToString(inv)}:s"]);
-        args.AddRange(["-c:v", "libx264", "-preset", "ultrafast", "-profile:v", "high", "-pix_fmt", "yuv420p",
-            "-g", (spec.GopSeconds * 24).ToString(inv), "-keyint_min", (spec.GopSeconds * 24).ToString(inv), "-sc_threshold", "0",
+        var keyint = (spec.GopSeconds * 24).ToString(inv);
+        var minKeyint = (spec.GopSeconds * 12).ToString(inv);
+        args.AddRange(spec.OpenGop switch
+        {
+            null => ["-c:v", "libx264", "-preset", "ultrafast", "-profile:v", "high", "-g", keyint, "-keyint_min", keyint, "-sc_threshold", "0"],
+            "hevc" => ["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", $"open-gop=1:keyint={keyint}:min-keyint={minKeyint}:bframes=4:scenecut=0:log-level=error"],
+            "h264" => ["-c:v", "libx264", "-preset", "ultrafast", "-profile:v", "high", "-g", keyint, "-keyint_min", minKeyint, "-sc_threshold", "0", "-bf", "4",
+                "-x264-params", "open_gop=1"],
+            _ => throw new ArgumentException("OpenGop must be hevc or h264.", nameof(spec)),
+        });
+        if (spec.OpenGop == "hevc" && spec.Container == "mp4")
+            args.AddRange(["-tag:v", "hvc1"]);
+        args.AddRange(["-pix_fmt", "yuv420p",
             "-c:a", spec.AudioCodec, "-ac", spec.AudioChannels.ToString(inv), "-b:a", spec.AudioChannels > 2 ? "192k" : "96k"]);
         if (embedded is not null)
             args.AddRange(["-c:s", "srt"]);
-        var streams = new List<TestMediaStream> { new(0, MediaStreamType.Video, "h264", Profile: "High", BitDepth: 8, Width: spec.Width, Height: spec.Height) };
+        var streams = new List<TestMediaStream>
+        {
+            new(0, MediaStreamType.Video, spec.OpenGop ?? "h264", Profile: spec.OpenGop == "hevc" ? "Main" : "High", BitDepth: 8, Width: spec.Width, Height: spec.Height),
+        };
         for (var i = 0; i < spec.Audio.Count; i++)
         {
             args.AddRange([$"-metadata:s:a:{i.ToString(inv)}", $"language={spec.Audio[i]}"]);

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
+using Snugshelf.Streaming.Transcoding;
 
 namespace Snugshelf.IntegrationTests.Playback;
 
@@ -34,7 +35,7 @@ public sealed class FixedDecider(Func<PlaybackDecisionInput, PlaybackDecision> d
     public static PlaybackDecision For(PlaybackDecisionInput input, PlaybackMode mode)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var streams = input.Version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams).ToList();
+        var streams = input.Version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams).OrderBy(s => s.Index).ToList();
         var video = streams.FirstOrDefault(s => s.Type == MediaStreamType.Video);
         var audio = input.AudioStreamId ?? streams.FirstOrDefault(s => s.Type == MediaStreamType.Audio)?.Id;
         var copy = mode != PlaybackMode.Transcode;
@@ -55,6 +56,6 @@ public sealed class FakeHlsUrlFactory : IStreamUrlFactory
     public string CreateUrl(StreamUrlRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return MediaPaths.Stream(request.SessionId, request.Token, "master.m3u8");
+        return MediaPaths.Stream(request.SessionId, request.Token, StreamRevision.Of(request.Decision), "master.m3u8");
     }
 }

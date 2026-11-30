@@ -22,20 +22,34 @@ public sealed class HlsCommandTests
             Filters: new HashSet<string> { "tonemapx", "subtitles" }, Threads: 2, HardwareDecode: hardwareDecode);
 
     [Fact]
-    public void Remux_copies_with_source_timestamps_and_seeks_to_the_segment_keyframe()
+    public void Remux_copies_with_source_timestamps_and_seeks_to_the_pre_roll_keyframe()
     {
         var args = HlsCommand.Build(Job(Remux, "copy", start: 2));
         var text = string.Join(' ', args);
-        Assert.Contains("-copyts -ss 12 -readrate 2 -readrate_initial_burst 30 -i /media/a b.mkv", text, StringComparison.Ordinal);
+        // Segment 2 starts at fragment 6 (12 s), the run pre-rolls fragment 5 (10 s). Seek between keyframe 10 and 12:
+        // fftools seeks 3/23 s early for B-frame sources and copy starts at the keyframe before.
+        Assert.Contains("-copyts -ss 11 -readrate 2 -readrate_initial_burst 30 -i /media/a b.mkv", text, StringComparison.Ordinal);
         Assert.Contains("-map 0:0 -map 0:1", text, StringComparison.Ordinal);
         Assert.Contains("-c:v copy", text, StringComparison.Ordinal);
         Assert.Contains("-c:a copy", text, StringComparison.Ordinal);
         Assert.Contains("-output_ts_offset 1", text, StringComparison.Ordinal);
         Assert.Contains("-hls_time 0", text, StringComparison.Ordinal);
-        Assert.Contains("movflags=+frag_discont", text, StringComparison.Ordinal);
-        Assert.Contains("-start_number 6", text, StringComparison.Ordinal);
+        Assert.Equal("movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled", args[args.ToList().IndexOf("-hls_segment_options") + 1]);
+        Assert.Contains("-start_number 5", text, StringComparison.Ordinal);
         Assert.Equal("2", args[args.ToList().IndexOf("-threads") + 1]);
         Assert.DoesNotContain(args, a => a.Contains("://", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_a_copy_run_inside_the_file_pre_rolls_one_fragment()
+    {
+        Assert.Equal(0, HlsCommand.FirstWrittenFragment(Job(Remux, "copy")));
+        Assert.Equal(2, HlsCommand.FirstWrittenFragment(Job(Remux, "copy", start: 1)));
+        Assert.Equal(5, HlsCommand.FirstWrittenFragment(Job(Remux, "copy", start: 2)));
+        var transcode = HlsCommand.Build(Job(Transcode, "libx264", start: 2));
+        Assert.Equal(2, HlsCommand.FirstWrittenFragment(Job(Transcode, "libx264", start: 2)));
+        Assert.Equal("2", transcode[transcode.ToList().IndexOf("-start_number") + 1]);
+        Assert.Equal("12", transcode[transcode.ToList().IndexOf("-ss") + 1]);
     }
 
     [Fact]

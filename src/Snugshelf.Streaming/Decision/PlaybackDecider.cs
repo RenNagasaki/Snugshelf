@@ -11,6 +11,9 @@ namespace Snugshelf.Streaming.Decision;
 /// passen → Direct Play.</item>
 /// <item>Das Video passt (Codec, Profil, HDR, Bitrate, Auflösung), aber Container oder Audio nicht → Remux nach HLS-fMP4,
 /// <see cref="PlaybackDecision.VideoCopy"/> immer, Audio wird ggf. umkodiert.</item>
+/// <item>Direct play only with the audio track a browser plays from the file by itself (default disposition, otherwise the
+/// first audio track of <see cref="MediaParts.Primary"/>); another chosen track gives remux with
+/// <see cref="PlaybackReasons.AudioTrackNotDefault"/> and keeps the choice (D133).</item>
 /// <item>Sonst Transcode: Video wird umkodiert (auch bei gleichem Codec über der Bitrate), einzubrennende Bild-Untertitel
 /// (<see cref="PlaybackDecision.Burn"/>), HDR → SDR per Tonemapping (<see cref="PlaybackDecision.VideoRange"/> <c>sdr</c>).</item>
 /// </list>
@@ -118,6 +121,10 @@ public sealed class PlaybackDecider : IPlaybackDecider
             }
         }
 
+        var audioNotDefault = audio is not null && BrowserAudio(tracks.Streams)?.Id != audio.Id;
+        if (audioNotDefault)
+            reasons.Add(PlaybackReasons.AudioTrackNotDefault);
+
         // Untertitel: Text geht als WebVTT nebenher, Bild nur, wenn das Gerät es selbst kann, sonst einbrennen.
         var subtitle = tracks.Subtitle;
         var burn = subtitle is not null && SubtitleFormats.IsImage(MediaCodecNames.FromProbe(MediaStreamType.Subtitle, subtitle.Codec))
@@ -141,7 +148,7 @@ public sealed class PlaybackDecider : IPlaybackDecider
         }
 
         var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn && !partsDiffer;
-        var mode = videoOk && containerOk && audioOk && !multiPart ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;
+        var mode = videoOk && containerOk && audioOk && !audioNotDefault && !multiPart ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;
         string? targetAudio = audioCodec;
         int? audioChannels = audio?.Channels;
         if (!audioOk && audio is not null)
@@ -200,6 +207,10 @@ public sealed class PlaybackDecider : IPlaybackDecider
         var device = codec is null ? null : profile.Audio?.FirstOrDefault(a => a.Codec == codec);
         return device is not null && !(device.MaxChannels is { } max && audio.Channels is { } channels && channels > max);
     }
+
+    /// <summary>The audio track a player of the plain file picks: default disposition, otherwise the first by index.</summary>
+    private static MediaStream? BrowserAudio(IReadOnlyList<MediaStream> streams) =>
+        streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Index).FirstOrDefault();
 
     private static AudioCodecProfile AudioTarget(DeviceProfile profile) =>
         AudioTargets.Select(c => profile.Audio?.FirstOrDefault(a => a.Codec == c)).FirstOrDefault(a => a is not null)

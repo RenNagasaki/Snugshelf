@@ -103,7 +103,7 @@ public sealed class TranscodeShutdownStep(IServiceProvider services) : IShutdown
     public Task RunAsync(CancellationToken cancellationToken) => services.GetRequiredService<TranscodeManager>().StopAllAsync(cancellationToken);
 }
 
-/// <summary>HLS-URL für Remux und Transcode (<see cref="MediaPaths.Stream"/>, <c>master.m3u8</c>).</summary>
+/// <summary>HLS-URL für Remux und Transcode (<see cref="MediaPaths.Stream"/>, <c>master.m3u8</c>) with <see cref="StreamRevision.Of"/>.</summary>
 public sealed class HlsUrlFactory : IStreamUrlFactory
 {
     public IReadOnlySet<PlaybackMode> Modes { get; } = new HashSet<PlaybackMode> { PlaybackMode.Remux, PlaybackMode.Transcode };
@@ -111,6 +111,6 @@ public sealed class HlsUrlFactory : IStreamUrlFactory
     public string CreateUrl(StreamUrlRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return MediaPaths.Stream(request.SessionId, request.Token, "master.m3u8");
+        return MediaPaths.Stream(request.SessionId, request.Token, StreamRevision.Of(request.Decision), "master.m3u8");
     }
 }

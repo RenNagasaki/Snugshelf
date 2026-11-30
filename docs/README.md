@@ -21,7 +21,7 @@ code updates its document in the same commit. The AI index is [../CLAUDE.md](../
 | [ROADMAP.md](ROADMAP.md) | Milestones M0 to M5 (plus M3.5 "Migration" before deletion), Backlog; read "Parallel work (waves)" with its rules and bottleneck files before every plan | [ROADMAP_DE.md](ROADMAP_DE.md) |
 | [release/TESTPLAN.md](release/TESTPLAN.md) | Release test plan, status, mixed states (read before a rollout) | [release/TESTPLAN_DE.md](release/TESTPLAN_DE.md) |
 | [M0_TASKS.md](M0_TASKS.md) | M0 in steps T0 to T15 with done criteria and M0 security tests | [M0_TASKS_DE.md](M0_TASKS_DE.md) |
-| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions D1 to D132, open only Q7 (apps) | [OPEN_QUESTIONS_DE.md](OPEN_QUESTIONS_DE.md) |
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions D1 to D133, open only Q7 (apps) | [OPEN_QUESTIONS_DE.md](OPEN_QUESTIONS_DE.md) |
 | [sprache.md](sprache.md) | Language of the interface: shelf imagery, glossary, limits (read before any new UI text) | [sprache_DE.md](sprache_DE.md) |
 | [api/openapi.json](api/openapi.json) | OpenAPI 3.1 of `/api/v1`, written by every Debug build | - |
 | [project.yml](project.yml) | Project portal profile | - |

@@ -9,8 +9,9 @@ namespace Snugshelf.Server.Api;
 /// <c>/stream/{sessionId}/{st}/…</c>: HLS-fMP4 für Remux und Transcode, Eigentümer <c>m3-transcode</c> (D81, B-6). Das Token
 /// steht als Pfadsegment, damit relative URIs in Playlists funktionieren. Prüfung über <see cref="MediaSessionFilter"/>
 /// (fremde Session im Pfad → 401), dann <see cref="IHlsStreams"/>: <c>master.m3u8</c>, <c>main.m3u8</c> (VOD, alle
-/// Segmente), <c>init.mp4</c>, <c>{n}.m4s</c>. Playlists mit <c>Cache-Control: no-store</c> (gleiche URL nach einem
-/// Wechsel), Segmente <c>private, max-age</c>.
+/// Segmente), <c>init.mp4</c>, <c>{n}.m4s</c>. Playlists mit <c>Cache-Control: no-store</c>, Segmente <c>private, max-age</c>.
+/// Every file sits below the revision segment <c>{rev}</c> (<see cref="StreamRevision"/>): a stream-relevant decision
+/// change gives new URLs, a request with another revision than the current decision answers 404 without starting FFmpeg.
 /// </summary>
 public static class StreamEndpoints
 {
@@ -21,8 +22,11 @@ public static class StreamEndpoints
             .WithTags("Media")
             .WithName("getStream")
             .WithSummary("HLS playlist or segment of a remux or transcode session. The token is a path segment, no header.")
-            .WithDescription("Paths: master.m3u8, main.m3u8, init.mp4, {n}.m4s. 401 media.token_invalid, playback.session_ended. "
-                + "404 request.not_found. 429 playback.limit_reached, playback.transcode_space. 503 server.unavailable.")
+            .WithDescription("Paths: {rev}/master.m3u8, {rev}/main.m3u8, {rev}/init.mp4, {rev}/{n}.m4s. {rev} is the revision of the "
+                + "session's current stream decision: an audio, quality, mode or burned-in subtitle change gives a new revision, "
+                + "a subtitle beside the stream does not. 401 media.token_invalid, playback.session_ended. "
+                + "404 request.not_found (also an outdated revision: decide again). 429 playback.limit_reached, playback.transcode_space. "
+                + "503 server.unavailable.")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Media)
             .AddEndpointFilter<MediaSessionFilter>()
@@ -38,8 +42,9 @@ public static class StreamEndpoints
         CancellationToken cancellationToken)
     {
         var session = MediaSessionFilter.Session(context)!;
-        var response = await streams.GetAsync(new HlsSessionInfo(session.SessionId, session.MediaVersionId, session.Decision), path ?? string.Empty,
-            cancellationToken);
+        if (StreamRevision.FileOf(path, session.Decision) is not { } file)
+            return ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Not found.");
+        var response = await streams.GetAsync(new HlsSessionInfo(session.SessionId, session.MediaVersionId, session.Decision), file, cancellationToken);
         switch (response)
         {
             case HlsResponse.Playlist playlist:

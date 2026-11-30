@@ -361,7 +361,7 @@ export interface paths {
         put?: never;
         /**
          * Decide direct play, remux or transcode, start or change the session and return signed stream and subtitle URLs.
-         * @description With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). 400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.
+         * @description With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while they belong to the chosen version; kept tracks are never written as series preferences. 400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.
          */
         post: operations["decidePlayback"];
         delete?: never;
@@ -420,7 +420,7 @@ export interface paths {
         };
         /**
          * HLS playlist or segment of a remux or transcode session. The token is a path segment, no header.
-         * @description Paths: master.m3u8, main.m3u8, init.mp4, {n}.m4s. 401 media.token_invalid, playback.session_ended. 404 request.not_found. 429 playback.limit_reached, playback.transcode_space. 503 server.unavailable.
+         * @description Paths: {rev}/master.m3u8, {rev}/main.m3u8, {rev}/init.mp4, {rev}/{n}.m4s. {rev} is the revision of the session's current stream decision: an audio, quality, mode or burned-in subtitle change gives a new revision, a subtitle beside the stream does not. 401 media.token_invalid, playback.session_ended. 404 request.not_found (also an outdated revision: decide again). 429 playback.limit_reached, playback.transcode_space. 503 server.unavailable.
          */
         get: operations["getStream"];
         put?: never;

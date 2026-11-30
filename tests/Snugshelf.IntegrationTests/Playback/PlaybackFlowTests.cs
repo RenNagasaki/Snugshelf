@@ -282,6 +282,106 @@ public sealed class PlaybackFlowTests(PostgresFixture postgres)
         Assert.Equal(new PlaybackPrefs("ger", SubtitleMode.ForeignAudio, null, "1080p"), me.PlaybackPrefs);
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Decide_with_only_the_session_keeps_its_tracks_without_writing_series_preferences(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind);
+        await using var _ = host;
+        var show = await PlaybackHarness.AddShowAsync(host, admin, [1], Ct);
+        var episode = show.Episodes[0].ItemId;
+        var opened = await DecideAsync(host, admin, episode);
+        var japanese = opened.AudioTracks.Single(t => t.Language == "ja").StreamId;
+        var german = opened.SubtitleTracks.Single(t => t.Language == "de").StreamId;
+
+        var chosen = await DecideBodyAsync(host, admin,
+            new { itemId = episode, sessionId = opened.SessionId, audioStreamId = japanese, subtitleStreamId = german, deviceProfile = Profile });
+        await SetShowPrefsAsync(host, show.ShowId, "eng", SubtitleMode.Off, null);
+        var quality = await DecideBodyAsync(host, admin,
+            new { itemId = episode, sessionId = opened.SessionId, maxBitrate = 4_000_000, deviceProfile = Profile });
+
+        Assert.Equal((japanese, german), (chosen.AudioStreamId, chosen.SubtitleStreamId));
+        Assert.Equal(opened.SessionId, quality.SessionId);
+        Assert.Equal((japanese, german), (quality.AudioStreamId, quality.SubtitleStreamId));
+        Assert.Equal(("eng", SubtitleMode.Off, (string?)null), await ShowPrefsAsync(host, show.ShowId));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Naming_one_track_keeps_the_other_and_subtitles_off_stay_off(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind);
+        await using var _ = host;
+        var show = await PlaybackHarness.AddShowAsync(host, admin, [1], Ct);
+        var episode = show.Episodes[0].ItemId;
+        var off = await DecideBodyAsync(host, admin, new { itemId = episode, subtitleOff = true, deviceProfile = Profile });
+        var english = off.AudioTracks.Single(t => t.Language == "en").StreamId;
+        var japanese = off.AudioTracks.Single(t => t.Language == "ja").StreamId;
+        await SetShowPrefsAsync(host, show.ShowId, null, SubtitleMode.Always, "ger");
+
+        var switched = await DecideBodyAsync(host, admin,
+            new { itemId = episode, sessionId = off.SessionId, audioStreamId = japanese, deviceProfile = Profile });
+
+        Assert.Equal((english, (Guid?)null), (off.AudioStreamId, off.SubtitleStreamId));
+        Assert.Equal((japanese, (Guid?)null), (switched.AudioStreamId, switched.SubtitleStreamId));
+        Assert.Equal(("jpn", SubtitleMode.Always, "ger"), await ShowPrefsAsync(host, show.ShowId));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Session_tracks_that_left_the_version_fall_back_to_the_normal_selection(DatabaseKind kind)
+    {
+        var (host, admin) = await StartAsync(kind);
+        await using var _ = host;
+        var show = await PlaybackHarness.AddShowAsync(host, admin, [1], Ct);
+        var episode = show.Episodes[0].ItemId;
+        var opened = await DecideAsync(host, admin, episode);
+        var english = opened.AudioTracks.Single(t => t.Language == "en").StreamId;
+        var japanese = opened.AudioTracks.Single(t => t.Language == "ja").StreamId;
+        var german = opened.SubtitleTracks.Single(t => t.Language == "de").StreamId;
+        await DecideBodyAsync(host, admin,
+            new { itemId = episode, sessionId = opened.SessionId, audioStreamId = japanese, subtitleStreamId = german, deviceProfile = Profile });
+        await using (var db = await host.DbAsync(Ct))
+        {
+            db.MediaStreams.RemoveRange(await db.MediaStreams.Where(s => s.Id == japanese || s.Id == german).ToListAsync(Ct));
+            db.UserShowPrefs.RemoveRange(await db.UserShowPrefs.ToListAsync(Ct));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var again = await DecideBodyAsync(host, admin, new { itemId = episode, sessionId = opened.SessionId, deviceProfile = Profile });
+
+        Assert.Equal(opened.SessionId, again.SessionId);
+        Assert.Equal((english, (Guid?)null), (again.AudioStreamId, again.SubtitleStreamId));
+    }
+
+    private static async Task<DecideResponse> DecideBodyAsync(AuthHost host, AuthTokens tokens, object body)
+    {
+        var response = await PlaybackHarness.SendDecideAsync(host, tokens, body, Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<DecideResponse>(Json, Ct))!;
+    }
+
+    private static async Task SetShowPrefsAsync(AuthHost host, Guid showId, string? audioLang, SubtitleMode? subtitleMode, string? subtitleLang)
+    {
+        await using var db = await host.DbAsync(Ct);
+        var prefs = await db.UserShowPrefs.SingleOrDefaultAsync(p => p.ShowId == showId, Ct);
+        if (prefs is null)
+        {
+            var userId = await db.Users.Where(u => u.Name == PlaybackHarness.AdminName).Select(u => u.Id).SingleAsync(Ct);
+            prefs = new UserShowPrefs { UserId = userId, ShowId = showId };
+            db.UserShowPrefs.Add(prefs);
+        }
+        (prefs.AudioLang, prefs.SubtitleMode, prefs.SubtitleLang) = (audioLang, subtitleMode, subtitleLang);
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private static async Task<(string? AudioLang, SubtitleMode? SubtitleMode, string? SubtitleLang)> ShowPrefsAsync(AuthHost host, Guid showId)
+    {
+        await using var db = await host.DbAsync(Ct);
+        var prefs = await db.UserShowPrefs.AsNoTracking().SingleAsync(p => p.ShowId == showId, Ct);
+        return (prefs.AudioLang, prefs.SubtitleMode, prefs.SubtitleLang);
+    }
+
     /// <summary>Merkt sich die Reichweiten der Aufrufe.</summary>
     private sealed class RecordingStep : IGenerationRaisedStep
     {

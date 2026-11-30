@@ -47,11 +47,15 @@ public sealed class PartsTests
         var text = string.Join(' ', HlsCommand.Build(job));
         Assert.Contains("-f concat -safe 0 -i /transcode/s/parts.ffconcat", text, StringComparison.Ordinal);
         Assert.DoesNotContain("-f concat", string.Join(' ', HlsCommand.Build(job with { ConcatInput = false })), StringComparison.Ordinal);
-        // Seek bei Copy über die Liste mitten zwischen zwei Keyframes (Fragment 1 von 6 bis 12 s), Fragmentnummer bleibt.
-        var seek = string.Join(' ', HlsCommand.Build(job with { StartSegment = 1 }));
+        // Copy from segment 2 pre-rolls fragment 1 (6 to 12 s): seek through the list between both keyframes, numbering stays.
+        var seek = string.Join(' ', HlsCommand.Build(job with { StartSegment = 2 }));
         Assert.Contains("-ss 9 ", seek, StringComparison.Ordinal);
         Assert.Contains("-start_number 1", seek, StringComparison.Ordinal);
-        Assert.Contains("-ss 6 ", string.Join(' ', HlsCommand.Build(job with { StartSegment = 1, ConcatInput = false })), StringComparison.Ordinal);
+        Assert.Contains("-ss 9 ", string.Join(' ', HlsCommand.Build(job with { StartSegment = 2, ConcatInput = false })), StringComparison.Ordinal);
+        Assert.Contains("-ss 6 ", string.Join(' ', HlsCommand.Build(job with { StartSegment = 1, VideoEncoder = "libx264", Decision = decision with
+        {
+            Mode = PlaybackMode.Transcode, VideoCopy = false,
+        } })), StringComparison.Ordinal);
     }
 
     [Fact]
