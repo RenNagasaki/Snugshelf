@@ -110,43 +110,45 @@ WebVTT overlay, which keeps the browser's font fallback for every script and sta
 
 ## Acceptance criteria
 
-- [ ] `GET /subtitles/{id}.ass` of an embedded ASS track keeps `PlayResX: 1920`, the style line and
+- [x] `GET /subtitles/{id}.ass` of an embedded ASS track keeps `PlayResX: 1920`, the style line and
       `{\pos(200,150)\frz15}`; an external SRT with `{\an8}` and `<font color="#ff0000">` gives `{\an8}` and
       `{\c&HFF&}` (integration test, both DB providers).
-- [ ] One ffmpeg run per embedded track for `.vtt` and `.ass` together (integration test counts processes).
-- [ ] External `.ass` with a `[Fonts]` section served byte-identical; an external Windows-1252 SRT and `.ass` with
+- [x] One ffmpeg run per embedded track for `.vtt` and `.ass` together (integration test counts processes).
+- [x] External `.ass` with a `[Fonts]` section served byte-identical; an external Windows-1252 SRT and `.ass` with
       `ä` give UTF-8 output containing `ä` in both `.vtt` and `.ass`, with the same number of events as the source;
       a GBK SRT with language `zh` contains `你好` (integration and unit tests).
-- [ ] `/info`: `typeset` true for an ASS source and for an SRT with `{\an8}`, false for a plain SRT (only `<i>`/`<b>`,
+- [x] `/info`: `typeset` true for an ASS source and for an SRT with `{\an8}`, false for a plain SRT (only `<i>`/`<b>`,
       two lines) and for a Japanese ASS without attached fonts; true for the same Japanese ASS when the MKV attaches a
       font; fonts listed only when typeset (integration test).
-- [ ] Multi-part: two SRT parts -> one ASS, part 2's `0:00:01.00` becomes `0:00:31.00` for a 30 s part 1; two ASS parts
+- [x] Multi-part: two SRT parts -> one ASS, part 2's `0:00:01.00` becomes `0:00:31.00` for a 30 s part 1; two ASS parts
       differing only in `Title` and Aegisub sections merge; different styles -> `.ass` and `/info` 404 (unit and
       integration tests).
-- [ ] Fonts: `/info` of an MKV with a valid TTF (`application/x-truetype-font`), a valid WOFF2 (by extension), a
+- [x] Fonts: `/info` of an MKV with a valid TTF (`application/x-truetype-font`), a valid WOFF2 (by extension), a
       `text/plain` attachment and a garbage `.ttf` lists exactly the two fonts with names (TTF) and without (WOFF2);
       `/fonts/{hash}` returns the bytes with the right Content-Type; an unknown hash, a foreign session (403), a bad
       token (401), an image subtitle and a file outside the library folders give the same answers as `.vtt`; an
       attachment named `../../evil.ttf` is stored only inside the blob folder; the second request starts no process;
       two files with the same font store one blob; a reused blob is not deleted by the cleanup (integration and unit
       tests).
-- [ ] Cache cleanup removes `.vtt`/`.ass`, font indexes and unreferenced blobs older than 30 days and keeps fresh ones
+- [x] Cache cleanup removes `.vtt`/`.ass`, font indexes and unreferenced blobs older than 30 days and keeps fresh ones
       (unit test).
-- [ ] `decide` returns `assUrl` and `infoUrl` for every text subtitle; OpenAPI and `api:check` current.
-- [ ] CSP `script-src` is exactly `'self' 'wasm-unsafe-eval'`, no directive has the token `'unsafe-eval'` (test).
-- [ ] Player unit tests: typeset -> JASSUB with `subContent`, own canvas, `availableFonts`/`fonts` from `/info`,
+- [x] `decide` returns `assUrl` and `infoUrl` for every text subtitle; OpenAPI and `api:check` current.
+- [x] CSP `script-src` is exactly `'self' 'wasm-unsafe-eval'`, no directive has the token `'unsafe-eval'` (test).
+- [x] Player unit tests: typeset -> JASSUB with `subContent`, own canvas, `availableFonts`/`fonts` from `/info`,
       tracks `disabled`, renderer `libass`; not typeset -> no JASSUB module loaded, overlay shows cues, `webvtt`;
       `/info` or `.ass` 404 or `ready` rejects -> `webvtt` with cues; track change before `ready` -> only the new
       instance renders, the old one destroyed once; the second instance gets a different canvas element; native view ->
       `native`; absolute URLs under base `/snug`.
-- [ ] E2E (Chromium and WebKit media projects): "Anime Probe (2024)" (black video, ASS sign: a filled red vector box
+- [x] E2E (Chromium and WebKit media projects): "Anime Probe (2024)" (black video, ASS sign: a filled red vector box
       `\p1` at `\an7\pos(480,300)` from 0:05 to 0:08, no font dependency) reports `libass` after `ready`; with the
       controls hidden: no red before 4.5 s, red in the top-left quarter and none in the bottom half between 5.5 and
-      7.5 s. The cue-box test keeps passing with renderer `webvtt` on its plain
+      7.5 s. In WebKit the pixel checks are skipped with the reason (Playwright WebKit captures no canvas drawn by a
+      worker, probe of 2026-11-30); there the test asserts `libass`, exactly one canvas with the video's box and the
+      libass log of rendering the 5 to 8 s event (developer decision 2026-11-30). The cue-box test keeps passing with renderer `webvtt` on its plain
       SRT. An engine without `OffscreenCanvas` skips the libass test with the reason.
-- [ ] `license:check` green, `THIRD-PARTY-NOTICES.md` generation lists `jassub`.
-- [ ] `node .claude/verify.js` (full) green.
-- [ ] Docs updated (D134, D133/D88/D89 notes, PLAYBACK, ARCHITECTURE, DEPLOYMENT, CLAUDE.md files), roadmap task
+- [x] `license:check` green, `THIRD-PARTY-NOTICES.md` generation lists `jassub`.
+- [x] `node .claude/verify.js` (full) green.
+- [x] Docs updated (D134, D133/D88/D89 notes, PLAYBACK, ARCHITECTURE, DEPLOYMENT, CLAUDE.md files), roadmap task
       ticked.
 
 ## Post-merge checks

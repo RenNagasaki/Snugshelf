@@ -3,7 +3,7 @@ title: Styled subtitles through libass (JASSUB)
 status: active
 roadmap: "Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)"
 roadmap_reason: 
-claims: [src/Snugshelf.Streaming/Subtitles/**, src/Snugshelf.Streaming/Direct/DirectModule.cs, src/Snugshelf.Streaming/Playback/DecideFlow.cs, src/Snugshelf.Streaming/CLAUDE.md, src/Snugshelf.Streaming/Decision/CLAUDE.md, src/Snugshelf.Core/Playback/PlaybackApi.cs, src/Snugshelf.Core/Playback/PlaybackContracts.cs, src/Snugshelf.Server/Api/MediaFileEndpoints.cs, src/Snugshelf.Server/Http/SecurityHeaders.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.Streaming.Tests/Subtitles/**, tests/Snugshelf.IntegrationTests/Playback/**, tests/Snugshelf.Server.Tests/SecurityHeaderTests.cs, tests/CLAUDE.md, web/src/player/**, web/src/api/schema.gen.ts, web/package.json, web/package-lock.json, web/vite.config.ts, web/e2e/playback-media.spec.ts, web/e2e/make-media.sh, web/e2e/CLAUDE.md, web/CLAUDE.md, docs/api/openapi.json, docs/features/PLAYBACK.md, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/DEPLOYMENT.md, tools/licenses/exceptions.json]
+claims: [src/Snugshelf.Streaming/Subtitles/**, src/Snugshelf.Streaming/Direct/DirectModule.cs, src/Snugshelf.Streaming/Playback/DecideFlow.cs, src/Snugshelf.Streaming/CLAUDE.md, src/Snugshelf.Streaming/Decision/CLAUDE.md, src/Snugshelf.Core/Playback/PlaybackApi.cs, src/Snugshelf.Core/Playback/PlaybackContracts.cs, src/Snugshelf.Server/Api/MediaFileEndpoints.cs, src/Snugshelf.Server/Http/SecurityHeaders.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.Streaming.Tests/Subtitles/**, tests/Snugshelf.IntegrationTests/Playback/**, tests/Snugshelf.Server.Tests/SecurityHeaderTests.cs, tests/CLAUDE.md, web/src/player/**, web/src/api/schema.gen.ts, web/package.json, web/package-lock.json, web/vite.config.ts, web/e2e/playback-media.spec.ts, web/e2e/make-media.sh, web/e2e/CLAUDE.md, web/CLAUDE.md, docs/api/openapi.json, docs/features/PLAYBACK.md, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/DEPLOYMENT.md, tools/licenses/exceptions.json, tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj]
 shared: [docs/ROADMAP.md, docs/README.md]
 depends_on: []
 migrations: false
@@ -50,6 +50,7 @@ Work package: [2026-11-30-styled-subtitles](../workpackages/2026-11-30-styled-su
 - `docs/OPEN_QUESTIONS.md`
 - `docs/DEPLOYMENT.md`
 - `tools/licenses/exceptions.json`
+- `tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj`
 
 Shared (bottleneck) files, change sparingly:
 - `docs/ROADMAP.md`
@@ -150,8 +151,8 @@ both plan documents are committed on `main`; `git status` clean for `web/src/pla
   `queryFonts: false`. Absolute URLs via `new URL(imageUrl(baseUrl, url), document.baseURI).href`.
   (5) `SubtitleOverlay` (`subtitles.tsx`) per the WebUI scope of the work package: renderer state
   `libass|webvtt|native` as `data-subtitle-renderer`, track modes (`disabled` while libass, chosen `hidden` for the
-  overlay, `showing` in native views), a fresh `canvas.player-subtitles-ass` per instance (`key={instanceId}`, removed
-  on destroy) styled in `player.css` (absolute over the picture, z-index like the overlay, `pointer-events: none`, no
+  overlay, `showing` in native views), a fresh `canvas.player-subtitles-ass` per instance (implemented outside React:
+  created per instance and inserted after the video, removed by JASSUB's `destroy()`) styled in `player.css` (absolute over the picture, z-index like the overlay, `pointer-events: none`, no
   inline styles), destroy on track change, new URLs, native view and unmount, ignore a late `ready`, renderer `libass`
   only after `ready`. Keep the Part A overlay look. (6) Unit tests per "Tests to add" (T2)
   with a fake JASSUB module and a stubbed `fetch`. (7) E2E: `make-media.sh` adds "Anime Probe (2024)": video
