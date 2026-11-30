@@ -124,11 +124,18 @@ export async function openProfileMenu(page: Page) {
   await page.getByRole('button', { name: /^Profile and settings for / }).click();
 }
 
+/** Zeigt `nav`, falls die Seite stattdessen `opener` trägt, per Klick darauf. */
+async function showNavigation(nav: Locator, opener: Locator) {
+  // isVisible wartet nicht: direkt nach einem Neuladen fehlt sonst noch beides.
+  await expect(nav.or(opener).first()).toBeVisible();
+  if (!(await nav.isVisible())) await opener.click();
+}
+
 /** Öffnet eine Bibliothek über die Gruppe „Libraries“ der Seitenleiste (D129). */
 export async function openLibrary(page: Page, name: string) {
   const main = page.getByRole('navigation', { name: 'Main navigation' });
   // Verwaltung und Einstellungen tragen eine eigene Leiste ohne Bibliotheken, zurück geht es über „Back to app“ (D129).
-  if (!(await main.isVisible())) await page.getByRole('banner').getByRole('link', { name: 'Back to app' }).click();
+  await showNavigation(main, page.getByRole('banner').getByRole('link', { name: 'Back to app' }));
   await main.getByRole('link', { name }).click();
 }
 
@@ -136,6 +143,6 @@ export async function openLibrary(page: Page, name: string) {
 export async function openAdmin(page: Page, link: string) {
   const adminNav = page.getByRole('navigation', { name: 'Administration' });
   // In der Verwaltung ersetzt ihre Leiste die übrige Navigation, der Knopf „Admin“ fehlt dort (D129).
-  if (!(await adminNav.isVisible())) await page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true }).click();
+  await showNavigation(adminNav, page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true }));
   await adminNav.getByRole('link', { name: link, exact: true }).click();
 }

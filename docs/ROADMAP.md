@@ -394,7 +394,8 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Match: "NCIS: Hawai'i" matches NCIS despite the search term (TMDB spells it with an okina); check the normalization in the search rule D117
 - [ ] Search: measure the people search (`Person.SearchKey` Contains) with 50,000 people and short prefixes
 - [ ] Auth: sign-in returns 500 `DbUpdateConcurrencyException` when the same user signs in twice at the same time (CI e2e lan, 2026-11-29)
-- [ ] Playback: fall back to transcode when the player reports a decode error after a seek in remux/direct play; Chromium's software H.264 decoder rejects open-GOP sources with B-pyramid after a seek (measured 2026-11-30, E2E "Seek bar (open GOP)" marked `test.fail` for bundled Chromium)
+- [ ] Tests: E2E `search.spec.ts:25` and `item-edit.spec.ts:51` (`prefix-items`) flaky locally under 7 workers on 2026-11-30 (element not found); find the cause if it recurs
+- [ ] Playback: fall back to transcode when the player reports a decode error after a seek in remux/direct play; Chromium's software H.264 decoder rejects open-GOP sources with B-pyramid after a seek (measured 2026-11-30, E2E "Seek bar (open GOP)" marked `test.fail` for bundled Chromium and, since CI pipeline of 2026-11-30, for WebKit on Linux)
 - [ ] Playback: device spikes for Chrome and Firefox on Android (no device available yet)
 - [ ] Playback (after M5): keep iOS playback running on lock or in the background without pressing play (check picture-in-picture and audio)
 - [ ] Release: work through the manual items of `docs/release/TESTPLAN.md` during the rollout

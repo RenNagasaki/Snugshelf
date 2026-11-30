@@ -341,7 +341,10 @@ test('Subtitles: the cue box sits above the control bar while the controls are s
 test('Seek bar (open GOP): a click at 20 % and then left of the thumb at 5 % seeks there and keeps playing', async ({ browserName }, testInfo) => {
   test.setTimeout(120_000);
   // Known failure (2026-11-30, backlog): Chromium's software H.264 decoder rejects the MMCO after a non-IDR keyframe
-  // of open-GOP sources with B-pyramid; Chrome with a platform decoder and WebKit play. test.fail alarms once it passes.
-  test.fail(browserName === 'chromium' && testInfo.project.use.channel === undefined, 'Chromium software decoder: open-GOP seek, see ROADMAP backlog');
+  // of open-GOP sources with B-pyramid; WebKit on Linux (CI) fails the same way. Chrome and WebKit on macOS play.
+  // test.fail alarms once it passes.
+  const softwareDecoder =
+    (browserName === 'chromium' && testInfo.project.use.channel === undefined) || (browserName === 'webkit' && process.platform === 'linux');
+  test.fail(softwareDecoder, 'Software H.264 decoder: open-GOP seek, see ROADMAP backlog');
   await seekByClicks('openGopH264', browserName);
 });
