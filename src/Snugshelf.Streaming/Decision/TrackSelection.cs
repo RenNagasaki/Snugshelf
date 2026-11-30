@@ -51,7 +51,7 @@ public static class TrackSelection
         if (candidates.Count == 0)
         {
             // Original = Default-Spur der Datei, sonst die erste.
-            return tracks.OrderByDescending(s => s.IsDefault).ThenBy(s => s.Index).First();
+            return PlaybackDecider.DefaultAudio(tracks);
         }
         // Gleiche Sprache: eine Spur, die das Gerät direkt kann, vor der Default-Spur.
         return candidates

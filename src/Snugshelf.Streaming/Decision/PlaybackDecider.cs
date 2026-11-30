@@ -121,7 +121,7 @@ public sealed class PlaybackDecider : IPlaybackDecider
             }
         }
 
-        var audioNotDefault = audio is not null && BrowserAudio(tracks.Streams)?.Id != audio.Id;
+        var audioNotDefault = audio is not null && DefaultAudio(tracks.Streams)?.Id != audio.Id;
         if (audioNotDefault)
             reasons.Add(PlaybackReasons.AudioTrackNotDefault);
 
@@ -209,7 +209,7 @@ public sealed class PlaybackDecider : IPlaybackDecider
     }
 
     /// <summary>The audio track a player of the plain file picks: default disposition, otherwise the first by index.</summary>
-    private static MediaStream? BrowserAudio(IReadOnlyList<MediaStream> streams) =>
+    public static MediaStream? DefaultAudio(IEnumerable<MediaStream> streams) =>
         streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).ThenBy(s => s.Index).FirstOrDefault();
 
     private static AudioCodecProfile AudioTarget(DeviceProfile profile) =>
