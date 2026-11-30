@@ -115,15 +115,28 @@
   display: none;
 }
 
+/* No box behind the text: a dark outline keeps it readable on bright and dark scenes alike. */
 .player-subtitles-cue {
   max-width: 100%;
-  padding: 0.1em 0.45em;
-  border-radius: 4px;
-  background: #000000b3;
   color: #fff;
   white-space: pre-line;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  text-shadow:
+    -0.06em -0.06em 0 #000,
+    0.06em -0.06em 0 #000,
+    -0.06em 0.06em 0 #000,
+    0.06em 0.06em 0 #000,
+    0 0.06em 0 #000,
+    0 -0.06em 0 #000,
+    0.06em 0 0 #000,
+    -0.06em 0 0 #000,
+    0 0.1em 0.3em #000c;
+}
+
+/* Picture-in-picture and native iOS fullscreen draw the cues themselves: the same look there. */
+.player-stage video::cue {
+  background: transparent;
+  color: #fff;
+  text-shadow: 0 0 0.15em #000, 0 0 0.15em #000, 0 0.1em 0.3em #000;
 }
 
 .player-overlay {

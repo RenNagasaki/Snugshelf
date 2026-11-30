@@ -356,6 +356,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - [x] Player template: quality selection in the player (`decide` with `sessionId`, position and `maxResolution`/`maxBitrate`, only for this playback, no API)
 - [ ] Player template: next episode automatically, setting `autoplayNext`, `GET /items/{id}/next` (D130)
 - [ ] Player template: intro marks from chapters and `Intro überspringen` (skip intro), table `MediaMarker`, `markers[]` in `decide` (D131)
+- [ ] Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)
 - [ ] Player template: spike "Stream to device" (Cast SDK and CSP, secure context, AirPlay with hls.js, profile and session of the receiver, D132), result in PLAYBACK
 
 **Exit criteria:** Device code login E2E green. `oasdiff` reports no breaking change against the last release. A signed multi-arch release on GHCR can be checked with `cosign verify` and carries an SBOM attestation. Migration test SQLite -> Postgres green.
@@ -395,6 +396,7 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Search: measure the people search (`Person.SearchKey` Contains) with 50,000 people and short prefixes
 - [ ] Auth: sign-in returns 500 `DbUpdateConcurrencyException` when the same user signs in twice at the same time (CI e2e lan, 2026-11-29)
 - [ ] Tests: E2E `search.spec.ts:25` and `item-edit.spec.ts:51` (`prefix-items`) flaky locally under 7 workers on 2026-11-30 (element not found); find the cause if it recurs
+- [ ] Playback: a click on the seek bar in remux lands about 15 s before the clicked point (HEVC 1080p MKV, WebKit on the reference instance, 2026-11-30: target 29:31, landed 29:16; one pixel is ~4 s); find out whether the server restarts at the previous keyframe/segment and whether a finer seek is possible
 - [ ] Playback: fall back to transcode when the player reports a decode error after a seek in remux/direct play; Chromium's software H.264 decoder rejects open-GOP sources with B-pyramid after a seek (measured 2026-11-30, E2E "Seek bar (open GOP)" marked `test.fail` for bundled Chromium and, since CI pipeline of 2026-11-30, for WebKit on Linux)
 - [ ] Playback: device spikes for Chrome and Firefox on Android (no device available yet)
 - [ ] Playback (after M5): keep iOS playback running on lock or in the background without pressing play (check picture-in-picture and audio)
