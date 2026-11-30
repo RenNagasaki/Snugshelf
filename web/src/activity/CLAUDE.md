@@ -1,8 +1,8 @@
-# CLAUDE.md: Admin-Dashboard `web/src/activity/`
+# CLAUDE.md: Admin dashboard `web/src/activity/`
 
-Aus `web/CLAUDE.md` verschoben (D118). Regeln und Bereiche stehen dort.
+Moved from `web/CLAUDE.md` (D118). Rules and areas are there.
 
-## Admin-Dashboard (D118)
-- `pages/activity.tsx` › `AdminDashboardPage`: laufende Wiedergaben, `activity/ResourceCharts.tsx` (`GET /system/resources` alle 2 s per `refetchInterval`, 300 Plätze, Tabellenansicht in `<details>` erst aufgeklappt gerendert), Transcoding-Stand. Tests `activity/resourceCharts.test.tsx`, `player/panels.test.tsx` (mockt `/system/resources`).
-- Diagramm `ui/charts.tsx` (`LineChart`): SVG mit `preserveAspectRatio="none"` und `vector-effect: non-scaling-stroke`, neueste Messung rechts, Legende mit Wert je Linie (neueste oder unter Zeiger/Pfeiltasten), Texte `charts.*` in `common.json`. Farben `--series-1..3` in `ui/charts.css` (blau, orange, türkis, mit dem dataviz-Validator gegen `--surface` beider Modi geprüft; hell unter 3:1, deshalb jeder Wert als Text). Einheiten `formatBytes`/`formatBitRate` in `ui/format.ts` mit SI-Zeichen (Intl schreibt englisch „Mb/s“).
-- E2E öffnen Admin-Seiten über `openAdmin(page, '<Link>')` aus `e2e/helpers.ts` (Knopf „Admin“, dann Seitenleiste „Administration“), direkte URLs per `page.goto('admin/…')` gehen weiter.
+## Admin dashboard (D118)
+- `pages/activity.tsx` > `AdminDashboardPage`: running playbacks, `activity/ResourceCharts.tsx` (`GET /system/resources` every 2 s via `refetchInterval`, 300 slots, table view in `<details>` rendered only once expanded), transcoding state. Tests `activity/resourceCharts.test.tsx`, `player/panels.test.tsx` (mocks `/system/resources`).
+- Chart `ui/charts.tsx` (`LineChart`): SVG with `preserveAspectRatio="none"` and `vector-effect: non-scaling-stroke`, newest measurement on the right, legend with the value per line (newest or under pointer/arrow keys), texts `charts.*` in `common.json`. Colors `--series-1..3` in `ui/charts.css` (blue, orange, turquoise, checked with the dataviz validator against `--surface` of both modes; light below 3:1, therefore every value as text). Units `formatBytes`/`formatBitRate` in `ui/format.ts` with SI symbols (Intl writes English "Mb/s").
+- E2E open admin pages through `openAdmin(page, '<Link>')` from `e2e/helpers.ts` (button "Admin", then sidebar "Administration"), direct URLs via `page.goto('admin/…')` keep working.

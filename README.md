@@ -1,148 +1,148 @@
 # Snugshelf
 
-Selbst gehosteter Medienserver für Filme und Serien, mit WebUI und einer offenen REST-API für eigene Apps.
-Gedacht als Alternative zu Plex: Bibliotheken, Wiedergabe mit Transcoding, mehrere User mit Rechten je
-Bibliothek, Import der Wiedergabe-Historie aus einem bestehenden Server und automatische Lösch-Regeln mit
-Ausnahmen.
+Self-hosted media server for movies and series, with a WebUI and an open REST API for your own apps.
+Intended as an alternative to Plex: libraries, playback with transcoding, multiple users with permissions per
+library, import of the watch history from an existing server and automatic deletion rules with
+exceptions.
 
-> **Stand:** in Entwicklung. Die Meilensteine M0 bis M4 sind umgesetzt, M5 (App-Bereitschaft,
-> Veröffentlichung) ist offen. Ein fertiges Image auf GHCR gibt es noch nicht, das Image wird bis dahin
-> selbst gebaut (unten). Details: [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** in development. Milestones M0 to M4 are implemented, M5 (app readiness,
+> publishing) is open. There is no finished image on GHCR yet; until then you build the image
+> yourself (below). Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Funktionen
+## Features
 
-- **Bibliotheken mit genau einem Typ** (Filme oder Serien), je Bibliothek mehrere Ordner, z. B. über
-  mehrere Platten verteilt. Scan per Zeitplan und Dateisystem-Watcher.
-- **Metadaten** von TMDB, aus NFO-Dateien und lokalen Bildern, Fix-Match, feste Felder, Altersfreigaben
-  je Land.
-- **Wiedergabe im Browser:** Direct Play, Remux oder Transcoding nach HLS-fMP4, Hardware-Encoding über
-  NVENC, VAAPI oder QSV, Untertitel, Spurwahl nach Sprachpräferenz, Fortschritt und Vorschaubilder.
-- **Mehrere User:** Einladungen, Rechte je Bibliothek, Altersgrenzen, Gäste, Geräte- und Sitzungsverwaltung.
-- **Import der Wiedergabe-Historie** (zuerst aus Plex): nur lesend, wiederholbar, auch im Parallelbetrieb
-  neben dem alten Server.
-- **Automatische Löschung:** Regeln mit Vorschau, DryRun, Schonfrist, Behalten-Markierungen, Papierkorb
-  und Lösch-Audit. Bei Sonarr/Radarr-verwalteten Bibliotheken löscht Snugshelf über *arr.
-- **Sonarr/Radarr-Anbindung** mit Webhook und Pfad-Abbildung.
-- **Backup und Restore** von Datenbank und Schlüsseln, nächtlich und per CLI.
-- **API-first:** Die WebUI nutzt nur die öffentliche API unter `/api/v1` (OpenAPI 3.1 in
-  [docs/api/openapi.json](docs/api/openapi.json)), Echtzeit-Events per Server-Sent Events.
-- **Öffentlich betreibbar** hinter einem Reverse Proxy oder VPN: Rate-Limits, Security-Header, signierte
-  Medien-URLs, Setup-Token für die Ersteinrichtung.
-- Oberfläche auf Deutsch und Englisch.
+- **Libraries with exactly one type** (movies or series), several folders per library, e.g. spread across
+  several disks. Scan on a schedule and by file system watcher.
+- **Metadata** from TMDB, from NFO files and local images, fix match, locked fields, age ratings
+  per country.
+- **Playback in the browser:** direct play, remux or transcoding to HLS-fMP4, hardware encoding via
+  NVENC, VAAPI or QSV, subtitles, track selection by language preference, progress and preview images.
+- **Multiple users:** invitations, permissions per library, age limits, guests, device and session administration.
+- **Import of the watch history** (first from Plex): read-only, repeatable, also in parallel operation
+  next to the old server.
+- **Automatic deletion:** rules with preview, DryRun, grace period, keep marks, trash
+  and deletion audit. For libraries managed by Sonarr/Radarr, Snugshelf deletes through *arr.
+- **Sonarr/Radarr integration** with webhook and path mapping.
+- **Backup and restore** of database and keys, nightly and via CLI.
+- **API-first:** The WebUI uses only the public API under `/api/v1` (OpenAPI 3.1 in
+  [docs/api/openapi.json](docs/api/openapi.json)), real-time events via Server-Sent Events.
+- **Publicly operable** behind a reverse proxy or VPN: rate limits, security headers, signed
+  media URLs, setup token for the initial setup.
+- Interface in German and English.
 
-## Betrieb mit Docker Compose
+## Running with Docker Compose
 
-Snugshelf läuft als ein Container auf Port **8420**, als UID/GID 1000. Daten liegen in `/config`, `/cache`,
-`/transcode`, Medien unter `/media`. Im Ordner [deploy/](deploy/) liegen zwei Beispiele:
+Snugshelf runs as a single container on port **8420**, as UID/GID 1000. Data lives in `/config`, `/cache`,
+`/transcode`, media under `/media`. The folder [deploy/](deploy/) contains two examples:
 
-| Datei | Aufbau |
+| File | Setup |
 |---|---|
-| [`deploy/docker-compose.yml`](deploy/docker-compose.yml) | Snugshelf + PostgreSQL 18 (Standard) |
-| [`deploy/docker-compose.sqlite.yml`](deploy/docker-compose.sqlite.yml) | nur Snugshelf mit SQLite, für kleine Einzelinstallationen |
+| [`deploy/docker-compose.yml`](deploy/docker-compose.yml) | Snugshelf + PostgreSQL 18 (default) |
+| [`deploy/docker-compose.sqlite.yml`](deploy/docker-compose.sqlite.yml) | Snugshelf only, with SQLite, for small single installations |
 
-1. Image bauen (solange es kein veröffentlichtes gibt):
+1. Build the image (as long as there is no published one):
    ```sh
    docker buildx build --load -t snugshelf:local .
    ```
-2. Neben `deploy/docker-compose.yml` eine `.env` anlegen:
+2. Create a `.env` next to `deploy/docker-compose.yml`:
    ```sh
    SNUGSHELF_IMAGE=snugshelf:local
-   POSTGRES_PASSWORD=<langes Zufallspasswort>
+   POSTGRES_PASSWORD=<long random password>
    ```
-3. Den Medienpfad (`/srv/media`) in der Compose-Datei anpassen, dann starten:
+3. Adjust the media path (`/srv/media`) in the Compose file, then start:
    ```sh
    docker compose up -d
    ```
-4. Das Setup-Token aus dem Log holen (`docker compose logs snugshelf`, alternativ `/config/setup-token`)
-   und `http://<host>:8420` im Browser öffnen.
+4. Get the setup token from the log (`docker compose logs snugshelf`, alternatively `/config/setup-token`)
+   and open `http://<host>:8420` in the browser.
 
-Wichtig für den Betrieb:
+Important for operation:
 
-- **Genau eine Snugshelf-Instanz je Datenbank**, kein Pooler wie PgBouncer davor. Eine zweite Instanz
-  startet nicht.
-- Medien dürfen read-only gemountet sein, solange Lösch-Regeln über Sonarr/Radarr löschen.
-- Einstellungen kommen per Umgebungsvariable mit Präfix `SNUGSHELF__` (z. B.
-  `SNUGSHELF__Database__Provider=sqlite`), Secrets auch als Datei über `*_FILE`.
-- Für Hardware-Transcoding das Gerät an den Container geben (NVIDIA Container Toolkit oder `/dev/dri`)
-  und `SNUGSHELF__Transcode__Hardware` setzen.
-- Bei Startfehlern endet der Container mit einem eigenen Exit-Code (Konfiguration, DB nicht erreichbar,
-  Schema, Start-Lock …), die Meldung steht im Log.
+- **Exactly one Snugshelf instance per database**, no pooler such as PgBouncer in front. A second instance
+  does not start.
+- Media may be mounted read-only as long as deletion rules delete through Sonarr/Radarr.
+- Settings come from environment variables with the prefix `SNUGSHELF__` (e.g.
+  `SNUGSHELF__Database__Provider=sqlite`), secrets also as a file via `*_FILE`.
+- For hardware transcoding, pass the device to the container (NVIDIA Container Toolkit or `/dev/dri`)
+  and set `SNUGSHELF__Transcode__Hardware`.
+- On startup errors the container exits with its own exit code (configuration, DB unreachable,
+  schema, start lock ...), the message is in the log.
 
-Fernzugriff, Reverse Proxy, GPU, Backup, Restore, Postgres-Upgrade, Exit-Codes und Parallelbetrieb
-neben Plex oder Jellyfin: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Remote access, reverse proxy, GPU, backup, restore, Postgres upgrade, exit codes and parallel operation
+next to Plex or Jellyfin: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ### CLI
 
-Im Image liegt die CLI `snugshelf`, z. B.:
+The image contains the CLI `snugshelf`, e.g.:
 
 ```sh
-docker compose exec snugshelf snugshelf admin reset-password <user>   # Notzugang
-docker compose run --rm --no-deps snugshelf snugshelf db backup       # bei gestopptem Server
-docker compose run --rm --no-deps snugshelf snugshelf db restore /config/backups/<archiv>
+docker compose exec snugshelf snugshelf admin reset-password <user>   # emergency access
+docker compose run --rm --no-deps snugshelf snugshelf db backup       # with the server stopped
+docker compose run --rm --no-deps snugshelf snugshelf db restore /config/backups/<archive>
 ```
 
-## Entwicklung
+## Development
 
-Voraussetzungen: .NET SDK 10, Node.js 24, Docker (für die Testcontainer mit PostgreSQL und PgBouncer,
-lokal oder als entfernter Docker-Context).
+Prerequisites: .NET SDK 10, Node.js 24, Docker (for the test containers with PostgreSQL and PgBouncer,
+local or as a remote Docker context).
 
-| Teil | Technik |
+| Part | Technology |
 |---|---|
 | Server | ASP.NET Core / .NET 10, Minimal APIs, EF Core |
-| Datenbank | PostgreSQL 18/19 (Standard) oder SQLite |
+| Database | PostgreSQL 18/19 (default) or SQLite |
 | WebUI | React, TypeScript, Vite, TanStack Query/Router, hls.js, i18next |
-| Medien | jellyfin-ffmpeg (FFmpeg/ffprobe) |
+| Media | jellyfin-ffmpeg (FFmpeg/ffprobe) |
 | Tests | xUnit v3 (Microsoft.Testing.Platform), Vitest, Playwright |
 
 ```sh
-node .claude/verify.js                     # bauen und alles testen (Build, Lint, Unit, Integration, E2E)
-VERIFY_LEVEL=quick node .claude/verify.js  # schneller Lauf ohne Integrationstests und E2E
+node .claude/verify.js                     # build and test everything (build, lint, unit, integration, E2E)
+VERIFY_LEVEL=quick node .claude/verify.js  # faster run without integration tests and E2E
 ```
 
-Lokal starten: WebUI bauen (`cd web && npm ci && npm run build`, landet in
-`src/Snugshelf.Server/wwwroot`), dann `dotnet run --project src/Snugshelf.Server` (Port 8420, Daten unter
-`.local/`). Für die E2E-Tests einmal `cd web && npx playwright install chromium`.
+Run locally: build the WebUI (`cd web && npm ci && npm run build`, lands in
+`src/Snugshelf.Server/wwwroot`), then `dotnet run --project src/Snugshelf.Server` (port 8420, data under
+`.local/`). For the E2E tests run `cd web && npx playwright install chromium` once.
 
-Aufbau:
+Layout:
 
 ```
 src/
-  Snugshelf.Server/             Host: Endpunkte, Auth, SSE, Jobs, Backup, statische WebUI
-  Snugshelf.Core/               Domäne und Verträge, ohne Infrastruktur
-  Snugshelf.Data/               EF Core, gemeinsames Modell
-  Snugshelf.Data.Postgres/      Postgres-Provider und Migrationen
-  Snugshelf.Data.Sqlite/        SQLite-Provider und Migrationen
-  Snugshelf.Scanning/           Scan, Watcher, Namens-Parser, ffprobe
-  Snugshelf.Metadata/           TMDB, NFO, Bilder, Altersfreigaben
-  Snugshelf.Streaming/          Wiedergabe-Entscheidung, Transcoding, HLS, Untertitel
-  Snugshelf.Cleanup/            Lösch-Regeln, Kandidaten, Papierkorb
+  Snugshelf.Server/             host: endpoints, auth, SSE, jobs, backup, static WebUI
+  Snugshelf.Core/               domain and contracts, without infrastructure
+  Snugshelf.Data/               EF Core, shared model
+  Snugshelf.Data.Postgres/      Postgres provider and migrations
+  Snugshelf.Data.Sqlite/        SQLite provider and migrations
+  Snugshelf.Scanning/           scan, watcher, name parser, ffprobe
+  Snugshelf.Metadata/           TMDB, NFO, images, age ratings
+  Snugshelf.Streaming/          playback decision, transcoding, HLS, subtitles
+  Snugshelf.Cleanup/            deletion rules, candidates, trash
   Snugshelf.Integrations/       Sonarr/Radarr
-  Snugshelf.Import/             Import der Wiedergabe-Historie (Plex)
-  Snugshelf.LibraryTypes.Video/ Bibliothekstypen Filme und Serien
-tests/                          je Projekt ein Testprojekt, Integrations- und Architekturtests
+  Snugshelf.Import/             import of the watch history (Plex)
+  Snugshelf.LibraryTypes.Video/ library types movies and series
+tests/                          one test project per project, integration and architecture tests
 web/                            WebUI
-deploy/                         Compose-Beispiele
-docs/                           Planung und Betrieb
-tools/                          Skripte für Build, Migrationen, Lizenzen, Benchmarks
+deploy/                         Compose examples
+docs/                           planning and operation
+tools/                          scripts for build, migrations, licenses, benchmarks
 ```
 
-Modelländerungen brauchen Migrationen für beide Provider: `tools/add-migration.sh <Name>`.
+Model changes need migrations for both providers: `tools/add-migration.sh <Name>`.
 
-## Dokumentation
+## Documentation
 
-| Thema | Datei |
+| Topic | File |
 |---|---|
-| Architektur, API, Sicherheit, Konfiguration | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Image, Pipeline, Betrieb | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Meilensteine | [docs/ROADMAP.md](docs/ROADMAP.md) |
-| Datenmodell und Datenbank | [docs/features/DATA_MODEL.md](docs/features/DATA_MODEL.md), [docs/features/DATABASE.md](docs/features/DATABASE.md) |
-| Wiedergabe und Transcoding | [docs/features/PLAYBACK.md](docs/features/PLAYBACK.md) |
-| Lösch-Regeln | [docs/features/DELETION_RULES.md](docs/features/DELETION_RULES.md) |
-| Import der Historie | [docs/features/IMPORT.md](docs/features/IMPORT.md) |
-| Entscheidungen | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
+| Architecture, API, security, configuration | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Image, pipeline, operation | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Milestones | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Data model and database | [docs/features/DATA_MODEL.md](docs/features/DATA_MODEL.md), [docs/features/DATABASE.md](docs/features/DATABASE.md) |
+| Playback and transcoding | [docs/features/PLAYBACK.md](docs/features/PLAYBACK.md) |
+| Deletion rules | [docs/features/DELETION_RULES.md](docs/features/DELETION_RULES.md) |
+| Import of the history | [docs/features/IMPORT.md](docs/features/IMPORT.md) |
+| Decisions | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
 
-## Lizenz
+## License
 
-[AGPL-3.0](LICENSE.md). Wer Snugshelf verändert und anderen über das Netz anbietet, muss den Quellcode
-bereitstellen, die „Über“-Seite verlinkt ihn. Fremdkomponenten, darunter jellyfin-ffmpeg (GPL-3.0):
+[AGPL-3.0](LICENSE.md). Anyone who modifies Snugshelf and offers it to others over the network must
+provide the source code; the "About" page links to it. Third-party components, including jellyfin-ffmpeg (GPL-3.0):
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

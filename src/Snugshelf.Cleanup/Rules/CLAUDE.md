@@ -1,9 +1,9 @@
-# CLAUDE.md: Regel-Engine (`Snugshelf.Cleanup/Rules`, M4 Welle 1)
+# CLAUDE.md: Rule engine (`Snugshelf.Cleanup/Rules`, M4 wave 1)
 
-Wörtlich aus `src/Snugshelf.Cleanup/CLAUDE.md` verschoben (2026-11-25, Größenbudget). Verträge, Schritt-Schleife und Welle 0 dort.
+Moved verbatim from `src/Snugshelf.Cleanup/CLAUDE.md` (2026-11-25, size budget). Contracts, step loop and wave 0 there.
 
 ## m4-rules
-- **Auswertung** `Rules/CleanupEvaluator` (rein, dreiwertig: *arr down/Platz unbekannt = kein Treffer, Code in `Reasons`), Eingaben `CleanupSnapshots.cs`, Zählmenge `CleanupUserSetBuilder` (leere Menge: jede `watchedBy` falsch, auch `noUser`). `Reasons` = Felder der tragenden Bedingungen.
-- **Matcher** `CleanupMatcher` (einziger `db.Items`-Leser): Batches zu `BatchSize` 500, `EvaluateAsync` für die Vorschau (auch Gehaltene/Unbekannte). Platz über `ILibraryVolumes.FreePercent`. Namen in Vergleichsform über `Core/Items/TextKeys.NameKey` (wie `MetadataLinks.Key`), Auflösungsklassen über `Core/Items/VideoResolutions` (auch `Metadata.Items.ItemResolutions`).
-- **Dienst** `CleanupRuleService` (Ergebnis ohne Code: 400 → `request.invalid`, 409 → `item.conflict` im Endpunkt), `arm` mit gesperrtem User der festen Auswahl → 409 `cleanup.rule.user_invalid`. Vorlagen `CleanupRuleTemplates`. `PUT`: `null` = unverändert, Limits entfernen nur über `clearMaxItemsPerRun`/`clearMaxBytesPerRun` (D115, nie zusammen mit einem Wert), `schedule` über `""`, User über `[]`.
+- **Evaluation** `Rules/CleanupEvaluator` (pure, three-valued: *arr down/free space unknown = no hit, code in `Reasons`), inputs `CleanupSnapshots.cs`, counting set `CleanupUserSetBuilder` (empty set: every `watchedBy` false, also `noUser`). `Reasons` = fields of the deciding conditions.
+- **Matcher** `CleanupMatcher` (the only `db.Items` reader): batches of `BatchSize` 500, `EvaluateAsync` for the preview (also held/unknown ones). Free space via `ILibraryVolumes.FreePercent`. Names in comparison form via `Core/Items/TextKeys.NameKey` (like `MetadataLinks.Key`), resolution classes via `Core/Items/VideoResolutions` (also `Metadata.Items.ItemResolutions`).
+- **Service** `CleanupRuleService` (result without code: 400 -> `request.invalid`, 409 -> `item.conflict` in the endpoint), `arm` with a disabled user of the fixed selection -> 409 `cleanup.rule.user_invalid`. Templates `CleanupRuleTemplates`. `PUT`: `null` = unchanged, limits are removed only via `clearMaxItemsPerRun`/`clearMaxBytesPerRun` (D115, never together with a value), `schedule` via `""`, users via `[]`.
 - Tests `Cleanup.Tests/Rules`, `IntegrationTests/Cleanup/Rules`.

@@ -1,0 +1,101 @@
+# Snugshelf - documentation
+
+As of: 2026-11-30
+
+Documentation lives in the repo, derived from the code: every statement points to a file, and a change to the
+code updates its document in the same commit. The AI index is [../CLAUDE.md](../CLAUDE.md). German versions
+(`*_DE.md`) are snapshots of 2026-11-30; the English file is the source.
+
+## Contents
+
+| Document | Content | German |
+|---|---|---|
+| [../README.md](../README.md) | Overview, running with Docker Compose, development | [../README_DE.md](../README_DE.md) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, modules, API, WebUI, security | [ARCHITECTURE_DE.md](ARCHITECTURE_DE.md) |
+| [features/DATA_MODEL.md](features/DATA_MODEL.md) | Entities, fields, keys, `PlayCount`, removed items | [features/DATA_MODEL_DE.md](features/DATA_MODEL_DE.md) |
+| [features/DATABASE.md](features/DATABASE.md) | Postgres/SQLite, provider layer, migrations | [features/DATABASE_DE.md](features/DATABASE_DE.md) |
+| [features/PLAYBACK.md](features/PLAYBACK.md) | Playback, transcoding, subtitles, progress | [features/PLAYBACK_DE.md](features/PLAYBACK_DE.md) |
+| [features/DELETION_RULES.md](features/DELETION_RULES.md) | Automatic deletion, exceptions, safety nets | [features/DELETION_RULES_DE.md](features/DELETION_RULES_DE.md) |
+| [features/IMPORT.md](features/IMPORT.md) | Import of the watch history (Plex first) | [features/IMPORT_DE.md](features/IMPORT_DE.md) |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Dockerfile, GitLab pipeline, operation | [DEPLOYMENT_DE.md](DEPLOYMENT_DE.md) |
+| [ROADMAP.md](ROADMAP.md) | Milestones M0 to M5 (plus M3.5 "Migration" before deletion), Backlog; read "Parallel work (waves)" with its rules and bottleneck files before every plan | [ROADMAP_DE.md](ROADMAP_DE.md) |
+| [release/TESTPLAN.md](release/TESTPLAN.md) | Release test plan, status, mixed states (read before a rollout) | [release/TESTPLAN_DE.md](release/TESTPLAN_DE.md) |
+| [M0_TASKS.md](M0_TASKS.md) | M0 in steps T0 to T15 with done criteria and M0 security tests | [M0_TASKS_DE.md](M0_TASKS_DE.md) |
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions D1 to D132, open only Q7 (apps) | [OPEN_QUESTIONS_DE.md](OPEN_QUESTIONS_DE.md) |
+| [sprache.md](sprache.md) | Language of the interface: shelf imagery, glossary, limits (read before any new UI text) | [sprache_DE.md](sprache_DE.md) |
+| [api/openapi.json](api/openapi.json) | OpenAPI 3.1 of `/api/v1`, written by every Debug build | - |
+| [project.yml](project.yml) | Project portal profile | - |
+| [plans/](plans/) | Implementation plans (finished ones in `archive/`) | - |
+| [workpackages/](workpackages/) | Work packages (finished ones in `archive/`) | - |
+
+Plan reviews up to 2026-11-26 are archived in `archive/reviews/`.
+
+## System overview
+
+```mermaid
+flowchart LR
+  Client[Browser / app] -->|/api/v1, SSE| Server[Snugshelf.Server]
+  Web[web/ WebUI] -->|built into wwwroot| Server
+  Server --> Modules[Scanning, Metadata, Streaming, Cleanup, Integrations, Import, LibraryTypes.Video]
+  Modules --> Data[Snugshelf.Data]
+  Server --> Data
+  Data --> Core[Snugshelf.Core]
+  Data --> DB[(PostgreSQL or SQLite)]
+  Modules -->|TMDB| Ext[External systems]
+  Modules -->|Sonarr/Radarr| Ext
+  Modules -->|Plex import| Ext
+  Modules -->|FFmpeg, files| Media[(Library folders)]
+```
+
+## Building blocks
+
+- **Core** (`src/Snugshelf.Core/`): domain entities, contracts and rules without infrastructure: job kinds, locks, events, media URL signing.
+- **Data** (`src/Snugshelf.Data/`): EF Core model shared by both databases, `IDatabaseProvider`, visibility (`VisibleItemsFor`), lifecycle extension points. Providers with their migrations in `src/Snugshelf.Data.Postgres/` and `src/Snugshelf.Data.Sqlite/`.
+- **Scanning** (`src/Snugshelf.Scanning/`): job `scan`, watcher and schedule, name parser, ffprobe; library type handlers in `src/Snugshelf.LibraryTypes.Video/`.
+- **Metadata** (`src/Snugshelf.Metadata/`): TMDB, NFO and local images, items API, hard deletion, age rating, home hubs.
+- **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
+- **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
+- **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, webhook, path mapping.
+- **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
+- **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
+- **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
+- **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.
+- **Tooling** (`tools/`, `.gitlab-ci.yml`, `Dockerfile`, `.claude/verify.js`): migrations, OpenAPI export, license checks, benchmarks, image and pipeline.
+
+## Data flows
+
+1. Scan: schedule, watcher or `POST /libraries/{id}/scan` -> job `scan` -> items and files in the database -> event `ItemsScanned` -> metadata refresh.
+2. Metadata: job `metadata-refresh` -> TMDB/NFO/local images -> item fields, images, age rating -> client events.
+3. Playback: client asks the decision engine -> direct play or remux/transcode via FFmpeg -> signed media URLs -> progress -> `PlayEvent` at the watched threshold.
+4. Import: import run reads a source (Plex, read-only) -> matching against items -> merged play events and offsets in `PlayCount`.
+5. Deletion: rule run -> candidates with grace period -> re-check -> action (trash, delete files or delete via Sonarr/Radarr) -> deletion audit.
+6. Operation: nightly chain from `Jobs:NightlyCron` (`NightlyChain.Links`: `backup`, `housekeeping`, `trash-purge`, `cleanup-import-orphans`, `db-maintenance`, `trickplay`); `db backup`/`db restore` via the CLI.
+
+## Where is what in the code
+
+| Concern | Location |
+|---|---|
+| Host start, DI, pipeline | `src/Snugshelf.Server/Program.cs`, `src/Snugshelf.Server/SnugshelfHost.cs` |
+| HTTP endpoints | `src/Snugshelf.Server/Api/` |
+| Auth, tokens, keys | `src/Snugshelf.Server/Auth/`, `src/Snugshelf.Server/Keys/` |
+| Job kinds and scheduler | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Server/Jobs/` |
+| Nightly chain | `src/Snugshelf.Server/Jobs/Nightly/NightlyChain.cs` |
+| CLI (`db`, `admin`, `healthcheck`) | `src/Snugshelf.Server/Cli/` |
+| Backup and restore | `src/Snugshelf.Server/Backup/` |
+| EF model configuration | `src/Snugshelf.Data/Configurations/` |
+| Migrations | `src/Snugshelf.Data.Postgres/Migrations/`, `src/Snugshelf.Data.Sqlite/Migrations/` |
+| Item visibility and hard deletion participants | `src/Snugshelf.Data/Items/` |
+| Scanner and parser table | `src/Snugshelf.Scanning/`, `tests/fixtures/scanning/parser-table.tsv` |
+| Metadata providers and refresh | `src/Snugshelf.Metadata/Providers/`, `src/Snugshelf.Metadata/Refresh/` |
+| Playback decision, sessions, transcode, progress | `src/Snugshelf.Streaming/` |
+| Deletion rules, candidates, actions | `src/Snugshelf.Cleanup/` |
+| Sonarr/Radarr | `src/Snugshelf.Integrations/Arr/` |
+| Watch history import, Plex source | `src/Snugshelf.Import/`, `src/Snugshelf.Import/Plex/` |
+| WebUI routes, pages, shared UI | `web/src/routes/`, `web/src/pages/`, `web/src/ui/` |
+| WebUI API client (generated) | `web/src/api/` |
+| UI texts | `web/src/i18n/locales/` |
+| End-to-end tests | `web/e2e/` |
+| Layering rules | `tests/Snugshelf.ArchitectureTests/` |
+| Check command, CI, image | `.claude/verify.js`, `.gitlab-ci.yml`, `Dockerfile` |
+| Scripts (migrations, OpenAPI, licenses, benchmarks) | `tools/` |
+| Compose examples | `deploy/` |

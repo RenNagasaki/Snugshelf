@@ -1,176 +1,176 @@
-# Release-Testplan
+# Release test plan
 
-Gilt für jedes Image, das an einen laufenden Betrieb geht. Grundlage: Ausstiegskriterien in [ROADMAP](../ROADMAP.md) (M0 bis M4, M3.5), [DEPLOYMENT](../DEPLOYMENT.md) „Parallelbetrieb“, [DELETION_RULES](../features/DELETION_RULES.md) §Tests, [IMPORT](../features/IMPORT.md), [PLAYBACK](../features/PLAYBACK.md).
+Applies to every image that goes to a running operation. Basis: exit criteria in [ROADMAP](../ROADMAP.md) (M0 to M4, M3.5), [DEPLOYMENT](../DEPLOYMENT.md) "Parallel operation", [DELETION_RULES](../features/DELETION_RULES.md) section Tests, [IMPORT](../features/IMPORT.md), [PLAYBACK](../features/PLAYBACK.md).
 
-**Regeln**
-- `- [x]` nur, wenn der Fall **auf dem unten genannten Stand** durchlief: als Test im Testbericht der Pipeline dieses Commits (Status `success`, nicht `skipped`) oder von Hand am genannten Digest. Ein Lauf auf einem älteren Commit zählt nicht und steht als „älterer Stand“ dabei.
-- `- [ ]` mit **„von Hand“**: kein automatisierter Test möglich, gehört vor bzw. direkt nach dem Rollout erledigt.
-- `- [ ]` mit **„nicht prüfbar“**: lässt sich im Zielbetrieb nicht gefahrlos prüfen (z. B. echtes Löschen). Was ihn freischaltet, steht dabei.
-- `- [ ]` mit **„Lücke“**: es fehlt ein Test, der Punkt bleibt offen, bis es ihn gibt.
-- Benchmarks (`Category=Benchmark`) laufen nur mit `SNUGSHELF_BENCHMARK=1`. In der CI sind sie übersprungen, Werte nur aus Referenzläufen (DEPLOYMENT „Benchmarks“).
-- Das Cluster folgt `:edge` automatisch. Jeder grüne Stand auf `main` geht damit live. Der Stand unten gilt nur für den genannten Digest. Bei jedem neuen Kandidaten wird er neu erhoben.
+**Rules**
+- `- [x]` only if the case ran **on the state named below**: as a test in the test report of the pipeline of this commit (status `success`, not `skipped`) or by hand on the named digest. A run on an older commit does not count and is marked "older state".
+- `- [ ]` with **"by hand"**: no automated test possible, belongs to be done before or right after the rollout.
+- `- [ ]` with **"not checkable"**: cannot be checked safely in the target operation (e.g. real deletion). What unlocks it is stated alongside.
+- `- [ ]` with **"gap"**: a test is missing, the item stays open until there is one.
+- Benchmarks (`Category=Benchmark`) run only with `SNUGSHELF_BENCHMARK=1`. In CI they are skipped, values only from reference runs (DEPLOYMENT "Benchmarks").
+- The cluster follows `:edge` automatically. Every green state on `main` thus goes live. The state below applies only to the named digest. It is collected anew for every new candidate.
 
-## Stand: `:edge` vom 2026-11-26
+## Status: `:edge` of 2026-11-26
 
-- Commit `59a090e`, Digest `sha256:ee330ac21b5a957e1dc2be19c4ca080b1411aee6e3dfda0923c3cb7063a80158` (aus dem Log von `publish:edge` gelesen).
-- Pipeline auf `main` vom 2026-11-26: alle automatischen Jobs grün (`test:server:pg18`, `test:web`, `openapi:check`, `license:check`, `migrations:check`, `gitleaks`, `build:image`, `smoke:image` amd64 und arm64, `e2e`, `scan:trivy`, `privacy-gate`, `publish:edge`). Nur von Hand und nicht gelaufen: `test:server:pg19`, `probe:runner`, `mirror:github`, `ffmpeg:source`, `ffmpeg:source:github`.
-- Testbericht: 2.078 Fälle, 2.046 grün, 0 rot, 32 übersprungen. Davon 30 Benchmarks und 2 Rechte-Tests, die unter root nicht greifen (`LibraryFileSystemTests.A_folder_without_write_permission_counts_as_read_only`, `StartupStepTests.Read_only_folder_is_rejected`). Diese zwei liefen am 2026-11-26 lokal auf `59a090e` grün (macOS, ohne root).
-- Ziel des Rollouts: **Parallelbetrieb neben Plex**. Plex bleibt führend, Sonarr/Radarr laufen live, Medien sind für Snugshelf read-only eingehängt, Lösch-Regeln **nur im DryRun**.
+- Commit `59a090e`, digest `sha256:ee330ac21b5a957e1dc2be19c4ca080b1411aee6e3dfda0923c3cb7063a80158` (read from the log of `publish:edge`).
+- Pipeline on `main` of 2026-11-26: all automatic jobs green (`test:server:pg18`, `test:web`, `openapi:check`, `license:check`, `migrations:check`, `gitleaks`, `build:image`, `smoke:image` amd64 and arm64, `e2e`, `scan:trivy`, `privacy-gate`, `publish:edge`). Only by hand and not run: `test:server:pg19`, `probe:runner`, `mirror:github`, `ffmpeg:source`, `ffmpeg:source:github`.
+- Test report: 2,078 cases, 2,046 green, 0 red, 32 skipped. Of these 30 benchmarks and 2 permission tests that do not apply under root (`LibraryFileSystemTests.A_folder_without_write_permission_counts_as_read_only`, `StartupStepTests.Read_only_folder_is_rejected`). These two ran green locally on 2026-11-26 on `59a090e` (macOS, without root).
+- Goal of the rollout: **parallel operation next to Plex**. Plex stays leading, Sonarr/Radarr run live, media are mounted read-only for Snugshelf, deletion rules **only in DryRun**.
 
-## 1. Start und Migration (leere DB)
+## 1. Start and migration (empty DB)
 
-- [x] Neue DB wird migriert und eingetragen, beide Provider: `StartupTests.Fresh_database_is_migrated_and_recorded`
-- [x] Zweite Instanz auf derselben DB startet nicht (D26): `StartupTests.Second_instance_on_the_same_database_does_not_start`, `InstanceLockTests.Lock_is_exclusive_per_database_and_freed_on_dispose`
-- [x] Verlust des Start-Locks beendet den Server mit Exit-Code: `DatabaseHostTests.Monitor_shuts_down_with_exit_code_only_when_the_lock_is_lost`
-- [x] Anderer Provider in `database.lock` bricht ab: `StartupTests.Other_provider_in_database_lock_aborts`
-- [x] Postgres nicht erreichbar → eigener Exit-Code, Passwort nicht im Log: `StartupTests.Unreachable_postgres_aborts_with_its_own_code_and_without_the_password`
-- [x] `AutoMigrate=false` bricht ab bis `db upgrade`: `StartupTests.Without_auto_migrate_start_aborts_until_db_upgrade`
-- [x] Beide Provider haben dieselben Migrationen, kein Modell ohne Migration: Job `migrations:check`
-- [x] Image startet mit Postgres und mit SQLite, läuft als UID 1000, `/setup` ohne Token → 403, WebUI aus `/app/wwwroot`, ffmpeg-Encoder und NVDEC vorhanden: Job `smoke:image` (amd64 und arm64)
-- [x] Nicht schreibbarer Pflichtordner bricht den Start ab: `StartupStepTests.Read_only_folder_is_rejected` (nur lokal, siehe Stand)
-- [x] Schlüssel überstehen einen Neustart, unlesbare Schlüsseldatei bricht mit 74 ab: `KeyStartupTests.Restart_keeps_signing_and_pseudonym_keys`, `KeyStartupTests.Unreadable_key_file_aborts_the_start_with_exit_code_74`
-- [ ] Von Hand: Erststart im Zielbetrieb gegen Postgres 18 (leere DB, Connection-String per `_FILE`), `/config` und `/transcode` auf schneller Platte, Pod wird `ready` (`StartupTests.Ready_reports_the_database` belegt nur den Endpunkt)
-- [ ] Von Hand: hinter dem Reverse Proxy `Http:TrustedProxies` und `Http:BaseUrl` gesetzt, keine Startwarnung zu Proxies im Admin-Hinweis (Logik: `ForwardedHeaderTests`, `SecurityHeaderTests`)
-- [ ] Ein älteres Image gegen ein neueres Schema bricht ab, Server und CLI, Schema unberührt (`IsNewerThanImage` → `SchemaMismatch`, D50): `StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`. Noch nicht auf dem Stand gelaufen, nur lokal am 2026-11-27 (beide Provider grün, ohne die Prüfung rot mit Exit 0 statt 65). Wichtig für das Zurückrollen bei `:edge`-Folgebetrieb (Matrix unten).
-- [ ] Lücke für Folge-Releases: Upgrade einer **befüllten** DB vom vorigen Release auf den neuen Stand. Vorhanden ist nur das Backup vor jeder Migration (`BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`). Für den ersten Rollout ohne Belang, weil die DB leer ist.
+- [x] New DB is migrated and recorded, both providers: `StartupTests.Fresh_database_is_migrated_and_recorded`
+- [x] Second instance on the same DB does not start (D26): `StartupTests.Second_instance_on_the_same_database_does_not_start`, `InstanceLockTests.Lock_is_exclusive_per_database_and_freed_on_dispose`
+- [x] Loss of the start lock ends the server with an exit code: `DatabaseHostTests.Monitor_shuts_down_with_exit_code_only_when_the_lock_is_lost`
+- [x] Other provider in `database.lock` aborts: `StartupTests.Other_provider_in_database_lock_aborts`
+- [x] Postgres not reachable -> own exit code, password not in the log: `StartupTests.Unreachable_postgres_aborts_with_its_own_code_and_without_the_password`
+- [x] `AutoMigrate=false` aborts until `db upgrade`: `StartupTests.Without_auto_migrate_start_aborts_until_db_upgrade`
+- [x] Both providers have the same migrations, no model without migration: job `migrations:check`
+- [x] Image starts with Postgres and with SQLite, runs as UID 1000, `/setup` without token -> 403, WebUI from `/app/wwwroot`, ffmpeg encoders and NVDEC present: job `smoke:image` (amd64 and arm64)
+- [x] A required folder that is not writable aborts the start: `StartupStepTests.Read_only_folder_is_rejected` (local only, see status)
+- [x] Keys survive a restart, an unreadable key file aborts with 74: `KeyStartupTests.Restart_keeps_signing_and_pseudonym_keys`, `KeyStartupTests.Unreadable_key_file_aborts_the_start_with_exit_code_74`
+- [ ] By hand: first start in the target operation against Postgres 18 (empty DB, connection string via `_FILE`), `/config` and `/transcode` on a fast disk, pod becomes `ready` (`StartupTests.Ready_reports_the_database` evidences only the endpoint)
+- [ ] By hand: behind the reverse proxy `Http:TrustedProxies` and `Http:BaseUrl` set, no start warning about proxies in the admin notice (logic: `ForwardedHeaderTests`, `SecurityHeaderTests`)
+- [ ] An older image against a newer schema aborts, server and CLI, schema untouched (`IsNewerThanImage` -> `SchemaMismatch`, D50): `StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`. Not yet run on the state, only locally on 2026-11-27 (both providers green, without the check red with exit 0 instead of 65). Important for rolling back in follow-up `:edge` operation (matrix below).
+- [ ] Gap for follow-up releases: upgrade of a **populated** DB from the previous release to the new state. Only the backup before every migration exists (`BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`). Irrelevant for the first rollout because the DB is empty.
 
-## 2. Auth und öffentlicher Betrieb
+## 2. Auth and public operation
 
-- [x] Setup nur mit Token, danach für immer zu: `SetupTests.Setup_needs_the_token_and_closes_for_good_after_the_first_admin`
-- [x] Admin aus der Umgebung einmal angelegt, nie überschrieben: `SetupTests.Admin_from_the_settings_is_created_once_and_never_overwritten`
-- [x] Access-Token, Refresh, Reuse-Erkennung, Rate-Limits, Security-Header: Klassen `AccessTokenTests`, `RefreshTests`, `RateLimitTests`, `SecurityHeaderTests`, `MediaUrlSignerTests` (alle grün im Bericht)
-- [x] Notzugang `admin reset-password` bei laufendem Server, ohne Migration, Code nicht im Log: Job `smoke:image`
-- [x] WebUI: Ersteinrichtung, Anmelden, Einladung samt Link kopieren ohne Secure Context: `onboarding.spec.ts` (3 Fälle), `a11y.spec.ts`
-- [ ] Von Hand: Anmelden von außen über den Proxy und im LAN über `http://<LAN-IP>` (D36), Einladung eines zweiten Users
+- [x] Setup only with token, then closed for good: `SetupTests.Setup_needs_the_token_and_closes_for_good_after_the_first_admin`
+- [x] Admin from the environment created once, never overwritten: `SetupTests.Admin_from_the_settings_is_created_once_and_never_overwritten`
+- [x] Access token, refresh, reuse detection, rate limits, security headers: classes `AccessTokenTests`, `RefreshTests`, `RateLimitTests`, `SecurityHeaderTests`, `MediaUrlSignerTests` (all green in the report)
+- [x] Emergency access `admin reset-password` with the server running, without migration, code not in the log: job `smoke:image`
+- [x] WebUI: first setup, sign in, invitation including copying the link without secure context: `onboarding.spec.ts` (3 cases), `a11y.spec.ts`
+- [ ] By hand: sign in from outside via the proxy and in the LAN via `http://<LAN-IP>` (D36), invitation of a second user
 
-## 3. Scan und Metadaten
+## 3. Scan and metadata
 
-- [x] Vollscan Filme mit Versionen, Spuren, Untertiteln: `ScanTests.Full_scan_adds_movies_with_versions_streams_and_subtitles`
-- [x] 2.000 Dateien < 5 min (Fake-ffprobe): `ScanTests.Two_thousand_files_are_scanned_in_under_five_minutes`
-- [x] Parser-Tabelle ≥ 300 Namen: `ParserTableTests.Table_has_at_least_300_names`, `ParserTableTests.Every_row_of_the_table_parses_as_expected`
-- [x] Ausgehängter Ordner markiert nichts als fehlend, Massenverlust bricht ab: `ScanTests.Unmounted_folder_marks_nothing_missing_and_notifies_the_admin`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change`
-- [x] *arr-`dateAdded` mit einem Massenabruf je Scan: `ScanTests.Arr_date_added_beats_the_mtime_with_one_bulk_call_per_scan`
-- [x] Webhook: falsches Secret abgewiesen, 20 Aufrufe → ein Teil-Scan: `ArrTests.Webhook_rejects_missing_and_wrong_secrets_and_throttles`, `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored`
-- [x] Altersfreigabe in Hub, Raster, Suche und Bild: `age.spec.ts` (2 Fälle)
-- [x] Großer Scan verliert keinen Refresh (Job.Parameters ≤ 100.000 Zeichen, nur oberste Ebene, darüber ganze Bibliothek): `RefreshEnqueueTests.A_scan_with_more_episodes_than_the_id_limit_refreshes_just_its_shows`, `JobSchedulerTests.Refresh_requests_beyond_the_id_limit_merge_into_a_library_refresh` (beide Provider, 2026-11-27)
-- [x] Automatisches Match nimmt den wahrscheinlichsten Titel (D117): `TmdbClientTests.Search_*` (4 Tests, 2026-11-27)
-- [x] Von Hand nach dem Ausrollen: „Metadaten aktualisieren“ für Serien und Anime, danach Zahl der Ungematchten (vorher Serien 392 von 413, Anime 317 von 382). Lauf 2026-11-27 auf `c29bd11` (Refresh Serien, Anime und Filme `Succeeded`): ungematcht oberste Ebene Serien 16 von 413, Anime 6 von 382, Filme 15 von 1216 (unmittelbar vorher, nach Refreshs mit altem Stand: 104, 66, 18). bei Serien knapp die Hälfte des Rests Ordner mit Länderzusatz `(US)`/`(DE)`
-- [x] Fehltreffer beim Automatch von Serienordnern ohne Jahr mit „ - “ (Lauf 2026-11-27, etwa 40 von 671 Treffern): `VideoNames.ParseName` schneidet ohne Jahr am ersten „ - “ ab („Titel - Version“), dadurch z. B. alle 8 `Star Trek - …` → Star Trek (1966), `NCIS - …` → NCIS, `Re - ZERO, …` → „RE: European Stories“. Nach dem Parser-Fix betroffene Items neu matchen und erneut zählen. Lauf 2026-11-28 auf `c8c4429` (Digest `sha256:9534c706…`, Pipeline grün): „Metadaten aktualisieren“ Anime 4:14 min, Serien 8:42 min, beide `Succeeded`, `versions-ambiguous` Serien 2, Anime 0 (vorher 20), `versions-merged` 0. Oberste Ebene Serien und Anime: gematcht 790 von 795 (vorher 777), tmdb-ID mehrfach in einer Bibliothek 4 IDs mit 8 Items (vorher 16 mit 46), Ordner passt nicht zum Titel 13 (vorher 49, Rest Übersetzungen und Schreibweisen). 55 Items neu gematcht, alle `Star Trek - …`, `The Walking Dead - …`, `Law & Order - …`, `Re - ZERO` richtig. Übrig: `NCIS - Hawai'i` → NCIS trotz neuem Suchbegriff (TMDB schreibt „Hawaiʻi“ mit ʻOkina, Suchregel D117, nicht der Parser). Die übrigen 3 Mehrfach-IDs sind doppelte Ordner mit und ohne Jahr (`Black Knight`, `BattleBots`) bzw. derselbe Ordner auf zwei Platten (`Arcane`)
-- [x] Parser behält „ - “ in Serienordnern ohne Jahr, Neu-Match bei geändertem Suchbegriff (D119): `ParserTableTests` (8 neue Zeilen), `RematchTests` (6 Tests, beide Provider, 2026-11-28). Zählung nach dem Ausrollen im Punkt darüber
-- [x] Sprache der Metadaten als Server-Einstellung, Englisch als Ersatz, Poster der Kandidaten über Snugshelf (D120): `TmdbLanguageTests` (13), `MetadataLanguagesTests`, `MediaUrlSignerTests.Provider_*` und `Image_token_signs_the_same_data_as_before_provider_images` (alte Bild-URLs bleiben gültig), `MetadataLanguageTests` (Integration, Admin/User/ohne Anmeldung, Poster mit falschem Token, falschem Pfad, TMDB-Fehler), `settings.test.tsx`, E2E `admin.spec.ts` (2026-11-28)
-- [x] Von Hand nach dem Ausrollen: Server-Sprache auf Deutsch, „Metadaten aktualisieren“ für eine Bibliothek, Titel und Beschreibungen deutsch, Anime ohne deutsche Übersetzung englisch statt japanisch, Fix-Match-Dialog zeigt Poster (mit echtem TMDB-Key, im Test nur per Fake). Sprache erledigt 2026-11-28 auf `c8c4429` (Server-Sprache `de-DE` bleibt, Refresh Anime 4:26 min, Serien 7:23, Filme 10:01, alle `Succeeded`): Beschreibungen deutsch (Filme 1.202 von 1.216, Serien 387 von 413, Anime 378 von 382), Anime-Titel ohne deutsche Übersetzung englisch, kein japanischer Titel und keine japanische Beschreibung mehr (nur 4 One-Piece-Staffeln mit „～“ im Text), kein leerer Folgentitel. Übrige „Folge N“ (Serien 819, Anime 102) nur bei Serien, die auch auf Englisch nur „Episode N“ haben (Stichprobe The Last Kingdom, After Life, Alice in Borderland, `Big Mouth (2022)`). Fix-Match-Dialog zeigt Poster (von Hand bestätigt, im Log `GET /images/tmdb/…` und `…/match/candidates` mit 200, 5 Fix-Matches mit 202)
-- [x] Merkliste/Favoriten als Seiten, Personen-Bios, Discover mit Merkliste ohne Item, Aufgaben von Hand (D127): `DiscoverTests` (3, beide Provider), `WatchlistTests.Items_filter_by_own_watchlist_and_favorites_across_libraries`, `JobSchedulerTests.Library_jobs_start_by_hand_for_one_or_every_library`, `DiscoverPathTests`, WebUI `discover.test.tsx`, `stateList.test.tsx`, `people.test.tsx`, `jobs.test.tsx`, E2E `browse.spec.ts` (Staffel-Auswahl), `a11y.spec.ts` (neue Seiten)
-- [ ] Von Hand nach dem Ausrollen (mit echtem TMDB-Key): Discover zeigt Filme, Serien und Anime je Liste mit Postern, ein Titel im Regal trägt „Im Regal“; Merken eines fehlenden Titels erscheint unter „Noch nicht im Regal“; eine Personenseite zeigt Biografie und Lebensdaten auf Deutsch (sonst Englisch); Aufgaben-Seite startet „Vorschaubilder erzeugen“ für alle Bibliotheken
-- [ ] Benchmarks B1 bis B7 (50.000 Dateien, Ströme, Cache, Poster, Refresh-Pfad, *arr-Massenabruf): älterer Stand (`f7ab27d`, 2026-11-21), auf `59a090e` nicht gelaufen
-- [ ] Von Hand: Erst-Scan der echten Bibliotheken (mehrere Ordner auf mehreren Platten, read-only), Dauer und Quote ungematchter Items notieren, Pfad-Mapping und Verbindungstest der *arr-Instanzen grün
-- [ ] Von Hand: Webhook in Sonarr und Radarr **zusätzlich** zum Plex-Connector anlegen, ein Download löst einen Teil-Scan aus
+- [x] Full scan of movies with versions, tracks, subtitles: `ScanTests.Full_scan_adds_movies_with_versions_streams_and_subtitles`
+- [x] 2,000 files < 5 min (fake ffprobe): `ScanTests.Two_thousand_files_are_scanned_in_under_five_minutes`
+- [x] Parser table >= 300 names: `ParserTableTests.Table_has_at_least_300_names`, `ParserTableTests.Every_row_of_the_table_parses_as_expected`
+- [x] An unmounted folder marks nothing as missing, mass loss aborts: `ScanTests.Unmounted_folder_marks_nothing_missing_and_notifies_the_admin`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change`
+- [x] *arr `dateAdded` with one bulk retrieval per scan: `ScanTests.Arr_date_added_beats_the_mtime_with_one_bulk_call_per_scan`
+- [x] Webhook: wrong secret rejected, 20 calls -> one partial scan: `ArrTests.Webhook_rejects_missing_and_wrong_secrets_and_throttles`, `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored`
+- [x] Age rating in hub, grid, search and image: `age.spec.ts` (2 cases)
+- [x] A large scan loses no refresh (Job.Parameters <= 100,000 characters, top level only, above that the whole library): `RefreshEnqueueTests.A_scan_with_more_episodes_than_the_id_limit_refreshes_just_its_shows`, `JobSchedulerTests.Refresh_requests_beyond_the_id_limit_merge_into_a_library_refresh` (both providers, 2026-11-27)
+- [x] Automatic match takes the most probable title (D117): `TmdbClientTests.Search_*` (4 tests, 2026-11-27)
+- [x] By hand after the rollout: `Metadaten aktualisieren` for series and anime, then count of the unmatched (before: series 392 of 413, anime 317 of 382). Run 2026-11-27 on `c29bd11` (refresh of series, anime and movies `Succeeded`): unmatched top level series 16 of 413, anime 6 of 382, movies 15 of 1216 (immediately before, after refreshes with the old state: 104, 66, 18). For series almost half of the rest are folders with a country suffix `(US)`/`(DE)`
+- [x] Wrong hits in the automatic match of series folders without a year with " - " (run 2026-11-27, about 40 of 671 hits): `VideoNames.ParseName` cuts at the first " - " without a year ("Title - Version"), so e.g. all 8 `Star Trek - …` -> Star Trek (1966), `NCIS - …` -> NCIS, `Re - ZERO, …` -> "RE: European Stories". After the parser fix, rematch the affected items and count again. Run 2026-11-28 on `c8c4429` (digest `sha256:9534c706…`, pipeline green): `Metadaten aktualisieren` anime 4:14 min, series 8:42 min, both `Succeeded`, `versions-ambiguous` series 2, anime 0 (before 20), `versions-merged` 0. Top level series and anime: matched 790 of 795 (before 777), tmdb ID multiple times in one library 4 IDs with 8 items (before 16 with 46), folder does not match the title 13 (before 49, rest translations and spellings). 55 items rematched, all `Star Trek - …`, `The Walking Dead - …`, `Law & Order - …`, `Re - ZERO` correct. Remaining: `NCIS - Hawai'i` -> NCIS despite the new search term (TMDB writes "Hawai'i" with an 'Okina, search rule D117, not the parser). The other 3 multiple IDs are duplicate folders with and without a year (`Black Knight`, `BattleBots`) or the same folder on two disks (`Arcane`)
+- [x] Parser keeps " - " in series folders without a year, rematch on a changed search term (D119): `ParserTableTests` (8 new rows), `RematchTests` (6 tests, both providers, 2026-11-28). Count after the rollout in the item above
+- [x] Language of the metadata as a server setting, English as a fallback, posters of the candidates via Snugshelf (D120): `TmdbLanguageTests` (13), `MetadataLanguagesTests`, `MediaUrlSignerTests.Provider_*` and `Image_token_signs_the_same_data_as_before_provider_images` (old image URLs stay valid), `MetadataLanguageTests` (integration, admin/user/without sign-in, poster with wrong token, wrong path, TMDB error), `settings.test.tsx`, E2E `admin.spec.ts` (2026-11-28)
+- [x] By hand after the rollout: server language to German, `Metadaten aktualisieren` for one library, titles and descriptions German, anime without a German translation English instead of Japanese, fix-match dialog shows posters (with a real TMDB key, in the test only via fake). Language done 2026-11-28 on `c8c4429` (server language `de-DE` stays, refresh anime 4:26 min, series 7:23, movies 10:01, all `Succeeded`): descriptions German (movies 1,202 of 1,216, series 387 of 413, anime 378 of 382), anime titles without a German translation English, no Japanese title and no Japanese description any more (only 4 One Piece seasons with `～` in the text), no empty episode title. Remaining `Folge N` (series 819, anime 102) only for series that also have only "Episode N" in English (sample The Last Kingdom, After Life, Alice in Borderland, `Big Mouth (2022)`). Fix-match dialog shows posters (confirmed by hand, in the log `GET /images/tmdb/…` and `…/match/candidates` with 200, 5 fix matches with 202)
+- [x] Watchlist/favorites as pages, person bios, discover with watchlist without item, jobs by hand (D127): `DiscoverTests` (3, both providers), `WatchlistTests.Items_filter_by_own_watchlist_and_favorites_across_libraries`, `JobSchedulerTests.Library_jobs_start_by_hand_for_one_or_every_library`, `DiscoverPathTests`, WebUI `discover.test.tsx`, `stateList.test.tsx`, `people.test.tsx`, `jobs.test.tsx`, E2E `browse.spec.ts` (season selection), `a11y.spec.ts` (new pages)
+- [ ] By hand after the rollout (with a real TMDB key): discover shows movies, series and anime per list with posters, a title on the shelf carries `Im Regal` (On your shelf); watchlisting a missing title appears under `Noch nicht im Regal`; a person page shows biography and life dates in German (otherwise English); the jobs page starts `Vorschaubilder erzeugen` for all libraries
+- [ ] Benchmarks B1 to B7 (50,000 files, streams, cache, posters, refresh path, *arr bulk retrieval): older state (`f7ab27d`, 2026-11-21), not run on `59a090e`
+- [ ] By hand: first scan of the real libraries (several folders on several disks, read-only), note duration and rate of unmatched items, path mapping and connection test of the *arr instances green
+- [ ] By hand: create the webhook in Sonarr and Radarr **in addition** to the Plex connector, a download triggers a partial scan
 
-## 4. Wiedergabe und Transcode
+## 4. Playback and transcode
 
-- [x] Direct Play, Remux, Transcode mit echten Medien im Browser: `playback-media.spec.ts` (Direct Play, Remux, Transcode, Aktivität)
-- [x] Session-Limits, eine Session je Device, Widerruf: Klassen `SessionLimitTests`, `SessionLifecycleTests`, `SessionRevocationTests`, `PlaybackFlowTests`, `TranscodeTests`
-- [x] Player nach 429 und Admin-Stopp: `player.spec.ts` (4 Fälle)
-- [x] Wiedergabe nach Abmelden und Neuanmelden auf demselben Device (Befund 2026-11-29: `decide` sperrte jedes einmal abgemeldete Device dauerhaft mit 401 `auth.token_revoked`): `PlaybackFlowTests.After_logout_a_new_login_of_the_same_device_can_play_again`
-- [ ] Von Hand nach dem Rollout: im Safari mit dem zuvor gesperrten Device (Websitedaten nicht gelöscht) neu anmelden und abspielen
-- [ ] Transcode-Start < 3 s mit NVENC: älterer Stand (PLAYBACK „Transcode-Start mit NVENC“), auf `59a090e` nicht gelaufen
-- [ ] Von Hand: GPU im Pod sichtbar, ein Transcode läuft mit NVENC (Admin „Aktivität“ nennt den Encoder)
-- [ ] Von Hand: NVENC-Sitzungslimit mit Plex geteilt. Bei vollem Limit fällt Snugshelf je Session auf Software zurück, Plex-Transcodes laufen weiter
-- [ ] Von Hand: Direct Play einer großen 4K-Datei über den Proxy von außen
+- [x] Direct play, remux, transcode with real media in the browser: `playback-media.spec.ts` (direct play, remux, transcode, activity)
+- [x] Session limits, one session per device, revocation: classes `SessionLimitTests`, `SessionLifecycleTests`, `SessionRevocationTests`, `PlaybackFlowTests`, `TranscodeTests`
+- [x] Player after 429 and admin stop: `player.spec.ts` (4 cases)
+- [x] Playback after signing out and signing in again on the same device (finding 2026-11-29: `decide` permanently blocked every device that had once signed out with 401 `auth.token_revoked`): `PlaybackFlowTests.After_logout_a_new_login_of_the_same_device_can_play_again`
+- [ ] By hand after the rollout: in Safari with the previously blocked device (site data not deleted) sign in again and play
+- [ ] Transcode start < 3 s with NVENC: older state (PLAYBACK "Transcode start with NVENC"), not run on `59a090e`
+- [ ] By hand: GPU visible in the pod, a transcode runs with NVENC (admin `Aktivität` names the encoder)
+- [ ] By hand: NVENC session limit shared with Plex. At a full limit Snugshelf falls back to software per session, Plex transcodes keep running
+- [ ] By hand: direct play of a large 4K file via the proxy from outside
 
-## 5. Import aus Plex (nur lesend)
+## 5. Import from Plex (read-only)
 
-- [x] Zweimal importieren = einmal: `ImportRunTests.Importing_twice_is_importing_once_and_offsets_follow_D31`
-- [x] < 2 % Ungematchte gegen aufgezeichnete Plex-Antworten: `PlexExitCriterionTests.Recorded_plex_answers_match_more_than_98_percent_by_path_and_a_second_run_changes_nothing`
-- [x] Doppelfolge zählt einmal: `PlexExitCriterionTests.Recorded_double_episode_plays_count_once_and_park_the_entry_of_the_second_episode`
-- [x] Quelle anlegen prüft die Verbindung, gibt das Token nie zurück: `ImportSourceLifecycleTests.Create_tests_the_source_and_never_returns_the_token`
-- [x] Inkrementeller Sync, nicht erreichbare Accounts gemeldet: `ImportMatchingAndSyncTests.History_sync_reads_new_plays_and_reports_unreachable_accounts`
-- [x] plex.tv nicht erreichbar → nur der Owner lesbar: `PlexStatesTests.Plex_tv_down_makes_everyone_but_the_owner_unavailable_and_reads_them_from_the_history`
-- [x] Laufende Sessions der Quelle werden gelesen: `PlexStatesTests.Active_sessions_map_user_and_item`
-- [x] Admin-Seite Import, DryRun mit Bericht und manuelle Zuordnung: `import.spec.ts` (2 Fälle)
-- [ ] Neuabgleich-Benchmark B8 < 60 s: älterer Stand (`efa38f4`, 2026-11-26)
-- [ ] Snugshelf schreibt nie in Plex: `PlexReadOnlyTests.Source_setup_import_run_history_sync_and_sessions_send_only_get_requests` (Wächter vor dem Fake-Plex beantwortet jede andere Methode als `GET` mit 405, über Anlegen, vollen Lauf, `IHistorySync` samt `/status/sessions` und plex.tv). Noch nicht auf dem Stand gelaufen, nur lokal am 2026-11-27 (beide Provider grün, mit `POST` auf `status/sessions` rot)
-- [ ] Von Hand: Quelle gegen den echten Plex mit `ParallelMode` anlegen, erst DryRun, Quote und Account-Zuordnung prüfen, dann Lauf. `HistoryBaselineAt` ist danach gesetzt
-- [ ] Von Hand: Zeitplan nachts, ein Lauf läuft durch, Plex bleibt dabei bedienbar
+- [x] Importing twice = once: `ImportRunTests.Importing_twice_is_importing_once_and_offsets_follow_D31`
+- [x] < 2 % unmatched against recorded Plex responses: `PlexExitCriterionTests.Recorded_plex_answers_match_more_than_98_percent_by_path_and_a_second_run_changes_nothing`
+- [x] Double episode counts once: `PlexExitCriterionTests.Recorded_double_episode_plays_count_once_and_park_the_entry_of_the_second_episode`
+- [x] Creating a source tests the connection, never returns the token: `ImportSourceLifecycleTests.Create_tests_the_source_and_never_returns_the_token`
+- [x] Incremental sync, unreachable accounts reported: `ImportMatchingAndSyncTests.History_sync_reads_new_plays_and_reports_unreachable_accounts`
+- [x] plex.tv not reachable -> only the owner readable: `PlexStatesTests.Plex_tv_down_makes_everyone_but_the_owner_unavailable_and_reads_them_from_the_history`
+- [x] Running sessions of the source are read: `PlexStatesTests.Active_sessions_map_user_and_item`
+- [x] Admin page Import, DryRun with report and manual assignment: `import.spec.ts` (2 cases)
+- [ ] Rematch benchmark B8 < 60 s: older state (`efa38f4`, 2026-11-26)
+- [ ] Snugshelf never writes to Plex: `PlexReadOnlyTests.Source_setup_import_run_history_sync_and_sessions_send_only_get_requests` (guard in front of the fake Plex answers every method other than `GET` with 405, over creation, full run, `IHistorySync` including `/status/sessions` and plex.tv). Not yet run on the state, only locally on 2026-11-27 (both providers green, red with `POST` on `status/sessions`)
+- [ ] By hand: create a source against the real Plex with `ParallelMode`, first DryRun, check rate and account assignment, then run. `HistoryBaselineAt` is set afterwards
+- [ ] By hand: schedule at night, a run goes through, Plex stays usable meanwhile
 
-## 6. Lösch-Regeln (im Parallelbetrieb nur DryRun)
+## 6. Deletion rules (only DryRun in parallel operation)
 
-Ausstiegskriterium M4: jeder Fall aus DELETION_RULES §Tests hat einen grünen Test. Zuordnung auf `59a090e` (alle grün im Bericht):
+Exit criterion M4: every case from DELETION_RULES section Tests has a green test. Assignment on `59a090e` (all green in the report):
 
-- [x] Regelauswertung tabellengetrieben: Klasse `CleanupEvaluatorTests`
-- [x] Pending → Keep → kein Löschen, Pending → Delete, echtes Dateisystem: `CleanupEndToEndTests.Pending_then_keep_never_deletes_and_pending_without_keep_is_deleted_from_disk_and_library`
-- [x] Mount fehlt → Abbruch: `CleanupEndToEndTests.A_missing_mount_stops_the_run_before_anything_is_moved_and_the_next_run_after_remount_moves_to_the_trash`
-- [x] Pfad-Traversal → Abbruch: `FileActionTests.Path_traversal_fails_and_deletes_nothing`
-- [x] `DeleteViaArr` Scope Staffel nur `episodefile`s mit vollem `seasons`-Array: `DeleteViaArrTests.Season_scope_deletes_only_the_season_files_and_sends_the_full_seasons_array`
-- [x] Pfad- oder Größenabweichung → FAILED: `DeleteViaArrTests.A_size_or_path_mismatch_fails_without_any_delete`
-- [x] Nie `deleteFiles=true` auf `/movie` oder `/series`: `DeleteViaArrTests.Exit_criterion_no_scenario_ever_deletes_an_entry_with_its_files`, `DeleteViaArrTests.The_D20_check_catches_a_delete_with_files`, `CleanupEndToEndTests.A_real_run_against_recorded_arr_answers_deletes_only_files_and_never_sends_delete_files_true`
-- [x] Papierkorb-Restore während `trash-purge` → 409: `TrashTests.Restore_while_the_trash_is_purged_answers_409_trash_busy`
-- [x] `DELETE /cleanup/trash/{id}` → Job: `TrashTests.Delete_of_an_entry_answers_202_and_the_job_purges_it`
-- [x] Restore, danach kein `EXECUTING` ohne Freigabe: `CleanupEndToEndTests.After_db_restore_no_candidate_executes_until_the_paused_run_is_discarded`
-- [x] Archiv mit `Limits`-Lauf → genau ein angehaltener Lauf: `CleanupLifecycleTests.Restore_pauses_exactly_one_run_per_armed_rule`, `CleanupLifecycleTests.Restore_without_paused_run_creates_one_waiting_for_approval`
-- [x] `FilesDeleted` → Unmonitor vor der Freigabe: `CleanupPausedRunTests.A_restore_paused_rule_runs_only_unmonitors_until_approve_which_evaluates_anew`
-- [x] Angehaltenen Lauf verwerfen → `PENDING`, nächster Lauf startet: `CleanupPausedRunTests.Discarding_a_paused_run_keeps_candidates_pending_and_the_next_run_starts`
-- [x] `TrashEntry` ohne Datei → `PurgedAt`, Datei ohne Eintrag bleibt liegen: `TrashTests.Nightly_purge_marks_entries_without_file_and_reports_files_without_entry`
-- [x] Quelle nicht erreichbar → PENDING: `CleanupParallelModeTests.An_unreachable_source_keeps_its_candidates_pending_with_a_notice`
-- [x] Laufende Session in der Quelle → kein Löschen: `CleanupParallelModeTests.A_running_playback_in_the_source_holds_back_only_that_item`
-- [x] Zwei Quellen, eine nicht erreichbar → PENDING: `CleanupParallelModeTests.Of_two_sources_one_busy_keeps_the_candidates_pending`
-- [x] Historien-Regel ohne `HistoryBaselineAt` nicht scharf: `CleanupRuleApiTests.Arm_needs_history_baseline_and_passes_the_action_code`
-- [x] Leere Zählmenge → `allUsers` falsch: `CleanupEvaluatorTests.Empty_count_set_makes_all_users_false_not_trivially_true`
-- [x] Plex-only-User im `ParallelMode` blockiert `allUsers`: `CleanupEvaluatorTests.Plex_only_user_in_parallel_mode_counts_and_blocks_all_users`
-- [x] Dauer-Refresh ohne Login seit 120 Tagen zählt: `CleanupEvaluatorTests.Token_refresh_without_login_for_120_days_counts_as_active`
-- [x] Feste Auswahl mit gesperrtem User → DryRun: `CleanupContractTests.A_disabled_user_in_a_fixed_set_puts_the_rule_into_dry_run`, `CleanupRunnerTests.An_explicit_rule_with_a_disabled_user_goes_back_to_dry_run_and_creates_no_candidate`
-- [x] Gast bei `ExcludeGuests` zählt nicht: `CleanupEvaluatorTests.Guests_do_not_count_with_exclude_guests_and_count_without`
-- [x] Gesperrter User mit Zuordnung zählt nicht: `CleanupEvaluatorTests.Disabled_user_with_parallel_mapping_never_counts`
-- [x] Gesehen vor `ReactivatedAt` zählt nicht: `CleanupEvaluatorTests.Watched_before_reactivation_does_not_count`
-- [x] Zwei Regeln → ein Kandidat, längste Schonfrist: `CleanupContractTests.Two_rules_make_one_candidate_with_the_longest_grace_and_the_gentlest_action`
-- [x] `MoveToTrash` mit EXDEV → FAILED: `FileActionTests.Exdev_fails_the_candidate_and_leaves_the_source_untouched`
-- [x] Behalten auf unsichtbares Item → 404: `KeepAndHubTests.Keeping_an_invisible_item_answers_404_and_locked_by_a_user_403`
-- [x] Kontingent erreicht → 409: `KeepAndHubTests.A_guest_keeps_twenty_items_the_21st_is_refused_and_expired_marks_and_updates_do_not_count`
-- [x] Abbruch nach `DELETE episodefile` → Neustart setzt beim Unmonitor fort: `DeleteViaArrTests.An_abort_after_the_deletes_resumes_at_the_unmonitor_and_the_open_duty_is_processed`, `CleanupEndToEndTests.A_restart_after_delete_episodefile_resumes_at_the_unmonitor_without_a_second_delete`
-- [x] 404 von *arr auf geprüfte Datei-ID → neuer Abgleich: `DeleteViaArrTests.A_404_on_a_verified_file_compares_again_and_stops_on_an_upgrade`
-- [x] Reaktivierter Film trifft „nie gesehen + 30 Tage“ erst nach 30 Tagen: `CleanupEvaluatorTests.Reactivated_film_matches_never_watched_plus_30_days_only_30_days_after_reactivation`
-- [x] Restore auf belegten Pfad → 409: `TrashTests.Restore_onto_an_occupied_path_answers_409_and_leaves_the_file_in_the_trash`
-- [x] `watchedDaysAgo` ab dem letzten User: `CleanupEvaluatorTests.Watched_days_ago_counts_from_the_last_user_who_finished`
-- [x] Kinderkonto blockiert FSK-18-Film nicht: `CleanupEvaluatorTests.Child_account_does_not_block_an_adult_film_and_is_not_waited_for`
-- [x] `Include`-User ohne Zugriff zählt nicht: `CleanupEvaluatorTests.Include_user_without_access_to_the_item_library_does_not_count`
-- [x] Item für niemanden sichtbar → `allUsers` falsch: `CleanupEvaluatorTests.Item_visible_to_nobody_in_the_count_set_does_not_match_all_users`
-- [x] Inaktiver `Include`-User blockiert: `CleanupEvaluatorTests.Include_user_inactive_for_200_days_who_has_not_watched_blocks_all_users`
-- [x] Gesperrter `Include`-User zählt nicht: `CleanupEvaluatorTests.Disabled_include_user_does_not_count`
-- [x] `Include`-Gast zählt trotz `ExcludeGuests`: `CleanupEvaluatorTests.Include_guest_counts_despite_exclude_guests`
-- [x] FSK-16-Episode in FSK-12-Serie, Scope `Show`: `CleanupEvaluatorTests.Show_with_an_episode_above_the_child_age_counts_as_watched_by_the_child`
-- [x] Admin-Schutz eines gesperrten oder gelöschten Admins bleibt: `CleanupMatcherTests.Item_ids_limit_the_check_and_locked_keeps_of_disabled_or_deleted_admins_still_hold`, `CleanupDataTests.Deleting_a_user_removes_marks_with_audit_and_keeps_admin_protection`
-- [x] Zweiter Admin-Schutz → genau ein `Locked`: `KeepAndHubTests.A_second_admin_lock_keeps_exactly_one_locked_mark_which_only_admins_remove`
+- [x] Rule evaluation table-driven: class `CleanupEvaluatorTests`
+- [x] Pending -> keep -> no deletion, pending -> delete, real file system: `CleanupEndToEndTests.Pending_then_keep_never_deletes_and_pending_without_keep_is_deleted_from_disk_and_library`
+- [x] Mount missing -> abort: `CleanupEndToEndTests.A_missing_mount_stops_the_run_before_anything_is_moved_and_the_next_run_after_remount_moves_to_the_trash`
+- [x] Path traversal -> abort: `FileActionTests.Path_traversal_fails_and_deletes_nothing`
+- [x] `DeleteViaArr` scope season only `episodefile`s with the full `seasons` array: `DeleteViaArrTests.Season_scope_deletes_only_the_season_files_and_sends_the_full_seasons_array`
+- [x] Path or size mismatch -> FAILED: `DeleteViaArrTests.A_size_or_path_mismatch_fails_without_any_delete`
+- [x] Never `deleteFiles=true` on `/movie` or `/series`: `DeleteViaArrTests.Exit_criterion_no_scenario_ever_deletes_an_entry_with_its_files`, `DeleteViaArrTests.The_D20_check_catches_a_delete_with_files`, `CleanupEndToEndTests.A_real_run_against_recorded_arr_answers_deletes_only_files_and_never_sends_delete_files_true`
+- [x] Trash restore during `trash-purge` -> 409: `TrashTests.Restore_while_the_trash_is_purged_answers_409_trash_busy`
+- [x] `DELETE /cleanup/trash/{id}` -> job: `TrashTests.Delete_of_an_entry_answers_202_and_the_job_purges_it`
+- [x] Restore, afterwards no `EXECUTING` without approval: `CleanupEndToEndTests.After_db_restore_no_candidate_executes_until_the_paused_run_is_discarded`
+- [x] Archive with a `Limits` run -> exactly one paused run: `CleanupLifecycleTests.Restore_pauses_exactly_one_run_per_armed_rule`, `CleanupLifecycleTests.Restore_without_paused_run_creates_one_waiting_for_approval`
+- [x] `FilesDeleted` -> unmonitor before approval: `CleanupPausedRunTests.A_restore_paused_rule_runs_only_unmonitors_until_approve_which_evaluates_anew`
+- [x] Discard a paused run -> `PENDING`, next run starts: `CleanupPausedRunTests.Discarding_a_paused_run_keeps_candidates_pending_and_the_next_run_starts`
+- [x] `TrashEntry` without file -> `PurgedAt`, file without entry stays: `TrashTests.Nightly_purge_marks_entries_without_file_and_reports_files_without_entry`
+- [x] Source not reachable -> PENDING: `CleanupParallelModeTests.An_unreachable_source_keeps_its_candidates_pending_with_a_notice`
+- [x] Running session in the source -> no deletion: `CleanupParallelModeTests.A_running_playback_in_the_source_holds_back_only_that_item`
+- [x] Two sources, one not reachable -> PENDING: `CleanupParallelModeTests.Of_two_sources_one_busy_keeps_the_candidates_pending`
+- [x] History rule without `HistoryBaselineAt` not armed: `CleanupRuleApiTests.Arm_needs_history_baseline_and_passes_the_action_code`
+- [x] Empty counting set -> `allUsers` false: `CleanupEvaluatorTests.Empty_count_set_makes_all_users_false_not_trivially_true`
+- [x] Plex-only user in `ParallelMode` blocks `allUsers`: `CleanupEvaluatorTests.Plex_only_user_in_parallel_mode_counts_and_blocks_all_users`
+- [x] Permanent refresh without login for 120 days counts: `CleanupEvaluatorTests.Token_refresh_without_login_for_120_days_counts_as_active`
+- [x] Fixed selection with a disabled user -> DryRun: `CleanupContractTests.A_disabled_user_in_a_fixed_set_puts_the_rule_into_dry_run`, `CleanupRunnerTests.An_explicit_rule_with_a_disabled_user_goes_back_to_dry_run_and_creates_no_candidate`
+- [x] Guest with `ExcludeGuests` does not count: `CleanupEvaluatorTests.Guests_do_not_count_with_exclude_guests_and_count_without`
+- [x] Disabled user with assignment does not count: `CleanupEvaluatorTests.Disabled_user_with_parallel_mapping_never_counts`
+- [x] Watched before `ReactivatedAt` does not count: `CleanupEvaluatorTests.Watched_before_reactivation_does_not_count`
+- [x] Two rules -> one candidate, longest grace period: `CleanupContractTests.Two_rules_make_one_candidate_with_the_longest_grace_and_the_gentlest_action`
+- [x] `MoveToTrash` with EXDEV -> FAILED: `FileActionTests.Exdev_fails_the_candidate_and_leaves_the_source_untouched`
+- [x] Keep on an invisible item -> 404: `KeepAndHubTests.Keeping_an_invisible_item_answers_404_and_locked_by_a_user_403`
+- [x] Quota reached -> 409: `KeepAndHubTests.A_guest_keeps_twenty_items_the_21st_is_refused_and_expired_marks_and_updates_do_not_count`
+- [x] Abort after `DELETE episodefile` -> restart resumes at the unmonitor: `DeleteViaArrTests.An_abort_after_the_deletes_resumes_at_the_unmonitor_and_the_open_duty_is_processed`, `CleanupEndToEndTests.A_restart_after_delete_episodefile_resumes_at_the_unmonitor_without_a_second_delete`
+- [x] 404 from *arr on a checked file ID -> new comparison: `DeleteViaArrTests.A_404_on_a_verified_file_compares_again_and_stops_on_an_upgrade`
+- [x] Reactivated movie matches "never watched + 30 days" only after 30 days: `CleanupEvaluatorTests.Reactivated_film_matches_never_watched_plus_30_days_only_30_days_after_reactivation`
+- [x] Restore onto an occupied path -> 409: `TrashTests.Restore_onto_an_occupied_path_answers_409_and_leaves_the_file_in_the_trash`
+- [x] `watchedDaysAgo` from the last user: `CleanupEvaluatorTests.Watched_days_ago_counts_from_the_last_user_who_finished`
+- [x] Child account does not block an FSK-18 movie: `CleanupEvaluatorTests.Child_account_does_not_block_an_adult_film_and_is_not_waited_for`
+- [x] `Include` user without access does not count: `CleanupEvaluatorTests.Include_user_without_access_to_the_item_library_does_not_count`
+- [x] Item visible to nobody -> `allUsers` false: `CleanupEvaluatorTests.Item_visible_to_nobody_in_the_count_set_does_not_match_all_users`
+- [x] Inactive `Include` user blocks: `CleanupEvaluatorTests.Include_user_inactive_for_200_days_who_has_not_watched_blocks_all_users`
+- [x] Disabled `Include` user does not count: `CleanupEvaluatorTests.Disabled_include_user_does_not_count`
+- [x] `Include` guest counts despite `ExcludeGuests`: `CleanupEvaluatorTests.Include_guest_counts_despite_exclude_guests`
+- [x] FSK-16 episode in an FSK-12 series, scope `Show`: `CleanupEvaluatorTests.Show_with_an_episode_above_the_child_age_counts_as_watched_by_the_child`
+- [x] Admin protection of a disabled or deleted admin stays: `CleanupMatcherTests.Item_ids_limit_the_check_and_locked_keeps_of_disabled_or_deleted_admins_still_hold`, `CleanupDataTests.Deleting_a_user_removes_marks_with_audit_and_keeps_admin_protection`
+- [x] Second admin protection -> exactly one `Locked`: `KeepAndHubTests.A_second_admin_lock_keeps_exactly_one_locked_mark_which_only_admins_remove`
 
-Für den Parallelbetrieb:
-- [x] DryRun legt keinen Kandidaten an: `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`
-- [x] `DeleteFiles`/`MoveToTrash` lassen sich auf read-only-Mounts nicht scharf schalten: `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions`, dazu `LibraryFileSystemTests.A_folder_without_write_permission_counts_as_read_only` (nur lokal, siehe Stand)
-- [x] WebUI Regel aus Vorlage, Vorschau, Kandidaten, Papierkorb: `cleanup.spec.ts` (6 Fälle)
-- [ ] Von Hand: nach dem Rollout und nach jedem `:edge`-Wechsel steht jede Regel unter `GET /api/v1/cleanup/rules` im DryRun, keine ist scharf
-- [ ] Von Hand: Vorschau einer Vorlage gegen die echten Bibliotheken mit der Plex-Historie, „wartet auf“ nennt die erwarteten User
-- [ ] Nicht prüfbar im Parallelbetrieb: `DeleteViaArr` gegen die echten Sonarr/Radarr. Freigeschaltet erst, wenn das andere Lösch-Werkzeug abgeschaltet ist und eine einzelne Regel mit Limit 1 scharf geht (DEPLOYMENT „Parallelbetrieb“)
+For parallel operation:
+- [x] DryRun creates no candidate: `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`
+- [x] `DeleteFiles`/`MoveToTrash` cannot be armed on read-only mounts: `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions`, plus `LibraryFileSystemTests.A_folder_without_write_permission_counts_as_read_only` (local only, see status)
+- [x] WebUI rule from template, preview, candidates, trash: `cleanup.spec.ts` (6 cases)
+- [ ] By hand: after the rollout and after every `:edge` change every rule under `GET /api/v1/cleanup/rules` is in DryRun, none is armed
+- [ ] By hand: preview of a template against the real libraries with the Plex history, `wartet auf` names the expected users
+- [ ] Not checkable in parallel operation: `DeleteViaArr` against the real Sonarr/Radarr. Unlocked only when the other deletion tool is switched off and a single rule with limit 1 is armed (DEPLOYMENT "Parallel operation")
 
-## 7. Backup und Restore
+## 7. Backup and restore
 
-- [x] Backup in leere DB zurückgespielt, mit Zeilen und entschlüsselbarem Secret: `BackupRestoreTests.Backup_restores_into_an_empty_database_with_rows_and_a_decryptable_secret`
-- [x] Restore über eine benutzte DB sichert sie vorher, Nachlauf beim nächsten Start: `BackupRestoreTests.Restore_over_a_used_database_saves_it_first_and_the_next_start_runs_the_follow_up`
-- [x] Abgebrochener Restore blockiert den Start: `BackupRestoreTests.Unfinished_restore_blocks_start_and_commands_until_restore_runs_again`
-- [x] Backup-Job schreibt Archive und hält `KeepCount`: `BackupRestoreTests.Backup_job_writes_archives_and_keeps_backup_keep_count`
-- [x] Backup vor jeder Migration: `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`
-- [x] Restore mit einer Rolle, der nur ihre Tabellen gehören (Postgres): `PostgresRestoreRoleTests.Restore_works_for_a_role_that_owns_only_its_tables`
-- [ ] Von Hand: das erste nächtliche Backup liegt in `/config/backups` und wird vom Backup des Betriebs mitgenommen
-- [ ] Von Hand: Probe-Restore eines echten Archivs in eine Wegwerf-Instanz (eigene DB, nie gegen die laufende), Start mit widerrufenen Anmeldungen
+- [x] Backup restored into an empty DB, with rows and a decryptable secret: `BackupRestoreTests.Backup_restores_into_an_empty_database_with_rows_and_a_decryptable_secret`
+- [x] Restore over a used DB saves it first, follow-up at the next start: `BackupRestoreTests.Restore_over_a_used_database_saves_it_first_and_the_next_start_runs_the_follow_up`
+- [x] An aborted restore blocks the start: `BackupRestoreTests.Unfinished_restore_blocks_start_and_commands_until_restore_runs_again`
+- [x] Backup job writes archives and keeps `KeepCount`: `BackupRestoreTests.Backup_job_writes_archives_and_keeps_backup_keep_count`
+- [x] Backup before every migration: `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`
+- [x] Restore with a role that owns only its tables (Postgres): `PostgresRestoreRoleTests.Restore_works_for_a_role_that_owns_only_its_tables`
+- [ ] By hand: the first nightly backup is in `/config/backups` and is taken along by the operation's backup
+- [ ] By hand: trial restore of a real archive into a throwaway instance (own DB, never against the running one), start with revoked sign-ins
 
-## Mischstände im Parallelbetrieb
+## Mixed states in parallel operation
 
-Wer liest und schreibt was ab dem Rollout. Snugshelf „alt“ gibt es nicht (leere DB). „Neu“ = der Stand oben, danach jeder grüne `:edge`.
+Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.
 
-| Komponente | liest | schreibt | Beleg | Risiko und Vorschlag |
+| Component | reads | writes | Evidence | Risk and proposal |
 |---|---|---|---|---|
-| Snugshelf → Medien | alle Bibliotheksordner (Scan, ffprobe, Wiedergabe) | nichts: Mounts read-only, Datei-Aktionen lassen sich dort nicht scharf schalten | `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions` | Erst-Scan und ffprobe lesen auf denselben Platten wie Plex: Erst-Scan außerhalb der Hauptzeit starten |
-| Snugshelf → Plex | Bibliotheken, Historie, `/status/sessions`, Accounts über plex.tv, nur `GET` | nichts | `PlexReadOnlyTests` (§5, noch nicht auf dem Stand gelaufen) | Das Plex-Token hat volle Rechte, Snugshelf speichert es. Vor dem Anlegen der Quelle muss der Test in der Pipeline des Kandidaten grün sein |
-| Plex → Medien | wie bisher | wie bisher | – | `.snugshelf-trash` entsteht erst mit `MoveToTrash`, im DryRun nie |
-| Snugshelf → Sonarr/Radarr | `dateAdded`, Dateien, `monitored` | nur `DeleteViaArr` und Unmonitor (`Cleanup/Actions/DeleteViaArr`), im DryRun nie | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate` | Scharfschalten ist ein Klick. Nach jedem Rollout prüfen, dass alle Regeln im DryRun stehen (§6) |
-| Sonarr/Radarr → Snugshelf | – | Webhook (zusätzlich zum Plex-Connector) | `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored` | Ist Snugshelf nicht erreichbar, meldet *arr den Connector als fehlerhaft. Den Plex-Connector berührt das nicht (von Hand beim Anlegen prüfen) |
-| bestehendes Lösch-Werkzeug → Medien | – | löscht weiter | Scan: `CleanupScanTests.Self_deleted_files_are_removed_at_once_without_mass_loss`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change` | Snugshelf sieht Löschungen als `MissingSince`. Eine große Löschwelle kann den Massenverlust-Schutz auslösen (Scan bricht ohne Änderung ab, Admin-Hinweis) |
-| GPU | – | NVENC-Sessions | nur von Hand (§4) | Geteiltes Sitzungslimit: Snugshelf fällt auf Software zurück und belegt dann CPU, die Plex fehlt. `MaxTranscodes` niedrig ansetzen |
-| Snugshelf neu → neuer (`:edge`) | DB-Schema | Migration beim Start, vorher Backup | `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` | Jeder grüne `main`-Stand geht ungeprüft live, eine Migration ist danach nur per Restore umkehrbar. Ein älteres Image gegen ein neueres Schema bricht ab (`StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`, §1, noch nicht auf dem Stand gelaufen). Zurückrollen = alten Digest pinnen + `db restore` des Backups von vor der Migration |
-| Snugshelf ↔ eigene Clients | – | – | – | Nur WebUI aus demselben Image, kein Mischstand zwischen Client- und Server-Version |
+| Snugshelf -> media | all library folders (scan, ffprobe, playback) | nothing: mounts read-only, file actions cannot be armed there | `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions` | First scan and ffprobe read from the same disks as Plex: start the first scan outside peak hours |
+| Snugshelf -> Plex | libraries, history, `/status/sessions`, accounts via plex.tv, only `GET` | nothing | `PlexReadOnlyTests` (section 5, not yet run on the state) | The Plex token has full rights, Snugshelf stores it. Before creating the source the test must be green in the pipeline of the candidate |
+| Plex -> media | as before | as before | - | `.snugshelf-trash` appears only with `MoveToTrash`, never in DryRun |
+| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored` | only `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaArr`), never in DryRun | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
+| Sonarr/Radarr -> Snugshelf | - | webhook (in addition to the Plex connector) | `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored` | If Snugshelf is not reachable, *arr reports the connector as faulty. This does not touch the Plex connector (check by hand when creating it) |
+| existing deletion tool -> media | - | keeps deleting | Scan: `CleanupScanTests.Self_deleted_files_are_removed_at_once_without_mass_loss`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change` | Snugshelf sees deletions as `MissingSince`. A large wave of deletions can trigger the mass-loss protection (scan aborts without change, admin notice) |
+| GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |
+| Snugshelf new -> newer (`:edge`) | DB schema | migration at start, backup beforehand | `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` | Every green `main` state goes live unchecked, a migration can afterwards be reversed only by restore. An older image against a newer schema aborts (`StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`, section 1, not yet run on the state). Rolling back = pin the old digest + `db restore` of the backup from before the migration |
+| Snugshelf <-> own clients | - | - | - | Only the WebUI from the same image, no mixed state between client and server version |

@@ -1,20 +1,20 @@
-# Backup und Restore (M1, Plan `m1-backup`)
+# Backup and restore (M1, plan `m1-backup`)
 
-Fachlich: `docs/features/DATABASE.md` „Backup und Restore“ (dort auch „Umsetzung“ mit Archivformat), ARCHITECTURE §9 „CLI“ (Schritte 7 und 9), DEPLOYMENT „CLI bei gestopptem Server“, „Restore“. Entscheidungen D50, D52, D55.
+Domain: `docs/features/DATABASE.md` "Backup and restore" (also "Implementation" there with the archive format), ARCHITECTURE section 9 "CLI" (steps 7 and 9), DEPLOYMENT "CLI with the server stopped", "Restore". Decisions D50, D52, D55.
 
-## Aufbau
-- **Provider-Teil** in `Snugshelf.Data/Backup/IDatabaseBackup` (über `IDatabaseProvider.CreateBackup()`): Dump, `StageRestoreAsync` (Marke `InProgress` + Einspielen), Marke lesen/`Ready`/löschen. Raw SQL und Werkzeuge nur in `Data.Postgres/Backup` und `Data.Sqlite/Backup`. Die Marke `snugshelf_restore_pending` liegt außerhalb des EF-Modells.
-- **Host-Teil** hier: `BackupArchive` (Format, Verschlüsselung), `BackupService` (ein Archiv, gemeinsam für Job, `db backup`, Backup vor der Migration und `pre-restore`, Rotation), `BackupJobHandler` (Job `backup`, Lock `backup`, Hinweis `backup.failed`), `RestoreService` (`db restore`), `RestoreFollowUp` (Startschritt 9), `BackupExitCodes` (71, 76, 1; `Startup/ExitCodes` gehört nicht zum Plan), DI in `BackupServices`.
-- Startschritt 7 und das Backup vor der Migration stecken in `Database/DatabaseStartup` (Delegat `backupBeforeMigration`, gesetzt von `StartupSequence` und `Cli/CliDatabase`).
+## Structure
+- **Provider part** in `Snugshelf.Data/Backup/IDatabaseBackup` (via `IDatabaseProvider.CreateBackup()`): dump, `StageRestoreAsync` (marker `InProgress` + restore), read marker/`Ready`/delete. Raw SQL and tools only in `Data.Postgres/Backup` and `Data.Sqlite/Backup`. The marker `snugshelf_restore_pending` lies outside the EF model.
+- **Host part** here: `BackupArchive` (format, encryption), `BackupService` (one archive, shared by job, `db backup`, backup before the migration and `pre-restore`, rotation), `BackupJobHandler` (job `backup`, lock `backup`, notice `backup.failed`), `RestoreService` (`db restore`), `RestoreFollowUp` (start step 9), `BackupExitCodes` (71, 76, 1; `Startup/ExitCodes` is not part of the plan), DI in `BackupServices`.
+- Start step 7 and the backup before the migration sit in `Database/DatabaseStartup` (delegate `backupBeforeMigration`, set by `StartupSequence` and `Cli/CliDatabase`).
 
-## Regeln und Fallen
-- Locks: `backup` (Rang 10) im Job, `keys` (70) nur beim Kopieren von `/config/keys`. In der CLI sind beide nur prozessintern (`InProcessJobLock`).
-- Kein `if (isSqlite)`: Unterschiede (Postgres spielt in die lebende DB ein, SQLite in `<db>.restore-staging`) liegen hinter `IStagedRestore`.
-- Ein Restore schreibt nie ins Schema des Archivs außer der Marke. Was der erste Start erledigen muss, gehört in `RestoreFollowUp` (eine Transaktion, Seiteneffekte im Speicher erst nach dem Commit).
-- Neue Pflicht des Nachlaufs (Sessions M3, Löschläufe M4): in `RestoreFollowUp.RunAsync` vor `DeleteMarkerAsync`, Text der `AdminNotice` in `NoticeMessage`.
-- `JobScheduler.IndexHandlers`: der zuletzt registrierte Handler einer Art gewinnt, Tests ersetzen so den echten `backup`-Handler.
+## Rules and traps
+- Locks: `backup` (rank 10) in the job, `keys` (70) only when copying `/config/keys`. In the CLI both are in-process only (`InProcessJobLock`).
+- No `if (isSqlite)`: differences (Postgres restores into the live DB, SQLite into `<db>.restore-staging`) lie behind `IStagedRestore`.
+- A restore never writes into the schema of the archive except the marker. What the first start has to do belongs in `RestoreFollowUp` (one transaction, in-memory side effects only after the commit).
+- New duty of the follow-up (sessions M3, deletion runs M4): in `RestoreFollowUp.RunAsync` before `DeleteMarkerAsync`, text of the `AdminNotice` in `NoticeMessage`.
+- `JobScheduler.IndexHandlers`: the last registered handler of a kind wins, tests thereby replace the real `backup` handler.
 
 ## Tests
-- `tests/Snugshelf.IntegrationTests/Backup` (beide Provider), `tests/Snugshelf.Data.{Postgres,Sqlite}.Tests/*BackupTests`.
-- Postgres-Werkzeuge: `TestPostgresClient` nimmt `/usr/lib/postgresql/<major>/bin` (CI: `tools/install-postgresql-client.sh` in `.test-server`), sonst `docker run --network host postgres:<major>` (macOS: läuft auf dem entfernten Docker-Host, „Host-Netz“ ist dessen Netz, die Testcontainer-Ports liegen dort; Daten nur über stdin/stdout, keine Mounts). Host und CLI bekommen den Provider dafür per DI bzw. `DbCommand.RunAsync(…, providers)`.
-- Die Tests leeren am Ende die Npgsql-Pools ihrer DBs, sonst läuft der volle Lauf gegen `max_connections` (53300).
+- `tests/Snugshelf.IntegrationTests/Backup` (both providers), `tests/Snugshelf.Data.{Postgres,Sqlite}.Tests/*BackupTests`.
+- Postgres tools: `TestPostgresClient` takes `/usr/lib/postgresql/<major>/bin` (CI: `tools/install-postgresql-client.sh` in `.test-server`), otherwise `docker run --network host postgres:<major>` (macOS: runs on the remote Docker host, "host network" is its network, the Testcontainer ports are there; data only via stdin/stdout, no mounts). Host and CLI get the provider for this via DI or `DbCommand.RunAsync(…, providers)`.
+- At the end the tests empty the Npgsql pools of their DBs, otherwise the full run hits `max_connections` (53300).

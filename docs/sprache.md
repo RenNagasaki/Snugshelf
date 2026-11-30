@@ -1,86 +1,86 @@
-# Sprache der Oberfläche
+# Language of the interface
 
-Gilt für alle sichtbaren Texte der WebUI (`web/src/i18n/locales/de/`), auch für Fehler, Leerzustände, Dialoge,
-Tooltips und neue Features. Englisch (`locales/en/`) folgt demselben Bild, Glossar am Ende.
+Applies to all visible texts of the WebUI (`web/src/i18n/locales/de/`), including errors, empty states, dialogs,
+tooltips and new features. English (`locales/en/`) follows the same imagery, glossary at the end.
 
-## Bild und Tonfall
+## Image and tone
 
-Die Sammlung ist ein Regal. Titel stehen darin, werden eingeräumt, herausgenommen, gewünscht. Man stöbert und greift zu.
+The collection is a shelf. Titles stand on it, are put in, taken out, wished for. You browse and reach for things.
 
-- Du-Form, ruhig, freundlich, knapp. Kurze Hauptsätze, aktive Verben.
-- Knöpfe sagen in zwei bis vier Wörtern, was passiert.
-- Kein Ausrufezeichen, keine Emojis, keine Werbesprache, kein erzwungener Witz.
-- Ein Bild pro Satz. Die Metapher nicht stapeln.
-- Leerzustände bleiben im Bild und sind kurz: „Dieses Regal ist leer.“, „In diesem Fach steht noch nichts.“
-- Laden bleibt ohne Bild: „Wird geladen …“.
+- Informal "du" form, calm, friendly, brief. Short main clauses, active verbs.
+- Buttons say in two to four words what happens.
+- No exclamation marks, no emojis, no advertising language, no forced joke.
+- One image per sentence. Do not stack the metaphor.
+- Empty states stay in the image and are short: `Dieses Regal ist leer.` (This shelf is empty.), `In diesem Fach steht noch nichts.` (Nothing in this section yet.)
+- Loading stays without an image: `Wird geladen …` (Loading ...).
 
-## Grenzen
+## Limits
 
-- **Verwaltung (Admin-Bereich) ist technisch formuliert.** Dort heißt es Bibliothek, Scan, Metadaten, Aufgabe,
-  Verwaltung. Das Regal-Bild gilt nur in der Oberfläche für Nutzer (Startseite, Regale, Detailseiten, Listen).
-- Technisches und Sicherheit bleiben wörtlich: Transcoding, Netzwerk, Port, HTTPS, Passwort, Zwei-Faktor, Audio,
-  Untertitel, Qualität, Rolle, Rechte.
-- Fehlermeldungen sagen zuerst, was passiert ist, dann was man tun kann. Das Bild höchstens im Substantiv.
-- Etablierte Begriffe bleiben: Playlist, Watch Party, Live TV, Staffel, Folge, Trailer.
-- Destruktives wird nicht verniedlicht: löschen, abmelden, Server neu starten. „Herausnehmen“ nur, wo nichts gelöscht wird.
-- Ist ein Regal-Begriff mehrdeutig, gilt das klare Wort.
+- **Administration (admin area) is worded technically.** There it says `Bibliothek`, `Scan`, `Metadaten`, `Aufgabe`,
+  `Verwaltung`. The shelf imagery applies only in the interface for users (home page, shelves, detail pages, lists).
+- Technical and security terms stay literal: `Transcoding`, `Netzwerk`, `Port`, `HTTPS`, `Passwort`, `Zwei-Faktor`, `Audio`,
+  `Untertitel`, `Qualität`, `Rolle`, `Rechte`.
+- Error messages first say what happened, then what you can do. The image at most in the noun.
+- Established terms stay: `Playlist`, `Watch Party`, `Live TV`, `Staffel`, `Folge`, `Trailer`.
+- Destructive things are not played down: `löschen`, `abmelden`, `Server neu starten`. `Herausnehmen` only where nothing is deleted.
+- If a shelf term is ambiguous, the clear word applies.
 
-## Glossar
+## Glossary
 
-| Begriff | Bedeutung | Nicht verwenden |
+| Term | Meaning | Do not use |
 |---|---|---|
-| Regal | eine Bibliothek aus Sicht der Nutzer (Filme, Serien) | Bibliothek (außer in der Verwaltung), Sammlung |
-| Bibliothek | dasselbe in der Verwaltung (anlegen, Ordner, Scan) | Regal (in der Verwaltung) |
-| Fach | ein Baustein der Startseite | Modul, Widget, Kachel |
-| Fächer / Regal umräumen | Seite und Knopf zum Ein- und Ausblenden der Fächer | Startseite anpassen, Module |
-| Merkregal | eigene Merkliste | Merkliste, Watchlist |
-| Lieblingsregal | eigene Favoriten | Favoriten, Favorit |
-| Ins Merkregal / Steht im Merkregal | Umschalter auf Detailseite und Karte | Merken, Auf die Merkliste |
-| Ins Lieblingsregal / Im Lieblingsregal | Umschalter auf der Detailseite | Als Favorit markieren |
-| Herausnehmen | Titel aus Merkregal, Lieblingsregal oder Playlist nehmen (nichts wird gelöscht) | Entfernen, Löschen |
-| Stöbern | aktuelle Titel bei TMDB ansehen, auch außerhalb der Regale | Entdecken, Discover |
-| Steht in deinem Regal / Nicht im Regal | Stand eines Titels beim Stöbern | Vorhanden, In der Bibliothek |
-| Frisch eingeräumt | zuletzt hinzugefügte Titel | Zuletzt hinzugefügt, Neu |
-| Eingeräumt am | Datum des Hinzufügens | Hinzugefügt am |
-| Griffbereit | angefangene Titel | Weiterschauen, Fortsetzen (als Name des Fachs) |
-| Fortsetzen | Knopf, der an der gemerkten Stelle weiterspielt | Weiterschauen (als Knopf) |
-| Nächste Folge | nächste ungesehene Folge einer Serie | Next up |
-| Steht gleich daneben | ähnliche Titel | Ähnliche Titel, Empfehlungen |
-| Folge | Episode einer Serie | Episode |
-| Titel | ein Film oder eine Serie, auch als Zähler („12 Titel“) | Eintrag, Item, Medium |
-| Gesehen / Als gesehen markieren | Gesehen-Status | Angeschaut, Erledigt |
-| Bald gelöscht | vorgemerkt von einer Lösch-Regel | Bald weg, Wird aussortiert |
-| Scan / Scannen | Bibliotheksordner nach Dateien durchsuchen (Verwaltung) | Durchsehen (in der Verwaltung) |
-| Einstellungen | eigenes Konto und eigene Wiedergabe | Konto, Profil (als Seitenname) |
-| Verwaltung | Admin-Bereich mit Server, Benutzern, Bibliotheken | Server-Konfiguration, Admin (als Seitenname) |
-| Benutzer | Rolle ohne Admin-Rechte | User |
-| Nicht zugeordnet | Dateien ohne Treffer bei den Metadaten | Ungematcht |
-| Zuordnung korrigieren | manuell einen Metadaten-Treffer wählen | Fix-Match |
+| Regal | a library from the users' point of view (movies, series) | Bibliothek (except in administration), Sammlung |
+| Bibliothek | the same in administration (create, folders, scan) | Regal (in administration) |
+| Fach | a building block of the home page | Modul, Widget, Kachel |
+| `Fächer / Regal umräumen` | page and button for showing and hiding the sections | Startseite anpassen, Module |
+| Merkregal | own watchlist | Merkliste, Watchlist |
+| Lieblingsregal | own favorites | Favoriten, Favorit |
+| Ins Merkregal / Steht im Merkregal | toggle on detail page and card | Merken, Auf die Merkliste |
+| Ins Lieblingsregal / Im Lieblingsregal | toggle on the detail page | Als Favorit markieren |
+| Herausnehmen | take a title out of the Merkregal, Lieblingsregal or playlist (nothing is deleted) | Entfernen, `Löschen` |
+| `Stöbern` | view current titles at TMDB, also outside the shelves | Entdecken, Discover |
+| Steht in deinem Regal / Nicht im Regal | status of a title while browsing | Vorhanden, `In der Bibliothek` |
+| `Frisch eingeräumt` | recently added titles | `Zuletzt hinzugefügt`, Neu |
+| `Eingeräumt am` | date added | `Hinzugefügt am` |
+| Griffbereit | titles in progress | Weiterschauen, Fortsetzen (as the name of the section) |
+| Fortsetzen | button that continues playing at the remembered position | Weiterschauen (as a button) |
+| `Nächste Folge` | next unwatched episode of a series | Next up |
+| Steht gleich daneben | similar titles | `Ähnliche Titel`, Empfehlungen |
+| Folge | episode of a series | Episode |
+| Titel | a movie or a series, also as a counter (`12 Titel`) | Eintrag, Item, Medium |
+| Gesehen / Als gesehen markieren | watched status | Angeschaut, Erledigt |
+| `Bald gelöscht` | marked by a deletion rule | Bald weg, Wird aussortiert |
+| Scan / Scannen | search library folders for files (administration) | Durchsehen (in administration) |
+| Einstellungen | own account and own playback | Konto, Profil (as a page name) |
+| Verwaltung | admin area with server, users, libraries | Server-Konfiguration, Admin (as a page name) |
+| Benutzer | role without admin rights | User |
+| Nicht zugeordnet | files without a match in the metadata | Ungematcht |
+| Zuordnung korrigieren | choose a metadata match manually | Fix-Match |
 
-## Englisch
+## English
 
-Gleiches Bild, gleiche Grenzen, knapp und freundlich, ohne „Please“. Die Verwaltung bleibt technisch
-(Library, Scan, Metadata, User, Unmatched, Fix match). E2E sucht englische Texte: Neue Namen sollen keinen anderen
-Link- oder Knopfnamen als Teilstring enthalten (sonst sucht der Test mit `exact: true`).
+Same image, same limits, brief and friendly, without "Please". Administration stays technical
+(Library, Scan, Metadata, User, Unmatched, Fix match). E2E searches for English texts: new names should not contain another
+link or button name as a substring (otherwise the test searches with `exact: true`).
 
-| Deutsch | Englisch | Nicht verwenden |
+| German | English | Do not use |
 |---|---|---|
-| Regal / Regale | shelf / Shelves | Libraries (außer in der Verwaltung) |
-| Fach / Fächer | section / Sections | module, widget |
-| Regal umräumen | Rearrange shelf | Customize home |
+| Regal / Regale | shelf / Shelves | Libraries (except in administration) |
+| Fach / `Fächer` | section / Sections | module, widget |
+| `Regal umräumen` | Rearrange shelf | Customize home |
 | Merkregal | To-watch shelf | Watchlist |
 | Lieblingsregal | Top shelf | Favorites |
-| Ins Merkregal / aus dem Merkregal nehmen | Put … on the to-watch shelf / Take … off the to-watch shelf | Add to watchlist |
-| Im Lieblingsregal (Karte) | On the top shelf | Favorite |
-| Herausnehmen | Take out | Remove (wo nichts gelöscht wird) |
-| Stöbern | Browse | Discover |
-| Steht in deinem Regal / Noch nicht im Regal | On your shelf / Not on the shelf yet | In library |
-| Frisch eingeräumt | Fresh on the shelf | Recently added |
-| Eingeräumt am (Sortierung) | Date shelved | Date added |
+| Ins Merkregal / aus dem Merkregal nehmen | `Put … on the to-watch shelf` / `Take … off the to-watch shelf` | Add to watchlist |
+| Im Lieblingsregal (card) | On the top shelf | Favorite |
+| Herausnehmen | Take out | Remove (where nothing is deleted) |
+| `Stöbern` | Browse | Discover |
+| Steht in deinem Regal / `Noch nicht im Regal` | On your shelf / Not on the shelf yet | In library |
+| `Frisch eingeräumt` | Fresh on the shelf | Recently added |
+| `Eingeräumt am` (sorting) | Date shelved | Date added |
 | Griffbereit | Within reach | Continue watching |
-| Nächste Folge | Next up | |
-| Bald gelöscht | Up for deletion | Leaving soon |
-| Einstellungen (eigenes Konto) | Settings | Account (als Seitenname) |
-| Server-Einstellungen (Verwaltung) | Server settings | Settings |
-| Verwaltung | Administration, Knopf „Admin“ | |
+| `Nächste Folge` | Next up | |
+| `Bald gelöscht` | Up for deletion | Leaving soon |
+| Einstellungen (own account) | Settings | Account (as a page name) |
+| Server-Einstellungen (administration) | Server settings | Settings |
+| Verwaltung | Administration, button `Admin` | |
 | Folge | episode | |
