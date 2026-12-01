@@ -143,17 +143,16 @@ public sealed partial class SpaHostingTests : IDisposable
     }
 
     /// <summary>
-    /// Kein Inline-Script in <c>index.html</c> (M0 T9): Quelle und, wenn gebaut, die Ausgabe in <c>wwwroot</c>. Erlaubt
-    /// sind nur Scripts mit <c>src</c> und der JSON-Datenblock, den der Browser nie ausführt.
+    /// No inline script in <c>index.html</c> (M0 T9): the rendered page and, when built, the output in <c>wwwroot</c>.
+    /// Only scripts with <c>src</c> and the JSON data block, which the browser never runs, are allowed. The source
+    /// <c>web/index.html</c> is checked by <c>web/tests/index-html.test.ts</c>, so no .NET test reads <c>web/</c>.
     /// </summary>
     [Fact]
     public void Index_html_has_no_inline_script()
     {
-        var root = RepoRoot();
-        var files = new[] { Path.Combine(root, "web", "index.html"), Path.Combine(root, "src", "Snugshelf.Server", "wwwroot", "index.html") }
+        var files = new[] { Path.Combine(RepoRoot(), "src", "Snugshelf.Server", "wwwroot", "index.html") }
             .Where(File.Exists)
             .ToList();
-        Assert.NotEmpty(files);
 
         foreach (var file in files.Append("rendered"))
         {

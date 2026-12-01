@@ -143,36 +143,20 @@ probe:runner:
   after_script:
     - docker buildx rm "probe-$CI_JOB_ID" || true
 
-# Reine Frontend-Pushes (nur web/, docs/, Markdown) überspringen die .NET-Jobs, das Image baut trotzdem aus dem ganzen
-# Stand und durchläuft smoke:image, e2e und trivy. Die Liste ist die Positiv-Fassung von affectsBackend in
-# tools/verify/scope.js (GitLab kennt kein Ausschließen), tools/verify/ci-rules.test.mjs prüft, dass jede getrackte
-# Backend-Datei darunter fällt. Tags und Pipelines, die nicht aus einem Push kommen (von Hand, Zeitplan), laufen immer voll.
-# `changes` vergleicht mit dem vorigen Push: War dessen Backend rot, prüft ein folgender reiner Frontend-Push es nicht neu.
-.backend-changes:
-  rules:
-    - if: $CI_COMMIT_TAG
-    - if: $CI_PIPELINE_SOURCE != "push"
-    - changes:
-        paths:
-          # backend-paths:begin
-          - src/**/*
-          - tests/**/*
-          - tools/**/*
-          - deploy/**/*
-          - .claude/**/*
-          - .config/**/*
-          - docs/api/openapi.json
-          - .dockerignore
-          - .gitignore
-          - .gitlab-ci.yml
-          - .gitleaks.toml
-          - Directory.Build.props
-          - Directory.Packages.props
-          - Dockerfile
-          - global.json
-          - nuget.config
-          - Snugshelf.slnx
-          # backend-paths:end
+# Backend green record (DEPLOYMENT "Coverage of the full check"): backend:fingerprint asks the package registry whether a
+# pipeline already ran the backend jobs green for exactly these backend files (tools/verify/scope.js, treeFingerprint).
+# Then test:server:pg18, migrations:check and openapi:check end in their first line, otherwise they run in full and
+# backend:green writes the record. Tags and pipelines not started by a push always run in full. The value is bound to
+# the pipeline id: pipeline, push-option and project variables outrank dotenv and must never skip the backend.
+backend:fingerprint:
+  stage: test
+  image: node:24-bookworm
+  needs: []
+  script:
+    - node tools/verify/backend-green.mjs status backend.env
+  artifacts:
+    reports:
+      dotenv: backend.env
 
 # --- test ----------------------------------------------------------------------------------------------------------
 .test-server:
@@ -243,7 +227,12 @@ probe:runner:
       junit: junit/*.xml
 
 test:server:pg18:
-  extends: [.test-server, .backend-changes]
+  extends: .test-server
+  needs: [backend:fingerprint]
+  before_script:
+    # before_script and script run in one shell: exit 0 ends the job green without the tests.
+    - &backend-covered 'if [ "$BACKEND_COVERED" = "covered:$CI_PIPELINE_ID" ]; then echo "backend $BACKEND_FP already green in an earlier pipeline"; exit 0; fi'
+    - !reference [.test-server, before_script]
   services:
     # Jede Test-DB hat einen eigenen Npgsql-Pool (wie Testcontainers lokal, ROADMAP › „Prüfkommando parallel“).
     # Ohne Dauerhaftigkeit wie Testcontainers lokal (fsync=off usw.). Mit fsync: Median ~10 s je Integrationstest (Lauf vom 2026-11-28).
@@ -282,9 +271,13 @@ test:web:
 # API-Vertrag: der Debug-Build schreibt docs/api/openapi.json, die eingecheckte Datei muss gleich sein.
 openapi:check:
   stage: test
-  extends: [.nuget-cache, .backend-changes]
+  extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
-  needs: []
+  needs: [backend:fingerprint]
+  cache:
+    policy: pull
+  before_script:
+    - *backend-covered
   script:
     - ./tools/export-openapi.sh
     - git diff --exit-code docs/api/openapi.json || { echo "docs/api/openapi.json ist veraltet, tools/export-openapi.sh ausführen und einchecken"; exit 1; }
@@ -298,8 +291,9 @@ license:check:
   before_script:
     - ./tools/ci/install-node.sh
   script:
-    - node --test "tools/licenses/*.test.mjs" "tools/verify/*.test.mjs"
+    # web/node_modules first: tools/verify/ci-rules.test.mjs parses this file with `yaml` from there.
     - (cd web && npm ci --no-audit --no-fund --ignore-scripts)
+    - node --test "tools/licenses/*.test.mjs" "tools/verify/*.test.mjs"
     - ./tools/check-licenses.sh THIRD-PARTY-NOTICES.md
     # Release-Sperre: Tags erst, wenn sourceUrl und das Quellarchiv von jellyfin-ffmpeg ohne Token mit 200 antworten
     # (scheitert absichtlich, solange der Mirror privat ist, DEPLOYMENT „Veröffentlichung“).
@@ -311,9 +305,13 @@ license:check:
 # Beide Provider: Modell ohne Migration (has-pending-model-changes) und gleiche Migrationen (DATABASE.md, T6).
 migrations:check:
   stage: test
-  extends: [.nuget-cache, .backend-changes]
+  extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
-  needs: []
+  needs: [backend:fingerprint]
+  cache:
+    policy: pull
+  before_script:
+    - *backend-covered
   script:
     - dotnet restore Snugshelf.slnx --locked-mode
     - ./tools/check-migrations.sh
@@ -325,9 +323,9 @@ build:image:
   needs:
     - test:web
     - license:check
-    - { job: test:server:pg18, optional: true }   # fehlen bei reinen Frontend-Pushes (.backend-changes)
-    - { job: migrations:check, optional: true }
-    - { job: openapi:check, optional: true }
+    - test:server:pg18
+    - migrations:check
+    - openapi:check
   timeout: 40m   # gemessen ~4,5 min mit Cache, ohne Cache baut arm64 unter QEMU deutlich länger
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
@@ -367,6 +365,16 @@ build:image:
         [ "$i" = 3 ] && exit 1
         echo "push failed, retry $i/2"; sleep 15
       done
+
+# Green record of the backend files of this commit for later pipelines (see backend:fingerprint). Idempotent: an existing
+# record is left alone, so it also runs when the backend jobs ended early.
+backend:green:
+  stage: build
+  image: node:24-bookworm
+  needs: [test:server:pg18, migrations:check, openapi:check, license:check]
+  interruptible: false
+  script:
+    - node tools/verify/backend-green.mjs mark
 
 # --- verify --------------------------------------------------------------------------------------------------------
 # Fertig-Kriterien T5 und T6, je Plattform (arm64 über binfmt): Das Image startet mit SQLite und mit Postgres, läuft als
@@ -569,6 +577,9 @@ scan:trivy:
     - '[ -z "$CI_COMMIT_TAG" ] || for P in linux/amd64 linux/arm64; do trivy image --platform $P --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE_TAG" || exit 1; done'
 
 # --- privacy und mirror --------------------------------------------------------------------------------------------
+# Every job of the stages mirror, publish, deploy and .post and every job with a resource_group needs the whole test chain
+# (smoke:image, e2e, scan:trivy and through build:image the test jobs), checked by tools/verify/ci-rules.test.mjs. That is a
+# condition of `ci-verify: full` in CLAUDE.md.
 # GitHub-Mirror als Snapshot ohne Historie (DEPLOYMENT „Veröffentlichung“): ein Commit ohne Eltern mit dem Baum von
 # main bzw. des Tags, ohne CLAUDE.md-Dateien (tools/ci/github-snapshot.sh). Nie `push --mirror`.
 
@@ -608,7 +619,7 @@ privacy-gate:
 mirror:github:
   stage: mirror
   image: alpine:3.22
-  needs: [gitleaks, privacy-gate]
+  needs: [gitleaks, privacy-gate, smoke:image, e2e, scan:trivy]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
@@ -636,7 +647,7 @@ mirror:github:
 ffmpeg:source:
   stage: publish
   image: node:24-bookworm
-  needs: []
+  needs: [smoke:image, e2e, scan:trivy]
   when: manual
   allow_failure: true
   interruptible: false
@@ -659,7 +670,7 @@ ffmpeg:source:
 ffmpeg:source:github:
   stage: publish
   image: node:24-alpine
-  needs: []
+  needs: [smoke:image, e2e, scan:trivy]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual

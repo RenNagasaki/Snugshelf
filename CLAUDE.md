@@ -46,6 +46,9 @@ As of: 2026-11-30
 - .NET tests run on Microsoft.Testing.Platform only: `dotnet test --solution Snugshelf.slnx` (`--project <path>` for one).
 - Web (`cd web`): `npm run lint`, `typecheck`, `test`, `build`, `api:check`, `e2e`.
 - Model change: `tools/add-migration.sh <Name>` (both providers); scripts and CI: `tools/CLAUDE.md`.
+- Qualified CI (2026-12-01): the origin/main pipeline replaces the local full run, locally `VERIFY_LEVEL=quick` is enough (verify-guard denies a local full run). It holds because every `verify.js` full step has a CI job, the backend skips only on a green record of exactly these backend files, and every mirror/publish/deploy job needs the whole test chain (`tools/verify/ci-rules.test.mjs`; mapping in `docs/DEPLOYMENT.md` "Coverage of the full check").
+
+ci-verify: full
 
 ## Conventions
 

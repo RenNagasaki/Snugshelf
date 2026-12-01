@@ -68,7 +68,7 @@ public static class CleanupFiles
 
 /// <summary>
 /// Fehler- und Hinweis-Codes der Lösch-Regeln (Texte in <c>web/src/i18n/locales/&lt;sprache&gt;/cleanup.json</c>,
-/// <c>CleanupTextsTests</c>). Schreibweise <c>cleanup.rule.&lt;grund&gt;</c> für Regeln, sonst <c>cleanup.&lt;bereich&gt;_&lt;grund&gt;</c>.
+/// <c>WebContractTests</c>). Schreibweise <c>cleanup.rule.&lt;grund&gt;</c> für Regeln, sonst <c>cleanup.&lt;bereich&gt;_&lt;grund&gt;</c>.
 /// <c>item.protected</c> und <c>cleanup.trash_left</c> stehen in <c>Data/Cleanup/CleanupDataErrors</c>.
 /// </summary>
 public static class CleanupErrors
@@ -129,7 +129,7 @@ public static class CleanupErrors
     public const string KeepNotFound = "keep.not_found";
     public const string KeepAdminOnly = "keep.admin_only";
 
-    /// <summary>Alle Codes dieser Klasse samt der Gründe für den DryRun (für <c>CleanupTextsTests</c>).</summary>
+    /// <summary>Alle Codes dieser Klasse samt der Gründe für den DryRun (für <c>WebContractTests</c>).</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         .. typeof(CleanupErrors).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!),

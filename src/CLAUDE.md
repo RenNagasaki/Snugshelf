@@ -30,4 +30,5 @@ A change is complete only with its doc artifacts (baseline 5.8). Written 2026-11
 | New job kind | Kind in `JobKinds` (`src/Snugshelf.Core/Jobs/JobContracts.cs`), `IJobHandler` registered in its module | Routing row in `docs/README.md` |
 | New src project | Project in `Snugshelf.slnx`, row in `tests/Snugshelf.ArchitectureTests/Layering.cs`, test project under `tests/` | Unit row in the root `CLAUDE.md` |
 | New UI string | Key in every locale under `web/src/i18n/locales/` | Wording per `docs/sprache.md` |
+| New server code the WebUI shows (cleanup, Live TV, playback error, notice or reason) or cleanup vocabulary field | Code in its contract class, then `SNUGSHELF_UPDATE_FIXTURES=1 dotnet test --project tests/Snugshelf.ArchitectureTests` (rewrites `WebContract/web-contract.json`; `web/src/cleanup/testVocabulary.json` follows with the command in `web/src/cleanup/CLAUDE.md`), then the text in every locale | `web/tests/backend-contract.test.ts` names each missing key |
 | New WebUI area | Route file under `web/src/routes/`, area folder under `web/src/` | Area list in `web/CLAUDE.md` |

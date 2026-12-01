@@ -5,7 +5,7 @@ import type { CleanupCandidateView, CleanupRuleView, CleanupRunView, KeepMarkVie
 
 /* Testdaten des Bereichs (nur Tests importieren diese Datei). */
 
-/** Antwort von `GET /cleanup/rules/vocabulary`; `CleanupVocabularyWebTests` hält die Datei gleich mit dem Server. */
+/** Antwort von `GET /cleanup/rules/vocabulary`; `tests/backend-contract.test.ts` hält die Datei gleich mit der Backend-Fixture (`web/src/cleanup/CLAUDE.md`). */
 export const vocabulary = vocabularyJson as ConditionVocabulary;
 
 export function rule(over: Partial<CleanupRuleView> = {}): CleanupRuleView {

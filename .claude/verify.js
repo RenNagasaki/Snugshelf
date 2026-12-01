@@ -20,10 +20,11 @@
 //
 // Stufen (Verify-Konvention): ohne VERIFY_LEVEL bzw. =full alles. VERIFY_LEVEL=quick (Stop-Hook) prüft Build,
 // Web ohne build, Migrationen, tools und alle .NET-Testmodule außer Snugshelf.IntegrationTests (der volle Lauf
-// dauert dort ~9 min und braucht Docker), ohne E2E. Vor „fertig“ läuft immer full.
+// dauert dort ~9 min und braucht Docker), ohne E2E. Before done: quick locally; the full run is the origin/main
+// pipeline (ci-verify: full in CLAUDE.md, DEPLOYMENT "Coverage of the full check").
 //
 // Umfang (2026-11-28, tools/verify/scope.js): Hat ein grüner Lauf derselben oder einer höheren Stufe genau den
-// jetzigen Stand aller Backend-Dateien (alles außer web/, docs/ und *.md) gesehen, prüft verify nur das Frontend:
+// jetzigen Stand aller Backend-Dateien (alles außer web/, docs/ und *.md, aber mit docs/api/openapi.json) gesehen, prüft verify nur das Frontend:
 // Web ohne E2E, kein .NET, kein Docker. Ein quick-Lauf deckt nur quick ab, ein full-Lauf beides.
 // VERIFY_SCOPE=all erzwingt den ganzen Lauf.
 
