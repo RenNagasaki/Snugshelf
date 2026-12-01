@@ -37,6 +37,7 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules and cross-cutting rules: `s
 | User state (M2 wave 1, plan `m2-state`) | `src/item-state/CLAUDE.md` |
 | Metadata editor (M2 wave 2, plan `m2-metadata-editor`) | `src/item-edit/CLAUDE.md` |
 | Playback (M3 wave 0c, player, activity and limits M3 wave 2) | `src/player/CLAUDE.md` |
+| Player controls, views, keys, player page, quality choice | `src/player/controls.CLAUDE.md` |
 | E2E specs of the player (real media, WebKit, open GOP) | `e2e/CLAUDE.md` |
 | Import (M3.5: sources, runs, report, manual assignment) | `src/import/CLAUDE.md` |
 | Item pages: slots, `ui/items.ts`, building blocks (M2 wave 0c) | `src/item/CLAUDE.md` |

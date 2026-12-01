@@ -25,10 +25,13 @@ export interface AssModule {
 
 export type AssLoader = () => Promise<AssModule>;
 
-/** Loads JASSUB only when a typeset track is shown (own chunk, only the page of the player). */
+/**
+ * Loads JASSUB only when a typeset track is shown (own chunk, only the page of the player). Its worker starts from
+ * `assWorker.ts`, so that the 2D fallback works where WebGL contexts are lost.
+ */
 export const loadAss: AssLoader = async () => {
-  const { default: JASSUB } = await import('jassub');
-  return { create: (options) => new JASSUB(options) };
+  const [{ default: JASSUB }, { default: workerUrl }] = await Promise.all([import('jassub'), import('./assWorker.ts?worker&url')]);
+  return { create: (options) => new JASSUB({ ...options, workerUrl }) };
 };
 
 /** What JASSUB needs: WebAssembly, a worker and a canvas that can be handed to the worker. */
