@@ -19,7 +19,9 @@
     "carouselResume": "Resume rotation",
     "carouselPrevious": "Previous",
     "carouselNext": "Next",
-    "carouselPick": "Choose a title"
+    "carouselPick": "Choose a title",
+    "rowBack": "Scroll {{title}} back",
+    "rowForward": "Scroll {{title}} forward"
   },
   "browse": {
     "hubs": {

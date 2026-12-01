@@ -210,15 +210,11 @@
   background: var(--hero-track);
 }
 .item-head button.toggle[aria-pressed='true'],
-.item-head button.toggle[aria-pressed='true']:hover:not(:disabled) {
+.item-head button.toggle[aria-pressed='true']:hover:not(:disabled),
+.item-head button.icon-button.is-on,
+.item-head button.icon-button.is-on:hover:not(:disabled) {
   background: var(--on-hero);
   color: var(--hero);
-}
-.item-head .item-rating {
-  border-color: var(--hero-track);
-}
-.item-head .item-rating legend {
-  color: var(--on-hero-2);
 }
 .item-head .item-rating .star,
 .item-head .item-rating .star:hover:not(:disabled) {

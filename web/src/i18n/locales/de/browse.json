@@ -19,7 +19,9 @@
     "carouselResume": "Wechsel fortsetzen",
     "carouselPrevious": "Zurück",
     "carouselNext": "Weiter",
-    "carouselPick": "Titel wählen"
+    "carouselPick": "Titel wählen",
+    "rowBack": "{{title}} zurückblättern",
+    "rowForward": "{{title}} weiterblättern"
   },
   "browse": {
     "hubs": {

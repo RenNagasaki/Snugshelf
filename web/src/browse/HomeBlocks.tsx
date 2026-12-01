@@ -182,10 +182,13 @@ function ContinueLink({ card, className, children }: { readonly card: ItemCard; 
   );
 }
 
+function continueTitle(card: ItemCard): string {
+  return card.kind === 'episode' && card.showTitle !== null ? card.showTitle : card.title;
+}
+
 function ContinueFeature({ card }: { readonly card: ItemCard }) {
-  const detail = useItemDetail(card.id).data;
-  const still = imageOfKinds(detail, 'thumb', 'backdrop');
-  const title = card.kind === 'episode' && card.showTitle !== null ? card.showTitle : card.title;
+  const still = useContinueStill(card);
+  const title = continueTitle(card);
   return (
     <li className="continue-feature">
       <ContinueLink card={card} className="continue-feature-link">
@@ -200,13 +203,19 @@ function ContinueFeature({ card }: { readonly card: ItemCard }) {
   );
 }
 
+/** Standbild im Verhältnis 16:9: Szenenbild, sonst Hintergrund. */
+function useContinueStill(card: ItemCard) {
+  return imageOfKinds(useItemDetail(card.id).data, 'thumb', 'backdrop');
+}
+
 function ContinueRow({ card }: { readonly card: ItemCard }) {
+  const still = useContinueStill(card);
   return (
     <li className="continue-row">
       <ContinueLink card={card} className="continue-row-link">
-        <Image image={card.poster} alt="" sizes="4rem" className="continue-thumb" />
+        <Image image={still} alt="" ratio="backdrop" sizes="8rem" className="continue-thumb" />
         <span className="continue-row-body">
-          <span className="continue-row-title">{card.kind === 'episode' && card.showTitle !== null ? card.showTitle : card.title}</span>
+          <span className="continue-row-title">{continueTitle(card)}</span>
           <Remaining card={card} />
           <Progress card={card} />
         </span>
@@ -215,7 +224,22 @@ function ContinueRow({ card }: { readonly card: ItemCard }) {
   );
 }
 
-/** Griffbereit (Weiterschauen): das jüngste groß, drei daneben, weitere als Reihe darunter. */
+/** Karte der Reihe „Mehr zum Weiterschauen“: 16:9 wie die Felder darüber; `poster-link` für die Pfeiltasten der Reihe. */
+function ContinueTile({ card }: { readonly card: ItemCard }) {
+  const still = useContinueStill(card);
+  const title = continueTitle(card);
+  return (
+    <ContinueLink card={card} className="poster-link continue-tile">
+      <Image image={still} alt="" ratio="backdrop" sizes="16rem" fallbackTitle={title} />
+      {/* Ohne Bild steht der Titel schon auf der Fläche; hier bleibt er der Name des Links. */}
+      <span className={still === null ? 'poster-title sr-only' : 'poster-title'}>{title}</span>
+      <Remaining card={card} />
+      <Progress card={card} />
+    </ContinueLink>
+  );
+}
+
+/** Griffbereit (Weiterschauen): alles im Verhältnis 16:9, das jüngste groß, drei daneben, weitere als Reihe darunter. */
 export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[] }) {
   const { t } = useTranslation();
   const [first, ...rest] = cards;
@@ -233,7 +257,14 @@ export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[
           <ContinueRow key={card.id} card={card} />
         ))}
       </ul>
-      {more.length > 0 && <HubRow hub={{ key: 'continue-more', libraryId: null, items: more }} title={t('home.continueMore')} />}
+      {more.length > 0 && (
+        <HubRow
+          hub={{ key: 'continue-more', libraryId: null, items: more }}
+          title={t('home.continueMore')}
+          wide
+          renderCard={(card) => <ContinueTile card={card} />}
+        />
+      )}
     </section>
   );
 }

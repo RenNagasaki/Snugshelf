@@ -6,6 +6,7 @@ import { unwrap } from '../api/client';
 import { useAuth, useServices } from '../app/context';
 import type { ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
+import { Icon, iconLabel, iconPaths } from '../ui/icons';
 import { itemKeys, type ItemDetail } from '../ui/items';
 import { episodeOrderings } from '../ui/libraries';
 import {
@@ -43,11 +44,13 @@ export function ItemEditAction({ item }: ItemSlotProps) {
         ref={opener}
         type="button"
         aria-haspopup="dialog"
+        className="icon-button"
+        {...iconLabel(t('itemEdit.open'))}
         onClick={() => {
           setOpen(true);
         }}
       >
-        {t('itemEdit.open')}
+        <Icon d={iconPaths.edit} />
       </button>
       {open && (
         <ItemEditor

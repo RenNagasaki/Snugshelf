@@ -3,6 +3,7 @@ import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
 import { ToggleButton } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
+import { Icon, iconLabel, iconPaths } from '../ui/icons';
 import { isContainer, isWatched, maxStars, ratingToStars, starsToRating, useSetItemState } from './state';
 import './item-state.css';
 
@@ -22,33 +23,35 @@ export function ItemStateActions({ item }: ItemSlotProps) {
     <div className="item-state" role="group" aria-label={t('itemState.group')}>
       <ToggleButton
         pressed={watched}
+        className="icon-button"
+        {...iconLabel(t(container ? 'itemState.watchedAll' : 'itemState.watched'))}
         onPressedChange={(on) => {
           state.set({ watched: on });
         }}
       >
-        <span aria-hidden="true">{watched ? '✓ ' : ''}</span>
-        {t(container ? 'itemState.watchedAll' : 'itemState.watched')}
+        <Icon d={iconPaths.check} />
       </ToggleButton>
       <ToggleButton
         pressed={item.userState.favorite}
+        className="icon-button"
+        {...iconLabel(t('itemState.favorite'))}
         onPressedChange={(favorite) => {
           state.set({ favorite });
         }}
       >
-        <span aria-hidden="true">{item.userState.favorite ? '★ ' : '☆ '}</span>
-        {t('itemState.favorite')}
+        <Icon d={iconPaths.heart} filled={item.userState.favorite} />
       </ToggleButton>
       <ToggleButton
         pressed={item.userState.watchlist}
+        className="icon-button"
+        {...iconLabel(t('itemState.watchlist'))}
         onPressedChange={(watchlist) => {
           state.set({ watchlist });
         }}
       >
-        <span aria-hidden="true">{item.userState.watchlist ? '✓ ' : '+ '}</span>
-        {t('itemState.watchlist')}
+        <Icon d={iconPaths.bookmark} filled={item.userState.watchlist} />
       </ToggleButton>
-      <fieldset className="item-rating">
-        <legend>{t('itemState.rating')}</legend>
+      <div className="item-rating" role="group" aria-label={t('itemState.rating')}>
         {Array.from({ length: maxStars }, (_, i) => i + 1).map((n) => (
           <button
             key={n}
@@ -74,7 +77,7 @@ export function ItemStateActions({ item }: ItemSlotProps) {
             {t('itemState.clearRating')}
           </button>
         )}
-      </fieldset>
+      </div>
       <ErrorText error={state.error} />
     </div>
   );

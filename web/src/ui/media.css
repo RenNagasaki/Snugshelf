@@ -144,7 +144,7 @@
   right: 0;
   aspect-ratio: 2 / 3;
   box-sizing: border-box;
-  padding: 0.5rem;
+  padding: 0.5rem 0.5rem 0.25rem;
   display: flex;
   align-items: flex-end;
   justify-content: center;
