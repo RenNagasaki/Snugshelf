@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clampSeek, formatClock, media as control, type MediaState } from './mediaState';
+import { useScrub } from './scrub';
 import type { SubtitlePlacement } from './subtitles';
 import { viewModes, type ViewMode } from './viewMode';
 
@@ -117,6 +118,10 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
     setPanel(panel === which ? null : which);
   };
   const playLabel = media.paused ? t('player.play') : t('player.controls.pause');
+  const scrub = useScrub((seconds) => {
+    control.setTime(video.current, seconds);
+  });
+  const position = scrub.value ?? Math.min(media.currentTime, media.duration);
 
   const iconButton = (label: string, d: string, onClick: () => void, pressed?: boolean) => (
     <IconButton key={label} label={label} d={d} onClick={onClick} pressed={pressed} />
@@ -179,13 +184,14 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
             type="range"
             className="player-seek"
             aria-label={t('player.controls.position')}
-            aria-valuetext={`${formatClock(media.currentTime)} / ${formatClock(media.duration)}`}
+            aria-valuetext={`${formatClock(position)} / ${formatClock(media.duration)}`}
             min={0}
             max={Math.max(media.duration, 0)}
             step={1}
-            value={Math.min(media.currentTime, media.duration)}
+            value={position}
+            onPointerDown={scrub.start}
             onChange={(e) => {
-              control.setTime(video.current, Number(e.target.value));
+              scrub.change(Number(e.target.value));
             }}
           />
           <div className="player-bar">
@@ -215,7 +221,7 @@ export function PlayerControls({ video, media, heading, mode, onMode, next, acti
               />
             </div>
             <span className="player-time">
-              {formatClock(media.currentTime)} / {formatClock(media.duration)}
+              {formatClock(position)} / {formatClock(media.duration)}
             </span>
             <span className="player-spacer" />
             {quality !== null && (

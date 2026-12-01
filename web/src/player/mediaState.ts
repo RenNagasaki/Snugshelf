@@ -11,7 +11,7 @@ export interface MediaState {
 
 const initial: MediaState = { paused: true, currentTime: 0, duration: 0, volume: 1, muted: false, rate: 1 };
 
-const events = ['play', 'pause', 'playing', 'timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'ratechange', 'seeked', 'emptied'] as const;
+const events = ['play', 'pause', 'playing', 'timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'ratechange', 'seeking', 'seeked', 'emptied'] as const;
 
 function read(video: HTMLVideoElement): MediaState {
   return {
