@@ -19,7 +19,8 @@
       "library-delete": "Delete library",
       "housekeeping": "Housekeeping",
       "stream-details": "Read missing stream details",
-      "trickplay": "Build previews"
+      "trickplay": "Build previews",
+      "channel-schedule": "Build channel schedule"
     },
     "result": {
       "reactivate-ambiguous": "Not merged (ambiguous)",

@@ -92,6 +92,11 @@ flowchart LR
 | Deletion rules, candidates, actions | `src/Snugshelf.Cleanup/` |
 | Sonarr/Radarr | `src/Snugshelf.Integrations/Arr/` |
 | Watch history import, Plex source | `src/Snugshelf.Import/`, `src/Snugshelf.Import/Plex/` |
+| Live TV contracts, DTOs, access rule, job parameters | `src/Snugshelf.Core/LiveTv/`, `src/Snugshelf.Core/Entities/LiveTv.cs` |
+| Job kind `channel-schedule` (Live TV schedule; handler from `m6-schedule`, enqueued through `IChannelScheduleRequests`) | `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Data/LiveTv/ChannelScheduleRequests.cs` |
+| Live TV participants and rebuild collector | `src/Snugshelf.Data/LiveTv/` |
+| Live TV endpoints (skeletons until waves 1 and 2) | `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `ChannelPlayEndpoints.cs`, `GuideEndpoints.cs`, `LiveStreamEndpoints.cs`, `FillerPresetEndpoints.cs`, `ClipEndpoints.cs` |
+| Live TV WebUI | `web/src/livetv/`, `web/src/livetv-player/` |
 | WebUI routes, pages, shared UI | `web/src/routes/`, `web/src/pages/`, `web/src/ui/` |
 | WebUI API client (generated) | `web/src/api/` |
 | UI texts | `web/src/i18n/locales/` |

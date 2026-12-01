@@ -4,8 +4,8 @@ using Snugshelf.Core.Playback;
 
 namespace Snugshelf.Streaming.Sessions;
 
-/// <summary>Eine aktive Session (oder ein laufender Start), wie sie für die Limits zählt (D30).</summary>
-public readonly record struct SessionSlot(Guid UserId, PlaybackMode Mode);
+/// <summary>Eine aktive Session (oder ein laufender Start), wie sie für die Limits zählt (D30); <see cref="Role"/> nach D136.</summary>
+public readonly record struct SessionSlot(Guid UserId, PlaybackMode Mode, PlaybackSessionRole Role);
 
 /// <summary>Grenzen eines Users (Stand des letzten <c>decide</c> oder <c>ApplyUserLimits</c>, B-1). Leer/0 = unbegrenzt (D39).</summary>
 public readonly record struct UserLimits(int? MaxStreams, int? MaxTranscodes);
@@ -20,6 +20,8 @@ public readonly record struct UserLimits(int? MaxStreams, int? MaxTranscodes);
 /// <item>Idle (→ <c>Timeout</c>): letzte gezählte Aktivität länger als <c>Playback:StreamIdleHours</c> her.</item>
 /// <item>Limits zählen nur aktive Sessions: <c>MaxStreams</c> je User, <c>MaxTranscodes</c> je User und
 /// <c>Playback:ServerMaxTranscodes</c> über alle User nur im Modus Transcode (Remux zählt nur für <c>MaxStreams</c>).</item>
+/// <item>By role (D136): a <c>Preloaded</c> session counts against no limit, a <c>Live</c> session against
+/// <c>MaxStreams</c> only (its transcode is shared and counted per channel run).</item>
 /// </list>
 /// </summary>
 public static class SessionRules
@@ -46,20 +48,24 @@ public static class SessionRules
     }
 
     /// <summary>
-    /// Darf eine Session des Users im Modus <paramref name="mode"/> aktiv sein, wenn <paramref name="others"/> (ohne sie
-    /// selbst) schon aktiv sind?
+    /// Darf <paramref name="candidate"/> aktiv sein, wenn <paramref name="others"/> (ohne sie selbst) schon aktiv sind?
     /// </summary>
-    public static bool Allows(Guid userId, PlaybackMode mode, IReadOnlyCollection<SessionSlot> others, UserLimits limits, int? serverMaxTranscodes)
+    public static bool Allows(SessionSlot candidate, IReadOnlyCollection<SessionSlot> others, UserLimits limits, int? serverMaxTranscodes)
     {
         ArgumentNullException.ThrowIfNull(others);
-        var own = others.Where(o => o.UserId == userId).ToList();
+        if (candidate.Role == PlaybackSessionRole.Preloaded)
+            return true;
+        var counted = others.Where(o => o.Role != PlaybackSessionRole.Preloaded).ToList();
+        var own = counted.Where(o => o.UserId == candidate.UserId).ToList();
         if (Reached(limits.MaxStreams, own.Count))
             return false;
-        if (mode != PlaybackMode.Transcode)
+        if (!IsTranscode(candidate))
             return true;
-        return !Reached(limits.MaxTranscodes, own.Count(o => o.Mode == PlaybackMode.Transcode))
-            && !Reached(serverMaxTranscodes, others.Count(o => o.Mode == PlaybackMode.Transcode));
+        return !Reached(limits.MaxTranscodes, own.Count(IsTranscode))
+            && !Reached(serverMaxTranscodes, counted.Count(IsTranscode));
     }
+
+    private static bool IsTranscode(SessionSlot slot) => slot.Mode == PlaybackMode.Transcode;
 
     private static bool Reached(int? limit, int count) => limit is > 0 && count >= limit.Value;
 }

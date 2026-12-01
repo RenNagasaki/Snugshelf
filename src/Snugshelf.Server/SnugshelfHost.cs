@@ -200,6 +200,13 @@ public static class SnugshelfHost
         api.MapCleanupCandidateEndpoints();
         api.MapKeepEndpoints();
         api.MapTrashEndpoints();
+        // Attach points of the M6 Live TV plans (wave 0), each in its own file.
+        api.MapChannelEndpoints();
+        api.MapChannelPlayEndpoints();
+        api.MapGuideEndpoints();
+        api.MapFillerPresetEndpoints();
+        api.MapClipEndpoints();
+        api.MapLiveStreamEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

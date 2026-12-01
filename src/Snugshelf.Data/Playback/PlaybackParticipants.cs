@@ -18,8 +18,9 @@ public static class PlaybackDataErrors
 /// und in der Route von <see cref="PurgeReason.LibraryDelete"/> (Batch ohne Items = ganze Bibliothek). Im Job beendet
 /// <see cref="ApplyAsync"/> offene Sessions der Items mit <see cref="SessionEndReason.Revoked"/> und löscht alle ihre
 /// Sessions, <c>PlayEvent.PlaybackSessionId</c> wird per FK <c>null</c>. So läuft <c>library-delete</c> durch.
+/// <para>Open sessions of a channel (<c>ChannelId</c> set) never refuse (D136); they end and go like any other.</para>
 /// </summary>
-public sealed class PlaybackPurgeParticipant : IItemPurgeParticipant
+public sealed class PlaybackPurgeParticipant(TimeProvider time) : IItemPurgeParticipant
 {
     public string Module => "streaming";
 
@@ -30,7 +31,7 @@ public sealed class PlaybackPurgeParticipant : IItemPurgeParticipant
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(batch);
-        var open = db.PlaybackSessions.Where(s => s.EndedAt == null);
+        var open = db.PlaybackSessions.Where(s => s.EndedAt == null && s.ChannelId == null);
         bool inUse;
         if (batch.Reason == PurgeReason.ItemPurge)
         {
@@ -58,7 +59,8 @@ public sealed class PlaybackPurgeParticipant : IItemPurgeParticipant
             return counters;
         var ids = batch.ItemIds.ToList();
         var sessions = db.PlaybackSessions.Where(s => ids.Contains(s.ItemId));
-        var ended = await PlaybackSessionCleanup.RevokeOpenAsync(db, sessions, cancellationToken).ConfigureAwait(false);
+        var ended = await PlaybackSessionCleanup.CloseOpenAsync(db, sessions, SessionEndReason.Revoked, time.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
         var deleted = await PlaybackSessionCleanup.DeleteAsync(db, sessions, cancellationToken).ConfigureAwait(false);
         if (ended > 0)
             counters["streaming.revokedSessions"] = ended;

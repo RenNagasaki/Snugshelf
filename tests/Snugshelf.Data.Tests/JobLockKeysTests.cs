@@ -12,9 +12,10 @@ public class JobLockKeysTests
     {
         var library = Guid.CreateVersion7();
         var source = Guid.CreateVersion7();
+        var channel = Guid.CreateVersion7();
         string[] expected =
         [
-            JobLockKeys.Backup, JobLockKeys.Scan(library), JobLockKeys.CleanupRun, JobLockKeys.ImportRematch,
+            JobLockKeys.Backup, JobLockKeys.Scan(library), JobLockKeys.Channel(channel), JobLockKeys.CleanupRun, JobLockKeys.ImportRematch,
             JobLockKeys.ImportSource(source), JobLockKeys.Trash, JobLockKeys.Keys, JobLockKeys.AdminSet,
         ];
         var shuffled = expected.Reverse().ToList();

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Server.Api;
@@ -218,6 +219,7 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.ImportProgress, true, false)]
     [InlineData(ClientEventTypes.CleanupCandidate, true, false)]
     [InlineData(ClientEventTypes.CleanupRun, true, false)]
+    [InlineData(ClientEventTypes.Channel, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -360,6 +362,124 @@ public sealed class CleanupEventVisibilityTests
 
         Assert.True(_visibility.CanSee(Admin, run));
         Assert.False(_visibility.CanSee(User, run));
+    }
+}
+
+/// <summary>Recipients of the client event <c>channel</c> (LIVE_TV "Job, lock and event", D136).</summary>
+public sealed class ChannelEventVisibilityTests
+{
+    private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
+    private static readonly EventSubscriber Owner = new(Guid.CreateVersion7(), IsAdmin: false);
+    private static readonly EventSubscriber Member = new(Guid.CreateVersion7(), IsAdmin: false);
+    private static readonly EventSubscriber Stranger = new(Guid.CreateVersion7(), IsAdmin: false);
+    private static readonly Guid Movies = Guid.CreateVersion7();
+    private static readonly Guid Shows = Guid.CreateVersion7();
+    private readonly FakeItemVisibilityCache _items = new();
+    private readonly EventVisibility _visibility;
+
+    public ChannelEventVisibilityTests()
+    {
+        _visibility = new EventVisibility(_items);
+        foreach (var user in new[] { Owner, Member, Stranger })
+            _items.Viewers[user.UserId] = new ItemViewer(user.UserId, false, new HashSet<Guid> { Movies }, null, UnratedPolicy.Show);
+        _items.Viewers[Admin.UserId] = ItemViewer.Admin(Admin.UserId);
+    }
+
+    private static ChannelAudience Audience(ChannelVisibility visibility, int? rating = null, bool unrated = false, bool stale = false,
+        params Guid[] libraries) =>
+        new(Owner.UserId, visibility, new HashSet<Guid> { Member.UserId }, rating, unrated, stale,
+            new HashSet<Guid>(libraries.Length == 0 ? [Movies] : libraries));
+
+    private static ChannelClientEvent Updated(ChannelAudience? audience) => new(Guid.CreateVersion7(), ChannelChange.Updated, audience);
+
+    private bool Sees(EventSubscriber subscriber, ChannelClientEvent clientEvent) => _visibility.CanSee(subscriber, clientEvent);
+
+    [Fact]
+    public void Private_channel_goes_to_owner_and_admins_only()
+    {
+        var clientEvent = Updated(Audience(ChannelVisibility.Private));
+
+        Assert.True(Sees(Owner, clientEvent));
+        Assert.True(Sees(Admin, clientEvent));
+        Assert.False(Sees(Member, clientEvent));
+        Assert.False(Sees(Stranger, clientEvent));
+    }
+
+    [Fact]
+    public void All_users_channel_goes_to_every_user_with_access()
+    {
+        var clientEvent = new ChannelClientEvent(Guid.CreateVersion7(), ChannelChange.Programs, Audience(ChannelVisibility.AllUsers));
+
+        Assert.True(Sees(Stranger, clientEvent));
+        Assert.True(Sees(Member, clientEvent));
+    }
+
+    [Fact]
+    public void Selected_channel_goes_to_members_not_to_others()
+    {
+        var clientEvent = Updated(Audience(ChannelVisibility.Selected));
+
+        Assert.True(Sees(Member, clientEvent));
+        Assert.False(Sees(Stranger, clientEvent));
+    }
+
+    [Fact]
+    public void Max_age_and_unrated_policy_of_the_viewer_apply()
+    {
+        _items.Viewers[Stranger.UserId] = new ItemViewer(Stranger.UserId, false, new HashSet<Guid> { Movies }, 12, UnratedPolicy.Hide);
+
+        Assert.True(Sees(Stranger, Updated(Audience(ChannelVisibility.AllUsers, rating: 12))));
+        Assert.False(Sees(Stranger, Updated(Audience(ChannelVisibility.AllUsers, rating: 16))));
+        Assert.False(Sees(Stranger, Updated(Audience(ChannelVisibility.AllUsers, rating: 6, unrated: true))));
+        Assert.True(Sees(Admin, Updated(Audience(ChannelVisibility.AllUsers, rating: 18, unrated: true))));
+    }
+
+    [Fact]
+    public void A_missing_non_clip_library_hides_the_channel()
+    {
+        var clientEvent = Updated(Audience(ChannelVisibility.AllUsers, libraries: [Movies, Shows]));
+
+        Assert.False(Sees(Stranger, clientEvent));
+        Assert.True(Sees(Owner, clientEvent));
+    }
+
+    [Fact]
+    public void A_stale_rating_shows_the_channel_to_owner_and_admins_only()
+    {
+        var clientEvent = Updated(Audience(ChannelVisibility.AllUsers, stale: true));
+
+        Assert.True(Sees(Owner, clientEvent));
+        Assert.True(Sees(Admin, clientEvent));
+        Assert.False(Sees(Stranger, clientEvent));
+    }
+
+    [Fact]
+    public void Removed_goes_to_who_saw_it_before_and_no_longer_does()
+    {
+        var before = Audience(ChannelVisibility.AllUsers);
+        var after = Audience(ChannelVisibility.Selected);
+        var narrowed = new ChannelClientEvent(Guid.CreateVersion7(), ChannelChange.Removed, after, before);
+
+        Assert.True(Sees(Stranger, narrowed));
+        Assert.False(Sees(Member, narrowed));
+        Assert.False(Sees(Owner, narrowed));
+        Assert.False(Sees(Admin, narrowed));
+
+        var deleted = new ChannelClientEvent(Guid.CreateVersion7(), ChannelChange.Removed, null, before);
+        Assert.True(Sees(Member, deleted));
+        Assert.True(Sees(Owner, deleted));
+        Assert.True(Sees(Admin, deleted));
+
+        var never = new ChannelClientEvent(Guid.CreateVersion7(), ChannelChange.Removed, null, Audience(ChannelVisibility.Private));
+        Assert.False(Sees(Stranger, never));
+    }
+
+    [Fact]
+    public void Without_audience_or_viewer_nobody_but_admins_gets_it()
+    {
+        Assert.False(Sees(Owner, Updated(null)));
+        Assert.True(Sees(Admin, Updated(null)));
+        Assert.False(Sees(new EventSubscriber(Guid.CreateVersion7(), IsAdmin: false), Updated(Audience(ChannelVisibility.AllUsers))));
     }
 }
 

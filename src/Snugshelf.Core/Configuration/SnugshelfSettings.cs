@@ -21,6 +21,7 @@ public sealed class SnugshelfSettings
     public LibrarySettings Library { get; set; } = new();
     public ImportSettings Import { get; set; } = new();
     public CleanupSettings Cleanup { get; set; } = new();
+    public LiveTvSettings LiveTv { get; set; } = new();
     public JobsSettings Jobs { get; set; } = new();
     public BackupSettings Backup { get; set; } = new();
     public MetricsSettings Metrics { get; set; } = new();
@@ -173,6 +174,48 @@ public sealed class CleanupSettings
     public int ActiveUserDays { get; set; } = 90;
     public int TrashRetentionDays { get; set; } = 30;
     public int AuditRetentionDays { get; set; } = 365;
+}
+
+/// <summary>Live TV (LIVE_TV "Settings"): materialization, channel runs of live HLS and the preload of client stitching.</summary>
+public sealed class LiveTvSettings
+{
+    public const int MaxProfiles = 8;
+
+    public int HorizonHours { get; set; } = 48;
+
+    /// <summary>0 = floor(cores / 2), at least 1.</summary>
+    public int MaxActiveChannels { get; set; }
+
+    public int AheadSeconds { get; set; } = 18;
+    public int LeadSeconds { get; set; } = 3;
+    public int IdleSeconds { get; set; } = 60;
+    public int SegmentSeconds { get; set; } = 6;
+    public int WindowSegments { get; set; } = 6;
+    public int KeepSegments { get; set; } = 2;
+    public int PreloadLeadSeconds { get; set; } = 10;
+    public int PreloadTimeoutSeconds { get; set; } = 120;
+
+    /// <summary>IANA id for new channels; empty = the zone of the server (<c>Server:TimeZone</c>, then <c>TZ</c>, then UTC).</summary>
+    public string? DefaultTimeZone { get; set; }
+
+    /// <summary>Output profiles of live HLS; audio is fixed at 48 kHz stereo AAC 160 kbit/s.</summary>
+    public List<LiveTvProfile> Profiles { get; set; } =
+    [
+        new() { Key = "1080p", Width = 1920, Height = 1080, Fps = 25, VideoBitrate = 8_000_000 },
+        new() { Key = "720p", Width = 1280, Height = 720, Fps = 25, VideoBitrate = 3_500_000 },
+    ];
+
+    public bool Loudnorm { get; set; } = true;
+}
+
+/// <summary>One live HLS output profile; <see cref="VideoBitrate"/> in bit/s.</summary>
+public sealed class LiveTvProfile
+{
+    public string Key { get; set; } = "";
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public int Fps { get; set; }
+    public long VideoBitrate { get; set; }
 }
 
 public sealed class JobsSettings

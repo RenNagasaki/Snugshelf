@@ -19,7 +19,8 @@
       "library-delete": "Bibliothek löschen",
       "housekeeping": "Aufräumen",
       "stream-details": "Fehlende Stream-Details lesen",
-      "trickplay": "Vorschaubilder erzeugen"
+      "trickplay": "Vorschaubilder erzeugen",
+      "channel-schedule": "Sendeplan berechnen"
     },
     "result": {
       "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",

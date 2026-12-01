@@ -109,6 +109,8 @@ public static class SettingsValidator
         v.Range("Cleanup:TrashRetentionDays", s.Cleanup.TrashRetentionDays, 1, 3650);
         v.Range("Cleanup:AuditRetentionDays", s.Cleanup.AuditRetentionDays, 1, 36500);
 
+        ValidateLiveTv(s.LiveTv, v);
+
         // Jobs
         if (!CronPlan.TryParse(s.Jobs.NightlyCron, out _, out var cronError))
             v.Add("Jobs:NightlyCron", cronError);
@@ -130,6 +132,51 @@ public static class SettingsValidator
         if (!Enum.TryParse<LogEventLevel>(s.Logging.MinimumLevel, ignoreCase: true, out _))
             v.Add("Logging:MinimumLevel", $"'{s.Logging.MinimumLevel}' is not a level (Verbose, Debug, Information, Warning, Error, Fatal).");
     }
+
+    private static void ValidateLiveTv(LiveTvSettings live, Collector v)
+    {
+        v.Range("LiveTv:HorizonHours", live.HorizonHours, 6, 168);
+        v.Range("LiveTv:MaxActiveChannels", live.MaxActiveChannels, 0, 64);
+        v.Range("LiveTv:AheadSeconds", live.AheadSeconds, 6, 60);
+        v.Range("LiveTv:LeadSeconds", live.LeadSeconds, 1, 30);
+        v.Range("LiveTv:IdleSeconds", live.IdleSeconds, 10, 600);
+        v.Range("LiveTv:SegmentSeconds", live.SegmentSeconds, 2, 10);
+        v.Range("LiveTv:WindowSegments", live.WindowSegments, 3, 30);
+        v.Range("LiveTv:KeepSegments", live.KeepSegments, 0, 30);
+        v.Range("LiveTv:PreloadLeadSeconds", live.PreloadLeadSeconds, 3, 60);
+        v.Range("LiveTv:PreloadTimeoutSeconds", live.PreloadTimeoutSeconds, 30, 600);
+        if (!string.IsNullOrWhiteSpace(live.DefaultTimeZone) && CronPlan.ResolveZone(live.DefaultTimeZone, null, new List<string>()) is null)
+            v.Add("LiveTv:DefaultTimeZone", $"unknown IANA time zone '{live.DefaultTimeZone}' (e.g. 'Europe/Berlin' or 'UTC').");
+        if (live.Profiles.Count is < 1 or > LiveTvSettings.MaxProfiles)
+            v.Add("LiveTv:Profiles", $"must have 1 to {LiveTvSettings.MaxProfiles} entries (has {live.Profiles.Count}).");
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < live.Profiles.Count; i++)
+        {
+            var profile = live.Profiles[i];
+            var name = $"LiveTv:Profiles:{i}";
+            if (!IsProfileKey(profile.Key))
+                v.Add($"{name}:Key", $"'{profile.Key}' must have 1 to {MaxProfileKeyLength} letters, digits, '-' or '_' and must not be '{ReservedProfileKey}'.");
+            else if (!keys.Add(profile.Key))
+                v.Add($"{name}:Key", $"'{profile.Key}' is used by another profile.");
+            if (profile.Width <= 0)
+                v.Add($"{name}:Width", $"must be greater than 0 (is {profile.Width}).");
+            if (profile.Height <= 0)
+                v.Add($"{name}:Height", $"must be greater than 0 (is {profile.Height}).");
+            if (profile.Fps <= 0)
+                v.Add($"{name}:Fps", $"must be greater than 0 (is {profile.Fps}).");
+            if (profile.VideoBitrate <= 0)
+                v.Add($"{name}:VideoBitrate", $"must be greater than 0 (is {profile.VideoBitrate}).");
+        }
+    }
+
+    private const int MaxProfileKeyLength = 32;
+
+    // The key is a path segment of the live stream URLs, next to the literal timeshift segment "shift".
+    private const string ReservedProfileKey = "shift";
+
+    private static bool IsProfileKey(string? value) =>
+        !string.IsNullOrEmpty(value) && value.Length <= MaxProfileKeyLength && value != ReservedProfileKey
+        && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>Genau scheme://host[:port], ohne Pfad, Query und Benutzerangabe.</summary>
     private static bool IsOrigin(string value) =>

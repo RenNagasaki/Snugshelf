@@ -36,6 +36,7 @@ public static class CoreUserDeletionSteps
     public static IReadOnlyList<IUserDeletionStep> All { get; } =
     [
         new Playback.PlaybackUserDeletionStep(),
+        new LiveTv.LiveTvUserDeletionStep(),
         new DevicesStep(),
         new PasswordResetCodesStep(),
         new InvitationsStep(),

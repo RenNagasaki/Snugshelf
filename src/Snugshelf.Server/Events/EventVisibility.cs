@@ -1,5 +1,6 @@
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.LiveTv;
 
 namespace Snugshelf.Server.Events;
 
@@ -36,6 +37,10 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
             // Sessions (M3): eigene und für Admins alle. Fortschritt nur der eigene User (D81 M-3), ohne User nur der Probe-Test.
             ClientEventTypes.Session => subscriber.IsAdmin || (clientEvent is SessionClientEvent session && session.UserId == subscriber.UserId),
             ClientEventTypes.Progress => clientEvent is ProgressClientEvent progress ? progress.UserId == subscriber.UserId : subscriber.IsAdmin,
+            // Admins see every channel, so a narrowing (removed with an audience) is not a removal for them.
+            ClientEventTypes.Channel => clientEvent is ChannelClientEvent channel
+                ? subscriber.IsAdmin ? channel.Change != ChannelChange.Removed || channel.Audience is null : CanSeeChannel(subscriber, channel)
+                : subscriber.IsAdmin,
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,
         };
@@ -48,5 +53,19 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
         ArgumentNullException.ThrowIfNull(clientEvent);
         return subscriber.IsAdmin
             || (items.GetViewer(subscriber.UserId) is { } viewer && viewer.CanSee(clientEvent.LibraryId, clientEvent.EffectiveAgeRating));
+    }
+
+    /// <summary>
+    /// <c>updated</c> and <c>programs</c>: whoever passes the audience after the change. <c>removed</c>: whoever passed it
+    /// before and does not pass it after (null passes nobody). Unknown user: nobody.
+    /// </summary>
+    private bool CanSeeChannel(EventSubscriber subscriber, ChannelClientEvent clientEvent)
+    {
+        if (items.GetViewer(subscriber.UserId) is not { } viewer)
+            return false;
+        var after = clientEvent.Audience is { } audience && ChannelAccess.CanSee(viewer, audience);
+        return clientEvent.Change == ChannelChange.Removed
+            ? !after && clientEvent.Before is { } before && ChannelAccess.CanSee(viewer, before)
+            : after;
     }
 }

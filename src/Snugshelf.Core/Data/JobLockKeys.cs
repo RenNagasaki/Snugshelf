@@ -29,10 +29,14 @@ public static class JobLockKeys
     public const string AdminSet = "admin-set";
 
     private const string ScanPrefix = "scan:";
+    private const string ChannelPrefix = "channel:";
     private const string ImportSourcePrefix = "import-source:";
 
     /// <summary>Rang 20: Scan einer Bibliothek, auch von <c>metadata-refresh</c>, <c>item-purge</c> und <c>library-delete</c> gehalten.</summary>
     public static string Scan(Guid libraryId) => ScanPrefix + libraryId.ToString("D");
+
+    /// <summary>Rank 25: one Live TV channel (<c>channel-schedule</c>, channel edits, purge and merge participants for affected channels).</summary>
+    public static string Channel(Guid channelId) => ChannelPrefix + channelId.ToString("D");
 
     /// <summary>Rang 50: eine Import-Quelle (Lauf, Neuabgleich, <c>IHistorySync</c>, <c>import-purge</c>).</summary>
     public static string ImportSource(Guid importSourceId) => ImportSourcePrefix + importSourceId.ToString("D");
@@ -50,6 +54,7 @@ public static class JobLockKeys
             Keys => 70,
             AdminSet => 80,
             _ when key.StartsWith(ScanPrefix, StringComparison.Ordinal) => 20,
+            _ when key.StartsWith(ChannelPrefix, StringComparison.Ordinal) => 25,
             _ when key.StartsWith(ImportSourcePrefix, StringComparison.Ordinal) => 50,
             _ => throw new ArgumentException($"Lock key '{key}' is not in the lock catalog (JobLockKeys).", nameof(key)),
         };

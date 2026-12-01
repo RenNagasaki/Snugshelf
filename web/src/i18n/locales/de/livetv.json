@@ -1,0 +1,32 @@
+{
+  "livetv": {
+    "title": "Live-TV",
+    "placeholder": "Hier laufen bald deine Sender, mit der Programmübersicht daneben."
+  },
+  "errors": {
+    "channel": {
+      "not_found": "Diesen Sender gibt es nicht oder du kannst ihn nicht sehen.",
+      "create_forbidden": "Du darfst keine Sender anlegen. Ein Admin kann es dir erlauben.",
+      "number_taken": "Diese Sendernummer ist schon vergeben. Wähle eine andere.",
+      "edit_forbidden": "Nur der Besitzer und Admins können diesen Sender ändern.",
+      "version_conflict": "Der Sender wurde inzwischen geändert. Lade ihn neu und versuch es noch einmal.",
+      "source_forbidden": "Der Sendeplan nutzt einen Titel aus einem Regal, das der Besitzer nicht sehen kann.",
+      "schedule_pending": "Für diesen Zeitpunkt steht noch keine Sendung fest. Versuch es gleich noch einmal."
+    },
+    "schedule": {
+      "invalid": "Der Sendeplan ist nicht gültig. Prüfe die markierten Felder."
+    },
+    "logo": {
+      "too_large": "Das Logo ist zu groß: höchstens 1 MiB und 1024 Pixel je Seite.",
+      "unsupported": "Das Logo muss ein PNG- oder WebP-Bild sein."
+    },
+    "livetv": {
+      "capacity": "Gerade können keine weiteren Sender laufen. Versuch es später noch einmal.",
+      "bitrate_limit": "Für deine Bandbreitengrenze hat dieser Sender keine passende Qualität."
+    },
+    "filler_preset": {
+      "not_found": "Diese Vorlage für Füllmaterial gibt es nicht.",
+      "version_conflict": "Die Vorlage für Füllmaterial wurde inzwischen geändert. Lade sie neu und versuch es noch einmal."
+    }
+  }
+}

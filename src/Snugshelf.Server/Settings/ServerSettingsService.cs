@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Entity = Snugshelf.Core.Entities.ServerSettings;
@@ -7,7 +9,8 @@ namespace Snugshelf.Server.Settings;
 
 /// <summary>
 /// Serverweite Einstellungen aus der DB (D120, D125). <see cref="FeaturedLibraryIds"/> leer = alle Bibliotheken, gelöschte
-/// Bibliotheken fallen beim Lesen heraus.
+/// Bibliotheken fallen beim Lesen heraus. <see cref="LiveTvCreators"/> (<c>admins</c>, <c>adminsAndAllowed</c>) and
+/// <see cref="LiveTvDefaultPlayback"/> (<c>clientStitching</c>, <c>liveHls</c>) are camelCase texts like the other enum texts.
 /// </summary>
 public sealed record ServerSettingsView(
     string MetadataLanguage,
@@ -16,7 +19,9 @@ public sealed record ServerSettingsView(
     bool ThemeMusicEnabled,
     int ThemeVolume,
     bool ThemeDownload,
-    IReadOnlyList<Guid> FeaturedLibraryIds);
+    IReadOnlyList<Guid> FeaturedLibraryIds,
+    string LiveTvCreators,
+    string LiveTvDefaultPlayback);
 
 /// <summary>
 /// Ersetzt die Einstellungen. <c>metadataLanguage</c> ist ein Tag wie <c>de</c> oder <c>de-DE</c>. Die Felder aus D125 dürfen
@@ -28,7 +33,9 @@ public sealed record ServerSettingsUpdate(
     bool? ThemeMusicEnabled = null,
     int? ThemeVolume = null,
     bool? ThemeDownload = null,
-    IReadOnlyList<Guid>? FeaturedLibraryIds = null);
+    IReadOnlyList<Guid>? FeaturedLibraryIds = null,
+    string? LiveTvCreators = null,
+    string? LiveTvDefaultPlayback = null);
 
 /// <summary>Was jeder angemeldete Client für Detailseiten braucht (D125, <c>GET /playback/presentation</c>).</summary>
 public sealed record PresentationSettings(bool BackdropEnabled, bool ThemeMusicEnabled, int ThemeVolume);
@@ -65,6 +72,12 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
         var featured = update.FeaturedLibraryIds?.Distinct().ToList();
         if (featured is { Count: > MaxFeaturedLibraries })
             return (null, $"featuredLibraryIds has at most {MaxFeaturedLibraries} entries.");
+        LiveTvCreators? creators = null;
+        if (update.LiveTvCreators is not null && (creators = Parse<LiveTvCreators>(update.LiveTvCreators)) is null)
+            return (null, $"liveTvCreators must be {Names<LiveTvCreators>()}.");
+        LiveTvPlayback? playback = null;
+        if (update.LiveTvDefaultPlayback is not null && (playback = Parse<LiveTvPlayback>(update.LiveTvDefaultPlayback)) is null)
+            return (null, $"liveTvDefaultPlayback must be {Names<LiveTvPlayback>()}.");
         for (var attempt = 0; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -83,6 +96,8 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
             row.ThemeDownload = update.ThemeDownload ?? row.ThemeDownload;
             if (featured is not null)
                 row.FeaturedLibraryIds = featured;
+            row.LiveTvCreators = creators ?? row.LiveTvCreators;
+            row.LiveTvDefaultPlayback = playback ?? row.LiveTvDefaultPlayback;
             row.UpdatedAt = time.GetUtcNow();
             try
             {
@@ -102,6 +117,13 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
             ? []
             : await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new ServerSettingsView(row.MetadataLanguage, row.UpdatedAt, row.BackdropEnabled, row.ThemeMusicEnabled, row.ThemeVolume, row.ThemeDownload,
-            [.. ids.Where(existing.Contains)]);
+            [.. ids.Where(existing.Contains)], Name(row.LiveTvCreators), Name(row.LiveTvDefaultPlayback));
     }
+
+    private static string Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+
+    private static T? Parse<T>(string text) where T : struct, Enum =>
+        Enum.GetValues<T>().Select(v => (T?)v).FirstOrDefault(v => Name(v!.Value) == text);
+
+    private static string Names<T>() where T : struct, Enum => string.Join(" or ", Enum.GetValues<T>().Select(v => $"'{Name(v)}'"));
 }

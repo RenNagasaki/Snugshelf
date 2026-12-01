@@ -19,7 +19,8 @@
       "modes": {
         "directPlay": "Direct Play",
         "remux": "Remux",
-        "transcode": "Transcode"
+        "transcode": "Transcode",
+        "live": "Live TV"
       },
       "remote": "remote",
       "paused": "paused",

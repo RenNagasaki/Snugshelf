@@ -14,7 +14,7 @@ export interface MediaElementLike {
   removeEventListener(type: string, listener: () => void): void;
 }
 
-export type PlaybackMode = 'directPlay' | 'remux' | 'transcode';
+export type PlaybackMode = 'directPlay' | 'remux' | 'transcode' | 'live';
 
 export interface MediaSourceSpec {
   /** Absolute oder zur Seite relative URL (`baseUrl` + `streamUrl` aus `decide`). */

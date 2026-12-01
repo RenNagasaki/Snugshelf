@@ -140,7 +140,7 @@
           "Server settings"
         ],
         "summary": "Settings of the server that admins change at runtime.",
-        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all).",
+        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default.",
         "operationId": "getServerSettings",
         "responses": {
           "200": {
@@ -180,7 +180,7 @@
           "Server settings"
         ],
         "summary": "Replace the server settings.",
-        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds. Fields other than metadataLanguage may be left out and keep their value. A change does not refresh metadata, run a library refresh for that.",
+        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text. Fields other than metadataLanguage may be left out and keep their value. A change does not refresh metadata, run a library refresh for that.",
         "operationId": "replaceServerSettings",
         "requestBody": {
           "content": {
@@ -345,7 +345,7 @@
           "Events"
         ],
         "summary": "Server-Sent Events stream. Authorization header only, resume with Last-Event-ID.",
-        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.",
+        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.",
         "operationId": "getEvents",
         "responses": {
           "200": {
@@ -2089,6 +2089,284 @@
         }
       }
     },
+    "/api/v1/channels/{id}/play": {
+      "post": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Tune in to a channel on the device of the access token. Live HLS answers live (viewer id and signed playlist URL), client stitching answers stitch (the current program and the decide result of its session at the planned offset).",
+        "description": "mode overrides the effective playback mode, profile picks a live HLS profile, deviceProfile is required for client stitching. 404 channel.not_found. 409 livetv.bitrate_limit (no profile below maxRemoteBitrate). 429 playback.limit_reached, livetv.capacity (no channel run can start).",
+        "operationId": "playChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelPlayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPlayResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/guide": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Content programs from from to to (UTC, at most 24 h) of the channels the user may see, or of channelIds; fillers are folded into their content program.",
+        "description": "400 request.invalid (window missing, reversed or longer than 24 h).",
+        "operationId": "getGuide",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "channelIds",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GuideChannel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clips/{itemId}/tags": {
+      "put": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Replace the manual tags of a clip item; returns all tags of the clip. Admins and channel creators.",
+        "description": "400 request.invalid. 403 channel.create_forbidden. 404 item.not_found (unknown, invisible or not a clip).",
+        "operationId": "replaceClipTags",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -2725,7 +3003,7 @@
           "Admin"
         ],
         "summary": "Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.",
-        "description": "maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).",
+        "description": "maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. canCreateChannels lets the user create Live TV channels while the server setting liveTvCreators is adminsAndAllowed. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).",
         "operationId": "updateUser",
         "parameters": [
           {
@@ -9496,6 +9774,1750 @@
           }
         }
       }
+    },
+    "/api/v1/channels": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Channels the user may see, by number, each with the running and the next content program.",
+        "operationId": "listChannels",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Create a channel. Without number the next free one, without timeZone LiveTv:DefaultTimeZone.",
+        "description": "400 request.invalid. 403 channel.create_forbidden (not an admin and not allowed by liveTvCreators and canCreateChannels). 409 channel.number_taken.",
+        "operationId": "createChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{id}": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "A channel with canEdit and its logo URL signed for the caller.",
+        "description": "404 channel.not_found (also for a channel the caller may not see).",
+        "operationId": "getChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Change a channel with the version last read. Missing fields stay, clear names nullable fields to empty; ownerUserId admins only.",
+        "description": "400 request.invalid (also an unknown name in clear). 403 channel.edit_forbidden. 404 channel.not_found. 409 channel.version_conflict, channel.number_taken.",
+        "operationId": "updateChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Delete a channel with its schedule, programs and logo; open sessions of it end.",
+        "description": "403 channel.edit_forbidden. 404 channel.not_found.",
+        "operationId": "deleteChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{id}/schedule": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "The editable schedule: blocks with entries and fillers, channel-wide fillers and the schedule version. Owner and admins only.",
+        "description": "403 channel.edit_forbidden. 404 channel.not_found.",
+        "operationId": "getChannelSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Replace the whole schedule with the version last read; programs are rebuilt from the end of the running one.",
+        "description": "400 schedule.invalid (with field paths). 403 channel.edit_forbidden, channel.source_forbidden. 404 channel.not_found. 409 channel.version_conflict.",
+        "operationId": "replaceChannelSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{id}/reset": {
+      "post": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Set every source position back to the start and rebuild from now: 202 { jobId } (job channel-schedule).",
+        "description": "403 channel.edit_forbidden. 404 channel.not_found.",
+        "operationId": "resetChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobEnqueueResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{id}/logo": {
+      "put": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Replace the logo with a PNG or WebP body of at most 1 MiB and 1024 px per side. Returns the new signed logo URL.",
+        "description": "403 channel.edit_forbidden. 404 channel.not_found. 413 logo.too_large. 415 logo.unsupported.",
+        "operationId": "setChannelLogo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/png": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Remove the logo.",
+        "description": "403 channel.edit_forbidden. 404 channel.not_found.",
+        "operationId": "deleteChannelLogo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "The logo image. Use logoUrl (v and st from a signed URL with a time window), no header. Cache-Control: private, max-age=31536000, immutable.",
+        "description": "404 channel.not_found (also an invalid or expired signature, or a channel the signer may not see).",
+        "operationId": "getChannelLogo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "st",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channels/{id}/now": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "The program at the server time (or at, UTC), the offset into it in ms and the next program. Reads one materialized row.",
+        "description": "404 channel.not_found. 503 channel.schedule_pending (no program at that time yet, a channel-schedule job is enqueued).",
+        "operationId": "getChannelNow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/filler-presets": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Own filler presets; admins see all.",
+        "operationId": "listFillerPresets",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FillerPresetView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Create a filler preset. minSpacingMinutes defaults to 8.",
+        "description": "400 request.invalid. 403 channel.create_forbidden.",
+        "operationId": "createFillerPreset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillerPresetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillerPresetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/filler-presets/{id}": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "A filler preset with canEdit.",
+        "description": "404 filler_preset.not_found.",
+        "operationId": "getFillerPreset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillerPresetView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Replace a filler preset with the version last read; channels using it rebuild their future programs.",
+        "description": "400 request.invalid. 403 channel.create_forbidden. 404 filler_preset.not_found. 409 filler_preset.version_conflict.",
+        "operationId": "replaceFillerPreset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillerPresetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillerPresetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Delete a filler preset and its assignments; channels using it rebuild their future programs.",
+        "description": "403 channel.create_forbidden. 404 filler_preset.not_found.",
+        "operationId": "deleteFillerPreset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/{lt}/{profile}/live.m3u8": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Sliding-window live playlist of a channel and profile, EXT-X-PROGRAM-DATE-TIME on every segment.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "operationId": "getLivePlaylist",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/{lt}/{profile}/{initHash}/init.mp4": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Init segment of a channel and profile; initHash changes with the stream parameters.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "operationId": "getLiveInit",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "initHash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/{lt}/{profile}/seg/{mediaSequence}.m4s": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Media segment by media sequence number, counted from the channel epoch.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found (outside the kept window).",
+        "operationId": "getLiveSegment",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaSequence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/{lt}/shift/{rev}/live.m3u8": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Live playlist of the viewer's timeshift stream after a long pause; rev is the revision of its decision.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found (also an outdated revision).",
+        "operationId": "getTimeshiftPlaylist",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/{lt}/shift/{rev}/{initHash}/init.mp4": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Init segment of the viewer's timeshift stream.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "operationId": "getTimeshiftInit",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "initHash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/{lt}/shift/{rev}/seg/{n}.m4s": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Media segment of the viewer's timeshift stream.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "operationId": "getTimeshiftSegment",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10110,6 +12132,593 @@
             ]
           }
         }
+      },
+      "ChannelCreate": {
+        "required": [
+          "name",
+          "visibility",
+          "playback",
+          "profileKey",
+          "subtitleRule"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ChannelVisibility"
+          },
+          "playback": {
+            "$ref": "#/components/schemas/ChannelPlayback"
+          },
+          "profileKey": {
+            "type": "string"
+          },
+          "subtitleRule": {
+            "$ref": "#/components/schemas/ChannelSubtitleRule"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memberIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "roundStartMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "audioLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitleLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lowProfileKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoPosition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LogoPosition"
+              }
+            ]
+          },
+          "logoMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LogoMode"
+              }
+            ]
+          }
+        }
+      },
+      "ChannelFillerView": {
+        "required": [
+          "role",
+          "fillerPresetId"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/FillerRole"
+          },
+          "fillerPresetId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ChannelPatch": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChannelVisibility"
+              }
+            ]
+          },
+          "memberIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "playback": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChannelPlayback"
+              }
+            ]
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "roundStartMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "profileKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "audioLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitleRule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChannelSubtitleRule"
+              }
+            ]
+          },
+          "subtitleLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lowProfileKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoPosition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LogoPosition"
+              }
+            ]
+          },
+          "logoMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LogoMode"
+              }
+            ]
+          },
+          "ownerUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "clear": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ChannelPlayback": {
+        "enum": [
+          "default",
+          "clientStitching",
+          "liveHls"
+        ]
+      },
+      "ChannelPlayRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LiveTvPlayback"
+              }
+            ]
+          },
+          "profile": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deviceProfile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceProfile"
+              }
+            ]
+          },
+          "maxBitrate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "uiLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ChannelPlayResponse": {
+        "required": [
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/LiveTvPlayback"
+          },
+          "live": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LivePlay"
+              }
+            ]
+          },
+          "stitch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StitchPlay"
+              }
+            ]
+          }
+        }
+      },
+      "ChannelSubtitleRule": {
+        "enum": [
+          "off",
+          "forced",
+          "language"
+        ]
+      },
+      "ChannelSummary": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "logoUrl",
+          "ageRating",
+          "now",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ageRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "now": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProgramView"
+              }
+            ]
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProgramView"
+              }
+            ]
+          }
+        }
+      },
+      "ChannelView": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "description",
+          "ownerUserId",
+          "visibility",
+          "memberIds",
+          "playback",
+          "timeZone",
+          "roundStartMinutes",
+          "profileKey",
+          "lowProfileKey",
+          "audioLanguage",
+          "subtitleRule",
+          "subtitleLanguage",
+          "logoUrl",
+          "logoPosition",
+          "logoMode",
+          "ageRating",
+          "hasUnrated",
+          "ratingStale",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "canEdit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ChannelVisibility"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "playback": {
+            "$ref": "#/components/schemas/ChannelPlayback"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "roundStartMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "profileKey": {
+            "type": "string"
+          },
+          "lowProfileKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "audioLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitleRule": {
+            "$ref": "#/components/schemas/ChannelSubtitleRule"
+          },
+          "subtitleLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoPosition": {
+            "$ref": "#/components/schemas/LogoPosition"
+          },
+          "logoMode": {
+            "$ref": "#/components/schemas/LogoMode"
+          },
+          "ageRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasUnrated": {
+            "type": "boolean"
+          },
+          "ratingStale": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChannelVisibility": {
+        "enum": [
+          "private",
+          "allUsers",
+          "selected"
+        ]
       },
       "CleanupAction": {
         "enum": [
@@ -11116,6 +13725,17 @@
           "producer"
         ]
       },
+      "DayOfWeek": {
+        "enum": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ]
+      },
       "DecideRequest": {
         "required": [
           "itemId",
@@ -11473,6 +14093,222 @@
           }
         }
       },
+      "FillerCondition": {
+        "enum": [
+          "always",
+          "kindChange",
+          "seriesChange"
+        ]
+      },
+      "FillerOrder": {
+        "enum": [
+          "shuffle",
+          "random",
+          "chronological"
+        ]
+      },
+      "FillerPresetInput": {
+        "required": [
+          "name",
+          "role",
+          "condition",
+          "clipCount",
+          "order"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/FillerRole"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/FillerCondition"
+          },
+          "clipCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "order": {
+            "$ref": "#/components/schemas/FillerOrder"
+          },
+          "midRollMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MidRollMode"
+              }
+            ]
+          },
+          "intervalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "minSpacingMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "clipLibraryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "clipTag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "FillerPresetView": {
+        "required": [
+          "id",
+          "ownerUserId",
+          "name",
+          "role",
+          "condition",
+          "midRollMode",
+          "intervalMinutes",
+          "minSpacingMinutes",
+          "clipCount",
+          "order",
+          "clipLibraryId",
+          "clipTag",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "canEdit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/FillerRole"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/FillerCondition"
+          },
+          "midRollMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MidRollMode"
+              }
+            ]
+          },
+          "intervalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "minSpacingMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "clipCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "order": {
+            "$ref": "#/components/schemas/FillerOrder"
+          },
+          "clipLibraryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "clipTag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FillerRole": {
+        "enum": [
+          "preRoll",
+          "midRoll",
+          "postRoll",
+          "tail",
+          "fallback",
+          "ident"
+        ]
+      },
       "GpuView": {
         "required": [
           "name",
@@ -11490,6 +14326,45 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "GuideChannel": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "logoUrl",
+          "programs"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramView"
+            }
           }
         }
       },
@@ -12893,7 +15768,8 @@
           "movie",
           "show",
           "season",
-          "episode"
+          "episode",
+          "clip"
         ]
       },
       "ItemMatchInput": {
@@ -13823,6 +16699,37 @@
           }
         }
       },
+      "LivePlay": {
+        "required": [
+          "viewerId",
+          "url",
+          "profile",
+          "serverTime"
+        ],
+        "type": "object",
+        "properties": {
+          "viewerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LiveTvPlayback": {
+        "enum": [
+          "clientStitching",
+          "liveHls"
+        ]
+      },
       "LoginRequest": {
         "required": [
           "username",
@@ -13870,6 +16777,31 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "LogoMode": {
+        "enum": [
+          "always",
+          "intermittent"
+        ]
+      },
+      "LogoPosition": {
+        "enum": [
+          "topLeft",
+          "topRight",
+          "bottomLeft",
+          "bottomRight"
+        ]
+      },
+      "LogoResult": {
+        "required": [
+          "logoUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "logoUrl": {
+            "type": "string"
           }
         }
       },
@@ -14013,6 +16945,49 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "MidRollMode": {
+        "enum": [
+          "chapters",
+          "interval",
+          null
+        ]
+      },
+      "NowView": {
+        "required": [
+          "serverTime",
+          "program",
+          "offsetMs",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "program": {
+            "$ref": "#/components/schemas/ProgramView"
+          },
+          "offsetMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProgramView"
+              }
             ]
           }
         }
@@ -14169,7 +17144,8 @@
         "enum": [
           "directPlay",
           "remux",
-          "transcode"
+          "transcode",
+          "live"
         ]
       },
       "PlaybackPrefs": {
@@ -14467,6 +17443,77 @@
           }
         }
       },
+      "ProgramRole": {
+        "enum": [
+          "content",
+          "preRoll",
+          "midRoll",
+          "postRoll",
+          "tail",
+          "fallback",
+          "ident"
+        ]
+      },
+      "ProgramView": {
+        "required": [
+          "id",
+          "itemId",
+          "title",
+          "role",
+          "startsAt",
+          "endsAt",
+          "inPointMs",
+          "outPointMs"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/ProgramRole"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "inPointMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "outPointMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "ProgressRequest": {
         "required": [
           "positionTicks",
@@ -14750,6 +17797,210 @@
           }
         }
       },
+      "ScheduleBlockView": {
+        "required": [
+          "id",
+          "name",
+          "days",
+          "startLocal",
+          "entries",
+          "fillers"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayOfWeek"
+            }
+          },
+          "startLocal": {
+            "type": "string",
+            "format": "time"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleEntryView"
+            }
+          },
+          "fillers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelFillerView"
+            }
+          }
+        }
+      },
+      "ScheduleEntryView": {
+        "required": [
+          "id",
+          "sourceKind",
+          "sourceItemId",
+          "sourcePlaylistId",
+          "order",
+          "playMode",
+          "count",
+          "durationMinutes",
+          "fixedStartLocal",
+          "minRepeatDistance",
+          "customTitle",
+          "keepMultiPartTogether"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourceKind": {
+            "$ref": "#/components/schemas/ScheduleSourceKind"
+          },
+          "sourceItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourcePlaylistId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "order": {
+            "$ref": "#/components/schemas/ScheduleOrder"
+          },
+          "playMode": {
+            "$ref": "#/components/schemas/SchedulePlayMode"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fixedStartLocal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "minRepeatDistance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "customTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keepMultiPartTogether": {
+            "type": "boolean"
+          },
+          "sourceTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceForbidden": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ScheduleOrder": {
+        "enum": [
+          "chronological",
+          "shuffle",
+          "random"
+        ]
+      },
+      "SchedulePlayMode": {
+        "enum": [
+          "one",
+          "count",
+          "duration",
+          "flood"
+        ]
+      },
+      "ScheduleSourceKind": {
+        "enum": [
+          "movie",
+          "episode",
+          "season",
+          "show",
+          "playlist"
+        ]
+      },
+      "ScheduleView": {
+        "required": [
+          "blocks",
+          "fillers",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleBlockView"
+            }
+          },
+          "fillers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelFillerView"
+            }
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "SearchResult": {
         "required": [
           "items",
@@ -14823,6 +18074,18 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "liveTvCreators": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "liveTvDefaultPlayback": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14834,7 +18097,9 @@
           "themeMusicEnabled",
           "themeVolume",
           "themeDownload",
-          "featuredLibraryIds"
+          "featuredLibraryIds",
+          "liveTvCreators",
+          "liveTvDefaultPlayback"
         ],
         "type": "object",
         "properties": {
@@ -14871,6 +18136,12 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "liveTvCreators": {
+            "type": "string"
+          },
+          "liveTvDefaultPlayback": {
+            "type": "string"
           }
         }
       },
@@ -14880,6 +18151,7 @@
           "timeout",
           "replaced",
           "revoked",
+          "advanced",
           null
         ]
       },
@@ -15098,6 +18370,25 @@
             ]
           }
         }
+      },
+      "StitchPlay": {
+        "required": [
+          "now",
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/NowView"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecideResponse"
+          }
+        }
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
       },
       "SubtitleFont": {
         "required": [
@@ -15819,6 +19110,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "canCreateChannels": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -16007,6 +19304,10 @@
               "null",
               "boolean"
             ]
+          },
+          "canCreateChannels": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16119,6 +19420,9 @@
     },
     {
       "name": "Cleanup"
+    },
+    {
+      "name": "livetv"
     },
     {
       "name": "Account"

@@ -335,7 +335,7 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   - `PlaybackSession` holds exactly one `ItemId` and `MediaVersionId` (`Snugshelf.Core/Entities/Playback.cs`).
   - End reasons are `Stopped`, `Timeout`, `Replaced` and `Revoked`.
   - The partial unique index `IX_PlaybackSession_OpenPerDevice` on `DeviceId` with `EndedAt IS NULL`
-    (`Snugshelf.Data/Configurations/PlaybackConfigurations.cs`) allows one open session per device.
+    (`Snugshelf.Data/Configurations/PlaybackConfigurations.cs`) allows one open session per device (before D136).
   - `SessionRegistry.StartOrReplaceAsync` and `PlaybackSessionStore.StartAsync` end every open session of the
     device as `Replaced` before the insert.
 - **Media requests:**
@@ -414,7 +414,7 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   - A second preload replaces the first.
   - A preloaded session that is never promoted ends with `Timeout` after `LiveTv:PreloadTimeoutSeconds` (default
     120).
-- **Index:** `IX_PlaybackSession_OpenPerDevice` becomes unique on `(DeviceId, Role)` where `EndedAt IS NULL` and
+- **Index** (as built, D136): `IX_PlaybackSession_OpenPerDevice` becomes unique on `DeviceId` where `EndedAt IS NULL` and
   `Role <> 'Preloaded'`, plus `IX_PlaybackSession_PreloadPerDevice` unique on `DeviceId` where
   `EndedAt IS NULL AND Role = 'Preloaded'`. A normal `decide` without `preloadFor` still replaces every open
   session of the device, the preloaded one included.
@@ -427,8 +427,142 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
 
 ## Contracts for wave 0
 
-Wave 0 implements this section exactly. Names are binding unless a wave 0 review finds a conflict with existing
-names (D5).
+Wave 0 implemented this section (plan `2026-12-01-m6-wave0`, 2026-12-01). Names are binding unless a review finds
+a conflict with existing names (D5). The subsection "Wave 0 decisions (D136)" refines the text below; where they
+differ, it wins. Waves 1 to 3 build on this section and never change the schema, the Core contracts, the catalogs or
+the host wiring.
+
+### Wave 0 decisions (D136)
+
+**Jobs and rebuilds**
+- `channel-schedule` is `MergeWhileQueued` only, not `OnePerTarget`: the scheduler treats both as exclusive, and
+  `OnePerTarget` would swallow a `RebuildFrom` that arrives during a run. At most one job runs per channel; further
+  requests fold into one queued job. Not in the filter of `IX_Job_ActivePerTarget`.
+- Parameters `ChannelScheduleJobParameters(Operation, At?)` (`ChannelScheduleJobParameters.For(request)` builds the
+  `JobRequest`, target `JobTargetTypes.Channel`). Every operation ends with the window extended to the horizon. Merge:
+  `Reset` beats everything; otherwise the earliest `RebuildFrom(at)`; otherwise `Extend`; `Recompute` only when both are
+  `Recompute`.
+- `IChannelScheduleRequests.RequestAsync(IReadOnlyCollection<ChannelScheduleRequest>)` with
+  `ChannelScheduleRequest(ChannelId, Operation, At?)`. Purge participants record requests in the rebuild collector
+  `db.ChannelRebuilds` (earliest `at` per channel); `ItemPurger` drains it after every commit with
+  `CancellationToken.None`, logs failures and never throws; nothing on a rollback. The wave 0 implementation
+  (`Data/LiveTv/ChannelScheduleRequests`) resolves `IJobScheduler` lazily and enqueues only when
+  `IJobScheduler.CanRun("channel-schedule")` is true, so wave 0 produces no failing jobs.
+- User deletion runs under `admin-set` (rank 80) and cannot take `channel:{id}` (rank 25). The schedule job therefore
+  treats a channel that vanished during its run (missing row or FK failure on insert) as done, not as a failure.
+- Domain event `ClipTagsChanged(ItemIds)`: published by `m6-clips`, consumed by `m6-schedule` (rating recompute).
+
+**Hard deletion, merge, user deletion** (participants in `src/Snugshelf.Data/LiveTv/`)
+- An open session with `ChannelId` does not refuse an item purge nor the route check of `DELETE /libraries/{id}`:
+  `PlaybackPurgeParticipant` ignores it in `CheckAsync`, its `ApplyAsync` (registered first) revokes and deletes it.
+  A session without `ChannelId` still refuses with 409 `item.in_use`. The Live TV participant does not touch sessions.
+- Affected channel of a purge = a channel with a `ScheduleEntry.SourceItemId` in the batch or a `ChannelProgram` with
+  `ItemId` in the batch and `EndsAt > now`. Per affected channel: the running program's `ItemId`/`MediaVersionId` are
+  nulled only when it plays a purged item; every program with `StartsAt > now` is deleted (no holes); entries and clip
+  tags of the purged items are deleted; `RebuildFrom(now)` is recorded. Lock keys: `channel:{id}` of every channel with
+  an entry or program on an item of the library, a `ChannelLibrary` row on it or a preset using it as clip library.
+  Counters `livetv.entries`, `livetv.programs`, `livetv.channels`.
+- Final `library-delete` batch: every channel with a `ChannelLibrary` row on the library or a `ChannelFiller` whose
+  preset uses it as clip library gets `RatingStale = true` (`ExecuteUpdate`, no version raise) and a recorded rebuild.
+- Merge: `ScheduleEntry.SourceItemId` and every `ChannelProgram.ItemId` (past and future) of a pair move to the target
+  (the merge core deletes the source items in the same transaction); clip tags are the union (target wins on a
+  duplicate, counter `livetv.clipTags`); lock keys `channel:{id}` of every channel with an entry or program on a
+  source item.
+- User deletion step `livetv` (order 15, after the playback step 10, before devices 20): open sessions of the user's
+  channels end `Revoked` (through `db.SessionEndings`); presets used by another owner's channel move to the owner of
+  the earliest-created such channel (ties by channel id), even without access to the preset's clip library (the
+  editor warns); then the user's channels (cascades) and remaining presets are deleted; the user's `ChannelMember`
+  rows go by cascade without an event.
+- Deleting a playlist cascades its `ScheduleEntry` rows without an immediate rebuild (materialized programs still play
+  existing items). A schedule may only use the owner's own playlists (validated by `m6-schedule`).
+
+**Schema** (as built; the entity table below is otherwise exact)
+- `Channel.Version` (`IVersioned`) backs `PATCH /channels/{id}`; `Channel.ScheduleVersion` (long, raised only by
+  schedule and filler writes) backs `ScheduleView.version`; the job writes rating fields with `ExecuteUpdate` without
+  raising either. `FillerPreset` has `Version`, `CreatedAt`, `UpdatedAt`, `Name` max 200; `ScheduleBlock.Name` max 200.
+- `PlaybackSession.ViewerId?` (indexed): the live HLS viewer id of the `l1` token, persisted so a restart keeps it valid.
+- Per-device indexes: `IX_PlaybackSession_OpenPerDevice` unique on `DeviceId` where
+  `EndedAt IS NULL AND Role <> 'Preloaded'` (not `(DeviceId, Role)`: no flow needs `Normal` and `Live` open at once),
+  `IX_PlaybackSession_PreloadPerDevice` unique on `DeviceId` where `EndedAt IS NULL AND Role = 'Preloaded'`.
+- `ChannelFiller` partial uniques are named `IX_ChannelFiller_ChannelWide` and `IX_ChannelFiller_PerBlock`;
+  `ChannelFiller.Role` must equal the preset's role (validated by `m6-schedule`).
+- `ChannelProgram.Id`, `MediaChapter.Id`: `long` identity (DATABASE exception). `GroupId` is assigned by the engine per
+  channel, equal for a content program and its fillers. Programs have `EndsAt > StartsAt` (engine invariant, no DB
+  check). `ProgramView.id` stays below 2^53.
+- `ScheduleEntry.MinRepeatDistance` (int): other content programs of the same entry that must play before an item of a
+  `Random` entry repeats (1 to 1000, validated by `m6-schedule`). `WeekDays` is a flags enum with `None = 0`.
+- Enums are stored as text. The entity `Channel` collides with `System.Threading.Channels.Channel`: qualify one of
+  them where both are in scope.
+- Switches over the new enum values (for `m6-clips` and the wave 2 plans). Only `web/src/player/mediaEngine.ts` changed
+  (`live` added to `PlaybackMode`, handled like `remux`). These handle the new values through their default arm,
+  unchanged: `Cleanup/Runs/CleanupRunner.cs:759` (`Clip` like `Movie`), `Cleanup/Actions/DeleteViaArr/DeleteViaArrAction.cs:299`
+  and `:306` (`Clip` gives no unmonitor kind), `Cleanup/Rules/CleanupMatcher.cs:414` (`Clip` is unmonitored),
+  `Streaming/Decision/PlaybackDecider.cs:169` (`Live` in the transcode default, never produced), and
+  `Data/Items/UserItemStateService.cs:193` (`WatchTargetsAsync`: `Clip` takes the `Show` branch, so its targets are
+  the episodes of its seasons, empty; `m6-clips` decides whether a clip is watched like a `Movie`). In exhaustive
+  switches over `PlaybackMode`, `Live` behaves like `Remux` (no own transcode).
+
+**API and contracts** (`src/Snugshelf.Core/LiveTv/`: `LiveTvContracts.cs`, `LiveTvViews.cs`, `ChannelAccess.cs`)
+- OpenAPI schema names: `ChannelSummary`, `ChannelView` (the API table's `Channel`), `ChannelCreate`, `ChannelPatch`,
+  `ScheduleView` (`Schedule`), `ScheduleBlockView`, `ScheduleEntryView`, `ChannelFillerView`, `ProgramView`, `NowView`,
+  `GuideChannel`, `ChannelPlayRequest`, `ChannelPlayResponse` (`mode` plus `live: LivePlay` or `stitch: StitchPlay` with
+  `now: NowView` and `decision: DecideResponse`), `FillerPresetView` (`FillerPreset`), `FillerPresetInput`, `LogoResult`.
+- `ChannelCreate`/`ChannelPatch` also carry `description`, `lowProfileKey`, `logoPosition`, `logoMode` (every column is
+  settable through the API); `ChannelPatch.clear` names nullable fields to empty (`ChannelClearableFields`).
+- Schedule shape: per-block fillers sit in `ScheduleBlockView.fillers`, `ScheduleView.fillers` holds only channel-wide
+  ones (no block ids to reference on `PUT`); days are `DayOfWeek[]`, not the bit mask; `ScheduleEntryView` has
+  read-only `sourceTitle` and `sourceForbidden` for the editor warning.
+- Play: `POST /channels/{id}/play` lives in `ChannelPlayEndpoints.cs` and delegates to `IChannelPlayHandler`, chosen by
+  the effective mode typed `LiveTvPlayback` (`ClientStitching`, `LiveHls`; `ChannelPlayback.Default` resolves to
+  `ServerSettings.LiveTvDefaultPlayback`). The device comes from the token (`did`), not the request;
+  `ChannelPlayRequest` carries `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (what client
+  stitching passes on to `decide`). `m6-stitch` and `m6-livehls` each register one handler in their own files.
+- `PUT /clips/{itemId}/tags` lives in `ClipEndpoints.cs` (`m6-clips`).
+- `GET /channels/{id}/logo` is anonymous with a signed image URL (time window, like `/images`); `logoUrl` in DTOs is
+  signed per viewer; `Cache-Control: private, max-age=31536000, immutable`; an invalid signature or a channel the signer
+  may not see gives 404. Stream routes are anonymous too; both use the rate-limit policy `Media`.
+- All other `livetv` routes require a signed-in user through the group default; owner and admin checks come with the
+  implementing plans. In wave 0 every route answers 501 `request.not_implemented` (`LiveTvApiTests` compares the route
+  table with every endpoint tagged `livetv`). `POST /playback/decide` (`channelId`, `preloadFor`) is changed by
+  `m6-stitch`.
+- Error codes (`LiveTvErrors.All`): the codes of the API table plus `filler_preset.not_found` (404) and
+  `filler_preset.version_conflict` (409). `playback.preload_invalid` is `PlaybackErrors.PreloadInvalid`.
+- Session contracts in own files: `Core/Playback/ILiveSessions.cs` (start, `AdvanceAsync` ends the current session with
+  `Advanced` and opens the next in one transaction, resolve a viewer; `m6-livehls`) and `IPreloadSessions.cs` (start
+  preloaded with 409 `playback.preload_invalid`, promote; `m6-stitch`), implemented in new files, not by editing
+  `PlaybackSessionStore`. Sessions count by role from wave 0 on: `SessionSlot.Role`, `SessionRules.Allows(candidate,
+  others, limits, serverMax)`; `Preloaded` counts against no limit, `Live` against `MaxStreams` only.
+- Timeshift counting: a timeshift stream is the viewer's `Live` session with `Mode = Transcode` and counts against
+  `MaxStreams`, `MaxTranscodes` and `ServerMaxTranscodes`; a shared-stream viewer has `Mode = Live` and counts against
+  `MaxStreams` only. `SessionRules` counts a transcode by `Mode == Transcode` for every slot that is not `Preloaded`.
+  The switch goes through `ILiveSessions.SetModeAsync(LiveSessionMode)` (checks `MaxTranscodes` and
+  `ServerMaxTranscodes` when entering a timeshift); `AdvanceAsync` keeps the mode; `m6-livehls` implements it.
+- A channel session that ends `Revoked` makes the live player ask `now` again (404 = channel gone), never the sign-in
+  view; `Advanced` handling in `web/src/player/playbackMachine.ts` belongs to `m6-stitch`.
+- `ChannelAccess.CanSee(ItemViewer, ChannelAudience)`: admins and the owner always (also while stale, without library
+  access or above their age limit); otherwise not while `RatingStale`; then visibility (`AllUsers`, or member of
+  `Selected`); then rating (no `MaxAge` = no limit, else `AgeRating <= MaxAge`; `HasUnrated` needs
+  `UnratedPolicy.Show`); then access to every non-clip library.
+- Client event `channel`: `ChannelClientEvent(ChannelId, Change, Audience?, Before?)`, payload
+  `{ type, channelId, change }`. `updated`/`programs` go to whoever passes `Audience`; `removed` to whoever passes
+  `Before` and not `Audience` (a null `Audience` passes nobody). A change that narrows the audience is published as
+  `updated` plus `removed` by `m6-schedule`, so the hub sends one payload to every recipient.
+- Settings: `LiveTv:DefaultTimeZone` empty = the zone of `SettingsLoadResult` (`Server:TimeZone`, then `TZ`, then UTC),
+  checked through `CronPlan.ResolveZone`; profile keys 1 to 32 characters `[A-Za-z0-9_-]`, not `shift`; a configured
+  `Profiles` list replaces the defaults. A channel whose `ProfileKey` no longer exists uses the first profile
+  (`m6-livehls`). The runtime image carries IANA zone data (`tzdata` in the base image).
+- Admin fields as camelCase text: `liveTvCreators` (`admins`, `adminsAndAllowed`), `liveTvDefaultPlayback`
+  (`clientStitching`, `liveHls`) in `/server-settings`; `canCreateChannels` in `PATCH /users/{id}` and `UserView`
+  (audit `UserRestrictionsChanged`).
+- Direct item readers pre-registered in `ItemVisibilityTests` (binding class names): `Snugshelf.Data.LiveTv.LiveTvRows`,
+  `Snugshelf.Streaming.LiveTv.Schedule.ChannelScheduleBuilder` and `...ChannelRatingCalculator` (`m6-schedule`),
+  `Snugshelf.Scanning.Clips.ClipTagService` (`m6-clips`), `Snugshelf.Scanning.Chapters.ChapterBackfillJob`
+  (`m6-chapters`). Unused rows are struck by the M6 follow-up.
+- Known residual overlap: if `m6-stitch` and `m6-livehls` both need a new member on `ISessionRegistry`, the second
+  merge rebases on the first.
+
+**German terms:** the glossary in `docs/sprache.md` fixes the words for Live TV, channel, program, guide, schedule
+and filler; every UI text uses them.
 
 ### Entities (both providers, one migration `AddLiveTv`)
 
@@ -446,10 +580,10 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 | `SourcePosition` | `EntryId`, `Round` (int), `Index` (int), `RoundSeed` (long), `UpdatedAt` | key `EntryId` | `EntryId` CASCADE | none (no item FK) |
 | `FillerPreset` | `Id`, `OwnerUserId`, `Name`, `Role` (`PreRoll`, `MidRoll`, `PostRoll`, `Tail`, `Fallback`, `Ident`), `Condition` (`Always`, `KindChange`, `SeriesChange`), `MidRollMode?` (`Chapters`, `Interval`), `IntervalMinutes?` (5 to 120), `MinSpacingMinutes` (default 8), `ClipCount` (1 to 10), `Order` (`Shuffle`, `Random`, `Chronological`), `ClipLibraryId?`, `ClipTag?` (max 100) | index `OwnerUserId` | `OwnerUserId` RESTRICT; `ClipLibraryId` CASCADE | user deletion deletes the owner's presets not used by another owner's channel, otherwise moves them to that channel's owner |
 | `ChannelFiller` | `Id`, `ChannelId`, `Role`, `FillerPresetId`, `BlockId?` (null = channel-wide) | key `Id`; unique (`ChannelId`, `Role`) where `BlockId IS NULL`; unique (`ChannelId`, `Role`, `BlockId`) where `BlockId IS NOT NULL` | `ChannelId` CASCADE; `FillerPresetId` CASCADE; `BlockId` CASCADE | none |
-| `ChannelProgram` | `Id` (long), `ChannelId`, `StartsAt` (UTC), `EndsAt` (UTC), `ItemId?`, `MediaVersionId?`, `InPointTicks`, `OutPointTicks`, `Role` (`Content`, filler roles), `EntryId?`, `GroupId` (long: the content program a filler belongs to), `Title` (max 300) | unique (`ChannelId`, `StartsAt`); index `ItemId`; index (`ChannelId`, `EndsAt`) | `ChannelId` CASCADE; `ItemId` SET NULL; `MediaVersionId` SET NULL; `EntryId` SET NULL | purge: see "Removed while playing"; merge: repoints future rows to the target |
+| `ChannelProgram` | `Id` (long), `ChannelId`, `StartsAt` (UTC), `EndsAt` (UTC), `ItemId?`, `MediaVersionId?`, `InPointTicks`, `OutPointTicks`, `Role` (`Content`, filler roles), `EntryId?`, `GroupId` (long: assigned by the engine per channel, equal for a content program and its fillers; not a reference to `Id`), `Title` (max 300) | unique (`ChannelId`, `StartsAt`); index `ItemId`; index (`ChannelId`, `EndsAt`) | `ChannelId` CASCADE; `ItemId` SET NULL; `MediaVersionId` SET NULL; `EntryId` SET NULL | purge: see "Removed media, edits and access changes"; merge: repoints every row (past and future) to the target |
 | `MediaChapter` | `Id` (long), `MediaFileId`, `Index`, `StartTicks`, `EndTicks` (both part-local, from the start of the file), `Title?` (max 512) | unique (`MediaFileId`, `Index`) | `MediaFileId` CASCADE | none (file-level, follows `MediaFile`) |
 | `MediaFile.ChaptersProbedAt?` | marker so the backfill does not re-probe files without chapters | none | none | none |
-| `ClipTag` | `ItemId`, `Tag` (max 100, lower case), `Source` (`Folder`, `Manual`) | key (`ItemId`, `Tag`); index `Tag` | `ItemId` CASCADE | purge via cascade (still listed as a participant with no work, so the purge check sees it); merge: union of tags |
+| `ClipTag` | `ItemId`, `Tag` (max 100, lower case), `Source` (`Folder`, `Manual`) | key (`ItemId`, `Tag`); index `Tag` | `ItemId` CASCADE | purge: the Live TV participant deletes the rows of the purged items; merge: union of tags (target wins on a duplicate) |
 | `PlaybackSession` (changed) | new `ChannelId?`, `Role` (`Normal`, `Live`, `Preloaded`), `Mode` gains `Live`, `EndReason` gains `Advanced` | indexes as in "Sessions and history" | `ChannelId` SET NULL | existing participants |
 | `User` (changed) | new `CanCreateChannels` (bool, default false) | none | none | none |
 | `ServerSettings` (changed) | new `LiveTvCreators` (`Admins`, `AdminsAndAllowed`, default `Admins`), `LiveTvDefaultPlayback` (`ClientStitching`, `LiveHls`, default `ClientStitching`) | none | none | none |
@@ -510,9 +644,10 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 ### Removed media, edits and access changes
 
 - **A source item is removed while its program plays:**
-  - The item purge participant ends open channel sessions of that item with `Revoked`.
-  - It sets `ChannelProgram.ItemId` to null on the running and future rows, deletes the future rows, and enqueues
-    `RebuildFrom(now)`.
+  - The playback participant `streaming` revokes and deletes open channel sessions of that item like any session;
+    the Live TV participant does not touch sessions.
+  - The Live TV participant nulls `ItemId` and `MediaVersionId` of the running program only when it plays a purged
+    item, deletes every program with `StartsAt > now`, and records `RebuildFrom(now)`.
   - Live HLS: the channel run switches to the fallback filler at the next segment, so the timeline keeps its
     timing.
   - Client stitching: the player gets 404 for the removed item, asks `now`, and gets the fallback filler.
@@ -558,7 +693,7 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 
 ### Job, lock and event
 
-- **Job kind `channel-schedule`:** one per channel (`OnePerTarget`, `MergeWhileQueued`). Operations: `Extend` (to
+- **Job kind `channel-schedule`:** one per channel (`MergeWhileQueued` only, D136). Operations: `Extend` (to
   the horizon), `RebuildFrom(at)`, `Reset`, `Recompute` (rating and `ChannelLibrary` only).
   - It runs after every program boundary of a channel with a viewer, every 15 minutes for all channels, and on the
     triggers above.
@@ -585,10 +720,10 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 | `POST /channels/{id}/reset` | none | 202 (job id) | 404, 403 |
 | `PUT /channels/{id}/logo` | PNG or WebP body, at most 1 MiB and 1024 px per side | 200 `{ logoUrl }` | 404, 403 `channel.edit_forbidden`, 413 `logo.too_large`, 415 `logo.unsupported` |
 | `DELETE /channels/{id}/logo` | none | 204 | 404, 403 |
-| `GET /channels/{id}/logo?v={hash}` | none | the image, `Cache-Control: public, max-age=31536000, immutable` | 404 |
+| `GET /channels/{id}/logo?v={hash}` | none | the image, `Cache-Control: private, max-age=31536000, immutable` | 404 |
 | `GET /channels/{id}/now` | `at?` (UTC, default server time) | `NowView`: `serverTime`, `program` (`ProgramView`: `id`, `itemId?`, `title`, `role`, `startsAt`, `endsAt`, `inPointMs`, `outPointMs`), `offsetMs`, `next` | 404, 503 `channel.schedule_pending` (job enqueued) |
 | `GET /guide` | `from`, `to` (at most 24 h), `channelIds?` | `GuideChannel[]` with `programs[]` (content programs; fillers folded into their group) | 400 `request.invalid` |
-| `POST /channels/{id}/play` | `deviceId`, `mode?`, `profile?` | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
+| `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
 | `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
 | `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | 403 `channel.create_forbidden`, 404, 409 |
 | `PUT /clips/{itemId}/tags` | `string[]` | `string[]` | 404, 403 (admins and channel creators) |
@@ -633,14 +768,17 @@ session; nothing new.
 ### Endpoint files and WebUI area (wave 0 skeleton)
 
 - **Server:**
-  - `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `GuideEndpoints.cs`, `LiveStreamEndpoints.cs` and
-    `FillerPresetEndpoints.cs`.
-  - Contracts in `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs` (error codes, DTOs, `ILiveTvChannels`,
-    `IChannelSchedule`, `IChannelRuns`).
+  - `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `ChannelPlayEndpoints.cs`, `GuideEndpoints.cs`,
+    `LiveStreamEndpoints.cs`, `FillerPresetEndpoints.cs` and `ClipEndpoints.cs` (D136), wired in `SnugshelfHost`.
+  - Contracts in `src/Snugshelf.Core/LiveTv/` (`LiveTvContracts.cs`: error codes, interfaces `ILiveTvChannels`,
+    `IChannelSchedule`, `IChannelRuns`, `IChannelPlayHandler`, `IChannelScheduleRequests`, job parameters;
+    `LiveTvViews.cs`: DTOs; `ChannelAccess.cs`).
   - The engine belongs to `m6-schedule`; channel runs belong to `m6-livehls` (new folder
     `src/Snugshelf.Streaming/LiveTv/`).
-- **WebUI:** area `web/src/livetv/` (next to `browse/`, `playlists/`) with routes `/livetv` (channel list and guide) and `/livetv/{id}`
-  (player), plus the admin and owner editors in `m6-web`.
+- **WebUI** (D136): area `livetv` (`web/src/livetv/`, route `/livetv`, channel list, guide and the admin and owner
+  editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, `m6-stitch`, with
+  `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`). Both are placeholders without a navigation entry
+  after wave 0. Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
 
 ### Exit criterion "tune-in within 1 s"
 

@@ -74,12 +74,12 @@ export interface paths {
         };
         /**
          * Settings of the server that admins change at runtime.
-         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all).
+         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default.
          */
         get: operations["getServerSettings"];
         /**
          * Replace the server settings.
-         * @description 400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds. Fields other than metadataLanguage may be left out and keep their value. A change does not refresh metadata, run a library refresh for that.
+         * @description 400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text. Fields other than metadataLanguage may be left out and keep their value. A change does not refresh metadata, run a library refresh for that.
          */
         put: operations["replaceServerSettings"];
         post?: never;
@@ -149,6 +149,7 @@ export interface paths {
          *     - `import-progress`: progress and counters of an import run or rematch. Admins only.
          *     - `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.
          *     - `cleanup-run`: cleanup rule run started, paused or finished. Admins only.
+         *     - `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.
          */
         get: operations["getEvents"];
         put?: never;
@@ -611,6 +612,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/channels/{id}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tune in to a channel on the device of the access token. Live HLS answers live (viewer id and signed playlist URL), client stitching answers stitch (the current program and the decide result of its session at the planned offset).
+         * @description mode overrides the effective playback mode, profile picks a live HLS profile, deviceProfile is required for client stitching. 404 channel.not_found. 409 livetv.bitrate_limit (no profile below maxRemoteBitrate). 429 playback.limit_reached, livetv.capacity (no channel run can start).
+         */
+        post: operations["playChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Content programs from from to to (UTC, at most 24 h) of the channels the user may see, or of channelIds; fillers are folded into their content program.
+         * @description 400 request.invalid (window missing, reversed or longer than 24 h).
+         */
+        get: operations["getGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clips/{itemId}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the manual tags of a clip item; returns all tags of the clip. Admins and channel creators.
+         * @description 400 request.invalid. 403 channel.create_forbidden. 404 item.not_found (unknown, invisible or not a clip).
+         */
+        put: operations["replaceClipTags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -833,7 +894,7 @@ export interface paths {
         head?: never;
         /**
          * Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
-         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
+         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. canCreateChannels lets the user create Live TV channels while the server setting liveTvCreators is adminsAndAllowed. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -2219,6 +2280,316 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Channels the user may see, by number, each with the running and the next content program. */
+        get: operations["listChannels"];
+        put?: never;
+        /**
+         * Create a channel. Without number the next free one, without timeZone LiveTv:DefaultTimeZone.
+         * @description 400 request.invalid. 403 channel.create_forbidden (not an admin and not allowed by liveTvCreators and canCreateChannels). 409 channel.number_taken.
+         */
+        post: operations["createChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A channel with canEdit and its logo URL signed for the caller.
+         * @description 404 channel.not_found (also for a channel the caller may not see).
+         */
+        get: operations["getChannel"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a channel with its schedule, programs and logo; open sessions of it end.
+         * @description 403 channel.edit_forbidden. 404 channel.not_found.
+         */
+        delete: operations["deleteChannel"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a channel with the version last read. Missing fields stay, clear names nullable fields to empty; ownerUserId admins only.
+         * @description 400 request.invalid (also an unknown name in clear). 403 channel.edit_forbidden. 404 channel.not_found. 409 channel.version_conflict, channel.number_taken.
+         */
+        patch: operations["updateChannel"];
+        trace?: never;
+    };
+    "/api/v1/channels/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The editable schedule: blocks with entries and fillers, channel-wide fillers and the schedule version. Owner and admins only.
+         * @description 403 channel.edit_forbidden. 404 channel.not_found.
+         */
+        get: operations["getChannelSchedule"];
+        /**
+         * Replace the whole schedule with the version last read; programs are rebuilt from the end of the running one.
+         * @description 400 schedule.invalid (with field paths). 403 channel.edit_forbidden, channel.source_forbidden. 404 channel.not_found. 409 channel.version_conflict.
+         */
+        put: operations["replaceChannelSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set every source position back to the start and rebuild from now: 202 { jobId } (job channel-schedule).
+         * @description 403 channel.edit_forbidden. 404 channel.not_found.
+         */
+        post: operations["resetChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo image. Use logoUrl (v and st from a signed URL with a time window), no header. Cache-Control: private, max-age=31536000, immutable.
+         * @description 404 channel.not_found (also an invalid or expired signature, or a channel the signer may not see).
+         */
+        get: operations["getChannelLogo"];
+        /**
+         * Replace the logo with a PNG or WebP body of at most 1 MiB and 1024 px per side. Returns the new signed logo URL.
+         * @description 403 channel.edit_forbidden. 404 channel.not_found. 413 logo.too_large. 415 logo.unsupported.
+         */
+        put: operations["setChannelLogo"];
+        post?: never;
+        /**
+         * Remove the logo.
+         * @description 403 channel.edit_forbidden. 404 channel.not_found.
+         */
+        delete: operations["deleteChannelLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{id}/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The program at the server time (or at, UTC), the offset into it in ms and the next program. Reads one materialized row.
+         * @description 404 channel.not_found. 503 channel.schedule_pending (no program at that time yet, a channel-schedule job is enqueued).
+         */
+        get: operations["getChannelNow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/filler-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own filler presets; admins see all. */
+        get: operations["listFillerPresets"];
+        put?: never;
+        /**
+         * Create a filler preset. minSpacingMinutes defaults to 8.
+         * @description 400 request.invalid. 403 channel.create_forbidden.
+         */
+        post: operations["createFillerPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/filler-presets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A filler preset with canEdit.
+         * @description 404 filler_preset.not_found.
+         */
+        get: operations["getFillerPreset"];
+        /**
+         * Replace a filler preset with the version last read; channels using it rebuild their future programs.
+         * @description 400 request.invalid. 403 channel.create_forbidden. 404 filler_preset.not_found. 409 filler_preset.version_conflict.
+         */
+        put: operations["replaceFillerPreset"];
+        post?: never;
+        /**
+         * Delete a filler preset and its assignments; channels using it rebuild their future programs.
+         * @description 403 channel.create_forbidden. 404 filler_preset.not_found.
+         */
+        delete: operations["deleteFillerPreset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/{lt}/{profile}/live.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sliding-window live playlist of a channel and profile, EXT-X-PROGRAM-DATE-TIME on every segment.
+         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         */
+        get: operations["getLivePlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/{lt}/{profile}/{initHash}/init.mp4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Init segment of a channel and profile; initHash changes with the stream parameters.
+         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         */
+        get: operations["getLiveInit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/{lt}/{profile}/seg/{mediaSequence}.m4s": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Media segment by media sequence number, counted from the channel epoch.
+         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found (outside the kept window).
+         */
+        get: operations["getLiveSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/{lt}/shift/{rev}/live.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live playlist of the viewer's timeshift stream after a long pause; rev is the revision of its decision.
+         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found (also an outdated revision).
+         */
+        get: operations["getTimeshiftPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/{lt}/shift/{rev}/{initHash}/init.mp4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Init segment of the viewer's timeshift stream.
+         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         */
+        get: operations["getTimeshiftInit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/{lt}/shift/{rev}/seg/{n}.m4s": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Media segment of the viewer's timeshift stream.
+         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         */
+        get: operations["getTimeshiftSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2375,6 +2746,120 @@ export interface components {
             currentPassword: null | string;
             newPassword: null | string;
         };
+        ChannelCreate: {
+            name: string;
+            visibility: components["schemas"]["ChannelVisibility"];
+            playback: components["schemas"]["ChannelPlayback"];
+            profileKey: string;
+            subtitleRule: components["schemas"]["ChannelSubtitleRule"];
+            /** Format: int32 */
+            number?: null | number | string;
+            memberIds?: null | string[];
+            timeZone?: null | string;
+            /** Format: int32 */
+            roundStartMinutes?: null | number | string;
+            audioLanguage?: null | string;
+            subtitleLanguage?: null | string;
+            description?: null | string;
+            lowProfileKey?: null | string;
+            logoPosition?: null | components["schemas"]["LogoPosition"];
+            logoMode?: null | components["schemas"]["LogoMode"];
+        };
+        ChannelFillerView: {
+            role: components["schemas"]["FillerRole"];
+            /** Format: uuid */
+            fillerPresetId: string;
+        };
+        ChannelPatch: {
+            /** Format: int64 */
+            version: number | string;
+            name?: null | string;
+            /** Format: int32 */
+            number?: null | number | string;
+            visibility?: null | components["schemas"]["ChannelVisibility"];
+            memberIds?: null | string[];
+            playback?: null | components["schemas"]["ChannelPlayback"];
+            timeZone?: null | string;
+            /** Format: int32 */
+            roundStartMinutes?: null | number | string;
+            profileKey?: null | string;
+            audioLanguage?: null | string;
+            subtitleRule?: null | components["schemas"]["ChannelSubtitleRule"];
+            subtitleLanguage?: null | string;
+            description?: null | string;
+            lowProfileKey?: null | string;
+            logoPosition?: null | components["schemas"]["LogoPosition"];
+            logoMode?: null | components["schemas"]["LogoMode"];
+            /** Format: uuid */
+            ownerUserId?: null | string;
+            clear?: null | string[];
+        };
+        /** @enum {unknown} */
+        ChannelPlayback: "default" | "clientStitching" | "liveHls";
+        ChannelPlayRequest: {
+            mode?: null | components["schemas"]["LiveTvPlayback"];
+            profile?: null | string;
+            deviceProfile?: null | components["schemas"]["DeviceProfile"];
+            /** Format: int64 */
+            maxBitrate?: null | number | string;
+            uiLanguage?: null | string;
+        };
+        ChannelPlayResponse: {
+            mode: components["schemas"]["LiveTvPlayback"];
+            live?: null | components["schemas"]["LivePlay"];
+            stitch?: null | components["schemas"]["StitchPlay"];
+        };
+        /** @enum {unknown} */
+        ChannelSubtitleRule: "off" | "forced" | "language";
+        ChannelSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            name: string;
+            logoUrl: null | string;
+            /** Format: int32 */
+            ageRating: null | number | string;
+            now: null | components["schemas"]["ProgramView"];
+            next: null | components["schemas"]["ProgramView"];
+        };
+        ChannelView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            name: string;
+            description: null | string;
+            /** Format: uuid */
+            ownerUserId: string;
+            visibility: components["schemas"]["ChannelVisibility"];
+            memberIds: string[];
+            playback: components["schemas"]["ChannelPlayback"];
+            timeZone: string;
+            /** Format: int32 */
+            roundStartMinutes: null | number | string;
+            profileKey: string;
+            lowProfileKey: null | string;
+            audioLanguage: null | string;
+            subtitleRule: components["schemas"]["ChannelSubtitleRule"];
+            subtitleLanguage: null | string;
+            logoUrl: null | string;
+            logoPosition: components["schemas"]["LogoPosition"];
+            logoMode: components["schemas"]["LogoMode"];
+            /** Format: int32 */
+            ageRating: null | number | string;
+            hasUnrated: boolean;
+            ratingStale: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            version: number | string;
+            canEdit: boolean;
+        };
+        /** @enum {unknown} */
+        ChannelVisibility: "private" | "allUsers" | "selected";
         /** @enum {unknown} */
         CleanupAction: "notifyOnly" | "moveToTrash" | "deleteViaArr" | "deleteFiles" | null;
         CleanupBadge: {
@@ -2594,6 +3079,8 @@ export interface components {
         };
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
+        /** @enum {unknown} */
+        DayOfWeek: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
         DecideRequest: {
             /** Format: uuid */
             itemId: string;
@@ -2675,10 +3162,70 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        /** @enum {unknown} */
+        FillerCondition: "always" | "kindChange" | "seriesChange";
+        /** @enum {unknown} */
+        FillerOrder: "shuffle" | "random" | "chronological";
+        FillerPresetInput: {
+            name: string;
+            role: components["schemas"]["FillerRole"];
+            condition: components["schemas"]["FillerCondition"];
+            /** Format: int32 */
+            clipCount: number | string;
+            order: components["schemas"]["FillerOrder"];
+            midRollMode?: null | components["schemas"]["MidRollMode"];
+            /** Format: int32 */
+            intervalMinutes?: null | number | string;
+            /** Format: int32 */
+            minSpacingMinutes?: null | number | string;
+            /** Format: uuid */
+            clipLibraryId?: null | string;
+            clipTag?: null | string;
+            /** Format: int64 */
+            version?: null | number | string;
+        };
+        FillerPresetView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ownerUserId: string;
+            name: string;
+            role: components["schemas"]["FillerRole"];
+            condition: components["schemas"]["FillerCondition"];
+            midRollMode: null | components["schemas"]["MidRollMode"];
+            /** Format: int32 */
+            intervalMinutes: null | number | string;
+            /** Format: int32 */
+            minSpacingMinutes: number | string;
+            /** Format: int32 */
+            clipCount: number | string;
+            order: components["schemas"]["FillerOrder"];
+            /** Format: uuid */
+            clipLibraryId: null | string;
+            clipTag: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            version: number | string;
+            canEdit: boolean;
+        };
+        /** @enum {unknown} */
+        FillerRole: "preRoll" | "midRoll" | "postRoll" | "tail" | "fallback" | "ident";
         GpuView: {
             name: string;
             /** Format: int64 */
             memoryTotalBytes: number | string;
+        };
+        GuideChannel: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            name: string;
+            logoUrl: null | string;
+            programs: components["schemas"]["ProgramView"][];
         };
         HistoryBaselineRequest: {
             /** Format: date-time */
@@ -3008,7 +3555,7 @@ export interface components {
             blurHash: null | string;
         };
         /** @enum {unknown} */
-        ItemKind: "movie" | "show" | "season" | "episode";
+        ItemKind: "movie" | "show" | "season" | "episode" | "clip";
         ItemMatchInput: {
             provider: null | string;
             value: null | string;
@@ -3209,6 +3756,16 @@ export interface components {
             deleteJobId: null | string;
             settings: components["schemas"]["JsonObject"];
         };
+        LivePlay: {
+            /** Format: uuid */
+            viewerId: string;
+            url: string;
+            profile: string;
+            /** Format: date-time */
+            serverTime: string;
+        };
+        /** @enum {unknown} */
+        LiveTvPlayback: "clientStitching" | "liveHls";
         LoginRequest: {
             username: null | string;
             password: null | string;
@@ -3217,6 +3774,13 @@ export interface components {
             deviceName: null | string;
             platform: null | string;
             appVersion: null | string;
+        };
+        /** @enum {unknown} */
+        LogoMode: "always" | "intermittent";
+        /** @enum {unknown} */
+        LogoPosition: "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
+        LogoResult: {
+            logoUrl: string;
         };
         ManualMatchAssignment: {
             /** Format: uuid */
@@ -3250,6 +3814,16 @@ export interface components {
             /** Format: int32 */
             height: null | number | string;
             videoRange: null | string;
+        };
+        /** @enum {unknown} */
+        MidRollMode: "chapters" | "interval" | null;
+        NowView: {
+            /** Format: date-time */
+            serverTime: string;
+            program: components["schemas"]["ProgramView"];
+            /** Format: int64 */
+            offsetMs: number | string;
+            next: null | components["schemas"]["ProgramView"];
         };
         OwnUserUpdateRequest: {
             playbackPrefs: null | components["schemas"]["PlaybackPrefs"];
@@ -3286,7 +3860,7 @@ export interface components {
             bcp47: string;
         };
         /** @enum {unknown} */
-        PlaybackMode: "directPlay" | "remux" | "transcode";
+        PlaybackMode: "directPlay" | "remux" | "transcode" | "live";
         PlaybackPrefs: {
             audioLang?: null | string;
             subtitleMode?: null | components["schemas"]["SubtitleMode"];
@@ -3355,6 +3929,24 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        /** @enum {unknown} */
+        ProgramRole: "content" | "preRoll" | "midRoll" | "postRoll" | "tail" | "fallback" | "ident";
+        ProgramView: {
+            /** Format: int64 */
+            id: number | string;
+            /** Format: uuid */
+            itemId: null | string;
+            title: string;
+            role: components["schemas"]["ProgramRole"];
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            inPointMs: number | string;
+            /** Format: int64 */
+            outPointMs: number | string;
+        };
         ProgressRequest: {
             /** Format: int64 */
             positionTicks: number | string;
@@ -3418,6 +4010,52 @@ export interface components {
         ScanStartRequest: {
             folders?: null | string[];
         };
+        ScheduleBlockView: {
+            /** Format: uuid */
+            id: null | string;
+            name: null | string;
+            days: components["schemas"]["DayOfWeek"][];
+            /** Format: time */
+            startLocal: string;
+            entries: components["schemas"]["ScheduleEntryView"][];
+            fillers: components["schemas"]["ChannelFillerView"][];
+        };
+        ScheduleEntryView: {
+            /** Format: uuid */
+            id: null | string;
+            sourceKind: components["schemas"]["ScheduleSourceKind"];
+            /** Format: uuid */
+            sourceItemId: null | string;
+            /** Format: uuid */
+            sourcePlaylistId: null | string;
+            order: components["schemas"]["ScheduleOrder"];
+            playMode: components["schemas"]["SchedulePlayMode"];
+            /** Format: int32 */
+            count: null | number | string;
+            /** Format: int32 */
+            durationMinutes: null | number | string;
+            /** Format: time */
+            fixedStartLocal: null | string;
+            /** Format: int32 */
+            minRepeatDistance: null | number | string;
+            customTitle: null | string;
+            keepMultiPartTogether: boolean;
+            sourceTitle?: null | string;
+            /** @default false */
+            sourceForbidden: boolean;
+        };
+        /** @enum {unknown} */
+        ScheduleOrder: "chronological" | "shuffle" | "random";
+        /** @enum {unknown} */
+        SchedulePlayMode: "one" | "count" | "duration" | "flood";
+        /** @enum {unknown} */
+        ScheduleSourceKind: "movie" | "episode" | "season" | "show" | "playlist";
+        ScheduleView: {
+            blocks: components["schemas"]["ScheduleBlockView"][];
+            fillers: components["schemas"]["ChannelFillerView"][];
+            /** Format: int64 */
+            version: number | string;
+        };
         SearchResult: {
             items: components["schemas"]["ItemCard"][];
             episodes: components["schemas"]["ItemCard"][];
@@ -3431,6 +4069,8 @@ export interface components {
             themeVolume?: null | number | string;
             themeDownload?: null | boolean;
             featuredLibraryIds?: null | string[];
+            liveTvCreators?: null | string;
+            liveTvDefaultPlayback?: null | string;
         };
         ServerSettingsView: {
             metadataLanguage: string;
@@ -3442,9 +4082,11 @@ export interface components {
             themeVolume: number | string;
             themeDownload: boolean;
             featuredLibraryIds: string[];
+            liveTvCreators: string;
+            liveTvDefaultPlayback: string;
         };
         /** @enum {unknown} */
-        SessionEndReason: "stopped" | "timeout" | "replaced" | "revoked" | null;
+        SessionEndReason: "stopped" | "timeout" | "replaced" | "revoked" | "advanced" | null;
         /** @enum {unknown} */
         SessionState: "active" | "dormant" | "ended";
         SessionView: {
@@ -3495,6 +4137,12 @@ export interface components {
             clearRating: null | boolean;
             watchlist?: null | boolean;
         };
+        StitchPlay: {
+            now: components["schemas"]["NowView"];
+            decision: components["schemas"]["DecideResponse"];
+        };
+        /** Format: binary */
+        Stream: string;
         SubtitleFont: {
             url: string;
             names: string[];
@@ -3654,6 +4302,7 @@ export interface components {
             maxRemoteBitrate?: null | number | string;
             /** Format: int32 */
             maxKeepMarks?: null | number | string;
+            canCreateChannels?: null | boolean;
         };
         UserStateView: {
             watched: boolean;
@@ -3699,6 +4348,8 @@ export interface components {
             /** Format: int32 */
             maxKeepMarks?: null | number | string;
             themeMusic?: null | boolean;
+            /** @default false */
+            canCreateChannels: boolean;
         };
         VideoCodecProfile: {
             codec: string;
@@ -5315,6 +5966,199 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    playChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelPlayRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelPlayResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getGuide: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                channelIds?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideChannel"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    replaceClipTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": string[];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Forbidden */
             403: {
@@ -10999,6 +11843,1326 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelSummary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getChannelSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    replaceChannelSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleView"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    resetChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnqueueResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getChannelLogo: {
+        parameters: {
+            query?: {
+                v?: string;
+                st?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setChannelLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": components["schemas"]["Stream"];
+                "image/webp": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteChannelLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getChannelNow: {
+        parameters: {
+            query?: {
+                at?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NowView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listFillerPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerPresetView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createFillerPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillerPresetInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerPresetView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getFillerPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerPresetView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    replaceFillerPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillerPresetInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerPresetView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteFillerPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getLivePlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                lt: string;
+                profile: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getLiveInit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                lt: string;
+                profile: string;
+                initHash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getLiveSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                lt: string;
+                profile: string;
+                mediaSequence: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getTimeshiftPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                lt: string;
+                rev: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getTimeshiftInit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                lt: string;
+                rev: string;
+                initHash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getTimeshiftSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                lt: string;
+                rev: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

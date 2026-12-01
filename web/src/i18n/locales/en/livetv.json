@@ -1,0 +1,32 @@
+{
+  "livetv": {
+    "title": "Live TV",
+    "placeholder": "Your channels will be on air here soon, with the guide next to them."
+  },
+  "errors": {
+    "channel": {
+      "not_found": "This channel does not exist or you cannot see it.",
+      "create_forbidden": "You may not create channels. An admin can allow it.",
+      "number_taken": "This channel number is taken. Choose another one.",
+      "edit_forbidden": "Only the owner and admins can change this channel.",
+      "version_conflict": "The channel changed in the meantime. Reload it and try again.",
+      "source_forbidden": "The schedule uses a title from a shelf the owner cannot see.",
+      "schedule_pending": "No program is set for this time yet. Try again in a moment."
+    },
+    "schedule": {
+      "invalid": "The schedule is not valid. Check the marked fields."
+    },
+    "logo": {
+      "too_large": "The logo is too large: at most 1 MiB and 1024 pixels per side.",
+      "unsupported": "The logo must be a PNG or WebP image."
+    },
+    "livetv": {
+      "capacity": "No more channels can run right now. Try again later.",
+      "bitrate_limit": "This channel has no quality that fits your bandwidth limit."
+    },
+    "filler_preset": {
+      "not_found": "This filler preset does not exist.",
+      "version_conflict": "The filler preset changed in the meantime. Reload it and try again."
+    }
+  }
+}

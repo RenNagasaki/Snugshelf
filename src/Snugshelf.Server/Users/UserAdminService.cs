@@ -19,7 +19,8 @@ namespace Snugshelf.Server.Users;
 /// Ein User, wie ihn <c>/users</c> zeigt. Systemuser erscheinen nie. <see cref="MaxAge"/> leer = keine Grenze,
 /// <see cref="UnratedPolicy"/> (<c>hide</c>, <c>show</c>) wirkt nur mit <see cref="MaxAge"/>, beides ohne Wirkung bei Admins (D66 Punkt 5).
 /// Limits der Wiedergabe (D30, D39): leer oder 0 = unbegrenzt. <see cref="PlaybackPrefs"/> und <see cref="ThemeMusic"/>
-/// (D125) nur bei <c>/users/me</c> (D81).
+/// (D125) nur bei <c>/users/me</c> (D81). <see cref="CanCreateChannels"/>: may create Live TV channels while
+/// <c>liveTvCreators</c> is <c>adminsAndAllowed</c>.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -38,7 +39,8 @@ public sealed record UserView(
     long? MaxRemoteBitrate = null,
     PlaybackPrefs? PlaybackPrefs = null,
     int? MaxKeepMarks = null,
-    bool? ThemeMusic = null)
+    bool? ThemeMusic = null,
+    bool CanCreateChannels = false)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false)
     {
@@ -47,7 +49,7 @@ public sealed record UserView(
             user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy),
             user.MaxStreams, user.MaxTranscodes, user.MaxRemoteBitrate,
             withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null, user.MaxKeepMarks,
-            withPlaybackPrefs ? !user.ThemeMusicMuted : null);
+            withPlaybackPrefs ? !user.ThemeMusicMuted : null, user.CanCreateChannels);
     }
 }
 
@@ -63,7 +65,8 @@ public sealed record UserUpdate(
     int? MaxStreams = null,
     int? MaxTranscodes = null,
     long? MaxRemoteBitrate = null,
-    int? MaxKeepMarks = null);
+    int? MaxKeepMarks = null,
+    bool? CanCreateChannels = null);
 
 /// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
 public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
@@ -220,6 +223,7 @@ public sealed class UserAdminService(
         var transcodes = update.MaxTranscodes ?? user.MaxTranscodes;
         var bitrate = update.MaxRemoteBitrate ?? user.MaxRemoteBitrate;
         var keeps = update.MaxKeepMarks ?? user.MaxKeepMarks;
+        var channels = update.CanCreateChannels ?? user.CanCreateChannels;
         var detail = new JsonObject();
         if (maxAge != user.MaxAge)
             detail["maxAge"] = new JsonObject { ["from"] = user.MaxAge, ["to"] = maxAge };
@@ -235,6 +239,8 @@ public sealed class UserAdminService(
         // Kontingent der Behalten-Markierungen (DELETION_RULES §Ausnahmen, M4): 0 wie leer = unbegrenzt (D39).
         if (keeps != user.MaxKeepMarks)
             detail["maxKeepMarks"] = new JsonObject { ["from"] = user.MaxKeepMarks, ["to"] = keeps };
+        if (channels != user.CanCreateChannels)
+            detail["canCreateChannels"] = new JsonObject { ["from"] = user.CanCreateChannels, ["to"] = channels };
         if (detail.Count == 0)
             return false;
         user.MaxAge = maxAge;
@@ -243,6 +249,7 @@ public sealed class UserAdminService(
         user.MaxTranscodes = transcodes;
         user.MaxRemoteBitrate = bitrate;
         user.MaxKeepMarks = keeps;
+        user.CanCreateChannels = channels;
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.UserRestrictionsChanged, detail, user.Id, actorId, ip), time.GetUtcNow());
         return true;
     }

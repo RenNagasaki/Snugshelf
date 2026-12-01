@@ -12,6 +12,8 @@ internal sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Ser
     {
         builder.ToTable("ServerSettings");
         builder.Property(s => s.MetadataLanguage).HasMaxLength(MetadataLanguages.MaxLength);
+        builder.Property(s => s.LiveTvCreators).HasConversion<string>().HasMaxLength(16);
+        builder.Property(s => s.LiveTvDefaultPlayback).HasConversion<string>().HasMaxLength(16);
         builder.Property(s => s.FeaturedLibraryIds).HasMaxLength(8000).HasConversion(
             ids => string.Join(',', ids),
             text => text.Length == 0 ? new List<Guid>() : text.Split(',', StringSplitOptions.None).Select(Guid.Parse).ToList(),
@@ -25,6 +27,8 @@ internal sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Ser
             ThemeVolume = 50,
             ThemeDownload = false,
             FeaturedLibraryIds = [],
+            LiveTvCreators = LiveTvCreators.Admins,
+            LiveTvDefaultPlayback = LiveTvPlayback.ClientStitching,
             Version = 0,
         });
     }

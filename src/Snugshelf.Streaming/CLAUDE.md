@@ -4,7 +4,7 @@ Read before working on sessions, decision, transcode, `/files`, `/stream`, `/ses
 
 ## Data (wave 0a, D80)
 - **Entities** in `Core/Entities/Playback.cs`: `PlaybackSession` (entity, `IVersioned`), `PlaybackMode` and `SessionEndReason` (text), `UserShowPrefs` (key `(UserId, ShowId)`), `SubtitleMode` (text, values from D81). `User.MaxStreams`/`MaxTranscodes`/`MaxRemoteBitrate`/`PlaybackPrefs` (JSON text), `PlayEvent.PlaybackSessionId`.
-- **Configuration** `Data/Configurations/PlaybackConfigurations.cs`: FKs of the session all `RESTRICT`, partial unique index `IX_PlaybackSession_OpenPerDevice` (`"EndedAt" IS NULL`), `IX_PlayEvent_PerSession` (in `HistoryConfigurations`, FK `SET NULL`). `UserShowPrefs.ShowId` `CASCADE`, `UserId` `RESTRICT`.
+- **Configuration** `Data/Configurations/PlaybackConfigurations.cs`: FKs of the session `RESTRICT` except `ChannelId` (`SET NULL`, M6), partial unique indexes `IX_PlaybackSession_OpenPerDevice` (`"EndedAt" IS NULL AND "Role" <> 'Preloaded'`) and `IX_PlaybackSession_PreloadPerDevice` (`... "Role" = 'Preloaded'`, M6 wave 0, PLAYBACK "Live TV sessions"), `IX_PlayEvent_PerSession` (in `HistoryConfigurations`, FK `SET NULL`). `UserShowPrefs.ShowId` `CASCADE`, `UserId` `RESTRICT`.
 - **`Decision`** is JSON text without an FK to `MediaStream` (tracks drop out with a tombstone). 0b fixes the schema. No client IP in the DB.
 - **Migration `AddPlayback`:** The SQLite version attaches `PlayEvent.PlaybackSessionId` via `ALTER TABLE … ADD COLUMN … REFERENCES … ON DELETE SET NULL` (raw SQL), because `AddForeignKey` rebuilds the table outside the transaction (DATABASE.md "Migrations"). The snapshot contains the FK normally. `Down` of the SQLite version rebuilds (downgrade not supported).
 

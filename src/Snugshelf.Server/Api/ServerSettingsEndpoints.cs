@@ -21,14 +21,17 @@ public static class ServerSettingsEndpoints
             .WithDescription("metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. "
                 + "backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, "
                 + "themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id "
-                + "once, featuredLibraryIds limits the featured hub to these libraries (empty = all).")
+                + "once, featuredLibraryIds limits the featured hub to these libraries (empty = all). "
+                + "liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels "
+                + "(adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) "
+                + "is the playback of channels with playback default.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapPut("", ReplaceAsync)
             .WithName("replaceServerSettings")
             .WithSummary("Replace the server settings.")
             .WithDescription("400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, "
-                + "an unknown library in featuredLibraryIds. Fields other than metadataLanguage may be left out and keep their value. "
+                + "an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text. Fields other than metadataLanguage may be left out and keep their value. "
                 + "A change does not refresh metadata, run a library refresh for that.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)

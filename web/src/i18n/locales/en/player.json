@@ -9,6 +9,7 @@
       "not_playable": "There is nothing to play for this entry.",
       "parts_incompatible": "The parts of this movie do not match (different tracks) and cannot be played as one.",
       "parts_unavailable": "A part of this movie is missing right now. It plays only when all parts are there.",
+      "preload_invalid": "The next program could not be prepared because the current playback no longer exists. Start the channel again.",
       "profile_invalid": "This device sent an unsupported playback profile.",
       "selftest_failed": "The transcoding self-test found no working encoder for the configured hardware.",
       "session_conflict": "Playback started on this device at the same moment. Try again.",
@@ -48,7 +49,8 @@
     "modes": {
       "directPlay": "Direct Play",
       "remux": "Remux",
-      "transcode": "Transcode"
+      "transcode": "Transcode",
+      "live": "Live"
     },
     "status": {
       "starting": "Starting playback…",

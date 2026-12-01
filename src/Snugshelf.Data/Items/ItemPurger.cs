@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
@@ -18,12 +20,14 @@ namespace Snugshelf.Data.Items;
 /// <para>Locks: <c>scan:{lib}</c> und <c>cleanup-run</c>, bei <c>library-delete</c> dazu <c>trash</c>, über alle Batches.
 /// Dazu die Schlüssel der Teilnehmer (<see cref="IItemPurgeParticipant.LockKeysAsync"/>, ab M3.5 <c>import-source:{id}</c>).</para>
 /// </summary>
-public sealed class ItemPurger(
+public sealed partial class ItemPurger(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IEnumerable<IItemPurgeParticipant> participants,
     IJobLock locks,
     IImageFiles images,
     ISessionRegistry sessions,
+    IChannelScheduleRequests channelRequests,
+    ILogger<ItemPurger> logger,
     TimeProvider time) : IItemPurger
 {
     /// <summary>
@@ -113,6 +117,7 @@ public sealed class ItemPurger(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         sessions.ApplyEnded(db.SessionEndings.Drain());
+        await RequestChannelRebuildsAsync(db).ConfigureAwait(false);
         images.Delete(paths);
         return new PurgeResult(null, counters);
     }
@@ -169,6 +174,7 @@ public sealed class ItemPurger(
                 await db.Libraries.Where(l => l.Id == libraryId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 sessions.ApplyEnded(db.SessionEndings.Drain());
+                await RequestChannelRebuildsAsync(db).ConfigureAwait(false);
                 progress(1d);
                 return new PurgeResult(null, counters);
             }
@@ -177,11 +183,36 @@ public sealed class ItemPurger(
             await db.Items.Where(i => ids.Contains(i.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             sessions.ApplyEnded(db.SessionEndings.Drain());
+            await RequestChannelRebuildsAsync(db).ConfigureAwait(false);
             images.Delete(paths);
             deleted += ids.Count;
             progress(total == 0 ? 1d : Math.Min(0.99, (double)deleted / total));
         }
     }
+
+    /// <summary>
+    /// After a commit only: hands the rebuilds the participants recorded to <see cref="IChannelScheduleRequests"/> (D136).
+    /// The deletion is already committed, so a failure is logged and never reaches the caller.
+    /// </summary>
+    private async Task RequestChannelRebuildsAsync(SnugshelfDbContext db)
+    {
+        var requests = db.ChannelRebuilds.Drain();
+        if (requests.Count == 0)
+            return;
+        try
+        {
+            await channelRequests.RequestAsync(requests, CancellationToken.None).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // The purge is committed; a missed rebuild is caught up by the next schedule operation.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            LogRebuildRequestFailed(logger, e, requests.Count);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not request the rebuild of {Count} channels after a hard deletion")]
+    private static partial void LogRebuildRequestFailed(ILogger logger, Exception exception, int count);
 
     private static PurgeResult Refused(string code, string message) => new(new PurgeRefusal(code, message), new PurgeCounters());
 

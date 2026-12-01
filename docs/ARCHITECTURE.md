@@ -205,6 +205,8 @@ The client reports progress every ~10 s via `POST /api/v1/sessions/{id}/progress
   | `PasswordResetCode` | delete |
   | `Playlist`, `PlaylistEntry` | delete (D123, private playlists without value for others) |
   | `WatchlistWish` | delete (D127, own watchlist from Discover) |
+  | `Channel` (`OwnerUserId`) with `ChannelMember`, `ChannelLibrary`, `ScheduleBlock`, `ScheduleEntry`, `SourcePosition`, `ChannelFiller`, `ChannelProgram` | step `livetv` (order 15, M6 D136): open sessions of the user's channels end `Revoked`, then the channels are deleted with their cascades. `ChannelMember` rows of the user in other channels go by cascade, without an event |
+  | `FillerPreset` (`OwnerUserId`) | delete, unless another owner's channel uses it: then it moves to the owner of the earliest-created such channel (ties by channel id), even without access to its clip library (the editor warns) |
   | `Invitation` (`CreatedBy`), `AdminNotice` (`AcknowledgedBy`), `DeviceCode` (`ApprovedBy`, M5) | `null`, open invitations stay valid |
   | `ImportAccountMap` | `UserId = null` ("skip") |
   | `SecurityAudit` (`UserId`, `ActorId`), `CleanupAuditEntry` (`ActorId`) | to `null`, stays for the retention period (`Audit:RetentionDays`, `Cleanup:AuditRetentionDays`). Existing rows of the user get the audit pseudonym in `Detail.subject` (he was `UserId`) or in `Detail.actor` (he was `ActorId`). This keeps it recognizable whether he was the affected party or the actor, even if both are deleted later |
@@ -222,6 +224,7 @@ The client reports progress every ~10 s via `POST /api/v1/sessions/{id}/progress
   | Deletion candidate (new, kept, released) | like item events |
   | Deletion run, scan progress, jobs, import progress (`import-progress`, run and re-match), `notice` | admins only |
   | `server-updated`, `resync` | all signed-in users |
+  | Channel (`channel`, `updated`/`programs`/`removed`, M6 D136) | admins, the owner, and users who pass `ChannelAccess.CanSee` on the audience snapshot of the event (visibility, rating and unrated policy, access to every non-clip library; a stale rating only owner and admins). `removed` goes to whoever passed the audience before and does not pass it now; a narrowed audience is published as `updated` plus `removed` |
 - **SSE behind proxies:** headers `X-Accel-Buffering: no` and `Cache-Control: no-cache`, a heartbeat comment every 15 s (against idle timeouts, e.g. ~100 s at Cloudflare), event IDs with resumption via `Last-Event-ID`. The ID carries a boot ID as prefix. If the ID is unknown (restart, buffer overflowed), the server sends `resync`, and the client reloads its data. **Implementation (M0 T7):** the ID has the form `{Version}-{Boot}-{Nummer}` (version = 8 hex characters from the hash of the build version including commit, boot new on every start), the buffer holds the last 1000 events. `resync` and `server-updated` carry the current position as ID so that the client afterwards continues reading without a gap. A stream that is 256 events behind is closed (the client resumes via `Last-Event-ID`). Code: `src/Snugshelf.Server/Events/`. Example configurations in `deploy/proxy/`.
 - **Versions:** `system/info` reports `minClientVersion`. If the server version changes, the server sends `server-updated`, and the SPA reloads. This is detected without stored state by the version in the `Last-Event-ID` of the resumption, followed by `resync` (for apps that do not reload).
 - **Device code:** at least 8 characters, valid 10 min, rate limit on `/approve`. The confirmation page shows device name and IP.
@@ -308,6 +311,15 @@ The default port is **8420** (`SNUGSHELF__Http__Port`, D15). Settings come from 
 | `Cleanup:ActiveUserDays` | 90 | activity limit of the automatic counting set (D27), global |
 | `Cleanup:TrashRetentionDays` | 30 | after that the trash is emptied (job `trash-purge`, DELETION_RULES) |
 | `Cleanup:AuditRetentionDays` | 365 | retention of the deletion audit (`CleanupAuditEntry`), ended `CleanupRun`s and finished `TrashEntry` rows (job `housekeeping`) |
+| `LiveTv:HorizonHours` | 48 | how far ahead channel programs are materialized, 6 to 168 (LIVE_TV) |
+| `LiveTv:MaxActiveChannels` | 0 (= floor(cores / 2), at least 1) | live HLS channel runs at once, 0 to 64 |
+| `LiveTv:AheadSeconds` / `LiveTv:LeadSeconds` | 18 / 3 | live HLS encodes this far ahead (6 to 60) and starts the next program this early (1 to 30) |
+| `LiveTv:IdleSeconds` | 60 | a channel run stops this long after its last viewer, 10 to 600 |
+| `LiveTv:SegmentSeconds` / `LiveTv:WindowSegments` / `LiveTv:KeepSegments` | 6 / 6 / 2 | live HLS segment length (2 to 10), playlist window (3 to 30), segments kept behind the window (0 to 30) |
+| `LiveTv:PreloadLeadSeconds` / `LiveTv:PreloadTimeoutSeconds` | 10 / 120 | client stitching preloads the next program this early (3 to 60); an unpromoted preloaded session ends `Timeout` after (30 to 600) |
+| `LiveTv:DefaultTimeZone` | empty (= the zone of `Server:TimeZone`, then `TZ`, then UTC) | IANA zone of new channels, checked through `CronPlan.ResolveZone` |
+| `LiveTv:Profiles` | `1080p` (1920x1080, 25 fps, 8 Mbit/s), `720p` (1280x720, 25 fps, 3.5 Mbit/s) | live HLS output profiles, 1 to 8, key 1 to 32 characters `[A-Za-z0-9_-]`, not `shift` (path segment next to the timeshift form), size, fps and bitrate > 0, audio fixed AAC 48 kHz stereo 160 kbit/s. A configured list replaces the defaults |
+| `LiveTv:Loudnorm` | true | loudness normalization of live HLS |
 | `Jobs:NightlyCron` | `0 3 * * *` | start time of the nightly chain in `Server:TimeZone`: `backup` -> `housekeeping` -> `trash-purge` -> `cleanup-import-orphans` -> `db-maintenance`, one after another. If `backup` fails, `housekeeping` and `trash-purge` are skipped that night (D57, DATA_MODEL). Fixed list in the host, members without a handler are skipped (D66) |
 | `Jobs:RetentionDays` | 30 | retention of ended `Job` rows and `ImportRun` reports, the most recent run per source and every run with an open baseline confirmation stay (job `housekeeping`) |
 | `Backup:KeepCount` | 14 | number of retained backup archives (DATABASE) |
@@ -340,6 +352,7 @@ The default port is **8420** (`SNUGSHELF__Http__Port`, D15). Settings come from 
 |---|---|---|
 | 10 | `backup` | Job `backup`. Scheduled `cleanup-run`/`import-run` take and release it only to wait for a running backup (D57) |
 | 20 | `scan:{libraryId}` | `scan` (full and partial scan), `metadata-refresh`, `item-purge`, `library-delete`, `PUT /libraries/{id}` on removed folders (there without waiting: busy -> 409 `library.busy`) |
+| 25 | `channel:{channelId}` | `channel-schedule`, channel and schedule edits, item purge and merge for affected channels (participant `livetv`, M6 D135/D136). User deletion runs under `admin-set` and cannot take it; the schedule job treats a channel that vanished during its run as done |
 | 30 | `cleanup-run` | `cleanup-run` (run lock, global, releases it between candidates and while waiting for an import source), `item-purge`, `library-delete`, merging with an active candidate, folder removal and rule changes via `TryAcquire` (D106 (8)) |
 | 40 | `import-rematch` | `import-rematch` (at most one at a time, IMPORT) |
 | 50 | `import-source:{id}` | `import-run`, `import-rematch`, `IHistorySync`, `import-purge`, `cleanup-import-orphans`, `item-purge` and `library-delete` (every source with source items on the items **or** an `ImportSourceLibrary` row on the library, also without source items) |

@@ -6,6 +6,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
 using Snugshelf.Data.Cleanup;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Playlists;
 
 namespace Snugshelf.Data.Items;
@@ -124,6 +125,8 @@ public static class ItemPurgeServices
         // Wiedergabe (M3 Welle 0a, D80): Sessions und Spurwahl je Serie.
         services.AddSingleton<IItemPurgeParticipant, Playback.PlaybackPurgeParticipant>();
         services.AddSingleton<IItemMergeParticipant, Playback.PlaybackMergeParticipant>();
+        // Live TV (D136): after the playback participants, which end and delete channel sessions first.
+        services.AddSnugshelfLiveTvData();
         // Lösch-Regeln (M4 Welle 0a, D106): Kandidaten, Behalten-Markierungen, Papierkorb-Zeilen, Aufbewahrung, Export.
         services.AddSnugshelfCleanupData();
         // Playlists (D123): Einträge löschen bzw. ans Ziel hängen, Export.

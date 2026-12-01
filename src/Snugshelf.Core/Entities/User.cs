@@ -62,6 +62,9 @@ public sealed class User : Entity, IVersioned
     /// </summary>
     public bool ThemeMusicMuted { get; set; }
 
+    /// <summary>May create Live TV channels when <c>ServerSettings.LiveTvCreators</c> is <c>AdminsAndAllowed</c>.</summary>
+    public bool CanCreateChannels { get; set; }
+
     /// <summary>Systemuser wie <c>deleted</c> (D37): nie anmeldbar, nie in <c>/users</c>.</summary>
     public bool IsSystem { get; set; }
 

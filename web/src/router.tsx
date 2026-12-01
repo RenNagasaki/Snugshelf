@@ -15,6 +15,8 @@ import * as item from './routes/item';
 import * as itemEdit from './routes/item-edit';
 import * as itemState from './routes/item-state';
 import * as libraries from './routes/libraries';
+import * as liveTv from './routes/livetv';
+import * as liveTvPlayer from './routes/livetv-player';
 import * as metadata from './routes/metadata';
 import * as notices from './routes/notices';
 import * as people from './routes/people';
@@ -45,6 +47,8 @@ const areas = [
   itemState,
   jobs,
   libraries,
+  liveTv,
+  liveTvPlayer,
   metadata,
   notices,
   people,
@@ -70,6 +74,8 @@ const routeTree = rootRoute.addChildren([
   ...itemState.routes,
   ...jobs.routes,
   ...libraries.routes,
+  ...liveTv.routes,
+  ...liveTvPlayer.routes,
   ...metadata.routes,
   ...notices.routes,
   ...people.routes,

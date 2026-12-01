@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
+using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Server.Auth;
 using Snugshelf.Streaming.Sessions;
 using static Snugshelf.IntegrationTests.Playback.Sessions.SessionKit;
 
@@ -143,6 +145,57 @@ public sealed class SessionLimitTests(PostgresFixture postgres)
         Assert.Single(host.Service<IActiveSessions>().Snapshot());
         foreach (var response in responses)
             response.Dispose();
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_registry_counts_loaded_channel_sessions_by_their_role(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        await SetLimitsAsync(host, admin.UserId, maxStreams: 1);
+        var channelId = await AddChannelAsync(host, admin.UserId);
+
+        await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Preloaded, PlaybackMode.DirectPlay);
+        await host.RestartAsync(Ct);
+        var phone = await NewDeviceAsync(host, PlaybackHarness.AdminName);
+        var played = await DecideOkAsync(host, phone, media.ItemId);
+        using (var stop = await host.SendAsync(HttpMethod.Delete, $"/api/v1/sessions/{played.SessionId}", phone.AccessToken, Ct))
+            Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
+
+        await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Live, PlaybackMode.Live);
+        await host.RestartAsync(Ct);
+        var tablet = await NewDeviceAsync(host, PlaybackHarness.AdminName);
+        await AssertCodeAsync(await DecideAsync(host, tablet, media.ItemId), HttpStatusCode.TooManyRequests, PlaybackErrors.LimitReached);
+    }
+
+    private static async Task<Guid> AddChannelAsync(AuthHost host, Guid ownerId)
+    {
+        var now = host.Clock.GetUtcNow();
+        await using var db = await host.DbAsync(Ct);
+        var channel = new Channel
+        {
+            Number = 1, Name = "One", OwnerUserId = ownerId, Visibility = ChannelVisibility.AllUsers, Epoch = now, TimeZone = "UTC",
+            ProfileKey = "1080p", CreatedAt = now, UpdatedAt = now,
+        };
+        db.Channels.Add(channel);
+        await db.SaveChangesAsync(Ct);
+        return channel.Id;
+    }
+
+    /// <summary>Inserted directly, so only the registry load after a restart knows it.</summary>
+    private static async Task AddOpenChannelSessionAsync(AuthHost host, AuthTokens device, PlaybackMedia media, Guid channelId,
+        PlaybackSessionRole role, PlaybackMode mode)
+    {
+        var now = host.Clock.GetUtcNow();
+        await using var db = await host.DbAsync(Ct);
+        db.PlaybackSessions.Add(new PlaybackSession
+        {
+            UserId = device.UserId, DeviceId = device.DeviceId, ItemId = media.ItemId, MediaVersionId = media.VersionId, Mode = mode,
+            Role = role, ChannelId = channelId, StartedAt = now, LastStreamedAt = now,
+        });
+        await db.SaveChangesAsync(Ct);
     }
 
     [Theory]

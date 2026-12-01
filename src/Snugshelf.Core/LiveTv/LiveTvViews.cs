@@ -1,0 +1,238 @@
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Playback;
+
+namespace Snugshelf.Core.LiveTv;
+
+/// <summary>
+/// One materialized program as clients see it (<c>ProgramView</c>). <see cref="Id"/> stays below 2^53. Points in ms
+/// relative to the start of the item.
+/// </summary>
+public sealed record ProgramView(
+    long Id,
+    Guid? ItemId,
+    string Title,
+    ProgramRole Role,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    long InPointMs,
+    long OutPointMs);
+
+/// <summary><c>GET /channels</c>: one row per visible channel with the running and the next content program.</summary>
+public sealed record ChannelSummary(
+    Guid Id,
+    int Number,
+    string Name,
+    string? LogoUrl,
+    int? AgeRating,
+    ProgramView? Now,
+    ProgramView? Next);
+
+/// <summary>
+/// A channel (LIVE_TV <c>Channel</c>). <see cref="Version"/> backs <c>PATCH</c>; the schedule version is only exposed as
+/// <see cref="ScheduleView.Version"/>. <see cref="LogoUrl"/> is signed per viewer.
+/// </summary>
+public sealed record ChannelView(
+    Guid Id,
+    int Number,
+    string Name,
+    string? Description,
+    Guid OwnerUserId,
+    ChannelVisibility Visibility,
+    IReadOnlyList<Guid> MemberIds,
+    ChannelPlayback Playback,
+    string TimeZone,
+    int? RoundStartMinutes,
+    string ProfileKey,
+    string? LowProfileKey,
+    string? AudioLanguage,
+    ChannelSubtitleRule SubtitleRule,
+    string? SubtitleLanguage,
+    string? LogoUrl,
+    LogoPosition LogoPosition,
+    LogoMode LogoMode,
+    int? AgeRating,
+    bool HasUnrated,
+    bool RatingStale,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    long Version,
+    bool CanEdit);
+
+/// <summary>
+/// <c>POST /channels</c>. Without <see cref="Number"/> the next free number; without <see cref="TimeZone"/>
+/// <c>LiveTv:DefaultTimeZone</c>.
+/// </summary>
+public sealed record ChannelCreate(
+    string Name,
+    ChannelVisibility Visibility,
+    ChannelPlayback Playback,
+    string ProfileKey,
+    ChannelSubtitleRule SubtitleRule,
+    int? Number = null,
+    IReadOnlyList<Guid>? MemberIds = null,
+    string? TimeZone = null,
+    int? RoundStartMinutes = null,
+    string? AudioLanguage = null,
+    string? SubtitleLanguage = null,
+    string? Description = null,
+    string? LowProfileKey = null,
+    LogoPosition? LogoPosition = null,
+    LogoMode? LogoMode = null);
+
+/// <summary>
+/// <c>PATCH /channels/{id}</c>: missing fields stay unchanged, <see cref="Clear"/> names nullable fields to empty
+/// (<see cref="ChannelClearableFields"/>). <see cref="OwnerUserId"/> admins only. <see cref="Version"/> is required.
+/// </summary>
+public sealed record ChannelPatch(
+    long Version,
+    string? Name = null,
+    int? Number = null,
+    ChannelVisibility? Visibility = null,
+    IReadOnlyList<Guid>? MemberIds = null,
+    ChannelPlayback? Playback = null,
+    string? TimeZone = null,
+    int? RoundStartMinutes = null,
+    string? ProfileKey = null,
+    string? AudioLanguage = null,
+    ChannelSubtitleRule? SubtitleRule = null,
+    string? SubtitleLanguage = null,
+    string? Description = null,
+    string? LowProfileKey = null,
+    LogoPosition? LogoPosition = null,
+    LogoMode? LogoMode = null,
+    Guid? OwnerUserId = null,
+    IReadOnlyList<string>? Clear = null);
+
+/// <summary>Names allowed in <see cref="ChannelPatch.Clear"/> (camelCase field names); an unknown name is 400 <c>request.invalid</c>.</summary>
+public static class ChannelClearableFields
+{
+    public const string Description = "description";
+    public const string RoundStartMinutes = "roundStartMinutes";
+    public const string LowProfileKey = "lowProfileKey";
+    public const string AudioLanguage = "audioLanguage";
+    public const string SubtitleLanguage = "subtitleLanguage";
+
+    public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Description, RoundStartMinutes, LowProfileKey, AudioLanguage, SubtitleLanguage,
+    };
+}
+
+/// <summary>
+/// The editable schedule of a channel (LIVE_TV <c>Schedule</c>), read and fully replaced. <see cref="Fillers"/> are
+/// channel-wide, block fillers sit in their block. <see cref="Version"/> is <c>Channel.ScheduleVersion</c>.
+/// </summary>
+public sealed record ScheduleView(
+    IReadOnlyList<ScheduleBlockView> Blocks,
+    IReadOnlyList<ChannelFillerView> Fillers,
+    long Version);
+
+/// <summary>
+/// A block in list order (the index). <see cref="Id"/> null on <c>PUT</c> = new block. <see cref="StartLocal"/> in the
+/// channel time zone.
+/// </summary>
+public sealed record ScheduleBlockView(
+    Guid? Id,
+    string? Name,
+    IReadOnlyList<DayOfWeek> Days,
+    TimeOnly StartLocal,
+    IReadOnlyList<ScheduleEntryView> Entries,
+    IReadOnlyList<ChannelFillerView> Fillers);
+
+/// <summary>
+/// An entry in list order. <see cref="Id"/> null on <c>PUT</c> = new entry; a kept id keeps its source position.
+/// <see cref="SourceTitle"/> and <see cref="SourceForbidden"/> are read-only (editor warning) and ignored on <c>PUT</c>.
+/// </summary>
+public sealed record ScheduleEntryView(
+    Guid? Id,
+    ScheduleSourceKind SourceKind,
+    Guid? SourceItemId,
+    Guid? SourcePlaylistId,
+    ScheduleOrder Order,
+    SchedulePlayMode PlayMode,
+    int? Count,
+    int? DurationMinutes,
+    TimeOnly? FixedStartLocal,
+    int? MinRepeatDistance,
+    string? CustomTitle,
+    bool KeepMultiPartTogether,
+    string? SourceTitle = null,
+    bool SourceForbidden = false);
+
+/// <summary>A filler preset assigned to a role, channel-wide or in a block. Its role must equal the preset's role.</summary>
+public sealed record ChannelFillerView(FillerRole Role, Guid FillerPresetId);
+
+/// <summary><c>GET /channels/{id}/now</c>: the program at the server time (or <c>at</c>), the offset into it and the next one.</summary>
+public sealed record NowView(
+    DateTimeOffset ServerTime,
+    ProgramView Program,
+    long OffsetMs,
+    ProgramView? Next);
+
+/// <summary>A channel in <c>GET /guide</c> with its content programs in the window.</summary>
+public sealed record GuideChannel(
+    Guid Id,
+    int Number,
+    string Name,
+    string? LogoUrl,
+    IReadOnlyList<ProgramView> Programs);
+
+/// <summary>
+/// <c>POST /channels/{id}/play</c>. The device comes from the access token like <c>decide</c>. <see cref="Mode"/> overrides
+/// the effective mode, <see cref="Profile"/> picks a live HLS profile; <see cref="DeviceProfile"/> (with
+/// <see cref="MaxBitrate"/> and <see cref="UiLanguage"/> as in <c>decide</c>) is required for client stitching.
+/// </summary>
+public sealed record ChannelPlayRequest(
+    LiveTvPlayback? Mode = null,
+    string? Profile = null,
+    DeviceProfile? DeviceProfile = null,
+    long? MaxBitrate = null,
+    string? UiLanguage = null);
+
+/// <summary>Answer of <c>play</c>: exactly one of <see cref="Live"/> and <see cref="Stitch"/>, per <see cref="Mode"/>.</summary>
+public sealed record ChannelPlayResponse(LiveTvPlayback Mode, LivePlay? Live = null, StitchPlay? Stitch = null);
+
+/// <summary>Live HLS: the viewer id of the <c>l1</c> token and the signed playlist URL.</summary>
+public sealed record LivePlay(Guid ViewerId, string Url, string Profile, DateTimeOffset ServerTime);
+
+/// <summary>Client stitching: the current program and the <c>decide</c> result of its session at the planned offset.</summary>
+public sealed record StitchPlay(NowView Now, DecideResponse Decision);
+
+/// <summary>A filler preset (LIVE_TV <c>FillerPreset</c>).</summary>
+public sealed record FillerPresetView(
+    Guid Id,
+    Guid OwnerUserId,
+    string Name,
+    FillerRole Role,
+    FillerCondition Condition,
+    MidRollMode? MidRollMode,
+    int? IntervalMinutes,
+    int MinSpacingMinutes,
+    int ClipCount,
+    FillerOrder Order,
+    Guid? ClipLibraryId,
+    string? ClipTag,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    long Version,
+    bool CanEdit);
+
+/// <summary>
+/// <c>POST</c> and <c>PUT /filler-presets[/{id}]</c> (full replace). <see cref="Version"/> is required on <c>PUT</c>;
+/// <see cref="MinSpacingMinutes"/> defaults to 8.
+/// </summary>
+public sealed record FillerPresetInput(
+    string Name,
+    FillerRole Role,
+    FillerCondition Condition,
+    int ClipCount,
+    FillerOrder Order,
+    MidRollMode? MidRollMode = null,
+    int? IntervalMinutes = null,
+    int? MinSpacingMinutes = null,
+    Guid? ClipLibraryId = null,
+    string? ClipTag = null,
+    long? Version = null);
+
+/// <summary>Answer of <c>PUT /channels/{id}/logo</c>: the new signed logo URL.</summary>
+public sealed record LogoResult(string LogoUrl);

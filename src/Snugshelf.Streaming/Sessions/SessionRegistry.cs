@@ -52,7 +52,7 @@ public sealed class SessionRegistry(
             {
                 var decision = PlaybackJson.ReadDecision(session.Decision) ?? new PlaybackDecision(session.Mode, [], null, null, null, false);
                 var loaded = new OpenSession(session.Id, session.UserId, session.DeviceId, session.ItemId, session.MediaVersionId, decision,
-                    session.IsRemote, session.PositionTicks, session.StartedAt, session.LastStreamedAt, session.PausedSince);
+                    session.IsRemote, session.PositionTicks, session.StartedAt, session.LastStreamedAt, session.PausedSince, session.Role);
                 _open[session.Id] = loaded with { Reported = StateOf(loaded, now) };
             }
         }
@@ -89,9 +89,10 @@ public sealed class SessionRegistry(
                 }
                 // Die eigene Session und jede offene desselben Devices (endet mit Replaced) zählen nicht mit (H-3).
                 var others = ActiveSlots(now, o => o.DeviceId != start.DeviceId);
-                if (!SessionRules.Allows(start.UserId, start.Decision.Mode, others, limits, Playback.ServerMaxTranscodes))
+                if (!SessionRules.Allows(new SessionSlot(start.UserId, start.Decision.Mode, PlaybackSessionRole.Normal), others, limits,
+                        Playback.ServerMaxTranscodes))
                     return LimitReached<SessionStarted>();
-                reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode);
+                reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode, PlaybackSessionRole.Normal);
                 _reserved.Add(reservation);
             }
 
@@ -126,7 +127,7 @@ public sealed class SessionRegistry(
                 var current = previous is not null && _open.TryGetValue(row.Id, out var open) ? open : previous;
                 session = new OpenSession(row.Id, row.UserId, row.DeviceId, row.ItemId, row.MediaVersionId, start.Decision, row.IsRemote,
                     start.PositionTicks is { } position ? Math.Max(0, position) : current?.PositionTicks ?? row.PositionTicks,
-                    row.StartedAt, now, current?.PausedSince ?? row.PausedSince, Reported: SessionState.Active);
+                    row.StartedAt, now, current?.PausedSince ?? row.PausedSince, row.Role, Reported: SessionState.Active);
                 _open[row.Id] = session;
                 kind = value.Kind;
             }
@@ -367,15 +368,17 @@ public sealed class SessionRegistry(
     private List<SessionSlot> ActiveSlots(DateTimeOffset now, Func<OpenSession, bool> include)
     {
         var slots = _open.Values.Where(o => include(o) && StateOf(o, now) == SessionState.Active)
-            .Select(o => new SessionSlot(o.UserId, o.Decision.Mode)).ToList();
-        slots.AddRange(_reserved.Select(r => new SessionSlot(r.UserId, r.Mode)));
+            .Select(Slot).ToList();
+        slots.AddRange(_reserved.Select(r => new SessionSlot(r.UserId, r.Mode, r.Role)));
         return slots;
     }
 
     /// <summary>Unter <c>_gate</c>: dürfte die ruhende Session wieder aktiv werden?</summary>
     private bool CanActivate(OpenSession open, DateTimeOffset now) =>
-        SessionRules.Allows(open.UserId, open.Decision.Mode, ActiveSlots(now, o => o.SessionId != open.SessionId),
+        SessionRules.Allows(Slot(open), ActiveSlots(now, o => o.SessionId != open.SessionId),
             _limits.GetValueOrDefault(open.UserId), Playback.ServerMaxTranscodes);
+
+    private static SessionSlot Slot(OpenSession open) => new(open.UserId, open.Decision.Mode, open.Role);
 
     private EndedSession? FindEnded(Guid sessionId) =>
         _ended.TryGetValue(sessionId, out var ended) && time.GetUtcNow() - ended.EndedAt <= IdleLimit ? ended : null;
@@ -418,11 +421,12 @@ public sealed class SessionRegistry(
         DateTimeOffset StartedAt,
         DateTimeOffset LastStreamedAt,
         DateTimeOffset? PausedSince,
+        PlaybackSessionRole Role,
         string? BlockedBy = null,
         SessionState Reported = SessionState.Active);
 
     /// <summary>Ein Start zwischen Limit-Prüfung und Commit (H-2).</summary>
-    private sealed record Reservation(Guid UserId, Guid DeviceId, PlaybackMode Mode);
+    private sealed record Reservation(Guid UserId, Guid DeviceId, PlaybackMode Mode, PlaybackSessionRole Role);
 
     private sealed record EndedSession(Guid UserId, Guid ItemId, PlaybackMode Mode, SessionEndReason Reason, DateTimeOffset EndedAt);
 }

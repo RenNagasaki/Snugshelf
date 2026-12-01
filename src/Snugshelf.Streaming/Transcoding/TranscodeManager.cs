@@ -97,7 +97,7 @@ public sealed partial class TranscodeManager(
 
     private readonly ConcurrentDictionary<Guid, SessionState> _sessions = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
-    private readonly Channel<TranscodeCommand> _commands = Channel.CreateUnbounded<TranscodeCommand>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<TranscodeCommand> _commands = System.Threading.Channels.Channel.CreateUnbounded<TranscodeCommand>(new UnboundedChannelOptions { SingleReader = true });
     private volatile TranscodingSelfTest? _selfTest;
     private int _hardwareNoticeRaised;
 

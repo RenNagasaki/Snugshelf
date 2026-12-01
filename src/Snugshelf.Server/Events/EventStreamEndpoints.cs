@@ -31,6 +31,7 @@ public static class EventStreamEndpoints
         - `import-progress`: progress and counters of an import run or rematch. Admins only.
         - `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.
         - `cleanup-run`: cleanup rule run started, paused or finished. Admins only.
+        - `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.
         """;
 
     public static RouteGroupBuilder MapEventStreamEndpoints(this RouteGroupBuilder api)

@@ -73,6 +73,9 @@ public sealed class MediaFile : Entity
     /// <summary>Laufzeit dieser Datei (ffprobe). <see cref="MediaVersion.Runtime"/> ist die Summe über die Teile (D88).</summary>
     public TimeSpan? Runtime { get; set; }
 
+    /// <summary>Set once chapters were probed, so the backfill does not probe files without chapters again.</summary>
+    public DateTimeOffset? ChaptersProbedAt { get; set; }
+
     public List<MediaStream> Streams { get; } = [];
 }
 

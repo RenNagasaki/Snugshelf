@@ -41,3 +41,9 @@ public sealed record CleanupCandidateChanged(Guid CandidateId, Guid ItemId, Guid
 /// <summary>Ein Lauf hat begonnen, wurde angehalten oder ist beendet (nach dem Commit). Daraus wird <c>cleanup-run</c> (nur Admins).</summary>
 public sealed record CleanupRunChanged(Guid RunId, Guid? RuleId, Snugshelf.Core.Entities.CleanupRunState State,
     Snugshelf.Core.Entities.CleanupPausedReason? PausedReason, int Items, long Bytes) : IDomainEvent;
+
+/// <summary>
+/// Clip tags of items changed (after the commit). Published by <c>m6-clips</c>, consumed by <c>m6-schedule</c> (rating
+/// recompute of channels whose filler presets pick by tag).
+/// </summary>
+public sealed record ClipTagsChanged(IReadOnlyList<Guid> ItemIds) : IDomainEvent;

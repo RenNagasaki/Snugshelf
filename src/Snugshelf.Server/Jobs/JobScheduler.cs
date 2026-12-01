@@ -39,7 +39,7 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
     private readonly IEventBus _events;
     private readonly TimeProvider _time;
     private readonly ILogger<JobScheduler> _logger;
-    private readonly Channel<Guid> _queue = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<Guid> _queue = System.Threading.Channels.Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
     private readonly SemaphoreSlim _enqueueLock = new(1, 1);
     private bool _accepting;
 

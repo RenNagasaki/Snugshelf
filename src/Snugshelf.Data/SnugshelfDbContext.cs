@@ -83,6 +83,12 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
     /// </summary>
     public Playback.ISessionEndings SessionEndings { get; } = new Playback.SessionEndings();
 
+    /// <summary>
+    /// Channel rebuilds recorded by purge participants in this context (D136); the caller drains them after the commit
+    /// and hands them to <c>IChannelScheduleRequests</c>.
+    /// </summary>
+    public LiveTv.IChannelRebuilds ChannelRebuilds { get; } = new LiveTv.ChannelRebuilds();
+
     public DbSet<UserShowPrefs> UserShowPrefs => Set<UserShowPrefs>();
 
     public DbSet<ImportSource> ImportSources => Set<ImportSource>();
@@ -126,6 +132,28 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
     public DbSet<WatchlistWish> WatchlistWishes => Set<WatchlistWish>();
 
     public DbSet<PlaylistEntry> PlaylistEntries => Set<PlaylistEntry>();
+
+    public DbSet<Channel> Channels => Set<Channel>();
+
+    public DbSet<ChannelMember> ChannelMembers => Set<ChannelMember>();
+
+    public DbSet<ChannelLibrary> ChannelLibraries => Set<ChannelLibrary>();
+
+    public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
+
+    public DbSet<ScheduleEntry> ScheduleEntries => Set<ScheduleEntry>();
+
+    public DbSet<SourcePosition> SourcePositions => Set<SourcePosition>();
+
+    public DbSet<FillerPreset> FillerPresets => Set<FillerPreset>();
+
+    public DbSet<ChannelFiller> ChannelFillers => Set<ChannelFiller>();
+
+    public DbSet<ChannelProgram> ChannelPrograms => Set<ChannelProgram>();
+
+    public DbSet<MediaChapter> MediaChapters => Set<MediaChapter>();
+
+    public DbSet<ClipTag> ClipTags => Set<ClipTag>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

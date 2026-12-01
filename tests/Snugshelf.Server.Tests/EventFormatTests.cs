@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Server.Events;
@@ -72,6 +73,10 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.CleanupRun] = (
             new CleanupRunClientEvent(D, null, CleanupRunState.Paused, CleanupPausedReason.Limits, 4, 5_000_000_000L),
             """{"runId":"0193a1b2-0000-7000-8000-00000000000d","ruleId":null,"state":"paused","pausedReason":"limits","items":4,"bytes":5000000000}"""),
+        [ClientEventTypes.Channel] = (
+            new ChannelClientEvent(A, ChannelChange.Removed, null,
+                new ChannelAudience(B, ChannelVisibility.Selected, new HashSet<Guid> { C }, 12, true, false, new HashSet<Guid> { D })),
+            """{"type":"channel","channelId":"0193a1b2-0000-7000-8000-00000000000a","change":"removed"}"""),
     };
 
     public static TheoryData<string> Types => [.. Cases.Keys];

@@ -372,7 +372,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - **Wave 3:** `m6-iptv` (M3U/XMLTV), depends on `m6-livehls` and the M5 API keys (`m5-devices`).
 
 - [x] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
-- [ ] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
+- [x] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
 - [ ] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
 - [ ] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
 - [ ] Channels: create permission by server setting (admins only or admins and allowed users), visibility private, all users or selected users, channel rating = highest rating of its content, hidden for viewers without access

@@ -78,6 +78,10 @@ public static class SettingsLoader
         settings.Backup.Path = string.IsNullOrWhiteSpace(resolved["Backup:Path"])
             ? Path.Combine(settings.Paths.Config, "backups")
             : FullPath(settings.Backup.Path);
+        // The binder appends configured list entries to the defaults; configured profiles replace them instead.
+        var profiles = resolved.GetSection("LiveTv:Profiles");
+        if (profiles.GetChildren().Any())
+            settings.LiveTv.Profiles = profiles.Get<List<LiveTvProfile>>() ?? [];
     }
 
     private static string FullPath(string path) => string.IsNullOrWhiteSpace(path) ? path : Path.GetFullPath(path);

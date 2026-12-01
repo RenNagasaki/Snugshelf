@@ -23,10 +23,14 @@ public static class JobKinds
     public const string StreamDetails = "stream-details";
     public const string Trickplay = "trickplay";
 
+    /// <summary>Schedule of one channel (LIVE_TV, D136): only <see cref="MergeWhileQueued"/>, not startable by admins.</summary>
+    public const string ChannelSchedule = "channel-schedule";
+
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
         DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
+        ChannelSchedule,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL, D127).</summary>
@@ -71,6 +75,7 @@ public static class JobKinds
             [ImportRematch] = Import.ImportRematchJobParameters.MergeJson,
             [MetadataRefresh] = Metadata.MetadataRefreshJobParameters.MergeJson,
             [Trickplay] = Playback.TrickplayJobParameters.MergeJson,
+            [ChannelSchedule] = LiveTv.ChannelScheduleJobParameters.MergeJson,
         };
 }
 
@@ -87,6 +92,9 @@ public static class JobTargetTypes
     public const string Item = "Item";
     public const string ImportSource = "ImportSource";
     public const string TrashEntry = "TrashEntry";
+
+    /// <summary>A Live TV channel (<c>channel-schedule</c>).</summary>
+    public const string Channel = "Channel";
 }
 
 /// <summary>
@@ -123,6 +131,12 @@ public interface IJobScheduler
     /// <c>false</c>, wenn der Job nicht (mehr) wartet. Ein <see cref="EnqueueAsync"/> desselben Ziels weckt ihn nicht.
     /// </summary>
     Task<bool> ReleaseWaitingAsync(Guid jobId, string? parameters, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a handler for <paramref name="kind"/> is registered. Callers that enqueue a kind a later plan implements
+    /// check this first, so no job ends <c>Failed</c> with <c>jobs.no_handler</c>.
+    /// </summary>
+    bool CanRun(string kind);
 }
 
 /// <summary>

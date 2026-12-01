@@ -35,6 +35,13 @@ public class ItemVisibilityTests
         ["Snugshelf.Import.Export.UserExporter"] = "Auskunft Art. 15, nur Items der eigenen Events und States, auch unsichtbare (m35-sources, D96)",
         ["Snugshelf.Data.Playback.PlaybackPurgeParticipant"] = "Prüfung der Route DELETE /libraries/{id} auf offene Sessions (D80), Admin",
         ["Snugshelf.Streaming.Playback.DecideFlow"] = "nur Staffel → Serie einer schon über VisibleItemsFor gelesenen Episode (D81, Spurwahl je Serie)",
+        // M6 wave 0 (D136, like M3.5 0b and M4 0b): names for m6-wave0 and the wave 1 plans fixed in advance, so no plan
+        // changes this file; unused rows are struck by the M6 follow-up.
+        ["Snugshelf.Data.LiveTv.LiveTvRows"] = "affected channels and library of purged or merged items, also removed ones (m6-wave0), purge/merge/job",
+        ["Snugshelf.Streaming.LiveTv.Schedule.ChannelScheduleBuilder"] = "materializes programs from every item of a source, independent of any viewer (m6-schedule), Job",
+        ["Snugshelf.Streaming.LiveTv.Schedule.ChannelRatingCalculator"] = "channel rating over every reachable item and clip, also ones no viewer sees (m6-schedule), Job",
+        ["Snugshelf.Scanning.Clips.ClipTagService"] = "clip tags from folders and manual tags of clip items (m6-clips), scan/admin and channel creators",
+        ["Snugshelf.Scanning.Chapters.ChapterBackfillJob"] = "chapters of every file without a probe marker (m6-chapters), Job",
         ["Snugshelf.Scanning.LibraryScanner"] = "Scan, Job",
         ["Snugshelf.Metadata.Refresh.MetadataRefresher"] = "Refresh und Match, Job",
         ["Snugshelf.Metadata.Refresh.MetadataRefreshJobHandler"] = "Refresh, Job",

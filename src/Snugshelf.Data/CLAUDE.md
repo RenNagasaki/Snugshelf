@@ -17,6 +17,11 @@ Moved from the root `CLAUDE.md` (M3.5 wave 0, character budget). Rules: `src/CLA
 ## Playlists (D123)
 - `Playlists/PlaylistParticipants.cs`, registered through `AddSnugshelfPlaylistData` from `AddSnugshelfItemPurge`: `PlaylistPurgeParticipant` (delete entries of the batch items, counter `playlists.entries`), `PlaylistMergeParticipant` (first delete the duplicate with the larger position, then re-attach, otherwise this violates the unique index `(PlaylistId, ItemId)`), `PlaylistUserDeletionStep` (order 40, in `CoreUserDeletionSteps.All`), `PlaylistExportPart` (`playlists`, scope `Full`, without `db.Items`). Entities in `Core/Entities/Playlist.cs`, configuration `Configurations/PlaylistConfigurations.cs`.
 
+## Live TV (M6 wave 0, D135/D136)
+- Tables in `Core/Entities/LiveTv.cs`, configuration `Configurations/LiveTvConfigurations.cs`, migration `AddLiveTv` (rows in DATA_MODEL "Live TV"). `Channel` collides with `System.Threading.Channels.Channel`: qualify.
+- `LiveTv/LiveTvParticipants.cs` (registered by `AddSnugshelfLiveTvData` from `AddSnugshelfItemPurge`, after the playback participants): `LiveTvPurgeParticipant` and `LiveTvMergeParticipant` (module `livetv`, lock keys `channel:{id}`, rules in LIVE_TV "Wave 0 decisions"), `LiveTvUserDeletionStep` (order 15), `LiveTvRows` (the only direct item reader, in `ItemVisibilityTests`). `PlaybackPurgeParticipant` ignores open sessions with `ChannelId` in `CheckAsync`.
+- Rebuild collector `db.ChannelRebuilds` (`LiveTv/ChannelRebuilds.cs`, like `SessionEndings`): participants record `(channelId, at)`, `ItemPurger` drains it after every commit into `IChannelScheduleRequests` (`LiveTv/ChannelScheduleRequests.cs`: lazy `IJobScheduler`, enqueues `channel-schedule` only when `CanRun`), never throws. Tests `IntegrationTests/LiveTv/` (both providers).
+
 ## DB layer and extension points
 
 Moved verbatim from the root `CLAUDE.md` (2026-11-30, baseline rollout).

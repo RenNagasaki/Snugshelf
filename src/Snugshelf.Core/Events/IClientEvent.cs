@@ -67,4 +67,7 @@ public static class ClientEventTypes
 
     /// <summary>Lauf einer Lösch-Regel begonnen, angehalten oder beendet (M4). Nur Admins.</summary>
     public const string CleanupRun = "cleanup-run";
+
+    /// <summary>Channel or its programs changed, or channel removed (M6). Whoever may see it (<c>ChannelAccess</c>); <c>removed</c> to who saw it before.</summary>
+    public const string Channel = "channel";
 }

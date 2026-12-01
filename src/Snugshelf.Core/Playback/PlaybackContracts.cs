@@ -48,10 +48,13 @@ public static class PlaybackErrors
     /// <summary>409: die Teile der Version haben nicht dieselben Spuren (Art und Codec je Index, D88).</summary>
     public const string PartsIncompatible = "playback.parts_incompatible";
 
+    /// <summary>409: <c>decide</c> with <c>preloadFor</c> of an unknown, ended or another device's session (LIVE_TV, D136).</summary>
+    public const string PreloadInvalid = "playback.preload_invalid";
+
     public static IReadOnlyList<string> All { get; } =
     [
         LimitReached, SessionNotReplaceable, SessionConflict, TranscodeSpace, SessionNotFound, SessionEnded, NotInSession,
-        VersionNotFound, StreamNotFound, NotPlayable, ProfileInvalid, PartsUnavailable, PartsIncompatible,
+        VersionNotFound, StreamNotFound, NotPlayable, ProfileInvalid, PartsUnavailable, PartsIncompatible, PreloadInvalid,
     ];
 }
 

@@ -1,10 +1,11 @@
 namespace Snugshelf.Core.Entities;
 
 /// <summary>
-/// Die technische Session einer Wiedergabe, live und abgeschlossen, nie Historie (DATA_MODEL, D30, D35, D80). Speichert
-/// die Entscheidung (<see cref="Mode"/>, <see cref="Decision"/>, <see cref="IsRemote"/>), damit ein Neustart (D32) und
-/// <c>decide</c> mit <c>sessionId</c> ohne Speicher auskommen. Höchstens eine offene Session je Device (partieller
-/// Unique-Index auf <see cref="DeviceId"/> mit <c>EndedAt IS NULL</c>). Keine Client-IP (nur im Speicher, D80).
+/// The technical session of a playback, live and ended, never history (DATA_MODEL, D30, D35, D80). Stores the decision
+/// (<see cref="Mode"/>, <see cref="Decision"/>, <see cref="IsRemote"/>) so a restart (D32) and <c>decide</c> with
+/// <c>sessionId</c> need no memory. At most one open session per device plus at most one open
+/// <see cref="PlaybackSessionRole.Preloaded"/> one (two partial unique indexes on <see cref="DeviceId"/>, D136). No client
+/// IP (memory only, D80).
 /// </summary>
 public sealed class PlaybackSession : Entity, IVersioned
 {
@@ -49,6 +50,14 @@ public sealed class PlaybackSession : Entity, IVersioned
 
     public SessionEndReason? EndReason { get; set; }
 
+    /// <summary>Live TV channel of this session, FK <c>SET NULL</c> (LIVE_TV, D136).</summary>
+    public Guid? ChannelId { get; set; }
+
+    /// <summary>Live HLS viewer id of the <c>l1</c> token, persisted so a restart keeps the token valid.</summary>
+    public Guid? ViewerId { get; set; }
+
+    public PlaybackSessionRole Role { get; set; }
+
     public long Version { get; set; }
 }
 
@@ -58,6 +67,9 @@ public enum PlaybackMode
     DirectPlay,
     Remux,
     Transcode,
+
+    /// <summary>Live TV viewer of a shared channel run, never its own transcode.</summary>
+    Live,
 }
 
 /// <summary>Warum eine Session endete (D35, als Text gespeichert).</summary>
@@ -74,6 +86,9 @@ public enum SessionEndReason
 
     /// <summary>Widerruf: Sperre, Generation, Reuse-Erkennung, Device, gelöschter User oder Item (D41, D80).</summary>
     Revoked,
+
+    /// <summary>A Live TV session passed a program boundary; the next session of the device took over.</summary>
+    Advanced,
 }
 
 /// <summary>

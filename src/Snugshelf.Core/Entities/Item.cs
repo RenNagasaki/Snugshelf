@@ -134,6 +134,7 @@ public enum ItemKind
     Show,
     Season,
     Episode,
+    Clip,
 }
 
 /// <summary>Herkunft von <see cref="Item.AddedAt"/> (D19, ARCHITECTURE §5 „Rangfolge statt Minimum“).</summary>

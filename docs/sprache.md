@@ -21,7 +21,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 - Technical and security terms stay literal: `Transcoding`, `Netzwerk`, `Port`, `HTTPS`, `Passwort`, `Zwei-Faktor`, `Audio`,
   `Untertitel`, `Qualität`, `Rolle`, `Rechte`.
 - Error messages first say what happened, then what you can do. The image at most in the noun.
-- Established terms stay: `Playlist`, `Watch Party`, `Live TV`, `Staffel`, `Folge`, `Trailer`.
+- Established terms stay: `Playlist`, `Watch Party`, `Live-TV`, `Staffel`, `Folge`, `Trailer`.
 - Destructive things are not played down: `löschen`, `abmelden`, `Server neu starten`. `Herausnehmen` only where nothing is deleted.
 - If a shelf term is ambiguous, the clear word applies.
 
@@ -56,6 +56,12 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Benutzer | role without admin rights | User |
 | Nicht zugeordnet | files without a match in the metadata | Ungematcht |
 | Zuordnung korrigieren | choose a metadata match manually | Fix-Match |
+| Live-TV | channels with a running program, the area `/livetv` | Live TV, Fernsehen |
+| Sender | a Live TV channel | Kanal |
+| Sendung | one program of a channel's timeline | Programm, Beitrag |
+| Programmübersicht | the guide of all channels over time | EPG, Fernsehprogramm, Guide |
+| Sendeplan | the editable schedule of a channel (blocks and entries) | Zeitplan, Programmplan |
+| Füllmaterial | clips that fill gaps between programs (filler) | Filler, Lückenfüller |
 
 ## English
 
@@ -84,3 +90,9 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Server-Einstellungen (administration) | Server settings | Settings |
 | Verwaltung | Administration, button `Admin` | |
 | Folge | episode | |
+| Live-TV | Live TV | |
+| Sender | channel | station |
+| Sendung | program | show (a series is a show) |
+| Programmübersicht | Guide | EPG, TV listings |
+| Sendeplan | schedule | |
+| Füllmaterial | filler | |

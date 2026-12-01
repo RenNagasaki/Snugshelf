@@ -9,6 +9,7 @@
       "not_playable": "Für diesen Eintrag gibt es nichts abzuspielen.",
       "parts_incompatible": "Die Teile dieses Films passen nicht zusammen (unterschiedliche Spuren) und lassen sich nicht am Stück abspielen.",
       "parts_unavailable": "Ein Teil dieses Films fehlt gerade. Abgespielt wird nur, wenn alle Teile da sind.",
+      "preload_invalid": "Die nächste Sendung ließ sich nicht vorbereiten, weil die laufende Wiedergabe nicht mehr besteht. Bitte den Sender neu starten.",
       "profile_invalid": "Dieses Gerät hat ein nicht unterstütztes Wiedergabeprofil geschickt.",
       "selftest_failed": "Der Selbsttest fand keinen funktionierenden Encoder der eingestellten Hardware.",
       "session_conflict": "Auf diesem Gerät startete gerade gleichzeitig eine Wiedergabe. Bitte erneut versuchen.",
@@ -48,7 +49,8 @@
     "modes": {
       "directPlay": "Direct Play",
       "remux": "Remux",
-      "transcode": "Transcode"
+      "transcode": "Transcode",
+      "live": "Live"
     },
     "status": {
       "starting": "Wiedergabe startet …",
