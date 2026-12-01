@@ -8,6 +8,8 @@ export const iconPaths = {
   shield: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z',
   previous: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
+  play: 'M8 4.5v15l12-7.5z',
+  playlist: 'M3.5 5h13M3.5 10h13M3.5 15h8M17 12.5v7M13.5 16h7',
 } as const;
 
 export function Icon({ d, size = 22, filled = false }: { readonly d: string; readonly size?: number; readonly filled?: boolean }) {

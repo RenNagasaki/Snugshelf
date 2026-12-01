@@ -1,15 +1,16 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon, iconPaths } from '../ui/icons';
 import { clampSeek, formatClock, media as control, type MediaState } from './mediaState';
 import { useScrub } from './scrub';
 import type { SubtitlePlacement } from './subtitles';
 import { viewModes, type ViewMode } from './viewMode';
 
 const icons = {
-  play: 'M7 4v16l13-8z',
+  play: iconPaths.play,
   pause: 'M8 5v14M16 5v14',
-  back: 'M15 5l-7 7 7 7',
+  back: iconPaths.previous,
   rewind: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
   forward: 'M20 12a8 8 0 1 1-3-6.2M20 4v5h-5',
   next: 'M5 5l10 7-10 7zM19 5v14',
@@ -22,14 +23,6 @@ const icons = {
   window: 'M3 4h18v16H3zM3 8h18',
   fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
 } as const;
-
-function Icon({ d, size = 22, filled = false }: { readonly d: string; readonly size?: number; readonly filled?: boolean }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} />
-    </svg>
-  );
-}
 
 function IconButton({ label, d, onClick, pressed }: { readonly label: string; readonly d: string; readonly onClick: () => void; readonly pressed: boolean | undefined }) {
   return (

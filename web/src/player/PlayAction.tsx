@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
+import { Icon, iconPaths } from '../ui/icons';
 import { PlayButton } from './PlayButton';
 import './player.css';
 
@@ -30,7 +31,7 @@ export function CardPlayAction({ card }: CardSlotProps) {
   const label = t('player.playTitle', { title: card.title });
   return (
     <PlayButton id={card.id} kind={card.kind} className="card-action" label={label}>
-      <span aria-hidden="true">▶</span>
+      <Icon d={iconPaths.play} size={18} filled />
     </PlayButton>
   );
 }

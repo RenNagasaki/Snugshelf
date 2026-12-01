@@ -103,7 +103,7 @@ export function CardWatchlistAction({ card }: CardSlotProps) {
           state.set({ watchlist: !on });
         }}
       >
-        <span aria-hidden="true">{on ? '✓' : '+'}</span>
+        <Icon d={iconPaths.bookmark} size={20} filled={on} />
       </button>
       <ErrorText error={state.error} />
     </>
