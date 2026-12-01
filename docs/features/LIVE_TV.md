@@ -1,0 +1,648 @@
+# Live TV (M6)
+
+Simulated 24/7 channels built from movies, series, seasons, episodes and playlists, with fillers (ads, idents)
+between and inside items. Something only plays while somebody watches. This document holds the spike results
+(plan `2026-12-01-m6-spikes`, 2026-12-01), the session and history model, and the contracts that wave 0 implements.
+Product decisions: D135 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md); milestone and waves: ROADMAP M6.
+
+## Overview (D135 in short)
+
+- **Permission:** a server setting decides whether only admins or also users with `User.CanCreateChannels` may
+  create channels. The creator chooses the visibility: private, all users, or selected users.
+- **Rating:** a channel carries the highest age rating of everything it can play, clips included. A viewer who may
+  not see it gets 404 everywhere. Every viewer sees the same program.
+- **Schedule:** ErsatzTV-style semantics. Blocks per weekday and time of day hold ordered entries. Each entry has a
+  source, an order and a play mode. Positions per source persist across rounds. Round start times are optional.
+  The schedule is deterministic for a channel seed.
+- **Fillers:** come from the new library type `clips`. Filler roles are pre-, mid- and post-roll, tail padding,
+  fallback and channel ident. A channel can also have a logo overlay.
+- **Playback:** two modes, chosen per server default and overridable per channel. Client stitching plays normal
+  sessions one after another. Live HLS is one shared FFmpeg stream per channel and profile.
+- **History:** watching counts like normal playback; clips never write history.
+- **Extras:** EPG grid, now/next overlay with channel switching, and M3U/XMLTV once the M5 API keys exist.
+
+## Glossary (binding from wave 0 on)
+
+| Term | Meaning |
+|---|---|
+| Channel | A named, numbered schedule with visibility, seed, time zone, playback mode and output rules. |
+| Schedule | The editable definition of a channel: its blocks, the entries in each block, and the channel's filler assignments. |
+| Block | A time window on chosen weekdays, in the channel time zone, holding ordered entries. |
+| Entry | One line of a block: source, order, play mode, optional fixed start and custom title. Fillers attach per channel or block (`ChannelFiller`). |
+| Source | What an entry draws items from: a movie, episode, season, series or playlist. |
+| Source position | The persisted state of an entry: round, index and round seed. |
+| Program | One materialized row of the channel timeline: an item with an in-point and an out-point, a role, a start and an end in UTC. |
+| Content program | A program with role `Content`, cut from an item of a source. |
+| Filler role | Why a filler program is there: `PreRoll`, `MidRoll`, `PostRoll`, `Tail`, `Fallback` or `Ident`. |
+| Clip item | An item of kind `Clip` from a `clips` library. Clips are the only items a filler program plays. |
+| Filler preset | A reusable rule that picks clips (by tag or library) for one filler role. |
+| Horizon | How far ahead programs are materialized (`LiveTv:HorizonHours`). |
+| Epoch | A fixed UTC instant per channel. Media sequence numbers and program times count from it. |
+| Live HLS | Playback mode: the server stitches programs into one shared fMP4 HLS live stream per channel and profile. |
+| Client stitching | Playback mode: the client asks `now`, then plays each program as a normal playback session, preloading the next one. |
+| Channel run | The FFmpeg pipeline that produces one channel's live HLS stream for one profile. |
+| Timeshift stream | A per-viewer live HLS stream that resumes a long pause from the paused position. |
+| Planned position | The schedule position at wall time t: the program and its offset at t. |
+
+## Spikes M6
+
+Each spike has a script and a result file in `tools/spikes/`. Each result file starts with the machine and the
+tool versions. Two machines took part:
+
+- Developer machine: an 18-core arm64 laptop running macOS 27.2.1 with Homebrew FFmpeg 9.0.2, Playwright 1.65.1,
+  Chromium 159 and WebKit 27.2.
+- Linux container on the reference Docker host: 4 CPUs and 8 GB, jellyfin-ffmpeg 8.1.3, Playwright 1.65.1 image.
+
+### Shared live HLS (S1)
+
+Script `tools/spikes/m6-livehls.mjs`, results `tools/spikes/m6-livehls.md`.
+
+**Method:** a Node spike server plays a channel of 11 programs.
+- Sources:
+  - frame rates 23.976, 25 and 29.97; 720p, 1080p and one anamorphic source
+  - audio stereo, 5.1, 44.1 kHz and none; MKV and MP4
+  - one real-content clip (pinned URL and SHA-256)
+  - one HEVC 10-bit HDR source
+- Encoding: one FFmpeg per program into one fMP4 profile, H.264/AAC stereo at a fixed size and frame rate, paced
+  to the wall clock.
+- Playlist: a sliding window of 6 segments of 6 s with `EXT-X-PROGRAM-DATE-TIME`.
+- Two variants: (a) a continuous timeline with one `init.mp4`, (b) `EXT-X-DISCONTINUITY` per program with its own
+  init.
+- Browsers: Playwright Chromium (hls.js) and WebKit on macOS, WebKit on Linux, plus Safari (native HLS) by hand.
+
+**Values:**
+
+| Measure | Variant A | Variant B |
+|---|---|---|
+| Stalls within +-10 s of 6 boundaries (incl. a mid-roll out and in) | 0 in Chromium, WebKit macOS (2 runs), WebKit Linux | Chromium: 6 stalls of 85 to 114 ms (one per boundary, about 0.6 s in total) plus an 80 ms buffer hole; WebKit macOS froze for good in 3 of 4 windows (97 to 121 s, the rest of the run; AAC priming audio 21 ms before the video); WebKit Linux 0 |
+| A/V at the end of each program | audio starts -21 ms before video (AAC priming), ends at 0 ms, no drift; 0 ms with the audio shift | same |
+| Tune-in, time to first frame | cold 2.0 to 2.6 s (macOS), 8.0 to 8.3 s (Linux, 1 thread), both with the correction seek; warm 0.16 to 0.8 s | same range |
+| Shown minus planned at tune-in, hls.js defaults, no encode-ahead | -22 to -25 s (Linux up to -28 s) | same |
+| ... with `liveSyncDuration` 7 | -12 to -19 s | same |
+| ... server encodes 18 s ahead | -3 to -6 s | same |
+| ... 18 s ahead plus one seek by the PDT difference after the first frame | -0.14 to -0.49 s (macOS), -0.09 to -0.29 s (Linux) | same |
+| After a 30 s pause | resumes where it paused, 30 s further behind (hls.js and Safari) | same |
+| Init identity | byte-identical over all 11 programs with a fixed profile, pinned color tags and `+bitexact`; differs between FFmpeg builds | one init per program |
+| Media sequence after a cold restart | 24 = derived from the epoch | same, plus discontinuity sequence = programs since the epoch |
+
+- **Start lead of the next program's FFmpeg:** with a start 18 s ahead plus 3 s before the program, the first
+  segment of each next program was ready 5 to 7 s early. No segment was ever late. The first segment is ready 1.8 s
+  (macOS) or 2.9 to 3.6 s (Linux) after FFmpeg starts with a 6 s burst.
+- **Sharing:** two viewers read the same segments from one FFmpeg run per program. FFmpeg stopped 60 s after the
+  last request.
+- **Disk:** 26 to 38 MB resident per channel at 5 Mbit/s (window 6 plus 2 kept segments). Without deletion a
+  channel writes about 2.3 GB per hour.
+- **CPU seconds per output second** (Linux, 4 vCPU, 3 threads):
+
+  | Source kind | CPU s per output s |
+  |---|---|
+  | Synthetic H.264 sources | 0.46 to 0.67 |
+  | Real content | 0.82 to 0.86 |
+  | HEVC 10-bit with tone mapping | 1.02 to 1.06 |
+  | Logo overlay | +0.03 to +0.05 |
+  | Text subtitle burn-in (libass) | +0.01 |
+  | Image subtitle burn-in (full-frame overlay proxy, upper bound) | +0.31 |
+  | Loudness normalization (`loudnorm`) | up to +0.04 |
+  | Audio language selection | 0 |
+
+  macOS needs about half of these values.
+- **Loudness:** the sources range from -29.8 to -12.8 LUFS (real content: LRA 14.6, peak +1.2 dBFS). Normalization
+  is worth its cost on the live path.
+- **Safari (developer, 2026-12-01, Safari 27.2 on macOS 27.2.1, Mac, native HLS against the spike server):**
+
+  | Measure | Channel A | Channel B |
+  |---|---|---|
+  | First picture, cold | 2.0 s, and 1.7 s after 4 min with no tab open | 2.3 s |
+  | First picture, warm | 0.09 s | not measured |
+  | Shown minus planned at tune-in | -2.4 to -3.3 s | -5.9 s |
+  | Program boundaries | no stall, freeze or audio gap | no stall or freeze over about 2 boundaries |
+  | Anamorphic, real-content and HDR programs | correct (HDR without tone mapping on the Homebrew build, as expected) | not checked |
+  | 30 s pause | resumes at the paused position, no jump to live | not checked |
+
+  Every waiting event fell at the start.
+- **Not measured:**
+  - HDR tone mapping and libass burn-in on macOS (the Homebrew FFmpeg lacks the filters; both measured on Linux).
+  - A real bitmap subtitle (proxy used).
+  - Chromium on Linux.
+
+**Conclusion:** wave 0 uses **variant A**: a continuous timeline with one shared init per channel and profile. It
+plays every boundary without a stall in every browser measured, survives a cold restart with the same numbering,
+and needs one init per viewer. Conditions:
+
+- One fixed output profile per channel: size, frame rate, codec profile and level, pinned color tags, audio rate
+  and layout, `+bitexact`.
+- Output `-t` equal to the program length. Without it the run leaves a 1-frame tail segment and a 2.3 s stall.
+- Audio shifted by the AAC priming by default.
+- The init hash checked for every program. On a mismatch, that one boundary becomes a discontinuity with its own
+  `EXT-X-MAP` and the shifted audio.
+- The init hash (from FFmpeg version and profile) in the init URL.
+- Anamorphic sources scaled to square pixels before fitting.
+- `loudnorm` followed by a resample to 48 kHz.
+
+**Planned position (M6 exit criterion):**
+- The planned position at wall time t is the schedule position at t.
+- The shown position is the program date-time of the frame on screen:
+  - hls.js: `playingDate`
+  - Safari: `getStartDate() + currentTime`
+  - client stitching: program start plus the item position minus the in-point
+- The criterion is |shown - planned| <= 1 s, measured 2 to 5 s after the first frame.
+- Live HLS reaches it with 18 s of encode-ahead plus one correction seek after the first frame. Client stitching
+  reaches it without correction (see S2).
+- The cold-start time is not part of the criterion. On slow software encoders it is 2 to 8 s.
+
+**Default capacity:** at most 2 active channel runs per 4 cores in software encoding. Setting
+`LiveTv:MaxActiveChannels`, derived as floor(cores / 2) when 0. Each run also counts as one transcode against
+`ServerMaxTranscodes`. A channel without viewers costs nothing after the idle time.
+
+### Client stitching (S2)
+
+Script `tools/spikes/m6-stitching.mjs`, results `tools/spikes/m6-stitching.md`.
+
+**Method:** the real server (SQLite, generated media) and a minimal page that uses `decide` and the session API.
+Gaps are measured from `ended` or the out-point to the next `playing`, median of 5 runs, in Playwright Chromium 159
+and WebKit 27.2 on macOS.
+
+| Transition | Chromium, no preload | WebKit, no preload | With preload (both) |
+|---|---|---|---|
+| direct play -> direct play | 22 ms | 97 ms | 0 to 5 ms |
+| remux -> remux | 163 ms | 1210 ms | 0 to 5 ms |
+| direct play -> remux | 175 ms | 203 ms | 0 to 5 ms |
+| remux -> direct play | 22 ms | 102 ms | 0 to 5 ms |
+
+- **With preloading:** the first new frame comes 50 to 150 ms after the swap. The preloaded first frame stays on
+  screen, so the viewer sees one held picture, not black.
+- **Filler chain:** three 5 s fillers between two items (4 boundaries) cost 240 ms (Chromium) and 407 ms (WebKit)
+  without preload, and 2 ms and 24 ms with preload. Each filler was fully buffered at once, about 4.9 s before the
+  switch.
+- **Tune-in at 0, 17 and 61 s:**
+  - The shown position equals the requested offset within one frame (remux in Chromium: -40 ms).
+  - Against the wall clock the picture is behind by the start latency: 0.08 to 0.10 s for direct play, 0.18 to
+    0.32 s for remux, about 1 s on the first cold run.
+- **Mid-roll at an out-point that is not on a keyframe (13.3 s):**
+  - The in-point is frame-accurate in both modes.
+  - Stopping by `timeupdate` overshoots by 0.2 to 0.26 s, and that part is shown again after the filler.
+  - `requestVideoFrameCallback` is frame-accurate in Chromium, but unusable in WebKit: for MSE it does not fire, and
+    it stopped early and skipped 0.22 s (direct play) and 0.54 s (remux).
+- **Preloading under one open session per device:**
+  - A `decide` for the next item on the same device ends the running session at once with `Replaced`.
+  - Remux survives only while hls.js has the rest buffered (about 27 s ahead). With a 45 s lead it died at 72 s of
+    90 s.
+  - A running direct-play range response kept streaming in every run. Inferred from the code: `MediaSessionFilter`
+    checks the session only when a request starts, so a seek after the replace would get 401 (not traced).
+  - A second device id avoids the conflict, but counts twice against `MaxStreams` during the overlap.
+- **Not measured:**
+  - Linux.
+  - Transcode mode.
+  - Safari native HLS on this path (the WebUI uses hls.js where MSE exists).
+  - The first presented frame for MSE in WebKit.
+
+**Conclusion:** client stitching preloads by default with a 10 s lead. It needs `decide` with a preload role (see
+"Sessions and history"). The player stops at out-points with `requestVideoFrameCallback` where the element reports
+frames, otherwise with a timer from `currentTime`. A repeat of up to 0.25 s is accepted on WebKit with MSE.
+
+### ErsatzTV semantics (S3)
+
+Full table with what ErsatzTV does and the reasoning: `tools/spikes/m6-ersatztv.md`.
+- **License:** ErsatzTV is licensed under the Zlib license. No code or assets were taken; only documented behavior
+  is used. Four rows clarify behavior from the source and are marked so in the full file.
+- **Sources:** all retrieved 2026-12-01.
+
+  | Id | URL |
+  |---|---|
+  | S-items | https://ersatztv.org/docs/scheduling/classic/items |
+  | S-classic | https://ersatztv.org/docs/scheduling/classic/ |
+  | S-sample | https://ersatztv.org/docs/scheduling/classic/sample |
+  | S-block | https://ersatztv.org/docs/scheduling/block/ |
+  | S-playouts | https://ersatztv.org/docs/scheduling/playouts |
+  | S-seq | https://ersatztv.org/docs/scheduling/sequential/ |
+  | S-script | https://ersatztv.org/docs/scheduling/scripted/ |
+  | S-filler | https://ersatztv.org/docs/lists/filler/ |
+  | S-playlist | https://ersatztv.org/docs/lists/playlist |
+  | S-channels | https://ersatztv.org/docs/channels/ |
+  | S-gfx | https://ersatztv.org/docs/advanced/graphics-engine/ |
+  | S-changelog | https://raw.githubusercontent.com/ErsatzTV/legacy/main/CHANGELOG.md |
+  | S-src-filler, S-src-state, S-src-wm | source files of `ErsatzTV/legacy` (FillerPreset, FillerExpression, PlayoutAnchor, CollectionEnumeratorState, ChannelWatermark) |
+
+- **Verdicts:** "Own rule" means ErsatzTV documents no usable behavior; Snugshelf defines its own rule (see
+  "Contracts for wave 0").
+- **Snugshelf column:** uses the contract names. Where the full file proposes other names, the contracts apply.
+
+| Area | ErsatzTV concept | Verdict | Snugshelf | Source |
+|---|---|---|---|---|
+| Schedule items and collection types | Schedule (classic) | Adapt | `Channel` + `ScheduleBlock` list | S-classic, S-playouts |
+| Schedule items and collection types | Schedule item | Adapt | `ScheduleEntry` | S-items |
+| Schedule items and collection types | Collection types: Collection (manual), Television Show, Television Season, Artist, Multi Collection, Smart Collection (saved search), Playlist | Adapt | `ScheduleEntry.SourceKind` (`Movie`, `Episode`, `Season`, `Show`, `Playlist`, later `Collection`, `Tag`) | S-items |
+| Schedule items and collection types | Playlist | Adopt | `Playlist` source in `ScheduleEntry` | S-playlist |
+| Schedule items and collection types | Marathon (sequential content source) | Reject | none | S-seq `/content` |
+| Schedule items and collection types | Random Start Point (schedule option) | Adapt | initial `SourcePosition` from seed | S-classic, S-changelog |
+| Schedule items and collection types | Keep Multi-Part Episodes Together, Treat Collections As Shows | Adapt | `ScheduleEntry.KeepMultiPartTogether` | S-classic |
+| Schedule items and collection types | Shuffle Schedule Items | Reject | none | S-classic |
+| Playback orders | Chronological | Adopt | `Order.Chronological` | S-items |
+| Playback orders | Random | Adapt | `Order.Random` | S-items |
+| Playback orders | Shuffle | Adopt | `Order.Shuffle` | S-items, S-changelog |
+| Playback orders | Shuffle In Order | Adapt | none in wave 0 (a later `Order` value) | S-items |
+| Playback orders | Season, Episode | Reject | none | S-items |
+| Playback orders | Custom playback order (collection) | Reject | none | S-changelog |
+| Playback orders | Multi-episode group size, Fill With Group Mode (Ordered Groups, Shuffled Groups) | Reject | `PlayMode.Count` (unit item or group) | S-items |
+| Play modes | One | Adopt | `PlayMode.One` | S-items |
+| Play modes | Multiple (Count) | Adopt | `PlayMode.Count` | S-items |
+| Play modes | Duration | Adopt | `PlayMode.Duration`; the rest of the window is filled by the `Tail` filler role | S-items, S-changelog (26.13.0: duration with discard attempts stops at its duration) |
+| Play modes | Flood | Adopt | `PlayMode.Flood` | S-items |
+| Play modes | Trim (YAML sequential only) | Reject | none | S-seq `/playout` |
+| Fixed start times, overruns, block and template scheduling | Start type Dynamic / Fixed | Adapt | `ScheduleBlock.StartLocal`, `ScheduleEntry.FixedStartLocal`, `Channel.RoundStartMinutes` | S-items |
+| Fixed start times, overruns, block and template scheduling | Overrun of a fixed start: Strict vs Flexible | Adapt | fixed rule, no column (contracts "Schedule build rules") | S-items, S-changelog |
+| Fixed start times, overruns, block and template scheduling | Block | Adapt | `ScheduleBlock` | S-block |
+| Fixed start times, overruns, block and template scheduling | Block item | Adapt | `ScheduleEntry` | S-block |
+| Fixed start times, overruns, block and template scheduling | Template | Adopt | weekday field on `ScheduleBlock` | S-block |
+| Fixed start times, overruns, block and template scheduling | Playout template | Reject | none | S-block |
+| Fixed start times, overruns, block and template scheduling | Deco | Adapt | `Channel.LogoHash`, `ChannelFiller` (roles `Tail`, `Fallback`) | S-block |
+| Fixed start times, overruns, block and template scheduling | Default filler | Adopt | filler role `Tail` (padding to round start times) | S-block |
+| Fixed start times, overruns, block and template scheduling | Dead air fallback | Adopt | filler role `Fallback` | S-block, S-filler |
+| Fixed start times, overruns, block and template scheduling | Sequential and scripted schedules | Reject | none | S-seq, S-script |
+| Time zones and daylight-saving changes | Time zone and DST handling | Own rule | `Channel.TimeZone` (IANA id), tests for both transitions | S-changelog (25.8.0, 25.9.0, 26.7.0) |
+| Fillers | Filler preset | Adopt | `FillerPreset` | S-filler, S-src-filler |
+| Fillers | Pre-roll | Adopt | filler role `PreRoll` + `FillerPreset.Condition` | S-filler |
+| Fillers | Mid-roll | Adapt | filler role `MidRoll` + `FillerPreset.MinSpacingMinutes`, `IntervalMinutes` | S-filler, S-src-filler, S-changelog (25.4.0, 26.2.0, 26.13.0) |
+| Fillers | Post-roll | Adopt | filler role `PostRoll` | S-filler |
+| Fillers | Tail | Adopt | filler role `Tail` | S-filler |
+| Fillers | Fallback | Adopt | filler role `Fallback` | S-filler |
+| Fillers | Filler modes Count, Duration | Adopt | `FillerPreset.ClipCount` (count only; filling a duration is the `Tail` role) | S-filler, S-changelog (26.13.0) |
+| Fillers | Filler mode Pad (pad to nearest minute) | Adopt | `Channel.RoundStartMinutes` + filler role `Tail` | S-filler, S-sample (sample 4) |
+| Fillers | Filler through playlist and chapters-as-items | Reject | none | S-changelog (25.4.0, 26.1.0) |
+| Fillers | Loop of one filler when none fits | Adopt | filler role `Fallback` | S-block |
+| Guide, grouping, titles | Custom Title | Adopt | `ScheduleEntry.CustomTitle` | S-items |
+| Guide, grouping, titles | Guide Mode Normal / Filler | Adapt | `ChannelProgram.Role`; fillers are folded into their content program by `GroupId` in the guide | S-items |
+| Guide, grouping, titles | Show In EPG (block and playlist item) | Adapt | none in wave 0 (the guide shows content programs, fillers folded) | S-block, S-playlist |
+| Guide, grouping, titles | `epg_group` (sequential) | Reject | none | S-seq `/playout` |
+| Watermarks and graphics | Watermark object | Adapt | `Channel.LogoPosition`, `Channel.LogoMode` | S-src-wm, S-changelog, S-block (deco watermark), S-channels (logo upload) |
+| Watermarks and graphics | Graphics engine (image, text, subtitle, motion elements) | Reject | none | S-gfx |
+| Watermarks and graphics | Channel logo | Adopt | `Channel.LogoHash` (upload endpoint) | S-channels |
+| Playout build, extend, reset and kept state | Playout (assigns a schedule to a channel and tracks progress) | Adopt | `SourcePosition` | S-playouts |
+| Playout build, extend, reset and kept state | Build modes | Adapt | job `channel-schedule` (`Extend`, `RebuildFrom`, `Reset`) | S-script, S-changelog (25.9.0, 26.6.0, 26.7.0, 26.12.0) |
+| Playout build, extend, reset and kept state | Kept state (source) | Adopt | `SourcePosition` (`Round`, `Index`, `RoundSeed`) | S-src-state, S-changelog (26.7.0, 26.9.0) |
+| Playout build, extend, reset and kept state | Seeds and determinism | Adopt | `Channel.Seed` | S-changelog (26.3.0, 26.13.0) |
+| Playout build, extend, reset and kept state | Removed or missing media | Own rule | contracts "Removed media, edits and access changes" (supersedes the spike file's row) | S-changelog |
+| Playout build, extend, reset and kept state | Playout items and history | Adapt | `ChannelProgram` | S-changelog (26.2.0, 26.7.1) |
+| Playout build, extend, reset and kept state | On-demand channels | Adopt | wall-clock timeline | S-changelog (26.8.0) |
+| Loudness and streaming | Loudness normalization | Adapt | server setting `LiveTv:Loudnorm` (on by default, live HLS only) | S-changelog (26.1.0, 26.11.0) |
+| Loudness and streaming | FFmpeg profile | Adopt | `Channel.ProfileKey`, `Channel.LowProfileKey` (from `LiveTv:Profiles`) | S-channels |
+| Loudness and streaming | Stream selector mode (default, custom) | Adapt | `Channel.AudioLanguage`, `Channel.SubtitleRule`, `Channel.SubtitleLanguage` | S-channels |
+| Loudness and streaming | Streaming modes | Background | none | S-channels |
+| Loudness and streaming | Channel number | Adapt | `Channel.Number` | S-channels |
+
+### Chapters (S4)
+
+Script `tools/spikes/m6-chapters.sh`, results `tools/spikes/m6-chapters.md`.
+
+- **Probe cost** (median of 10, warm cache, ffprobe 9.0.2):
+  - The current scan probe, the same plus `-show_chapters`, and a separate `-show_chapters` call all take 23.3 to
+    26.2 ms per file: the process start.
+  - The extra cost of `-show_chapters` is within +-0.5 ms (below 2 %), for MKV and MP4, for 30 s and 60 min, and
+    for 0 to 100 chapters.
+  - 100 chapters add about 26 KB of JSON.
+- **Coverage on the reference library** (developer-approved run, 2026-12-01):
+  - Sample: up to 150 files per content kind and disk, 2130 files in total, read-only, totals only.
+  - Counted inside the server container with the bundled ffprobe. The image has no `perl`, so the script's timing
+    was not used.
+
+  | Content kind | Files (MKV / MP4) | With chapters | Chapters | 1 to 4 | 5 to 12 | 13+ |
+  |---|---|---|---|---|---|---|
+  | Movie files | 480 (479 / 1) | 321 (67 %) | 6123 | 9 | 101 | 211 |
+  | Series episode files | 900 (893 / 7) | 220 (24 %) | 2872 | 34 | 74 | 112 |
+  | Anime episode files | 750 (750 / 0) | 410 (55 %) | 1859 | 160 | 250 | 0 |
+- **Conclusion:**
+  - Add `-show_chapters` to the existing scan probe; no separate call.
+  - Mid-roll at chapters covers most movies, but only a quarter of series files. The interval mode ("every N
+    minutes") is the necessary fallback, and a mid-roll preset uses it automatically for an item without chapters.
+  - Table shape: `MediaChapter` per `MediaFile` (see the contracts), times part-local. The file is the unit ffprobe
+    reads and the scan replaces, so a changed part never touches its siblings.
+  - Multi-part versions (D88): a chapter's position on the version axis is the sum of `MediaFile.Runtime` of the
+    parts with a smaller `PartNumber` plus its `StartTicks` (and `EndTicks`). That is the same basis as the
+    `ffconcat` durations. A version with a missing or incompatible part offers no chapters.
+  - D131: `MediaMarker` (version-level) becomes a projection of `MediaChapter`. It is recomputed for the whole
+    version when a part's chapters change, so the title list can change without re-probing.
+- **Not measured:**
+  - Cold-cache cost.
+  - Linux run of the script itself; the container count covers jellyfin-ffprobe.
+
+## Sessions and history (S5)
+
+Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
+
+### What exists
+
+- **Sessions:**
+  - `PlaybackSession` holds exactly one `ItemId` and `MediaVersionId` (`Snugshelf.Core/Entities/Playback.cs`).
+  - End reasons are `Stopped`, `Timeout`, `Replaced` and `Revoked`.
+  - The partial unique index `IX_PlaybackSession_OpenPerDevice` on `DeviceId` with `EndedAt IS NULL`
+    (`Snugshelf.Data/Configurations/PlaybackConfigurations.cs`) allows one open session per device.
+  - `SessionRegistry.StartOrReplaceAsync` and `PlaybackSessionStore.StartAsync` end every open session of the
+    device as `Replaced` before the insert.
+- **Media requests:**
+  - Every request passes `MediaSessionFilter` (`Snugshelf.Server/Playback/MediaSessionFilter.cs`), which checks
+    the `st` token and the session's liveness.
+  - Token `s1.{sessionId}.{kid}.{mac}`, no expiry (`Snugshelf.Core/Security/MediaUrls.cs`).
+  - A running direct-play range response is not aborted when the session ends (S2 observed it streaming on).
+- **Limits:**
+  - `SessionRules.Allows` counts active open sessions (`Snugshelf.Streaming/Sessions/SessionRules.cs`):
+    - `MaxStreams` counts all modes.
+    - `MaxTranscodes` and `ServerMaxTranscodes` count `Mode == Transcode` only.
+  - Error 429 `playback.limit_reached`.
+  - `MaxRemoteBitrate` never refuses. Above it the decider transcodes down to the limit (`remote_bitrate_limit`,
+    `Snugshelf.Streaming/Decision/PlaybackDecider.cs`).
+- **Progress:**
+  - `POST /sessions/{id}/progress` feeds `IPlaybackProgressSink` with the session's item
+    (`Snugshelf.Server/Api/ProgressEndpoints.cs`).
+  - `ProgressSink` writes `UserItemState` and at most one `PlayEvent` per session (unique index
+    `IX_PlayEvent_PerSession`).
+  - A session whose stored start position is already past `Playback:WatchedPercent` never writes an event
+    (`Snugshelf.Streaming/Progress/ProgressSink.cs`, start-past-threshold rule).
+- **Transcoding:** `TranscodeManager` runs one FFmpeg per session, keyed by `sessionId` with folder
+  `/transcode/{sessionId}`, idle stop after 60 s, VOD playlists only. Nothing shares a run between viewers.
+
+### Decision: live HLS viewer
+
+- **Session:** a viewer holds a normal `PlaybackSession` with the new columns `ChannelId` and `Role = Live`. Its
+  `ItemId` and `MediaVersionId` are those of the program on screen.
+- **Boundaries:** the server advances the session at every program boundary the viewer passes, judged by the
+  segment the viewer requests.
+  - It ends the session with the new reason `Advanced` and opens the next one for the same device in the same
+    transaction (index rule below), reusing the viewer's media token.
+  - The token carries a channel viewer id instead of a session id (`l1.{viewerId}.{kid}.{mac}`). `MediaSessionFilter`
+    resolves the viewer to its current session, so the URL never changes at a boundary.
+  - The existing progress sink then works per item with no change. Fillers are clip items, and the sink skips item
+    kind `Clip`.
+- **Progress:**
+  - The player reports progress with the viewer id. The server maps the reported program date-time to program and
+    offset and writes it to the session of that program.
+  - The start position of a program session is the offset at which the viewer entered it, so the
+    start-past-threshold rule of D28 applies unchanged.
+  - A tune-in after the watched threshold does not count as watched (same as resuming a nearly finished item).
+  - Watching counts like normal playback (D135 (6)): resume position and watched state of the item are written as
+    for any session.
+- **Limits:**
+  - The viewer's session counts once against the user's `MaxStreams`, with `Mode = Live`. It does not count
+    against `MaxTranscodes`, because the transcode is shared.
+  - Each channel run counts as one transcode against `ServerMaxTranscodes` and against `LiveTv:MaxActiveChannels`.
+  - The first viewer of a channel whose run cannot start gets 429 `livetv.capacity`.
+  - A timeshift stream (below) is a per-viewer transcode. It counts against the user's `MaxTranscodes` and against
+    `ServerMaxTranscodes`.
+- **Above `MaxRemoteBitrate`:**
+  - Each channel has a primary profile and may have a lower one.
+  - A remote viewer whose limit is below the primary bitrate gets the highest channel profile that fits, which
+    starts its own channel run.
+  - If none fits: 409 `livetv.bitrate_limit`. There is no per-viewer transcode of a shared stream.
+- **Pause** (developer decision 2026-12-01):
+  - A resume within the kept segment window continues from the shared segments where the viewer paused.
+  - A resume beyond the window starts a **timeshift stream** for this viewer. Because the schedule is
+    deterministic, the server re-encodes the program at the paused position. The stream then runs at a fixed
+    offset behind the channel, with its own folder keyed by the session.
+  - Nothing runs while paused. "Back to live" ends the timeshift stream and rejoins the shared one.
+  - Safari and hls.js both resume at the paused position on their own (S1, Safari check). The player only handles
+    the case beyond the window.
+
+### Decision: client-stitching viewer
+
+- **Sessions:** each program is a normal `decide` session for its item, at the planned offset, with `ChannelId`
+  set.
+- **Preloading:**
+  - The new `decide` field `preloadFor: <sessionId>` creates the next session with `Role = Preloaded` for the same
+    device. It may serve media at once and does not end the current session.
+  - It counts against no limit until it is promoted: by its first progress report, or by the end of the current
+    session.
+  - On promotion the current session ends with `Advanced`.
+  - A second preload replaces the first.
+  - A preloaded session that is never promoted ends with `Timeout` after `LiveTv:PreloadTimeoutSeconds` (default
+    120).
+- **Index:** `IX_PlaybackSession_OpenPerDevice` becomes unique on `(DeviceId, Role)` where `EndedAt IS NULL` and
+  `Role <> 'Preloaded'`, plus `IX_PlaybackSession_PreloadPerDevice` unique on `DeviceId` where
+  `EndedAt IS NULL AND Role = 'Preloaded'`. A normal `decide` without `preloadFor` still replaces every open
+  session of the device, the preloaded one included.
+- **Progress and limits:** exactly as for normal playback, per item. A tune-in at an offset past the threshold
+  does not count as watched. `MaxRemoteBitrate` is applied by the decider as today.
+- **Rejected:**
+  - A second device id per player: fakes a device and counts double against `MaxStreams`.
+  - A delayed `decide`: depends on the browser's buffer policy and breaks with transcodes.
+  - One channel-level session that switches items server-side: direct play file tokens are per session and file.
+
+## Contracts for wave 0
+
+Wave 0 implements this section exactly. Names are binding unless a wave 0 review finds a conflict with existing
+names (D5).
+
+### Entities (both providers, one migration `AddLiveTv`)
+
+All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPurgeParticipant` and an
+`IItemMergeParticipant` (`src/Snugshelf.Data/CLAUDE.md`). Every table with a user FK takes part in user deletion
+(`IUserDeletionStep`).
+
+| Entity | Columns | Keys and indexes | FK delete | Purge / merge / user deletion |
+|---|---|---|---|---|
+| `Channel` | `Id`, `Number` (int), `Name` (max 200), `Description?` (max 2000), `OwnerUserId`, `Visibility` (`Private`, `AllUsers`, `Selected`), `Playback` (`Default`, `ClientStitching`, `LiveHls`), `Seed` (long), `Epoch` (UTC), `TimeZone` (IANA id), `RoundStartMinutes?` (5 to 60, divides 60), `ProfileKey`, `LowProfileKey?`, `AudioLanguage?`, `SubtitleRule` (`Off`, `Forced`, `Language`), `SubtitleLanguage?`, `LogoHash?`, `LogoPosition` (`TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`), `LogoMode` (`Always`, `Intermittent`), `AgeRating?` (int), `HasUnrated` (bool), `RatingStale` (bool), `CreatedAt`, `UpdatedAt`, `Version` | unique `Number`; index `OwnerUserId` | `OwnerUserId` RESTRICT | user deletion step deletes the owner's channels (cascades below) and revokes open sessions of them |
+| `ChannelMember` | `ChannelId`, `UserId` | key (`ChannelId`, `UserId`); index `UserId` | both CASCADE | user deletion via cascade |
+| `ChannelLibrary` (derived) | `ChannelId`, `LibraryId`, `IsClipLibrary` | key (`ChannelId`, `LibraryId`) | both CASCADE | written by `channel-schedule` |
+| `ScheduleBlock` | `Id`, `ChannelId`, `Index`, `Days` (bit mask Mon..Sun), `StartLocal` (time of day), `Name?` | unique (`ChannelId`, `Index`) | `ChannelId` CASCADE | none |
+| `ScheduleEntry` | `Id`, `BlockId`, `Index`, `SourceKind` (`Movie`, `Episode`, `Season`, `Show`, `Playlist`), `SourceItemId?`, `SourcePlaylistId?`, `Order` (`Chronological`, `Shuffle`, `Random`), `PlayMode` (`One`, `Count`, `Duration`, `Flood`), `Count?` (1 to 100), `DurationMinutes?` (5 to 1440), `FixedStartLocal?`, `MinRepeatDistance?`, `CustomTitle?` (max 200), `KeepMultiPartTogether` (bool) | unique (`BlockId`, `Index`); index `SourceItemId`; index `SourcePlaylistId` | `BlockId` CASCADE; `SourceItemId` RESTRICT; `SourcePlaylistId` CASCADE | purge: deletes entries of the item and enqueues `RebuildFrom`; merge: repoints to the target |
+| `SourcePosition` | `EntryId`, `Round` (int), `Index` (int), `RoundSeed` (long), `UpdatedAt` | key `EntryId` | `EntryId` CASCADE | none (no item FK) |
+| `FillerPreset` | `Id`, `OwnerUserId`, `Name`, `Role` (`PreRoll`, `MidRoll`, `PostRoll`, `Tail`, `Fallback`, `Ident`), `Condition` (`Always`, `KindChange`, `SeriesChange`), `MidRollMode?` (`Chapters`, `Interval`), `IntervalMinutes?` (5 to 120), `MinSpacingMinutes` (default 8), `ClipCount` (1 to 10), `Order` (`Shuffle`, `Random`, `Chronological`), `ClipLibraryId?`, `ClipTag?` (max 100) | index `OwnerUserId` | `OwnerUserId` RESTRICT; `ClipLibraryId` CASCADE | user deletion deletes the owner's presets not used by another owner's channel, otherwise moves them to that channel's owner |
+| `ChannelFiller` | `Id`, `ChannelId`, `Role`, `FillerPresetId`, `BlockId?` (null = channel-wide) | key `Id`; unique (`ChannelId`, `Role`) where `BlockId IS NULL`; unique (`ChannelId`, `Role`, `BlockId`) where `BlockId IS NOT NULL` | `ChannelId` CASCADE; `FillerPresetId` CASCADE; `BlockId` CASCADE | none |
+| `ChannelProgram` | `Id` (long), `ChannelId`, `StartsAt` (UTC), `EndsAt` (UTC), `ItemId?`, `MediaVersionId?`, `InPointTicks`, `OutPointTicks`, `Role` (`Content`, filler roles), `EntryId?`, `GroupId` (long: the content program a filler belongs to), `Title` (max 300) | unique (`ChannelId`, `StartsAt`); index `ItemId`; index (`ChannelId`, `EndsAt`) | `ChannelId` CASCADE; `ItemId` SET NULL; `MediaVersionId` SET NULL; `EntryId` SET NULL | purge: see "Removed while playing"; merge: repoints future rows to the target |
+| `MediaChapter` | `Id` (long), `MediaFileId`, `Index`, `StartTicks`, `EndTicks` (both part-local, from the start of the file), `Title?` (max 512) | unique (`MediaFileId`, `Index`) | `MediaFileId` CASCADE | none (file-level, follows `MediaFile`) |
+| `MediaFile.ChaptersProbedAt?` | marker so the backfill does not re-probe files without chapters | none | none | none |
+| `ClipTag` | `ItemId`, `Tag` (max 100, lower case), `Source` (`Folder`, `Manual`) | key (`ItemId`, `Tag`); index `Tag` | `ItemId` CASCADE | purge via cascade (still listed as a participant with no work, so the purge check sees it); merge: union of tags |
+| `PlaybackSession` (changed) | new `ChannelId?`, `Role` (`Normal`, `Live`, `Preloaded`), `Mode` gains `Live`, `EndReason` gains `Advanced` | indexes as in "Sessions and history" | `ChannelId` SET NULL | existing participants |
+| `User` (changed) | new `CanCreateChannels` (bool, default false) | none | none | none |
+| `ServerSettings` (changed) | new `LiveTvCreators` (`Admins`, `AdminsAndAllowed`, default `Admins`), `LiveTvDefaultPlayback` (`ClientStitching`, `LiveHls`, default `ClientStitching`) | none | none | none |
+
+- **Item kind and library type:** `ItemKind.Clip` and library type `clips`. A clip has one `MediaVersion` and one
+  `MediaFile` like a movie.
+  - Tags come from folder names below the library root plus manual tags.
+  - The default age rating of a clip library is in `Library.Settings` (`defaultAgeRating`, null = unrestricted).
+    The per-clip override uses `Item.AgeRating`.
+  - Clips are excluded from browse, search, hubs, history, deletion rules and import by their kind.
+- **Programs are a cache:** they are rebuilt from blocks, entries and positions. Backups include them; nothing else
+  depends on them except open sessions (`ChannelId` and item).
+
+### Rating, access and visibility
+
+- **Stored rating:** `Channel.AgeRating` is the maximum `EffectiveAgeRating` over every item the channel can play
+  within the horizon and beyond. That covers every item reachable from its entries (all episodes of a series
+  source) plus every clip its filler presets can pick. `HasUnrated` is true if any of them has no rating.
+- **Recompute:** the `channel-schedule` job recomputes in the same run that rebuilds programs. Triggers:
+  - a schedule or filler edit
+  - a scan or metadata change that adds an item to, or changes the rating of an item in, a source or clip library
+    of the channel (event from the scan and metadata jobs, mapped by `ChannelLibrary` and `ScheduleEntry`)
+  - a clip tag change
+- **While stale:** any change that can raise the rating sets `RatingStale = true` first, and the channel is then
+  visible only to its owner and admins until the job has run.
+- **A viewer sees a channel when all of these hold:**
+  - visibility: owner, admin, `AllUsers`, or listed in `ChannelMember` for `Selected`
+  - the rating part of `ItemViewer` (`MaxAge` against `Channel.AgeRating`, `UnratedPolicy` against `HasUnrated`) allows it
+  - the viewer has access to every non-clip library in `ChannelLibrary`
+- **Clip libraries:** do not require viewer access (they are filler material), but count in the rating. The owner
+  needs access to them when editing.
+- **Otherwise:** 404 `channel.not_found` on every endpoint (list, guide, `now`, play, logo, stream), with the same
+  body as for a channel that does not exist.
+
+### Time zone and daylight-saving rules
+
+- Each channel has an IANA `TimeZone`. The default is `LiveTv:DefaultTimeZone`, which is the server's local zone
+  when empty.
+- Block starts, fixed starts and round start times are local times in that zone. Programs are stored in UTC.
+- **Spring forward:** a local time inside the gap starts at the first valid instant after the gap. A block whose
+  start falls into the gap starts at that instant.
+- **Fall back:** an ambiguous local time uses its first occurrence. A block or fixed start never starts twice in
+  the repeated hour; the repeated hour simply continues the running block.
+- Round start times are computed in local time and then converted, so they stay on :00 and :30 locally across a
+  change.
+- Tests: a 7-day build over each change in `Europe/Berlin` and `America/New_York`, plus a zone without daylight
+  saving.
+
+### Schedule build rules
+
+- **Overrun:** a content program is never cut for a fixed start. The fixed start slips to the end of the running
+  program, and the following programs shift with it until the next round start time absorbs the delay.
+- **Padding:** with `RoundStartMinutes` set, the gap from the end of a content program (and its post-roll) to the
+  next round start is filled by the `Tail` role. A gap no clip fits into is filled by `Fallback`, looped.
+- **Guide:** shows content programs only; their pre-, mid- and post-roll and tail are folded in by `GroupId`.
+  `ScheduleEntry.CustomTitle` replaces the item title in the guide.
+
+### Removed media, edits and access changes
+
+- **A source item is removed while its program plays:**
+  - The item purge participant ends open channel sessions of that item with `Revoked`.
+  - It sets `ChannelProgram.ItemId` to null on the running and future rows, deletes the future rows, and enqueues
+    `RebuildFrom(now)`.
+  - Live HLS: the channel run switches to the fallback filler at the next segment, so the timeline keeps its
+    timing.
+  - Client stitching: the player gets 404 for the removed item, asks `now`, and gets the fallback filler.
+  - If the source becomes empty, its entry is skipped and the guide shows the fallback.
+- **An item is added to a source:** it is picked up by the next rebuild (triggered by the scan event); positions
+  stay valid because they index into the ordered source.
+  - For `Chronological`, a new item before the current position plays only in the next round.
+  - For `Shuffle`, the current round's permutation is kept and the item joins the next round.
+- **Edits:**
+  - Schedule and filler edits rebuild from the end of the running program; the running program is never cut.
+  - A manual `Reset` sets all positions back to the start and rebuilds from now.
+- **The creator loses access to a source library:**
+  - The channel keeps playing for viewers who may see it.
+  - The creator can no longer edit entries from that library (403 `channel.source_forbidden`), but can delete them.
+  - The owner gets a warning in the channel's editor view.
+- **The creation right is revoked** (`CanCreateChannels` false, or the setting changed to `Admins`): existing
+  channels stay and remain editable by their owner; creating new ones is refused.
+- **The creator is deleted:**
+  - Their channels are deleted by the user deletion step and open sessions of them end with `Revoked`.
+  - Admins can transfer ownership beforehand (`PATCH /channels/{id}` with `ownerUserId`, admins only).
+
+### Settings
+
+**Section `LiveTv`** (`settings.json`, `SNUGSHELF__LiveTv__*`; validated in `SettingsValidator`):
+
+| Key | Default | Limits |
+|---|---|---|
+| `HorizonHours` | 48 | 6 to 168 |
+| `MaxActiveChannels` | 0 = floor(cores / 2), at least 1 | 0 to 64 |
+| `AheadSeconds` | 18 | 6 to 60 |
+| `LeadSeconds` | 3 | 1 to 30 |
+| `IdleSeconds` | 60 | 10 to 600 |
+| `SegmentSeconds` | 6 | 2 to 10 |
+| `WindowSegments` | 6 | 3 to 30 |
+| `KeepSegments` | 2 | 0 to 30 |
+| `PreloadLeadSeconds` | 10 | 3 to 60 |
+| `PreloadTimeoutSeconds` | 120 | 30 to 600 |
+| `DefaultTimeZone` | empty = server zone | IANA id |
+| `Profiles` | `1080p` (1920x1080, 25 fps, 8 Mbit/s), `720p` (1280x720, 25 fps, 3.5 Mbit/s) | 1 to 8 entries; size, fps, video bitrate, audio 48 kHz stereo AAC 160 kbit/s |
+| `Loudnorm` | true | bool |
+
+**Admin settings in `ServerSettings`** (`GET`/`PUT /server-settings`): `LiveTvCreators` and `LiveTvDefaultPlayback`.
+
+### Job, lock and event
+
+- **Job kind `channel-schedule`:** one per channel (`OnePerTarget`, `MergeWhileQueued`). Operations: `Extend` (to
+  the horizon), `RebuildFrom(at)`, `Reset`, `Recompute` (rating and `ChannelLibrary` only).
+  - It runs after every program boundary of a channel with a viewer, every 15 minutes for all channels, and on the
+    triggers above.
+  - It is not startable by a user directly; `Reset` is an endpoint.
+- **Lock key `channel:{channelId}`:** rank 25, between `scan:{libraryId}` (20) and `cleanup-run` (30). It is held
+  by `channel-schedule`, by channel edits and by the item purge participant for affected channels (returned from
+  `LockKeysAsync`).
+- **Client event `channel`:** `{ type: "channel", channelId, change: "updated" | "programs" | "removed" }`.
+  - Visibility rule in `EventVisibility`: sent to every user who may see the channel by the rule above, plus its
+    owner and admins.
+  - `removed` also goes to everyone who could see it before the change, so lists drop it.
+
+### API (`/api/v1`, OpenAPI tag `livetv`)
+
+| Endpoint | Request | Response | Errors |
+|---|---|---|---|
+| `GET /channels` | none | `ChannelSummary[]`: `id`, `number`, `name`, `logoUrl?`, `ageRating?`, `now` and `next` (`ProgramView`) | none |
+| `POST /channels` | `ChannelCreate`: `name`, `number?`, `visibility`, `memberIds?`, `playback`, `timeZone?`, `roundStartMinutes?`, `profileKey`, `audioLanguage?`, `subtitleRule`, `subtitleLanguage?` | 201 `Channel` | 403 `channel.create_forbidden`, 409 `channel.number_taken`, 400 `request.invalid` |
+| `GET /channels/{id}` | none | `Channel` (with `canEdit`) | 404 `channel.not_found` |
+| `PATCH /channels/{id}` | partial `ChannelCreate` plus `version`; `ownerUserId` admins only | `Channel` | 404, 403 `channel.edit_forbidden`, 409 `channel.version_conflict` |
+| `DELETE /channels/{id}` | none | 204 | 404, 403 |
+| `GET /channels/{id}/schedule` | none | `Schedule`: `blocks[]` with `entries[]`, `fillers[]`, `version` | 404, 403 (owner and admins only) |
+| `PUT /channels/{id}/schedule` | `Schedule` (full replace) | `Schedule` | 400 `schedule.invalid` (with field paths), 403 `channel.source_forbidden`, 409 `channel.version_conflict` |
+| `POST /channels/{id}/reset` | none | 202 (job id) | 404, 403 |
+| `PUT /channels/{id}/logo` | PNG or WebP body, at most 1 MiB and 1024 px per side | 200 `{ logoUrl }` | 404, 403 `channel.edit_forbidden`, 413 `logo.too_large`, 415 `logo.unsupported` |
+| `DELETE /channels/{id}/logo` | none | 204 | 404, 403 |
+| `GET /channels/{id}/logo?v={hash}` | none | the image, `Cache-Control: public, max-age=31536000, immutable` | 404 |
+| `GET /channels/{id}/now` | `at?` (UTC, default server time) | `NowView`: `serverTime`, `program` (`ProgramView`: `id`, `itemId?`, `title`, `role`, `startsAt`, `endsAt`, `inPointMs`, `outPointMs`), `offsetMs`, `next` | 404, 503 `channel.schedule_pending` (job enqueued) |
+| `GET /guide` | `from`, `to` (at most 24 h), `channelIds?` | `GuideChannel[]` with `programs[]` (content programs; fillers folded into their group) | 400 `request.invalid` |
+| `POST /channels/{id}/play` | `deviceId`, `mode?`, `profile?` | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
+| `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
+| `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | 403 `channel.create_forbidden`, 404, 409 |
+| `PUT /clips/{itemId}/tags` | `string[]` | `string[]` | 404, 403 (admins and channel creators) |
+
+- **Latency target for `now`:** p95 below 50 ms on the reference hardware (4 cores) with 20 channels and a 48 h
+  horizon. It reads one materialized row by (`ChannelId`, `StartsAt <= at < EndsAt`) and never builds on request.
+- **Logo:**
+  - Stored at `{Paths:Config}/channel-logos/{channelId}-{hash}.{ext}`, the hash in `Channel.LogoHash`.
+  - Live HLS burns it in by `LogoPosition` and `LogoMode`.
+  - Client stitching draws the same image as a positioned overlay in the player, because direct play has no
+    transcode.
+  - `Intermittent` shows it for 15 s at each program start and every 10 minutes.
+
+### Stream URL forms
+
+**Live HLS:**
+- `GET /api/v1/live/{channelId}/{lt}/{profile}/live.m3u8`
+- `GET /api/v1/live/{channelId}/{lt}/{profile}/{initHash}/init.mp4`
+- `GET /api/v1/live/{channelId}/{lt}/{profile}/seg/{mediaSequence}.m4s`
+
+Details:
+- `lt` is the viewer token `l1.{viewerId}.{kid}.{mac}`. `MediaSessionFilter` handles it next to `s1` tokens: MAC
+  check, liveness of the viewer's current session, `Touch`.
+- The playlist is a sliding window of `WindowSegments` with `EXT-X-PROGRAM-DATE-TIME` on every segment. Media
+  sequence numbers count from `Channel.Epoch`.
+- Segment files are shared by all viewers of the channel and profile, in `/transcode/live/{channelId}/{profile}/`.
+- Timeshift: `GET /api/v1/live/{channelId}/{lt}/shift/{rev}/...`, keyed by the viewer's session like a normal
+  transcode.
+
+**Client stitching:** the normal `/files/{id}?st=` and `/stream/{sessionId}/{st}/{rev}/...` URLs of each program's
+session; nothing new.
+
+**Limits recap:**
+
+| Mode | `MaxStreams` | `MaxTranscodes` (user) | `ServerMaxTranscodes` | `LiveTv:MaxActiveChannels` |
+|---|---|---|---|---|
+| Live HLS viewer | 1 per viewer | no | no | no |
+| Live HLS channel run | no | no | 1 per run | 1 per run |
+| Live HLS timeshift | 1 (the viewer's session) | 1 | 1 | no |
+| Client stitching | as normal playback; a preloaded session counts only once promoted | as normal | as normal | no |
+
+### Endpoint files and WebUI area (wave 0 skeleton)
+
+- **Server:**
+  - `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `GuideEndpoints.cs`, `LiveStreamEndpoints.cs` and
+    `FillerPresetEndpoints.cs`.
+  - Contracts in `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs` (error codes, DTOs, `ILiveTvChannels`,
+    `IChannelSchedule`, `IChannelRuns`).
+  - The engine belongs to `m6-schedule`; channel runs belong to `m6-livehls` (new folder
+    `src/Snugshelf.Streaming/LiveTv/`).
+- **WebUI:** area `web/src/livetv/` (next to `browse/`, `playlists/`) with routes `/livetv` (channel list and guide) and `/livetv/{id}`
+  (player), plus the admin and owner editors in `m6-web`.
+
+### Exit criterion "tune-in within 1 s"
+
+Applies to the position as defined in S1 under "Planned position", for both modes; the cold-start time is reported
+separately.

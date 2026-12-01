@@ -17,6 +17,7 @@ code updates its document in the same commit. The AI index is [../CLAUDE.md](../
 | [features/PLAYBACK.md](features/PLAYBACK.md) | Playback, transcoding, subtitles, progress | [features/PLAYBACK_DE.md](features/PLAYBACK_DE.md) |
 | [features/DELETION_RULES.md](features/DELETION_RULES.md) | Automatic deletion, exceptions, safety nets | [features/DELETION_RULES_DE.md](features/DELETION_RULES_DE.md) |
 | [features/IMPORT.md](features/IMPORT.md) | Import of the watch history (Plex first) | [features/IMPORT_DE.md](features/IMPORT_DE.md) |
+| [features/LIVE_TV.md](features/LIVE_TV.md) | Live TV channels: spikes M6, sessions, contracts for wave 0 | - |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Dockerfile, GitLab pipeline, operation | [DEPLOYMENT_DE.md](DEPLOYMENT_DE.md) |
 | [ROADMAP.md](ROADMAP.md) | Milestones M0 to M5 (plus M3.5 "Migration" before deletion), Backlog; read "Parallel work (waves)" with its rules and bottleneck files before every plan | [ROADMAP_DE.md](ROADMAP_DE.md) |
 | [release/TESTPLAN.md](release/TESTPLAN.md) | Release test plan, status, mixed states (read before a rollout) | [release/TESTPLAN_DE.md](release/TESTPLAN_DE.md) |

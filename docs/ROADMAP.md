@@ -371,7 +371,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - **Wave 2 (parallel, after wave 1):** `m6-stitch` (client stitching API and live mode of the WebUI player), `m6-livehls` (shared channel stream), `m6-web` (channel management, schedule and filler editor, EPG grid).
 - **Wave 3:** `m6-iptv` (M3U/XMLTV), depends on `m6-livehls` and the M5 API keys (`m5-devices`).
 
-- [ ] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
+- [x] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
 - [ ] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
 - [ ] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
 - [ ] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
@@ -384,7 +384,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [ ] WebUI: channel management, schedule and filler editor, EPG grid over all channels
 - [ ] M3U/XMLTV export for IPTV clients with an API key (after `m5-devices`)
 
-**Exit criteria:** The schedule of a channel with three blocks and mixed orders is identical for the same seed over 7 days (test). A tune-in at any time lands within 1 s of the planned position. Live HLS plays in Chromium and WebKit E2E across three program boundaries with different sources without a stall. Two viewers of one channel use one FFmpeg; 60 s after the last viewer no FFmpeg runs for the channel. A viewer below the channel rating does not see the channel in any list, guide or `now` call (404).
+**Exit criteria:** The schedule of a channel with three blocks and mixed orders is identical for the same seed over 7 days (test). A tune-in at any time shows a frame within 1 s of the planned position (schedule position at the wall time, compared 2 to 5 s after the first frame; LIVE_TV "Planned position"), in both playback modes. Live HLS plays in Chromium and WebKit E2E across three program boundaries with different sources without a stall. Two viewers of one channel use one FFmpeg; 60 s after the last viewer no FFmpeg runs for the channel. A viewer below the channel rating does not see the channel in any list, guide or `now` call (404).
 
 ## Afterwards (own planning rounds)
 - Apps: iOS/macOS (SwiftUI, AVPlayer), Android/Android TV (Kotlin, Media3/ExoPlayer). Alternatively a shared Flutter codebase (see Q7).
