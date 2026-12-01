@@ -21,11 +21,15 @@ public sealed record ItemViewer(Guid UserId, bool IsAdmin, IReadOnlySet<Guid> Li
     {
         if (IsAdmin)
             return true;
-        if (!LibraryIds.Contains(libraryId))
-            return false;
+        return LibraryIds.Contains(libraryId) && AllowsRating(effectiveAgeRating);
+    }
+
+    /// <summary>The rating part of <see cref="CanSee"/> alone (also for channels): no limit without <see cref="MaxAge"/>.</summary>
+    public bool AllowsRating(int? ageRating)
+    {
         if (MaxAge is not { } max)
             return true;
-        return effectiveAgeRating is { } age ? age <= max : UnratedPolicy == UnratedPolicy.Show;
+        return ageRating is { } age ? age <= max : UnratedPolicy == UnratedPolicy.Show;
     }
 }
 

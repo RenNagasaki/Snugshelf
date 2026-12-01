@@ -40,12 +40,7 @@ public static class ChannelAccess
         return listed && RatingAllows(viewer, audience) && audience.LibraryIds.All(viewer.LibraryIds.Contains);
     }
 
-    private static bool RatingAllows(ItemViewer viewer, ChannelAudience audience)
-    {
-        if (viewer.MaxAge is not { } max)
-            return true;
-        if (audience.AgeRating is { } age && age > max)
-            return false;
-        return !audience.HasUnrated || viewer.UnratedPolicy == UnratedPolicy.Show;
-    }
+    private static bool RatingAllows(ItemViewer viewer, ChannelAudience audience) =>
+        (audience.AgeRating is null || viewer.AllowsRating(audience.AgeRating))
+        && (!audience.HasUnrated || viewer.AllowsRating(null));
 }
