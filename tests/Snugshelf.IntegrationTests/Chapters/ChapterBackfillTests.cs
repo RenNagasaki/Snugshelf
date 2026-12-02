@@ -54,7 +54,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
         h.Probe.Override = path => path == c ? null : Full(path == a ? Two : []);
         h.Probe.Probed.Clear();
 
-        var job = await RunRecoveryAndWaitAsync(h);
+        var job = await h.RunStreamDetailsRecoveryAndWaitAsync();
 
         Assert.Equal(JobState.Succeeded, job.State);
         var result = JobResults.Read(job.Result)!;
@@ -83,7 +83,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
 
         await h.ScanAsync(library.Id);
         Assert.Equal(0, await ChapterCandidatesAsync(h));
-        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
+        await h.StreamDetailsRecovery.RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
         await using var check = await h.ContextAsync();
         Assert.Equal(1, await check.Jobs.CountAsync(j => j.Kind == JobKinds.StreamDetails, Ct));
     }
@@ -103,7 +103,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
         h.Probe.Override = _ => Full(Two);
         h.Probe.Probed.Clear();
 
-        var job = await RunRecoveryAndWaitAsync(h);
+        var job = await h.RunStreamDetailsRecoveryAndWaitAsync();
 
         Assert.Equal(JobState.Succeeded, job.State);
         Assert.Equal([a, a], h.Probe.Probed);
@@ -281,7 +281,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
             await db.Libraries.Where(l => l.Id == library.Id).ExecuteUpdateAsync(u => u.SetProperty(l => l.DeletingAt, ScanHarness.Start), Ct);
 
         Assert.Equal(0, await ChapterCandidatesAsync(h));
-        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
+        await h.StreamDetailsRecovery.RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
         await using var check = await h.ContextAsync();
         Assert.Equal(0, await check.Jobs.CountAsync(j => j.Kind == JobKinds.StreamDetails, Ct));
     }
@@ -342,25 +342,6 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
     {
         await using var db = await h.ContextAsync();
         return await StreamDetailsCandidates.Query(db).CountAsync(Ct);
-    }
-
-    private static StreamDetailsRecovery Recovery(ScanHarness h) =>
-        h.Host.Services.GetServices<IModuleJobRecovery>().OfType<StreamDetailsRecovery>().Single();
-
-    private static async Task<Job> RunRecoveryAndWaitAsync(ScanHarness h)
-    {
-        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (true)
-        {
-            await using var db = await h.ContextAsync();
-            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.StreamDetails, Ct);
-            if (job.State is JobState.Succeeded or JobState.Failed or JobState.Interrupted)
-                return job;
-            if (DateTime.UtcNow > deadline)
-                Assert.Fail($"stream-details stayed {job.State}");
-            await Task.Delay(20, Ct);
-        }
     }
 
     /// <summary>Answers by path and call number; records every probed path in call order.</summary>

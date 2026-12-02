@@ -39,7 +39,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         ]);
         h.Probe.Probed.Clear();
 
-        var job = await RunRecoveryAndWaitAsync(h);
+        var job = await h.RunStreamDetailsRecoveryAndWaitAsync();
 
         Assert.Equal(JobState.Succeeded, job.State);
         var result = JobResults.Read(job.Result)!;
@@ -63,7 +63,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         // Nach dem nächsten Scan (neue Analyse von C mit Werten) gibt es keine Kandidaten mehr, der Start stellt nichts ein.
         await h.ScanAsync(library.Id);
         Assert.Equal(0, await CandidatesAsync(h));
-        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
+        await h.StreamDetailsRecovery.RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
         await using var check = await h.ContextAsync();
         Assert.Equal(1, await check.Jobs.CountAsync(j => j.Kind == JobKinds.StreamDetails, Ct));
     }
@@ -91,7 +91,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
             [new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High", 41, 8, path == cd2 ? 1280 : 1920, path == cd2 ? 720 : 1080)]);
         h.Probe.Probed.Clear();
 
-        var job = await RunRecoveryAndWaitAsync(h);
+        var job = await h.RunStreamDetailsRecoveryAndWaitAsync();
 
         Assert.Equal(JobState.Succeeded, job.State);
         Assert.Equal(2, JobResults.Read(job.Result)!["streams-updated"]);
@@ -131,7 +131,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         h.Probe.Override = path => Probe(path, path == cd2 ? 44_100 : path == cd1 ? 48_000 : null);
         h.Probe.Probed.Clear();
 
-        var job = await RunRecoveryAndWaitAsync(h);
+        var job = await h.RunStreamDetailsRecoveryAndWaitAsync();
 
         Assert.Equal(JobState.Succeeded, job.State);
         Assert.Equal(2, JobResults.Read(job.Result)!["streams-updated"]);
@@ -187,7 +187,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
 
         h.Probe.Override = path => Probe(path, 25);
         h.Probe.Probed.Clear();
-        var job = await RunRecoveryAndWaitAsync(h);
+        var job = await h.RunStreamDetailsRecoveryAndWaitAsync();
 
         Assert.Equal(JobState.Succeeded, job.State);
         Assert.Equal([a], h.Probe.Probed);
@@ -199,28 +199,10 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         Assert.Equal(0, await CandidatesAsync(h));
     }
 
-    private static StreamDetailsRecovery Recovery(ScanHarness h) =>
-        h.Host.Services.GetServices<IModuleJobRecovery>().OfType<StreamDetailsRecovery>().Single();
-
     private static async Task<int> CandidatesAsync(ScanHarness h)
     {
         await using var db = await h.ContextAsync();
         return await StreamDetailsCandidates.Query(db).CountAsync(Ct);
     }
 
-    private static async Task<Job> RunRecoveryAndWaitAsync(ScanHarness h)
-    {
-        await Recovery(h).RecoverAsync(h.Host.Services.GetRequiredService<IJobScheduler>(), Ct);
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (true)
-        {
-            await using var db = await h.ContextAsync();
-            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.StreamDetails, Ct);
-            if (job.State is JobState.Succeeded or JobState.Failed or JobState.Interrupted)
-                return job;
-            if (DateTime.UtcNow > deadline)
-                Assert.Fail($"stream-details stayed {job.State}");
-            await Task.Delay(20, Ct);
-        }
-    }
 }

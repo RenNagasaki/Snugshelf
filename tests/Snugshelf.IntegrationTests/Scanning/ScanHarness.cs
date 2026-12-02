@@ -108,6 +108,26 @@ internal sealed class ScanHarness : IAsyncDisposable
     public async Task<SnugshelfDbContext> ContextAsync() =>
         await Host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct);
 
+    public StreamDetailsRecovery StreamDetailsRecovery =>
+        Host.Services.GetServices<IModuleJobRecovery>().OfType<StreamDetailsRecovery>().Single();
+
+    /// <summary>Runs the stream-details recovery and waits up to 30 s for its job to end.</summary>
+    public async Task<Job> RunStreamDetailsRecoveryAndWaitAsync()
+    {
+        await StreamDetailsRecovery.RecoverAsync(Host.Services.GetRequiredService<IJobScheduler>(), Ct);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            await using var db = await ContextAsync();
+            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Kind == JobKinds.StreamDetails, Ct);
+            if (job.State is JobState.Succeeded or JobState.Failed or JobState.Interrupted)
+                return job;
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail($"stream-details stayed {job.State}");
+            await Task.Delay(20, Ct);
+        }
+    }
+
     public string Folder(string name)
     {
         var path = Path.Combine(Media, name);
