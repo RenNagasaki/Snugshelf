@@ -166,6 +166,21 @@ For parallel operation:
 - [ ] By hand: the first nightly backup is in `/config/backups` and is taken along by the operation's backup
 - [ ] By hand: trial restore of a real archive into a throwaway instance (own DB, never against the running one), start with revoked sign-ins
 
+## 8. Live TV channels (M6 `m6-schedule`, API only)
+
+What goes live on `:edge` with `m6-schedule`: the channel, schedule, filler preset, guide and `now` API, the
+`channel-schedule` job with its minute ticker and the rating triggers, housekeeping `channel-programs` and
+`channel-logos`, export keys `channels`, `channelMemberships`, `fillerPresets`. No WebUI entry and no playback yet
+(`m6-web`, `m6-stitch`, `m6-livehls`); no migration. Without a channel the ticker requests nothing.
+
+- [ ] Engine determinism (one-shot = incremental = rebuilt, seed 42 vs 43, DST in Berlin, New York, Kolkata): `DeterminismTests` (both providers), `Streaming.Tests/LiveTv` (`Engine/`, `Sequencer/`, `Fillers/`); tick once a pipeline of the merged commit ran them
+- [ ] Job, ticker and edits (cuts, `RebuildFrom`, `Reset`, purge, vanished channel, owner missing, cap, owner's view, run events): `ScheduleJobTests`, `TickerTests` (both providers)
+- [ ] Channel API, access and filler presets (404 with identical body, 403/409 codes, logo 413/415, delete revokes sessions): `ChannelApiTests`, `ChannelAccessApiTests`, `ScheduleApiTests`, `FillerPresetApiTests`, `GuideApiTests`, `LogoApiTests`, `AudienceTests`, `LiveTvApiTests` (this plan's rows `Implemented`)
+- [ ] Rating, triggers, housekeeping and export: `RatingTests`, `TriggerTests`, `MaintenanceTests`, `ExportTests`, `VersionChaptersDbTests` (both providers), `Data.Tests/VersionChaptersTests`
+- [ ] By hand after the rollout: create a channel through the API (`POST /channels`, `PUT /channels/{id}/schedule` with one movie or show entry), `GET /channels/{id}/now` answers within one job run (503 `channel.schedule_pending` before), `GET /guide` for the next hours shows content programs; then delete the channel
+- [ ] Benchmarks B9 (`LiveTvNowBenchmark`, `now` p95 < 50 ms) and B10 (`LiveTvBuildBenchmark`, one `Extend` < 2 s): gap, only indicative values from a developer machine (DEPLOYMENT "Benchmarks"); open: reference run on 4 cores
+- [ ] Known limits (documented, LIVE_TV "Engine rules"): a lowered owner `MaxAge` applies from the next run, materialized programs keep airing up to `HorizonHours`; a playlist edit raises no rating event (decision Q4); item changes that arrive just before a crash stay unflagged until the ticker's first round
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

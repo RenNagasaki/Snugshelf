@@ -234,7 +234,7 @@ Full table with what ErsatzTV does and the reasoning: `tools/spikes/m6-ersatztv.
 | Schedule items and collection types | Collection types: Collection (manual), Television Show, Television Season, Artist, Multi Collection, Smart Collection (saved search), Playlist | Adapt | `ScheduleEntry.SourceKind` (`Movie`, `Episode`, `Season`, `Show`, `Playlist`, later `Collection`, `Tag`) | S-items |
 | Schedule items and collection types | Playlist | Adopt | `Playlist` source in `ScheduleEntry` | S-playlist |
 | Schedule items and collection types | Marathon (sequential content source) | Reject | none | S-seq `/content` |
-| Schedule items and collection types | Random Start Point (schedule option) | Adapt | initial `SourcePosition` from seed | S-classic, S-changelog |
+| Schedule items and collection types | Random Start Point (schedule option) | Adapt | none (decision Q3: start at index 0) | S-classic, S-changelog |
 | Schedule items and collection types | Keep Multi-Part Episodes Together, Treat Collections As Shows | Adapt | `ScheduleEntry.KeepMultiPartTogether` | S-classic |
 | Schedule items and collection types | Shuffle Schedule Items | Reject | none | S-classic |
 | Playback orders | Chronological | Adopt | `Order.Chronological` | S-items |
@@ -645,6 +645,9 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 - **Stored rating:** `Channel.AgeRating` is the maximum `EffectiveAgeRating` over every item the channel can play
   within the horizon and beyond. That covers every item reachable from its entries (all episodes of a series
   source) plus every clip its filler presets can pick. `HasUnrated` is true if any of them has no rating.
+  Since `m6-schedule` both sets are what the engine may schedule for the owner (decision BLK-3), so the rating never
+  exceeds the owner's limit. A clip without an own rating from a clips library without `DefaultAgeRating` is unrated,
+  so a channel using such clips carries `HasUnrated` (`m6-clips` decision).
 - **Recompute:** the `channel-schedule` job recomputes in the same run that rebuilds programs. Triggers:
   - a schedule or filler edit
   - a scan or metadata change that adds an item to, or changes the rating of an item in, a source or clip library
@@ -657,7 +660,9 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
   - the rating part of `ItemViewer` (`MaxAge` against `Channel.AgeRating`, `UnratedPolicy` against `HasUnrated`) allows it
   - the viewer has access to every non-clip library in `ChannelLibrary`
 - **Clip libraries:** do not require viewer access (they are filler material), but count in the rating. The owner
-  needs access to them when editing.
+  needs access to them when editing. At run time clips need no owner library access but respect the owner's rating
+  (`MaxAge`, `UnratedPolicy`; decision N-MAJ-1): a preset keeps picking from a clips library the owner lost, also after
+  an ownership transfer or the D136 (3) preset move.
 - **Otherwise:** 404 `channel.not_found` on every endpoint (list, guide, `now`, play, logo, stream), with the same
   body as for a channel that does not exist.
 
@@ -677,12 +682,152 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 
 ### Schedule build rules
 
-- **Overrun:** a content program is never cut for a fixed start. The fixed start slips to the end of the running
-  program, and the following programs shift with it until the next round start time absorbs the delay.
+- **Overrun:** a content program is never cut for a fixed or block start. The start slips to the end of the running
+  group (its post-roll included), and the following programs shift with it until the next round start time absorbs
+  the delay (the padding shrinks). A fixed start that lies beyond the end of its occurrence is skipped there.
+- **Fit (worst case):** a candidate group starts at the previous group's content end plus that group's worst-case
+  post-roll (moved to the next round start when round starts are set); it fits when ident, pre-roll, content with its
+  mid-rolls and its post-roll as if the condition held end at or before the limit (`Duration` window, next fixed start,
+  occurrence end). A 58-minute group with a 2-minute post-roll never fits 60 minutes.
+- **Stop rule:** a run materializes while the next program would start before `now + HorizonHours`. A group is laid
+  out up to its last content segment; its post-roll, the padding after it and the next group belong to the next run,
+  which first chooses the next content and then decides the post-roll. So incremental runs equal a one-shot build.
 - **Padding:** with `RoundStartMinutes` set, the gap from the end of a content program (and its post-roll) to the
-  next round start is filled by the `Tail` role. A gap no clip fits into is filled by `Fallback`, looped.
+  next round start is filled by the `Tail` role. A gap no clip fits into is filled by `Fallback`, looped, the last
+  loop cut.
+- **Dead air (decision BLK-1):** without fallback clips, or when no entry yields content, the engine writes item-less
+  `Fallback` programs (`ItemId` null, empty `Title`), each ending at the next round start or, without round starts, at
+  the next local :00 or :30, so none is longer than 30 minutes; the timeline never has holes. `RebuildFrom(at)` cuts a
+  running item-less fallback at the effective point (a cut that leaves no length deletes it).
 - **Guide:** shows content programs only; their pre-, mid- and post-roll and tail are folded in by `GroupId`.
   `ScheduleEntry.CustomTitle` replaces the item title in the guide.
+
+### Engine rules (`m6-schedule`)
+
+Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was silent. Code:
+`src/Snugshelf.Streaming/LiveTv/Schedule/` (notes in its `CLAUDE.md`).
+
+**Terms**
+- **Group:** one content item with its ident, pre-roll, content segments, mid-rolls, post-roll and the `Tail` and
+  `Fallback` programs after it up to the next group; all share one `GroupId`. Group ids grow with time per channel.
+- **Unit:** what `Count` counts: an item, or a multi-part group of episodes (decision Q2).
+- **Padding-only group:** padding without a preceding group (epoch start, empty occurrence, late start) gets its own
+  `GroupId`; guide and channel list fold it to one entry with role `Fallback`, no item and an empty title.
+
+**Calendar**
+- Round starts are every instant whose local minute is a multiple of `RoundStartMinutes`, both passes of a repeated
+  hour included, so they stay on local :00/:30 and zones with :30 offsets work.
+- If two block occurrences resolve to the same instant (a gap moves one block onto another's start), the block with the
+  later `StartLocal` wins and the other is skipped that day.
+- A block occurrence runs from its start to the next block occurrence start of the channel. Entries play in index
+  order and loop until the occurrence ends; the first build starts at the epoch inside the occurrence that contains it,
+  with entry 0. No blocks or no playable content: padding only.
+
+**Sources and the owner's view (decisions BLK-3, N-MAJ-1)**
+- `Movie`/`Episode` = the item; `Season` = its episodes by number; `Show` = all episodes, seasons by number with season
+  0 last (D123); `Playlist` = entries by `Position`.
+- Eligible = not removed, `EffectiveAgeRating` allowed by the owner's viewer (`ItemViewer.AllowsRating`), a
+  `MediaParts.DefaultVersion` over the non-removed versions that is `MediaParts.Playable`, and a runtime of at least 1 s
+  (sum of the parts' `MediaFile.Runtime`, a single file falls back to `MediaVersion.Runtime`). Ineligible items are
+  skipped and counted (`livetv.skipped`). A program plays that version; in/out points are on the version axis.
+- The owner's full viewer decides what may be added (403 `channel.source_forbidden`) and what the engine schedules. The
+  owner's library access is checked when editing only: an entry from a library the owner lost keeps playing and reads
+  `sourceForbidden: true`.
+- Clips: kind `Clip`, eligible like items, selected only through `ClipQueries.Matching` on the one clip item source
+  `ChannelRatingCalculator.ClipItemSourceAsync` = `VisibleItemsFor(owner with every clips library)` (rating applies,
+  library access does not). The trigger mapping (`AffectedChannelsAsync`, which channels a changed clip reaches) runs
+  `ClipQueries.Matching` on the changed clip ids instead, because it spans every owner; it never picks or rates, the
+  owner's rating is applied before `RatingStale` is set.
+- A run whose owner has no viewer ends without writes (`livetv.ownerMissing`). A lowered owner `MaxAge` applies from the
+  next run; programs already materialized keep airing up to `HorizonHours` (documented lag).
+
+**Orders and positions**
+- `Chronological` = source order; `Shuffle` = per round the items ordered by `Mix(RoundSeed, itemId)`, so existing items
+  keep their relative order when one is added; `Random` = a seeded pick per index that never repeats one of the entry's
+  last `MinRepeatDistance` content programs (capped at source size minus 1), also across runs (random history from the
+  kept programs). `RoundSeed = Mix(Channel.Seed, EntryId, Round)`. Every random choice is SplitMix64 over
+  `(seed, stable key)`, never `System.Random`, `HashCode` or `GetHashCode`.
+- Start position `Round 0, Index 0` for every order (decision Q3, overrides S3 "Random Start Point"). A new round sets
+  `RoundStartedAt` to the start of its first content program; `Reset` drops the positions, so the first content program
+  after it sets `RoundStartedAt`. Positions count from a unit's first written content program.
+- An entry whose source changed on a schedule `PUT` restarts at the start; an unchanged kept entry keeps its position.
+- Multi-part units (decision Q2): consecutive episodes of one season whose titles are equal after removing a trailing
+  part marker (`(1)`, `(I)`, `Part 1`, `Pt. 2`, `Teil 1`; roman numerals only after `Part`/`Pt.`/`Teil` or in
+  parentheses) form one unit for `Season` and `Show` sources with `KeepMultiPartTogether`. A unit is placed whole (the
+  fit rule over the sum of its groups), `Count` counts units, `Random` picks and `Shuffle` permutes units; a unit whose
+  first group is kept is finished by the next run and is not lost for the rewind.
+
+**Fillers**
+- A block filler of a role overrides the channel-wide one. Pre-roll and ident check `Condition` against the previous
+  content program (`KindChange`: kind differs; `SeriesChange`: show differs, a movie differs from every other item; no
+  previous content = holds); the post-roll checks against the next content, decided when the next group is chosen.
+- Ident (decision Q1): at the start of a group that starts on a block start or a round start, before the pre-roll,
+  with its `Condition`; without round starts only at block starts.
+- Mid-roll: at chapter starts on the version axis (`VersionChapters`, D88 offsets) or every `IntervalMinutes` when the
+  mode is `Interval` or the item has no chapters; a break only at least `MinSpacingMinutes` after the content start or
+  the previous break and before the content end. Each content segment is its own `Content` program; `ClipCount` clips
+  per break.
+- `Tail`: clips in preset order while the next one fits; when one does not, up to `ClipCount` further picks are tried
+  (they use pick numbers even when they miss). Then `Fallback`: one clip looped, the last loop cut. Clips and items
+  under 1 s never play.
+- **Pick numbers:** a pick is a pure function of `(Channel.Seed, preset id, role, GroupId, pick number)`; the pick
+  number counts the programs of that role already in the group (kept ones included), so a continued group picks what a
+  one-shot build picks. `Chronological` takes clip `(GroupId * ClipCount + pick) mod n`: a role that plays `ClipCount`
+  clips per group walks the list across consecutive groups without gaps or repeats, groups that skip the role skip
+  clips, and extra `Tail` attempts may overlap the next group's clips. (The first rule, `walk mod n` with
+  `walk = GroupId * 1024 + pick`, restarted every group at clip 0 for every n dividing 1024; fixed 2026-12-02.)
+  `Shuffle` takes position `walk mod n` of the seeded permutation of round `floor(walk / n)`, `Random` a seeded pick
+  per walk index, both with `walk = GroupId * 1024 + pick`.
+
+**Resume, rebuild and caps**
+- Suffix rule (decision N-BLK-1): the planner lays out a group from its original start and returns only the programs
+  after the last kept one (a break with 1 of 3 clips kept emits 2; after a kept post-roll program its rest follows
+  without re-evaluation; an unfinished content continues from its out-point). The continuation keeps `GroupId` and pick
+  numbers; `GroupId` continues from the largest kept one.
+- The builder passes the last kept content program's item as `ResumeState.LastContent` by id regardless of
+  eligibility. A kept content program whose entry was deleted (`EntryId` null) counts as finished: its post-roll and
+  padding use the channel-wide fillers and the next group starts with entry 0 of the occurrence. A running program with
+  `ItemId` null (purged item) ends its group. A timeline that ended in the past restarts at now with stored positions.
+- `RebuildFrom(at)` works at `max(at, now)` at job start, floored to whole ms (a merged older `at` never rewrites aired
+  programs; decision N-MAJ-2). It keeps every program up to the end of the program running there (a content program is
+  never cut), deletes later ones and rewinds each entry by the units it lost. The next content starts at the next round
+  start when round starts are set (padding before it), else at the end of the kept program (decision N-MAJ-7). A
+  rewind that crosses back into round r-1 restores `Round r-1` with round r's `RoundStartedAt`; an item added during
+  the rewound part may then play once, and for `Shuffle` one played item may repeat and another be skipped (documented).
+- Cap: one run writes at most 20,000 programs; a capped run stops after the last complete program without fill
+  (`livetv.capped`, decision N-MAJ-4) and the ticker's next round continues, so the result equals an uncapped build.
+- Times: every boundary and in/out point is a whole millisecond (exact on both providers). Titles: `CustomTitle`, else
+  the movie or clip title, else `{show} - S{ss}E{ee} - {episode}`, truncated to 300; item-less programs have an empty
+  title.
+
+**Rating triggers**
+- Schedule, channel (time zone, round minutes, owner) and preset writes set `RatingStale` first when they can raise the
+  rating (schedule and preset writes always) and request `RebuildFrom(now)`.
+- Module subscribers for `ItemsScanned`, `ItemsChanged`, `ItemsRemoved`, `ItemsMerged` and `ClipTagsChanged` add item
+  ids to an in-memory pending set (above 10,000 ids it collapses to their libraries). A background processor maps them
+  to channels, takes `channel:{id}` of all of them (sorted), then reads the stored rating, sets `RatingStale` only where
+  a rise is possible (a rating above the stored one, or unrated while `HasUnrated` is false), publishes the narrowing
+  after the commit and requests `RebuildFrom(now)`. Changes that arrived just before a crash stay unflagged until the
+  ticker's first round recomputes every channel (documented).
+
+**Decisions (2026-12-02; D numbers assigned by the M6 follow-up)**
+- BLK-1 dead air grid; BLK-2 the `IFillerPlanner` contract, worst-case fit and per-group pick numbers; BLK-3 owner's
+  view; N-MAJ-1 clips at run time; N-BLK-1 suffix rule; N-MAJ-2 to N-MAJ-5, N-MAJ-7 (`RebuildFrom` at `max(at, now)`,
+  `LastContent`, cap without fill, whole multi-part units, content after an edit at the next round start); GAP-11 a
+  preset's `Role` cannot change while a `ChannelFiller` uses it (400 `request.invalid`, field `role`).
+- Q1 ident at block and round starts; Q2 multi-part markers (above); Q3 start at `Round 0, Index 0`.
+- Q4 playlist edits: no new event. Every run that could first materialize a new playlist item recomputes the rating in
+  the same transaction, so no program of it reaches a viewer under a stale rating; the stored rating lags until that
+  run (about an hour with the ticker hysteresis).
+- Q5 ownership transfer: entries on the previous owner's playlists and fillers with the previous owner's presets keep
+  playing and read `sourceForbidden`; the new owner can only delete them. The engine applies the new owner's view from
+  the rebuild the transfer requests.
+- Q6 roadmap "Fillers" is ticked by `m6-schedule` (engine fillers, logo storage, signed URL, channel fields); the logo
+  burn-in (`m6-livehls`) and the client overlay (`m6-stitch`) belong to those plans' acceptance.
+- Q7 program retention: `housekeeping` step `channel-programs` (order 65) deletes programs that ended more than 8 days
+  ago (a constant, longer than a weekly block occurrence plus a DST hour, which a resume reads), keeping per `Random`
+  entry the programs of its newest `MinRepeatDistance` groups with content (the random history). Step `channel-logos`
+  (order 88) deletes logo files older than 1 hour without a matching channel row and hash.
 
 ### Removed media, edits and access changes
 
@@ -703,7 +848,8 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
   - For `Chronological`, a new item before the current position plays only in the next round.
   - For `Shuffle`, the current round's permutation is kept and the item joins the next round.
 - **Edits:**
-  - Schedule and filler edits rebuild from the end of the running program; the running program is never cut.
+  - Schedule and filler edits rebuild from the end of the running program; the running program is never cut. With
+    round starts the next content starts at the next round start ("Engine rules (`m6-schedule`)").
   - A manual `Reset` sets all positions back to the start and rebuilds from now.
 - **The creator loses access to a source library:**
   - The channel keeps playing for viewers who may see it.
@@ -741,8 +887,19 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 
 - **Job kind `channel-schedule`:** one per channel (`MergeWhileQueued` only, D136). Operations: `Extend` (to
   the horizon), `RebuildFrom(at)`, `Reset`, `Recompute` (rating and `ChannelLibrary` only).
-  - It runs after every program boundary of a channel with a viewer, every 15 minutes for all channels, and on the
-    triggers above.
+  - Load model (amended by `m6-schedule`): the module ticker `ChannelScheduleTicker` runs once per minute and
+    requests `Extend` for a channel whose materialized end lies before `now + HorizonHours - 1 h`, and for every
+    channel on its first round after the start (which also recomputes ratings the in-memory trigger set lost). The
+    per-boundary request for watched channels and the 15-minute round of the contract are dropped: under the same
+    1-hour hysteresis they could never fire earlier. Edits and the triggers above request `RebuildFrom(now)`. With the
+    default 48 h horizon that is about one run per channel and hour; queued requests merge. A channel whose owner is
+    disabled (disabling, unlike deleting, keeps the channels) is left out of every round: its run would end with
+    `livetv.ownerMissing` and no writes, so it would otherwise be requested every minute. Enabling the owner makes it
+    due on the next round (no programs, so its end lies below the edge).
+  - Counters in `Job.Result`: `livetv.programs` (inserted), `livetv.dropped` (deleted), `livetv.skipped` (ineligible
+    items and clips), `livetv.capped` (run stopped at 20,000 programs), `livetv.vanished` (channel row gone or FK
+    failure on insert; the job ends `Succeeded`), `livetv.ownerMissing` (owner disabled or without a viewer; no
+    writes).
   - It is not startable by a user directly; `Reset` is an endpoint.
 - **Lock key `channel:{channelId}`:** rank 25, between `scan:{libraryId}` (20) and `cleanup-run` (30). It is held
   by `channel-schedule`, by channel edits and by the item purge participant for affected channels (returned from
@@ -751,12 +908,15 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
   - Visibility rule in `EventVisibility`: sent to every user who may see the channel by the rule above, plus its
     owner and admins.
   - `removed` also goes to everyone who could see it before the change, so lists drop it.
+  - A `channel-schedule` run publishes `programs` after its commit when it deleted programs or inserted programs that
+    start within 24 h of now (a plain `Extend` that only appends beyond 24 h publishes nothing), and `updated` (plus
+    `removed` on a narrowing) when rating, stale flag or libraries changed.
 
 ### API (`/api/v1`, OpenAPI tag `livetv`)
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `GET /channels` | none | `ChannelSummary[]`: `id`, `number`, `name`, `logoUrl?`, `ageRating?`, `now` and `next` (`ProgramView`) | none |
+| `GET /channels` | none | `ChannelSummary[]`: `id`, `number`, `name`, `logoUrl?`, `ageRating?`, `now` and `next` (`ProgramView`, each a folded group: content with its fillers, a padding-only group as `Fallback` without item) | none |
 | `POST /channels` | `ChannelCreate`: `name`, `number?`, `visibility`, `memberIds?`, `playback`, `timeZone?`, `roundStartMinutes?`, `profileKey`, `audioLanguage?`, `subtitleRule`, `subtitleLanguage?` | 201 `Channel` | 403 `channel.create_forbidden`, 409 `channel.number_taken`, 400 `request.invalid` |
 | `GET /channels/{id}` | none | `Channel` (with `canEdit`) | 404 `channel.not_found` |
 | `PATCH /channels/{id}` | partial `ChannelCreate` plus `version`; `ownerUserId` admins only | `Channel` | 404, 403 `channel.edit_forbidden`, 409 `channel.version_conflict` |
@@ -767,17 +927,26 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 | `PUT /channels/{id}/logo` | PNG or WebP body, at most 1 MiB and 1024 px per side | 200 `{ logoUrl }` | 404, 403 `channel.edit_forbidden`, 413 `logo.too_large`, 415 `logo.unsupported` |
 | `DELETE /channels/{id}/logo` | none | 204 | 404, 403 |
 | `GET /channels/{id}/logo?v={hash}` | none | the image, `Cache-Control: private, max-age=31536000, immutable` | 404 |
-| `GET /channels/{id}/now` | `at?` (UTC, default server time) | `NowView`: `serverTime`, `program` (`ProgramView`: `id`, `itemId?`, `title`, `role`, `startsAt`, `endsAt`, `inPointMs`, `outPointMs`), `offsetMs`, `next` | 404, 503 `channel.schedule_pending` (job enqueued) |
-| `GET /guide` | `from`, `to` (at most 24 h), `channelIds?` | `GuideChannel[]` with `programs[]` (content programs; fillers folded into their group) | 400 `request.invalid` |
+| `GET /channels/{id}/now` | `at?` (UTC, default server time) | `NowView`: `serverTime`, `program` (`ProgramView`: `id`, `itemId?`, `title`, `role`, `startsAt`, `endsAt`, `inPointMs`, `outPointMs`), `offsetMs`, `next`; `program` is the raw program row covering `at` and `next` the row after it, not folded (players need the exact in and out points of fillers too) | 404, 503 `channel.schedule_pending` (job enqueued) |
+| `GET /guide` | `from`, `to` (at most 24 h), `channelIds?` | `GuideChannel[]` with `programs[]` (folded groups: content with its fillers folded in; a padding-only group as `Fallback` without item) | 400 `request.invalid` |
 | `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
 | `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
-| `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | 403 `channel.create_forbidden`, 404, 409 |
+| `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | `POST`: 400 `request.invalid`, 403 `channel.create_forbidden` (only `POST`; own presets stay editable after the right is revoked); `GET {id}`: 404 `filler_preset.not_found`; `PUT`: 400 `request.invalid` (also a role change while a channel uses the preset), 404, 409 `filler_preset.version_conflict` (also when channels keep starting to use the preset while the write locks them); `DELETE`: 204, 404, 409 `filler_preset.version_conflict` (same lock case) |
 | `GET /clips` | `libraryId?`, `tag?` (normalized like `ClipTags.Normalize`), `q?` (title text, folded contains, at most 100 characters), `cursor?`, `limit?` (1 to 200, default 50) | `ClipPage`: `items` (`ClipView`: `id`, `libraryId`, `title`, `runtimeMs?`, `contentRating?`, `ageRating?`, `effectiveAgeRating?`, `tags[]` (`ClipTagView`: `tag`, `source`), `addedAt`), `nextCursor?`; keyset by (`SortKey`, `Id`), own cursor. Not removed clips the caller sees; a listed clip may have a missing file, consumers filter by presence | 401, 403 `channel.create_forbidden` (admins and channel creators, checked before 400), 400 `request.invalid` (limit, cursor, `tag` or `q` too long; empty `q=`/`tag=` = absent) |
 | `GET /clips/tags` | `libraryId?` | `ClipTagCount[]`: `tag`, `count` (clips the caller sees), ordinal | 401, 403 `channel.create_forbidden` (admins and channel creators) |
 | `PUT /clips/{itemId}/tags` | `string[]` (manual tags, at most 100, each through `ClipTags.Normalize`) | `string[]` (every tag of the clip, ordinal); `ClipTagsChanged` when the tag set changed | 401, 403 `channel.create_forbidden`, 400 `request.invalid` (missing or null body, more than 100 entries, a rejected entry), 404 `item.not_found` (unknown, not a clip, or not visible to the caller) |
 
 - **Latency target for `now`:** p95 below 50 ms on the reference hardware (4 cores) with 20 channels and a 48 h
   horizon. It reads one materialized row by (`ChannelId`, `StartsAt <= at < EndsAt`) and never builds on request.
+  - `now` needs at most 4 queries (viewer from the cache, channel with audience, current and next program). Without
+    a row covering `at` it answers 503 `channel.schedule_pending` and requests `Extend` only when `at` lies in
+    `[now, now + HorizonHours]`; outside it answers 503 without a request.
+  - Measured (`m6-schedule`, 2026-12-02, indicative, not the reference hardware): Apple silicon developer machine,
+    Release build, Postgres on a remote Docker host. `LiveTvNowBenchmark` (20 channels, about 17,500 programs over
+    48 h, 2,000 calls through HTTP): p95 4 ms on Postgres, 0 ms on SQLite (p50 3 and 0 ms). `LiveTvBuildBenchmark`
+    (500-episode show, 3 presets over 200 clips, 15 streams per file): first `Extend` 355 ms (Postgres) and 369 ms
+    (SQLite) for 1,861 programs, an `Extend` an hour later 83 and 79 ms; budget 2 s. The reference run on 4 cores is a
+    TESTPLAN item.
 - **Logo:**
   - Stored at `{Paths:Config}/channel-logos/{channelId}-{hash}.{ext}`, the hash in `Channel.LogoHash`.
   - Live HLS burns it in by `LogoPosition` and `LogoMode`.
@@ -821,8 +990,8 @@ session; nothing new.
   - Contracts in `src/Snugshelf.Core/LiveTv/` (`LiveTvContracts.cs`: error codes, interfaces `ILiveTvChannels`,
     `IChannelSchedule`, `IChannelRuns`, `IChannelPlayHandler`, `IChannelScheduleRequests`, job parameters;
     `LiveTvViews.cs`: DTOs; `ChannelAccess.cs`).
-  - The engine belongs to `m6-schedule`; channel runs belong to `m6-livehls` (new folder
-    `src/Snugshelf.Streaming/LiveTv/`).
+  - The engine belongs to `m6-schedule` (`src/Snugshelf.Streaming/LiveTv/Schedule/`, module notes in its
+    `CLAUDE.md`); channel runs belong to `m6-livehls` (folder `src/Snugshelf.Streaming/LiveTv/`).
 - **WebUI** (D136): area `livetv` (`web/src/livetv/`, route `/livetv`, channel list, guide and the admin and owner
   editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, `m6-stitch`, with
   `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`). Both are placeholders without a navigation entry

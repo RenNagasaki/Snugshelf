@@ -3,6 +3,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Playback;
 using Snugshelf.Streaming.Direct;
+using Snugshelf.Streaming.LiveTv.Schedule;
 using Snugshelf.Streaming.Playback;
 using Snugshelf.Streaming.Progress;
 using Snugshelf.Streaming.Sessions;
@@ -43,6 +44,7 @@ public static class StreamingModule
         services.AddSnugshelfTranscoding();
         services.AddSnugshelfProgress();
         services.AddSnugshelfTrickplay();
+        services.AddSnugshelfLiveTvSchedule();
         return services;
     }
 

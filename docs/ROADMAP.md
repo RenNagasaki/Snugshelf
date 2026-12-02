@@ -375,10 +375,10 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
 - [x] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
 - [x] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
-- [ ] Channels: create permission by server setting (admins only or admins and allowed users), visibility private, all users or selected users, channel rating = highest rating of its content, hidden for viewers without access
-- [ ] Scheduling engine: entries with source, order (chronological, shuffle, random) and play mode (one, N, duration, flood to the next fixed start), positions per source across rounds, time blocks per weekday and time of day, round start times, deterministic for the same seed
-- [ ] Fillers: pre-, mid- (chapters or every N minutes), post-roll with condition (always, kind change, series change), tail padding to round start times, fallback, channel ident, logo overlay
-- [ ] Materialized program window (`LiveTv:HorizonHours`), rebuilt on schedule edits and library changes without cutting the running program, guide API now/next and range
+- [x] Channels: create permission by server setting (admins only or admins and allowed users), visibility private, all users or selected users, channel rating = highest rating of its content, hidden for viewers without access
+- [x] Scheduling engine: entries with source, order (chronological, shuffle, random) and play mode (one, N, duration, flood to the next fixed start), positions per source across rounds, time blocks per weekday and time of day, round start times, deterministic for the same seed
+- [x] Fillers: pre-, mid- (chapters or every N minutes), post-roll with condition (always, kind change, series change), tail padding to round start times, fallback, channel ident, logo overlay
+- [x] Materialized program window (`LiveTv:HorizonHours`), rebuilt on schedule edits and library changes without cutting the running program, guide API now/next and range
 - [ ] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
 - [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
 - [ ] WebUI: channel management, schedule and filler editor, EPG grid over all channels

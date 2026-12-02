@@ -1,17 +1,19 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Api;
 
-/// <summary><c>GET /guide</c> (LIVE_TV "API"): content programs of the visible channels in a window, <c>m6-schedule</c>; until then 501.</summary>
+/// <summary><c>GET /guide</c> (LIVE_TV "API"): content programs of the visible channels in a window through <see cref="ILiveTvChannels"/>.</summary>
 public static class GuideEndpoints
 {
     public static RouteGroupBuilder MapGuideEndpoints(this RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        api.MapGet("/guide", Guide)
+        api.MapGet("/guide", GuideAsync)
             .WithTags(ChannelEndpoints.Tag)
             .WithName("getGuide")
             .WithSummary("Content programs from from to to (UTC, at most 24 h) of the channels the user may see, or of channelIds; "
@@ -20,10 +22,17 @@ public static class GuideEndpoints
             .RequireAuthorization()
             .Produces<IReadOnlyList<GuideChannel>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
 
-    private static ProblemHttpResult Guide(DateTimeOffset from, DateTimeOffset to, [FromQuery] Guid[]? channelIds) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<IReadOnlyList<GuideChannel>>, ProblemHttpResult>> GuideAsync(DateTimeOffset from, DateTimeOffset to,
+        [FromQuery] Guid[]? channelIds, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await ChannelEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        // An absent channelIds binds as an empty array; empty means all visible channels.
+        var result = await channels.GuideAsync(viewer, from, to, channelIds is { Length: > 0 } ? channelIds : null, cancellationToken);
+        return result.Succeeded ? TypedResults.Ok(result.Value!) : ChannelEndpoints.Problem(result);
+    }
 }

@@ -302,12 +302,15 @@ public sealed class LiveTvParticipantTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Without_a_channel_schedule_handler_no_job_is_queued(DatabaseKind kind)
     {
-        await using var rig = await Rig.StartAsync(kind, postgres, record: false);
+        // m6-schedule registers the real handler; removing it restores the state this guard is about.
+        await using var rig = await Rig.StartAsync(kind, postgres, record: false,
+            extra: s => s.Remove(s.Single(d => d.ImplementationType == typeof(Streaming.LiveTv.Schedule.Jobs.ChannelScheduleJobHandler))));
         var scene = await SeedPurgeSceneAsync(rig);
 
         var result = await Purger(rig).PurgeItemAsync(scene.Movies.A.Id, rig.Host.AdminId, Ct);
 
         Assert.True(result.Succeeded, result.Refusal?.Code);
+        Assert.False(rig.Services.GetRequiredService<IJobScheduler>().CanRun(JobKinds.ChannelSchedule));
         await using var check = await rig.Host.ContextAsync();
         Assert.False(await check.Jobs.AnyAsync(j => j.Kind == JobKinds.ChannelSchedule, Ct));
     }

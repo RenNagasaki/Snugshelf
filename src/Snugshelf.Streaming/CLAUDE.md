@@ -54,6 +54,7 @@ Read before working on sessions, decision, transcode, `/files`, `/stream`, `/ses
 | Decision, track selection, `/files`, `/subtitles` (`.vtt`, `.ass`, `/info`, `/fonts`, font cache D134), device profile (`m3-direct`, also for `Direct/` and `Subtitles/`) | `src/Snugshelf.Streaming/Decision/CLAUDE.md` |
 | Remux/transcode, HLS, throttle, hardware (`m3-transcode`) | `src/Snugshelf.Streaming/Transcoding/CLAUDE.md` |
 | Progress, watched threshold, hubs, history (`m3-progress`, also for `Server/Api/HistoryEndpoints`) | `src/Snugshelf.Streaming/Progress/CLAUDE.md` |
+| Live TV channels, schedule engine, fillers, `channel-schedule` job, guide (`m6-schedule`) | `src/Snugshelf.Streaming/LiveTv/Schedule/CLAUDE.md` |
 
 ## Tests
 - `tests/Snugshelf.IntegrationTests/Playback/PlaybackDataTests.cs` (both providers): index per device and per session, `SET NULL`, purge, `library-delete` with an open session, merge, delete user, retention.

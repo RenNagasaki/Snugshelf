@@ -1,14 +1,19 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Metadata.Items;
+using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
+using Snugshelf.Streaming.LiveTv.Schedule.Api;
 
 namespace Snugshelf.Server.Api;
 
 /// <summary>
-/// <c>/channels</c> (LIVE_TV "API"): channels, schedule, reset, logo and <c>now</c>, filled by <c>m6-schedule</c> through
-/// <see cref="ILiveTvChannels"/>; until then 501. Signed in through the group; owner and admin checks come with the
-/// implementation. The logo GET is anonymous with a signed URL like <c>/images</c>.
+/// <c>/channels</c> (LIVE_TV "API"): channels, schedule, reset, logo and <c>now</c> through <see cref="ILiveTvChannels"/>
+/// (<c>m6-schedule</c>); the caller's view comes from <c>ItemService.ViewerAsync</c> like <c>/playlists</c>. Signed in
+/// through the group; the logo GET is anonymous with a signed URL like <c>/images</c>. A field path of a validation error
+/// is in the problem extension <c>field</c>.
 /// </summary>
 public static class ChannelEndpoints
 {
@@ -19,13 +24,12 @@ public static class ChannelEndpoints
         ArgumentNullException.ThrowIfNull(api);
         var channels = api.MapGroup("/channels").WithTags(Tag)
             .RequireAuthorization()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
-        channels.MapGet("/", List)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        channels.MapGet("/", ListAsync)
             .WithName("listChannels")
             .WithSummary("Channels the user may see, by number, each with the running and the next content program.")
             .Produces<IReadOnlyList<ChannelSummary>>();
-        channels.MapPost("/", Create)
+        channels.MapPost("/", CreateAsync)
             .WithName("createChannel")
             .WithSummary("Create a channel. Without number the next free one, without timeZone LiveTv:DefaultTimeZone.")
             .WithDescription("400 request.invalid. 403 channel.create_forbidden (not an admin and not allowed by liveTvCreators and "
@@ -34,13 +38,13 @@ public static class ChannelEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        channels.MapGet("/{id:guid}", Get)
+        channels.MapGet("/{id:guid}", GetAsync)
             .WithName("getChannel")
             .WithSummary("A channel with canEdit and its logo URL signed for the caller.")
             .WithDescription("404 channel.not_found (also for a channel the caller may not see).")
             .Produces<ChannelView>()
             .ProducesProblem(StatusCodes.Status404NotFound);
-        channels.MapPatch("/{id:guid}", Update)
+        channels.MapPatch("/{id:guid}", UpdateAsync)
             .WithName("updateChannel")
             .WithSummary("Change a channel with the version last read. Missing fields stay, clear names nullable fields to empty; ownerUserId admins only.")
             .WithDescription("400 request.invalid (also an unknown name in clear). 403 channel.edit_forbidden. 404 channel.not_found. "
@@ -50,21 +54,21 @@ public static class ChannelEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        channels.MapDelete("/{id:guid}", Delete)
+        channels.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("deleteChannel")
             .WithSummary("Delete a channel with its schedule, programs and logo; open sessions of it end.")
             .WithDescription("403 channel.edit_forbidden. 404 channel.not_found.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        channels.MapGet("/{id:guid}/schedule", GetSchedule)
+        channels.MapGet("/{id:guid}/schedule", GetScheduleAsync)
             .WithName("getChannelSchedule")
             .WithSummary("The editable schedule: blocks with entries and fillers, channel-wide fillers and the schedule version. Owner and admins only.")
             .WithDescription("403 channel.edit_forbidden. 404 channel.not_found.")
             .Produces<ScheduleView>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        channels.MapPut("/{id:guid}/schedule", ReplaceSchedule)
+        channels.MapPut("/{id:guid}/schedule", ReplaceScheduleAsync)
             .WithName("replaceChannelSchedule")
             .WithSummary("Replace the whole schedule with the version last read; programs are rebuilt from the end of the running one.")
             .WithDescription("400 schedule.invalid (with field paths). 403 channel.edit_forbidden, channel.source_forbidden. "
@@ -74,31 +78,32 @@ public static class ChannelEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        channels.MapPost("/{id:guid}/reset", Reset)
+        channels.MapPost("/{id:guid}/reset", ResetAsync)
             .WithName("resetChannel")
             .WithSummary("Set every source position back to the start and rebuild from now: 202 { jobId } (job channel-schedule).")
             .WithDescription("403 channel.edit_forbidden. 404 channel.not_found.")
-            .Produces<JobEnqueueResult>(StatusCodes.Status202Accepted)
+            .Produces<JobAccepted>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        channels.MapPut("/{id:guid}/logo", SetLogo)
+        channels.MapPut("/{id:guid}/logo", SetLogoAsync)
             .WithName("setChannelLogo")
             .WithSummary("Replace the logo with a PNG or WebP body of at most 1 MiB and 1024 px per side. Returns the new signed logo URL.")
-            .WithDescription("403 channel.edit_forbidden. 404 channel.not_found. 413 logo.too_large. 415 logo.unsupported.")
+            .WithDescription("403 channel.edit_forbidden. 404 channel.not_found. 413 logo.too_large. 415 logo.unsupported (not PNG or WebP by its header), "
+                + "request.unsupported_media_type (Content-Type other than image/png or image/webp).")
             .Accepts<Stream>("image/png", "image/webp")
             .Produces<LogoResult>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
-        channels.MapDelete("/{id:guid}/logo", DeleteLogo)
+        channels.MapDelete("/{id:guid}/logo", DeleteLogoAsync)
             .WithName("deleteChannelLogo")
             .WithSummary("Remove the logo.")
             .WithDescription("403 channel.edit_forbidden. 404 channel.not_found.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        channels.MapGet("/{id:guid}/logo", GetLogo)
+        channels.MapGet("/{id:guid}/logo", GetLogoAsync)
             .WithName("getChannelLogo")
             .WithSummary("The logo image. Use logoUrl (v and st from a signed URL with a time window), no header. Cache-Control: private, max-age=31536000, immutable.")
             .WithDescription("404 channel.not_found (also an invalid or expired signature, or a channel the signer may not see).")
@@ -106,7 +111,7 @@ public static class ChannelEndpoints
             .RequireRateLimiting(RateLimitPolicies.Media)
             .Produces(StatusCodes.Status200OK, responseType: null, contentType: "image/png", additionalContentTypes: ["image/webp"])
             .ProducesProblem(StatusCodes.Status404NotFound);
-        channels.MapGet("/{id:guid}/now", Now)
+        channels.MapGet("/{id:guid}/now", NowAsync)
             .WithName("getChannelNow")
             .WithSummary("The program at the server time (or at, UTC), the offset into it in ms and the next program. Reads one materialized row.")
             .WithDescription("404 channel.not_found. 503 channel.schedule_pending (no program at that time yet, a channel-schedule job is enqueued).")
@@ -116,27 +121,111 @@ public static class ChannelEndpoints
         return api;
     }
 
-    private static ProblemHttpResult List() => ApiProblem.NotImplemented();
+    private const string LogoCacheControl = "private, max-age=31536000, immutable";
 
-    private static ProblemHttpResult Create(ChannelCreate request) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<IReadOnlyList<ChannelSummary>>, ProblemHttpResult>> ListAsync(
+        ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? TypedResults.Ok(await channels.ListAsync(viewer, cancellationToken))
+            : ApiProblem.NotSignedIn();
 
-    private static ProblemHttpResult Get(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<Results<Created<ChannelView>, ProblemHttpResult>> CreateAsync(
+        ChannelCreate request, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await channels.CreateAsync(viewer, request, cancellationToken);
+        return result.Value is { } channel ? TypedResults.Created($"channels/{channel.Id}", channel) : Problem(result);
+    }
 
-    private static ProblemHttpResult Update(Guid id, ChannelPatch request) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<ChannelView>, ProblemHttpResult>> GetAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await channels.GetAsync(viewer, id, cancellationToken))
+            : ApiProblem.NotSignedIn();
 
-    private static ProblemHttpResult Delete(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<ChannelView>, ProblemHttpResult>> UpdateAsync(
+        Guid id, ChannelPatch request, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await channels.UpdateAsync(viewer, id, request, cancellationToken))
+            : ApiProblem.NotSignedIn();
 
-    private static ProblemHttpResult GetSchedule(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await channels.DeleteAsync(viewer, id, cancellationToken);
+        return result.Succeeded ? TypedResults.NoContent() : Problem(result);
+    }
 
-    private static ProblemHttpResult ReplaceSchedule(Guid id, ScheduleView request) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<ScheduleView>, ProblemHttpResult>> GetScheduleAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await channels.GetScheduleAsync(viewer, id, cancellationToken))
+            : ApiProblem.NotSignedIn();
 
-    private static ProblemHttpResult Reset(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<ScheduleView>, ProblemHttpResult>> ReplaceScheduleAsync(
+        Guid id, ScheduleView request, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await channels.ReplaceScheduleAsync(viewer, id, request, cancellationToken))
+            : ApiProblem.NotSignedIn();
 
-    private static ProblemHttpResult SetLogo(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> ResetAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await channels.ResetAsync(viewer, id, cancellationToken);
+        return result.Succeeded ? TypedResults.Accepted($"jobs/{result.Value}", new JobAccepted(result.Value)) : Problem(result);
+    }
 
-    private static ProblemHttpResult DeleteLogo(Guid id) => ApiProblem.NotImplemented();
+    private static async Task<Results<Ok<LogoResult>, ProblemHttpResult>> SetLogoAsync(
+        Guid id, HttpRequest request, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await channels.SetLogoAsync(viewer, id, request.Body, request.ContentType, cancellationToken))
+            : ApiProblem.NotSignedIn();
 
-    private static ProblemHttpResult GetLogo(Guid id, string? v, string? st) => ApiProblem.NotImplemented();
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteLogoAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await channels.DeleteLogoAsync(viewer, id, cancellationToken);
+        return result.Succeeded ? TypedResults.NoContent() : Problem(result);
+    }
 
-    private static ProblemHttpResult Now(Guid id, DateTimeOffset? at) => ApiProblem.NotImplemented();
+    private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> GetLogoAsync(
+        Guid id, string? v, string? st, HttpContext context, ChannelLogoFiles logos, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await logos.SignerAsync(st, id, v, cancellationToken) is not { } signer)
+            return ApiProblem.Create(StatusCodes.Status404NotFound, LiveTvErrors.ChannelNotFound, "Channel not found.");
+        var result = await channels.OpenLogoAsync(signer, id, v!, cancellationToken);
+        if (result.Value is not { } logo)
+            return Problem(result);
+        context.Response.Headers.CacheControl = LogoCacheControl;
+        return TypedResults.PhysicalFile(logo.Path, logo.ContentType);
+    }
+
+    private static async Task<Results<Ok<NowView>, ProblemHttpResult>> NowAsync(
+        Guid id, DateTimeOffset? at, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await channels.NowAsync(viewer, id, at, cancellationToken))
+            : ApiProblem.NotSignedIn();
+
+    private static Results<Ok<T>, ProblemHttpResult> OkOrProblem<T>(LiveTvResult<T> result) =>
+        result.Succeeded ? TypedResults.Ok(result.Value!) : Problem(result);
+
+    /// <summary>The problem of a failed <see cref="LiveTvResult{T}"/>; a field path in the message goes to the extension <c>field</c>.</summary>
+    internal static ProblemHttpResult Problem<T>(LiveTvResult<T> result)
+    {
+        var (field, text) = LiveTvFields.Split(result.Message);
+        var extensions = new Dictionary<string, object?> { [ProblemCodes.Extension] = result.Code };
+        if (field is not null)
+            extensions["field"] = field;
+        return TypedResults.Problem(statusCode: result.Status, title: text, extensions: extensions);
+    }
+
+    internal static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
 }
