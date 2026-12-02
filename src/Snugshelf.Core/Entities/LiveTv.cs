@@ -144,6 +144,12 @@ public sealed class SourcePosition
 
     public long RoundSeed { get; set; }
 
+    /// <summary>
+    /// When the current round started (UTC). A Chronological or Shuffle round holds exactly the items with
+    /// <c>Item.CreatedAt &lt;= RoundStartedAt</c>, so an item added during a round plays from the next one on.
+    /// </summary>
+    public DateTimeOffset RoundStartedAt { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 }
 

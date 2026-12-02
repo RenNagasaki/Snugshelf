@@ -2590,6 +2590,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<long>("RoundSeed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("RoundStartedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 

@@ -236,3 +236,27 @@ public sealed record FillerPresetInput(
 
 /// <summary>Answer of <c>PUT /channels/{id}/logo</c>: the new signed logo URL.</summary>
 public sealed record LogoResult(string LogoUrl);
+
+/// <summary>
+/// A clip item in <c>GET /clips</c> (LIVE_TV "Wave 0b additions"). <see cref="AgeRating"/> is the per-clip override,
+/// <see cref="EffectiveAgeRating"/> the value after the library default.
+/// </summary>
+public sealed record ClipView(
+    Guid Id,
+    Guid LibraryId,
+    string Title,
+    long? RuntimeMs,
+    string? ContentRating,
+    int? AgeRating,
+    int? EffectiveAgeRating,
+    IReadOnlyList<ClipTagView> Tags,
+    DateTimeOffset AddedAt);
+
+/// <summary>A tag of a clip with where it came from.</summary>
+public sealed record ClipTagView(string Tag, ClipTagSource Source);
+
+/// <summary>A page of <c>GET /clips</c>; <see cref="NextCursor"/> null = last page.</summary>
+public sealed record ClipPage(IReadOnlyList<ClipView> Items, string? NextCursor);
+
+/// <summary>A tag in <c>GET /clips/tags</c> with the number of clips carrying it.</summary>
+public sealed record ClipTagCount(string Tag, int Count);

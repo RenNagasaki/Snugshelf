@@ -652,6 +652,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clip items by title, filtered by library, normalized tag and title text, keyset paged. Admins and channel creators.
+         * @description 400 request.invalid (also an invalid cursor or limit). 403 channel.create_forbidden.
+         */
+        get: operations["listClips"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clips/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every clip tag with the number of clips carrying it, optionally for one library. Admins and channel creators.
+         * @description 400 request.invalid. 403 channel.create_forbidden.
+         */
+        get: operations["listClipTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clips/{itemId}/tags": {
         parameters: {
             query?: never;
@@ -3076,6 +3116,38 @@ export interface components {
             watchedByValues: string[];
             resolutions: string[];
             limits: components["schemas"]["CleanupTreeLimits"];
+        };
+        ClipPage: {
+            items: components["schemas"]["ClipView"][];
+            nextCursor: null | string;
+        };
+        ClipTagCount: {
+            tag: string;
+            /** Format: int32 */
+            count: number | string;
+        };
+        /** @enum {unknown} */
+        ClipTagSource: "folder" | "manual";
+        ClipTagView: {
+            tag: string;
+            source: components["schemas"]["ClipTagSource"];
+        };
+        ClipView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            libraryId: string;
+            title: string;
+            /** Format: int64 */
+            runtimeMs: null | number | string;
+            contentRating: null | string;
+            /** Format: int32 */
+            ageRating: null | number | string;
+            /** Format: int32 */
+            effectiveAgeRating: null | number | string;
+            tags: components["schemas"]["ClipTagView"][];
+            /** Format: date-time */
+            addedAt: string;
         };
         /** @enum {unknown} */
         CreditKind: "actor" | "director" | "writer" | "producer";
@@ -6100,6 +6172,126 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listClips: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+                tag?: string;
+                q?: string;
+                cursor?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listClipTags: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipTagCount"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

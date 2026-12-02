@@ -2617,6 +2617,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<long>("RoundSeed")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset>("RoundStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -40,6 +40,13 @@ public static class ChannelAccess
         return listed && RatingAllows(viewer, audience) && audience.LibraryIds.All(viewer.LibraryIds.Contains);
     }
 
+    /// <summary>
+    /// Whether a user may create channels and filler presets and edit clip tags (LIVE_TV "Wave 0b additions"): admins
+    /// always, everyone else only with <see cref="LiveTvCreators.AdminsAndAllowed"/> and <c>CanCreateChannels</c>.
+    /// </summary>
+    public static bool CanCreate(bool isAdmin, bool canCreateChannels, LiveTvCreators creators) =>
+        isAdmin || (creators == LiveTvCreators.AdminsAndAllowed && canCreateChannels);
+
     private static bool RatingAllows(ItemViewer viewer, ChannelAudience audience) =>
         (audience.AgeRating is null || viewer.AllowsRating(audience.AgeRating))
         && (!audience.HasUnrated || viewer.AllowsRating(null));

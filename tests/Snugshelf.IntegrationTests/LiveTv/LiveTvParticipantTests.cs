@@ -153,7 +153,7 @@ public sealed class LiveTvParticipantTests(PostgresFixture postgres)
         db.Channels.Add(channel);
         db.ScheduleBlocks.Add(block);
         db.ScheduleEntries.AddRange(entries);
-        db.SourcePositions.AddRange(entries.Select(e => new SourcePosition { EntryId = e.Id, UpdatedAt = createdAt }));
+        db.SourcePositions.AddRange(entries.Select(e => new SourcePosition { EntryId = e.Id, RoundStartedAt = createdAt, UpdatedAt = createdAt }));
         return (channel, block, entries);
     }
 

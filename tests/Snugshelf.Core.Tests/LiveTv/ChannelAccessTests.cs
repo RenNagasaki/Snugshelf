@@ -83,4 +83,19 @@ public sealed class ChannelAccessTests
         Assert.True(ChannelAccess.CanSee(Viewer(OwnerId, maxAge: 6, libraries: [Shows]), Audience(rating: 18, stale: true)));
         Assert.False(ChannelAccess.CanSee(Viewer(StrangerId), Audience(stale: true)));
     }
+
+    [Theory]
+    [InlineData(true, false, LiveTvCreators.Admins, true)]
+    [InlineData(true, true, LiveTvCreators.Admins, true)]
+    [InlineData(true, false, LiveTvCreators.AdminsAndAllowed, true)]
+    [InlineData(true, true, LiveTvCreators.AdminsAndAllowed, true)]
+    [InlineData(false, false, LiveTvCreators.Admins, false)]
+    [InlineData(false, true, LiveTvCreators.Admins, false)]
+    [InlineData(false, false, LiveTvCreators.AdminsAndAllowed, false)]
+    [InlineData(false, true, LiveTvCreators.AdminsAndAllowed, true)]
+    public void Only_admins_or_allowed_users_under_admins_and_allowed_may_create(bool isAdmin, bool canCreateChannels,
+        LiveTvCreators creators, bool expected)
+    {
+        Assert.Equal(expected, ChannelAccess.CanCreate(isAdmin, canCreateChannels, creators));
+    }
 }

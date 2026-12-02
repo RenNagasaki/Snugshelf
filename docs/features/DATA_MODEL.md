@@ -224,7 +224,9 @@ Channel (Id, Number unique, Name, Description?, OwnerUserId, Visibility=Private|
  │                     PlayMode=One|Count|Duration|Flood, Count?, DurationMinutes?, FixedStartLocal?, MinRepeatDistance?, CustomTitle?, KeepMultiPartTogether)
  │                     unique (BlockId, Index); `SourceItemId` RESTRICT (purge participant `livetv` deletes the entries first), `SourcePlaylistId` CASCADE (no rebuild,
  │                     a schedule uses only the owner's playlists); `MinRepeatDistance` = other content programs of the entry before an item of a `Random` entry repeats
- │       └─ SourcePosition (EntryId, Round, Index, RoundSeed, UpdatedAt)   key `EntryId`, CASCADE
+ │       └─ SourcePosition (EntryId, Round, Index, RoundSeed, RoundStartedAt, UpdatedAt)   key `EntryId`, CASCADE; `RoundStartedAt` (M6 wave 0b,
+ │                     `AddSourcePositionRoundStart`, existing rows get `UpdatedAt`): UTC start of the current round, a `Chronological`/`Shuffle` round
+ │                     holds exactly the items with `Item.CreatedAt <= RoundStartedAt`, so an item added during a round plays from the next round on
  ├─ ChannelFiller (Id, ChannelId, Role, FillerPresetId, BlockId?)   unique (ChannelId, Role) where BlockId IS NULL (`IX_ChannelFiller_ChannelWide`),
  │                     unique (ChannelId, Role, BlockId) where BlockId IS NOT NULL (`IX_ChannelFiller_PerBlock`); all FKs CASCADE; `Role` equals the preset's role
  └─ ChannelProgram (Id long identity, ChannelId, StartsAt, EndsAt, ItemId?, MediaVersionId?, InPointTicks, OutPointTicks, Role=Content|PreRoll|MidRoll|PostRoll|Tail|Fallback|Ident,

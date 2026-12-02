@@ -136,8 +136,8 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
         };
         db.ScheduleEntries.AddRange(itemEntry, playlistEntry);
         db.SourcePositions.AddRange(
-            new SourcePosition { EntryId = itemEntry.Id, Round = 1, Index = 0, RoundSeed = 7, UpdatedAt = T0 },
-            new SourcePosition { EntryId = playlistEntry.Id, Round = 0, Index = 2, RoundSeed = 9, UpdatedAt = T0 });
+            new SourcePosition { EntryId = itemEntry.Id, Round = 1, Index = 0, RoundSeed = 7, RoundStartedAt = T0, UpdatedAt = T0 },
+            new SourcePosition { EntryId = playlistEntry.Id, Round = 0, Index = 2, RoundSeed = 9, RoundStartedAt = T0, UpdatedAt = T0 });
         var preset = new FillerPreset
         {
             OwnerUserId = owner.Id, Name = "Idents", Role = FillerRole.Ident, Condition = FillerCondition.Always, ClipCount = 1,
@@ -628,5 +628,53 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
         Assert.Null(stored.ChannelId);
         Assert.Null(stored.ViewerId);
         Assert.Equal(T0, stored.StartedAt);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_source_position_from_before_the_migration_starts_its_round_at_its_update_time(DatabaseKind kind)
+    {
+        using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var contexts = database.CreateContexts();
+        var updatedAt = T0.AddHours(5);
+        var channel = NewChannel(SystemUsers.DeletedId, 1);
+        var block = new ScheduleBlock { ChannelId = channel.Id, Index = 0, Days = WeekDays.Monday, StartLocal = new TimeOnly(20, 0) };
+        var entry = new ScheduleEntry
+        {
+            BlockId = block.Id, Index = 0, SourceKind = ScheduleSourceKind.Playlist, Order = ScheduleOrder.Chronological,
+            PlayMode = SchedulePlayMode.Flood,
+        };
+        var playlist = new Playlist { UserId = SystemUsers.DeletedId, Name = "Mine", CreatedAt = T0, UpdatedAt = T0 };
+        entry.SourcePlaylistId = playlist.Id;
+        await using (var db = contexts.CreateDbContext())
+        {
+            var migrations = db.Database.GetMigrations().ToList();
+            var before = migrations[migrations.FindIndex(m => m.EndsWith("_AddSourcePositionRoundStart", StringComparison.Ordinal)) - 1];
+            await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
+
+            // Tables the migration does not change go through the model; the position row needs the old column set.
+            db.Playlists.Add(playlist);
+            db.Channels.Add(channel);
+            db.ScheduleBlocks.Add(block);
+            db.ScheduleEntries.Add(entry);
+            await db.SaveChangesAsync(Ct);
+
+            var converter = db.Model.FindEntityType(typeof(SourcePosition))!.FindProperty(nameof(SourcePosition.UpdatedAt))!
+                .GetTypeMapping().Converter;
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO "SourcePosition" ("EntryId", "Round", "Index", "RoundSeed", "UpdatedAt")
+                VALUES ({0}, {1}, {2}, {3}, {4})
+                """,
+                [entry.Id, 3, 7, 11L, converter is null ? updatedAt : converter.ConvertToProvider(updatedAt)!],
+                Ct);
+
+            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: Ct);
+        }
+
+        await using var check = contexts.CreateDbContext();
+        var stored = await check.SourcePositions.SingleAsync(p => p.EntryId == entry.Id, Ct);
+        Assert.Equal(updatedAt, stored.RoundStartedAt);
+        Assert.Equal((3, 7, 11L, updatedAt), (stored.Round, stored.Index, stored.RoundSeed, stored.UpdatedAt));
     }
 }

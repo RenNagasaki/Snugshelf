@@ -564,6 +564,22 @@ the host wiring.
 **German terms:** the glossary in `docs/sprache.md` fixes the words for Live TV, channel, program, guide, schedule
 and filler; every UI text uses them.
 
+### Wave 0b additions (2026-12-02)
+
+A serial step on `main` before wave 1 (`m6-clips`, `m6-schedule`, `m6-chapters`); it adds contracts, it changes none
+of wave 0.
+- **Clip read API:** `GET /clips` (`ClipPage` with `ClipView` and `ClipTagView`, `nextCursor` like the other keyset
+  pages) and `GET /clips/tags` (`ClipTagCount[]`) in `ClipEndpoints.cs`, 501 until `m6-clips`; access like
+  `PUT /clips/{itemId}/tags`. `source` of a tag is text (`folder`, `manual`).
+- **Creation right:** `ChannelAccess.CanCreate(isAdmin, canCreateChannels, LiveTvCreators)`: admins always, everyone
+  else only with `AdminsAndAllowed` and `CanCreateChannels`. It guards `POST /channels`, filler presets and the clip
+  routes (403 `channel.create_forbidden`).
+- **Tag normal form:** `ClipTags.Normalize` (Core): trim, Unicode NFC, every whitespace run to one space, lower case
+  invariant; null when empty or longer than `ClipTags.MaxLength` (100, `ClipTag.MaxTagLength`). Folder tags, manual
+  tags, the `tag` filter and `FillerPreset.ClipTag` all go through it.
+- **Round start:** `SourcePosition.RoundStartedAt` (UTC, migration `AddSourcePositionRoundStart`, existing rows get
+  their `UpdatedAt`): see "Removed media, edits and access changes".
+
 ### Entities (both providers, one migration `AddLiveTv`)
 
 All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPurgeParticipant` and an
@@ -577,7 +593,7 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 | `ChannelLibrary` (derived) | `ChannelId`, `LibraryId`, `IsClipLibrary` | key (`ChannelId`, `LibraryId`) | both CASCADE | written by `channel-schedule` |
 | `ScheduleBlock` | `Id`, `ChannelId`, `Index`, `Days` (bit mask Mon..Sun), `StartLocal` (time of day), `Name?` | unique (`ChannelId`, `Index`) | `ChannelId` CASCADE | none |
 | `ScheduleEntry` | `Id`, `BlockId`, `Index`, `SourceKind` (`Movie`, `Episode`, `Season`, `Show`, `Playlist`), `SourceItemId?`, `SourcePlaylistId?`, `Order` (`Chronological`, `Shuffle`, `Random`), `PlayMode` (`One`, `Count`, `Duration`, `Flood`), `Count?` (1 to 100), `DurationMinutes?` (5 to 1440), `FixedStartLocal?`, `MinRepeatDistance?`, `CustomTitle?` (max 200), `KeepMultiPartTogether` (bool) | unique (`BlockId`, `Index`); index `SourceItemId`; index `SourcePlaylistId` | `BlockId` CASCADE; `SourceItemId` RESTRICT; `SourcePlaylistId` CASCADE | purge: deletes entries of the item and enqueues `RebuildFrom`; merge: repoints to the target |
-| `SourcePosition` | `EntryId`, `Round` (int), `Index` (int), `RoundSeed` (long), `UpdatedAt` | key `EntryId` | `EntryId` CASCADE | none (no item FK) |
+| `SourcePosition` | `EntryId`, `Round` (int), `Index` (int), `RoundSeed` (long), `RoundStartedAt` (UTC, wave 0b: start of the current round; a `Chronological` or `Shuffle` round holds exactly the items with `Item.CreatedAt <= RoundStartedAt`), `UpdatedAt` | key `EntryId` | `EntryId` CASCADE | none (no item FK) |
 | `FillerPreset` | `Id`, `OwnerUserId`, `Name`, `Role` (`PreRoll`, `MidRoll`, `PostRoll`, `Tail`, `Fallback`, `Ident`), `Condition` (`Always`, `KindChange`, `SeriesChange`), `MidRollMode?` (`Chapters`, `Interval`), `IntervalMinutes?` (5 to 120), `MinSpacingMinutes` (default 8), `ClipCount` (1 to 10), `Order` (`Shuffle`, `Random`, `Chronological`), `ClipLibraryId?`, `ClipTag?` (max 100) | index `OwnerUserId` | `OwnerUserId` RESTRICT; `ClipLibraryId` CASCADE | user deletion deletes the owner's presets not used by another owner's channel, otherwise moves them to that channel's owner |
 | `ChannelFiller` | `Id`, `ChannelId`, `Role`, `FillerPresetId`, `BlockId?` (null = channel-wide) | key `Id`; unique (`ChannelId`, `Role`) where `BlockId IS NULL`; unique (`ChannelId`, `Role`, `BlockId`) where `BlockId IS NOT NULL` | `ChannelId` CASCADE; `FillerPresetId` CASCADE; `BlockId` CASCADE | none |
 | `ChannelProgram` | `Id` (long), `ChannelId`, `StartsAt` (UTC), `EndsAt` (UTC), `ItemId?`, `MediaVersionId?`, `InPointTicks`, `OutPointTicks`, `Role` (`Content`, filler roles), `EntryId?`, `GroupId` (long: assigned by the engine per channel, equal for a content program and its fillers; not a reference to `Id`), `Title` (max 300) | unique (`ChannelId`, `StartsAt`); index `ItemId`; index (`ChannelId`, `EndsAt`) | `ChannelId` CASCADE; `ItemId` SET NULL; `MediaVersionId` SET NULL; `EntryId` SET NULL | purge: see "Removed media, edits and access changes"; merge: repoints every row (past and future) to the target |
@@ -654,6 +670,9 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
   - If the source becomes empty, its entry is skipped and the guide shows the fallback.
 - **An item is added to a source:** it is picked up by the next rebuild (triggered by the scan event); positions
   stay valid because they index into the ordered source.
+  - The current round of a `Chronological` or `Shuffle` entry holds exactly the items with
+    `Item.CreatedAt <= SourcePosition.RoundStartedAt` (wave 0b), so an item added during a round plays from the next
+    round on; a new round sets `RoundStartedAt` to its start.
   - For `Chronological`, a new item before the current position plays only in the next round.
   - For `Shuffle`, the current round's permutation is kept and the item joins the next round.
 - **Edits:**
@@ -726,6 +745,8 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 | `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
 | `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
 | `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | 403 `channel.create_forbidden`, 404, 409 |
+| `GET /clips` | `libraryId?`, `tag?` (normalized like `ClipTags.Normalize`), `q?` (title text), `cursor?`, `limit?` | `ClipPage`: `items` (`ClipView`: `id`, `libraryId`, `title`, `runtimeMs?`, `contentRating?`, `ageRating?`, `effectiveAgeRating?`, `tags[]` (`ClipTagView`: `tag`, `source`), `addedAt`), `nextCursor?` | 400 `request.invalid`, 403 `channel.create_forbidden` (admins and channel creators) |
+| `GET /clips/tags` | `libraryId?` | `ClipTagCount[]`: `tag`, `count` | 400 `request.invalid`, 403 `channel.create_forbidden` (admins and channel creators) |
 | `PUT /clips/{itemId}/tags` | `string[]` | `string[]` | 404, 403 (admins and channel creators) |
 
 - **Latency target for `now`:** p95 below 50 ms on the reference hardware (4 cores) with 20 channels and a 48 h
