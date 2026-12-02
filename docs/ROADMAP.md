@@ -411,6 +411,7 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Tests: Postgres integration tests occasionally fail with a connect timeout to the Testcontainer on the remote Docker host (`BrowseTests`, `ScanTests`, 2026-11-29); check network and host
 - [ ] Tests: `KeyStartupTests.Unreadable_key_file...` (Postgres) flaky in the full verify on 2026-11-29: exit 69 (DB unreachable) instead of 74, green 3 times alone; find the cause if it recurs
 - [ ] Tests: Postgres integration tests against the remote Docker host hit Npgsql timeouts in the full verify (2026-11-29, 5 tests in 4 classes, green alone); check network and load of the host
+- [ ] E2E: on 2026-12-02 an app container on the shared Docker host logged nothing for 12.6 s, then answered all waiting requests in ms (a11y admin pages and libass WebKit red, green on retry); find out what freezes it (Docker host samples of plan `2026-12-02-pg18-diagnosis`)
 - [ ] E2E: `submitPastRateLimit` clicks a disabled button after 3 s and hangs until the test timeout; wait for a slow response instead of clicking
 - [ ] Metadata (optional, B1-d follow-up): NFO reading on slow media disks still runs under the SQLite write lock; benchmark without NFOs
 - [ ] Scan: `scan.DeletedFileIds` can grow through `Job.Parameters` (100000) when `MaxItemsPerRun` is null; own semantics, not replaceable by a full scan; check
@@ -437,3 +438,4 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] WebUI: narrow tables without scrolling do not draw the row lines to the edge (`display: block`)
 - [ ] Player: D130 "next episode"
 - [ ] Translate the remaining German code comments, log and CLI messages and script comments (`.claude/verify.js`, `tools/`) to English; re-point the about 40 section-title references in code and config comments with the local heading map `.claude/translation/headings.md` (baseline rollout 2026-11-30)
+- [ ] E2E: `Subtitles: ASS typesetting renders through libass` in `lan-media-webkit` red in pipeline 2092 (2026-12-02, wave 0c, `prefix-media-webkit` green in the same run): no `JASSUB: fontselect` log within 15 s after the sign at 5.5 s media time (rate 0.25); the third WebKit failure of this test after 2076 (overlay fade) and the 12.6 s app freeze above; find whether the worker drops the sign under load or the log window is too tight
