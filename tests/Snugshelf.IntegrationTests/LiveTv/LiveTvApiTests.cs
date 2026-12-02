@@ -16,8 +16,9 @@ namespace Snugshelf.IntegrationTests.LiveTv;
 
 /// <summary>
 /// Wave 0 skeleton of the Live TV API (LIVE_TV "API" and "Stream URL forms"): every route exists under tag
-/// <c>livetv</c> and answers 501 <c>request.not_implemented</c>; signed-in routes give 401 without sign-in, the logo GET
-/// and the stream routes are anonymous. Both providers.
+/// <c>livetv</c>; a route whose plan has not implemented it yet answers 501 <c>request.not_implemented</c>, signed-in
+/// routes give 401 without sign-in, the logo GET and the stream routes are anonymous. A plan sets <c>Implemented</c> on
+/// its own rows and tests their behavior in its own classes. Both providers.
 /// </summary>
 public sealed class LiveTvApiTests(PostgresFixture postgres)
 {
@@ -31,7 +32,7 @@ public sealed class LiveTvApiTests(PostgresFixture postgres)
         Image,
     }
 
-    private sealed record Route(string Method, string Template, string Path, bool Anonymous, Body Body = Body.None);
+    private sealed record Route(string Method, string Template, string Path, bool Anonymous, Body Body = Body.None, bool Implemented = false);
 
     private static readonly Guid Id = Guid.CreateVersion7();
 
@@ -73,7 +74,7 @@ public sealed class LiveTvApiTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var failures = new List<string>();
-        foreach (var route in Routes)
+        foreach (var route in Routes.Where(r => !r.Implemented))
         {
             var signedIn = await SendAsync(host, route, signedIn: true);
             var signedInCode = await CodeAsync(signedIn);

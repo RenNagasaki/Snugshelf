@@ -40,6 +40,19 @@ public static class MediaParts
             ? Primary(version)?.Streams ?? []
             : [.. version.Files.Where(f => f.MissingSince is null).SelectMany(f => f.Streams)];
 
+    /// <summary>
+    /// The version playback takes when the client names none: among versions with a present file the highest
+    /// (<c>Height</c>, then id), preferring a <see cref="Playable"/> one; otherwise the highest unplayable one, so the
+    /// caller can report its <see cref="Problem"/>. <c>null</c> without any present file. Files must be loaded.
+    /// </summary>
+    public static MediaVersion? DefaultVersion(IEnumerable<MediaVersion> versions)
+    {
+        ArgumentNullException.ThrowIfNull(versions);
+        var candidates = versions.Where(v => v.Files.Any(f => f.MissingSince is null))
+            .OrderByDescending(v => v.Height ?? 0).ThenBy(v => v.Id).ToList();
+        return candidates.FirstOrDefault(Playable) ?? candidates.FirstOrDefault();
+    }
+
     /// <summary>Abspielbar: eine vorhandene Datei bzw. bei Teilen alle vorhanden und mit gleichen Spuren.</summary>
     public static bool Playable(MediaVersion version) =>
         IsMultiPart(version) ? Problem(version) is null : version.Files.Any(f => f.MissingSince is null);

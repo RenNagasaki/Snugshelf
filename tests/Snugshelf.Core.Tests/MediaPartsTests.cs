@@ -53,6 +53,46 @@ public sealed class MediaPartsTests
         Assert.Null(MediaParts.Primary(version));
     }
 
+    [Fact]
+    public void The_default_version_is_the_highest_playable_one()
+    {
+        var uhd = new MediaVersion { Id = Guid.Parse("00000000-0000-0000-0000-000000000003"), Height = 2160 };
+        Part(uhd, "/m/uhd - cd1.mkv", 1);
+        Part(uhd, "/m/uhd - cd2.mkv", 2).MissingSince = DateTimeOffset.UnixEpoch;
+        var hdB = new MediaVersion { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"), Height = 1080 };
+        Part(hdB, "/m/hd-b.mkv", null);
+        var hdA = new MediaVersion { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), Height = 1080 };
+        Part(hdA, "/m/hd-a.mkv", null);
+        var gone = new MediaVersion { Height = 4320 };
+        Part(gone, "/m/gone.mkv", null).MissingSince = DateTimeOffset.UnixEpoch;
+
+        Assert.Same(hdA, MediaParts.DefaultVersion([gone, uhd, hdB, hdA]));
+    }
+
+    [Fact]
+    public void Without_a_playable_version_the_highest_present_one_is_returned_for_its_problem()
+    {
+        var uhd = new MediaVersion { Height = 2160 };
+        Part(uhd, "/m/uhd - cd1.mkv", 1);
+        Part(uhd, "/m/uhd - cd2.mkv", 2).MissingSince = DateTimeOffset.UnixEpoch;
+        var sd = new MediaVersion { Height = 576 };
+        Part(sd, "/m/sd - cd1.mkv", 1);
+        Part(sd, "/m/sd - cd2.mkv", 2).Streams[1].Codec = "opus";
+
+        Assert.Same(uhd, MediaParts.DefaultVersion([sd, uhd]));
+        Assert.Equal(PlaybackErrors.PartsUnavailable, MediaParts.Problem(uhd));
+    }
+
+    [Fact]
+    public void Without_any_present_file_there_is_no_default_version()
+    {
+        var version = new MediaVersion();
+        Part(version, "/m/film.mkv", null).MissingSince = DateTimeOffset.UnixEpoch;
+
+        Assert.Null(MediaParts.DefaultVersion([version]));
+        Assert.Null(MediaParts.DefaultVersion([]));
+    }
+
     private static MediaFile Part(MediaVersion version, string path, int? part)
     {
         var file = new MediaFile { MediaVersionId = version.Id, Path = path, PartNumber = part };

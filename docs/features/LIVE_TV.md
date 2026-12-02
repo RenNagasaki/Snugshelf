@@ -579,6 +579,13 @@ of wave 0.
   tags, the `tag` filter and `FillerPreset.ClipTag` all go through it.
 - **Round start:** `SourcePosition.RoundStartedAt` (UTC, migration `AddSourcePositionRoundStart`, existing rows get
   their `UpdatedAt`): see "Removed media, edits and access changes".
+- **Default version (wave 0c):** `MediaParts.DefaultVersion` (Core) is the one rule for the version playback takes
+  when none is named (highest present, playable preferred); `DecideFlow` and the schedule engine both use it.
+- **Clip filter (wave 0c):** `Snugshelf.Data.LiveTv.ClipQueries.Matching(items, tags, libraryId?, normalizedTag?)`
+  filters an item source the caller already scoped by visibility (not removed clips, library, exact tag); the clip read
+  API and filler picks and the channel rating use it, nobody writes their own clip query.
+- **Route table (wave 0c):** `LiveTvApiTests` rows carry `Implemented`; a plan flips only its own rows and tests their
+  behavior in its own classes.
 
 ### Entities (both providers, one migration `AddLiveTv`)
 

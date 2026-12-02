@@ -74,11 +74,7 @@ public sealed class DecideFlow(
         }
         else
         {
-            // Mehrteilige Versionen nur vollständig und mit gleichen Spuren (D88), sonst die nächste.
-            var candidates = (await versions.ToListAsync(cancellationToken).ConfigureAwait(false))
-                .Where(v => v.Files.Any(f => f.MissingSince is null))
-                .OrderByDescending(v => v.Height ?? 0).ThenBy(v => v.Id).ToList();
-            version = candidates.FirstOrDefault(MediaParts.Playable) ?? candidates.FirstOrDefault();
+            version = MediaParts.DefaultVersion(await versions.ToListAsync(cancellationToken).ConfigureAwait(false));
         }
         if (version is null || !version.Files.Any(f => f.MissingSince is null))
             return Fail(409, PlaybackErrors.NotPlayable, "The item has no playable file.");
