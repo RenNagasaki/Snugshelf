@@ -46,6 +46,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         Assert.Equal(1, result["streams-updated"]);
         Assert.Equal(1, result["streams-without-values"]);
         Assert.Equal(1, result["files-changed"]);
+        Assert.Equal(0, result["chapters"]);
         Assert.Equal([a, b], h.Probe.Probed.Order(StringComparer.Ordinal));
 
         await using var db = await h.ContextAsync();

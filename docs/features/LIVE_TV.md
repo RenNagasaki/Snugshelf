@@ -324,6 +324,15 @@ Script `tools/spikes/m6-chapters.sh`, results `tools/spikes/m6-chapters.md`.
 - **Not measured:**
   - Cold-cache cost.
   - Linux run of the script itself; the container count covers jellyfin-ffprobe.
+- **Implementation (`m6-chapters`):**
+  - The scan probe reads `-show_chapters` and stores `MediaChapter` rows per file with `ChaptersProbedAt`; a
+    changed file's rows are replaced, a failed scan probe leaves no rows and `ChaptersProbedAt = null`.
+  - Existing files are backfilled inside the `stream-details` job (phase 2, under `scan:{libraryId}`), no own job
+    kind or lock key; the start recovery enqueues it while files without `ChaptersProbedAt` exist. Details and
+    counters: `src/Snugshelf.Scanning/CLAUDE.md` "Chapters".
+  - D131 step (1) (store chapters) is done. The D131 projection to `MediaMarker`, the version-axis projection
+    (`m6-schedule`) and any chapter API are out of scope.
+  - Backfill writes raise no event: programs pick chapters up when their window is next materialized.
 
 ## Sessions and history (S5)
 

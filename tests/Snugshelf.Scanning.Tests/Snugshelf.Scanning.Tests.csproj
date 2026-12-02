@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <None Include="../fixtures/scanning/probe-sample.mkv" Link="fixtures/probe-sample.mkv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/scanning/probe-chapters.mkv" Link="fixtures/probe-chapters.mkv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

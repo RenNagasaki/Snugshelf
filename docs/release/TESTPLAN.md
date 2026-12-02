@@ -64,6 +64,8 @@ Applies to every image that goes to a running operation. Basis: exit criteria in
 - [ ] Benchmarks B1 to B7 (50,000 files, streams, cache, posters, refresh path, *arr bulk retrieval): older state (`f7ab27d`, 2026-11-21), not run on `59a090e`
 - [ ] By hand: first scan of the real libraries (several folders on several disks, read-only), note duration and rate of unmatched items, path mapping and connection test of the *arr instances green
 - [ ] By hand: create the webhook in Sonarr and Radarr **in addition** to the Plex connector, a download triggers a partial scan
+- [ ] By hand after the rollout of `m6-chapters`: the first start enqueues one `stream-details` job that probes every present file once (chapter candidates at start = sum of the `chapter-*` counters when no scan ran meanwhile, `chapter-probe-unavailable` 0, note the duration); a second start enqueues none when `chapter-probe-timeout` and `chapter-write-failed` were 0, otherwise note the timeout count: hanging files are the documented exception that re-enqueue the job at every start
+- [ ] Chapters at scan and backfill (`m6-chapters`): `ChapterScanTests`, `ChapterBackfillTests` (both providers); tick once a pipeline of the merged commit ran them
 
 ## 4. Playback and transcode
 

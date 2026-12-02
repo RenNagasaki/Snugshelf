@@ -374,7 +374,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
 - [x] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
 - [ ] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
-- [ ] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
+- [x] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
 - [ ] Channels: create permission by server setting (admins only or admins and allowed users), visibility private, all users or selected users, channel rating = highest rating of its content, hidden for viewers without access
 - [ ] Scheduling engine: entries with source, order (chronological, shuffle, random) and play mode (one, N, duration, flood to the next fixed start), positions per source across rounds, time blocks per weekday and time of day, round start times, deterministic for the same seed
 - [ ] Fillers: pre-, mid- (chapters or every N minutes), post-roll with condition (always, kind change, series change), tail padding to round start times, fallback, channel ident, logo overlay
@@ -439,3 +439,4 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Player: D130 "next episode"
 - [ ] Translate the remaining German code comments, log and CLI messages and script comments (`.claude/verify.js`, `tools/`) to English; re-point the about 40 section-title references in code and config comments with the local heading map `.claude/translation/headings.md` (baseline rollout 2026-11-30)
 - [ ] E2E: `Subtitles: ASS typesetting renders through libass` in `lan-media-webkit` red in pipeline 2092 (2026-12-02, wave 0c, `prefix-media-webkit` green in the same run): no `JASSUB: fontselect` log within 15 s after the sign at 5.5 s media time (rate 0.25); the third WebKit failure of this test after 2076 (overlay fade) and the 12.6 s app freeze above; find whether the worker drops the sign under load or the log window is too tight
+- [ ] Scan: `stream-details` phase 1 should use `TryProbeAsync` so a missing ffprobe no longer marks `Level = 0` (D87 behaviour; out of scope of `m6-chapters`, 2026-12-02)

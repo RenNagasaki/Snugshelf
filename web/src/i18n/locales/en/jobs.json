@@ -18,7 +18,7 @@
       "item-purge": "Purge item",
       "library-delete": "Delete library",
       "housekeeping": "Housekeeping",
-      "stream-details": "Read missing stream details",
+      "stream-details": "Read missing stream details and chapters",
       "trickplay": "Build previews",
       "channel-schedule": "Build channel schedule"
     },

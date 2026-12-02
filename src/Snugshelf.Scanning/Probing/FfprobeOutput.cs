@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Snugshelf.Core.Entities;
+using Snugshelf.Scanning.Chapters;
 
 namespace Snugshelf.Scanning.Probing;
 
@@ -14,8 +15,12 @@ public static class FfprobeOutput
     private const int MaxCodecLength = 64;
     private const int MaxLanguageLength = 35;
 
-    public static ProbeResult? Parse(string json, string path)
+    public static ProbeResult? Parse(string json, string path) => Parse(json, path, out _);
+
+    /// <summary><paramref name="droppedChapters"/>: chapters beyond <see cref="FfprobeChapters.MaxChapters"/>.</summary>
+    public static ProbeResult? Parse(string json, string path, out int droppedChapters)
     {
+        droppedChapters = 0;
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(path);
         JsonDocument document;
@@ -61,7 +66,8 @@ public static class FfprobeOutput
                 Height: height,
                 VideoRange: range,
                 Runtime: duration is > 0 and < 1e7 ? TimeSpan.FromSeconds(duration.Value) : null,
-                Streams: streams);
+                Streams: streams,
+                Chapters: FfprobeChapters.Parse(root, out droppedChapters));
         }
     }
 
@@ -95,13 +101,13 @@ public static class FfprobeOutput
         return new ProbedStream(
             Index: Int(stream, "index") ?? 0,
             Type: type,
-            Codec: Truncate(String(stream, "codec_name"), MaxCodecLength),
-            Language: Truncate(language, MaxLanguageLength),
-            Title: Truncate(tags.ValueKind == JsonValueKind.Object ? Tag(tags, "title") : null, MaxTitleLength),
+            Codec: Cut(String(stream, "codec_name"), MaxCodecLength),
+            Language: Cut(language, MaxLanguageLength),
+            Title: Cut(tags.ValueKind == JsonValueKind.Object ? Tag(tags, "title") : null, MaxTitleLength),
             Channels: type == MediaStreamType.Audio ? Int(stream, "channels") : null,
             IsDefault: Flag(disposition, "default"),
             IsForced: Flag(disposition, "forced"),
-            Profile: video ? Truncate(String(stream, "profile"), MaxCodecLength) : null,
+            Profile: video ? Cut(String(stream, "profile"), MaxCodecLength) : null,
             Level: video && Int(stream, "level") is > 0 and var level ? level : null,
             BitDepth: video ? BitDepth(stream) : null,
             Width: video && Int(stream, "width") is > 0 and var w ? w : null,
@@ -176,7 +182,7 @@ public static class FfprobeOutput
         };
     }
 
-    private static string? Tag(JsonElement tags, string name)
+    internal static string? Tag(JsonElement tags, string name)
     {
         foreach (var property in tags.EnumerateObject())
         {
@@ -213,5 +219,11 @@ public static class FfprobeOutput
         _ => null,
     };
 
-    private static string? Truncate(string? value, int max) => value is { Length: > 0 } && value.Length > max ? value[..max] : value;
+    /// <summary>At most <paramref name="max"/> UTF-16 code units without splitting a surrogate pair.</summary>
+    internal static string? Cut(string? value, int max)
+    {
+        if (value is null || value.Length <= max)
+            return value;
+        return char.IsHighSurrogate(value[max - 1]) ? value[..(max - 1)] : value[..max];
+    }
 }

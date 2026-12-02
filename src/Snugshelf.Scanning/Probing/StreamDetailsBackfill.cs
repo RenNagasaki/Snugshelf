@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
+using Snugshelf.Scanning.Chapters;
 
 namespace Snugshelf.Scanning.Probing;
 
@@ -47,9 +48,16 @@ public static class StreamDetailsCandidates
 /// Lock: Ein Scan ersetzt die Spuren nur bei geänderter Datei, das Update trifft dann keine Zeile mehr. Eine Datei, deren
 /// Größe oder mtime nicht mehr zur DB passt, bleibt für den nächsten Scan liegen.
 /// </summary>
+/// <remarks>
+/// Two phases (M6 <c>m6-chapters</c>): phase 1 fills the stream details above without a lock, phase 2
+/// (<see cref="ChapterBackfillJob"/>) stores the chapters of files without <c>ChaptersProbedAt</c> under <c>scan:{libraryId}</c>,
+/// because the scan replaces a changed file's chapter rows between load and save and an insert in between would fail its batch.
+/// Two <c>stream-details</c> jobs may run at once (admin start); the conditional writes of both phases prevent duplicate rows.
+/// </remarks>
 public sealed partial class StreamDetailsJobHandler(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IMediaProbe probe,
+    ChapterBackfillJob chapters,
     ILogger<StreamDetailsJobHandler> logger) : IJobHandler
 {
     /// <summary>Dateien je Abfrage der Kandidaten.</summary>
@@ -66,6 +74,8 @@ public sealed partial class StreamDetailsJobHandler(
         int total;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             total = await StreamDetailsCandidates.Query(db).Select(s => s.MediaFileId).Distinct().CountAsync(cancellationToken).ConfigureAwait(false);
+        total += await chapters.CountAsync(cancellationToken).ConfigureAwait(false);
+        var chapterResult = new ChapterBackfillResult(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
         while (true)
         {
@@ -86,7 +96,7 @@ public sealed partial class StreamDetailsJobHandler(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 done++;
-                if (!Unchanged(file))
+                if (!ProbedFile.Unchanged(file.Path, file.Size, file.MTime))
                 {
                     skipped.Add(file.Id);
                     stale++;
@@ -137,30 +147,63 @@ public sealed partial class StreamDetailsJobHandler(
                         updated++;
                 }
             }
-            context.SetResult(Counters(updated, unchanged, stale));
+            context.SetResult(Counters(updated, unchanged, stale, chapterResult));
             if (total > 0)
                 context.ReportProgress(Math.Min(1, done / (double)total));
         }
-
-        context.SetResult(Counters(updated, unchanged, stale));
         LogFinished(logger, updated, unchanged, stale);
+
+        var streamDone = done;
+        var firstChapterFile = true;
+        chapterResult = await chapters.RunAsync(result =>
+        {
+            chapterResult = result;
+            if (firstChapterFile)
+            {
+                firstChapterFile = false;
+                context.SetResult(Counters(updated, unchanged, stale, result));
+            }
+            if (total > 0)
+                context.ReportProgress(Math.Min(1, (streamDone + result.Done) / (double)total));
+        }, cancellationToken).ConfigureAwait(false);
+
+        context.SetResult(Counters(updated, unchanged, stale, chapterResult));
     }
 
-    private static Dictionary<string, long> Counters(long updated, long unchanged, long stale) => new(StringComparer.Ordinal)
+    private static Dictionary<string, long> Counters(long updated, long unchanged, long stale, ChapterBackfillResult chapters) => new(StringComparer.Ordinal)
     {
         ["streams-updated"] = updated,
         ["streams-without-values"] = unchanged,
         ["files-changed"] = stale,
+        ["chapter-files"] = chapters.FilesWithChapters,
+        ["chapter-files-without"] = chapters.FilesWithoutChapters,
+        ["chapters"] = chapters.Chapters,
+        ["chapter-files-changed"] = chapters.FilesChanged,
+        ["chapter-probe-failed"] = chapters.ProbeFailed,
+        ["chapter-probe-timeout"] = chapters.ProbeTimedOut,
+        ["chapter-probe-unavailable"] = chapters.ProbeUnavailable,
+        ["chapter-write-failed"] = chapters.WriteFailed,
     };
 
+    private sealed record Candidate(Guid Id, string Path, long Size, DateTimeOffset MTime, List<CandidateStream> Streams);
+
+    private sealed record CandidateStream(Guid Id, int Index, MediaStreamType Type);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "stream-details finished: {Updated} streams updated, {WithoutValues} without values, {Changed} files changed since the last scan")]
+    private static partial void LogFinished(ILogger logger, long updated, long withoutValues, long changed);
+}
+
+/// <summary>Size and mtime check shared by both phases of <c>stream-details</c>.</summary>
+internal static class ProbedFile
+{
     /// <summary>Datei vorhanden und mit Größe und mtime wie in der DB (sonst analysiert sie der nächste Scan).</summary>
-    private static bool Unchanged(Candidate file)
+    public static bool Unchanged(string path, long size, DateTimeOffset mtime)
     {
         try
         {
-            var info = new FileInfo(file.Path);
-            return info.Exists && info.Length == file.Size
-                && SnugshelfDbContext.TruncateToMicroseconds(new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)) == file.MTime;
+            var info = new FileInfo(path);
+            return info.Exists && info.Length == size
+                && SnugshelfDbContext.TruncateToMicroseconds(new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)) == mtime;
         }
         catch (IOException)
         {
@@ -171,13 +214,6 @@ public sealed partial class StreamDetailsJobHandler(
             return false;
         }
     }
-
-    private sealed record Candidate(Guid Id, string Path, long Size, DateTimeOffset MTime, List<CandidateStream> Streams);
-
-    private sealed record CandidateStream(Guid Id, int Index, MediaStreamType Type);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "stream-details finished: {Updated} streams updated, {WithoutValues} without values, {Changed} files changed since the last scan")]
-    private static partial void LogFinished(ILogger logger, long updated, long withoutValues, long changed);
 }
 
 /// <summary>
@@ -194,7 +230,8 @@ public sealed class StreamDetailsRecovery(IDbContextFactory<SnugshelfDbContext> 
         {
             var active = await db.Jobs.AnyAsync(j => j.Kind == JobKinds.StreamDetails
                 && (j.State == JobState.Queued || j.State == JobState.Running), cancellationToken).ConfigureAwait(false);
-            if (active || !await StreamDetailsCandidates.Query(db).AnyAsync(cancellationToken).ConfigureAwait(false))
+            if (active || !(await StreamDetailsCandidates.Query(db).AnyAsync(cancellationToken).ConfigureAwait(false)
+                    || await ChapterCandidates.Query(db).AnyAsync(cancellationToken).ConfigureAwait(false)))
                 return;
         }
         await scheduler.EnqueueAsync(new JobRequest(JobKinds.StreamDetails), cancellationToken).ConfigureAwait(false);

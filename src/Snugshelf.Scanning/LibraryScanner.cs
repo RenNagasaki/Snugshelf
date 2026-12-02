@@ -17,6 +17,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Playback;
+using Snugshelf.Scanning.Chapters;
 using Snugshelf.Scanning.Discovery;
 using Snugshelf.Scanning.Probing;
 
@@ -455,6 +456,11 @@ public sealed partial class LibraryScanner(
                 Runtime = probed?.Runtime,
             };
             AddStreams(mediaFile, probed, ExternalSubtitles.Find(file.Path, siblings));
+            if (probed is not null)
+            {
+                mediaFile.ChaptersProbedAt = now;
+                db.MediaChapters.AddRange(ChapterRows.For(mediaFile.Id, probed.Chapters));
+            }
             if (joins)
                 db.MediaFiles.Add(mediaFile);
             else
@@ -510,6 +516,15 @@ public sealed partial class LibraryScanner(
                 foreach (var stream in probed.Streams)
                     db.MediaStreams.Add(Stream(file.Id, stream));
             }
+            var oldChapters = await db.MediaChapters.Where(c => c.MediaFileId == file.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            db.MediaChapters.RemoveRange(oldChapters);
+            if (probed is not null)
+            {
+                file.ChaptersProbedAt = now;
+                db.MediaChapters.AddRange(ChapterRows.For(file.Id, probed.Chapters));
+            }
+            else
+                file.ChaptersProbedAt = null;
             var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
             await SyncSubtitlesAsync(file, siblings, cancellationToken).ConfigureAwait(false);
             if (_items.TryGetValue(version.ItemId, out var leaf))
