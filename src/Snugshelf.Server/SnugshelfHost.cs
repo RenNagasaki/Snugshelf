@@ -147,7 +147,7 @@ public static class SnugshelfHost
         app.UseSnugshelfCors();
         app.UseAuthentication();
         // Nach der Anmeldung: die Policies zählen je User, sonst je IP.
-        app.UseRateLimiter();
+        app.UseSnugshelfRateLimiting();
         app.UseAuthorization();
 
         // Health immer ohne Http:BaseUrl (§9).

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -188,7 +189,99 @@ public sealed class RateLimitTests
         Assert.True(options.Auth.PermitLimit < options.Api.PermitLimit, "auth is the strict policy");
     }
 
-    private static async Task<WebApplication> StartPolicyAppAsync()
+    [Fact]
+    public async Task A_stopped_app_releases_its_services()
+    {
+        var services = await ServeOnceAndDisposeAsync();
+        Assert.True(await Collectability.IsCollectedAsync(services, Ct), "a timer of the rate limiter still references the disposed app");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<WeakReference> ServeOnceAndDisposeAsync()
+    {
+        var app = await StartPolicyAppAsync();
+        using (var client = app.GetTestClient())
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/" + RateLimitPolicies.Api))
+        {
+            request.Headers.Add("X-Test-User", "a");
+            using var response = await client.SendAsync(request, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        var services = new WeakReference(app.Services);
+        await app.StopAsync(Ct);
+        await app.DisposeAsync();
+        return services;
+    }
+
+    [Fact]
+    public async Task An_endpoint_policy_wins_over_its_group_policy()
+    {
+        await using var app = await StartPolicyAppAsync(
+            o =>
+            {
+                o.Api.PermitLimit = 3;
+                o.Auth.PermitLimit = 2;
+            },
+            a =>
+            {
+                var group = a.MapGroup("/g").RequireRateLimiting(RateLimitPolicies.Api);
+                group.MapGet("/login", () => "ok").RequireRateLimiting(RateLimitPolicies.Auth);
+                group.MapGet("/info", () => "ok");
+            });
+        using var client = app.GetTestClient();
+
+        async Task<HttpStatusCode> Call(string path)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Add("X-Test-User", "a");
+            using var response = await client.SendAsync(request, Ct);
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await Call("/g/login"));
+        Assert.Equal(HttpStatusCode.OK, await Call("/g/login"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Call("/g/login"));
+        // Had the three login calls also counted against api (limit 3), this would be 429.
+        Assert.Equal(HttpStatusCode.OK, await Call("/g/info"));
+    }
+
+    [Fact]
+    public async Task A_policy_object_without_a_name_fails_closed()
+    {
+        await using var app = await StartPolicyAppAsync(
+            map: a => a.MapGet("/object", () => "ok").RequireRateLimiting(new UnlimitedPolicy()));
+        using var client = app.GetTestClient();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetAsync(new Uri("/object", UriKind.Relative), Ct));
+
+        Assert.Contains("must be named", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_request_after_the_limiter_is_disposed_gets_503()
+    {
+        await using var app = await StartPolicyAppAsync();
+        using var client = app.GetTestClient();
+        await app.Services.GetRequiredService<SnugshelfRateLimiter>().DisposeAsync();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/" + RateLimitPolicies.Api);
+        request.Headers.Add("X-Test-User", "a");
+        using var response = await client.SendAsync(request, Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(ProblemCodes.Unavailable, doc.RootElement.GetProperty("code").GetString());
+    }
+
+    private sealed class UnlimitedPolicy : Microsoft.AspNetCore.RateLimiting.IRateLimiterPolicy<string>
+    {
+        public Func<Microsoft.AspNetCore.RateLimiting.OnRejectedContext, CancellationToken, ValueTask>? OnRejected => null;
+
+        public System.Threading.RateLimiting.RateLimitPartition<string> GetPartition(HttpContext httpContext) =>
+            System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("all");
+    }
+
+    private static async Task<WebApplication> StartPolicyAppAsync(Action<RateLimitOptions>? limits = null, Action<WebApplication>? map = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -198,6 +291,7 @@ public sealed class RateLimitTests
         {
             foreach (var window in new[] { o.Auth, o.Api, o.Media, o.Hooks, o.Search })
                 window.PermitLimit = 2;
+            limits?.Invoke(o);
         });
         var app = builder.Build();
         // Anmeldung nur zum Schein: sub aus einem Header, wie es UseAuthentication täte.
@@ -210,9 +304,10 @@ public sealed class RateLimitTests
                 [new System.Security.Claims.Claim(Auth.SnugshelfClaims.Subject, id.ToString())], "test"));
             return next(context);
         });
-        app.UseRateLimiter();
+        app.UseSnugshelfRateLimiting();
         foreach (var policy in RateLimitPolicies.All)
             app.MapGet("/" + policy, () => "ok").RequireRateLimiting(policy);
+        map?.Invoke(app);
         await app.StartAsync(Ct);
         return app;
     }

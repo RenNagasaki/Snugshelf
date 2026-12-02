@@ -1,5 +1,4 @@
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Server.Auth;
@@ -80,8 +79,8 @@ public static class SnugshelfRateLimiting
                 if (sp.GetService<SettingsLoadResult>()?.Settings is { } settings)
                     o.Apply(settings.Http.RateLimits);
             });
-        services.AddSingleton<IConfigureOptions<RateLimiterOptions>, ConfigureRateLimiter>();
-        services.AddRateLimiter(_ => { });
+        // By type, so the host's container owns the limiter and its timer ends with the host.
+        services.AddSingleton<SnugshelfRateLimiter>();
         return services;
     }
 
@@ -93,36 +92,83 @@ public static class SnugshelfRateLimiting
 
     internal static string Address(HttpContext context) => "ip:" + NetworkPolicy.PartitionKey(context.Connection.RemoteIpAddress);
 
-    private sealed class ConfigureRateLimiter(IOptions<RateLimitOptions> limits) : IConfigureOptions<RateLimiterOptions>
+    /// <summary>429 als problem+json mit <c>code</c> und <c>Retry-After</c> in Sekunden.</summary>
+    internal static async Task RejectAsync(HttpContext context, RateLimitLease lease)
     {
-        public void Configure(RateLimiterOptions options)
-        {
-            var l = limits.Value;
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy(RateLimitPolicies.Auth, c => Fixed(Address(c), l.Auth));
-            options.AddPolicy(RateLimitPolicies.Api, c => Fixed(UserOrAddress(c), l.Api));
-            options.AddPolicy(RateLimitPolicies.Media, c => Fixed(UserOrAddress(c), l.Media));
-            options.AddPolicy(RateLimitPolicies.Hooks, c => Fixed(Address(c), l.Hooks));
-            options.AddPolicy(RateLimitPolicies.Search, c => Fixed(UserOrAddress(c), l.Search));
-            options.OnRejected = OnRejectedAsync;
-        }
+        if (lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            ApiProblem.SetRetryAfter(context.Response, retryAfter);
+        await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyRequests, "Too many requests.").ConfigureAwait(false);
+    }
+}
 
-        private static RateLimitPartition<string> Fixed(string key, RateLimitWindow window) =>
-            RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+/// <summary>
+/// The partitioned fixed windows of the policies in <see cref="RateLimitPolicies"/> (ARCHITECTURE section 11). A
+/// singleton of the host's container: disposing the host disposes the limiters and ends their replenishment timers.
+/// Not the framework rate-limiting middleware: it builds a limiter of its own that it never disposes, and that timer
+/// would keep every stopped host alive.
+/// </summary>
+public sealed class SnugshelfRateLimiter : IAsyncDisposable, IDisposable
+{
+    private readonly Dictionary<string, PartitionedRateLimiter<HttpContext>> _policies;
+    private int _disposed;
+
+    public SnugshelfRateLimiter(IOptions<RateLimitOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var l = options.Value;
+        _policies = new(StringComparer.Ordinal)
+        {
+            [RateLimitPolicies.Auth] = Fixed(SnugshelfRateLimiting.Address, l.Auth),
+            [RateLimitPolicies.Api] = Fixed(SnugshelfRateLimiting.UserOrAddress, l.Api),
+            [RateLimitPolicies.Media] = Fixed(SnugshelfRateLimiting.UserOrAddress, l.Media),
+            [RateLimitPolicies.Hooks] = Fixed(SnugshelfRateLimiting.Address, l.Hooks),
+            [RateLimitPolicies.Search] = Fixed(SnugshelfRateLimiting.UserOrAddress, l.Search),
+        };
+    }
+
+    /// <summary>
+    /// A lease of <paramref name="policy"/> for the request, or null once the limiter is disposed (a request during
+    /// shutdown). An unknown policy throws, so a misnamed endpoint never runs without a limit.
+    /// </summary>
+    public RateLimitLease? TryAcquire(HttpContext context, string policy)
+    {
+        if (!_policies.TryGetValue(policy, out var limiter))
+            throw new InvalidOperationException($"No rate-limit policy named '{policy}' exists.");
+        if (Volatile.Read(ref _disposed) != 0)
+            return null;
+        try
+        {
+            return limiter.AttemptAcquire(context);
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        foreach (var limiter in _policies.Values)
+            limiter.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        foreach (var limiter in _policies.Values)
+            await limiter.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private static PartitionedRateLimiter<HttpContext> Fixed(Func<HttpContext, string> partitionKey, RateLimitWindow window) =>
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            RateLimitPartition.GetFixedWindowLimiter(partitionKey(context), _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = window.PermitLimit,
                 Window = window.Window,
                 QueueLimit = 0,
                 AutoReplenishment = true,
-            });
-    }
-
-    /// <summary>429 als problem+json mit <c>code</c> und <c>Retry-After</c> in Sekunden.</summary>
-    private static async ValueTask OnRejectedAsync(OnRejectedContext rejected, CancellationToken cancellationToken)
-    {
-        var context = rejected.HttpContext;
-        if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            ApiProblem.SetRetryAfter(context.Response, retryAfter);
-        await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyRequests, "Too many requests.").ConfigureAwait(false);
-    }
+            }));
 }
