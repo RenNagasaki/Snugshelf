@@ -27,6 +27,7 @@ public class ParserTableTests
     {
         var handlers = new Dictionary<string, ILibraryTypeHandler>(StringComparer.Ordinal)
         {
+            [LibraryTypeNames.Clips] = new ClipsHandler(),
             [LibraryTypeNames.Movies] = new MoviesHandler(),
             [LibraryTypeNames.Shows] = new ShowsHandler(),
         };
@@ -88,6 +89,12 @@ public class ParserTableTests
         {
             Assert.Single(parsed.Hierarchy);
             Assert.Equal(ItemKind.Movie, top.Kind);
+            return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
+        }
+        if (type == LibraryTypeNames.Clips)
+        {
+            Assert.Single(parsed.Hierarchy);
+            Assert.Equal(ItemKind.Clip, top.Kind);
             return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
         }
         Assert.Equal([ItemKind.Show, ItemKind.Season, ItemKind.Episode], parsed.Hierarchy.Select(h => h.Kind));

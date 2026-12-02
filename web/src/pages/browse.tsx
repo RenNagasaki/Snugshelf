@@ -12,7 +12,7 @@ import type { GridSearch } from '../browse/gridState';
 import { shelfHubs, isShelfOn, useShelves } from '../browse/shelves';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
-import { useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import { useMe } from '../ui/me';
 import '../browse/browse.css';
 
@@ -28,7 +28,7 @@ export function BrowseHomePage() {
   const libraries = useLibraries();
   const appearance = useAppearance();
   const home = useQuery(homeQuery(api));
-  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null);
+  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
   const names = new Map(visible.map((l) => [l.id, l.name]));
   const shelves = useShelves(me.data?.id);
   const hubs = useMemo(() => shelfHubs(home.data?.hubs ?? [], shelves.choice), [home.data, shelves.choice]);

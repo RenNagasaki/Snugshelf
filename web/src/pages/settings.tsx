@@ -6,7 +6,7 @@ import { useServices } from '../app/context';
 import { Switch, PageHeader } from '../ui/blocks';
 import { ErrorText, Notice } from '../ui/forms';
 import { languageName, languageOptions } from '../ui/languages';
-import { useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import type { components } from '../api/schema.gen';
 import { ListBones, Skeleton } from '../ui/Skeleton';
 
@@ -79,7 +79,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     form.themeVolume === Number(saved.themeVolume) &&
     form.themeDownload === saved.themeDownload &&
     sameIds(form.featuredLibraryIds, saved.featuredLibraryIds);
-  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null);
+  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
   return (
     <form onSubmit={submit} aria-label={t('admin.settings.title')}>
       <div className="field">

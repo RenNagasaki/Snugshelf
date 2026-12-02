@@ -25,7 +25,15 @@ export function useLibraries() {
 }
 
 /** Typen aus `LibraryTypeNames` (Core). Die API hat keine Liste dazu. */
-export const libraryTypes = ['movies', 'shows'] as const;
+export const libraryTypes = ['movies', 'shows', 'clips'] as const;
+
+/** Clips libraries hold filler for Live TV only: no browse, hubs, featured, import, deletion rules or unmatched list. */
+export function isBrowsableLibrary(library: Pick<LibraryView, 'type'>): boolean {
+  return library.type !== 'clips';
+}
+
+/** Age stages of `AgeRatingStages.All` (Core). The API has no list for them. */
+export const ageStages = ['0', '6', '12', '16', '18'] as const;
 
 /** Standard von `POST /libraries` ohne `ratingCountry` (LibraryService). */
 export const defaultRatingCountry = 'US';
@@ -38,6 +46,8 @@ const orderingKey = 'EpisodeOrdering';
 const numberingKey = 'FileNumbering';
 /** Sprache der Metadaten der Bibliothek (D120), leer = Sprache des Servers. */
 const languageKey = 'Language';
+/** Default age rating of a clips library (`ClipRules.DefaultAgeRatingKey`), absent = not rated. */
+const defaultAgeRatingKey = 'DefaultAgeRating';
 
 /** Formularstand einer Bibliothek. Leere Texte heißen „nicht gesetzt“. */
 export interface LibraryDraft {
@@ -52,11 +62,18 @@ export interface LibraryDraft {
   readonly fileNumbering: string;
   /** Leer = Sprache des Servers. */
   readonly language: string;
+  /** Clips only: '' = not rated, otherwise one of `ageStages`. */
+  readonly defaultAgeRating: string;
 }
 
 function settingText(settings: LibraryView['settings'] | undefined, key: string): string {
   const value = (settings as Record<string, unknown> | undefined)?.[key];
   return typeof value === 'string' ? value : '';
+}
+
+function settingNumber(settings: LibraryView['settings'] | undefined, key: string): string {
+  const value = (settings as Record<string, unknown> | undefined)?.[key];
+  return typeof value === 'number' ? String(value) : '';
 }
 
 export function draftFrom(library?: LibraryView): LibraryDraft {
@@ -70,6 +87,7 @@ export function draftFrom(library?: LibraryView): LibraryDraft {
     episodeOrdering: settingText(library?.settings, orderingKey),
     fileNumbering: settingText(library?.settings, numberingKey),
     language: settingText(library?.settings, languageKey),
+    defaultAgeRating: settingNumber(library?.settings, defaultAgeRatingKey),
   };
 }
 
@@ -94,11 +112,13 @@ export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): Lib
   const country = draft.ratingCountry.trim().toUpperCase();
   const before = { ...((original?.settings ?? {}) as Record<string, unknown>) };
   const shows = draft.type === 'shows';
+  const clips = draft.type === 'clips';
   const set = (value: string) => (shows && value.trim() !== '' ? value.trim() : undefined);
-  const changes: Record<string, string | undefined> = {
+  const changes: Record<string, string | number | undefined> = {
     [orderingKey]: set(draft.episodeOrdering),
     [numberingKey]: set(draft.fileNumbering),
-    [languageKey]: draft.language.trim() === '' ? undefined : draft.language.trim(),
+    [languageKey]: clips || draft.language.trim() === '' ? undefined : draft.language.trim(),
+    [defaultAgeRatingKey]: clips && draft.defaultAgeRating !== '' ? Number(draft.defaultAgeRating) : undefined,
   };
   const after = Object.fromEntries(
     [...Object.entries(before).filter(([key]) => !(key in changes)), ...Object.entries(changes)].filter(([, value]) => value !== undefined),
@@ -109,7 +129,7 @@ export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): Lib
     folders: parseFolders(draft.folders),
     ratingCountry: country !== '' && country !== baseCountry ? country : null,
     scanSchedule: draft.scanSchedule.trim() === '' ? null : draft.scanSchedule.trim(),
-    arrInstanceId: draft.arrInstanceId === '' ? null : draft.arrInstanceId,
+    arrInstanceId: clips || draft.arrInstanceId === '' ? null : draft.arrInstanceId,
     // JsonObject erzeugt openapi-typescript als Record<string, never> (Schema ohne properties).
     settings: sameSettings(before, after) ? null : (after as NonNullable<LibraryInput['settings']>),
   };

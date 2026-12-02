@@ -24,7 +24,13 @@ internal static partial class VideoNames
     private static readonly IReadOnlySet<string> IgnoredFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "extras", "featurettes", "behind the scenes", "deleted scenes", "interviews", "scenes", "shorts", "trailers",
-        "other", "others", "sample", "samples", "bdmv", "video_ts", "backdrops", "theme-music", "@eadir", "#recycle",
+        "other", "others", "sample", "samples", "bdmv", "video_ts", "backdrops", "theme-music",
+    };
+
+    /// <summary>Folders of NAS systems (Synology thumbnails, recycle bins), skipped by every library type.</summary>
+    private static readonly IReadOnlySet<string> SystemFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "@eadir", "#recycle",
     };
 
     private static readonly string[] IgnoredSuffixes =
@@ -91,7 +97,7 @@ internal static partial class VideoNames
     {
         for (var i = 0; i < segments.Count - 1; i++)
         {
-            if (IgnoredFolders.Contains(segments[i]) || segments[i].StartsWith('.'))
+            if (IgnoredFolders.Contains(segments[i]) || IsSystemFolder(segments[i]))
                 return true;
         }
         if (stem.Equals("sample", StringComparison.OrdinalIgnoreCase))
@@ -103,6 +109,9 @@ internal static partial class VideoNames
         }
         return false;
     }
+
+    /// <summary>System folders and hidden dot folders (Discover does not read dot folders at all).</summary>
+    public static bool IsSystemFolder(string segment) => SystemFolders.Contains(segment) || segment.StartsWith('.');
 
     /// <summary>Zerlegt den Pfad in Segmente (Trenner <c>/</c>, leere Segmente fallen weg).</summary>
     public static string[] Segments(string relativePath) =>

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Core.Security;
@@ -458,9 +459,12 @@ public sealed class ImportSourceService(
         if (libraries.GroupBy(l => l.SourceLibraryKey, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
             return new(StatusCodes.Status409Conflict, ImportErrors.SourceLibraryMapped, $"The source library '{twice.Key}' is mapped twice.");
         var ids = libraries.Select(l => l.LibraryId).Distinct().ToList();
-        var found = await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id) && l.DeletingAt == null).CountAsync(cancellationToken).ConfigureAwait(false);
-        if (found != ids.Count)
+        var types = await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id) && l.DeletingAt == null).Select(l => l.Type)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (types.Count != ids.Count)
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown library in the mapping.");
+        if (types.Contains(LibraryTypeNames.Clips))
+            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.");
         var existing = await db.ImportSourceLibraries.Where(l => l.ImportSourceId == sourceId).ToListAsync(cancellationToken).ConfigureAwait(false);
         db.ImportSourceLibraries.RemoveRange(existing.Where(e => !libraries.Any(l => l.SourceLibraryKey == e.SourceLibraryKey)));
         foreach (var library in libraries)

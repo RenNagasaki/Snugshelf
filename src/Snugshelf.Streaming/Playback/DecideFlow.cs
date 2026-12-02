@@ -60,8 +60,8 @@ public sealed class DecideFlow(
             .Select(i => new { i.Id, i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return Fail(404, ItemErrors.NotFound, "Item not found.");
-        if (item.Kind is not (ItemKind.Movie or ItemKind.Episode))
-            return Fail(409, PlaybackErrors.NotPlayable, "Only movies and episodes can be played.");
+        if (item.Kind is not (ItemKind.Movie or ItemKind.Episode or ItemKind.Clip))
+            return Fail(409, PlaybackErrors.NotPlayable, "Only movies, episodes and clips can be played.");
 
         var versions = db.MediaVersions.AsNoTracking().Include(v => v.Files).ThenInclude(f => f.Streams)
             .Where(v => v.ItemId == item.Id && v.RemovedAt == null);

@@ -60,7 +60,7 @@ public sealed class UserItemStateService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var visible = db.VisibleItemsFor(viewer);
         var item = await visible.FirstOrDefaultAsync(i => i.Id == itemId, cancellationToken).ConfigureAwait(false);
-        if (item is null)
+        if (item is null || item.Kind == ItemKind.Clip)
             return new Applied(Fail(404, ItemErrors.NotFound, "Item not found."), []);
 
         var (targets, containers) = patch.Watched is null
@@ -177,6 +177,8 @@ public sealed class UserItemStateService(
         {
             case ItemKind.Movie:
                 return ([id], []);
+            case ItemKind.Clip:
+                return ([], []);
             case ItemKind.Episode:
             {
                 if (item.ParentId is not { } seasonId)

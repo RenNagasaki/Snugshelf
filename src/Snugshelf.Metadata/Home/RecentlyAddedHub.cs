@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Items;
@@ -35,12 +36,12 @@ public sealed class RecentlyAddedHub : IHomeHub
         return results;
     }
 
-    /// <summary>Bibliotheken, die <paramref name="viewer"/> sieht, ohne die im Löschen, nach Name und Id.</summary>
+    /// <summary>Bibliotheken, die <paramref name="viewer"/> sieht, ohne die im Löschen und ohne Clip-Bibliotheken, nach Name und Id.</summary>
     public static async Task<List<Guid>> VisibleLibrariesAsync(SnugshelfDbContext db, ItemViewer viewer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(viewer);
-        var libraries = db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null);
+        var libraries = db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null && l.Type != LibraryTypeNames.Clips);
         if (!viewer.IsAdmin)
         {
             var ids = viewer.LibraryIds.ToList();

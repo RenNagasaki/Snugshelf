@@ -10,6 +10,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
@@ -100,7 +101,9 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(item);
         request ??= new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
         var run = await NewRunAsync(db, library, request, remote ?? new RemoteCalls { AllowLive = true }, prefetch: false, cancellationToken).ConfigureAwait(false);
-        if (item.Kind == ItemKind.Show)
+        if (item.Kind == ItemKind.Clip)
+            RefreshClip(run, item);
+        else if (item.Kind == ItemKind.Show)
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
@@ -130,6 +133,8 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(remote);
+        if (item.Kind == ItemKind.Clip)
+            return;
         var run = await NewRunAsync(db, library, request, remote, prefetch: true, cancellationToken).ConfigureAwait(false);
         if (item.Kind == ItemKind.Show)
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
@@ -227,6 +232,12 @@ public sealed partial class MetadataRefresher(
         await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
         await ApplyThemeAsync(run, item, file is null ? null : Path.GetDirectoryName(file), wanted, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// A clip has no metadata source: only its age rating is re-evaluated against the library default. It never adds to
+    /// <c>run.Changed</c> (identity list), a rating change reaches the cache through <c>run.VisibilityChanged</c>.
+    /// </summary>
+    private void RefreshClip(Run run, Item item) => ApplyAgeRating(run, item, ClipRules.DefaultAgeRating(run.Library.Settings));
 
     private async Task RefreshShowAsync(Run run, Item show, CancellationToken cancellationToken)
     {

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Scanning.Chapters;
+using Snugshelf.Scanning.Clips;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Scanning.Triggers;
 
@@ -17,6 +18,7 @@ public static class ScanningModule
     {
         // TryAdd: Tests ersetzen die Analyse durch einen Fake, bevor oder nachdem das Modul läuft.
         services.TryAddSingleton<IMediaProbe, FfprobeMediaProbe>();
+        services.AddSingleton<ClipTagService>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<ChapterBackfillJob>();
         services.AddSingleton<IJobHandler, ScanJobHandler>();

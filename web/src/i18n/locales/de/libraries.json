@@ -12,13 +12,18 @@
       "type": "Typ",
       "types": {
         "movies": "Filme",
-        "shows": "Serien"
+        "shows": "Serien",
+        "clips": "Füllmaterial"
       },
       "folders": "Ordner",
       "foldersHint": "Ein absoluter Pfad je Zeile, wie der Server ihn sieht (z. B. /media/filme).",
       "ratingCountry": "Land der Altersfreigabe",
       "ratingCountryNoTables": "Es gibt noch keine Tabellen der Altersfreigaben, das Land lässt sich deshalb nicht ändern.",
       "ratingCountryUnsupported": "ohne Tabelle der Altersfreigaben",
+      "defaultAgeRating": "Standard-Altersfreigabe",
+      "defaultAgeRatingNone": "Ohne Freigabe",
+      "ageOption": "ab {{age}}",
+      "defaultAgeRatingHint": "Clips ohne eigene Freigabe bekommen diese. Ohne Freigabe: Es gilt die Einstellung jedes Nutzers für Titel ohne Freigabe.",
       "language": "Sprache der Metadaten",
       "languageServer": "Sprache des Servers",
       "languageHint": "Sprache der Titel und Beschreibungen von TMDB für diese Bibliothek. Wirkt nach „Metadaten aktualisieren“.",

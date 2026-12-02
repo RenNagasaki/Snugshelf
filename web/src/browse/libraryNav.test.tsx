@@ -58,6 +58,15 @@ describe('Bibliotheken in der Hauptnavigation', () => {
     expect(screen.queryByRole('link', { name: 'Old' })).toBeNull();
   });
 
+  it('clips libraries get no link', async () => {
+    renderNav('/', () =>
+      Promise.resolve(json([{ id: 'm', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'c', name: 'Filler', type: 'clips', deletingAt: null }])),
+    );
+    expect(await screen.findByRole('link', { name: 'Movies' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Filler' })).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
   it('on a library page, that library is marked as current', async () => {
     renderNav('/library/a');
     expect((await screen.findByRole('link', { name: 'Anime' })).getAttribute('aria-current')).toBe('page');

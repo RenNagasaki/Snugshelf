@@ -47,7 +47,7 @@ public sealed partial class ProgressSink(
     private PlaybackSettings Playback => settings.Playback;
 
     /// <summary>Laufzeit und Eltern des Items einer Session (für Schwelle und <c>item-state</c>).</summary>
-    private sealed record ItemInfo(Guid? VersionId, TimeSpan? Runtime, IReadOnlyList<Guid> Containers);
+    private sealed record ItemInfo(Guid? VersionId, TimeSpan? Runtime, IReadOnlyList<Guid> Containers, bool IsClip);
 
     private sealed class SessionMemory
     {
@@ -76,6 +76,14 @@ public sealed partial class ProgressSink(
             info = await LoadInfoAsync(progress, cancellationToken).ConfigureAwait(false);
             memory.Info = info;
         }
+        if (info.IsClip)
+        {
+            // A clip is never watched and has no resume point (LIVE_TV "Sessions and history").
+            bus.Publish(new ProgressClientEvent(progress.UserId, progress.SessionId, progress.ItemId, progress.PositionTicks, progress.Paused, false));
+            if (progress.Stopped)
+                _sessions.TryRemove(progress.SessionId, out _);
+            return;
+        }
         var threshold = ProgressRules.ThresholdTicks(Playback, info.Runtime);
 
         if (ProgressRules.Reached(threshold, progress.PositionTicks) && !memory.EventDone)
@@ -98,7 +106,7 @@ public sealed partial class ProgressSink(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         // Die Session ist schon über decide geprüft: Laufzeit und Eltern lesen ohne Bibliotheks- und Altersgrenze.
         var visible = db.VisibleItemsFor(ItemViewer.Admin(progress.UserId));
-        var item = await visible.Where(i => i.Id == progress.ItemId).Select(i => new { i.Runtime, i.ParentId })
+        var item = await visible.Where(i => i.Id == progress.ItemId).Select(i => new { i.Runtime, i.ParentId, i.Kind })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         TimeSpan? versionRuntime = null;
         if (progress.MediaVersionId is { } versionId)
@@ -113,7 +121,7 @@ public sealed partial class ProgressSink(
                 containers.Add(show);
         }
         // Laufzeit der abgespielten Version zuerst (ein Director's Cut ist länger als die TMDB-Laufzeit), sonst die des Items.
-        return new ItemInfo(progress.MediaVersionId, versionRuntime ?? item?.Runtime, containers);
+        return new ItemInfo(progress.MediaVersionId, versionRuntime ?? item?.Runtime, containers, item?.Kind == ItemKind.Clip);
     }
 
     /// <summary>

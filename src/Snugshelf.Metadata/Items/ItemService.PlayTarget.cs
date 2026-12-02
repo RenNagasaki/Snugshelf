@@ -35,7 +35,7 @@ public static class PlayTargetRules
 public sealed partial class ItemService
 {
     /// <summary>
-    /// Film und Episode: das Item selbst, wenn eine Datei da ist. Staffel und Serie: <see cref="PlayTargetRules.Pick"/> über
+    /// Film, Episode und Clip: das Item selbst, wenn eine Datei da ist. Staffel und Serie: <see cref="PlayTargetRules.Pick"/> über
     /// die sichtbaren Folgen mit Datei. Unsichtbar oder entfernt → 404, nichts abspielbar → 409 <c>item.nothing_to_play</c>.
     /// </summary>
     public async Task<ItemResult<PlayTargetView>> PlayTargetAsync(ItemViewer viewer, Guid id, CancellationToken cancellationToken)
@@ -49,7 +49,7 @@ public sealed partial class ItemService
         var userId = viewer.UserId;
         var playable = ItemQueries.WithPresentFile(db, readable);
         Guid? target;
-        if (item.Kind is ItemKind.Movie or ItemKind.Episode)
+        if (item.Kind is ItemKind.Movie or ItemKind.Episode or ItemKind.Clip)
         {
             target = await playable.AnyAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false) ? id : null;
         }

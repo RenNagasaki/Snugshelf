@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryName, countryOptions, draftFrom, parseFolders, toggleAccess, toLibraryInput, type LibraryView } from './libraries';
+import { countryName, countryOptions, draftFrom, isBrowsableLibrary, parseFolders, toggleAccess, toLibraryInput, type LibraryView } from './libraries';
 
 function library(extra: Partial<LibraryView> = {}): LibraryView {
   return {
@@ -66,6 +66,57 @@ describe('Bibliotheks-Formular', () => {
   it('Filme tragen keine Serien-Einstellungen', () => {
     const input = toLibraryInput({ ...draftFrom(), type: 'movies', episodeOrdering: 'file', folders: '/m' });
     expect(input.settings).toBeNull();
+  });
+});
+
+describe('clips library form', () => {
+  const clips = () =>
+    library({ type: 'clips', settings: { DefaultAgeRating: 16, Other: 'x' } as unknown as LibraryView['settings'] });
+
+  it('reads the default age rating as text', () => {
+    expect(draftFrom(clips()).defaultAgeRating).toBe('16');
+    expect(draftFrom(library()).defaultAgeRating).toBe('');
+  });
+
+  it('not rated removes the key and keeps other keys', () => {
+    const original = clips();
+    expect(toLibraryInput({ ...draftFrom(original), defaultAgeRating: '' }, original).settings).toEqual({ Other: 'x' });
+  });
+
+  it('writes the default age rating as a number', () => {
+    const original = clips();
+    expect(toLibraryInput({ ...draftFrom(original), defaultAgeRating: '6' }, original).settings).toEqual({ DefaultAgeRating: 6, Other: 'x' });
+  });
+
+  it('unchanged sends no settings', () => {
+    const original = clips();
+    expect(toLibraryInput(draftFrom(original), original).settings).toBeNull();
+  });
+
+  it('sends no ordering, numbering, language or *arr instance', () => {
+    const input = toLibraryInput({
+      ...draftFrom(),
+      type: 'clips',
+      folders: '/clips',
+      episodeOrdering: 'file',
+      fileNumbering: 'tvdb.aired',
+      language: 'de-DE',
+      arrInstanceId: 'arr-1',
+      defaultAgeRating: '12',
+    });
+    expect(input.settings).toEqual({ DefaultAgeRating: 12 });
+    expect(input.arrInstanceId).toBeNull();
+  });
+
+  it('a movies library never carries a default age rating', () => {
+    const input = toLibraryInput({ ...draftFrom(), type: 'movies', folders: '/m', defaultAgeRating: '16' });
+    expect(input.settings).toBeNull();
+  });
+
+  it('only clips libraries are not browsable', () => {
+    expect(isBrowsableLibrary({ type: 'clips' })).toBe(false);
+    expect(isBrowsableLibrary({ type: 'movies' })).toBe(true);
+    expect(isBrowsableLibrary({ type: 'shows' })).toBe(true);
   });
 });
 

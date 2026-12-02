@@ -66,6 +66,11 @@ Applies to every image that goes to a running operation. Basis: exit criteria in
 - [ ] By hand: create the webhook in Sonarr and Radarr **in addition** to the Plex connector, a download triggers a partial scan
 - [ ] By hand after the rollout of `m6-chapters`: the first start enqueues one `stream-details` job that probes every present file once (chapter candidates at start = sum of the `chapter-*` counters when no scan ran meanwhile, `chapter-probe-unavailable` 0, note the duration); a second start enqueues none when `chapter-probe-timeout` and `chapter-write-failed` were 0, otherwise note the timeout count: hanging files are the documented exception that re-enqueue the job at every start
 - [ ] Chapters at scan and backfill (`m6-chapters`): `ChapterScanTests`, `ChapterBackfillTests` (both providers); tick once a pipeline of the merged commit ran them
+- [ ] Clips libraries (M6 `m6-clips`): scan of a clips library creates one `Clip` per video file with folder tags and the library default rating, rescans keep manual tags and report `ClipTagsChanged` only on a change, 1,200 reactivated clips in one commit on SQLite: `ClipScanTests` (6, both providers), `ClipsHandlerTests`, `ClipRulesTests`, `ParserTableTests` (clip rows)
+- [ ] Clip tags and clip API: `PUT /clips/{id}/tags`, `GET /clips`, `GET /clips/tags` with the order 401 -> 403 -> 400 -> 404, paging and filters: `ClipTagApiTests` (5, both providers), `ClipTagSyncTests`, `ClipCursorTests`, `LiveTvApiTests` (clip rows `Implemented`)
+- [ ] Clip age rating: library default, override through `contentRating`, default change refreshes without TMDB, fix match refused: `ClipRatingTests` (4, both providers), `ClipSettingsValidatorTests`
+- [ ] Clips stay out of browse, facets, unmatched, search, hubs, history, user state, playlists, deletion rules and import, and play like a movie: `ClipBrowseTests` (2), `ClipExclusionTests` (4, both providers); WebUI pickers: `libraries.test.ts`, `pages/libraries.test.tsx`, `pages/browse.test.tsx`, `pages/metadata.test.tsx`
+- [ ] Known limit: a moved clip is a new item, its manual tags are lost (decided 2026-12-02, no move detection)
 
 ## 4. Playback and transcode
 

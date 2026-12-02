@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import { browserStorage } from './home';
 
 const countKey = 'snugshelf-library-count';
@@ -27,7 +27,7 @@ export function rememberLibraryCount(count: number, storage: Pick<Storage, 'setI
 /** Je sichtbarer Bibliothek ein Link in der Gruppe „Regale“ der Seitenleiste, Bibliotheken im Löschen nicht. */
 export function LibraryNav() {
   const libraries = useLibraries();
-  const visible = libraries.data?.filter((l) => l.deletingAt === null);
+  const visible = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
   const count = visible?.length;
   useEffect(() => {
     if (count !== undefined) rememberLibraryCount(count);

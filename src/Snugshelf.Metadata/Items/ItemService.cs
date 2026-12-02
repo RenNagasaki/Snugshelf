@@ -12,6 +12,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Providers;
@@ -469,6 +470,8 @@ public sealed partial class ItemService(
             var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
             if (item is null)
                 return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
+            if (item.Kind == ItemKind.Clip)
+                return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, "Clips have no metadata match.");
             libraryId = item.LibraryId;
             var before = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == id)
                 .ToDictionaryAsync(e => e.Provider, e => e.Value, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
@@ -791,7 +794,9 @@ public sealed partial class ItemService(
     /// </summary>
     private async Task<List<Guid>> ApplyAgeRatingAsync(SnugshelfDbContext db, Item item, Library library, CancellationToken cancellationToken)
     {
-        var parentEffective = item.ParentId is { } parentId
+        var parentEffective = item.Kind == ItemKind.Clip
+            ? ClipRules.DefaultAgeRating(library.Settings)
+            : item.ParentId is { } parentId
             ? await db.Items.AsNoTracking().Where(i => i.Id == parentId).Select(i => i.EffectiveAgeRating).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
         item.AgeRating = ageRatings.Evaluate(item.ContentRating, library.RatingCountry).Age;

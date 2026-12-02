@@ -373,7 +373,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 
 - [x] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
 - [x] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
-- [ ] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
+- [x] Library type `clips`: scanned folder, ffprobe, no TMDB, tags from folders and by hand, age rating per library with override per clip, hidden from browse, search, hubs, history, deletion rules and import
 - [x] Chapters of media files stored at scan with a backfill job (base for mid-roll and later D131 intro marks)
 - [ ] Channels: create permission by server setting (admins only or admins and allowed users), visibility private, all users or selected users, channel rating = highest rating of its content, hidden for viewers without access
 - [ ] Scheduling engine: entries with source, order (chronological, shuffle, random) and play mode (one, N, duration, flood to the next fixed start), positions per source across rounds, time blocks per weekday and time of day, round start times, deterministic for the same seed

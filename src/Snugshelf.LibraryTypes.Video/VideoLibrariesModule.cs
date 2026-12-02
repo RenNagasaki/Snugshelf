@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Metadata;
 
 namespace Snugshelf.LibraryTypes.Video;
 
@@ -9,8 +10,10 @@ public static class VideoLibrariesModule
 {
     public static IServiceCollection AddSnugshelfVideoLibraries(this IServiceCollection services)
     {
+        services.AddSingleton<ILibraryTypeHandler, ClipsHandler>();
         services.AddSingleton<ILibraryTypeHandler, MoviesHandler>();
         services.AddSingleton<ILibraryTypeHandler, ShowsHandler>();
+        services.AddSingleton<ISettingsValidator, ClipSettingsValidator>();
         return services;
     }
 }

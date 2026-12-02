@@ -14,7 +14,7 @@ import type { CleanupPreview, CleanupScope } from './model';
 import { previewDelayMs, RuleEditor } from './RuleEditor';
 import { CreateRuleDialog, RulesPage } from './RuleList';
 import { RunsPage } from './Runs';
-import { candidate, keep, movies, rule, run, shows, trashEntry, vocabulary } from './testData';
+import { candidate, keep, library, movies, rule, run, shows, trashEntry, vocabulary } from './testData';
 import { admin, json, problem, route, setup, user, type Handler } from './testHarness';
 import { TrashPage } from './Trash';
 
@@ -188,6 +188,14 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       { itemId: 'b', mediaVersionId: null, title: 'Beta', bytes: 2_000_000_000, reasons: ['addedDaysAgo'], waitingFor: [], keptBy: ['anna'] },
       { itemId: 'c', mediaVersionId: null, title: 'Gamma', bytes: 3_000_000_000, reasons: ['cleanup.arr_unavailable'], waitingFor: [], keptBy: null },
     ];
+
+    it('offers no clips library in the library choice', async () => {
+      setup(common([movies, library({ id: 'lib-c', name: 'Filler', type: 'clips' })]), <RuleEditor rule={rule()} vocabulary={vocabulary} />);
+      const choice = await screen.findByRole('group', { name: 'Libraries' });
+      await waitFor(() => { expect(within(choice).queryByRole('checkbox', { name: 'Movies' })).not.toBeNull(); });
+      expect(within(choice).getAllByRole('checkbox')).toHaveLength(1);
+      expect(within(choice).queryByRole('checkbox', { name: 'Filler' })).toBeNull();
+    });
 
     it('Vorschau: drei Gruppen, Zahl aus count, Code in reasons als Text, wartet auf, gekürzt', async () => {
       setup(common(undefined, (request) => (route(request, 'POST', '/api/v1/cleanup/rules/rule-1/preview') ? json({ count: 37, bytes: 412_000_000_000, items, truncated: true }) : undefined)), <RuleEditor rule={rule()} vocabulary={vocabulary} />);

@@ -93,6 +93,16 @@ describe('Server-Einstellungen (D120, D125)', () => {
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved.');
   });
 
+  it('offers no clips library for the carousel', async () => {
+    const libraries = [{ id: 'lib-a', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'lib-c', name: 'Filler', type: 'clips', deletingAt: null }];
+    const api = settingsApi([]);
+    renderWith(AdminSettingsPage, (request) =>
+      new URL(request.url).pathname === '/api/v1/libraries' ? Promise.resolve(json(libraries)) : api(request),
+    );
+    expect(await screen.findByLabelText('Movies')).toBeDefined();
+    expect(screen.queryByLabelText('Filler')).toBeNull();
+  });
+
   it('disables the volume while theme music is off', async () => {
     renderWith(AdminSettingsPage, settingsApi([]));
     fireEvent.click(await screen.findByLabelText('Play theme music on movie and show pages'));

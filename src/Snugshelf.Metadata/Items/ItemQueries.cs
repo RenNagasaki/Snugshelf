@@ -80,6 +80,7 @@ public static class ItemQueries
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
+        items = items.Where(i => i.Kind != ItemKind.Clip);
         if (query.LibraryId is { } libraryId)
             items = items.Where(i => i.LibraryId == libraryId);
         if (query.Kind is { } kind)

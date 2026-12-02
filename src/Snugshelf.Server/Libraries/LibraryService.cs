@@ -13,8 +13,10 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Http;
 using Snugshelf.Core.Scheduling;
 
 namespace Snugshelf.Server.Libraries;
@@ -205,13 +207,15 @@ public sealed partial class LibraryService(
             ? handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings))
             : IdentityImpact.None;
         var orderingChanged = impact == IdentityImpact.RefreshThenRematch;
+        var defaultChanged = library.Type == LibraryTypeNames.Clips
+            && ClipRules.DefaultAgeRating(settingsBefore) != ClipRules.DefaultAgeRating(ParseSettings(library.Settings));
         if (impact == IdentityImpact.Rematch)
         {
             // FileNumbering (D48): kein Refresh, direkt ein gebündelter Neuabgleich der Bibliothek.
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRematch, null, null,
                 new Snugshelf.Core.Import.ImportRematchJobParameters(LibraryIds: [library.Id])), cancellationToken).ConfigureAwait(false);
         }
-        if (orderingChanged || library.RatingCountry != countryBefore)
+        if (orderingChanged || defaultChanged || library.RatingCountry != countryBefore)
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library.Id,
                 new MetadataRefreshJobParameters(OrderingChanged: orderingChanged)), cancellationToken).ConfigureAwait(false);
@@ -343,6 +347,8 @@ public sealed partial class LibraryService(
         if (schedule is not null && !CronPlan.TryParse(schedule, out _, out _))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
 
+        if (input.ArrInstanceId is not null && library.Type == LibraryTypeNames.Clips)
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "A clips library has no Sonarr/Radarr instance.");
         if (input.ArrInstanceId is { } arrId && !await db.ArrInstances.AnyAsync(a => a.Id == arrId, cancellationToken).ConfigureAwait(false))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ArrInstanceNotFoundCode, "Unknown *arr instance.");
 

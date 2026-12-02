@@ -507,8 +507,8 @@ the host wiring.
   unchanged: `Cleanup/Runs/CleanupRunner.cs:759` (`Clip` like `Movie`), `Cleanup/Actions/DeleteViaArr/DeleteViaArrAction.cs:299`
   and `:306` (`Clip` gives no unmonitor kind), `Cleanup/Rules/CleanupMatcher.cs:414` (`Clip` is unmonitored),
   `Streaming/Decision/PlaybackDecider.cs:169` (`Live` in the transcode default, never produced), and
-  `Data/Items/UserItemStateService.cs:193` (`WatchTargetsAsync`: `Clip` takes the `Show` branch, so its targets are
-  the episodes of its seasons, empty; `m6-clips` decides whether a clip is watched like a `Movie`). In exhaustive
+  `Data/Items/UserItemStateService.cs` (`WatchTargetsAsync`: since `m6-clips` an explicit `Clip` arm with no targets;
+  `PUT /items/{id}/state` answers 404 for a clip before it, so a clip is never watched). In exhaustive
   switches over `PlaybackMode`, `Live` behaves like `Remux` (no own transcode).
 
 **API and contracts** (`src/Snugshelf.Core/LiveTv/`: `LiveTvContracts.cs`, `LiveTvViews.cs`, `ChannelAccess.cs`)
@@ -578,8 +578,10 @@ and filler; every UI text uses them.
 A serial step on `main` before wave 1 (`m6-clips`, `m6-schedule`, `m6-chapters`); it adds contracts, it changes none
 of wave 0.
 - **Clip read API:** `GET /clips` (`ClipPage` with `ClipView` and `ClipTagView`, `nextCursor` like the other keyset
-  pages) and `GET /clips/tags` (`ClipTagCount[]`) in `ClipEndpoints.cs`, 501 until `m6-clips`; access like
+  pages) and `GET /clips/tags` (`ClipTagCount[]`) in `ClipEndpoints.cs`, implemented by `m6-clips`; access like
   `PUT /clips/{itemId}/tags`. `source` of a tag is text (`folder`, `manual`).
+  The PUT body is optional and nullable in OpenAPI (an empty body reaches the service, which answers 400
+  `request.invalid`); clients always send a string array.
 - **Creation right:** `ChannelAccess.CanCreate(isAdmin, canCreateChannels, LiveTvCreators)`: admins always, everyone
   else only with `AdminsAndAllowed` and `CanCreateChannels`. It guards `POST /channels`, filler presets and the clip
   routes (403 `channel.create_forbidden`).
@@ -622,9 +624,18 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 
 - **Item kind and library type:** `ItemKind.Clip` and library type `clips`. A clip has one `MediaVersion` and one
   `MediaFile` like a movie.
-  - Tags come from folder names below the library root plus manual tags.
-  - The default age rating of a clip library is in `Library.Settings` (`defaultAgeRating`, null = unrestricted).
-    The per-clip override uses `Item.AgeRating`.
+  - Tags come from folder names below the library root plus manual tags. Folder tags = every folder segment between
+    the library folder and the clip's file (`ClipRules.FolderTags`, through `ClipTags.Normalize`, a rejected segment
+    gives no tag); every tag the path derives is `Folder`, the rest `Manual`. The scan replaces folder tags and keeps
+    manual ones, `PUT /clips/{itemId}/tags` replaces manual tags and keeps folder ones (one rule: `ClipTagSync`). A clip
+    without any file keeps its folder tags. A moved clip is a new item (anchor = path): its manual tags stay with the
+    old item and are lost (decided 2026-12-02, no move detection).
+  - The default age rating of a clip library is the setting `DefaultAgeRating` in `Library.Settings` (API
+    `defaultAgeRating`, 0/6/12/16/18 or null, only on clips libraries); absent or null = not rated (D135 (4) amended
+    2026-12-02: `EffectiveAgeRating` null, `UnratedPolicy` applies, the channel gets `HasUnrated`). The per-clip
+    override is `ContentRating` through `PATCH /items/{id}` (evaluated to `Item.AgeRating`);
+    `EffectiveAgeRating = AgeRating ?? library default` (`ClipRules.Effective`), applied by the scan, the metadata
+    refresh, the item edit and a default change (enqueues `metadata-refresh` of the library).
   - Clips are excluded from browse, search, hubs, history, deletion rules and import by their kind.
 - **Programs are a cache:** they are rebuilt from blocks, entries and positions. Backups include them; nothing else
   depends on them except open sessions (`ChannelId` and item).
@@ -761,9 +772,9 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
 | `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
 | `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
 | `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | 403 `channel.create_forbidden`, 404, 409 |
-| `GET /clips` | `libraryId?`, `tag?` (normalized like `ClipTags.Normalize`), `q?` (title text), `cursor?`, `limit?` | `ClipPage`: `items` (`ClipView`: `id`, `libraryId`, `title`, `runtimeMs?`, `contentRating?`, `ageRating?`, `effectiveAgeRating?`, `tags[]` (`ClipTagView`: `tag`, `source`), `addedAt`), `nextCursor?` | 400 `request.invalid`, 403 `channel.create_forbidden` (admins and channel creators) |
-| `GET /clips/tags` | `libraryId?` | `ClipTagCount[]`: `tag`, `count` | 400 `request.invalid`, 403 `channel.create_forbidden` (admins and channel creators) |
-| `PUT /clips/{itemId}/tags` | `string[]` | `string[]` | 404, 403 (admins and channel creators) |
+| `GET /clips` | `libraryId?`, `tag?` (normalized like `ClipTags.Normalize`), `q?` (title text, folded contains, at most 100 characters), `cursor?`, `limit?` (1 to 200, default 50) | `ClipPage`: `items` (`ClipView`: `id`, `libraryId`, `title`, `runtimeMs?`, `contentRating?`, `ageRating?`, `effectiveAgeRating?`, `tags[]` (`ClipTagView`: `tag`, `source`), `addedAt`), `nextCursor?`; keyset by (`SortKey`, `Id`), own cursor. Not removed clips the caller sees; a listed clip may have a missing file, consumers filter by presence | 401, 403 `channel.create_forbidden` (admins and channel creators, checked before 400), 400 `request.invalid` (limit, cursor, `tag` or `q` too long; empty `q=`/`tag=` = absent) |
+| `GET /clips/tags` | `libraryId?` | `ClipTagCount[]`: `tag`, `count` (clips the caller sees), ordinal | 401, 403 `channel.create_forbidden` (admins and channel creators) |
+| `PUT /clips/{itemId}/tags` | `string[]` (manual tags, at most 100, each through `ClipTags.Normalize`) | `string[]` (every tag of the clip, ordinal); `ClipTagsChanged` when the tag set changed | 401, 403 `channel.create_forbidden`, 400 `request.invalid` (missing or null body, more than 100 entries, a rejected entry), 404 `item.not_found` (unknown, not a clip, or not visible to the caller) |
 
 - **Latency target for `now`:** p95 below 50 ms on the reference hardware (4 cores) with 20 channels and a 48 h
   horizon. It reads one materialized row by (`ChannelId`, `StartsAt <= at < EndsAt`) and never builds on request.

@@ -218,7 +218,7 @@ public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contex
         var ids = itemIds.Distinct().ToList();
         var found = await visible.Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.Kind })
             .ToDictionaryAsync(i => i.Id, i => i.Kind, cancellationToken).ConfigureAwait(false);
-        if (found.Count != ids.Count)
+        if (found.Count != ids.Count || found.ContainsValue(ItemKind.Clip))
             return null;
         var shows = found.Where(f => f.Value == ItemKind.Show).Select(f => (Guid?)f.Key).ToList();
         var seasonIds = found.Where(f => f.Value == ItemKind.Season).Select(f => f.Key).ToList();

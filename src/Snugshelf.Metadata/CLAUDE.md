@@ -22,6 +22,7 @@ Read before working here: ARCHITECTURE section 5 "Implementation (M1 wave 1)", D
 - **Notice** `metadata.rating_unmapped` (warning, scope = library) only on a refresh of the whole library (`ItemIds` empty, e.g. after changing `RatingCountry`), not after every scan. Text under `errors.metadata.rating_unmapped` in `web/src/i18n/locales/<sprache>/metadata.json`, the notice page shows it via `errors.<code>` and `message` (with number and library) below.
 - **Images:** `ImageService` reads only `ItemImages` and asks the item part of the cache for users (`Data/Items/ItemVisibilityIndex`, `GetManyAsync` for `/images/sign`). Admins still see everything, also images of removed items.
 - Memory of the item part: 84 to 169 bytes per entry (`ConcurrentDictionary<Guid, ItemVisibilityEntry>`), so at most ~8 MB for 50,000 items (benchmark B3 `ImageBenchmark`, 50,500 items, MacBook 2026-11-21, confirms the advance measurement of `m1-age`). Values and findings of all benchmarks: ROADMAP M1 "To clarify at implementation".
+- **Clips (M6 `m6-clips`):** effective = own rating (from `ContentRating`) or the library's `DefaultAgeRating` (`Data/LiveTv/ClipRules`), never a parent; `ItemService.ApplyAgeRatingAsync` and the refresh clip branch use it.
 
 ## Grid and home (M2 wave 1, plan `m2-browse`)
 - Moved to `Items/CLAUDE.md` on 2026-11-30 (character budget): read it there before working on `Items/ItemQueries.cs`, `ItemResolutions`, `Home/` or `Browse/`.

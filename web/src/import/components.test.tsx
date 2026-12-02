@@ -69,6 +69,19 @@ describe('Import-Seite', () => {
     });
   });
 
+  it('offers no clips library as mapping target', async () => {
+    setup((request) => {
+      if (route(request, 'POST', '/api/v1/import/sources/src-1/test')) return json(testView);
+      if (route(request, 'GET', '/api/v1/libraries')) {
+        return json([{ id: 'lib-1', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'lib-c', name: 'Filler', type: 'clips', deletingAt: null }]);
+      }
+      return undefined;
+    }, <SourceSettings source={source} onSaved={vi.fn()} />);
+    const shows = await screen.findByLabelText('Serien (Shows)');
+    await waitFor(() => { expect(within(shows).queryByRole('option', { name: 'Movies' })).not.toBeNull(); });
+    expect(within(shows).getAllByRole('option').map((o) => o.textContent)).toEqual(['Do not import', 'Movies']);
+  });
+
   it('zeigt import.schedule_invalid am Feld Zeitplan', async () => {
     setup((request) => {
       if (route(request, 'POST', '/api/v1/import/sources/src-1/test')) return json(testView);

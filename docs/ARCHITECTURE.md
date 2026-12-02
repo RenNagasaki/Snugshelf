@@ -84,7 +84,7 @@ A self-hosted media server with a WebUI. Libraries have **exactly one type** (as
 │  ├─ Snugshelf.Cleanup/         Deletion rule engine, candidates, grace period, execution
 │  ├─ Snugshelf.Integrations/    Sonarr/Radarr (Overseerr later)
 │  ├─ Snugshelf.Import/          Import of the watch history, sources as IWatchHistorySource (Plex first)
-│  └─ Snugshelf.LibraryTypes.Video/   Handler for the types movies and series
+│  └─ Snugshelf.LibraryTypes.Video/   Handler for the types movies, series and clips
 ├─ tests/                        one *.Tests project per project + Snugshelf.IntegrationTests
 ├─ web/                          React app (own package.json), build lands in Server/wwwroot
 ├─ docs/

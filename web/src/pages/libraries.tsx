@@ -11,6 +11,7 @@ import { languageName, languageOptions } from '../ui/languages';
 import { isFinished, type JobView } from '../ui/jobs';
 import { useUsers } from '../ui/users';
 import {
+  ageStages,
   countryName,
   countryOptions,
   draftFrom,
@@ -64,7 +65,8 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
   const { api } = useServices();
   const queries = useQueryClient();
   const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library));
-  const ids = { type: useId(), folders: useId(), arr: useId(), ordering: useId(), language: useId() };
+  const ids = { type: useId(), folders: useId(), arr: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId() };
+  const clips = draft.type === 'clips';
   const arr = useQuery({ queryKey: ['integrations', 'arr'], queryFn: async () => unwrap(await api.GET('/api/v1/integrations/arr')) });
   const set = (patch: Partial<LibraryDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -106,18 +108,40 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
         <p className="hint">{t('admin.libraries.foldersHint')}</p>
       </div>
       <RatingCountryField value={draft.ratingCountry} onChange={(code) => { set({ ratingCountry: code }); }} />
-      <div className="field">
-        <label htmlFor={ids.language}>{t('admin.libraries.language')}</label>
-        <select id={ids.language} value={draft.language} onChange={(e) => { set({ language: e.target.value }); }}>
-          <option value="">{t('admin.libraries.languageServer')}</option>
-          {languageOptions(draft.language).map((tag) => (
-            <option key={tag} value={tag}>
-              {languageName(tag, i18n.language)}
-            </option>
-          ))}
-        </select>
-        <p className="hint">{t('admin.libraries.languageHint')}</p>
-      </div>
+      {clips ? (
+        <div className="field">
+          <label htmlFor={ids.age}>{t('admin.libraries.defaultAgeRating')}</label>
+          <select
+            id={ids.age}
+            value={draft.defaultAgeRating}
+            aria-describedby={ids.ageHint}
+            onChange={(e) => { set({ defaultAgeRating: e.target.value }); }}
+          >
+            <option value="">{t('admin.libraries.defaultAgeRatingNone')}</option>
+            {ageStages.map((age) => (
+              <option key={age} value={age}>
+                {t('admin.libraries.ageOption', { age })}
+              </option>
+            ))}
+          </select>
+          <p className="hint" id={ids.ageHint}>
+            {t('admin.libraries.defaultAgeRatingHint')}
+          </p>
+        </div>
+      ) : (
+        <div className="field">
+          <label htmlFor={ids.language}>{t('admin.libraries.language')}</label>
+          <select id={ids.language} value={draft.language} onChange={(e) => { set({ language: e.target.value }); }}>
+            <option value="">{t('admin.libraries.languageServer')}</option>
+            {languageOptions(draft.language).map((tag) => (
+              <option key={tag} value={tag}>
+                {languageName(tag, i18n.language)}
+              </option>
+            ))}
+          </select>
+          <p className="hint">{t('admin.libraries.languageHint')}</p>
+        </div>
+      )}
       <Field
         label={t('admin.libraries.scanSchedule')}
         value={draft.scanSchedule}
@@ -125,17 +149,19 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
         onChange={(e) => { set({ scanSchedule: e.target.value }); }}
       />
       <p className="hint">{t('admin.libraries.scanScheduleHint')}</p>
-      <div className="field">
-        <label htmlFor={ids.arr}>{t('admin.libraries.arrInstance')}</label>
-        <select id={ids.arr} value={draft.arrInstanceId} onChange={(e) => { set({ arrInstanceId: e.target.value }); }}>
-          <option value="">{t('admin.libraries.arrNone')}</option>
-          {arr.data?.map((instance) => (
-            <option key={instance.id} value={instance.id}>
-              {instance.name} ({instance.kind})
-            </option>
-          ))}
-        </select>
-      </div>
+      {!clips && (
+        <div className="field">
+          <label htmlFor={ids.arr}>{t('admin.libraries.arrInstance')}</label>
+          <select id={ids.arr} value={draft.arrInstanceId} onChange={(e) => { set({ arrInstanceId: e.target.value }); }}>
+            <option value="">{t('admin.libraries.arrNone')}</option>
+            {arr.data?.map((instance) => (
+              <option key={instance.id} value={instance.id}>
+                {instance.name} ({instance.kind})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {draft.type === 'shows' && (
         <>
           <div className="field">
@@ -253,9 +279,11 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
             <button type="button" onClick={refresh} disabled={run.isPending} aria-label={t('admin.libraries.refreshFor', { name: library.name })}>
               {t('admin.libraries.refresh')}
             </button>
-            <button type="button" onClick={trickplay} disabled={run.isPending} aria-label={t('admin.libraries.trickplayFor', { name: library.name })}>
-              {t('admin.libraries.trickplay')}
-            </button>
+            {library.type !== 'clips' && (
+              <button type="button" onClick={trickplay} disabled={run.isPending} aria-label={t('admin.libraries.trickplayFor', { name: library.name })}>
+                {t('admin.libraries.trickplay')}
+              </button>
+            )}
             {confirming ? (
               <span className="confirm">
                 <button type="button" className="danger" onClick={remove}>

@@ -8,7 +8,7 @@ import { useServices } from '../app/context';
 import { ErrorText, Field, Notice } from '../ui/forms';
 import { imageUrl } from '../ui/items';
 import { JobStatus } from '../ui/jobStatus';
-import { useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import { ListBones, Skeleton } from '../ui/Skeleton';
 import { PageHeader } from '../ui/blocks';
 
@@ -180,7 +180,7 @@ export function AdminUnmatchedPage() {
   const { api } = useServices();
   const libraryId = useId();
   const libraries = useLibraries();
-  const usable = libraries.data?.filter((l) => l.deletingAt === null) ?? [];
+  const usable = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l)) ?? [];
   const [chosen, setChosen] = useState('');
   const selected = usable.find((l) => l.id === chosen) ?? usable[0];
   const [open, setOpen] = useState<string | null>(null);

@@ -7,7 +7,7 @@ import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
-import { useLibraries, type LibraryView } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries, type LibraryView } from '../ui/libraries';
 import { treeErrorFromPath, usesField, type TreeError } from './conditions';
 import { ConditionTree } from './ConditionTree';
 import { suggestionsFor, type ConditionVocabulary } from './conditions';
@@ -102,7 +102,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
   const [droppedUsers, setDroppedUsers] = useState(0);
   const id = base.id;
 
-  const all = (libraries.data ?? []).filter((l) => l.deletingAt == null || draft.libraryIds.includes(l.id));
+  const all = (libraries.data ?? []).filter((l) => isBrowsableLibrary(l) && (l.deletingAt == null || draft.libraryIds.includes(l.id)));
   const selected = all.filter((l) => draft.libraryIds.includes(l.id));
   const dirty = draftSnapshot(vocabulary, draft) !== draftSnapshot(vocabulary, draftFromRule(base));
   const local = validateDraft(vocabulary, draft);

@@ -681,7 +681,7 @@ export interface paths {
         };
         /**
          * Every clip tag with the number of clips carrying it, optionally for one library. Admins and channel creators.
-         * @description 400 request.invalid. 403 channel.create_forbidden.
+         * @description 400 for a malformed libraryId (binding, no code). 403 channel.create_forbidden.
          */
         get: operations["listClipTags"];
         put?: never;
@@ -6241,15 +6241,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     listClipTags: {
@@ -6299,15 +6290,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     replaceClipTags: {
@@ -6319,9 +6301,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": string[];
+                "application/json": null | string[];
             };
         };
         responses: {
@@ -6363,15 +6345,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

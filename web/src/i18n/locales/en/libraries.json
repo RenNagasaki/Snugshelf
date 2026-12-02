@@ -12,13 +12,18 @@
       "type": "Type",
       "types": {
         "movies": "Movies",
-        "shows": "Shows"
+        "shows": "Shows",
+        "clips": "Filler"
       },
       "folders": "Folders",
       "foldersHint": "One absolute path per line, as the server sees it (e.g. /media/movies).",
       "ratingCountry": "Age rating country",
       "ratingCountryNoTables": "No age rating tables are available yet, so the country cannot be changed.",
       "ratingCountryUnsupported": "no age rating table",
+      "defaultAgeRating": "Default age rating",
+      "defaultAgeRatingNone": "Not rated",
+      "ageOption": "{{age}} and up",
+      "defaultAgeRatingHint": "Clips without their own rating get this one. Not rated: each user's setting for titles without a rating applies.",
       "language": "Metadata language",
       "languageServer": "Server language",
       "languageHint": "Language of titles and descriptions from TMDB for this library. Takes effect after “Refresh metadata”.",

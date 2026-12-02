@@ -16,8 +16,10 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Playback;
 using Snugshelf.Scanning.Chapters;
+using Snugshelf.Scanning.Clips;
 using Snugshelf.Scanning.Discovery;
 using Snugshelf.Scanning.Probing;
 
@@ -64,6 +66,7 @@ public sealed partial class LibraryScanner(
     IMediaProbe probe,
     IJobLock locks,
     IEventBus events,
+    ClipTagService clips,
     IServiceProvider services,
     TimeProvider time,
     ILogger<LibraryScanner> logger)
@@ -80,6 +83,8 @@ public sealed partial class LibraryScanner(
     private IMediaProbe Probe => probe;
 
     private IEventBus Events => events;
+
+    private ClipTagService Clips => clips;
 
     public async Task<ScanSummary> RunAsync(Guid libraryId, ScanJobParameters parameters, Action<double> progress, CancellationToken cancellationToken)
     {
@@ -915,16 +920,44 @@ public sealed partial class LibraryScanner(
 
         private async Task CommitAsync(CancellationToken cancellationToken)
         {
+            // Clip ratings and folder tags go into the same batch transaction (plan m6-clips "Scanner hook").
+            IReadOnlyList<Guid> clipTagsChanged = library.Type == LibraryTypeNames.Clips
+                ? await owner.Clips.ApplyScanAsync(db, library, ClipEntries(), cancellationToken).ConfigureAwait(false)
+                : [];
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             if (_removed.Count > 0)
             {
                 owner.Events.Publish(new ItemsRemoved(library.Id, [.. _removed]));
                 _removed.Clear();
             }
+            if (clipTagsChanged.Count > 0)
+                owner.Events.Publish(new ClipTagsChanged(clipTagsChanged));
             if (_touched.Count == 0)
                 return;
             owner.Events.Publish(new ItemsScanned(library.Id, [.. _touched]));
             _touched.Clear();
+
+            List<ClipScanEntry> ClipEntries()
+            {
+                var versionsOf = _versions.Values.ToLookup(v => v.ItemId);
+                var entries = new List<ClipScanEntry>();
+                foreach (var id in _touched)
+                {
+                    if (!_items.TryGetValue(id, out var item) || item.Kind != ItemKind.Clip)
+                        continue;
+                    var files = new List<ClipFile>();
+                    foreach (var version in versionsOf[id])
+                    {
+                        foreach (var file in _filesOfVersion.GetValueOrDefault(version.Id) ?? [])
+                        {
+                            if (file.LibraryFolderId is { } folderId && _folders.TryGetValue(folderId, out var folder))
+                                files.Add(new ClipFile(file.Path, folder.Path, file.MissingSince));
+                        }
+                    }
+                    entries.Add(new ClipScanEntry(item, ClipRules.TagSourcePath(files)));
+                }
+                return entries;
+            }
         }
 
         private static string Relative(LibraryFolder folder, string path) =>
