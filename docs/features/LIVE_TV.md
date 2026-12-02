@@ -42,6 +42,8 @@ Product decisions: D135 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md); milesto
 | Client stitching | Playback mode: the client asks `now`, then plays each program as a normal playback session, preloading the next one. |
 | Channel run | The FFmpeg pipeline that produces one channel's live HLS stream for one profile. |
 | Timeshift stream | A per-viewer live HLS stream that resumes a long pause from the paused position. |
+| Timeshift (client stitching) | Playing behind the planned position through normal sessions (wave 0e). |
+| Shift stream | The per-viewer live HLS transcode of a timeshift (wave 0e). |
 | Planned position | The schedule position at wall time t: the program and its offset at t. |
 
 ## Spikes M6
@@ -364,8 +366,19 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
     (`Snugshelf.Server/Api/ProgressEndpoints.cs`).
   - `ProgressSink` writes `UserItemState` and at most one `PlayEvent` per session (unique index
     `IX_PlayEvent_PerSession`).
-  - A session whose stored start position is already past `Playback:WatchedPercent` never writes an event
-    (`Snugshelf.Streaming/Progress/ProgressSink.cs`, start-past-threshold rule).
+  - A session whose start position is already past `Playback:WatchedPercent` never writes an event
+    (`Snugshelf.Streaming/Progress/ProgressSink.cs`, start-past-threshold rule). As built since wave 0e: the start
+    position is `max(stored UserItemState position, PlaybackSession.PositionTicks)`, both read once at the first report
+    the sink sees for the session. `PlaybackSession.PositionTicks` is the decide's `positionTicks ?? 0` until the write
+    buffer flushes the first report; when the sink sees the session for the first time after a host restart or a prune
+    of its memory (`Playback:StreamIdleHours`), it is the last flushed position. So a session that starts past the
+    threshold (channel tune-in, no stored position) never writes a `PlayEvent`, while a restart from 0 with a stored
+    position below the threshold, a resume, a seek over the threshold and a track change still count. Clients pass the
+    resume point as `positionTicks` on `decide` (the WebUI does).
+  - Accepted limitation: a watched write that failed before a host restart is not caught up, because the session row
+    then holds the last flushed position at or above the threshold. Known and unchanged: a stored position at or above
+    the threshold (only reachable through the history import) blocks the event also for a restart from 0 (ROADMAP
+    Backlog).
 - **Transcoding:** `TranscodeManager` runs one FFmpeg per session, keyed by `sessionId` with folder
   `/transcode/{sessionId}`, idle stop after 60 s, VOD playlists only. Nothing shares a run between viewers.
 
@@ -405,7 +418,7 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   - A resume within the kept segment window continues from the shared segments where the viewer paused.
   - A resume beyond the window starts a **timeshift stream** for this viewer. Because the schedule is
     deterministic, the server re-encodes the program at the paused position. The stream then runs at a fixed
-    offset behind the channel, with its own folder keyed by the session.
+    offset behind the channel, with its own folder keyed by viewer id plus `rev` (wave 0e).
   - Nothing runs while paused. "Back to live" ends the timeshift stream and rejoins the shared one.
   - Safari and hls.js both resume at the paused position on their own (S1, Safari check). The player only handles
     the case beyond the window.
@@ -429,6 +442,8 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   session of the device, the preloaded one included.
 - **Progress and limits:** exactly as for normal playback, per item. A tune-in at an offset past the threshold
   does not count as watched. `MaxRemoteBitrate` is applied by the decider as today.
+- **Pause, unplayable programs and track rules:** see "Wave 0e additions" (client stitching pause with the re-tune
+  fallback, null-decision rule, channel track rules over the user's track preferences).
 - **Rejected:**
   - A second device id per player: fakes a device and counts double against `MaxStreams`.
   - A delayed `decide`: depends on the browser's buffer policy and breaks with transcodes.
@@ -515,7 +530,7 @@ the host wiring.
 - OpenAPI schema names: `ChannelSummary`, `ChannelView` (the API table's `Channel`), `ChannelCreate`, `ChannelPatch`,
   `ScheduleView` (`Schedule`), `ScheduleBlockView`, `ScheduleEntryView`, `ChannelFillerView`, `ProgramView`, `NowView`,
   `GuideChannel`, `ChannelPlayRequest`, `ChannelPlayResponse` (`mode` plus `live: LivePlay` or `stitch: StitchPlay` with
-  `now: NowView` and `decision: DecideResponse`), `FillerPresetView` (`FillerPreset`), `FillerPresetInput`, `LogoResult`.
+  `now: NowView` and `decision: DecideResponse`; since wave 0e `decision` is nullable and `preloadLeadSeconds` is added), `FillerPresetView` (`FillerPreset`), `FillerPresetInput`, `LogoResult`.
 - `ChannelCreate`/`ChannelPatch` also carry `description`, `lowProfileKey`, `logoPosition`, `logoMode` (every column is
   settable through the API); `ChannelPatch.clear` names nullable fields to empty (`ChannelClearableFields`).
 - Schedule shape: per-block fillers sit in `ScheduleBlockView.fillers`, `ScheduleView.fillers` holds only channel-wide
@@ -663,14 +678,115 @@ session that is not `Preloaded`; a **run slot** is one shared channel run counte
   `<run>-livetv` and `<run>-livetv-webkit`; helper `web/e2e/livetv.ts` (`createChannel`, `expectShownNearPlanned`,
   `coldStartMs`); each plan owns its spec (`livetv-stitch.spec.ts`, `livetv-livehls.spec.ts`).
 
-**Ownership in wave 2:**
+**Ownership in wave 2:** superseded by the table in "Wave 0e additions".
+
+### Wave 0e additions (2026-12-02)
+
+A serial plan (`m6-wave0e`) after wave 0d and before wave 2 (`m6-stitch`, `m6-livehls`, `m6-web`). It closes the gaps
+the wave 2 drafts found in files and Core contracts that wave 0d froze and in the watched rule of the progress sink. It
+adds contracts, wire shapes, the editor read APIs and the start-position fix; the behaviour of both playback modes and
+the editors stays with wave 2. Settings are always named in full (`LiveTv:PreloadLeadSeconds`, `LiveTv:LeadSeconds`).
+
+- **Engine host** (`web/src/livetv-player/engine.ts`): `LiveEngineHost` gains the read-only members `channelId` (the
+  page's channel; the play answer carries no channel id), `services: AppServices` (API client, auth session, base URL
+  and event hub of the app) and `playRequest: ChannelPlayRequest` (the body the page sent to `play` in this round, for
+  re-decide and re-play with the same device profile and language). `engine.ts` exports `ChannelPlayRequest` as the
+  generated schema type. Callbacks, `LiveEngine`, `LiveEngineFactory = (play, host) => LiveEngine` and
+  `LiveEngineUnavailable` are unchanged. The page takes `services` from `useServices()`, builds the body once per round,
+  sends exactly that object and hands it to the host.
+- **`StitchPlay(NowView Now, DecideResponse? Decision, int PreloadLeadSeconds)`**, `PreloadLeadSeconds` =
+  `LiveTv:PreloadLeadSeconds`, required without a default. **Null-decision rule:** null when the program at the server
+  time has no item (dead air, the running program of a purged item), or when `decide` through the channel refuses its
+  item as not playable at all: 404 `item.not_found` (removed, outside the decide window), 409 `playback.not_playable`,
+  `playback.parts_unavailable` or `playback.parts_incompatible` (the item exists but has no playable file or parts). No
+  session is opened then, the answer is 200 and the client shows the slate until `Now.Program.EndsAt`. A null decision
+  is never an error, also when `Now.Program.ItemId` is set. Every other decide failure (limits, transcode space,
+  bitrate, profile) keeps its status and code; the play handler never answers 404 except `channel.not_found`.
+  - While the engine plays at the planned position (not time-shifted), a later `decide` of the stitch engine refused
+    with the same not-playable set shows the slate for that program, then the next one. Time-shifted, the pause
+    fallback below re-tunes instead.
+  - `m6-stitch` implements the mapping and tests its behaviour; `ChannelPlayDispatchTests` pins the wire shape (a
+    present JSON `null`, for a program without and with an item).
+- **Live HLS viewer DTOs** (`LiveTvViews.cs`, no route yet): `LiveProgressRequest(DateTimeOffset At, bool Paused)`
+  (`At` = program date-time on screen), `LiveTimeshiftRequest(DateTimeOffset At)` (`At` <= now and at or after the
+  start of the viewer's last content program, i.e. within the current content program or the last content program
+  before it; filler programs never count; otherwise 404 `request.not_found`), `LiveTimeshiftView(string Url, string
+  Rev, DateTimeOffset StartsAt)` (signed shift playlist URL; `Rev` identifies one shift stream of the viewer;
+  `StartsAt` = program date-time of the first shift segment). Until `m6-livehls` maps the routes they are not in
+  `openapi.json`.
+- **Viewer route contract (binding for `m6-livehls`)**, under `/live/{channelId}/viewers/{viewerId}`, signed in, tag
+  `livetv`, in `LiveStreamEndpoints.cs` (owned by `m6-livehls`, which also flips the `LiveTvApiTests` rows):
+  - `POST .../progress` (`reportLiveProgress`, body `LiveProgressRequest`) -> `SessionView`;
+  - `POST .../timeshift` (`startLiveTimeshift`, body `LiveTimeshiftRequest`) -> `LiveTimeshiftView`; 404
+    `request.not_found` (`At` outside the range), 429 `playback.limit_reached`;
+  - `DELETE .../timeshift` (`stopLiveTimeshift`) -> 204, or 429 `livetv.capacity`;
+  - `DELETE` on the viewer itself (`leaveLiveChannel`) -> 204;
+  - a foreign, unknown or other-channel viewer gives 404 `playback.session_not_found` on every route.
+  - Shift streams are keyed by viewer id plus `rev` (developer decision 2026-12-02; "Stream URL forms" is corrected).
+- **Editor APIs** (`ILiveTvChannels.OptionsAsync` and `EditorUsersAsync`, implemented in
+  `LiveTvChannelService.Editor.cs`; routes in a second group `/livetv` inside `ChannelEndpoints.MapChannelEndpoints`,
+  signed in, 401 otherwise):
+  - `GET /livetv/options` (`getLiveTvOptions`): `LiveTvOptionsView(Profiles, DefaultTimeZone, CanCreateChannels)`
+    with `LiveTvProfileView(Key, Width, Height, Fps, VideoBitrate)` in configured order, the default time zone
+    resolved exactly like `POST /channels` without `timeZone`, and the caller's effective create right
+    (`CreatorRights.CanCreateAsync`). Profiles and the default time zone are visible to every signed-in user, guests
+    included (low risk; the zone hints at the operator's region).
+  - `GET /livetv/users` (`listLiveTvEditorUsers`): the editor user directory, see "Rating, access and visibility".
+    `LiveTvUserView(Id, Name)`, `Name` = the sign-in name (there is no separate display name).
+  - `GET /channels`: `ChannelSummary.canEdit` (admin or owner, the rule of `ChannelView.canEdit`; a member of a
+    `selected` channel sees it but cannot edit it).
+  - Disabled members: a stored member id missing from the editor user directory (disabled since) must be dropped by
+    the client before a `PATCH` with `memberIds`; the server refuses it with 400 `request.invalid`, field `memberIds`.
+- **Generated integers:** integer members of these DTOs (`width`, `height`, `fps`, `videoBitrate`,
+  `preloadLeadSeconds`) generate as `number | string` in `schema.gen.ts`, like every integer of the API; clients
+  coerce with `Number(...)`.
+- **Session start position for the watched rule** (`ProgressSink`): see "Sessions and history (S5)". A channel tune-in
+  past the threshold never writes a `PlayEvent`; both playback plans rely on it instead of changing `ProgressSink`.
+- **Developer decisions of 2026-12-02, implemented by wave 2:**
+  - **Client stitching pause:** resume continues time-shifted from the paused position (programs keep following in
+    order, state `timeshift`, `canGoLive` true); "Back to live" re-tunes to the planned position. When `decide` for the
+    resumed or the next time-shifted program refuses it with the not-playable set of the null-decision rule (outside
+    its decide window, removed, no playable file), the engine re-tunes to the planned live position like `goLive()`,
+    reports state `playing` and shows no error. A time-shifted program without an item shows the slate for its length.
+    While playing at the planned position (not time-shifted), a later `decide` refused with the same set shows the
+    slate for that program, then the next one.
+  - **Live HLS segment numbering:** media sequence numbers on a fixed `LiveTv:SegmentSeconds` grid counted from
+    `Channel.Epoch` (segment `n` covers `[Epoch + n x SegmentSeconds, Epoch + (n + 1) x SegmentSeconds)`), keyframes
+    forced at every grid point, `EXT-X-DISCONTINUITY` only where the init differs from the previous segment's.
+    `EXT-X-PROGRAM-DATE-TIME` of a segment = the start of its first fragment: equal to the cell start, except in a cell
+    whose leading fragments were dropped because the init changed, where it is the new program's start; `#EXTINF` =
+    the actual duration.
+  - **Shift stream key:** viewer id plus `rev`.
+  - **Track rules in client stitching:** `decide` with `channelId` applies the channel's audio language
+    (`AudioLanguage`) and subtitle rule (`SubtitleRule`, `SubtitleLanguage`) like the live HLS run does; the user's
+    track preferences (playback prefs, show preferences) do not override them (implemented by `m6-stitch`).
+  - **Logo `Intermittent`:** one shared paragraph in "API" (Logo), so neither wave 2 plan edits it; wave 2 plans add
+    only their mode note inside their own sections.
+  - **Late progress and timeshift range (live HLS):** a late progress report (for a program before the viewer's
+    current one) and the allowed range of `LiveTimeshiftRequest.At` refer to the viewer's last content program;
+    filler programs never count.
+  - **E2E channel numbers:** `m6-web` 7000-7099, `m6-livehls` 8000-8099, `m6-stitch` 9000-9099, with offset +0, +10,
+    +20, +30 per Playwright project (`prefix-livetv`, `prefix-livetv-webkit`, `lan-livetv`, `lan-livetv-webkit`),
+    through `createChannel({ number })` (`web/e2e/livetv.ts`; a 409 `channel.number_taken` throws).
+  - **Common wave 2 rule** (binding for `m6-stitch`, `m6-livehls` and `m6-web`): before `plan-cli merge` each plan
+    merges the current `main` into its plan branch, keeps both sides in shared docs (LIVE_TV, ROADMAP,
+    `web/CLAUDE.md`, `web/e2e/CLAUDE.md`, `docs/release/TESTPLAN.md`, rewriting a shared line so it states both
+    plans; prefer new bullets per plan over editing shared single-line bullets), regenerates `docs/api/openapi.json`
+    and `web/src/api/schema.gen.ts` on the merged tree, runs `npm run api:check` and a quick verify on exactly that
+    tree. Every build and test command uses at most 2 cores (`--max-threads 2`, `-m:2`, vitest `--maxWorkers=2`,
+    Playwright `--workers=2`, FFmpeg in tests `-threads 1`); at most 7 agents across wave 2 at once.
+- **Glossary** (rows added to the table at the top): "timeshift (client stitching)" = playing behind the planned
+  position through normal sessions; "shift stream" = the per-viewer live HLS transcode of a timeshift.
+
+**Ownership in wave 2** (rows built from the `claims:` of the three wave 2 plans; replaces the table of wave 0d):
 
 | Owner | Files |
 |---|---|
-| Frozen | `ISessionTransitions.cs`, `SessionRegistry.cs`, `SessionRules.cs`, `PlaybackSessionStore.cs`, `PlaybackCaller.cs`, `ChannelPlayEndpoints.cs`, `ItemVisibilityTests.cs`, `LivePlayRig.cs`, `ClientAddressFilter.cs`, `SessionStoreHook.cs`, `PlaybackHarness*`, `web/src/livetv-player/engine.ts`, the page, `page.css` and `page.test.tsx`, `web/e2e/livetv.ts`, `web/e2e/livetv.setup.ts`, `web/playwright.config.ts` |
-| `m6-stitch` | `stitch.ts`, `LiveChrome.tsx`, `stitch.css`, `livetv-player.json`, `livetv-stitch.spec.ts`, `LiveTv/Stitch/**`, `web/src/player/**` except `hls.ts`, `DecideFlow.cs` (decide), `Core/Playback/PlaybackApi.cs` (decide request) |
-| `m6-livehls` | `liveHls.ts`, `liveHls.css`, `livetv-live.json`, `livetv-livehls.spec.ts`, `LiveTv/Runs/**`, `web/src/player/hls.ts` (a separate `LiveHlsLike`/`loadLiveHls`, `HlsLike` unchanged), `MediaSessionFilter`, `LiveStreamEndpoints`, `Core/Security/MediaUrls.cs` (`l1`) |
-| `m6-web` | `web/src/livetv/**`, `livetv.json`, its routes, the settings and user pages |
+| Frozen | `ISessionTransitions.cs`, `SessionRegistry.cs`, `SessionRules.cs`, `PlaybackSessionStore.cs`, `PlaybackCaller.cs`, `ChannelPlayEndpoints.cs`, `ItemVisibilityTests.cs`, `LivePlayRig.cs`, `ClientAddressFilter.cs`, `SessionStoreHook.cs`, `PlaybackHarness*`, `web/src/livetv-player/engine.ts`, the page (`web/src/pages/livetv-player.tsx`), `page.css` and `page.test.tsx`, `web/e2e/livetv.ts`, `web/e2e/livetv.setup.ts`, `web/playwright.config.ts`; since wave 0e also `src/Snugshelf.Core/LiveTv/LiveTvViews.cs`, `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `src/Snugshelf.Streaming/LiveTv/Schedule/Api/LiveTvChannelService.*.cs`, `ChannelApiTests.cs`, `LiveTvOptionsApiTests.cs`, `ChannelPlayDispatchTests.cs`, `src/Snugshelf.Streaming/Progress/ProgressSink.cs`, `ProgressTests.cs` |
+| `m6-stitch` | `src/Snugshelf.Streaming/LiveTv/Stitch/**`, `src/Snugshelf.Streaming/Playback/DecideFlow.cs`, `src/Snugshelf.Core/Playback/PlaybackApi.cs`, `tests/Snugshelf.IntegrationTests/LiveTv/Stitch/**`, `tests/Snugshelf.Streaming.Tests/LiveTv/Stitch/**`, `web/src/livetv-player/stitch.ts`, `stitch.test.ts`, `stitch.css`, `LiveChrome.tsx`, `LiveChrome.test.tsx`, `web/src/i18n/locales/{de,en}/livetv-player.json`, `web/e2e/livetv-stitch.spec.ts`, every file of `web/src/player/` except `hls.ts` (listed one by one in its `claims:`, including `CLAUDE.md` and `controls.CLAUDE.md`) |
+| `m6-livehls` | `src/Snugshelf.Streaming/LiveTv/Runs/**`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Playback/MediaSessionFilter.cs`, `src/Snugshelf.Core/Security/MediaUrls.cs` (`l1`), `tests/Snugshelf.IntegrationTests/LiveTv/Runs/**`, `tests/Snugshelf.Streaming.Tests/LiveTv/Runs/**`, `tests/Snugshelf.IntegrationTests/LiveTv/LiveTvApiTests.cs` (moved from wave 0e), `tests/Snugshelf.Core.Tests/MediaUrlViewerTokenTests.cs`, `src/Snugshelf.Server/Logging/LogMasking.cs`, `tests/Snugshelf.Server.Tests/LogMaskingTests.cs`, `web/src/livetv-player/liveHls.ts`, `liveHls.test.ts`, `liveHls.css`, `web/src/player/hls.ts` (a separate `LiveHlsLike`/`loadLiveHls`, `HlsLike` unchanged), `web/src/i18n/locales/{de,en}/livetv-live.json`, `web/e2e/livetv-livehls.spec.ts`, `web/e2e/serve.mjs`, `.gitlab-ci.yml` |
+| `m6-web` | `web/src/livetv/**`, `web/src/pages/livetv.tsx`, `livetv.test.tsx`, `web/src/routes/livetv.tsx`, `web/src/routes/CLAUDE.md`, `web/src/i18n/locales/{de,en}/livetv.json` and `livetv-filler.json`, `web/src/pages/settings.tsx`, `settings.test.tsx`, `users.tsx`, `users.test.tsx`, `web/src/i18n/locales/{de,en}/settings.json` and `users.json`, `web/e2e/livetv-web.spec.ts`, `web/e2e/a11y.spec.ts` |
+| Shared (all three, per the common wave 2 rule) | `docs/features/LIVE_TV.md`, `docs/features/PLAYBACK.md`, `docs/ROADMAP.md`, `docs/api/openapi.json`, `web/src/api/schema.gen.ts`, `web/CLAUDE.md`, `web/e2e/CLAUDE.md`, `src/Snugshelf.Server/Api/CLAUDE.md`, `src/Snugshelf.Streaming/CLAUDE.md`; also `docs/release/TESTPLAN.md` (`m6-livehls`) and `docs/sprache.md` (`m6-web`) |
 
 New test helpers go into each plan's own files.
 
@@ -741,6 +857,16 @@ All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPur
   an ownership transfer or the D136 (3) preset move.
 - **Otherwise:** 404 `channel.not_found` on every endpoint (list, guide, `now`, play, logo, stream), with the same
   body as for a channel that does not exist.
+- **Editor user directory** (`GET /livetv/users`, wave 0e, developer decision 2026-12-02): the users a channel editor
+  may pick as members of a `selected` channel. Readers: admins, callers with the effective create right
+  (`CreatorRights.CanCreateAsync`) and owners of at least one channel (owners keep editing after the right is revoked);
+  guests follow the same rule; everyone else gets 403 `channel.edit_forbidden`, 401 without sign-in. It lists every
+  existing, active, non-system user (guests included, the caller included; exactly the set the member validation
+  accepts) as `LiveTvUserView(Id, Name)`, ordered by `NameKey`, unpaged like `GET /users`. `Name` is the sign-in name:
+  these non-admins see the sign-in names of all users by design. The answer carries `Cache-Control: private,
+  no-store`; sign-in stays protected by the `auth` rate limit and the failed-attempt throttle. A stored member id
+  missing from the directory (disabled since) must be dropped by the client before a `PATCH` with `memberIds`; the
+  server refuses it with 400 `request.invalid`, field `memberIds`.
 
 ### Time zone and daylight-saving rules
 
@@ -992,7 +1118,7 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `GET /channels` | none | `ChannelSummary[]`: `id`, `number`, `name`, `logoUrl?`, `ageRating?`, `now` and `next` (`ProgramView`, each a folded group: content with its fillers, a padding-only group as `Fallback` without item) | none |
+| `GET /channels` | none | `ChannelSummary[]`: `id`, `number`, `name`, `logoUrl?`, `ageRating?`, `now` and `next` (`ProgramView`, each a folded group: content with its fillers, a padding-only group as `Fallback` without item), `canEdit` (admin or owner, wave 0e) | none |
 | `POST /channels` | `ChannelCreate`: `name`, `number?`, `visibility`, `memberIds?`, `playback`, `timeZone?`, `roundStartMinutes?`, `profileKey`, `audioLanguage?`, `subtitleRule`, `subtitleLanguage?` | 201 `Channel` | 403 `channel.create_forbidden`, 409 `channel.number_taken`, 400 `request.invalid` |
 | `GET /channels/{id}` | none | `Channel` (with `canEdit`) | 404 `channel.not_found` |
 | `PATCH /channels/{id}` | partial `ChannelCreate` plus `version`; `ownerUserId` admins only | `Channel` | 404, 403 `channel.edit_forbidden`, 409 `channel.version_conflict` |
@@ -1005,12 +1131,18 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
 | `GET /channels/{id}/logo?v={hash}` | none | the image, `Cache-Control: private, max-age=31536000, immutable` | 404 |
 | `GET /channels/{id}/now` | `at?` (UTC, default server time) | `NowView`: `serverTime`, `program` (`ProgramView`: `id`, `itemId?`, `title`, `role`, `startsAt`, `endsAt`, `inPointMs`, `outPointMs`), `offsetMs`, `next`; `program` is the raw program row covering `at` and `next` the row after it, not folded (players need the exact in and out points of fillers too) | 404, 503 `channel.schedule_pending` (job enqueued) |
 | `GET /guide` | `from`, `to` (at most 24 h), `channelIds?` | `GuideChannel[]` with `programs[]` (folded groups: content with its fillers folded in; a padding-only group as `Fallback` without item) | 400 `request.invalid` |
-| `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `NowView` plus the decide result of the current program | 404, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
+| `GET /livetv/options` (`getLiveTvOptions`, wave 0e) | none | `LiveTvOptionsView`: `profiles` (`LiveTvProfileView`: `key`, `width`, `height`, `fps`, `videoBitrate`, configured order), `defaultTimeZone` (as `POST /channels` without `timeZone` stores it), `canCreateChannels` (the caller's effective right); every signed-in user | 401 |
+| `GET /livetv/users` (`listLiveTvEditorUsers`, wave 0e) | none | `LiveTvUserView[]`: `id`, `name` (sign-in name) of every active non-system user, ordered by `NameKey`, `Cache-Control: private, no-store` (rule in "Rating, access and visibility") | 401, 403 `channel.edit_forbidden` |
+| `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `StitchPlay`: `now` (`NowView`), `decision` (`DecideResponse` of the current program, or `null` by the null-decision rule of "Wave 0e additions"), `preloadLeadSeconds` (`LiveTv:PreloadLeadSeconds`) | 404 `channel.not_found` only, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
 | `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
 | `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | `POST`: 400 `request.invalid`, 403 `channel.create_forbidden` (only `POST`; own presets stay editable after the right is revoked); `GET {id}`: 404 `filler_preset.not_found`; `PUT`: 400 `request.invalid` (also a role change while a channel uses the preset), 404, 409 `filler_preset.version_conflict` (also when channels keep starting to use the preset while the write locks them); `DELETE`: 204, 404, 409 `filler_preset.version_conflict` (same lock case) |
 | `GET /clips` | `libraryId?`, `tag?` (normalized like `ClipTags.Normalize`), `q?` (title text, folded contains, at most 100 characters), `cursor?`, `limit?` (1 to 200, default 50) | `ClipPage`: `items` (`ClipView`: `id`, `libraryId`, `title`, `runtimeMs?`, `contentRating?`, `ageRating?`, `effectiveAgeRating?`, `tags[]` (`ClipTagView`: `tag`, `source`), `addedAt`), `nextCursor?`; keyset by (`SortKey`, `Id`), own cursor. Not removed clips the caller sees; a listed clip may have a missing file, consumers filter by presence | 401, 403 `channel.create_forbidden` (admins and channel creators, checked before 400), 400 `request.invalid` (limit, cursor, `tag` or `q` too long; empty `q=`/`tag=` = absent) |
 | `GET /clips/tags` | `libraryId?` | `ClipTagCount[]`: `tag`, `count` (clips the caller sees), ordinal | 401, 403 `channel.create_forbidden` (admins and channel creators) |
 | `PUT /clips/{itemId}/tags` | `string[]` (manual tags, at most 100, each through `ClipTags.Normalize`) | `string[]` (every tag of the clip, ordinal); `ClipTagsChanged` when the tag set changed | 401, 403 `channel.create_forbidden`, 400 `request.invalid` (missing or null body, more than 100 entries, a rejected entry), 404 `item.not_found` (unknown, not a clip, or not visible to the caller) |
+| `POST /live/{channelId}/viewers/{viewerId}/progress` (`reportLiveProgress`, `m6-livehls`) | `LiveProgressRequest`: `at` (program date-time on screen), `paused` | `SessionView` | 401, 404 `playback.session_not_found` (foreign, unknown or other-channel viewer) |
+| `POST /live/{channelId}/viewers/{viewerId}/timeshift` (`startLiveTimeshift`, `m6-livehls`) | `LiveTimeshiftRequest`: `at` | `LiveTimeshiftView`: `url`, `rev`, `startsAt` | 401, 404 `playback.session_not_found`, 404 `request.not_found` (`at` outside the range), 429 `playback.limit_reached` |
+| `DELETE /live/{channelId}/viewers/{viewerId}/timeshift` (`stopLiveTimeshift`, `m6-livehls`) | none | 204 | 401, 404 `playback.session_not_found`, 429 `livetv.capacity` |
+| `DELETE /live/{channelId}/viewers/{viewerId}` (`leaveLiveChannel`, `m6-livehls`) | none | 204 | 401, 404 `playback.session_not_found` |
 
 - **Latency target for `now`:** p95 below 50 ms on the reference hardware (4 cores) with 20 channels and a 48 h
   horizon. It reads one materialized row by (`ChannelId`, `StartsAt <= at < EndsAt`) and never builds on request.
@@ -1028,7 +1160,11 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
   - Live HLS burns it in by `LogoPosition` and `LogoMode`.
   - Client stitching draws the same image as a positioned overlay in the player, because direct play has no
     transcode.
-  - `Intermittent` shows it for 15 s at each program start and every 10 minutes.
+  - `LogoMode` (wave 0e, shared by both modes): `Always` = always visible; `Intermittent` = visible only on content
+    programs, during `[k x 600 s, k x 600 s + 15 s)` (k = 0, 1, 2, ...) after the content program's `startsAt`, never
+    on filler programs. Live HLS burns it in, client stitching draws it as an overlay with the same windows (evaluated
+    from `engine.shownAt()` once per second, up to 1 s later than a frame-accurate burn-in; accepted). Wave 2 plans add
+    only their mode note inside their own sections.
 
 ### Stream URL forms
 
@@ -1041,10 +1177,10 @@ Details:
 - `lt` is the viewer token `l1.{viewerId}.{kid}.{mac}`. `MediaSessionFilter` handles it next to `s1` tokens: MAC
   check, liveness of the viewer's current session, `Touch`.
 - The playlist is a sliding window of `WindowSegments` with `EXT-X-PROGRAM-DATE-TIME` on every segment. Media
-  sequence numbers count from `Channel.Epoch`.
+  sequence numbers count from `Channel.Epoch` (grid and program date-time rule in "Wave 0e additions").
 - Segment files are shared by all viewers of the channel and profile, in `/transcode/live/{channelId}/{profile}/`.
-- Timeshift: `GET /api/v1/live/{channelId}/{lt}/shift/{rev}/...`, keyed by the viewer's session like a normal
-  transcode.
+- Timeshift: `GET /api/v1/live/{channelId}/{lt}/shift/{rev}/...`, keyed by viewer id plus `rev` (wave 0e, developer
+  decision 2026-12-02). Viewer routes (progress, timeshift start and stop, leave): "Wave 0e additions".
 
 **Client stitching:** the normal `/files/{id}?st=` and `/stream/{sessionId}/{st}/{rev}/...` URLs of each program's
 session; nothing new.
@@ -1061,7 +1197,7 @@ session; nothing new.
 ### Endpoint files and WebUI area (wave 0 skeleton)
 
 - **Server:**
-  - `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `ChannelPlayEndpoints.cs`, `GuideEndpoints.cs`,
+  - `src/Snugshelf.Server/Api/ChannelEndpoints.cs` (also the `/livetv` editor group, wave 0e), `ChannelPlayEndpoints.cs`, `GuideEndpoints.cs`,
     `LiveStreamEndpoints.cs`, `FillerPresetEndpoints.cs` and `ClipEndpoints.cs` (D136), wired in `SnugshelfHost`.
   - Contracts in `src/Snugshelf.Core/LiveTv/` (`LiveTvContracts.cs`: error codes, interfaces `ILiveTvChannels`,
     `IChannelSchedule`, `IChannelRuns`, `IChannelPlayHandler`, `IChannelScheduleRequests`, job parameters;
@@ -1071,7 +1207,7 @@ session; nothing new.
     (`src/Snugshelf.Streaming/LiveTv/Runs/`).
 - **WebUI** (D136): area `livetv` (`web/src/livetv/`, route `/livetv`, channel list, guide and the admin and owner
   editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, page and engine contract frozen
-  after wave 0d, `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`, ownership in "Wave 0d additions").
+  after wave 0d, `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`, ownership in "Wave 0e additions").
   Neither has a navigation entry yet. Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
 
 ### Exit criterion "tune-in within 1 s"

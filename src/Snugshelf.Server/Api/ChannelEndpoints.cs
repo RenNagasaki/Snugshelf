@@ -13,7 +13,8 @@ namespace Snugshelf.Server.Api;
 /// <c>/channels</c> (LIVE_TV "API"): channels, schedule, reset, logo and <c>now</c> through <see cref="ILiveTvChannels"/>
 /// (<c>m6-schedule</c>); the caller's view comes from <c>ItemService.ViewerAsync</c> like <c>/playlists</c>. Signed in
 /// through the group; the logo GET is anonymous with a signed URL like <c>/images</c>. A field path of a validation error
-/// is in the problem extension <c>field</c>.
+/// is in the problem extension <c>field</c>. A second group <c>/livetv</c> holds only the editor reads (options and the
+/// editor user directory).
 /// </summary>
 public static class ChannelEndpoints
 {
@@ -118,10 +119,26 @@ public static class ChannelEndpoints
             .Produces<NowView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        var editor = api.MapGroup("/livetv").WithTags(Tag)
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        editor.MapGet("/options", OptionsAsync)
+            .WithName("getLiveTvOptions")
+            .WithSummary("Live TV options for channel editors: configured profiles, the default time zone of new channels and whether the caller may create channels.")
+            .Produces<LiveTvOptionsView>();
+        editor.MapGet("/users", EditorUsersAsync)
+            .WithName("listLiveTvEditorUsers")
+            .WithSummary("Editor user directory: id and sign-in name of every active user a channel editor may choose as a member of a selected channel, by name.")
+            .WithDescription("403 channel.edit_forbidden (not an admin, not allowed to create channels and owner of no channel).")
+            .Produces<IReadOnlyList<LiveTvUserView>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         return api;
     }
 
     private const string LogoCacheControl = "private, max-age=31536000, immutable";
+
+    private const string DirectoryCacheControl = "private, no-store";
 
     private static async Task<Results<Ok<IReadOnlyList<ChannelSummary>>, ProblemHttpResult>> ListAsync(
         ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
@@ -212,6 +229,24 @@ public static class ChannelEndpoints
         await ViewerAsync(user, items, cancellationToken) is { } viewer
             ? OkOrProblem(await channels.NowAsync(viewer, id, at, cancellationToken))
             : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<LiveTvOptionsView>, ProblemHttpResult>> OptionsAsync(
+        ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? TypedResults.Ok(await channels.OptionsAsync(viewer, cancellationToken))
+            : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<IReadOnlyList<LiveTvUserView>>, ProblemHttpResult>> EditorUsersAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await channels.EditorUsersAsync(viewer, cancellationToken);
+        if (!result.Succeeded)
+            return Problem(result);
+        context.Response.Headers.CacheControl = DirectoryCacheControl;
+        return TypedResults.Ok(result.Value!);
+    }
 
     private static Results<Ok<T>, ProblemHttpResult> OkOrProblem<T>(LiveTvResult<T> result) =>
         result.Succeeded ? TypedResults.Ok(result.Value!) : Problem(result);

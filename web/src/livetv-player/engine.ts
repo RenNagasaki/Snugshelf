@@ -1,12 +1,15 @@
 import type { components } from '../api/schema.gen';
+import type { AppServices } from '../app/context';
 
 /**
- * Engine contract of the live player page (M6 wave 0d, D-8 of plan `m6-wave0d`), frozen for wave 2: client stitching
- * (`stitch.ts`, `m6-stitch`) and shared live HLS (`liveHls.ts`, `m6-livehls`) implement it, the page only drives it.
+ * Engine contract of the live player page (M6 wave 0d, D-8 of plan `m6-wave0d`, extended in wave 0e), frozen for wave 2:
+ * client stitching (`stitch.ts`, `m6-stitch`) and shared live HLS (`liveHls.ts`, `m6-livehls`) implement it, the page
+ * only drives it.
  */
 export type ChannelPlayResponse = components['schemas']['ChannelPlayResponse'];
 export type ProgramView = components['schemas']['ProgramView'];
 export type LiveTvPlayback = components['schemas']['LiveTvPlayback'];
+export type ChannelPlayRequest = components['schemas']['ChannelPlayRequest'];
 
 export type LiveEngineState = 'starting' | 'playing' | 'paused' | 'buffering' | 'timeshift' | 'ended';
 export type LiveEndReason = 'revoked' | 'gone' | 'stopped' | 'replaced' | 'limit';
@@ -16,6 +19,12 @@ export interface LiveProgramState {
 }
 export interface LiveEngineHost {
   readonly container: HTMLElement;
+  /** The page's channel; the play answer carries no channel id. */
+  readonly channelId: string;
+  /** API client, auth session, base URL and event hub of the app. */
+  readonly services: AppServices;
+  /** The body the page sent to `play` in this round, for re-decide and re-play with the same profile and language. */
+  readonly playRequest: ChannelPlayRequest;
   onProgram(state: LiveProgramState): void;
   onState(state: LiveEngineState, behindLiveMs: number): void;
   onFirstFrame(at: Date): void;

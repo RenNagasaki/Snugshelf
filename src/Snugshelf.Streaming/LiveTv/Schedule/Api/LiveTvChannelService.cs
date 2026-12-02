@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,8 @@ public sealed partial class LiveTvChannelService(
     private const int ChunkSize = 500;
 
     private static readonly int[] RoundStartChoices = [5, 6, 10, 12, 15, 20, 30, 60];
+
+    private static readonly Expression<Func<User, bool>> IsActiveUser = u => !u.IsSystem && !u.Disabled;
 
     public async Task<LiveTvResult<ChannelView>> GetAsync(ItemViewer viewer, Guid channelId, CancellationToken cancellationToken)
     {
@@ -411,7 +414,7 @@ public sealed partial class LiveTvChannelService(
         var found = 0;
         foreach (var chunk in distinct.Chunk(ChunkSize))
         {
-            found += await db.Users.AsNoTracking().CountAsync(u => chunk.Contains(u.Id) && !u.IsSystem && !u.Disabled, cancellationToken)
+            found += await db.Users.AsNoTracking().Where(IsActiveUser).CountAsync(u => chunk.Contains(u.Id), cancellationToken)
                 .ConfigureAwait(false);
         }
         return found == distinct.Count;

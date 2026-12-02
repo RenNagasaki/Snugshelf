@@ -2461,6 +2461,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/livetv/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live TV options for channel editors: configured profiles, the default time zone of new channels and whether the caller may create channels. */
+        get: operations["getLiveTvOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/livetv/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Editor user directory: id and sign-in name of every active user a channel editor may choose as a member of a selected channel, by name.
+         * @description 403 channel.edit_forbidden (not an admin, not allowed to create channels and owner of no channel).
+         */
+        get: operations["listLiveTvEditorUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/filler-presets": {
         parameters: {
             query?: never;
@@ -2862,6 +2899,7 @@ export interface components {
             ageRating: null | number | string;
             now: null | components["schemas"]["ProgramView"];
             next: null | components["schemas"]["ProgramView"];
+            canEdit: boolean;
         };
         ChannelView: {
             /** Format: uuid */
@@ -3836,8 +3874,29 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        LiveTvOptionsView: {
+            profiles: components["schemas"]["LiveTvProfileView"][];
+            defaultTimeZone: string;
+            canCreateChannels: boolean;
+        };
         /** @enum {unknown} */
         LiveTvPlayback: "clientStitching" | "liveHls";
+        LiveTvProfileView: {
+            key: string;
+            /** Format: int32 */
+            width: number | string;
+            /** Format: int32 */
+            height: number | string;
+            /** Format: int32 */
+            fps: number | string;
+            /** Format: int64 */
+            videoBitrate: number | string;
+        };
+        LiveTvUserView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         LoginRequest: {
             username: null | string;
             password: null | string;
@@ -4211,7 +4270,9 @@ export interface components {
         };
         StitchPlay: {
             now: components["schemas"]["NowView"];
-            decision: components["schemas"]["DecideResponse"];
+            decision: null | components["schemas"]["DecideResponse"];
+            /** Format: int32 */
+            preloadLeadSeconds: number | string;
         };
         /** Format: binary */
         Stream: string;
@@ -12644,6 +12705,73 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getLiveTvOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTvOptionsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listLiveTvEditorUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTvUserView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

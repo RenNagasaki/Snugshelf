@@ -13,6 +13,10 @@ const profile = { containers: ['mp4'], video: [], audio: [], subtitles: { text: 
 const program = { id: 7, itemId: 'i1', title: 'Probe', role: 'content', startsAt: '2026-12-02T11:30:00Z', endsAt: '2026-12-02T12:30:00Z', inPointMs: 0, outPointMs: 3_600_000 } as const;
 const serverTime = '2026-12-02T12:00:10.000Z';
 const stitchPlay = { mode: 'clientStitching', stitch: { now: { serverTime, program, offsetMs: 1_810_000, next: null }, decision: {} } } as unknown as ChannelPlayResponse;
+const itemlessStitchPlay: ChannelPlayResponse = {
+  mode: 'clientStitching',
+  stitch: { now: { serverTime, program: { ...program, itemId: null, role: 'fallback' }, offsetMs: 0, next: null }, decision: null, preloadLeadSeconds: 10 },
+};
 const livePlay: ChannelPlayResponse = { mode: 'liveHls', live: { viewerId: 'v1', url: '/live/c1/index.m3u8', profile: '1080p', serverTime } };
 
 interface FakeEngine {
@@ -89,11 +93,13 @@ function services(fetch: (request: Request) => Promise<Response>): AppServices {
 }
 
 function renderPage(fetch: (request: Request) => Promise<Response>, engines?: LiveEngines) {
-  return render(
-    <ServicesProvider services={services(fetch)}>
+  const provided = services(fetch);
+  const view = render(
+    <ServicesProvider services={provided}>
       <LiveTvPlayerPage id="c1" deviceProfile={() => profile} {...(engines === undefined ? {} : { engines })} />
     </ServicesProvider>,
   );
+  return Object.assign(view, { provided });
 }
 
 const root = () => document.querySelector('.livetv-player');
@@ -109,7 +115,7 @@ async function playingWith(play: ChannelPlayResponse, canGoLive = false) {
     expect(pageState()).toBe('playing');
   });
   const made = play.mode === 'liveHls' ? live.made : stitch.made;
-  return { sent, view, stitch, live, made };
+  return { sent, view, stitch, live, made, provided: view.provided };
 }
 
 beforeAll(async () => {
@@ -130,6 +136,13 @@ describe('LiveTvPlayerPage: play request and factory', () => {
     expect(made[0]?.play).toEqual(stitchPlay);
     expect(made[0]?.host.container).toBe(document.querySelector('.livetv-player-stage'));
     expect(made[0]?.calls).toEqual(['start']);
+  });
+
+  it('mounts the stitch engine for an item-less program with a null decision and plays, not gone', async () => {
+    const { stitch, live } = await playingWith(itemlessStitchPlay);
+    expect(live.made).toHaveLength(0);
+    expect(stitch.made.map((m) => m.play)).toEqual([itemlessStitchPlay]);
+    expect(pageState()).toBe('playing');
   });
 
   it('mounts the live HLS engine for liveHls', async () => {
@@ -171,6 +184,47 @@ describe('LiveTvPlayerPage: play request and factory', () => {
       expect(pageState()).toBe('unavailable');
     });
     expect(calls).toEqual(['stop']);
+  });
+});
+
+describe('LiveTvPlayerPage: engine host', () => {
+  for (const play of [stitchPlay, livePlay]) {
+    it(`carries the channel, the app services and the sent play body (${play.mode})`, async () => {
+      const { sent, made, provided } = await playingWith(play);
+      const host = made[0]?.host;
+      expect(host?.channelId).toBe('c1');
+      expect(host?.services).toBe(provided);
+      expect(sent.map((s) => s.body)).toEqual([{ deviceProfile: profile, uiLanguage: 'en' }]);
+      expect(host?.playRequest).toEqual(sent[0]?.body);
+    });
+  }
+
+  it('hands the second round the body of the second play request after revoked', async () => {
+    const secondProfile = { ...profile, containers: ['webm'] } as unknown as DeviceProfile;
+    const profiles = [profile, secondProfile];
+    const nextProfile = () => profiles.shift() ?? secondProfile;
+    const stitch = recorder();
+    const { sent, fetch } = playFetch(ok(stitchPlay), ok(stitchPlay));
+    render(
+      <ServicesProvider services={services(fetch)}>
+        <LiveTvPlayerPage id="c1" deviceProfile={nextProfile} engines={{ clientStitching: stitch.factory, liveHls: stitch.factory }} />
+      </ServicesProvider>,
+    );
+    await waitFor(() => {
+      expect(stitch.made).toHaveLength(1);
+    });
+    act(() => {
+      stitch.made[0]?.host.onEnded('revoked');
+    });
+    await waitFor(() => {
+      expect(stitch.made).toHaveLength(2);
+    });
+    expect(sent.map((s) => s.body)).toEqual([
+      { deviceProfile: profile, uiLanguage: 'en' },
+      { deviceProfile: secondProfile, uiLanguage: 'en' },
+    ]);
+    expect(stitch.made[0]?.host.playRequest).toEqual(sent[0]?.body);
+    expect(stitch.made[1]?.host.playRequest).toEqual(sent[1]?.body);
   });
 });
 

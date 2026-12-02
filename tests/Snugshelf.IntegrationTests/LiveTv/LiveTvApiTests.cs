@@ -60,6 +60,8 @@ public sealed class LiveTvApiTests(PostgresFixture postgres)
         new("GET", "/api/v1/clips", $"/clips?libraryId={Id}&tag=ident&q=x&cursor=c&limit=10", false, Implemented: true),
         new("GET", "/api/v1/clips/tags", $"/clips/tags?libraryId={Id}", false, Implemented: true),
         new("PUT", "/api/v1/clips/{itemId:guid}/tags", $"/clips/{Id}/tags", false, Body.JsonArray, Implemented: true),
+        new("GET", "/api/v1/livetv/options", "/livetv/options", false, Implemented: true),
+        new("GET", "/api/v1/livetv/users", "/livetv/users", false, Implemented: true),
         new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/live.m3u8", $"/live/{Id}/l1.x/720p/live.m3u8", true),
         new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/{initHash}/init.mp4", $"/live/{Id}/l1.x/720p/abc/init.mp4", true),
         new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/seg/{mediaSequence:long}.m4s", $"/live/{Id}/l1.x/720p/seg/42.m4s", true),

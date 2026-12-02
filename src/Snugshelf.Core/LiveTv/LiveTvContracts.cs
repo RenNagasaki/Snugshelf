@@ -113,6 +113,12 @@ public interface ILiveTvChannels
     /// <summary>Content programs from <paramref name="from"/> to <paramref name="to"/> (at most 24 h), fillers folded in by group.</summary>
     Task<LiveTvResult<IReadOnlyList<GuideChannel>>> GuideAsync(ItemViewer viewer, DateTimeOffset from, DateTimeOffset to,
         IReadOnlyCollection<Guid>? channelIds, CancellationToken cancellationToken);
+
+    /// <summary>Configured profiles, the default time zone of new channels and the caller's effective create right.</summary>
+    Task<LiveTvOptionsView> OptionsAsync(ItemViewer viewer, CancellationToken cancellationToken);
+
+    /// <summary>Editor user directory: active users a channel editor may pick as members; 403 EditForbidden otherwise.</summary>
+    Task<LiveTvResult<IReadOnlyList<LiveTvUserView>>> EditorUsersAsync(ItemViewer viewer, CancellationToken cancellationToken);
 }
 
 /// <summary>A stored channel logo: absolute path below <c>{Paths:Config}/channel-logos</c> and its media type.</summary>

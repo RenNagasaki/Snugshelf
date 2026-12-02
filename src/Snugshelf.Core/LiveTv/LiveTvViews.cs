@@ -17,7 +17,10 @@ public sealed record ProgramView(
     long InPointMs,
     long OutPointMs);
 
-/// <summary><c>GET /channels</c>: one row per visible channel with the running and the next content program.</summary>
+/// <summary>
+/// <c>GET /channels</c>: one row per visible channel with the running and the next content program.
+/// <see cref="CanEdit"/> is true for admins and the channel's owner.
+/// </summary>
 public sealed record ChannelSummary(
     Guid Id,
     int Number,
@@ -25,7 +28,8 @@ public sealed record ChannelSummary(
     string? LogoUrl,
     int? AgeRating,
     ProgramView? Now,
-    ProgramView? Next);
+    ProgramView? Next,
+    bool CanEdit);
 
 /// <summary>
 /// A channel (LIVE_TV <c>Channel</c>). <see cref="Version"/> backs <c>PATCH</c>; the schedule version is only exposed as
@@ -196,7 +200,50 @@ public sealed record ChannelPlayResponse(LiveTvPlayback Mode, LivePlay? Live = n
 public sealed record LivePlay(Guid ViewerId, string Url, string Profile, DateTimeOffset ServerTime);
 
 /// <summary>Client stitching: the current program and the <c>decide</c> result of its session at the planned offset.</summary>
-public sealed record StitchPlay(NowView Now, DecideResponse Decision);
+/// <param name="Now">The program at the server time, the offset into it and the next program.</param>
+/// <param name="Decision">
+/// Null when the program at the server time has no item (dead air, the running program of a purged item), or when
+/// <c>decide</c> through the channel refuses its item as not playable at all: 404 <c>item.not_found</c> (removed, outside
+/// the decide window), 409 <c>playback.not_playable</c>, <c>playback.parts_unavailable</c> or
+/// <c>playback.parts_incompatible</c> (the item exists but has no playable file or parts). No session is opened then, the
+/// answer is 200 and the client shows the slate until <c>Now.Program.EndsAt</c>. A null decision is never an error, also
+/// when <c>Now.Program.ItemId</c> is set. Every other decide failure (limits, transcode space, bitrate, profile) keeps its
+/// status and code; the play handler never answers 404 except <c>channel.not_found</c>.
+/// </param>
+/// <param name="PreloadLeadSeconds"><c>LiveTv:PreloadLeadSeconds</c>: how early the client prepares the next program.</param>
+public sealed record StitchPlay(NowView Now, DecideResponse? Decision, int PreloadLeadSeconds);
+
+/// <summary>Progress report of a live HLS viewer; the answer of the progress route is <c>SessionView</c>.</summary>
+/// <param name="At">The program date-time on screen.</param>
+/// <param name="Paused">Whether the player is paused.</param>
+public sealed record LiveProgressRequest(DateTimeOffset At, bool Paused);
+
+/// <summary>Start of a time shift of a live HLS viewer.</summary>
+/// <param name="At">
+/// At or before now and at or after the start of the viewer's last content program, i.e. within the current content
+/// program or the last content program before it (filler programs never count); otherwise 404 <c>request.not_found</c>.
+/// </param>
+public sealed record LiveTimeshiftRequest(DateTimeOffset At);
+
+/// <summary>A time shift stream of a live HLS viewer.</summary>
+/// <param name="Url">The signed shift playlist URL.</param>
+/// <param name="Rev">Identifies one shift stream of the viewer; shift streams are keyed by viewer id plus rev.</param>
+/// <param name="StartsAt">The program date-time of the first shift segment.</param>
+public sealed record LiveTimeshiftView(string Url, string Rev, DateTimeOffset StartsAt);
+
+/// <summary>
+/// <c>GET /livetv/options</c>: the configured live HLS profiles in order, the time zone of new channels without one
+/// (<c>LiveTv:DefaultTimeZone</c>, else the server zone) and the caller's effective right to create channels.
+/// </summary>
+public sealed record LiveTvOptionsView(IReadOnlyList<LiveTvProfileView> Profiles, string DefaultTimeZone, bool CanCreateChannels);
+
+/// <summary>One configured live HLS profile (<c>LiveTv:Profiles</c>); <see cref="VideoBitrate"/> in bit/s.</summary>
+public sealed record LiveTvProfileView(string Key, int Width, int Height, int Fps, long VideoBitrate);
+
+/// <summary>An entry of the editor user directory <c>GET /livetv/users</c>.</summary>
+/// <param name="Id">The user id.</param>
+/// <param name="Name">The user's sign-in name (there is no separate display name).</param>
+public sealed record LiveTvUserView(Guid Id, string Name);
 
 /// <summary>A filler preset (LIVE_TV <c>FillerPreset</c>).</summary>
 public sealed record FillerPresetView(

@@ -2,8 +2,10 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.LiveTv;
@@ -21,7 +23,8 @@ namespace Snugshelf.IntegrationTests.LiveTv.Play;
 /// <c>POST /channels/{id}/play</c> (M6 wave 0d, work package Scope 2): the fresh user and device check before any handler,
 /// 404 for unknown and hidden channels with the same body, the effective mode (request, channel, server setting), the
 /// handler lookup (last registered per mode, none = 501), the context a handler receives and how its result is answered.
-/// Test handlers stand in for <c>m6-stitch</c> and <c>m6-livehls</c>. Both providers.
+/// Test handlers stand in for <c>m6-stitch</c> and <c>m6-livehls</c>; the handlers the modules register are removed first,
+/// so the tests stay valid once real handlers exist. Wave 0e: the wire shape of a null stitch decision. Both providers.
 /// </summary>
 public sealed class ChannelPlayDispatchTests(PostgresFixture postgres)
 {
@@ -54,7 +57,7 @@ public sealed class ChannelPlayDispatchTests(PostgresFixture postgres)
         var program = new ProgramView(7, Guid.Parse("0193a000-0000-7000-8000-000000000002"), name, ProgramRole.Content, ServerTime, ServerTime.AddMinutes(30), 0, 1_800_000);
         var decision = new DecideResponse(Guid.Parse("0193a000-0000-7000-8000-000000000003"), PlaybackMode.DirectPlay, [], $"files/{name}", [], 12_000,
             [], [], null, null, false);
-        return new ChannelPlayResponse(mode, Stitch: new StitchPlay(new NowView(ServerTime, program, 1_200, null), decision));
+        return new ChannelPlayResponse(mode, Stitch: new StitchPlay(new NowView(ServerTime, program, 1_200, null), decision, 10));
     }
 
     private sealed record Rig(AuthHost Host, AuthTokens Admin, RecordingHandler Stitch, RecordingHandler Live, RecordingHandler ShadowedLive) : IAsyncDisposable
@@ -64,8 +67,11 @@ public sealed class ChannelPlayDispatchTests(PostgresFixture postgres)
         public IEnumerable<RecordingHandler> Handlers => [Stitch, Live, ShadowedLive];
     }
 
-    /// <summary>Host with a stitching handler and two live HLS handlers, the second registered last; <paramref name="withLive"/> false registers none for live HLS.</summary>
-    private async Task<Rig> StartAsync(DatabaseKind kind, bool withLive = true)
+    /// <summary>
+    /// Host with a stitching handler and two live HLS handlers, the second registered last; <paramref name="withLive"/> false
+    /// registers none for live HLS. <paramref name="moduleHandler"/> stands in for a handler a module registered before.
+    /// </summary>
+    private async Task<Rig> StartAsync(DatabaseKind kind, bool withLive = true, IChannelPlayHandler? moduleHandler = null)
     {
         var stitch = new RecordingHandler(LiveTvPlayback.ClientStitching, "stitch");
         var shadowed = new RecordingHandler(LiveTvPlayback.LiveHls, "shadowed");
@@ -73,6 +79,9 @@ public sealed class ChannelPlayDispatchTests(PostgresFixture postgres)
         var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct, services =>
         {
             ClientAddressFilter.AddTo(services);
+            if (moduleHandler is not null)
+                services.AddSingleton(moduleHandler);
+            services.RemoveAll<IChannelPlayHandler>();
             services.AddSingleton<IChannelPlayHandler>(stitch);
             if (withLive)
             {
@@ -179,6 +188,58 @@ public sealed class ChannelPlayDispatchTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Handlers_registered_by_modules_are_removed_before_the_test_handlers(DatabaseKind kind)
+    {
+        var module = new RecordingHandler(LiveTvPlayback.LiveHls, "module");
+        await using var rig = await StartAsync(kind, withLive: false, moduleHandler: module);
+        var channel = await CreateChannelAsync(rig, "clientStitching");
+
+        using var response = await PlayAsync(rig, rig.Admin, channel, new { mode = "liveHls" });
+
+        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.Equal(ProblemCodes.NotImplemented, await AuthHost.CodeAsync(response, Ct));
+        Assert.True(module.Calls.IsEmpty);
+        AssertNoCalls(rig);
+    }
+
+    [Theory]
+    [MemberData(nameof(NullDecisionCases))]
+    public async Task A_null_stitch_decision_is_answered_as_a_present_json_null_with_the_preload_lead(DatabaseKind kind, bool withItem)
+    {
+        await using var rig = await StartAsync(kind);
+        var channel = await CreateChannelAsync(rig, "clientStitching");
+        Guid? itemId = withItem ? Guid.Parse("0193a000-0000-7000-8000-000000000004") : null;
+        var program = new ProgramView(41, itemId, withItem ? "Purged film" : "Dead air", ProgramRole.Content, ServerTime, ServerTime.AddMinutes(15), 0, 900_000);
+        rig.Stitch.Answer = LiveTvResult<ChannelPlayResponse>.Ok(new ChannelPlayResponse(LiveTvPlayback.ClientStitching,
+            Stitch: new StitchPlay(new NowView(ServerTime, program, 0, null), null, 12)));
+
+        using var response = await PlayAsync(rig, rig.Admin, channel, new { });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var stitch = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("stitch");
+        Assert.True(stitch.TryGetProperty("decision", out var decision));
+        Assert.Equal(JsonValueKind.Null, decision.ValueKind);
+        Assert.Equal(12, stitch.GetProperty("preloadLeadSeconds").GetInt32());
+        var wireProgram = stitch.GetProperty("now").GetProperty("program");
+        Assert.Equal(41, wireProgram.GetProperty("id").GetInt64());
+        var wireItem = wireProgram.GetProperty("itemId");
+        if (withItem)
+            Assert.Equal(itemId, wireItem.GetGuid());
+        else
+            Assert.Equal(JsonValueKind.Null, wireItem.ValueKind);
+        Assert.Single(rig.Stitch.Calls);
+    }
+
+    public static TheoryData<DatabaseKind, bool> NullDecisionCases => new()
+    {
+        { DatabaseKind.Postgres, false },
+        { DatabaseKind.Postgres, true },
+        { DatabaseKind.Sqlite, false },
+        { DatabaseKind.Sqlite, true },
+    };
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task The_handler_of_the_mode_gets_device_address_channel_and_request_and_its_response_is_returned(DatabaseKind kind)
     {
         await using var rig = await StartAsync(kind);
@@ -191,10 +252,10 @@ public sealed class ChannelPlayDispatchTests(PostgresFixture postgres)
         Assert.Null(local.Live);
         Assert.Equal("stitch", local.Stitch!.Now.Program.Title);
         Assert.Equal(1_200, local.Stitch.Now.OffsetMs);
-        Assert.Equal(Guid.Parse("0193a000-0000-7000-8000-000000000003"), local.Stitch.Decision.SessionId);
-        Assert.Equal("files/stitch", local.Stitch.Decision.StreamUrl);
-        Assert.Equal(12_000, local.Stitch.Decision.StartPositionTicks);
-        Assert.Equal("files/stitch", remote.Stitch!.Decision.StreamUrl);
+        Assert.Equal(Guid.Parse("0193a000-0000-7000-8000-000000000003"), local.Stitch.Decision!.SessionId);
+        Assert.Equal("files/stitch", local.Stitch.Decision!.StreamUrl);
+        Assert.Equal(12_000, local.Stitch.Decision!.StartPositionTicks);
+        Assert.Equal("files/stitch", remote.Stitch!.Decision!.StreamUrl);
 
         var calls = rig.Stitch.Calls.ToArray();
         Assert.Equal(2, calls.Length);

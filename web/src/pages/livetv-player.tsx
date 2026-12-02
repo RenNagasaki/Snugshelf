@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, toProblem } from '../api/problem';
-import { useServices } from '../app/context';
+import { useServices, type AppServices } from '../app/context';
 import { LiveChrome } from '../livetv-player/LiveChrome';
 import {
   LiveEngineUnavailable,
+  type ChannelPlayRequest,
   type ChannelPlayResponse,
   type LiveEndReason,
   type LiveEngine,
@@ -73,6 +74,13 @@ interface PlayResult {
   readonly response: Response;
 }
 
+/** What the page hands every engine of a round besides the container and the callbacks. */
+interface TuneContext {
+  readonly channelId: string;
+  readonly services: AppServices;
+  readonly playRequest: ChannelPlayRequest;
+}
+
 interface TuneTarget {
   readonly page: (state: PageState) => void;
   readonly engine: (engine: LiveEngine) => void;
@@ -87,7 +95,13 @@ interface TuneTarget {
  * One round: the play request, the engine of the response mode and the measurement samples. Returns the dispose
  * function, which stops the engine and ignores every later callback of this round.
  */
-function tuneIn(request: () => Promise<PlayResult>, engines: LiveEngines, container: HTMLElement, target: TuneTarget): () => void {
+function tuneIn(
+  request: () => Promise<PlayResult>,
+  engines: LiveEngines,
+  container: HTMLElement,
+  context: TuneContext,
+  target: TuneTarget,
+): () => void {
   let disposed = false;
   const isDisposed = () => disposed;
   let engine: LiveEngine | null = null;
@@ -123,6 +137,9 @@ function tuneIn(request: () => Promise<PlayResult>, engines: LiveEngines, contai
 
     const host: LiveEngineHost = {
       container,
+      channelId: context.channelId,
+      services: context.services,
+      playRequest: context.playRequest,
       onProgram: (state) => {
         if (!disposed) target.program(state);
       },
@@ -189,7 +206,7 @@ export function LiveTvPlayerPage({
   readonly deviceProfile?: () => DeviceProfile;
 }) {
   const { t, i18n } = useTranslation();
-  const { api } = useServices();
+  const services = useServices();
   const containerRef = useRef<HTMLDivElement>(null);
   const replayedRef = useRef(false);
   const [page, setPage] = useState<PageState>({ kind: 'loading' });
@@ -215,9 +232,9 @@ export function LiveTvPlayerPage({
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return;
-    const request = () =>
-      api.POST('/api/v1/channels/{id}/play', { params: { path: { id } }, body: { deviceProfile: deviceProfile(), uiLanguage: i18n.language } });
-    return tuneIn(request, engines, container, {
+    const body: ChannelPlayRequest = { deviceProfile: deviceProfile(), uiLanguage: i18n.language };
+    const request = () => services.api.POST('/api/v1/channels/{id}/play', { params: { path: { id } }, body });
+    return tuneIn(request, engines, container, { channelId: id, services, playRequest: body }, {
       page: setPage,
       engine: setEngine,
       engineState: (state) => {
@@ -233,7 +250,7 @@ export function LiveTvPlayerPage({
         return true;
       },
     });
-  }, [api, deviceProfile, engines, i18n, id, restart, round]);
+  }, [deviceProfile, engines, i18n, id, restart, round, services]);
 
   const pause = () => {
     if (engine === null) return;

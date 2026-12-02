@@ -106,9 +106,9 @@ internal sealed class LiveTvApiRig : IAsyncDisposable
 
     public async Task<SnugshelfContextLease> ContextAsync() => new(await Host.ContextAsync());
 
-    /// <summary>A user with the given rating limits, library access and creation right.</summary>
+    /// <summary>A user with the given rating limits, library access, creation right, guest flag and sign-in name.</summary>
     public async Task<Guid> UserAsync(int? maxAge = null, UnratedPolicy policy = UnratedPolicy.Show, bool canCreate = false, bool disabled = false,
-        params Guid[] libraries)
+        bool guest = false, string? name = null, params Guid[] libraries)
     {
         var id = await Host.AddUserAsync();
         await using var db = await Host.ContextAsync();
@@ -116,7 +116,14 @@ internal sealed class LiveTvApiRig : IAsyncDisposable
             .SetProperty(x => x.MaxAge, maxAge)
             .SetProperty(x => x.UnratedPolicy, policy)
             .SetProperty(x => x.CanCreateChannels, canCreate)
-            .SetProperty(x => x.Disabled, disabled), Ct);
+            .SetProperty(x => x.Disabled, disabled)
+            .SetProperty(x => x.IsGuest, guest), Ct);
+        if (name is not null)
+        {
+            await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(u => u
+                .SetProperty(x => x.Name, name)
+                .SetProperty(x => x.NameKey, User.NormalizeName(name)), Ct);
+        }
         db.UserLibraryAccess.AddRange(libraries.Select(l => new UserLibraryAccess { UserId = id, LibraryId = l }));
         await db.SaveChangesAsync(Ct);
         return id;
@@ -215,6 +222,27 @@ public sealed class ChannelApiTests(PostgresFixture postgres)
             rig.Requests.Requests);
         Assert.All(rig.Events, e => Assert.Equal(ChannelChange.Updated, e.Change));
         Assert.Equal(4, rig.Events.Count);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Channel_list_says_per_caller_which_channels_are_editable(DatabaseKind kind)
+    {
+        await using var rig = await LiveTvApiRig.StartAsync(kind, postgres);
+        await rig.SetCreatorsAsync(LiveTvCreators.AdminsAndAllowed);
+        var owner = await rig.UserAsync(canCreate: true);
+        var other = await rig.UserAsync();
+        var adminChannel = await rig.CreateChannelAsync("Admin");
+        var open = await rig.CreateChannelAsync("Open", userId: owner);
+        var selected = await rig.CreateChannelAsync("Selected", userId: owner, visibility: "selected", memberIds: [other]);
+
+        async Task<IReadOnlyList<(Guid, bool)>> EditableAsync(Guid? userId) =>
+            [.. (await rig.ReadAsync<List<ChannelSummary>>(await rig.SendAsync(HttpMethod.Get, "/channels", userId: userId)))
+                .Select(c => (c.Id, c.CanEdit))];
+
+        Assert.Equal([(adminChannel.Id, true), (open.Id, true), (selected.Id, true)], await EditableAsync(null));
+        Assert.Equal([(adminChannel.Id, false), (open.Id, true), (selected.Id, true)], await EditableAsync(owner));
+        Assert.Equal([(adminChannel.Id, false), (open.Id, false), (selected.Id, false)], await EditableAsync(other));
     }
 
     [Theory]

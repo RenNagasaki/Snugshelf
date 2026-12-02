@@ -19,9 +19,10 @@ namespace Snugshelf.Streaming.Progress;
 /// Gesehen-Schwelle mit höchstens einem <c>PlayEvent(Origin=Session)</c> je Session, danach Events <c>progress</c> und beim
 /// Gesehen-Übergang <c>item-state</c> für Item, Staffel und Serie.
 /// <list type="bullet">
-/// <item>Event bei der ersten Meldung ≥ Schwelle, für die noch keins existiert, außer die Session begann schon ≥ Schwelle
-/// (Startposition = gespeicherte Position bei der ersten Meldung, die der Sink je Session sieht) oder der User hat für das
-/// Item seit <c>StartedAt</c> ein <c>Manual</c>-Event (M-7). Scheitert das Schreiben, holt die nächste Meldung es nach.</item>
+/// <item>Event on the first report at or past the threshold that has none yet, unless the session started at or past it
+/// (start position = max(stored position, session <c>PositionTicks</c>) at the first report the sink sees per session,
+/// wave 0e D-8) or the user has a <c>Manual</c> event on the item since <c>StartedAt</c> (M-7). A failed write is caught
+/// up by the next report.</item>
 /// <item>Event als eigener <c>SaveChanges</c> ohne äußere Transaktion. Eine Verletzung des Unique-Index je Session erkennt
 /// ein frischer Kontext (<c>AnyAsync</c>), ohne Provider-Typen und ohne Raw SQL.</item>
 /// <item>Konflikt an <c>Version</c> oder beim ersten Anlegen (zweiter Tab, <c>PUT /items/{id}/state</c>) → mit frischem
@@ -138,7 +139,7 @@ public sealed partial class ProgressSink(
             var start = await StartPositionAsync(db, progress, memory, none).ConfigureAwait(false);
             if (ProgressRules.Reached(ProgressRules.ThresholdTicks(Playback, info.Runtime), start))
             {
-                // Fortsetzen ab der Schwelle: diese Session überschreitet sie nicht mehr.
+                // Started at or past the threshold (resume or channel tune-in): this session never crosses it.
                 memory.EventDone = true;
                 return;
             }
@@ -181,15 +182,22 @@ public sealed partial class ProgressSink(
         memory.EventDone = true;
     }
 
-    /// <summary>Startposition der Session: die gespeicherte Position bei der ersten Meldung, die der Sink sieht.</summary>
+    /// <summary>
+    /// Start position of the session (D-8): max(stored position, session <c>PositionTicks</c>), read once at the first
+    /// report the sink sees for the session. The session row holds the decide's start until the first flush, after a
+    /// restart or prune the last flushed position.
+    /// </summary>
     private static async Task<long> StartPositionAsync(SnugshelfDbContext db, PlaybackProgress progress, SessionMemory memory, CancellationToken cancellationToken)
     {
         if (memory.StartPosition is { } known)
             return known;
         var stored = await db.UserItemStates.AsNoTracking().Where(s => s.UserId == progress.UserId && s.ItemId == progress.ItemId)
             .Select(s => s.PositionTicks).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var sessionId = progress.SessionId;
+        var session = await db.PlaybackSessions.AsNoTracking().Where(s => s.Id == sessionId).Select(s => s.PositionTicks)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         lock (memory.Gate)
-            memory.StartPosition ??= stored;
+            memory.StartPosition ??= Math.Max(stored, session);
         return memory.StartPosition.Value;
     }
 
@@ -208,8 +216,7 @@ public sealed partial class ProgressSink(
                 await using var db = await contexts.CreateDbContextAsync(token).ConfigureAwait(false);
                 var row = await db.UserItemStates.FirstOrDefaultAsync(s => s.UserId == progress.UserId && s.ItemId == progress.ItemId, token)
                     .ConfigureAwait(false);
-                lock (memory.Gate)
-                    memory.StartPosition ??= row?.PositionTicks ?? 0;
+                await StartPositionAsync(db, progress, memory, token).ConfigureAwait(false);
                 var resumed = !memory.Resumed && ProgressRules.IsResume(Playback, progress.PositionTicks);
                 if (row is null)
                 {

@@ -10737,6 +10737,82 @@
         }
       }
     },
+    "/api/v1/livetv/options": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Live TV options for channel editors: configured profiles, the default time zone of new channels and whether the caller may create channels.",
+        "operationId": "getLiveTvOptions",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTvOptionsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/livetv/users": {
+      "get": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Editor user directory: id and sign-in name of every active user a channel editor may choose as a member of a selected channel, by name.",
+        "description": "403 channel.edit_forbidden (not an admin, not allowed to create channels and owner of no channel).",
+        "operationId": "listLiveTvEditorUsers",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveTvUserView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/filler-presets": {
       "get": {
         "tags": [
@@ -12487,7 +12563,8 @@
           "logoUrl",
           "ageRating",
           "now",
-          "next"
+          "next",
+          "canEdit"
         ],
         "type": "object",
         "properties": {
@@ -12540,6 +12617,9 @@
                 "$ref": "#/components/schemas/ProgramView"
               }
             ]
+          },
+          "canEdit": {
+            "type": "boolean"
           }
         }
       },
@@ -16838,11 +16918,96 @@
           }
         }
       },
+      "LiveTvOptionsView": {
+        "required": [
+          "profiles",
+          "defaultTimeZone",
+          "canCreateChannels"
+        ],
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveTvProfileView"
+            }
+          },
+          "defaultTimeZone": {
+            "type": "string"
+          },
+          "canCreateChannels": {
+            "type": "boolean"
+          }
+        }
+      },
       "LiveTvPlayback": {
         "enum": [
           "clientStitching",
           "liveHls"
         ]
+      },
+      "LiveTvProfileView": {
+        "required": [
+          "key",
+          "width",
+          "height",
+          "fps",
+          "videoBitrate"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "videoBitrate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "LiveTvUserView": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "LoginRequest": {
         "required": [
@@ -18488,7 +18653,8 @@
       "StitchPlay": {
         "required": [
           "now",
-          "decision"
+          "decision",
+          "preloadLeadSeconds"
         ],
         "type": "object",
         "properties": {
@@ -18496,7 +18662,22 @@
             "$ref": "#/components/schemas/NowView"
           },
           "decision": {
-            "$ref": "#/components/schemas/DecideResponse"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecideResponse"
+              }
+            ]
+          },
+          "preloadLeadSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },

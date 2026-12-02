@@ -212,6 +212,7 @@ The client reports progress every ~10 s via `POST /api/v1/sessions/{id}/progress
   | `SecurityAudit` (`UserId`, `ActorId`), `CleanupAuditEntry` (`ActorId`) | to `null`, stays for the retention period (`Audit:RetentionDays`, `Cleanup:AuditRetentionDays`). Existing rows of the user get the audit pseudonym in `Detail.subject` (he was `UserId`) or in `Detail.actor` (he was `ActorId`). This keeps it recognizable whether he was the affected party or the actor, even if both are deleted later |
 
   Every new user table needs a row here and a test.
+- **Sign-in names outside the admin area (M6 wave 0e):** the Live TV editor user directory `GET /livetv/users` gives id and sign-in name of every active non-system user to admins, channel creators and owners of at least one channel (so they can pick members), with `Cache-Control: private, no-store`; sign-in stays protected by the `auth` rate limit and the failed-attempt throttle. Rule in [features/LIVE_TV.md](features/LIVE_TV.md) "Rating, access and visibility".
 - **Visibility of events:** every domain event passes through `IEventVisibility.CanSee(user, evt)` before delivery. One test per type is mandatory (section 10).
 
   | Event type | Recipients |

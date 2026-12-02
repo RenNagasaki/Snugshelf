@@ -1,16 +1,20 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Playback;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.Server.Auth;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Streaming.Progress;
 using static Snugshelf.IntegrationTests.Playback.Progress.ProgressKit;
 
 namespace Snugshelf.IntegrationTests.Playback.Progress;
@@ -25,6 +29,33 @@ public sealed class ProgressTests(PostgresFixture postgres)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly long Runtime = PlaybackHarness.MovieRuntime.Ticks;
+
+    private static long Threshold(AuthHost host) =>
+        ProgressRules.ThresholdTicks(host.Service<SnugshelfSettings>().Playback, PlaybackHarness.MovieRuntime)!.Value;
+
+    private static async Task<Guid> DecideAtAsync(AuthHost host, AuthTokens tokens, Guid itemId, long positionTicks)
+    {
+        using var response = await PlaybackHarness.SendDecideAsync(host, tokens, new { itemId, positionTicks, deviceProfile = Profiles.Mkv }, Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<DecideResponse>(PlaybackHarness.Json, Ct))!.SessionId;
+    }
+
+    private static async Task<(Guid AdminId, Guid ItemId)> MovieWithStoredPositionAsync(AuthHost host, AuthTokens admin, long positionTicks)
+    {
+        var adminId = await UserIdAsync(host, PlaybackHarness.AdminName, Ct);
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        await using var db = await host.DbAsync(Ct);
+        db.UserItemStates.Add(new UserItemState { UserId = adminId, ItemId = media.ItemId, PositionTicks = positionTicks });
+        await db.SaveChangesAsync(Ct);
+        return (adminId, media.ItemId);
+    }
+
+    private static async Task<AuthTokens> RestartFlushedAsync(AuthHost host, AuthTokens tokens)
+    {
+        await host.Service<IPlaybackWriteBuffer>().FlushAsync(Ct);
+        await host.RestartAsync(Ct);
+        return await host.RefreshAsync(tokens.RefreshToken, Ct);
+    }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -133,6 +164,125 @@ public sealed class ProgressTests(PostgresFixture postgres)
 
         Assert.Empty(await EventsAsync(host, adminId, media.ItemId, Ct));
         Assert.False((await StateAsync(host, adminId, media.ItemId, Ct))!.Watched);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_session_started_past_the_threshold_without_a_stored_position_writes_no_event(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var adminId = await UserIdAsync(host, PlaybackHarness.AdminName, Ct);
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        var threshold = Threshold(host);
+        var sessionId = await DecideAtAsync(host, admin, media.ItemId, threshold + Minutes(1));
+
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, threshold + Minutes(2), paused: false, Ct);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Runtime / 100 * 99, paused: false, Ct);
+
+        Assert.Empty(await EventsAsync(host, adminId, media.ItemId, Ct));
+        Assert.False((await StateAsync(host, adminId, media.ItemId, Ct))!.Watched);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_session_started_exactly_at_the_threshold_writes_no_event(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var adminId = await UserIdAsync(host, PlaybackHarness.AdminName, Ct);
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        var sessionId = await DecideAtAsync(host, admin, media.ItemId, Threshold(host));
+
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Runtime / 100 * 99, paused: false, Ct);
+
+        Assert.Empty(await EventsAsync(host, adminId, media.ItemId, Ct));
+        Assert.False((await StateAsync(host, adminId, media.ItemId, Ct))!.Watched);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_session_started_one_tick_below_the_threshold_writes_exactly_one_event(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var adminId = await UserIdAsync(host, PlaybackHarness.AdminName, Ct);
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        var threshold = Threshold(host);
+        var sessionId = await DecideAtAsync(host, admin, media.ItemId, threshold - 1);
+
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, threshold, paused: false, Ct);
+
+        var played = Assert.Single(await EventsAsync(host, adminId, media.ItemId, Ct));
+        Assert.Equal((PlayOrigin.Session, (Guid?)sessionId), (played.Origin, played.PlaybackSessionId));
+        Assert.True((await StateAsync(host, adminId, media.ItemId, Ct))!.Watched);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task With_a_stored_position_below_the_threshold_a_restart_from_zero_writes_exactly_one_event(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var (adminId, itemId) = await MovieWithStoredPositionAsync(host, admin, Minutes(30));
+        var sessionId = await DecideAtAsync(host, admin, itemId, 0);
+
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(95), paused: false, Ct);
+
+        Assert.Equal(sessionId, Assert.Single(await EventsAsync(host, adminId, itemId, Ct)).PlaybackSessionId);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task With_a_stored_position_below_the_threshold_a_resume_writes_exactly_one_event(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var (adminId, itemId) = await MovieWithStoredPositionAsync(host, admin, Minutes(30));
+        var sessionId = await DecideAtAsync(host, admin, itemId, Minutes(30));
+
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(95), paused: false, Ct);
+
+        Assert.Equal(sessionId, Assert.Single(await EventsAsync(host, adminId, itemId, Ct)).PlaybackSessionId);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_flushed_session_below_the_threshold_writes_exactly_one_event_after_a_host_restart(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var adminId = await UserIdAsync(host, PlaybackHarness.AdminName, Ct);
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        var sessionId = await DecideAtAsync(host, admin, media.ItemId, 0);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(50), paused: false, Ct);
+
+        admin = await RestartFlushedAsync(host, admin);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(95), paused: false, Ct);
+
+        Assert.Equal(sessionId, Assert.Single(await EventsAsync(host, adminId, media.ItemId, Ct)).PlaybackSessionId);
+        Assert.True((await StateAsync(host, adminId, media.ItemId, Ct))!.Watched);
+    }
+
+    /// <summary>D-8 accepted limitation: after a restart the session row holds the flushed position past the threshold.</summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_missing_event_of_a_flushed_session_past_the_threshold_is_not_caught_up_after_a_host_restart(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var adminId = await UserIdAsync(host, PlaybackHarness.AdminName, Ct);
+        var media = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        var sessionId = await DecideAtAsync(host, admin, media.ItemId, 0);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(91), paused: false, Ct);
+        Assert.Single(await EventsAsync(host, adminId, media.ItemId, Ct));
+        await using (var db = await host.DbAsync(Ct))
+            await db.PlayEvents.Where(e => e.PlaybackSessionId == sessionId).ExecuteDeleteAsync(Ct);
+
+        admin = await RestartFlushedAsync(host, admin);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(95), paused: false, Ct);
+
+        Assert.Empty(await EventsAsync(host, adminId, media.ItemId, Ct));
     }
 
     [Theory]

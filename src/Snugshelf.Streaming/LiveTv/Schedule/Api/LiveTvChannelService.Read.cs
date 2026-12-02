@@ -100,7 +100,8 @@ public sealed partial class LiveTvChannelService
         return [.. channels.OrderBy(c => c.Channel.Number).Select(c => new ChannelSummary(c.Channel.Id, c.Channel.Number, c.Channel.Name,
             LogoUrl(viewer, generation, c.Channel), c.Channel.AgeRating,
             currentGroups.TryGetValue(c.Channel.Id, out var current) ? folded.GetValueOrDefault(new ProgramGroupKey(c.Channel.Id, current)) : null,
-            nextGroups.TryGetValue(c.Channel.Id, out var next) ? folded.GetValueOrDefault(new ProgramGroupKey(c.Channel.Id, next)) : null))];
+            nextGroups.TryGetValue(c.Channel.Id, out var next) ? folded.GetValueOrDefault(new ProgramGroupKey(c.Channel.Id, next)) : null,
+            CanEdit(viewer, c.Channel.OwnerUserId)))];
     }
 
     public async Task<LiveTvResult<IReadOnlyList<GuideChannel>>> GuideAsync(ItemViewer viewer, DateTimeOffset from, DateTimeOffset to,

@@ -57,12 +57,19 @@ const allDays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday
 
 /**
  * Creates a private channel of the caller with one all-day block that plays the movies of `libraryId` in turn
- * (`titles` narrows them), and waits until `now` answers 200. `authorization` = `Bearer ...` of `livetvAdmin`.
+ * (`titles` narrows them), and waits until `now` answers 200. `authorization` = `Bearer ...` of `livetvAdmin`. `number`
+ * picks the channel number (wave 2 specs use their reserved range); a taken number throws.
  */
 export async function createChannel(
   api: APIRequestContext,
   authorization: string,
-  options: { readonly name: string; readonly libraryId: string; readonly playback: 'default' | 'clientStitching' | 'liveHls'; readonly titles?: readonly string[] },
+  options: {
+    readonly name: string;
+    readonly libraryId: string;
+    readonly playback: 'default' | 'clientStitching' | 'liveHls';
+    readonly titles?: readonly string[];
+    readonly number?: number;
+  },
 ): Promise<string> {
   const headers = { authorization };
   const list = await api.get(`api/v1/items?libraryId=${options.libraryId}&kind=movie`, { headers });
@@ -74,8 +81,19 @@ export async function createChannel(
 
   const created = await api.post('api/v1/channels', {
     headers,
-    data: { name: options.name, visibility: 'private', playback: options.playback, profileKey: '1080p', subtitleRule: 'off' },
+    data: {
+      name: options.name,
+      visibility: 'private',
+      playback: options.playback,
+      profileKey: '1080p',
+      subtitleRule: 'off',
+      ...(options.number === undefined ? {} : { number: options.number }),
+    },
   });
+  if (created.status() === 409) {
+    const code = ((await created.json()) as { code?: string }).code;
+    if (code === 'channel.number_taken') throw new Error(`channel number ${String(options.number ?? 'next free')} is taken (${options.name})`);
+  }
   expect(created.status(), await created.text()).toBe(201);
   const id = ((await created.json()) as { id: string }).id;
 
