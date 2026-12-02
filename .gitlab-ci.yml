@@ -164,7 +164,7 @@ backend:fingerprint:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  timeout: 25m   # pg18 ~21 min, mit 4 statt 12 Threads gleich lang (2026-11-29), Durchsatz wie auf ~2 Kernen, Ursache offen (DEPLOYMENT)
+  timeout: 40m   # pg18 ~21 min (2026-11-29), over 25 min on 2026-12-01 with the M6 tests; throughput like ~2 cores, cause open (DEPLOYMENT)
   variables:
     POSTGRES_PASSWORD: test
     # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter

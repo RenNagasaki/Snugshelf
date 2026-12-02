@@ -302,12 +302,17 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     });
   });
 
-  it('Browser-Vollbild bis Esc, echtes Vollbild kehrt beim Verlassen in die Ansicht davor zurück', async () => {
+  function stubRequestFullscreen() {
     const request = vi.fn(() => {
       fullscreenElement = document.querySelector('.player-stage');
       return Promise.resolve();
     });
     Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: request });
+    return request;
+  }
+
+  it('Browser-Vollbild bis Esc, echtes Vollbild kehrt beim Verlassen in die Ansicht davor zurück', async () => {
+    const request = stubRequestFullscreen();
     renderPlayer(item('movie'));
     const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
     expect(stage.className).toBe('player-stage player-stage--page');
@@ -330,6 +335,24 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     // Der Browser verlässt das Vollbild selbst (Esc): zurück ins Browser-Vollbild, nicht in die Seite.
     fullscreenElement = null;
     fireEvent(document, new Event('fullscreenchange'));
+    expect(stage.className).toBe('player-stage player-stage--window');
+  });
+
+  it('leaving fullscreen before React re-rendered still returns to the view before', async () => {
+    const request = stubRequestFullscreen();
+    renderPlayer(item('movie'));
+    const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+
+    // Inside one act React renders only at its end: the exit arrives while the last render still shows "window".
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+      await request.mock.results[0]?.value;
+      await Promise.resolve();
+      fullscreenElement = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    expect(request).toHaveBeenCalledTimes(1);
     expect(stage.className).toBe('player-stage player-stage--window');
   });
 

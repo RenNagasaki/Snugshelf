@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 /** Ansicht des Players: in der Seite, über das ganze Browserfenster, echtes Vollbild (Fullscreen API). */
 export type ViewMode = 'page' | 'window' | 'fullscreen';
@@ -16,17 +16,21 @@ const windowOpenClass = 'player-window-open';
  */
 export function useViewMode(stage: RefObject<HTMLElement | null>, video: RefObject<HTMLVideoElement | null>) {
   const [mode, setModeState] = useState<ViewMode>('page');
-  const [before, setBefore] = useState<Exclude<ViewMode, 'fullscreen'>>('page');
+  // Refs, not state: the browser may leave fullscreen before React re-rendered and re-ran the effects.
+  const before = useRef<Exclude<ViewMode, 'fullscreen'>>('page');
+  const inFullscreen = useRef(false);
 
   useEffect(() => {
     const onChange = () => {
-      if (document.fullscreenElement === null && mode === 'fullscreen') setModeState(before);
+      if (document.fullscreenElement !== null || !inFullscreen.current) return;
+      inFullscreen.current = false;
+      setModeState(before.current);
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => {
       document.removeEventListener('fullscreenchange', onChange);
     };
-  }, [mode, before]);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -49,9 +53,11 @@ export function useViewMode(stage: RefObject<HTMLElement | null>, video: RefObje
       if (next === 'fullscreen') {
         const element = stage.current;
         if (element !== null && typeof element.requestFullscreen === 'function') {
-          if (mode !== 'fullscreen') setBefore(mode);
+          if (mode !== 'fullscreen') before.current = mode;
           element.requestFullscreen().then(
             () => {
+              if (document.fullscreenElement !== element) return;
+              inFullscreen.current = true;
               setModeState('fullscreen');
             },
             () => undefined,
@@ -63,6 +69,7 @@ export function useViewMode(stage: RefObject<HTMLElement | null>, video: RefObje
         return;
       }
       if (mode === 'fullscreen' && document.fullscreenElement !== null) void document.exitFullscreen().catch(() => undefined);
+      inFullscreen.current = false;
       setModeState(next);
     },
     [mode, stage, video],
