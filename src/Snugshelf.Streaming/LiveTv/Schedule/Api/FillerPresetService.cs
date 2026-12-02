@@ -7,6 +7,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Data;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Streaming.LiveTv.Schedule.Audience;
 
 namespace Snugshelf.Streaming.LiveTv.Schedule.Api;
@@ -70,7 +71,7 @@ public sealed partial class FillerPresetService(
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        if (!await CreatorRight.CanCreateAsync(db, viewer, cancellationToken).ConfigureAwait(false))
+        if (!await CreatorRights.CanCreateAsync(db, viewer.UserId, viewer.IsAdmin, cancellationToken).ConfigureAwait(false))
             return LiveTvResult<FillerPresetView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.CreateForbidden, "You may not create filler presets.");
         var now = time.GetUtcNow();
         var preset = new FillerPreset { OwnerUserId = viewer.UserId, CreatedAt = now, UpdatedAt = now };

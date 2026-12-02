@@ -17,7 +17,7 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
 | `ChannelRatingCalculator.cs` | Source closure, clip item source and clips (`ClipQueries.Matching`), rating and `ChannelLibrary`, `AffectedChannelsAsync`, `ProgramItemAsync` (`ResumeState.LastContent`) |
 | `Jobs/` | `ChannelScheduleJobHandler` (kind `channel-schedule`, counters), `ChannelScheduleTicker` (hosted, minute rounds) |
 | `Triggers/` | `ChannelTriggerQueue` (pending set), `ChannelTriggerService` (event subscriptions, 2 s quiet time), `ChannelTriggerProcessor` (lock, stale flag, requests) |
-| `Api/` | `LiveTvChannelService : ILiveTvChannels` (partials `.Schedule`, `.Read`, `.Logo`), `FillerPresetService : IFillerPresets`, `ScheduleValidator` (field paths), `ProgramGroups` (folding by `GroupId`), `LogoImage`, `ChannelLogoFiles`, `CreatorRight`, `LiveTvFields` |
+| `Api/` | `LiveTvChannelService : ILiveTvChannels` (partials `.Schedule`, `.Read`, `.Logo`), `FillerPresetService : IFillerPresets`, `ScheduleValidator` (field paths), `ProgramGroups` (folding by `GroupId`), `LogoImage`, `ChannelLogoFiles`, `LiveTvFields`; the create right through `Data/LiveTv/CreatorRights` (shared with the clip API) |
 | `Audience/` | `ChannelAudienceLoader` (channel plus `ChannelAudience` in one query), `ChannelEvents` (`updated`/`programs`/`removed`, narrowing as `updated` + `removed`) |
 | `Maintenance/` | housekeeping `channel-programs` (order 65, 8 days, random history kept; own single-statement batch delete because `HousekeepingDelete.BatchAsync` needs a Guid id and programs have a long identity) and `channel-logos` (order 88, orphans older than 1 h), export parts `channels`, `channelMemberships`, `fillerPresets` |
 

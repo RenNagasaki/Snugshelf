@@ -231,11 +231,7 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
             return (null, 401, "auth.token_revoked", "The sign-in is no longer valid.");
         if (isAdmin)
             return (viewer, 200, null, null);
-        var canCreateChannels = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.CanCreateChannels)
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        var creators = await db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.SingletonId).Select(s => s.LiveTvCreators)
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (!ChannelAccess.CanCreate(isAdmin, canCreateChannels, creators))
+        if (!await CreatorRights.CanCreateAsync(db, userId, isAdmin: false, cancellationToken).ConfigureAwait(false))
             return (null, 403, LiveTvErrors.CreateForbidden, "Only admins and channel creators may use clips.");
         return (viewer, 200, null, null);
     }

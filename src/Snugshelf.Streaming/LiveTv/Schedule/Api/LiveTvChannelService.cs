@@ -11,6 +11,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Playback;
 using Snugshelf.Streaming.LiveTv.Schedule.Audience;
 
@@ -58,7 +59,7 @@ public sealed partial class LiveTvChannelService(
         for (var attempt = 0; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            if (!await CreatorRight.CanCreateAsync(db, viewer, cancellationToken).ConfigureAwait(false))
+            if (!await CreatorRights.CanCreateAsync(db, viewer.UserId, viewer.IsAdmin, cancellationToken).ConfigureAwait(false))
                 return LiveTvResult<ChannelView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.CreateForbidden, "You may not create channels.");
             var now = time.GetUtcNow();
             var channel = new Snugshelf.Core.Entities.Channel
