@@ -1,0 +1,22 @@
+utc	event	test	kind	ms	build_ms	startup_ms	start_ms	live_hosts	threads	heap_mb	pool_threads	pool_pending	gc_gen2	gc_pause_ms
+2026-12-02T10:00:05.000Z	template-create		postgres	1500										
+2026-12-02T10:00:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 0)	postgres	30				0	30	50.5	8	0	0	0
+2026-12-02T10:00:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 0)	postgres	2050	100	1750	200	1	31	50.5	8	0	1	5
+2026-12-02T10:01:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 1)	postgres	40				0	30	50.5	8	0	3	15
+2026-12-02T10:01:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 1)	postgres	2250	100	1950	200	1	31	50.5	8	0	4	20
+2026-12-02T10:02:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 2)	postgres	50				0	30	50.5	8	0	6	30
+2026-12-02T10:02:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 2)	postgres	2450	100	2150	200	1	31	50.5	8	0	7	35
+2026-12-02T10:03:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 3)	postgres	60				0	30	50.5	8	0	9	45
+2026-12-02T10:03:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 3)	postgres	2650	100	2350	200	1	31	50.5	8	0	10	50
+2026-12-02T10:04:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 4)	postgres	70				0	30	50.5	8	0	12	60
+2026-12-02T10:04:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 4)	postgres	2850	100	2550	200	1	31	50.5	8	0	13	65
+2026-12-02T10:05:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 5)	postgres	80				0	30	50.5	8	0	15	75
+2026-12-02T10:05:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 5)	postgres	3050	100	2750	200	1	31	50.5	8	0	16	80
+2026-12-02T10:06:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 6)	postgres	90				0	30	50.5	8	0	18	90
+2026-12-02T10:06:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 6)	postgres	3250	100	2950	200	1	31	50.5	8	0	19	95
+2026-12-02T10:07:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 7)	postgres	100				0	30	50.5	8	0	21	105
+2026-12-02T10:07:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 7)	postgres	3450	100	3150	200	1	31	50.5	8	0	22	110
+2026-12-02T10:08:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 8)	postgres	110				0	30	50.5	8	0	24	120
+2026-12-02T10:08:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 8)	postgres	3650	100	3350	200	1	31	50.5	8	0	25	125
+2026-12-02T10:09:10.000Z	db-create	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 9)	postgres	120				0	30	50.5	8	0	27	135
+2026-12-02T10:09:15.000Z	host-start	Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 9)	postgres	3850	100	3550	200	1	31	50.5	8	0	28	140

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
@@ -19,7 +20,7 @@ public sealed class AllDatabaseKinds : TheoryData<DatabaseKind>
 }
 
 /// <summary>
-/// Eine frische, leere Datenbank eines Providers mit eigenem Ordner (<c>/config</c>, SQLite-Datei). Liefert die
+/// Eine Datenbank eines Providers (Kopie der Vorlage oder leer) mit eigenem Ordner (<c>/config</c>, SQLite-Datei). Liefert die
 /// Einstellungen für den Host, einen Provider und Kontexte mit <see cref="ForbiddenSqlGuard"/>.
 /// </summary>
 public sealed class TestDatabase : IDisposable
@@ -40,13 +41,33 @@ public sealed class TestDatabase : IDisposable
 
     public string SqlitePath => Path.Combine(Root, "config", "data", "snugshelf.db");
 
-    public static async Task<TestDatabase> CreateAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken)
+    /// <summary>A copy of the per-process template: migrated, meta row and <c>database.lock</c> as after <c>db upgrade</c>.</summary>
+    public static Task<TestDatabase> CreateAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken) =>
+        CreateAsync(kind, postgres, fromTemplate: true, cancellationToken);
+
+    /// <summary>An empty database without schema and an empty <c>/config</c>, for tests of migration and of a fresh install.</summary>
+    public static Task<TestDatabase> CreateEmptyAsync(DatabaseKind kind, PostgresFixture postgres, CancellationToken cancellationToken) =>
+        CreateAsync(kind, postgres, fromTemplate: false, cancellationToken);
+
+    private static async Task<TestDatabase> CreateAsync(DatabaseKind kind, PostgresFixture postgres, bool fromTemplate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(postgres);
+        var template = fromTemplate ? await postgres.Templates.GetAsync(kind, cancellationToken) : null;
         var root = Path.Combine(Path.GetTempPath(), "snugshelf-it", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(root, "config", "data"));
-        var connectionString = kind == DatabaseKind.Postgres ? await postgres.CreateDatabaseAsync(cancellationToken) : null;
-        return new TestDatabase(kind, root, connectionString);
+        var startedUtc = DateTime.UtcNow;
+        var begin = Stopwatch.GetTimestamp();
+        string? connectionString = null;
+        if (kind == DatabaseKind.Postgres)
+        {
+            connectionString = template is null
+                ? await postgres.CreateDatabaseAsync(cancellationToken)
+                : await postgres.CreateFromTemplateAsync(template.PostgresDatabase!, cancellationToken);
+        }
+        var database = new TestDatabase(kind, root, connectionString);
+        template?.CopyFilesTo(Path.Combine(root, "config"), database.SqlitePath);
+        TestRunTimings.DatabaseCreated(startedUtc, kind.Name(), begin);
+        return database;
     }
 
     public Dictionary<string, string?> Settings(params (string Key, string? Value)[] extra)

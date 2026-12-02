@@ -1,4 +1,5 @@
 using Npgsql;
+using Snugshelf.IntegrationTests.Database;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(Snugshelf.IntegrationTests.Postgres.PostgresFixture))]
@@ -25,6 +26,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     /// <summary>"env" oder "testcontainers", für Meldungen.</summary>
     public string Source { get; private set; } = string.Empty;
+
+    /// <summary>The per-process template databases both providers copy from (<see cref="TestDatabase.CreateAsync"/>).</summary>
+    public DatabaseTemplates Templates { get; }
+
+    public PostgresFixture() => Templates = new DatabaseTemplates(this);
 
     public async ValueTask InitializeAsync()
     {
@@ -57,14 +63,31 @@ public sealed class PostgresFixture : IAsyncLifetime
         return await CreateAsync(name, cancellationToken);
     }
 
+    /// <summary>An empty database for <see cref="DatabaseTemplates"/>, dropped at the end of the run.</summary>
+    public async Task<string> CreateTemplateDatabaseAsync(CancellationToken cancellationToken = default)
+    {
+        var name = $"snugshelf_template_{Guid.CreateVersion7():N}";
+        _extraDatabases.Add(name);
+        return await CreateAsync(name, cancellationToken);
+    }
+
+    /// <summary>A copy of <paramref name="template"/>, dropped at the end of the run. Nobody may be connected to the template.</summary>
+    public async Task<string> CreateFromTemplateAsync(string template, CancellationToken cancellationToken = default)
+    {
+        var name = NewName();
+        _extraDatabases.Add(name);
+        return await CreateAsync(name, cancellationToken, template);
+    }
+
     private static string NewName() => $"snugshelf_test_{Guid.CreateVersion7():N}";
 
-    private async Task<string> CreateAsync(string name, CancellationToken cancellationToken)
+    private async Task<string> CreateAsync(string name, CancellationToken cancellationToken, string? template = null)
     {
         await using (var admin = new NpgsqlConnection(_adminConnectionString))
         {
             await admin.OpenAsync(cancellationToken);
-            await using var create = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", admin);
+            var sql = template is null ? $"CREATE DATABASE \"{name}\"" : $"CREATE DATABASE \"{name}\" TEMPLATE \"{template}\"";
+            await using var create = new NpgsqlCommand(sql, admin);
             await create.ExecuteNonQueryAsync(cancellationToken);
         }
 
@@ -73,6 +96,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        await Templates.DisposeAsync();
         if (_adminConnectionString is not null && _databaseName is not null && _container is null)
         {
             NpgsqlConnection.ClearAllPools();

@@ -27,7 +27,8 @@ public sealed class StartupTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Fresh_database_is_migrated_and_recorded(DatabaseKind kind)
     {
-        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: the first start on a fresh install migrates and writes database.lock.
+        using var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         await using (var host = await StartAsync(db))
             Assert.Equal(ExitCodes.Ok, host.ExitCode);
 
@@ -68,7 +69,8 @@ public sealed class StartupTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Other_provider_in_database_lock_aborts(DatabaseKind kind)
     {
-        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: the provider check must abort before anything is migrated.
+        using var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var other = kind == DatabaseKind.Postgres ? DatabaseKind.Sqlite : DatabaseKind.Postgres;
         Directory.CreateDirectory(Path.Combine(db.Root, "config"));
         new ProviderLockFile(Path.Combine(db.Root, "config")).Write(other);
@@ -84,7 +86,8 @@ public sealed class StartupTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Without_auto_migrate_start_aborts_until_db_upgrade(DatabaseKind kind)
     {
-        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: needs pending migrations for AutoMigrate=false and db upgrade.
+        using var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         (string, string?) noAutoMigrate = ("Database:AutoMigrate", "false");
 
         await using (var host = await StartAsync(db, noAutoMigrate))
@@ -118,7 +121,8 @@ public sealed class StartupTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Admin_list_against_another_schema_state_fails(DatabaseKind kind)
     {
-        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: needs pending migrations so the CLI sees another schema state.
+        using var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
 
         // Leere DB = anderer Migrationsstand als das Image (D50): admin list bricht ab, ohne zu migrieren.
         var (code, _, error) = await AdminCliAsync(db, "list");
@@ -140,7 +144,8 @@ public sealed class StartupTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Older_image_against_a_newer_schema_aborts_without_touching_it(DatabaseKind kind)
     {
-        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: version handling of the migration history from the first start on.
+        using var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         await using (var first = await StartAsync(db))
             Assert.Equal(ExitCodes.Ok, first.ExitCode);
         const string newer = "99991231235959_FromANewerImage";

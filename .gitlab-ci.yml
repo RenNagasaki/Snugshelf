@@ -164,7 +164,7 @@ backend:fingerprint:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  timeout: 40m   # pg18 ~21 min (2026-11-29), over 25 min on 2026-12-01 with the M6 tests; throughput like ~2 cores, cause open (DEPLOYMENT)
+  timeout: 40m   # pg18 ~24 min (2026-12-02, template DBs); host starts slow down within a run (leak in the test process, DEPLOYMENT)
   variables:
     POSTGRES_PASSWORD: test
     # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter
@@ -176,6 +176,10 @@ backend:fingerprint:
     DOCKER_CERT_PATH: "/certs/client"
     SNUGSHELF_TEST_MODULES: "2"
     SNUGSHELF_TEST_THREADS: "4"
+    # Timing records of the integration test harness (plan 2026-12-02-pg18-diagnosis), kept as artifact.
+    SNUGSHELF_TEST_TIMINGS_DIR: "$CI_PROJECT_DIR/diag"
+    # Below the 40m job timeout, so a timed-out script still leaves time for after_script and the artifact upload.
+    RUNNER_SCRIPT_TIMEOUT: 37m
   before_script:
     # Messwerte für die Dauer der Tests: Kerne, CPU-Quote der cgroup, fsync-Latenz des Temp-Ordners (SQLite-Testordner).
     - |
@@ -218,11 +222,25 @@ backend:fingerprint:
     # CPU-Druck vor und nach den Tests: Die Differenz zeigt, wie lange Threads auf die CPU warteten (DEPLOYMENT).
     # `cpu`-Zeile aus /proc/stat (8. Wert = steal): Zeit, die der Hypervisor der VM des Knotens die Kerne vorenthielt.
     - &cpu-pressure '{ cat /proc/pressure/cpu /sys/fs/cgroup/cpu.stat /proc/loadavg; head -n 1 /proc/stat; } 2>/dev/null || true'
+    # Load samplers (stopped in after_script). PGPASSWORD only in the sampler's environment, never in the test processes;
+    # output detached from the job log, so the job never waits on it.
+    - |
+      mkdir -p diag
+      PG_HOST="$PG_HOST" PGPASSWORD="$POSTGRES_PASSWORD" nohup tools/ci/test-load-sampler.sh diag/load.tsv >diag/sampler.log 2>&1 </dev/null &
+      echo $! > diag/sampler.pid
+      tools/ci/docker-host-sampler.sh start diag/docker-host.tsv
     - dotnet test --solution Snugshelf.slnx --no-build --report-xunit-junit --results-directory "$CI_PROJECT_DIR/junit"
       --max-parallel-test-modules "$SNUGSHELF_TEST_MODULES" --max-threads "$SNUGSHELF_TEST_THREADS"
     - *cpu-pressure
+  after_script:
+    # Runs also after a failed or timed-out script; the short-circuit and early failures leave no PID file.
+    - if [ -f diag/sampler.pid ]; then kill "$(cat diag/sampler.pid)" 2>/dev/null || true; fi
+    - tools/ci/docker-host-sampler.sh stop diag/docker-host.tsv || true
   artifacts:
     when: always
+    expire_in: 30 days
+    # The JUnit XML in the archive is the input of the analysis; reports alone are not downloadable.
+    paths: [diag/, junit/]
     reports:
       junit: junit/*.xml
 
@@ -511,6 +529,8 @@ e2e:
     PLATFORM: linux/amd64
     LOCAL_IMAGE: snugshelf-ci:e2e-$CI_JOB_ID
   script:
+    # Load of the Docker endpoint that runs the app containers (plan 2026-12-02-pg18-diagnosis), stopped in after_script.
+    - mkdir -p diag && tools/ci/docker-host-sampler.sh start diag/docker-host.tsv
     - *pull-platform
     - |
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
@@ -546,13 +566,14 @@ e2e:
       docker cp "$RUNNER:/e2e/web/e2e-results" web/e2e-results || true
       exit $code
   after_script:
+    - tools/ci/docker-host-sampler.sh stop diag/docker-host.tsv || true
     - docker logs "$APP_PREFIX" > web/e2e-prefix.log 2>&1 || true
     - docker logs "$APP_LAN" > web/e2e-lan.log 2>&1 || true
     - docker rm -f -v "$APP_PREFIX" "$APP_LAN" "$RUNNER" || true
     - docker rmi "$LOCAL_IMAGE" || true
   artifacts:
     when: always
-    paths: [web/e2e-results, web/e2e-prefix.log, web/e2e-lan.log]
+    paths: [web/e2e-results, web/e2e-prefix.log, web/e2e-lan.log, diag/]
     reports:
       junit: web/e2e-results/junit.xml
 

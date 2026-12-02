@@ -13,7 +13,8 @@ public sealed class ModelRuleTests(PostgresFixture postgres)
 
     private static async Task<(TestDatabase Db, SnugshelfDbContextFactory Contexts)> MigratedAsync(DatabaseKind kind, PostgresFixture postgres)
     {
-        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: the tests use DatabaseInfo as a scratch table and expect it without the meta row of a start.
+        var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = db.CreateContexts();
         await new DatabaseMigrator(contexts, TimeProvider.System).MigrateAsync(Ct);
         return (db, contexts);

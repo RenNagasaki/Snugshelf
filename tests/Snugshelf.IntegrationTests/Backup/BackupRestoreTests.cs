@@ -28,9 +28,9 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
 {
     private readonly List<TestDatabase> _databases = [];
 
-    private async Task<TestDatabase> NewDatabaseAsync(DatabaseKind kind)
+    private async Task<TestDatabase> NewDatabaseAsync(DatabaseKind kind, bool empty = false)
     {
-        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var db = empty ? await TestDatabase.CreateEmptyAsync(kind, postgres, Ct) : await TestDatabase.CreateAsync(kind, postgres, Ct);
         _databases.Add(db);
         return db;
     }
@@ -73,7 +73,8 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(manifest.Migrations[^1], manifest.LastMigration);
 
         // Leere Ziel-DB auf einer anderen Installation: kein pre-restore-Archiv, Schlüssel kommen aus dem Archiv.
-        var target = await NewDatabaseAsync(kind);
+        // Empty: a restore into a database without schema of a fresh install.
+        var target = await NewDatabaseAsync(kind, empty: true);
         var output = await RestoreOkAsync(target, archive, "--keep-logins");
         Assert.Contains("no pre-restore archive", output, StringComparison.Ordinal);
         Assert.Empty(BackupService.List(BackupDirectory(target), BackupArchiveKind.PreRestore));
@@ -307,7 +308,8 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(original.CreatedAt, manifest.DataAsOf.Value, TimeSpan.FromMilliseconds(1));
 
         // Das Archiv trägt keine Marke: Eine leere Ziel-DB bekommt nur die des neuen Restores, ArchivedAt = dataAsOf.
-        var target = await NewDatabaseAsync(kind);
+        // Empty: a restore into a database without schema of a fresh install.
+        var target = await NewDatabaseAsync(kind, empty: true);
         await RestoreOkAsync(target, second, "--keep-logins");
         var marker = await ReadMarkerAsync(target);
         Assert.True(marker!.KeepLogins);
@@ -319,7 +321,8 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Start_and_db_upgrade_back_up_before_migrating_an_existing_schema(DatabaseKind kind)
     {
-        var db = await NewDatabaseAsync(kind);
+        // Empty: the first start of a database without schema must not back up (GAP-5).
+        var db = await NewDatabaseAsync(kind, empty: true);
 
         // Neue DB ohne Schema: kein Backup (GAP-5).
         await (await StartOkAsync(db)).DisposeAsync();

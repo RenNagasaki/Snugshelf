@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+<testsuite name="fixture" tests="32">
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 0)" time="1.000" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 1)" time="1.050" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 2)" time="1.100" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 3)" time="1.150" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 4)" time="1.200" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 5)" time="1.250" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 6)" time="1.300" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 7)" time="1.350" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 8)" time="1.400" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 9)" time="1.450" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 10)" time="1.500" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 11)" time="1.550" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 12)" time="1.600" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 13)" time="1.650" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 14)" time="1.700" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 15)" time="1.750" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 16)" time="1.800" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 17)" time="1.850" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 18)" time="1.900" />
+<testcase classname="Snugshelf.IntegrationTests.Alpha.SqliteTests" name="Snugshelf.IntegrationTests.Alpha.SqliteTests.Run(n: 19)" time="1.950" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 0)" time="2.150" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 1)" time="2.350" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 2)" time="2.550" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 3)" time="2.750" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 4)" time="2.950" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 5)" time="3.150" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 6)" time="3.350" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 7)" time="3.550" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 8)" time="3.750" />
+<testcase classname="Snugshelf.IntegrationTests.Beta.PgTests" name="Snugshelf.IntegrationTests.Beta.PgTests.Run(n: 9)" time="3.950" />
+<testcase classname="Snugshelf.Core.Tests.Gamma" name="Snugshelf.Core.Tests.Gamma.Check(s: &quot;a&quot;)" time="0.250" />
+<testcase classname="Snugshelf.Core.Tests.Gamma" name="Snugshelf.Core.Tests.Gamma.Other" time="0.750"><failure message="x" /></testcase>
+</testsuite>
+</testsuites>

@@ -1,0 +1,10 @@
+utc	event	test	kind	ms	build_ms	startup_ms	start_ms	live_hosts	threads	heap_mb	pool_threads	pool_pending	gc_gen2	gc_pause_ms
+
+2026-12-02T10:00:00.000Z	host-start	Fixture.A.One	sqlite	1000										
+2026-12-02T10:01:00.000Z	host-start	Fixture.A.Two	sqlite		120	abc								
+2026-12-02T10:02:00.000Z	warmup			5										
+2026-12-02T10:02:00.000Z	host-start	Fixture.A.Three		3000										
+2026-12-02T10:03:00.000Z	db-create	Fixture.A.Three	postgres											
+2026-12-02T10:03:30.000Z	host-stop
+not-a-date	host-start	Fixture.A.Bad	sqlite	9999										
+2026-12-02T10:04:00.000Z	host-stop		sqlite	400				0					7	

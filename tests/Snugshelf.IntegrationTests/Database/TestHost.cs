@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -20,6 +21,8 @@ public sealed class TestHost : IAsyncDisposable
     private readonly WebApplication _app;
     private bool _started;
     private string? _ownedRoot;
+    private string? _kind;
+    private int _stopRecorded;
 
     private TestHost(WebApplication app, CapturingSink logs)
     {
@@ -39,32 +42,47 @@ public sealed class TestHost : IAsyncDisposable
         Action<IServiceCollection>? configureServices = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
-        builder.WebHost.UseTestServer();
-        builder.Configuration.Sources.Clear();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var startedUtc = DateTime.UtcNow;
+        var begin = Stopwatch.GetTimestamp();
+        long? built = null, startupDone = null, started = null;
+        var kind = settings.GetValueOrDefault("Database:Provider");
+        try
         {
-            ["Paths:Config"] = Path.Combine(root, "config"),
-            ["Paths:Cache"] = Path.Combine(root, "cache"),
-            ["Paths:Transcode"] = Path.Combine(root, "transcode"),
-        });
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.AddSnugshelf();
-        var logs = new CapturingSink();
-        builder.Services.AddSingleton<ILogEventSink>(logs);
-        builder.Services.AddFastPasswordHashing();
-        configureServices?.Invoke(builder.Services);
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+            builder.WebHost.UseTestServer();
+            builder.Configuration.Sources.Clear();
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Paths:Config"] = Path.Combine(root, "config"),
+                ["Paths:Cache"] = Path.Combine(root, "cache"),
+                ["Paths:Transcode"] = Path.Combine(root, "transcode"),
+            });
+            builder.Configuration.AddInMemoryCollection(settings);
+            builder.AddSnugshelf();
+            var logs = new CapturingSink();
+            builder.Services.AddSingleton<ILogEventSink>(logs);
+            builder.Services.AddFastPasswordHashing();
+            configureServices?.Invoke(builder.Services);
 
-        var app = builder.Build();
-        app.UseSnugshelf();
-        var host = new TestHost(app, logs);
-        host.ExitCode = await StartupSequence.RunAsync(app.Services, cancellationToken);
-        if (host.ExitCode == ExitCodes.Ok)
-        {
-            await app.StartAsync(cancellationToken);
-            host._started = true;
+            var app = builder.Build();
+            built = Stopwatch.GetTimestamp();
+            TestRunTimings.HostBuilt();
+            app.UseSnugshelf();
+            var host = new TestHost(app, logs) { _kind = kind };
+            host.ExitCode = await StartupSequence.RunAsync(app.Services, cancellationToken);
+            startupDone = Stopwatch.GetTimestamp();
+            if (host.ExitCode == ExitCodes.Ok)
+            {
+                await app.StartAsync(cancellationToken);
+                started = Stopwatch.GetTimestamp();
+                host._started = true;
+            }
+            return host;
         }
-        return host;
+        finally
+        {
+            TestRunTimings.HostStarted(startedUtc, kind, begin, built, startupDone, started);
+        }
     }
 
     /// <summary>Host mit eigenem, am Ende gelöschtem Ordner (für Tests ohne <see cref="TestDatabase"/>).</summary>
@@ -80,9 +98,19 @@ public sealed class TestHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_started)
-            await _app.StopAsync();
-        await _app.DisposeAsync();
+        var stoppedUtc = DateTime.UtcNow;
+        var begin = Stopwatch.GetTimestamp();
+        try
+        {
+            if (_started)
+                await _app.StopAsync();
+            await _app.DisposeAsync();
+        }
+        finally
+        {
+            if (Interlocked.Exchange(ref _stopRecorded, 1) == 0)
+                TestRunTimings.HostStopped(stoppedUtc, _kind, begin);
+        }
         if (_ownedRoot is not null && Directory.Exists(_ownedRoot))
             Directory.Delete(_ownedRoot, recursive: true);
     }

@@ -586,7 +586,8 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_session_from_before_the_migration_reads_role_normal(DatabaseKind kind)
     {
-        using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: migrates to the migration before AddLiveTv first.
+        using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var device = new Device { UserId = SystemUsers.DeletedId, Name = "TV", Platform = "web", CreatedAt = T0, LastSeenAt = T0 };
         var library = new Library { Name = "Movies", Type = "movies", CreatedAt = T0 };
@@ -634,7 +635,8 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_source_position_from_before_the_migration_starts_its_round_at_its_update_time(DatabaseKind kind)
     {
-        using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        // Empty: migrates to the migration before AddSourcePositionRoundStart first.
+        using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var updatedAt = T0.AddHours(5);
         var channel = NewChannel(SystemUsers.DeletedId, 1);
