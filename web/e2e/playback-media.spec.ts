@@ -420,6 +420,8 @@ test('Subtitles: ASS typesetting renders through libass', async ({ browserName }
     logs.push(message.text());
   };
   page.on('console', collect);
+  // Without the fade the overlay is transparent as soon as it is idle: WebKit under CI load stalled the 0.25 s transition.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   try {
     const first = await playIfSupported(medium, 'remux', 'h264', browserName);
     const subtitle = first.subtitleTracks.at(0);
@@ -470,6 +472,7 @@ test('Subtitles: ASS typesetting renders through libass', async ({ browserName }
     await expect(page.getByRole('alert')).toHaveCount(0);
   } finally {
     page.off('console', collect);
+    await page.emulateMedia({ reducedMotion: null });
   }
 });
 
