@@ -164,7 +164,7 @@ backend:fingerprint:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  timeout: 40m   # pg18 ~24 min (2026-12-02, template DBs); host starts slow down within a run (leak in the test process, DEPLOYMENT)
+  timeout: 25m   # pg18 ~16 min (2026-12-02, after the host leak fix: 940 s, max RSS 1.9 GB of 8 GiB)
   variables:
     POSTGRES_PASSWORD: test
     # Testcontainers (PgBouncer, postgres:17) über `docker`, gleiche Werte wie `.dind`. Mapped Ports erscheinen unter
@@ -178,8 +178,8 @@ backend:fingerprint:
     SNUGSHELF_TEST_THREADS: "4"
     # Timing records of the integration test harness (plan 2026-12-02-pg18-diagnosis), kept as artifact.
     SNUGSHELF_TEST_TIMINGS_DIR: "$CI_PROJECT_DIR/diag"
-    # Below the 40m job timeout, so a timed-out script still leaves time for after_script and the artifact upload.
-    RUNNER_SCRIPT_TIMEOUT: 37m
+    # Below the 25m job timeout, so a timed-out script still leaves time for after_script and the artifact upload.
+    RUNNER_SCRIPT_TIMEOUT: 22m
   before_script:
     # Messwerte für die Dauer der Tests: Kerne, CPU-Quote der cgroup, fsync-Latenz des Temp-Ordners (SQLite-Testordner).
     - |
