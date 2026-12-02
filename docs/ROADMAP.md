@@ -369,6 +369,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - **Wave 0 (serial, on `main`):** schema and migrations of both providers for the whole milestone (channels, members, blocks, schedule entries, filler presets, source positions, materialized programs, chapters, item kind `Clip`, library type `clips`, `User.CanCreateChannels`), purge, merge and user deletion participants, contracts in Core, job kind `channel-schedule`, lock key `channel:{id}`, client event `channel`, settings section `LiveTv`, endpoint files, WebUI area `livetv`.
 - **Wave 1 (parallel):** `m6-clips` (library type), `m6-schedule` (engine, materialization, rating, channel API, guide API), `m6-chapters` (chapters at scan and backfill).
 - **Wave 0d (after wave 1, plan `m6-wave0d`):** what both `m6-stitch` and `m6-livehls` need inside one file: session transitions in the session register, play dispatch, module methods, the player page with its engine contract, a playable-channel test rig and E2E helper.
+- **Wave 0e (after wave 0d, plan `m6-wave0e`):** contract gaps the wave 2 drafts found in frozen files: engine host with API access, channel id and play request; `StitchPlay` for programs without an item and the preload lead; Core DTOs of the live HLS viewer routes; the API parts the editors need (live TV options, editor user directory, `canEdit` in the channel summary).
 - **Wave 2 (parallel, after wave 1):** `m6-stitch` (client stitching API and live mode of the WebUI player), `m6-livehls` (shared channel stream), `m6-web` (channel management, schedule and filler editor, EPG grid).
 - **Wave 3:** `m6-iptv` (M3U/XMLTV), depends on `m6-livehls` and the M5 API keys (`m5-devices`).
 
@@ -381,6 +382,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Fillers: pre-, mid- (chapters or every N minutes), post-roll with condition (always, kind change, series change), tail padding to round start times, fallback, channel ident, logo overlay
 - [x] Materialized program window (`LiveTv:HorizonHours`), rebuilt on schedule edits and library changes without cutting the running program, guide API now/next and range
 - [x] Wave 0d Live TV: session transitions in the session register, play dispatch, module methods, player page with engine contract, playable-channel test rig
+- [ ] Wave 0e Live TV: engine host with API access, `StitchPlay` for item-less programs, live HLS viewer DTOs, live TV options, editor user directory and `canEdit` for the editors
 - [ ] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
 - [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
 - [ ] WebUI: channel management, schedule and filler editor, EPG grid over all channels
