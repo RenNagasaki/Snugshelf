@@ -402,7 +402,6 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] CI: trigger the first `mirror:github` by hand, check the snapshot on GitHub, then drop `when: manual`/`allow_failure`; afterwards `ffmpeg:source:github` and `SNUGSHELF_FFMPEG_SOURCE_URL`
 - [ ] CI: the release lock in `license:check` blocks every tag while the mirror is private; switch it off before a 1.0 tag or make the mirror public
 - [ ] CI: `test:server` with Postgres `fsync=off`, measure fsync and CPU, compare the runtime
-- [ ] CI: check the first pipeline after a pure `web/` push (pg18, migrations and openapi skipped, `build:image` starts without them)
 - [ ] CI: measure the `build:image` duration from the second pipeline after the ARG fix in the `Dockerfile` (expected about 90-100 s instead of 270 s) and record it in `docs/DEPLOYMENT.md`
 - [ ] CI: limit `test:server:pg18` with `--max-threads` (e.g. 4 or 6), log CPU pressure before and after the tests, compare the duration
 - [ ] Tests: watch `TranscodeTests` under two parallel `verify.js` runs, whether the macOS throttle change is enough (diagnose `Pauses`/`FragmentAge` in the 503)
