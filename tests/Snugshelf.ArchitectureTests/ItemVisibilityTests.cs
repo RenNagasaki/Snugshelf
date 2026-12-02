@@ -1,10 +1,11 @@
 namespace Snugshelf.ArchitectureTests;
 
 /// <summary>
-/// ARCHITECTURE §10/§11: Was ein User von Items sieht, läuft über <c>VisibleItemsFor</c> (<c>Data/Items/VisibleItems</c>).
-/// Direkt auf <c>db.Items</c> lesen nur die Klassen dieser Liste (dieselbe Liste in DATA_MODEL „Altersfreigabe“). Eine neue
-/// Klasse kommt nur dazu, wenn sie fachlich alles sehen muss (Job, harte Löschung, Scan, Refresh, Admin-Sicht), und nie
-/// eine, die einem User antwortet.
+/// ARCHITECTURE §10/§11: what a user sees of items goes through <c>VisibleItemsFor</c> (<c>Data/Items/VisibleItems</c>).
+/// Only the classes of this list read <c>db.Items</c> directly (the same list is in DATA_MODEL "Age rating"). A new class
+/// joins only when it must see everything by its purpose (job, hard deletion, scan, refresh, admin view), never one that
+/// answers a user, or an item reached through a channel the user may see (M6 wave 0d): <c>ChannelAccess.CanSee</c>
+/// covers the clips through the channel rating, and only the program's own item is reachable.
 /// </summary>
 public class ItemVisibilityTests
 {
@@ -40,6 +41,9 @@ public class ItemVisibilityTests
         ["Snugshelf.Data.LiveTv.LiveTvRows"] = "affected channels and library of purged or merged items, also removed ones (m6-wave0), purge/merge/job",
         ["Snugshelf.Streaming.LiveTv.Schedule.ChannelScheduleBuilder"] = "materializes programs from every item of a source, independent of any viewer (m6-schedule), Job",
         ["Snugshelf.Streaming.LiveTv.Schedule.ChannelRatingCalculator"] = "channel rating over every reachable item and clip, also ones no viewer sees (m6-schedule), Job",
+        // M6 wave 0d: the direct readers of the wave 2 plans, fixed in advance like wave 0; wave 2 adds no other.
+        ["Snugshelf.Streaming.LiveTv.Runs.ChannelRunSources"] = "files of a channel's programs for the shared channel run, independent of any viewer (m6-livehls), run",
+        ["Snugshelf.Streaming.LiveTv.Stitch.ChannelProgramItems"] = "the item of a program the user reached through a channel the user may see, filler clips included, for decide with channelId; ChannelAccess.CanSee covers the clips through the channel rating and only the program's own item is reachable (m6-stitch), user",
         ["Snugshelf.Scanning.Clips.ClipTagService"] = "clip tags from folders and manual tags of clip items (m6-clips), scan/admin and channel creators",
         ["Snugshelf.Scanning.Chapters.ChapterBackfillJob"] = "chapters of every file without a probe marker (m6-chapters), Job",
         ["Snugshelf.Scanning.LibraryScanner"] = "Scan, Job",

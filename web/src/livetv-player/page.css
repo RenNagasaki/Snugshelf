@@ -1,0 +1,36 @@
+/* Area `livetv-player` (M6 wave 0d): page, stage and generic controls; the engines style their own elements in
+   `stitch.css` (m6-stitch) and `liveHls.css` (m6-livehls). */
+.livetv-player {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The picture is always dark, also in the light appearance. */
+.livetv-player-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-input);
+  background: #000000;
+}
+
+.livetv-player-stage[hidden] {
+  display: none;
+}
+
+.livetv-player-stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.livetv-player-controls,
+.livetv-player-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}

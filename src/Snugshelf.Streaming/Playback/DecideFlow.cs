@@ -47,15 +47,14 @@ public sealed class DecideFlow(
             return Fail(400, PlaybackErrors.ProfileInvalid, "Send either subtitleStreamId or subtitleOff.");
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
-        var device = await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == deviceId, cancellationToken).ConfigureAwait(false);
-        if (user is null || user.Disabled || device is null || device.UserId != userId
-            || !Device.AccessAllowed(device.AccessRevokedAt, issuedAtMs))
-            return Fail(401, "auth.token_revoked", "The sign-in is no longer valid.");
+        var fresh = await PlaybackCaller.CheckAsync(db, userId, deviceId, issuedAtMs, cancellationToken).ConfigureAwait(false);
+        if (fresh.Value is not { } known)
+            return PlaybackResult<DecideResponse>.Fail(fresh.Failure!);
+        var (user, device) = known;
 
         var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
-            return Fail(401, "auth.token_revoked", "The sign-in is no longer valid.");
+            return PlaybackResult<DecideResponse>.Fail(PlaybackCaller.Revoked);
         var item = await db.VisibleItemsFor(viewer).Where(i => i.Id == request.ItemId)
             .Select(i => new { i.Id, i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)

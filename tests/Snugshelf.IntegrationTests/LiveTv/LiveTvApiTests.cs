@@ -50,7 +50,7 @@ public sealed class LiveTvApiTests(PostgresFixture postgres)
         new("DELETE", "/api/v1/channels/{id:guid}/logo", $"/channels/{Id}/logo", false, Implemented: true),
         new("GET", "/api/v1/channels/{id:guid}/logo", $"/channels/{Id}/logo?v=abc&st=x", true, Implemented: true),
         new("GET", "/api/v1/channels/{id:guid}/now", $"/channels/{Id}/now", false, Implemented: true),
-        new("POST", "/api/v1/channels/{id:guid}/play", $"/channels/{Id}/play", false, Body.Json),
+        new("POST", "/api/v1/channels/{id:guid}/play", $"/channels/{Id}/play", false, Body.Json, Implemented: true),
         new("GET", "/api/v1/guide", "/guide?from=2026-12-01T00:00:00Z&to=2026-12-01T06:00:00Z", false, Implemented: true),
         new("GET", "/api/v1/filler-presets/", "/filler-presets", false, Implemented: true),
         new("POST", "/api/v1/filler-presets/", "/filler-presets", false, Body.Json, Implemented: true),

@@ -15,6 +15,8 @@ public sealed record StoredStart(PlaybackSession Session, IReadOnlyList<Guid> Re
 /// gleichzeitig), wird einmal wiederholt, danach 409 <see cref="PlaybackErrors.SessionConflict"/>.</item>
 /// <item>Mit <c>sessionId</c>: dieselbe Session bekommt Entscheidung und Version neu, nur offen, derselbe User, dasselbe
 /// Device und dasselbe Item, sonst 409 <see cref="PlaybackErrors.SessionNotReplaceable"/>.</item>
+/// <item>Session transitions (M6 wave 0d): <see cref="OpenAsync"/> shares the end-and-insert path of a start,
+/// <see cref="PromoteAsync"/> and <see cref="SetModeAsync"/> change an open session conditionally.</item>
 /// </list>
 /// Limits prüft das Register vorher unter seiner Sperre je User.
 /// </summary>
@@ -25,7 +27,34 @@ public sealed class PlaybackSessionStore(IDbContextFactory<SnugshelfDbContext> c
         ArgumentNullException.ThrowIfNull(start);
         if (start.SessionId is { } sessionId)
             return await ReplaceDecisionAsync(sessionId, start, cancellationToken).ConfigureAwait(false);
+        return await EndAndInsertAsync(start, PlaybackSessionRole.Normal, null, null, null, cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// Opens a session for <c>ISessionTransitions</c> (M6 wave 0d). The register has validated the policy, so it follows
+    /// from the arguments: <paramref name="advanceFrom"/> set = advance (only that current session of the device ends
+    /// <see cref="SessionEndReason.Advanced"/>, 404 <see cref="PlaybackErrors.SessionNotFound"/> when it is no longer
+    /// open); role <see cref="PlaybackSessionRole.Preloaded"/> = only the device's preloaded session ends
+    /// <see cref="SessionEndReason.Replaced"/>; otherwise every open session of the device ends <c>Replaced</c>.
+    /// </summary>
+    public async Task<PlaybackResult<StoredStart>> OpenAsync(PlaybackStart start, PlaybackSessionRole role, Guid? channelId, Guid? viewerId,
+        Guid? advanceFrom, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        if (start.SessionId is not null)
+            throw new ArgumentException("An open never re-decides an existing session.", nameof(start));
+        return await EndAndInsertAsync(start, role, channelId, viewerId, advanceFrom, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Promotes an open preloaded session of <paramref name="deviceId"/> in one transaction: first the device's current
+    /// session ends <see cref="SessionEndReason.Advanced"/> (index <c>IX_PlaybackSession_OpenPerDevice</c>), then the role
+    /// becomes <see cref="PlaybackSessionRole.Normal"/> conditional on <c>Role = Preloaded AND EndedAt IS NULL</c>, with
+    /// <paramref name="lastStreamedAt"/> when given. <c>null</c> (rolled back) when the role update hits no row; otherwise
+    /// the ids of the ended current sessions.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>?> PromoteAsync(Guid sessionId, Guid deviceId, DateTimeOffset? lastStreamedAt, CancellationToken cancellationToken)
+    {
         for (var attempt = 1; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -33,15 +62,87 @@ public sealed class PlaybackSessionStore(IDbContextFactory<SnugshelfDbContext> c
             var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
             try
             {
-                var replaced = await db.PlaybackSessions.Where(s => s.DeviceId == start.DeviceId && s.EndedAt == null)
+                var current = await db.PlaybackSessions
+                    .Where(s => s.DeviceId == deviceId && s.EndedAt == null && s.Role != PlaybackSessionRole.Preloaded && s.Id != sessionId)
                     .Select(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (current.Count > 0)
+                    await EndAsync(db.PlaybackSessions.Where(s => current.Contains(s.Id) && s.EndedAt == null), SessionEndReason.Advanced, now, cancellationToken).ConfigureAwait(false);
+                var preloaded = db.PlaybackSessions.Where(s => s.Id == sessionId && s.DeviceId == deviceId && s.Role == PlaybackSessionRole.Preloaded
+                    && s.EndedAt == null);
+                var promoted = lastStreamedAt is { } at
+                    ? await preloaded.ExecuteUpdateAsync(u => u
+                        .SetProperty(s => s.Role, PlaybackSessionRole.Normal)
+                        .SetProperty(s => s.LastStreamedAt, SnugshelfDbContext.TruncateToMicroseconds(at))
+                        .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken).ConfigureAwait(false)
+                    : await preloaded.ExecuteUpdateAsync(u => u
+                        .SetProperty(s => s.Role, PlaybackSessionRole.Normal)
+                        .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken).ConfigureAwait(false);
+                if (promoted == 0)
+                    return null;
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return current;
+            }
+            catch (DbUpdateException) when (attempt == 1)
+            {
+            }
+            catch (DbUpdateException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Mode of an open session and the mode inside its <c>Decision</c> JSON (live timeshift, M6 wave 0d). <c>false</c> when
+    /// the session is not open (any more).
+    /// </summary>
+    public async Task<bool> SetModeAsync(Guid sessionId, PlaybackMode mode, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var session = await db.PlaybackSessions.SingleOrDefaultAsync(s => s.Id == sessionId && s.EndedAt == null, cancellationToken).ConfigureAwait(false);
+        if (session is null)
+            return false;
+        session.Mode = mode;
+        if (PlaybackJson.ReadDecision(session.Decision) is { } decision)
+            session.Decision = PlaybackJson.Serialize(decision with { Mode = mode });
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// End and insert in one transaction, shared by <see cref="StartAsync"/> and <see cref="OpenAsync"/>. An index violation
+    /// (a second start of the same device at the same time) is retried once, then 409
+    /// <see cref="PlaybackErrors.SessionConflict"/>; a failure rolls the ends back.
+    /// </summary>
+    private async Task<PlaybackResult<StoredStart>> EndAndInsertAsync(PlaybackStart start, PlaybackSessionRole role, Guid? channelId, Guid? viewerId,
+        Guid? advanceFrom, CancellationToken cancellationToken)
+    {
+        var reason = advanceFrom is null ? SessionEndReason.Replaced : SessionEndReason.Advanced;
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
+            try
+            {
+                var ending = Ending(db.PlaybackSessions, start.DeviceId, role, advanceFrom);
+                var replaced = await ending.Select(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
                 if (replaced.Count > 0)
                 {
-                    await db.PlaybackSessions.Where(s => replaced.Contains(s.Id) && s.EndedAt == null).ExecuteUpdateAsync(u => u
-                        .SetProperty(s => s.EndedAt, now)
-                        .SetProperty(s => s.EndReason, SessionEndReason.Replaced)
-                        .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken).ConfigureAwait(false);
+                    var ended = await EndAsync(db.PlaybackSessions.Where(s => replaced.Contains(s.Id) && s.EndedAt == null), reason, now, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (advanceFrom is not null && ended == 0)
+                        replaced = [];
                 }
+                if (advanceFrom is not null && replaced.Count == 0)
+                    return PlaybackResult<StoredStart>.Fail(404, PlaybackErrors.SessionNotFound, "The session to advance from is no longer open.");
                 var session = new PlaybackSession
                 {
                     UserId = start.UserId,
@@ -54,6 +155,9 @@ public sealed class PlaybackSessionStore(IDbContextFactory<SnugshelfDbContext> c
                     PositionTicks = Math.Max(0, start.PositionTicks ?? 0),
                     StartedAt = now,
                     LastStreamedAt = now,
+                    Role = role,
+                    ChannelId = channelId,
+                    ViewerId = viewerId,
                 };
                 db.PlaybackSessions.Add(session);
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -72,6 +176,21 @@ public sealed class PlaybackSessionStore(IDbContextFactory<SnugshelfDbContext> c
             }
         }
     }
+
+    /// <summary>The open sessions of the device that an open with this role and <paramref name="advanceFrom"/> ends.</summary>
+    private static IQueryable<PlaybackSession> Ending(IQueryable<PlaybackSession> sessions, Guid deviceId, PlaybackSessionRole role, Guid? advanceFrom)
+    {
+        var open = sessions.Where(s => s.DeviceId == deviceId && s.EndedAt == null);
+        if (advanceFrom is { } from)
+            return open.Where(s => s.Id == from && s.Role != PlaybackSessionRole.Preloaded);
+        return role == PlaybackSessionRole.Preloaded ? open.Where(s => s.Role == PlaybackSessionRole.Preloaded) : open;
+    }
+
+    private static Task<int> EndAsync(IQueryable<PlaybackSession> sessions, SessionEndReason reason, DateTimeOffset now, CancellationToken cancellationToken) =>
+        sessions.ExecuteUpdateAsync(u => u
+            .SetProperty(s => s.EndedAt, now)
+            .SetProperty(s => s.EndReason, reason)
+            .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken);
 
     /// <summary>
     /// Offene Sessions für den Start (Platz 11, D32). Sessions mit <c>LastStreamedAt</c> vor <paramref name="idleBefore"/>
@@ -105,10 +224,7 @@ public sealed class PlaybackSessionStore(IDbContextFactory<SnugshelfDbContext> c
         if (reason == SessionEndReason.Timeout)
             return await CloseTimedOut(open, cancellationToken).ConfigureAwait(false) > 0;
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
-        return await open.ExecuteUpdateAsync(u => u
-            .SetProperty(s => s.EndedAt, now)
-            .SetProperty(s => s.EndReason, reason)
-            .SetProperty(s => s.Version, s => s.Version + 1), cancellationToken).ConfigureAwait(false) > 0;
+        return await EndAsync(open, reason, now, cancellationToken).ConfigureAwait(false) > 0;
     }
 
     /// <summary>Grund des Endes einer Session laut DB, <c>null</c> wenn offen oder unbekannt (nach einem verlorenen bedingten Schließen).</summary>

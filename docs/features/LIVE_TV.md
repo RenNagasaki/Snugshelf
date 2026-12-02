@@ -538,8 +538,8 @@ the host wiring.
   `filler_preset.version_conflict` (409). `playback.preload_invalid` is `PlaybackErrors.PreloadInvalid`.
 - Session contracts in own files: `Core/Playback/ILiveSessions.cs` (start, `AdvanceAsync` ends the current session with
   `Advanced` and opens the next in one transaction, resolve a viewer; `m6-livehls`) and `IPreloadSessions.cs` (start
-  preloaded with 409 `playback.preload_invalid`, promote; `m6-stitch`), implemented in new files, not by editing
-  `PlaybackSessionStore`. Sessions count by role from wave 0 on: `SessionSlot.Role`, `SessionRules.Allows(candidate,
+  preloaded with 409 `playback.preload_invalid`, promote; `m6-stitch`), implemented in new files on top of
+  `ISessionTransitions` (wave 0d, see "Wave 0d additions"), never by editing `SessionRegistry` or `PlaybackSessionStore`. Sessions count by role from wave 0 on: `SessionSlot.Role`, `SessionRules.Allows(candidate,
   others, limits, serverMax)`; `Preloaded` counts against no limit, `Live` against `MaxStreams` only.
 - Timeshift counting: a timeshift stream is the viewer's `Live` session with `Mode = Transcode` and counts against
   `MaxStreams`, `MaxTranscodes` and `ServerMaxTranscodes`; a shared-stream viewer has `Mode = Live` and counts against
@@ -567,8 +567,8 @@ the host wiring.
   `Snugshelf.Streaming.LiveTv.Schedule.ChannelScheduleBuilder` and `...ChannelRatingCalculator` (`m6-schedule`),
   `Snugshelf.Scanning.Clips.ClipTagService` (`m6-clips`), `Snugshelf.Scanning.Chapters.ChapterBackfillJob`
   (`m6-chapters`). Unused rows are struck by the M6 follow-up.
-- Known residual overlap: if `m6-stitch` and `m6-livehls` both need a new member on `ISessionRegistry`, the second
-  merge rebases on the first.
+- Known residual overlap: resolved by wave 0d (see "Wave 0d additions"): both plans build on `ISessionTransitions`,
+  neither adds an `ISessionRegistry` member or a store write path.
 
 **German terms:** the glossary in `docs/sprache.md` fixes the words for Live TV, channel, program, guide, schedule
 and filler; every UI text uses them.
@@ -597,6 +597,82 @@ of wave 0.
   API and filler picks and the channel rating use it, nobody writes their own clip query.
 - **Route table (wave 0c):** `LiveTvApiTests` rows carry `Implemented`; a plan flips only its own rows and tests their
   behavior in its own classes.
+
+### Wave 0d additions (2026-12-02)
+
+A serial plan (`m6-wave0d`) after wave 1 and before wave 2 (`m6-stitch`, `m6-livehls`, `m6-web`). It builds what both
+playback plans would otherwise change in the same files. Terms: the **current session** of a device is its open
+session that is not `Preloaded`; a **run slot** is one shared channel run counted as a server transcode.
+
+- **Session transitions:** `ISessionTransitions` (`src/Snugshelf.Streaming/Sessions/ISessionTransitions.cs`,
+  Streaming-internal, the same singleton as `SessionRegistry`) is the only way `IPreloadSessions` (`m6-stitch`) and
+  `ILiveSessions` (`m6-livehls`) open, advance, promote and re-mode sessions:
+  - `OpenAsync(SessionOpen)` with `SessionReplacement`: `Device` (ends every open session of the device `Replaced`,
+    limits by role), `PreloadedOfDevice` (role `Preloaded` only; keeps the current session, replaces an earlier
+    preload, counts against no limit), `Advance` (role `Live` or `Normal` with `AdvanceFrom`; ends that session
+    `Advanced` and inserts the successor in one transaction, so a viewer is never without a session; a second advance
+    from the same ended session with the same `ViewerId` returns the successor without a write; a foreign or
+    preloaded source gives 409 `session_not_replaceable`, an ended one without a successor 404). Invalid combinations
+    throw (`SessionOpenRules.Validate`). The others in every limit check exclude the sessions the call ends.
+  - `PromoteAsync(sessionId)`: a preload becomes the current session, the current one ends `Advanced`. Never refused
+    by a limit: when the current session was dormant the promoted one takes its `LastStreamedAt`; without an open
+    current session `CanActivate` decides, and on a refusal the session is promoted dormant (`LastStreamedAt` at most
+    `now - ActiveStreamSeconds - 1 s`), so `blockedBy=limit` and `Blocked` apply until a slot frees. It never becomes
+    active above a limit. False for a normal, ended or unknown session.
+  - `SetModeAsync(sessionId, mode, maxTranscodes?)`: only for `Live` sessions (others throw), under the user lock
+    with a reservation; `Transcode` checks `MaxTranscodes` and `ServerMaxTranscodes` (429), back to `Live` always
+    passes; mode and decision survive a restart.
+  - `FindByViewer(viewerId)`: the open session of an `l1` viewer, also after a restart.
+  - `TryAcquireRunSlot(key)`/`ReleaseRunSlot(key)`, `SessionRegistry.HeldRunSlots`: each held slot counts as one
+    server transcode in every limit check; unlimited without `ServerMaxTranscodes`.
+  - Promotion triggers (register): the first progress report of a preload (before the report applies), the current
+    session ending `Stopped` by its own user or `Timeout`. An admin stop of the current session ends the preload
+    `Stopped`; `Replaced`, `Revoked` and `Advanced` never promote. A preload strictly older than
+    `LiveTv:PreloadTimeoutSeconds` ends `Timeout` (`EndedAt = LastStreamedAt`) in the `session-timeout` round or at its
+    next liveness check. Re-deciding a session keeps its role (a preload is never refused).
+  - Events: `Advanced` and promotion ends publish `PlaybackSessionChanged` (kind `Replaced`); promotion and mode change
+    publish `DecisionChanged` and a `SessionClientEvent` with the session's actual state.
+- **Play dispatch:** `POST /channels/{id}/play` (`ChannelPlayEndpoints`) checks the caller with
+  `PlaybackCaller.CheckAsync` (shared with `decide`, D56: 401 `auth.token_revoked` before any handler), answers 404
+  identically for unknown and hidden channels, takes the mode from `request.mode` ?? the channel's `Playback`
+  (`Default` follows `ServerSettings.LiveTvDefaultPlayback`) and calls the last registered `IChannelPlayHandler` of
+  that mode; none gives 501 `request.not_implemented`. The body is optional; 503 is declared. Plans register their
+  handler in `StitchModule.AddSnugshelfLiveTvStitch` (`LiveTv/Stitch/`) or `LiveHlsModule.AddSnugshelfLiveHls`
+  (`LiveTv/Runs/`), both called right after `AddSnugshelfLiveTvSchedule`.
+- **Direct item readers** pre-registered in `ItemVisibilityTests`: `Snugshelf.Streaming.LiveTv.Runs.ChannelRunSources`
+  (`m6-livehls`: files of a channel's programs for the shared run, independent of any viewer) and
+  `Snugshelf.Streaming.LiveTv.Stitch.ChannelProgramItems` (`m6-stitch`: the item of a program, filler clips included,
+  for `decide` with `channelId`). **Decision (wave 0d):** `ChannelProgramItems` is the one direct reader that answers a
+  user: an item reached through a channel the viewer may see. `ChannelAccess.CanSee` covers the clips through the
+  channel rating and only the program's own item is reachable. `m6-stitch` needs it because the viewer usually has no
+  access to the clips library.
+- **Test rig:** `tests/Snugshelf.IntegrationTests/LiveTv/Play/LivePlayRig.cs` on the `AuthHost` `FakeTimeProvider`:
+  signed-in admin and a second user (movie library only, tokens refreshed), three generated movies (20 s MP4, 30 s and
+  40 s MKV), a clips library with a 3 s clip tagged `bumper`, a channel with one all-day block and a channel-wide
+  post-roll preset, extended through the real `channel-schedule` job (program 0 = movie A from `Epoch`). Helpers
+  `NowAsync`, `PlayAsync` (optional body, client address via header `X-Test-Client-Ip`, loopback by default),
+  `ProgramAtAsync`, `ProgramsAsync`, `AdvanceClockToAsync` (forward only); a service callback registers a plan's play
+  handler.
+- **Player page and engine contract:** `web/src/pages/livetv-player.tsx` calls `play`, mounts the engine of the
+  response mode through `LiveEngineFactory` (`web/src/livetv-player/engine.ts`) and shows every state; it owns re-play
+  on `revoked`, the end states, pause/resume and "Back to live" (shown in `timeshift` with `canGoLive`). `LiveChrome`
+  (stitch) adds live badge, now/next, channel up/down, mute and the logo overlay, never a second pause control.
+  Measurement attributes for the exit criterion: `data-shown-at`, `data-sampled-at`, `data-first-frame-at`,
+  `data-play-requested-at`, updated together.
+- **E2E:** projects `<run>-livetv-setup` (after `<run>-cleanup`, one library on a sibling media folder),
+  `<run>-livetv` and `<run>-livetv-webkit`; helper `web/e2e/livetv.ts` (`createChannel`, `expectShownNearPlanned`,
+  `coldStartMs`); each plan owns its spec (`livetv-stitch.spec.ts`, `livetv-livehls.spec.ts`).
+
+**Ownership in wave 2:**
+
+| Owner | Files |
+|---|---|
+| Frozen | `ISessionTransitions.cs`, `SessionRegistry.cs`, `SessionRules.cs`, `PlaybackSessionStore.cs`, `PlaybackCaller.cs`, `ChannelPlayEndpoints.cs`, `ItemVisibilityTests.cs`, `LivePlayRig.cs`, `ClientAddressFilter.cs`, `SessionStoreHook.cs`, `PlaybackHarness*`, `web/src/livetv-player/engine.ts`, the page, `page.css` and `page.test.tsx`, `web/e2e/livetv.ts`, `web/e2e/livetv.setup.ts`, `web/playwright.config.ts` |
+| `m6-stitch` | `stitch.ts`, `LiveChrome.tsx`, `stitch.css`, `livetv-player.json`, `livetv-stitch.spec.ts`, `LiveTv/Stitch/**`, `web/src/player/**` except `hls.ts`, `DecideFlow.cs` (decide), `Core/Playback/PlaybackApi.cs` (decide request) |
+| `m6-livehls` | `liveHls.ts`, `liveHls.css`, `livetv-live.json`, `livetv-livehls.spec.ts`, `LiveTv/Runs/**`, `web/src/player/hls.ts` (a separate `LiveHlsLike`/`loadLiveHls`, `HlsLike` unchanged), `MediaSessionFilter`, `LiveStreamEndpoints`, `Core/Security/MediaUrls.cs` (`l1`) |
+| `m6-web` | `web/src/livetv/**`, `livetv.json`, its routes, the settings and user pages |
+
+New test helpers go into each plan's own files.
 
 ### Entities (both providers, one migration `AddLiveTv`)
 
@@ -991,11 +1067,12 @@ session; nothing new.
     `IChannelSchedule`, `IChannelRuns`, `IChannelPlayHandler`, `IChannelScheduleRequests`, job parameters;
     `LiveTvViews.cs`: DTOs; `ChannelAccess.cs`).
   - The engine belongs to `m6-schedule` (`src/Snugshelf.Streaming/LiveTv/Schedule/`, module notes in its
-    `CLAUDE.md`); channel runs belong to `m6-livehls` (folder `src/Snugshelf.Streaming/LiveTv/`).
+    `CLAUDE.md`); client stitching to `m6-stitch` (`src/Snugshelf.Streaming/LiveTv/Stitch/`), channel runs to `m6-livehls`
+    (`src/Snugshelf.Streaming/LiveTv/Runs/`).
 - **WebUI** (D136): area `livetv` (`web/src/livetv/`, route `/livetv`, channel list, guide and the admin and owner
-  editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, `m6-stitch`, with
-  `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`). Both are placeholders without a navigation entry
-  after wave 0. Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
+  editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, page and engine contract frozen
+  after wave 0d, `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`, ownership in "Wave 0d additions").
+  Neither has a navigation entry yet. Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
 
 ### Exit criterion "tune-in within 1 s"
 

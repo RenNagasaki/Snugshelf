@@ -1,6 +1,22 @@
 {
   "livetvPlayer": {
     "title": "Watch channel",
-    "placeholder": "The current program of this channel will play here soon."
+    "loading": "Tuning in …",
+    "unavailable": "This channel cannot be played here yet.",
+    "gone": "This channel is gone or you cannot see it any more.",
+    "pending": "No program is set for this time yet. Try again in a moment.",
+    "failed": "The channel could not be played. Try again.",
+    "retry": "Try again",
+    "ended": {
+      "stopped": "Watching this channel was stopped.",
+      "replaced": "Another playback took over on this device.",
+      "limit": "The playback limit is reached. Stop another playback, then try again.",
+      "revoked": "Your sign-in has ended. Please sign in again."
+    },
+    "controls": {
+      "label": "Channel controls",
+      "pause": "Pause",
+      "resume": "Resume"
+    }
   }
 }

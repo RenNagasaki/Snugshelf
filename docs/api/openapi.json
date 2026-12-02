@@ -2095,7 +2095,7 @@
           "livetv"
         ],
         "summary": "Tune in to a channel on the device of the access token. Live HLS answers live (viewer id and signed playlist URL), client stitching answers stitch (the current program and the decide result of its session at the planned offset).",
-        "description": "mode overrides the effective playback mode, profile picks a live HLS profile, deviceProfile is required for client stitching. 404 channel.not_found. 409 livetv.bitrate_limit (no profile below maxRemoteBitrate). 429 playback.limit_reached, livetv.capacity (no channel run can start).",
+        "description": "The body is optional, every field too. mode overrides the effective playback mode, profile picks a live HLS profile, deviceProfile is required for client stitching. 401 auth.token_revoked (user disabled, device revoked). 404 channel.not_found. 409 livetv.bitrate_limit (no profile below maxRemoteBitrate). 429 playback.limit_reached, livetv.capacity (no channel run can start). 501 request.not_implemented (the effective mode is not available). 503 channel.schedule_pending (no program at the server time yet, a channel-schedule job is enqueued).",
         "operationId": "playChannel",
         "parameters": [
           {
@@ -2112,11 +2112,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChannelPlayRequest"
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChannelPlayRequest"
+                  }
+                ]
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2171,6 +2177,16 @@
           },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -65,6 +65,13 @@ public static class SessionRules
             && !Reached(serverMaxTranscodes, counted.Count(IsTranscode));
     }
 
+    /// <summary>
+    /// An unpromoted preloaded session ends <c>Timeout</c> once <c>StartedAt + LiveTv:PreloadTimeoutSeconds</c> lies before
+    /// <paramref name="now"/> (exactly at the limit it is still open).
+    /// </summary>
+    public static bool PreloadExpired(DateTimeOffset startedAt, int timeoutSeconds, DateTimeOffset now) =>
+        startedAt + TimeSpan.FromSeconds(timeoutSeconds) < now;
+
     private static bool IsTranscode(SessionSlot slot) => slot.Mode == PlaybackMode.Transcode;
 
     private static bool Reached(int? limit, int count) => limit is > 0 && count >= limit.Value;

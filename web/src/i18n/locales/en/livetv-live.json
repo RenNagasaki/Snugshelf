@@ -1,0 +1,8 @@
+{
+  "livetvPlayer": {
+    "live": {
+      "backToLive": "Back to live",
+      "timeshiftStarting": "Starting timeshift …"
+    }
+  }
+}

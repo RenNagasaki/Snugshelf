@@ -3,6 +3,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Playback;
+using Snugshelf.Data;
 using Snugshelf.Data.Playback;
 
 namespace Snugshelf.Streaming.Sessions;
@@ -21,6 +22,10 @@ namespace Snugshelf.Streaming.Sessions;
 /// <see cref="CheckAsync"/>). Eine offene Session desselben Devices zählt beim Start nicht mit (H-3).</item>
 /// <item>Events (<see cref="PlaybackSessionChanged"/>, Client-Event <c>session</c>) erst nach dem Commit und außerhalb von
 /// <c>_gate</c>, aber noch unter der Sperre je User (M-3).</item>
+/// <item>Transitions (<see cref="ISessionTransitions"/>, M6 wave 0d): open with a role and a replacement policy, promote a
+/// preloaded session, change the mode of a live session, run slots of shared channel runs. Promotion triggers: the first
+/// progress of a preload, the end of the current session by <c>Stopped</c> (own user) or <c>Timeout</c>; an admin stop
+/// ends the device's preload <c>Stopped</c>. A preload older than <c>LiveTv:PreloadTimeoutSeconds</c> ends <c>Timeout</c>.</item>
 /// </list>
 /// </summary>
 public sealed class SessionRegistry(
@@ -28,14 +33,18 @@ public sealed class SessionRegistry(
     IPlaybackWriteBuffer buffer,
     IEventBus events,
     SnugshelfSettings settings,
-    TimeProvider time) : ISessionRegistry
+    TimeProvider time) : ISessionRegistry, ISessionTransitions
 {
+    /// <summary>A shared channel run counts as one transcode server-wide and against no user.</summary>
+    private static readonly SessionSlot RunSlot = new(Guid.Empty, PlaybackMode.Transcode, PlaybackSessionRole.Normal);
+
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, OpenSession> _open = [];
     private readonly ConcurrentDictionary<Guid, EndedSession> _ended = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _userLocks = new();
     private readonly ConcurrentDictionary<Guid, UserLimits> _limits = new();
     private readonly List<Reservation> _reserved = [];
+    private readonly HashSet<string> _runSlots = new(StringComparer.Ordinal);
 
     private PlaybackSettings Playback => settings.Playback;
 
@@ -52,21 +61,22 @@ public sealed class SessionRegistry(
             {
                 var decision = PlaybackJson.ReadDecision(session.Decision) ?? new PlaybackDecision(session.Mode, [], null, null, null, false);
                 var loaded = new OpenSession(session.Id, session.UserId, session.DeviceId, session.ItemId, session.MediaVersionId, decision,
-                    session.IsRemote, session.PositionTicks, session.StartedAt, session.LastStreamedAt, session.PausedSince, session.Role);
+                    session.IsRemote, session.PositionTicks, session.StartedAt, session.LastStreamedAt, session.PausedSince, session.Role,
+                    session.ChannelId, session.ViewerId);
                 _open[session.Id] = loaded with { Reported = StateOf(loaded, now) };
             }
         }
         foreach (var session in ended)
         {
-            _ended.TryAdd(session.Id, new EndedSession(session.UserId, session.ItemId, session.Mode, session.EndReason ?? SessionEndReason.Revoked,
-                session.EndedAt ?? now));
+            _ended.TryAdd(session.Id, new EndedSession(session.UserId, session.DeviceId, session.ItemId, session.Mode,
+                session.EndReason ?? SessionEndReason.Revoked, session.EndedAt ?? now, session.ViewerId));
         }
     }
 
     public async Task<PlaybackResult<SessionStarted>> StartOrReplaceAsync(PlaybackStart start, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(start);
-        var gate = _userLocks.GetOrAdd(start.UserId, _ => new SemaphoreSlim(1, 1));
+        var gate = UserLock(start.UserId);
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -89,10 +99,10 @@ public sealed class SessionRegistry(
                 }
                 // Die eigene Session und jede offene desselben Devices (endet mit Replaced) zählen nicht mit (H-3).
                 var others = ActiveSlots(now, o => o.DeviceId != start.DeviceId);
-                if (!SessionRules.Allows(new SessionSlot(start.UserId, start.Decision.Mode, PlaybackSessionRole.Normal), others, limits,
-                        Playback.ServerMaxTranscodes))
+                var role = previous?.Role ?? PlaybackSessionRole.Normal;
+                if (!SessionRules.Allows(new SessionSlot(start.UserId, start.Decision.Mode, role), others, limits, Playback.ServerMaxTranscodes))
                     return LimitReached<SessionStarted>();
-                reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode, PlaybackSessionRole.Normal);
+                reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode, role);
                 _reserved.Add(reservation);
             }
 
@@ -127,7 +137,7 @@ public sealed class SessionRegistry(
                 var current = previous is not null && _open.TryGetValue(row.Id, out var open) ? open : previous;
                 session = new OpenSession(row.Id, row.UserId, row.DeviceId, row.ItemId, row.MediaVersionId, start.Decision, row.IsRemote,
                     start.PositionTicks is { } position ? Math.Max(0, position) : current?.PositionTicks ?? row.PositionTicks,
-                    row.StartedAt, now, current?.PausedSince ?? row.PausedSince, row.Role, Reported: SessionState.Active);
+                    row.StartedAt, now, current?.PausedSince ?? row.PausedSince, row.Role, row.ChannelId, row.ViewerId, Reported: SessionState.Active);
                 _open[row.Id] = session;
                 kind = value.Kind;
             }
@@ -152,12 +162,12 @@ public sealed class SessionRegistry(
         bool blocked = false;
         lock (_gate)
         {
-            if (_open.TryGetValue(sessionId, out open) && !SessionRules.IsIdle(Playback, open.LastStreamedAt, now))
+            if (_open.TryGetValue(sessionId, out open) && !TimedOut(open, now))
                 blocked = StateOf(open, now) == SessionState.Dormant && !CanActivate(open, now);
         }
         if (open is not null)
         {
-            if (SessionRules.IsIdle(Playback, open.LastStreamedAt, now))
+            if (TimedOut(open, now))
                 return CloseIdleOneAsync(open, cancellationToken);
             return ValueTask.FromResult(new SessionLiveness(blocked ? SessionLivenessState.Blocked : SessionLivenessState.Alive, open.UserId, null));
         }
@@ -229,6 +239,11 @@ public sealed class SessionRegistry(
     {
         // Eine idle Session schließt die Prüfung selbst (Timeout), danach antwortet sie mit state=ended.
         await CheckAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        bool preloaded;
+        lock (_gate)
+            preloaded = _open.TryGetValue(sessionId, out var candidate) && candidate.UserId == userId && candidate.Role == PlaybackSessionRole.Preloaded;
+        if (preloaded)
+            await PromoteAsync(sessionId, cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
         var position = Math.Max(0, positionTicks);
         OpenSession updated;
@@ -257,7 +272,14 @@ public sealed class SessionRegistry(
         if (open is null || (open.UserId != userId && !isAdmin))
             return EndedOrNotFound(sessionId, userId, isAdmin);
         await buffer.FlushAsync(cancellationToken).ConfigureAwait(false);
-        await CloseAsync(open, SessionEndReason.Stopped, cancellationToken).ConfigureAwait(false);
+        var reason = await CloseAsync(open, SessionEndReason.Stopped, cancellationToken).ConfigureAwait(false);
+        if (reason == SessionEndReason.Stopped && open.Role != PlaybackSessionRole.Preloaded)
+        {
+            if (open.UserId == userId)
+                await PromotePreloadOfAsync(open.DeviceId, cancellationToken).ConfigureAwait(false);
+            else if (PreloadOf(open.DeviceId) is { } preload)
+                await CloseAsync(preload, SessionEndReason.Stopped, cancellationToken).ConfigureAwait(false);
+        }
         return EndedOrNotFound(sessionId, userId, isAdmin);
     }
 
@@ -286,7 +308,7 @@ public sealed class SessionRegistry(
         {
             foreach (var open in _open.Values.ToList())
             {
-                if (SessionRules.IsIdle(Playback, open.LastStreamedAt, now))
+                if (TimedOut(open, now))
                     continue;
                 var state = StateOf(open, now);
                 if (state == open.Reported)
@@ -295,16 +317,27 @@ public sealed class SessionRegistry(
                 _open[open.SessionId] = updated;
                 changed.Add(updated);
             }
-            idle = [.. _open.Values.Where(o => SessionRules.IsIdle(Playback, o.LastStreamedAt, now))];
+            idle = [.. _open.Values.Where(o => TimedOut(o, now))];
         }
         foreach (var session in changed)
             events.Publish(new SessionClientEvent(session.UserId, session.SessionId, session.ItemId, session.Reported));
 
-        foreach (var open in idle)
+        var closed = 0;
+        foreach (var candidate in idle)
+        {
+            OpenSession? open;
+            lock (_gate)
+            {
+                // A promotion earlier in this loop turns a timed-out preload into a current session.
+                if (!_open.TryGetValue(candidate.SessionId, out open) || !TimedOut(open, time.GetUtcNow()))
+                    continue;
+            }
             await CloseIdleOneAsync(open, cancellationToken).ConfigureAwait(false);
+            closed++;
+        }
         foreach (var (id, ended) in _ended.Where(e => now - e.Value.EndedAt > IdleLimit).ToList())
             _ended.TryRemove(new KeyValuePair<Guid, EndedSession>(id, ended));
-        return idle.Count;
+        return closed;
     }
 
     public IReadOnlyList<ActiveSession> Snapshot()
@@ -320,11 +353,307 @@ public sealed class SessionRegistry(
             return _open.TryGetValue(sessionId, out var open) ? Active(open, time.GetUtcNow()) : null;
     }
 
+    public async Task<PlaybackResult<SessionStarted>> OpenAsync(SessionOpen open, CancellationToken cancellationToken)
+    {
+        SessionOpenRules.Validate(open);
+        var start = open.Start;
+        var gate = UserLock(start.UserId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var limits = new UserLimits(start.MaxStreams, start.MaxTranscodes);
+            _limits[start.UserId] = limits;
+            var now = time.GetUtcNow();
+            Reservation reservation;
+            lock (_gate)
+            {
+                if (open.AdvanceFrom is { } from && AdvanceRefusal(open, from) is { } refusal)
+                    return refusal;
+                var others = ActiveSlots(now, o => !EndedBy(o, open));
+                if (!SessionRules.Allows(new SessionSlot(start.UserId, start.Decision.Mode, open.Role), others, limits, Playback.ServerMaxTranscodes))
+                    return LimitReached<SessionStarted>();
+                reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode, open.Role);
+                _reserved.Add(reservation);
+            }
+
+            PlaybackResult<StoredStart> stored;
+            try
+            {
+                stored = await store.OpenAsync(start, open.Role, open.ChannelId, open.ViewerId, open.AdvanceFrom, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (_gate)
+                    _reserved.Remove(reservation);
+                throw;
+            }
+
+            var reason = open.Replace == SessionReplacement.Advance ? SessionEndReason.Advanced : SessionEndReason.Replaced;
+            var ended = new List<OpenSession>();
+            OpenSession session;
+            StoredStart value;
+            lock (_gate)
+            {
+                _reserved.Remove(reservation);
+                if (stored.Value is null)
+                    return PlaybackResult<SessionStarted>.Fail(stored.Failure!);
+                value = stored.Value;
+                now = time.GetUtcNow();
+                var row = value.Session;
+                session = new OpenSession(row.Id, row.UserId, row.DeviceId, row.ItemId, row.MediaVersionId, start.Decision, row.IsRemote,
+                    row.PositionTicks, row.StartedAt, now, null, row.Role, row.ChannelId, row.ViewerId, Reported: SessionState.Active);
+                // Ending and opening in one block, so FindByViewer never sees a gap during an advance.
+                foreach (var id in value.Replaced)
+                {
+                    if (RemoveOpen(id, reason, now) is { } removed)
+                        ended.Add(removed);
+                }
+                _open[row.Id] = session;
+            }
+            foreach (var removed in ended)
+                PublishEnded(removed, reason, PlaybackSessionChangeKind.Replaced);
+            events.Publish(new PlaybackSessionChanged(session.SessionId, PlaybackSessionChangeKind.Started));
+            events.Publish(new SessionClientEvent(session.UserId, session.SessionId, session.ItemId, SessionState.Active));
+            return PlaybackResult<SessionStarted>.Ok(new SessionStarted(session.SessionId, session.PositionTicks, value.Kind));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async Task<bool> PromoteAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        OpenSession? preload;
+        lock (_gate)
+            _open.TryGetValue(sessionId, out preload);
+        if (preload is null || preload.Role != PlaybackSessionRole.Preloaded)
+            return false;
+        var gate = UserLock(preload.UserId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // The DB must hold the last activity before a dormant current session hands its LastStreamedAt over.
+            await buffer.FlushAsync(cancellationToken).ConfigureAwait(false);
+            DateTimeOffset? takeOver = null;
+            lock (_gate)
+            {
+                if (!_open.TryGetValue(sessionId, out preload) || preload.Role != PlaybackSessionRole.Preloaded)
+                    return false;
+                var now = time.GetUtcNow();
+                if (CurrentOf(preload.DeviceId) is { } current)
+                {
+                    if (StateOf(current, now) == SessionState.Dormant)
+                        takeOver = current.LastStreamedAt;
+                }
+                else if (!CanActivate(preload with { Role = PlaybackSessionRole.Normal }, now))
+                {
+                    // No slot to take over: promoted as dormant, so blockedBy=limit applies until a slot frees up.
+                    var dormant = SnugshelfDbContext.TruncateToMicroseconds(now - TimeSpan.FromSeconds(Playback.ActiveStreamSeconds + 1));
+                    takeOver = dormant < preload.LastStreamedAt ? dormant : preload.LastStreamedAt;
+                }
+            }
+
+            var advanced = await store.PromoteAsync(sessionId, preload.DeviceId, takeOver, cancellationToken).ConfigureAwait(false);
+            if (advanced is null)
+                return false;
+
+            var ended = new List<OpenSession>();
+            OpenSession? promoted = null;
+            SessionState state = SessionState.Active;
+            lock (_gate)
+            {
+                var now = time.GetUtcNow();
+                foreach (var id in advanced)
+                {
+                    if (RemoveOpen(id, SessionEndReason.Advanced, now) is { } removed)
+                        ended.Add(removed);
+                }
+                if (_open.TryGetValue(sessionId, out var still))
+                {
+                    promoted = still with { Role = PlaybackSessionRole.Normal, LastStreamedAt = takeOver ?? still.LastStreamedAt };
+                    state = StateOf(promoted, now);
+                    promoted = promoted with { Reported = state };
+                    _open[sessionId] = promoted;
+                }
+            }
+            foreach (var removed in ended)
+                PublishEnded(removed, SessionEndReason.Advanced, PlaybackSessionChangeKind.Replaced);
+            if (promoted is not null)
+            {
+                events.Publish(new PlaybackSessionChanged(promoted.SessionId, PlaybackSessionChangeKind.DecisionChanged));
+                events.Publish(new SessionClientEvent(promoted.UserId, promoted.SessionId, promoted.ItemId, state));
+            }
+            return true;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async Task<PlaybackResult<SessionStarted>> SetModeAsync(Guid sessionId, PlaybackMode mode, int? maxTranscodes, CancellationToken cancellationToken)
+    {
+        OpenSession? open;
+        lock (_gate)
+            _open.TryGetValue(sessionId, out open);
+        if (open is null)
+            return SessionNotFound<SessionStarted>();
+        if (open.Role != PlaybackSessionRole.Live)
+            throw new ArgumentException($"Only a live session changes its mode, this one is {open.Role}.", nameof(sessionId));
+        var gate = UserLock(open.UserId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var limits = _limits.GetValueOrDefault(open.UserId);
+            if (maxTranscodes is not null)
+            {
+                limits = limits with { MaxTranscodes = maxTranscodes };
+                _limits[open.UserId] = limits;
+            }
+            Reservation reservation;
+            lock (_gate)
+            {
+                if (!_open.TryGetValue(sessionId, out open))
+                    return SessionNotFound<SessionStarted>();
+                // Back to the shared stream never needs more than the session already holds.
+                if (mode != PlaybackMode.Live && !SessionRules.Allows(new SessionSlot(open.UserId, mode, open.Role),
+                        ActiveSlots(time.GetUtcNow(), o => o.SessionId != sessionId), limits, Playback.ServerMaxTranscodes))
+                    return LimitReached<SessionStarted>();
+                reservation = new Reservation(open.UserId, open.DeviceId, mode, open.Role);
+                _reserved.Add(reservation);
+            }
+
+            bool stored;
+            try
+            {
+                stored = await store.SetModeAsync(sessionId, mode, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (_gate)
+                    _reserved.Remove(reservation);
+                throw;
+            }
+
+            OpenSession changed;
+            SessionState state;
+            lock (_gate)
+            {
+                _reserved.Remove(reservation);
+                if (!stored || !_open.TryGetValue(sessionId, out var current))
+                    return SessionNotFound<SessionStarted>();
+                changed = current with { Decision = current.Decision with { Mode = mode } };
+                _open[sessionId] = changed;
+                state = StateOf(changed, time.GetUtcNow());
+            }
+            events.Publish(new PlaybackSessionChanged(sessionId, PlaybackSessionChangeKind.DecisionChanged));
+            events.Publish(new SessionClientEvent(changed.UserId, sessionId, changed.ItemId, state));
+            return PlaybackResult<SessionStarted>.Ok(new SessionStarted(sessionId, changed.PositionTicks, PlaybackSessionChangeKind.DecisionChanged));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public Guid? FindByViewer(Guid viewerId)
+    {
+        lock (_gate)
+            return _open.Values.FirstOrDefault(o => o.ViewerId == viewerId)?.SessionId;
+    }
+
+    public bool TryAcquireRunSlot(string key)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        lock (_gate)
+        {
+            if (_runSlots.Contains(key))
+                return true;
+            if (!SessionRules.Allows(RunSlot, ActiveSlots(time.GetUtcNow(), _ => true), new UserLimits(null, null), Playback.ServerMaxTranscodes))
+                return false;
+            _runSlots.Add(key);
+            return true;
+        }
+    }
+
+    public void ReleaseRunSlot(string key)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        lock (_gate)
+            _runSlots.Remove(key);
+    }
+
+    /// <summary>Keys of the held run slots (for tests).</summary>
+    public IReadOnlyCollection<string> HeldRunSlots
+    {
+        get
+        {
+            lock (_gate)
+                return [.. _runSlots.Order(StringComparer.Ordinal)];
+        }
+    }
+
+    private SemaphoreSlim UserLock(Guid userId) => _userLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+
+    /// <summary>Under <c>_gate</c>: does this open end <paramref name="session"/>?</summary>
+    private static bool EndedBy(OpenSession session, SessionOpen open) => open.Replace switch
+    {
+        SessionReplacement.Device => session.DeviceId == open.Start.DeviceId,
+        SessionReplacement.PreloadedOfDevice => session.DeviceId == open.Start.DeviceId && session.Role == PlaybackSessionRole.Preloaded,
+        _ => session.SessionId == open.AdvanceFrom,
+    };
+
+    /// <summary>
+    /// Under <c>_gate</c>: 409 for another user's or device's session (or a preloaded one), 404 for an ended one, the
+    /// viewer's successor for a session an earlier advance of the same viewer ended, <c>null</c> to go on.
+    /// </summary>
+    private PlaybackResult<SessionStarted>? AdvanceRefusal(SessionOpen open, Guid from)
+    {
+        var start = open.Start;
+        if (_open.TryGetValue(from, out var current))
+        {
+            return current.UserId == start.UserId && current.DeviceId == start.DeviceId && current.Role != PlaybackSessionRole.Preloaded
+                ? null
+                : NotReplaceable();
+        }
+        if (FindEnded(from) is not { } ended)
+            return SessionNotFound<SessionStarted>();
+        if (ended.UserId != start.UserId || ended.DeviceId != start.DeviceId)
+            return NotReplaceable();
+        if (ended.Reason == SessionEndReason.Advanced && open.ViewerId is { } viewer && ended.ViewerId == viewer
+            && _open.Values.FirstOrDefault(o => o.ViewerId == viewer) is { } successor)
+            return PlaybackResult<SessionStarted>.Ok(new SessionStarted(successor.SessionId, successor.PositionTicks, PlaybackSessionChangeKind.Replaced));
+        return SessionNotFound<SessionStarted>();
+
+        static PlaybackResult<SessionStarted> NotReplaceable() => PlaybackResult<SessionStarted>.Fail(409, PlaybackErrors.SessionNotReplaceable,
+            "This session cannot be advanced by this device.");
+    }
+
+    /// <summary>Under <c>_gate</c>: the device's open session that is not preloaded.</summary>
+    private OpenSession? CurrentOf(Guid deviceId) =>
+        _open.Values.FirstOrDefault(o => o.DeviceId == deviceId && o.Role != PlaybackSessionRole.Preloaded);
+
+    private OpenSession? PreloadOf(Guid deviceId)
+    {
+        lock (_gate)
+            return _open.Values.FirstOrDefault(o => o.DeviceId == deviceId && o.Role == PlaybackSessionRole.Preloaded);
+    }
+
+    /// <summary>After the current session ended <c>Stopped</c> by its user or <c>Timeout</c>: the device's preload takes over.</summary>
+    private async Task PromotePreloadOfAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        if (PreloadOf(deviceId) is { } preload && !TimedOut(preload, time.GetUtcNow()))
+            await PromoteAsync(preload.SessionId, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<SessionLiveness> CloseIdleOneAsync(OpenSession open, CancellationToken cancellationToken)
     {
         // EndedAt = LastStreamedAt der DB (M-2): vorher den Puffer schreiben, damit die DB die letzte Aktivität kennt.
         await buffer.FlushAsync(cancellationToken).ConfigureAwait(false);
         var reason = await CloseAsync(open, SessionEndReason.Timeout, cancellationToken).ConfigureAwait(false);
+        if (reason == SessionEndReason.Timeout && open.Role != PlaybackSessionRole.Preloaded)
+            await PromotePreloadOfAsync(open.DeviceId, cancellationToken).ConfigureAwait(false);
         return new SessionLiveness(SessionLivenessState.Ended, open.UserId, reason);
     }
 
@@ -354,7 +683,7 @@ public sealed class SessionRegistry(
     {
         if (!_open.Remove(sessionId, out var open))
             return null;
-        _ended.TryAdd(sessionId, new EndedSession(open.UserId, open.ItemId, open.Decision.Mode, reason, now));
+        _ended.TryAdd(sessionId, new EndedSession(open.UserId, open.DeviceId, open.ItemId, open.Decision.Mode, reason, now, open.ViewerId));
         return open;
     }
 
@@ -370,6 +699,7 @@ public sealed class SessionRegistry(
         var slots = _open.Values.Where(o => include(o) && StateOf(o, now) == SessionState.Active)
             .Select(Slot).ToList();
         slots.AddRange(_reserved.Select(r => new SessionSlot(r.UserId, r.Mode, r.Role)));
+        slots.AddRange(_runSlots.Select(_ => RunSlot));
         return slots;
     }
 
@@ -386,10 +716,18 @@ public sealed class SessionRegistry(
     private PlaybackResult<SessionView> EndedOrNotFound(Guid sessionId, Guid userId, bool isAdmin) =>
         FindEnded(sessionId) is { } ended && (ended.UserId == userId || isAdmin)
             ? PlaybackResult<SessionView>.Ok(new SessionView(sessionId, ended.ItemId, ended.Mode, SessionState.Ended, ended.Reason))
-            : PlaybackResult<SessionView>.Fail(404, PlaybackErrors.SessionNotFound, "Session not found.");
+            : SessionNotFound<SessionView>();
+
+    private static PlaybackResult<T> SessionNotFound<T>() =>
+        PlaybackResult<T>.Fail(404, PlaybackErrors.SessionNotFound, "Session not found.");
 
     private static PlaybackResult<T> LimitReached<T>() =>
         PlaybackResult<T>.Fail(429, PlaybackErrors.LimitReached, "The playback limit is reached. Stop another playback first.");
+
+    /// <summary>Idle (<c>Playback:StreamIdleHours</c>) or an unpromoted preload past <c>LiveTv:PreloadTimeoutSeconds</c>: ends <c>Timeout</c>.</summary>
+    private bool TimedOut(OpenSession open, DateTimeOffset now) =>
+        SessionRules.IsIdle(Playback, open.LastStreamedAt, now)
+        || (open.Role == PlaybackSessionRole.Preloaded && SessionRules.PreloadExpired(open.StartedAt, settings.LiveTv.PreloadTimeoutSeconds, now));
 
     private SessionState StateOf(OpenSession open, DateTimeOffset now) => SessionRules.StateOf(Playback, open.LastStreamedAt, open.PausedSince, now);
 
@@ -422,11 +760,14 @@ public sealed class SessionRegistry(
         DateTimeOffset LastStreamedAt,
         DateTimeOffset? PausedSince,
         PlaybackSessionRole Role,
+        Guid? ChannelId = null,
+        Guid? ViewerId = null,
         string? BlockedBy = null,
         SessionState Reported = SessionState.Active);
 
     /// <summary>Ein Start zwischen Limit-Prüfung und Commit (H-2).</summary>
     private sealed record Reservation(Guid UserId, Guid DeviceId, PlaybackMode Mode, PlaybackSessionRole Role);
 
-    private sealed record EndedSession(Guid UserId, Guid ItemId, PlaybackMode Mode, SessionEndReason Reason, DateTimeOffset EndedAt);
+    private sealed record EndedSession(Guid UserId, Guid DeviceId, Guid ItemId, PlaybackMode Mode, SessionEndReason Reason, DateTimeOffset EndedAt,
+        Guid? ViewerId);
 }

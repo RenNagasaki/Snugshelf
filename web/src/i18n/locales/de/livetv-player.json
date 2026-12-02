@@ -1,6 +1,22 @@
 {
   "livetvPlayer": {
     "title": "Sender ansehen",
-    "placeholder": "Hier läuft bald die aktuelle Sendung dieses Senders."
+    "loading": "Sender wird eingeschaltet …",
+    "unavailable": "Dieser Sender lässt sich hier noch nicht abspielen.",
+    "gone": "Diesen Sender gibt es nicht mehr, oder du kannst ihn nicht mehr sehen.",
+    "pending": "Für diese Zeit steht noch keine Sendung fest. Versuche es gleich noch einmal.",
+    "failed": "Der Sender ließ sich nicht abspielen. Versuche es erneut.",
+    "retry": "Erneut versuchen",
+    "ended": {
+      "stopped": "Die Wiedergabe dieses Senders wurde beendet.",
+      "replaced": "Auf diesem Gerät läuft jetzt eine andere Wiedergabe.",
+      "limit": "Das Limit für Wiedergaben ist erreicht. Beende eine andere Wiedergabe und versuche es dann erneut.",
+      "revoked": "Deine Anmeldung ist beendet. Bitte melde dich erneut an."
+    },
+    "controls": {
+      "label": "Bedienung des Senders",
+      "pause": "Pause",
+      "resume": "Fortsetzen"
+    }
   }
 }

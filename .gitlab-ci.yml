@@ -548,6 +548,8 @@ e2e:
       for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 1000:1000 "$app" sh -c 'test -w /media/cleanup/prefix && test -w /media/cleanup/lan' || { echo "/media/cleanup in $app nicht beschreibbar" >&2; exit 1; }; done
       # Echte Testmedien (Nachzug M3, playback-media.spec.ts) mit dem jellyfin-ffmpeg des Images, als root wie die Fixture.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 0 -i "$app" sh -s -- /usr/lib/jellyfin-ffmpeg/ffmpeg /media/playback < web/e2e/make-media.sh; done
+      # Live TV projects (M6 wave 0d): own library on a sibling of /media, so no folder overlap with the other runs.
+      for app in "$APP_PREFIX" "$APP_LAN"; do docker exec -u 0 -i "$app" sh -s -- /usr/lib/jellyfin-ffmpeg/ffmpeg /media-livetv < web/e2e/make-media.sh; done
       wait_healthy "$APP_PREFIX"
       wait_healthy "$APP_LAN"
       port_of() { docker port "$1" 8420/tcp | head -n 1 | sed 's/.*://'; }

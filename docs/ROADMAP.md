@@ -380,7 +380,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Scheduling engine: entries with source, order (chronological, shuffle, random) and play mode (one, N, duration, flood to the next fixed start), positions per source across rounds, time blocks per weekday and time of day, round start times, deterministic for the same seed
 - [x] Fillers: pre-, mid- (chapters or every N minutes), post-roll with condition (always, kind change, series change), tail padding to round start times, fallback, channel ident, logo overlay
 - [x] Materialized program window (`LiveTv:HorizonHours`), rebuilt on schedule edits and library changes without cutting the running program, guide API now/next and range
-- [ ] Wave 0d Live TV: session transitions in the session register, play dispatch, module methods, player page with engine contract, playable-channel test rig
+- [x] Wave 0d Live TV: session transitions in the session register, play dispatch, module methods, player page with engine contract, playable-channel test rig
 - [ ] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
 - [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
 - [ ] WebUI: channel management, schedule and filler editor, EPG grid over all channels

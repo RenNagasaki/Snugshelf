@@ -119,4 +119,15 @@ public sealed class SessionRulesTests
         Assert.True(SessionRules.Allows(Normal(Alice, PlaybackMode.Transcode), shared, new UserLimits(2, 1), 1));
         Assert.True(SessionRules.Allows(Timeshift(Alice), shared, new UserLimits(2, 1), 1));
     }
+
+    [Theory]
+    [InlineData(119, false)]
+    [InlineData(120, false)]
+    [InlineData(121, true)]
+    public void A_preload_expires_only_after_the_preload_timeout(int seconds, bool expired) =>
+        Assert.Equal(expired, SessionRules.PreloadExpired(T0, 120, T0.AddSeconds(seconds)));
+
+    [Fact]
+    public void A_preload_expires_one_tick_after_the_limit() =>
+        Assert.True(SessionRules.PreloadExpired(T0, 30, T0.AddSeconds(30).AddTicks(1)));
 }

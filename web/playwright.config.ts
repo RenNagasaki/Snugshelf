@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { e2eFfmpeg, livetvMediaFolder } from './e2e/livetv';
 
 /**
  * E2E (M0 T14, ARCHITECTURE §8): derselbe Ablauf zweimal, einmal mit BaseUrl-Präfix (127.0.0.1, Secure Context)
@@ -14,6 +15,7 @@ import { defineConfig, devices } from '@playwright/test';
  * (item-state.spec.ts, search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
  * Zuletzt `<lauf>-browse`, `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits), `<lauf>-media` (echte Medien),
  * `<lauf>-import` und `<lauf>-cleanup` (M4, Lösch-Regeln).
+ * Live TV (M6 wave 0d): `<run>-livetv-setup`, `<run>-livetv` and `<run>-livetv-webkit` after `<run>-cleanup`.
  * Lokal läuft vom Lauf `lan` nur die Ersteinrichtung (D36 als Rauchtest, die Kette dahinter prüft nichts Eigenes zum
  * Secure Context und verdoppelte die Dauer). Die CI und `E2E_LAN_FULL=1` fahren beide Ketten ganz.
  */
@@ -44,13 +46,12 @@ if (process.env.E2E_MEDIA_PATH === undefined) {
   cpSync(join(import.meta.dirname, 'e2e/fixtures/media'), media, { recursive: true });
   // Echte Testmedien (Nachzug M3) mit jellyfin-ffmpeg oder ffmpeg aus dem PATH. Ohne ffmpeg überspringt
   // playback-media.spec.ts (der Server bräuchte es für Scan, Remux und Transcode ohnehin).
-  const jellyfin = '/usr/lib/jellyfin-ffmpeg/ffmpeg';
-  const ffmpeg = process.env.E2E_FFMPEG ?? (existsSync(jellyfin) ? jellyfin : 'ffmpeg');
-  const made = spawnSync('sh', [join(import.meta.dirname, 'e2e/make-media.sh'), ffmpeg, join(media, 'playback')], { encoding: 'utf8' });
+  const made = spawnSync('sh', [join(import.meta.dirname, 'e2e/make-media.sh'), e2eFfmpeg(), join(media, 'playback')], { encoding: 'utf8' });
   if (made.status !== 0) console.warn(`E2E: keine Testmedien (${made.error?.message ?? made.stderr.trim()}), playback-media.spec.ts übersprungen`);
   process.env.E2E_MEDIA_PATH = media;
   process.on('exit', () => {
     rmSync(media, { recursive: true, force: true });
+    rmSync(livetvMediaFolder(media), { recursive: true, force: true });
   });
 }
 
@@ -79,6 +80,12 @@ const mediaSpec = /playback-media\.spec\.ts$/;
 const importSpec = /(^|\/)import\.spec\.ts$/;
 // Lösch-Regeln (M4, m4-web): nach dem Import, weil Kandidaten Home und Karten der übrigen Specs verändern würden.
 const cleanupSpec = /(^|\/)cleanup\.spec\.ts$/;
+// Live TV (M6 wave 0d): the setup creates one library over real media in a sibling of E2E_MEDIA_PATH (e2e/livetv.ts),
+// the specs (stitch: m6-stitch, live HLS: m6-livehls) only create channels. Serial at the very end of the chain after
+// `<run>-cleanup`, so nothing else runs next to them; WebKit after Chromium on the same server.
+const livetvSetup = /(^|\/)livetv\.setup\.ts$/;
+const livetvSpec = /(^|\/)livetv-[^/]*\.spec\.ts$/;
+const otherSpecs = [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec];
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 // The media spec again in WebKit (plan player-playback-fixes, Safari stalls): after `<lauf>-media` on the same server, and
@@ -97,8 +104,8 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: 'retain-on-failure', locale: 'en-US' },
   projects: [
-    { name: 'prefix', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec], use: prefixUse },
-    { name: 'lan', testIgnore: [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec], use: lanUse },
+    { name: 'prefix', testIgnore: otherSpecs, use: prefixUse },
+    { name: 'lan', testIgnore: otherSpecs, use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },
@@ -115,6 +122,12 @@ export default defineConfig({
     { name: 'lan-import', testMatch: importSpec, dependencies: ['lan-media-webkit'], use: lanUse },
     { name: 'prefix-cleanup', testMatch: cleanupSpec, dependencies: ['prefix-import'], use: prefixUse },
     { name: 'lan-cleanup', testMatch: cleanupSpec, dependencies: ['lan-import'], use: lanUse },
+    { name: 'prefix-livetv-setup', testMatch: livetvSetup, dependencies: ['prefix-cleanup'], use: prefixUse },
+    { name: 'lan-livetv-setup', testMatch: livetvSetup, dependencies: ['lan-cleanup'], use: lanUse },
+    { name: 'prefix-livetv', testMatch: livetvSpec, dependencies: ['prefix-livetv-setup'], use: prefixUse },
+    { name: 'lan-livetv', testMatch: livetvSpec, dependencies: ['lan-livetv-setup'], use: lanUse },
+    { name: 'prefix-livetv-webkit', testMatch: livetvSpec, dependencies: ['prefix-livetv'], use: prefixWebkitUse },
+    { name: 'lan-livetv-webkit', testMatch: livetvSpec, dependencies: ['lan-livetv'], use: lanWebkitUse },
   ].filter((project) => lanChain || !project.name.startsWith('lan-')),
   webServer: external
     ? []

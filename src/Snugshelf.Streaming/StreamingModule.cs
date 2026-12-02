@@ -3,7 +3,9 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Playback;
 using Snugshelf.Streaming.Direct;
+using Snugshelf.Streaming.LiveTv.Runs;
 using Snugshelf.Streaming.LiveTv.Schedule;
+using Snugshelf.Streaming.LiveTv.Stitch;
 using Snugshelf.Streaming.Playback;
 using Snugshelf.Streaming.Progress;
 using Snugshelf.Streaming.Sessions;
@@ -18,7 +20,8 @@ namespace Snugshelf.Streaming;
 /// eigenen Modul-Methode (Welle 0b, H-10), die hier nach den Welle-0-Registrierungen fest aufgerufen wird:
 /// <c>AddSnugshelfSessions</c> (<c>m3-sessions</c>), <c>AddSnugshelfDirectPlay</c> (<c>m3-direct</c>),
 /// <c>AddSnugshelfTranscoding</c> (<c>m3-transcode</c>), <c>AddSnugshelfProgress</c> (<c>m3-progress</c>, M3 Welle 0d), <c>AddSnugshelfTrickplay</c> (D126). Der zuletzt registrierte Dienst gewinnt, URL-Fabriken kommen dazu.
-/// Endpunkte, Schreibpuffer und Timer liegen im Host.
+/// Endpunkte, Schreibpuffer und Timer liegen im Host. Live TV (M6): <c>AddSnugshelfLiveTvSchedule</c> (<c>m6-schedule</c>), then
+/// <c>AddSnugshelfLiveTvStitch</c> (<c>m6-stitch</c>) and <c>AddSnugshelfLiveHls</c> (<c>m6-livehls</c>, wave 0d).
 /// </summary>
 public static class StreamingModule
 {
@@ -45,6 +48,8 @@ public static class StreamingModule
         services.AddSnugshelfProgress();
         services.AddSnugshelfTrickplay();
         services.AddSnugshelfLiveTvSchedule();
+        services.AddSnugshelfLiveTvStitch();
+        services.AddSnugshelfLiveHls();
         return services;
     }
 

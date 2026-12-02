@@ -623,7 +623,7 @@ export interface paths {
         put?: never;
         /**
          * Tune in to a channel on the device of the access token. Live HLS answers live (viewer id and signed playlist URL), client stitching answers stitch (the current program and the decide result of its session at the planned offset).
-         * @description mode overrides the effective playback mode, profile picks a live HLS profile, deviceProfile is required for client stitching. 404 channel.not_found. 409 livetv.bitrate_limit (no profile below maxRemoteBitrate). 429 playback.limit_reached, livetv.capacity (no channel run can start).
+         * @description The body is optional, every field too. mode overrides the effective playback mode, profile picks a live HLS profile, deviceProfile is required for client stitching. 401 auth.token_revoked (user disabled, device revoked). 404 channel.not_found. 409 livetv.bitrate_limit (no profile below maxRemoteBitrate). 429 playback.limit_reached, livetv.capacity (no channel run can start). 501 request.not_implemented (the effective mode is not available). 503 channel.schedule_pending (no program at the server time yet, a channel-schedule job is enqueued).
          */
         post: operations["playChannel"];
         delete?: never;
@@ -6077,9 +6077,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["ChannelPlayRequest"];
+                "application/json": null | components["schemas"]["ChannelPlayRequest"];
             };
         };
         responses: {
@@ -6130,6 +6130,15 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
