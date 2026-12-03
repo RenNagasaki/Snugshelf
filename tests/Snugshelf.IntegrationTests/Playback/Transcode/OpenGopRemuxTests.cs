@@ -43,7 +43,7 @@ public sealed class OpenGopRemuxTests(PostgresFixture postgres)
             {
                 VideoCodec = codec == "hevc" ? VideoCodecs.Hevc : VideoCodecs.H264,
             })(services);
-            services.AddSingleton(new TranscodeProcessOptions { Threads = 2 });
+            services.AddSingleton(new TranscodeProcessOptions { Threads = 2, ReadRate = TranscodeCollection.ContentReadRate });
         }, [("Transcode:SegmentsAhead", "2")]);
         await using var _ = host;
         var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Container: container, Seconds: 40, GopSeconds: 2, OpenGop: codec), Ct);

@@ -33,11 +33,15 @@ public sealed class TranscodeTests(PostgresFixture postgres)
         { DatabaseKind.Sqlite, 10 },
     };
 
-    private async Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, Action<IServiceCollection> mode, params (string Key, string? Value)[] settings) =>
+    private Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, Action<IServiceCollection> mode, params (string Key, string? Value)[] settings) =>
+        StartAsync(kind, mode, HlsCommand.DefaultReadRate, settings);
+
+    private async Task<(AuthHost Host, AuthTokens Admin)> StartAsync(DatabaseKind kind, Action<IServiceCollection> mode, double readRate,
+        params (string Key, string? Value)[] settings) =>
         await PlaybackHarness.StartAsync(kind, postgres, Ct, services =>
         {
             mode(services);
-            services.AddSingleton(new TranscodeProcessOptions { Threads = 2 });
+            services.AddSingleton(new TranscodeProcessOptions { Threads = 2, ReadRate = readRate });
         }, settings);
 
     [Theory]
@@ -45,7 +49,7 @@ public sealed class TranscodeTests(PostgresFixture postgres)
     public async Task Parts_remux_as_one_gapless_stream_with_merged_subtitles(DatabaseKind kind)
     {
         // Echte Entscheidung: zwei MKV-Teile spielten einzeln direkt, zusammen nur verkettet (D88).
-        var (host, admin) = await StartAsync(kind, _ => { }, ("Transcode:SegmentsAhead", "2"));
+        var (host, admin) = await StartAsync(kind, _ => { }, TranscodeCollection.ContentReadRate, ("Transcode:SegmentsAhead", "2"));
         await using var _ = host;
         var spec = new TestMediaSpec(Seconds: 20, GopSeconds: 2, ExternalSubtitleLanguage: "eng");
         var (itemId, _, files) = await PlaybackHarness.AddGeneratedPartsAsync(host, admin, [spec, spec], Ct);
@@ -234,7 +238,8 @@ public sealed class TranscodeTests(PostgresFixture postgres)
     [MemberData(nameof(KindsAndGops))]
     public async Task Remux_segments_follow_keyframes_and_stay_gapless_across_seeks(DatabaseKind kind, int gop)
     {
-        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux), ("Transcode:SegmentsAhead", "2"));
+        var (host, admin) = await StartAsync(kind, TestDoubles.UseMode(PlaybackMode.Remux), TranscodeCollection.ContentReadRate,
+            ("Transcode:SegmentsAhead", "2"));
         await using var _ = host;
         var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Seconds: 60, GopSeconds: gop, AudioLanguages: ["ger", "eng"],
             EmbeddedSubtitleLanguage: "eng"), Ct);
