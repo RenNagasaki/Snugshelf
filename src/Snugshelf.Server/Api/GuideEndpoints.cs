@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Http;
@@ -20,10 +22,19 @@ public static class GuideEndpoints
                 + "fillers are folded into their content program.")
             .WithDescription("400 request.invalid (window missing, reversed or longer than 24 h).")
             .RequireAuthorization()
+            .AddOpenApiOperationTransformer(ChannelIdsOptional)
             .Produces<IReadOnlyList<GuideChannel>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
+    }
+
+    // The request delegate generator marks a nullable array query parameter as required; binding still accepts it absent.
+    private static Task ChannelIdsOptional(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (operation.Parameters?.FirstOrDefault(p => p.Name == "channelIds") is OpenApiParameter channelIds)
+            channelIds.Required = false;
+        return Task.CompletedTask;
     }
 
     private static async Task<Results<Ok<IReadOnlyList<GuideChannel>>, ProblemHttpResult>> GuideAsync(DateTimeOffset from, DateTimeOffset to,

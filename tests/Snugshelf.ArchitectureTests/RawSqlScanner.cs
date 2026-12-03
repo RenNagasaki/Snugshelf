@@ -1,5 +1,4 @@
 using Mono.Cecil;
-using Mono.Cecil.Cil;
 
 namespace Snugshelf.ArchitectureTests;
 
@@ -27,40 +26,8 @@ public static class RawSqlScanner
         method == "set_CommandText" || method == ".ctor" || method.StartsWith("Execute", StringComparison.Ordinal);
 
     /// <summary>Liefert "Typ.Methode → Ziel" für jeden verbotenen Aufruf in der Assembly.</summary>
-    public static IReadOnlyList<string> Scan(string assemblyPath, Func<TypeDefinition, bool>? typeFilter = null)
-    {
-        var resolver = new DefaultAssemblyResolver();
-        resolver.AddSearchDirectory(Path.GetDirectoryName(assemblyPath)!);
-        using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, new ReaderParameters { AssemblyResolver = resolver });
-
-        var hits = new List<string>();
-        foreach (var type in assembly.MainModule.GetTypes())
-        {
-            if (typeFilter is not null && !typeFilter(type))
-            {
-                continue;
-            }
-
-            foreach (var method in type.Methods.Where(m => m.HasBody))
-            {
-                foreach (var instruction in method.Body.Instructions)
-                {
-                    if (instruction.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Newobj or Code.Ldftn or Code.Ldvirtftn)
-                        || instruction.Operand is not MethodReference target)
-                    {
-                        continue;
-                    }
-
-                    if (IsForbidden(target))
-                    {
-                        hits.Add($"{type.FullName}.{method.Name} → {target.DeclaringType.FullName}.{target.Name}");
-                    }
-                }
-            }
-        }
-
-        return hits;
-    }
+    public static IReadOnlyList<string> Scan(string assemblyPath, Func<TypeDefinition, bool>? typeFilter = null) =>
+        IlCallScanner.Scan(assemblyPath, IsForbidden, typeFilter);
 
     private static bool IsForbidden(MethodReference target)
     {

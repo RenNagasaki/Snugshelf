@@ -48,7 +48,12 @@ public sealed class TestHost : IAsyncDisposable
         var kind = settings.GetValueOrDefault("Database:Provider");
         try
         {
-            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+            // Without reload watchers on the default config files: on macOS each host started FSEvents watchers (up to 2.5 s).
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                EnvironmentName = "Production",
+                Args = ["--hostBuilder:reloadConfigOnChange=false"],
+            });
             builder.WebHost.UseTestServer();
             builder.Configuration.Sources.Clear();
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>

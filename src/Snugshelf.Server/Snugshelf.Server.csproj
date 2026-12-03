@@ -2,6 +2,9 @@
 
   <PropertyGroup>
     <AssemblyName>Snugshelf.Server</AssemblyName>
+    <!-- Request delegates generated at compile time: at runtime every host compiled all endpoints from expression
+         trees and JITted them, which serialized parallel host starts (2026-12-03, RequestDelegateGeneratorTests). -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
     <!-- Quellcode-Link für /system/info und die „Über“-Seite (AGPL §13): der öffentliche Mirror. Ein Fork setzt hier
          seinen eigenen. build:image hängt bei Release-Tags /tree/<tag> an (liest den Wert aus dieser Zeile). -->
     <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://github.com/RenNagasaki/Snugshelf</SnugshelfSourceUrl>
