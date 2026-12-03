@@ -89,10 +89,38 @@ async function programAt(api: APIRequestContext, authorization: string, channelI
 
 const root = (page: Page) => page.locator('.livetv-player');
 
+/** Only inside `expect.poll`: throws while the page has no shown time. */
 async function shownAtMs(page: Page): Promise<number> {
   const shown = await root(page).getAttribute('data-shown-at');
   if (shown === null) throw new Error('data-shown-at missing');
   return Date.parse(shown);
+}
+
+interface ShownSample {
+  readonly shownAt: number;
+  readonly sampledAt: number;
+}
+
+/**
+ * The page writes its measurement every 250 ms and leaves `data-shown-at` out while nothing is on screen (a stream
+ * loads), so a read right after a state change can see the sample from before it. Waits for a sample with a shown
+ * time taken after `afterSampledAt`; both values come from one read, so they belong to the same sample.
+ */
+async function shownSample(page: Page, message: string, afterSampledAt = Number.NEGATIVE_INFINITY): Promise<ShownSample> {
+  const found: { sample: ShownSample | null } = { sample: null };
+  await expect
+    .poll(
+      async () => {
+        const [shown, sampled] = await root(page).evaluate((e) => [e.getAttribute('data-shown-at'), e.getAttribute('data-sampled-at')]);
+        const sample = shown === null || sampled === null ? null : { shownAt: Date.parse(shown), sampledAt: Date.parse(sampled) };
+        found.sample = sample !== null && sample.sampledAt > afterSampledAt ? sample : null;
+        return found.sample !== null;
+      },
+      { message, intervals: [100], timeout: 5000 },
+    )
+    .toBe(true);
+  if (found.sample === null) throw new Error(message);
+  return found.sample;
 }
 
 /** Waits until the frame on screen lies at or after `atMs` (program date-time). */
@@ -222,7 +250,7 @@ test('live HLS: three program boundaries with different sources without a stall'
 
   await recordMedia(page);
   await openChannel(page, id);
-  const firstShown = new Date(await shownAtMs(page)).toISOString();
+  const firstShown = new Date((await shownSample(page, 'a sample with the shown time after tune-in')).shownAt).toISOString();
   const programs: Program[] = [await programAt(page.request, authorization, id, firstShown)];
   for (let i = 0; i < 3; i++) programs.push(await programAt(page.request, authorization, id, programs[i].endsAt));
   const titles = programs.map((p) => p.title);
@@ -305,7 +333,8 @@ test('live HLS: pause beyond the window, timeshift and back to live', async ({ p
   await openChannel(page, id);
 
   // Pause just after a program start, so the paused position stays inside the last content program (D-7).
-  const current = await programAt(page.request, authorization, id, new Date(await shownAtMs(page)).toISOString());
+  const tunedIn = await shownSample(page, 'a sample with the shown time after tune-in');
+  const current = await programAt(page.request, authorization, id, new Date(tunedIn.shownAt).toISOString());
   await waitShownPast(page, Date.parse(current.endsAt) + 1000, 180_000, 'shown past the next program start');
   await root(page).getByRole('button', { name: 'Pause' }).click();
   await expect(root(page)).toHaveAttribute('data-engine-state', 'paused');
@@ -317,8 +346,9 @@ test('live HLS: pause beyond the window, timeshift and back to live', async ({ p
   await root(page).getByRole('button', { name: 'Resume' }).click();
   await expect(root(page)).toHaveAttribute('data-engine-state', 'timeshift', { timeout: 30_000 });
   await expect(root(page).getByRole('button', { name: 'Back to live' })).toBeVisible();
-  const behindMs = Date.parse((await root(page).getAttribute('data-sampled-at')) ?? '') - (await shownAtMs(page));
-  expect(behindMs, 'timeshift plays behind live').toBeGreaterThan(beyondWindowMs - 5000);
+  const atFlip = Date.parse((await root(page).getAttribute('data-sampled-at')) ?? '');
+  const inTimeshift = await shownSample(page, 'a sample with the shown time in timeshift', Number.isNaN(atFlip) ? Number.NEGATIVE_INFINITY : atFlip);
+  expect(inTimeshift.sampledAt - inTimeshift.shownAt, 'timeshift plays behind live').toBeGreaterThan(beyondWindowMs - 5000);
 
   await root(page).getByRole('button', { name: 'Back to live' }).click();
   await expect(root(page)).toHaveAttribute('data-engine-state', 'playing', { timeout: 30_000 });
