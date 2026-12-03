@@ -17,6 +17,20 @@
       "label": "Bedienung des Senders",
       "pause": "Pause",
       "resume": "Fortsetzen"
+    },
+    "chrome": {
+      "label": "Sender",
+      "live": "Live",
+      "now": "Jetzt",
+      "next": "Danach",
+      "noProgram": "Keine Sendung",
+      "time": "{{start}} - {{end}}",
+      "channelUp": "Nächster Sender",
+      "channelDown": "Vorheriger Sender",
+      "mute": "Ton aus",
+      "unmute": "Ton an",
+      "info": "Jetzt und danach anzeigen",
+      "autoMuted": "Der Browser hat den Sender ohne Ton gestartet. Wähle „Ton an“, um ihn zu hören."
     }
   }
 }

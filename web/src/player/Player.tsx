@@ -17,7 +17,7 @@ import { PlaybackMachine, type DecideInput, type DecideResponse, type PlayerView
 import { secondsToTicks, startProgressReporter } from './progress';
 import { parseSessionEvent, PlaybackEventTypes } from './sessionEvents';
 import { media as control, useMediaState } from './mediaState';
-import { idleMs, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, type PlayerHeading } from './PlayerControls';
+import { idleMs, ownKeyTargets, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, type PlayerHeading } from './PlayerControls';
 import { playerQualities, type MaxQuality } from './quality';
 import { QualityMenu } from './QualityMenu';
 import { TrackMenu, type TrackChange } from './TrackMenu';
@@ -162,9 +162,6 @@ interface CoreProps {
   readonly onEnded: (() => void) | undefined;
 }
 
-/** Auf diesen Elementen behalten Leertaste und Pfeile ihre eigene Bedeutung. */
-const ownKeys = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A']);
-
 function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: CoreProps) {
   const { t, i18n } = useTranslation();
   const { api, session, baseUrl } = useServices();
@@ -271,7 +268,7 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
       setMode('page');
       return;
     }
-    if (e.target instanceof HTMLElement && ownKeys.has(e.target.tagName)) return;
+    if (e.target instanceof HTMLElement && ownKeyTargets.has(e.target.tagName)) return;
     const video = videoRef.current;
     switch (e.key) {
       case ' ':

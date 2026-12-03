@@ -6,6 +6,8 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Streaming.LiveTv.Stitch;
+using Snugshelf.Streaming.Sessions;
 
 namespace Snugshelf.Streaming.Playback;
 
@@ -16,6 +18,10 @@ namespace Snugshelf.Streaming.Playback;
 /// die Session über <see cref="ISessionRegistry"/>, signiert und baut die URLs über <see cref="IStreamUrlFactory"/>.
 /// Eine ausdrückliche Spurwahl einer Episode geht über <see cref="IShowPrefsWriter"/> an die Serie. Pläne ändern diesen
 /// Ablauf nicht, sie liefern Umsetzungen der Verträge.
+/// With <see cref="DecideRequest.ChannelId"/> (client stitching, <c>m6-stitch</c>) the item comes from
+/// <see cref="IChannelProgramItems"/>, the version defaults to the program's, the channel decides the tracks
+/// (<see cref="StitchRules.ChannelTracks"/>) and the session opens through <see cref="ISessionTransitions"/> or, with
+/// <see cref="DecideRequest.PreloadFor"/>, through <see cref="IPreloadSessions"/>; series preferences are never read or written.
 /// </summary>
 public sealed class DecideFlow(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -26,7 +32,10 @@ public sealed class DecideFlow(
     ITranscodeCapabilities capabilities,
     IShowPrefsWriter showPrefs,
     ITranscodeSpace transcodeSpace,
-    IMediaUrlSigner signer)
+    IMediaUrlSigner signer,
+    IChannelProgramItems channelItems,
+    IPreloadSessions preloads,
+    ISessionTransitions transitions)
 {
     private readonly IReadOnlyList<IStreamUrlFactory> _factories = [.. urlFactories];
 
@@ -45,6 +54,8 @@ public sealed class DecideFlow(
             return Fail(400, PlaybackErrors.ProfileInvalid, "maxBitrate and positionTicks must not be negative.");
         if (request.SubtitleOff && request.SubtitleStreamId is not null)
             return Fail(400, PlaybackErrors.ProfileInvalid, "Send either subtitleStreamId or subtitleOff.");
+        if (request.PreloadFor is not null && (request.ChannelId is null || request.SessionId is not null))
+            return Fail(409, PlaybackErrors.PreloadInvalid, "preloadFor requires channelId and no sessionId.");
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var fresh = await PlaybackCaller.CheckAsync(db, userId, deviceId, issuedAtMs, cancellationToken).ConfigureAwait(false);
@@ -55,8 +66,18 @@ public sealed class DecideFlow(
         var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return PlaybackResult<DecideResponse>.Fail(PlaybackCaller.Revoked);
-        var item = await db.VisibleItemsFor(viewer).Where(i => i.Id == request.ItemId)
-            .Select(i => new { i.Id, i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        ChannelProgramItem? program = null;
+        if (request.ChannelId is { } channelId)
+        {
+            var found = await channelItems.FindAsync(viewer, channelId, request.ItemId, cancellationToken).ConfigureAwait(false);
+            if (found.Value is null)
+                return PlaybackResult<DecideResponse>.Fail(found.Failure!);
+            program = found.Value;
+        }
+        var item = program is not null
+            ? new { Id = program.ItemId, program.Kind, program.ParentId }
+            : await db.VisibleItemsFor(viewer).Where(i => i.Id == request.ItemId)
+                .Select(i => new { i.Id, i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return Fail(404, ItemErrors.NotFound, "Item not found.");
         if (item.Kind is not (ItemKind.Movie or ItemKind.Episode or ItemKind.Clip))
@@ -73,7 +94,8 @@ public sealed class DecideFlow(
         }
         else
         {
-            version = MediaParts.DefaultVersion(await versions.ToListAsync(cancellationToken).ConfigureAwait(false));
+            var candidates = await versions.ToListAsync(cancellationToken).ConfigureAwait(false);
+            version = candidates.FirstOrDefault(v => v.Id == program?.MediaVersionId) ?? MediaParts.DefaultVersion(candidates);
         }
         if (version is null || !version.Files.Any(f => f.MissingSince is null))
             return Fail(409, PlaybackErrors.NotPlayable, "The item has no playable file.");
@@ -89,7 +111,7 @@ public sealed class DecideFlow(
         if ((request.AudioStreamId is not null && audio is null) || (request.SubtitleStreamId is not null && subtitle is null))
             return Fail(400, PlaybackErrors.StreamNotFound, "The requested track does not belong to this version.");
 
-        var showId = item.Kind == ItemKind.Episode ? await ShowIdAsync(db, item.ParentId, cancellationToken).ConfigureAwait(false) : null;
+        var showId = item.Kind == ItemKind.Episode && program is null ? await ShowIdAsync(db, item.ParentId, cancellationToken).ConfigureAwait(false) : null;
         ShowPlaybackPrefs? show = null;
         if (showId is { } sid)
         {
@@ -99,8 +121,13 @@ public sealed class DecideFlow(
 
         var maxBitrate = PlaybackLimits.Min(request.MaxBitrate, request.DeviceProfile.MaxBitrate);
         var uiLanguage = PlaybackLanguages.Normalize(request.UiLanguage) ?? PlaybackLanguages.Normalize(user.Locale);
-        var context = new PlaybackContext(user, device, isRemote, maxBitrate, PlaybackJson.ReadPrefs(user.PlaybackPrefs), show, capabilities.Current, uiLanguage);
+        var prefs = PlaybackJson.ReadPrefs(user.PlaybackPrefs);
+        if (program is not null)
+            prefs = new PlaybackPrefs(MaxQuality: prefs.MaxQuality);
+        var context = new PlaybackContext(user, device, isRemote, maxBitrate, prefs, show, capabilities.Current, uiLanguage);
         var input = new PlaybackDecisionInput(context, version, request.DeviceProfile, audio?.Id, subtitle?.Id, request.SubtitleOff);
+        if (program is not null)
+            input = WithChannelTracks(input, request, program, streams, audio);
         if (request.SessionId is { } sessionId)
         {
             var running = await SessionDecisionAsync(db, sessionId, userId, deviceId, item.Id, version.Id, cancellationToken).ConfigureAwait(false);
@@ -113,10 +140,16 @@ public sealed class DecideFlow(
         if (decision.Mode != PlaybackMode.DirectPlay && !await transcodeSpace.HasSpaceAsync(cancellationToken).ConfigureAwait(false))
             return Fail(429, PlaybackErrors.TranscodeSpace, "There is not enough space for a new transcode.");
 
-        var started = await sessions.StartOrReplaceAsync(
-            new PlaybackStart(userId, deviceId, item.Id, version.Id, decision, isRemote, request.PositionTicks, request.SessionId,
-                user.MaxStreams, user.MaxTranscodes), cancellationToken)
-            .ConfigureAwait(false);
+        var start = new PlaybackStart(userId, deviceId, item.Id, version.Id, decision, isRemote, request.PositionTicks, request.SessionId,
+            user.MaxStreams, user.MaxTranscodes);
+        var started = request switch
+        {
+            { PreloadFor: { } anchor, ChannelId: { } preloadChannel } =>
+                await preloads.StartPreloadedAsync(start, preloadChannel, anchor, cancellationToken).ConfigureAwait(false),
+            { ChannelId: { } tuneChannel, SessionId: null } => await transitions.OpenAsync(
+                new SessionOpen(start, PlaybackSessionRole.Normal, SessionReplacement.Device, tuneChannel), cancellationToken).ConfigureAwait(false),
+            _ => await sessions.StartOrReplaceAsync(start, cancellationToken).ConfigureAwait(false),
+        };
         if (started.Value is not { } session)
             return PlaybackResult<DecideResponse>.Fail(started.Failure!);
 
@@ -155,6 +188,26 @@ public sealed class DecideFlow(
                 && s.MediaVersionId == versionId)
             .Select(s => s.Decision).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return PlaybackJson.ReadDecision(json);
+    }
+
+    /// <summary>
+    /// Channel track rules (D-13 of <c>m6-stitch</c>): a track the request names wins, every other one comes from the
+    /// channel, marked carried so it never becomes a series preference; no channel subtitle means subtitles off.
+    /// </summary>
+    private static PlaybackDecisionInput WithChannelTracks(PlaybackDecisionInput input, DecideRequest request, ChannelProgramItem program,
+        List<MediaStream> streams, MediaStream? requestedAudio)
+    {
+        var choice = StitchRules.ChannelTracks(streams, program.ChannelAudioLanguage, program.ChannelSubtitleRule,
+            program.ChannelSubtitleLanguage, requestedAudio);
+        if (request.AudioStreamId is null && choice.AudioStreamId is { } audioId)
+            input = input with { AudioStreamId = audioId, AudioCarried = true };
+        if (request.SubtitleStreamId is null && !request.SubtitleOff)
+        {
+            input = choice.SubtitleStreamId is { } subtitleId
+                ? input with { SubtitleStreamId = subtitleId, SubtitleCarried = true }
+                : input with { SubtitleOff = true, SubtitleCarried = true };
+        }
+        return input;
     }
 
     /// <summary>

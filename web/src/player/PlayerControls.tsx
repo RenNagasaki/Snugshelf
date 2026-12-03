@@ -36,6 +36,9 @@ const rates = [0.75, 1, 1.25, 1.5, 2] as const;
 export const seekStep = 10;
 export const idleMs = 3000;
 
+/** Elements that handle their own keys; player shortcuts ignore key events from them. */
+export const ownKeyTargets: ReadonlySet<string> = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A']);
+
 export interface NextTarget {
   readonly title: string;
   readonly go: () => void;

@@ -149,7 +149,8 @@ and needs one init per viewer. Conditions:
   - client stitching: program start plus the item position minus the in-point
 - The criterion is |shown - planned| <= 1 s, measured 2 to 5 s after the first frame.
 - Live HLS reaches it with 18 s of encode-ahead plus one correction seek after the first frame. Client stitching
-  reaches it without correction (see S2).
+  starts each session at the planned position (S2) and corrects with at most two seeks within 5 s after the first
+  frame of a tune-in and of every program swap (rules in "Wave 2: client stitching (`m6-stitch`)").
 - The cold-start time is not part of the criterion. On slow software encoders it is 2 to 8 s.
 
 **Default capacity:** at most 2 active channel runs per 4 cores in software encoding. Setting
@@ -790,6 +791,103 @@ the editors stays with wave 2. Settings are always named in full (`LiveTv:Preloa
 
 New test helpers go into each plan's own files.
 
+### Wave 2: client stitching (`m6-stitch`)
+
+Plan `m6-stitch` (2026-12-02), server in `src/Snugshelf.Streaming/LiveTv/Stitch/` (module notes in its `CLAUDE.md`),
+web in `web/src/livetv-player/stitch.ts` and `LiveChrome.tsx`. It builds on "Decision: client-stitching viewer" and
+"Wave 0e additions".
+
+- **Decide window (`decide` with `channelId`):** the channel must be visible to the caller (404 `channel.not_found`,
+  the body of every live TV route). The item must be the item of a program of that channel with
+  `startsAt <= now + LiveTv:PreloadLeadSeconds + 30 s` and `endsAt > now - Playback:StreamIdleHours` (both strict),
+  otherwise 404 `item.not_found`; a removed item answers the same. Among several airings of the same item (a bumper
+  after every movie) the one covering `now` wins, else the earliest starting at or after `now`, else the latest before.
+  The item is read without the library filter (`ChannelProgramItems`), so a filler clip plays for a viewer without
+  access to the clip library; without `channelId` the same clip answers 404.
+- **Version:** a `mediaVersionId` in the request wins; else the program's `MediaVersionId` when it is an existing,
+  not removed version of the item; else the default version (`MediaParts.DefaultVersion`).
+- **Track rules (D-13 of the plan, the live HLS rule):** a track the request names wins. Otherwise the channel decides,
+  never the viewer's playback prefs, show preferences or UI language:
+  - audio: the first track of `AudioLanguage`, default flag first, then index; none of that language or no
+    `AudioLanguage` -> the source default audio (default flag, else the first). This tie-break is the live HLS one,
+    not the decider's (which prefers a device-playable track of the language); a chosen track that is not the file's
+    browser default remuxes like any chosen track (reason `audio_track_not_default`);
+  - subtitles: `Off` -> none; `Forced` -> the forced track in the language of the chosen audio track (a requested
+    audio track decides that language); `Language` -> a track of `SubtitleLanguage`, non-forced before forced; then
+    text before image, default flag, index; a track of unknown format is never chosen; empty or missing
+    `SubtitleLanguage` -> none.
+  - The choice is marked carried, so a channel `decide` never writes series preferences; the session-track carry-over
+    on re-decide (D133) applies unchanged.
+- **Preloads (`preloadFor`):** requires `channelId` and no `sessionId`. The anchor (read without tracking) must be open,
+  of the same user and device, `Role = Normal` and of the same channel, otherwise 409 `playback.preload_invalid`; then
+  the session opens `Preloaded` (a second preload of the device ends the first `Replaced`). Accepted race: the anchor
+  ends between the check and the open; the preload then opens without a current session and its first progress
+  promotes it.
+- **Session of a channel `decide`:** without `sessionId` it opens a `Normal` session with `ChannelId` that replaces
+  the device's open sessions (`Device` replacement); with `sessionId` the old re-decide path keeps role and channel.
+  Without `channelId` nothing changed.
+- **Play handler (`StitchPlayHandler`):** a missing or invalid `deviceProfile` answers 400 `playback.profile_invalid`
+  before `now`, also for an item-less program. `now` failures pass through (404, 503). An item-less program answers 200
+  with `decision` null; otherwise `decide` with `channelId` at `positionTicks = (inPointMs + offsetMs) x 10,000`,
+  the request's profile, `maxBitrate` and `uiLanguage`. The null-decision failures of "Wave 0e additions" answer 200
+  with `decision` null and open no session; every other failure keeps status, code and message. Every answer carries
+  `preloadLeadSeconds`.
+- **Engine (`createStitchEngine`):**
+  - Two `video.stitch-video` elements (the visible one and the standby one holding the preloaded next program),
+    `div.stitch-slate`, `div.stitch-overlay` (children belong to React portals). Server clock offset from
+    `stitch.now.serverTime` at creation.
+  - **Preload point:** `max(outPoint - preloadLeadSeconds, becameCurrentAt)` on the element position;
+    `becameCurrentAt` = the moment the first progress of that session answered 200, so a short program's preload
+    waits for its own promotion. Preload = `now?at=` the next program's start, then `decide` with `preloadFor`,
+    loaded paused. A failure other than a null-decision failure (a 401 included) is retried once after 1 s; a
+    null-decision failure makes that program a slate (time-shifted: re-tune). Only a missing preload at the out-point
+    re-tunes.
+  - **Out-point:** a 50 ms timer on the element position. The swap happens at once (standby shown and played,
+    nothing awaited); then the old session's final progress (`outPointMs x 10,000`) is sent and settled (failure
+    ignored), then the new session's first progress, then the old reporter stops. `ended` before the out-point holds
+    the last frame.
+  - **Session tracking:** current `replaced`/`stopped` -> `onEnded(reason)`; `revoked` -> re-tune; `timeout` ->
+    re-tune (while paused: remembered, on resume `decide` with `channelId` at the paused position, re-tune to live on a
+    null-decision failure); `advanced` -> ignored when the preload just became current, else re-tune; a preload that
+    ends for any reason is dropped and preloaded again at the next preload point (at once inside the lead), never a
+    re-tune or `onEnded`.
+  - **Slate:** an item-less program, or one `decide` refused with a null-decision failure, shows the slate until its
+    `endsAt`; a re-tune never runs twice for the same program. The slate re-checks `now` on a `channel` event with
+    `change = programs` of its own channel and every 60 s.
+  - **Re-tune:** final progress of the current session (when still tracked), then `now` and `decide` with `channelId`
+    at the planned position. `now` 404 is retried once after `stallSeconds` (a schedule edit sets the rating stale
+    until its job ran), a second 404 ends `gone`; 401 `auth.token_revoked` -> `revoked`; 429
+    `playback.limit_reached`/`livetv.capacity` -> `limit`; 429 `playback.transcode_space` and other refused codes ->
+    `onError(code)`. A media error of the visible element re-tunes once per program; the second one ends that session
+    (`DELETE`, once) and shows the slate, and the program is never tuned again (also not by the slate re-check).
+    Never `POST play`.
+  - **Pause and timeshift (D-12 of the plan):** `pause()` pauses the visible element and reports `paused`; resume
+    plays on from the paused position and reports `timeshift` while the planned position minus `shownAt()` exceeds
+    1 s, else `playing`; following programs are preloaded and swapped by the element position; `goLive()` re-tunes.
+  - **Correction seeks:** after the first frame of a tune-in and after every program swap, at most two seeks within 5 s,
+    only when |shown - planned| > 500 ms and the program has more than 2 s left, never while time-shifted. Target =
+    planned + the expected seek latency. First correction: in direct play (after a tune-in, a re-tune or a swap) the
+    measured seek latency of the engine's last correction seek, 0 before the first measurement; in remux/transcode
+    the load-to-first-frame latency after a tune-in or re-tune and the engine's last measured seek latency after a swap
+    (the swap-to-first-frame time before the first measurement; developer decision 2026-12-03). Second correction: the
+    measured seek latency of the first. Capped at 2 s. `shownAt()` keeps the value from before a seek while `seeking`.
+  - **Autoplay:** when `play()` is refused with `NotAllowedError`, the engine mutes itself, fires `stitch-muted` on
+    the overlay and retries once; any other failure is not retried.
+- **Chrome (`LiveChrome.tsx`):** live badge, now/next overlay (content programs only; folded "now" of the channel
+  summary during a filler; in `timeshift` the engine's program), channel up/down by number with wrap
+  (`ArrowUp`/`PageUp`, `ArrowDown`/`PageDown`), `m` mute, `i` now/next, no seek bar and no second pause control.
+  Subtitles: `SubtitleOverlay` portaled into the stitch overlay, remounted per session; the engine adds the text
+  `<track>` elements of the decision; image subtitles are burned in by the transcode path. Texts below
+  `livetvPlayer.chrome.*` in `livetv-player.json`.
+- **Logo:** `img.livetv-logo.livetv-logo-<position>` in the stitch overlay, rule `logoVisible(mode, program,
+  shownAtMs)` (API > Logo).
+- **Page test:** `web/src/livetv-player/page.test.tsx` (frozen by wave 0d) was changed by this plan in two places: the
+  render harness gets a `QueryClientProvider` (the chrome queries channels) and the controls check is scoped to
+  `.livetv-player-controls` buttons; the "not available yet" case is narrowed to live HLS, because client stitching
+  now plays.
+- **Measured (E2E `livetv-stitch.spec.ts`, T4 runs, macOS, generated media):** `worstMs` Chromium tune-in 75 to
+  130 ms, boundary 144 to 236 ms; WebKit tune-in 471 to 483 ms, boundary 263 to 293 ms; cold start 623 to 958 ms.
+
 ### Entities (both providers, one migration `AddLiveTv`)
 
 All ids are `Guid` unless noted. Every table with an item FK brings an `IItemPurgeParticipant` and an
@@ -1134,7 +1232,7 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
 | `GET /livetv/options` (`getLiveTvOptions`, wave 0e) | none | `LiveTvOptionsView`: `profiles` (`LiveTvProfileView`: `key`, `width`, `height`, `fps`, `videoBitrate`, configured order), `defaultTimeZone` (as `POST /channels` without `timeZone` stores it), `canCreateChannels` (the caller's effective right); every signed-in user | 401 |
 | `GET /livetv/users` (`listLiveTvEditorUsers`, wave 0e) | none | `LiveTvUserView[]`: `id`, `name` (sign-in name) of every active non-system user, ordered by `NameKey`, `Cache-Control: private, no-store` (rule in "Rating, access and visibility") | 401, 403 `channel.edit_forbidden` |
 | `POST /channels/{id}/play` | `mode?`, `profile?`, `deviceProfile?`, `maxBitrate?`, `uiLanguage?` (the device comes from the token) | live HLS: `LivePlay`: `viewerId`, `url` (playlist), `profile`, `serverTime`; client stitching: `StitchPlay`: `now` (`NowView`), `decision` (`DecideResponse` of the current program, or `null` by the null-decision rule of "Wave 0e additions"), `preloadLeadSeconds` (`LiveTv:PreloadLeadSeconds`) | 404 `channel.not_found` only, 429 `playback.limit_reached`, 429 `livetv.capacity`, 409 `livetv.bitrate_limit` |
-| `POST /playback/decide` (changed) | new `channelId?`, `preloadFor?` | unchanged shape | 409 `playback.preload_invalid` (unknown, ended, or another device's session) |
+| `POST /playback/decide` (changed, `m6-stitch`) | new `channelId?`, `preloadFor?` (rules in "Wave 2: client stitching (`m6-stitch`)") | unchanged shape | 404 `channel.not_found` (`channelId` unknown or not visible), 404 `item.not_found` (not the item of a program of the channel inside the decide window), 409 `playback.preload_invalid` (`preloadFor` without `channelId` or with `sessionId`; anchor unknown, ended, of another user or device, not `Normal`, or of another channel) |
 | `GET/POST/PUT/DELETE /filler-presets[/{id}]` | `FillerPreset` | `FillerPreset` | `POST`: 400 `request.invalid`, 403 `channel.create_forbidden` (only `POST`; own presets stay editable after the right is revoked); `GET {id}`: 404 `filler_preset.not_found`; `PUT`: 400 `request.invalid` (also a role change while a channel uses the preset), 404, 409 `filler_preset.version_conflict` (also when channels keep starting to use the preset while the write locks them); `DELETE`: 204, 404, 409 `filler_preset.version_conflict` (same lock case) |
 | `GET /clips` | `libraryId?`, `tag?` (normalized like `ClipTags.Normalize`), `q?` (title text, folded contains, at most 100 characters), `cursor?`, `limit?` (1 to 200, default 50) | `ClipPage`: `items` (`ClipView`: `id`, `libraryId`, `title`, `runtimeMs?`, `contentRating?`, `ageRating?`, `effectiveAgeRating?`, `tags[]` (`ClipTagView`: `tag`, `source`), `addedAt`), `nextCursor?`; keyset by (`SortKey`, `Id`), own cursor. Not removed clips the caller sees; a listed clip may have a missing file, consumers filter by presence | 401, 403 `channel.create_forbidden` (admins and channel creators, checked before 400), 400 `request.invalid` (limit, cursor, `tag` or `q` too long; empty `q=`/`tag=` = absent) |
 | `GET /clips/tags` | `libraryId?` | `ClipTagCount[]`: `tag`, `count` (clips the caller sees), ordinal | 401, 403 `channel.create_forbidden` (admins and channel creators) |
@@ -1165,6 +1263,9 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
     on filler programs. Live HLS burns it in, client stitching draws it as an overlay with the same windows (evaluated
     from `engine.shownAt()` once per second, up to 1 s later than a frame-accurate burn-in; accepted). Wave 2 plans add
     only their mode note inside their own sections.
+  - Client stitching (`m6-stitch`): `img.livetv-logo` in the stitch overlay, `logoVisible` judged from
+    `engine.shownAt()` once per second, so it switches up to 1 s later than the burn-in; a refetched channel view
+    brings a freshly signed `logoUrl` and the image keeps the old picture until the new one has loaded.
 
 ### Stream URL forms
 

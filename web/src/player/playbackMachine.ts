@@ -87,7 +87,7 @@ function decideMessage(error: unknown): PlayerMessage | undefined {
  *   `sessionId` (frische URLs), danach Backoff bis 60 s und erneut. Ein 404 auf Medien (Version zum Grabstein, D81 N-4)
  *   geht gleich zu `decide` mit `sessionId` (ohne `mediaVersionId`, der Server wählt), scheitert das: „nicht mehr verfügbar“.
  * - `dormant` mit `blockedBy=limit`/`transcode_space`: Meldung, erneut erst nach einer Aktion des Users (`retry`).
- * - `ended`: `timeout` → `decide` mit der letzten Position (neue Session), `replaced` → Meldung ohne Neustart,
+ * - `ended`: `timeout` → `decide` mit der letzten Position (neue Session), `replaced` und `advanced` → Meldung ohne Neustart,
  *   `stopped` (auch Admin-Stopp) → Meldung, `revoked` → zur Anmeldung. 404 der Session wie `timeout`.
  * - `GET` scheitert selbst (Netz, Server weg) → Backoff bis 60 s, dann erneut `GET`.
  * Während ein Fehler läuft, zählen weitere nicht (WebKit stellt Tausende Requests je Sekunde).
@@ -388,6 +388,7 @@ export class PlaybackMachine {
         await this.restartNew();
         return;
       case 'replaced':
+      case 'advanced':
         this.halt('replaced', false);
         return;
       case 'revoked':

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Core.Playback;
@@ -10,6 +11,18 @@ namespace Snugshelf.Core.Playback;
 /// Untertitel ausdrücklich aus (H-6, nicht zusammen mit <see cref="SubtitleStreamId"/>), <see cref="UiLanguage"/> (BCP 47)
 /// ist die Sprache der Oberfläche für Forced-Subs (B-5, sonst <c>User.Locale</c>).
 /// </summary>
+/// <param name="ChannelId">
+/// Client stitching (M6): decide the item of a program of this channel. The channel must be visible to the caller, else 404
+/// <c>channel.not_found</c>; the item must be the item of a program inside the decide window (starts at the latest
+/// <c>LiveTv:PreloadLeadSeconds</c> + 30 s from now, ended at most <c>Playback:StreamIdleHours</c> ago), else 404
+/// <c>item.not_found</c>. The item is then read without the library filter (filler clips), the version defaults to the
+/// program's, the channel's audio and subtitle rules choose the tracks and series preferences are never written.
+/// </param>
+/// <param name="PreloadFor">
+/// Client stitching (M6): open the session as the preload of the next program for the device's current session with this
+/// id, which must be the caller's open normal session on the same device and channel; requires <see cref="ChannelId"/> and
+/// no <see cref="SessionId"/>. Otherwise 409 <c>playback.preload_invalid</c>.
+/// </param>
 public sealed record DecideRequest(
     Guid ItemId,
     DeviceProfile DeviceProfile,
@@ -20,7 +33,17 @@ public sealed record DecideRequest(
     Guid? SubtitleStreamId = null,
     long? MaxBitrate = null,
     bool SubtitleOff = false,
-    string? UiLanguage = null);
+    string? UiLanguage = null,
+    [property: Description("Client stitching: decide the item of a program of this channel. 404 channel.not_found when the channel is unknown "
+        + "or not visible; 404 item.not_found when the item is not the item of a program inside the decide window (starts at the latest "
+        + "LiveTv:PreloadLeadSeconds + 30 s from now, ended at most Playback:StreamIdleHours ago). The item is read without the library "
+        + "filter, the version defaults to the program's, the channel's audio and subtitle rules choose the tracks, series preferences "
+        + "are never written.")]
+    Guid? ChannelId = null,
+    [property: Description("Client stitching: open the session as the preload of the next program for the current session with this id "
+        + "(the caller's open normal session on the same device and channel). Requires channelId and no sessionId. "
+        + "409 playback.preload_invalid otherwise.")]
+    Guid? PreloadFor = null);
 
 /// <summary>
 /// Antwort von <c>decide</c>: Session, Modus samt Begründungen (<see cref="PlaybackReasons"/>), signierte Stream-URL und

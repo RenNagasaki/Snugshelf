@@ -3210,6 +3210,16 @@ export interface components {
             /** @default false */
             subtitleOff: boolean;
             uiLanguage?: null | string;
+            /**
+             * Format: uuid
+             * @description Client stitching: decide the item of a program of this channel. 404 channel.not_found when the channel is unknown or not visible; 404 item.not_found when the item is not the item of a program inside the decide window (starts at the latest LiveTv:PreloadLeadSeconds + 30 s from now, ended at most Playback:StreamIdleHours ago). The item is read without the library filter, the version defaults to the program's, the channel's audio and subtitle rules choose the tracks, series preferences are never written.
+             */
+            channelId?: null | string;
+            /**
+             * Format: uuid
+             * @description Client stitching: open the session as the preload of the next program for the current session with this id (the caller's open normal session on the same device and channel). Requires channelId and no sessionId. 409 playback.preload_invalid otherwise.
+             */
+            preloadFor?: null | string;
         };
         DecideResponse: {
             /** Format: uuid */

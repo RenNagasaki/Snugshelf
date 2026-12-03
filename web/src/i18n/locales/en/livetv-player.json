@@ -17,6 +17,20 @@
       "label": "Channel controls",
       "pause": "Pause",
       "resume": "Resume"
+    },
+    "chrome": {
+      "label": "Channel",
+      "live": "Live",
+      "now": "Now",
+      "next": "Next",
+      "noProgram": "No program",
+      "time": "{{start}} - {{end}}",
+      "channelUp": "Channel up",
+      "channelDown": "Channel down",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "info": "Show now and next",
+      "autoMuted": "The browser started the channel without sound. Select Unmute to hear it."
     }
   }
 }

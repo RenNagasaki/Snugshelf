@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
@@ -96,7 +97,9 @@ function renderPage(fetch: (request: Request) => Promise<Response>, engines?: Li
   const provided = services(fetch);
   const view = render(
     <ServicesProvider services={provided}>
+      <QueryClientProvider client={new QueryClient()}>
       <LiveTvPlayerPage id="c1" deviceProfile={() => profile} {...(engines === undefined ? {} : { engines })} />
+      </QueryClientProvider>
     </ServicesProvider>,
   );
   return Object.assign(view, { provided });
@@ -151,8 +154,8 @@ describe('LiveTvPlayerPage: play request and factory', () => {
     expect(live.made.map((m) => m.play)).toEqual([livePlay]);
   });
 
-  it('shows "not available yet" for the shipped wave 0d engines of both modes', async () => {
-    for (const play of [stitchPlay, livePlay]) {
+  it('shows "not available yet" for the shipped wave 0d live HLS engine', async () => {
+    for (const play of [livePlay]) {
       const { fetch } = playFetch(ok(play));
       renderPage(fetch, liveEngines);
       await waitFor(() => {
@@ -207,7 +210,9 @@ describe('LiveTvPlayerPage: engine host', () => {
     const { sent, fetch } = playFetch(ok(stitchPlay), ok(stitchPlay));
     render(
       <ServicesProvider services={services(fetch)}>
+      <QueryClientProvider client={new QueryClient()}>
         <LiveTvPlayerPage id="c1" deviceProfile={nextProfile} engines={{ clientStitching: stitch.factory, liveHls: stitch.factory }} />
+      </QueryClientProvider>
       </ServicesProvider>,
     );
     await waitFor(() => {
@@ -356,7 +361,7 @@ describe('LiveTvPlayerPage: engine end and errors', () => {
 });
 
 describe('LiveTvPlayerPage: controls', () => {
-  const buttons = () => screen.queryAllByRole('button').map((b) => b.textContent);
+  const buttons = () => Array.from(document.querySelectorAll('.livetv-player-controls button'), (b) => b.textContent);
 
   it('shows no control while starting and pause/resume in playing, buffering, timeshift and paused', async () => {
     const { made } = await playingWith(stitchPlay);

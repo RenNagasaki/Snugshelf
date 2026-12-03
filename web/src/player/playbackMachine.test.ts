@@ -279,6 +279,25 @@ describe('PlaybackMachine: SSE und Progress', () => {
     expect(replaced.last()).toEqual({ kind: 'message', message: 'replaced', canRetry: false });
   });
 
+  it('session ended advanced shows the replaced message without a restart and stops the reporter', async () => {
+    const sse = harness();
+    await sse.machine.start();
+    sse.machine.ended('s-1', 'advanced');
+    await settle();
+    expect(sse.last()).toEqual({ kind: 'message', message: 'replaced', canRetry: false });
+    expect(sse.calls.decide).toHaveLength(1);
+    expect(sse.calls.load).toHaveLength(1);
+    expect(sse.calls.reporterStopped).toBe(1);
+
+    const failed = harness({ sessions: [session('ended', { endReason: 'advanced' })] });
+    await failed.machine.start();
+    failed.machine.fail({ cause: 'http', status: 401 });
+    await settle();
+    expect(failed.last()).toEqual({ kind: 'message', message: 'replaced', canRetry: false });
+    expect(failed.calls.decide).toHaveLength(1);
+    expect(failed.calls.reporterStopped).toBe(1);
+  });
+
   it('SSE revoked → Anmeldung; timeout wartet auf den nächsten Fehler', async () => {
     const h = harness();
     await h.machine.start();

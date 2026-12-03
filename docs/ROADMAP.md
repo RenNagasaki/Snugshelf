@@ -383,7 +383,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Materialized program window (`LiveTv:HorizonHours`), rebuilt on schedule edits and library changes without cutting the running program, guide API now/next and range
 - [x] Wave 0d Live TV: session transitions in the session register, play dispatch, module methods, player page with engine contract, playable-channel test rig
 - [x] Wave 0e Live TV: engine host with API access, `StitchPlay` for item-less programs, live HLS viewer DTOs, live TV options, editor user directory and `canEdit` for the editors
-- [ ] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
+- [x] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
 - [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
 - [x] WebUI: channel management, schedule and filler editor, EPG grid over all channels
 - [ ] M3U/XMLTV export for IPTV clients with an API key (after `m5-devices`)
