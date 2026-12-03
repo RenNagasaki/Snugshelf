@@ -15,6 +15,7 @@ import { e2eFfmpeg, livetvMediaFolder } from './e2e/livetv';
  * (item-state.spec.ts, search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
  * Zuletzt `<lauf>-browse`, `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits), `<lauf>-media` (echte Medien),
  * `<lauf>-import` und `<lauf>-cleanup` (M4, Lösch-Regeln).
+ * Devices (M5): `<run>-devices` after `<run>-admin`, next to `<run>-items` (own user).
  * Live TV (M6 wave 0d): `<run>-livetv-setup`, `<run>-livetv` and `<run>-livetv-webkit` after `<run>-cleanup`.
  * Lokal läuft vom Lauf `lan` nur die Ersteinrichtung (D36 als Rauchtest, die Kette dahinter prüft nichts Eigenes zum
  * Secure Context und verdoppelte die Dauer). Die CI und `E2E_LAN_FULL=1` fahren beide Ketten ganz.
@@ -85,7 +86,9 @@ const cleanupSpec = /(^|\/)cleanup\.spec\.ts$/;
 // `<run>-cleanup`, so nothing else runs next to them; WebKit after Chromium on the same server.
 const livetvSetup = /(^|\/)livetv\.setup\.ts$/;
 const livetvSpec = /(^|\/)livetv-[^/]*\.spec\.ts$/;
-const otherSpecs = [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec];
+// Devices (M5 `m5-devices`): own user, devices and API keys, so it only needs the admin and may run next to `<run>-items`.
+const devicesSpec = /(^|\/)devices\.spec\.ts$/;
+const otherSpecs = [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec];
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 // The media spec again in WebKit (plan player-playback-fixes, Safari stalls): after `<lauf>-media` on the same server, and
@@ -110,6 +113,8 @@ export default defineConfig({
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },
     { name: 'lan-items', testMatch: itemSpec, dependencies: ['lan-admin'], use: lanUse },
+    { name: 'prefix-devices', testMatch: devicesSpec, dependencies: ['prefix-admin'], use: prefixUse },
+    { name: 'lan-devices', testMatch: devicesSpec, dependencies: ['lan-admin'], use: lanUse },
     { name: 'prefix-browse', testMatch: browseSpec, dependencies: ['prefix-items'], use: prefixUse },
     { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-items'], use: lanUse },
     { name: 'prefix-playback', testMatch: playbackSpec, dependencies: ['prefix-browse'], use: prefixUse },

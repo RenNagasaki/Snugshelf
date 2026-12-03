@@ -47,11 +47,12 @@ public sealed partial class ActivityBuffer(IServiceProvider services, TimeProvid
 
     public async Task FlushAsync(CancellationToken cancellationToken)
     {
-        if (_pendingUsers.IsEmpty && _pendingDevices.IsEmpty)
-            return;
+        // Wait for a running flush even with nothing pending: it may hold entries touched before this call.
         await _flush.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (_pendingUsers.IsEmpty && _pendingDevices.IsEmpty)
+                return;
             var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             foreach (var (userId, at) in Drain(_pendingUsers))

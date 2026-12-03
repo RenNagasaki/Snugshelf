@@ -15,7 +15,10 @@ public sealed class Device : Entity, IVersioned
 
     public required string Name { get; set; }
 
-    /// <summary>z. B. <c>web</c>, <c>ios</c>, <c>android-tv</c>, später <c>api-key</c>.</summary>
+    /// <summary>
+    /// e.g. <c>web</c>, <c>ios</c>, <c>android-tv</c>; <c>api-key</c> only for the device of an <see cref="ApiKey"/>,
+    /// a login never stores it (D138).
+    /// </summary>
     public required string Platform { get; set; }
 
     public string? AppVersion { get; set; }

@@ -1,0 +1,80 @@
+{
+  "nav": {
+    "devices": "Geräte",
+    "adminDevices": "Geräte"
+  },
+  "devices": {
+    "title": "Geräte",
+    "lead": "Wo du angemeldet bist und welche API-Schlüssel es gibt.",
+    "listTitle": "Angemeldete Geräte",
+    "empty": "Noch keine Geräte.",
+    "name": "Name",
+    "platform": "Plattform",
+    "lastSeen": "Zuletzt gesehen",
+    "created": "Angelegt",
+    "status": "Status",
+    "actions": "Aktionen",
+    "active": "Aktiv",
+    "revokedAt": "Widerrufen am {{date}}",
+    "current": "Dieses Gerät",
+    "apiKeyDevice": "API-Schlüssel",
+    "revoke": "Widerrufen",
+    "revokeFor": "{{name}} widerrufen",
+    "confirmRevoke": "„{{name}}“ jetzt widerrufen",
+    "confirmRevokeCurrent": "Widerrufen und hier abmelden"
+  },
+  "apiKeys": {
+    "title": "API-Schlüssel",
+    "lead": "Für Skripte und IPTV-Apps. Jeder Schlüssel meldet sich als eigenes Gerät an und hat nie Admin-Rechte.",
+    "name": "Name des Schlüssels",
+    "create": "API-Schlüssel anlegen",
+    "createdTitle": "Neuer API-Schlüssel",
+    "createdOnce": "Den Schlüssel „{{name}}“ siehst du nur jetzt. Kopiere ihn und bewahre ihn sicher auf.",
+    "key": "API-Schlüssel",
+    "copy": "Schlüssel kopieren",
+    "done": "Fertig",
+    "empty": "Noch keine API-Schlüssel.",
+    "lastUsed": "Zuletzt benutzt",
+    "valid": "Gültig",
+    "invalid": "Nicht mehr gültig",
+    "delete": "Löschen",
+    "deleteFor": "API-Schlüssel {{name}} löschen",
+    "confirmDelete": "„{{name}}“ jetzt löschen"
+  },
+  "link": {
+    "title": "Gerät verbinden",
+    "lead": "Gib den Code ein, den dein Fernseher oder deine Konsole zeigt.",
+    "code": "Code",
+    "lookup": "Gerät suchen",
+    "loading": "Wird geladen …",
+    "deviceTitle": "Gerät wartet auf Freigabe",
+    "deviceName": "Gerät",
+    "appVersion": "App-Version",
+    "ip": "Adresse",
+    "expiresAt": "Code gültig bis",
+    "warning": "Gib nur eine Anmeldung frei, die du selbst auf deinem eigenen Gerät gestartet hast. Wer sie gestartet hat, bekommt Zugang zu deinem Konto.",
+    "approve": "Anmeldung freigeben",
+    "deny": "Ablehnen",
+    "approved": "Das Gerät ist jetzt angemeldet. Du kannst zu ihm zurückgehen.",
+    "denied": "Die Anmeldung wurde abgelehnt. Das Gerät ist nicht angemeldet."
+  },
+  "adminDevices": {
+    "title": "Geräte",
+    "lead": "Alle Geräte und API-Schlüssel aller Benutzer.",
+    "user": "Benutzer",
+    "allUsers": "Alle Benutzer",
+    "includeRevoked": "Widerrufene Geräte zeigen",
+    "empty": "Keine Geräte gefunden.",
+    "apiKeyDeleted": "Schlüssel gelöscht",
+    "revokeFor": "{{name}} von {{user}} widerrufen",
+    "more": "Mehr laden"
+  },
+  "errors": {
+    "apikey": {
+      "limit_reached": "Es gibt schon 25 API-Schlüssel. Lösche einen, bevor du einen neuen anlegst."
+    },
+    "device": {
+      "not_found": "Dieses Gerät gibt es nicht (mehr)."
+    }
+  }
+}

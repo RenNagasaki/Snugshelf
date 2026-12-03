@@ -134,6 +134,8 @@ public sealed partial class LibraryService(
             return error;
         db.Libraries.Add(library);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        // The non-admin view of an admin's API key lists every library (D138).
+        visibility.InvalidateAll();
         return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status201Created);
     }
 

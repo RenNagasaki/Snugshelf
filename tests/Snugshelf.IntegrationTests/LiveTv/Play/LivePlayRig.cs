@@ -12,6 +12,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Auth;
+using Snugshelf.IntegrationTests.Http;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;

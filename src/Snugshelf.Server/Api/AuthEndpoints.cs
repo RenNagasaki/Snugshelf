@@ -52,13 +52,17 @@ public static class AuthEndpoints
         auth.MapPost("/logout", LogoutAsync)
             .WithName("logout")
             .WithSummary("Sign out this device: its refresh tokens and access tokens stop working.")
-            .RequireAuthorization()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .WithDescription("403 auth.api_key_forbidden: called with an API key.")
+            .RequireAuthorization(SnugshelfAuth.InteractivePolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         auth.MapPost("/logout-all", LogoutAllAsync)
             .WithName("logoutAll")
-            .WithSummary("Sign out on all devices (new token generation).")
-            .RequireAuthorization()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .WithSummary("Sign out on all devices (new token generation); every API key of the user becomes invalid.")
+            .WithDescription("403 auth.api_key_forbidden: called with an API key.")
+            .RequireAuthorization(SnugshelfAuth.InteractivePolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         auth.MapPost("/reset", ResetAsync)
             .WithName("redeemResetCode")

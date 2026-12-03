@@ -17,27 +17,31 @@ public static class AccessCodes
     public const int GroupSize = 4;
 
     /// <summary>Neuer Code in Gruppen, z. B. <c>7K2M-…-QF</c>.</summary>
-    public static string Generate()
+    public static string Generate() => Generate(Length);
+
+    /// <summary>New code of <paramref name="length"/> characters in groups of four (user code: 8, <c>XXXX-XXXX</c>).</summary>
+    public static string Generate(int length)
     {
-        Span<char> raw = stackalloc char[Length];
-        for (var i = 0; i < Length; i++)
-            raw[i] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)];
-        var grouped = new StringBuilder(Length + Length / GroupSize);
-        for (var i = 0; i < Length; i++)
+        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
+        var grouped = new StringBuilder(length + length / GroupSize);
+        for (var i = 0; i < length; i++)
         {
             if (i > 0 && i % GroupSize == 0)
                 grouped.Append('-');
-            grouped.Append(raw[i]);
+            grouped.Append(Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)]);
         }
         return grouped.ToString();
     }
 
     /// <summary>Normalform oder <c>null</c>, wenn die Eingabe kein Code sein kann.</summary>
-    public static string? Normalize(string? input)
+    public static string? Normalize(string? input) => Normalize(input, Length);
+
+    /// <summary>Normal form of a code with <paramref name="length"/> characters or <c>null</c>.</summary>
+    public static string? Normalize(string? input, int length)
     {
         if (string.IsNullOrEmpty(input) || input.Length > 200)
             return null;
-        var builder = new StringBuilder(Length);
+        var builder = new StringBuilder(length);
         foreach (var c in input)
         {
             if (c is '-' || char.IsWhiteSpace(c))
@@ -53,7 +57,7 @@ public static class AccessCodes
                 return null;
             builder.Append(upper);
         }
-        return builder.Length == Length ? builder.ToString() : null;
+        return builder.Length == length ? builder.ToString() : null;
     }
 
     /// <summary>SHA-256 hex der Normalform, so steht der Code in der DB.</summary>
@@ -64,5 +68,8 @@ public static class AccessCodes
     }
 
     /// <summary>Hash der Eingabe oder <c>null</c>, wenn sie kein Code sein kann.</summary>
-    public static string? HashInput(string? input) => Normalize(input) is { } normalized ? Hash(normalized) : null;
+    public static string? HashInput(string? input) => HashInput(input, Length);
+
+    /// <summary>Hash of a code with <paramref name="length"/> characters or <c>null</c>.</summary>
+    public static string? HashInput(string? input, int length) => Normalize(input, length) is { } normalized ? Hash(normalized) : null;
 }

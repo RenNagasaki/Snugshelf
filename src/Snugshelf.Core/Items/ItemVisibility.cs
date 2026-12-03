@@ -54,6 +54,19 @@ public interface IItemVisibilityCache
     ValueTask<ItemViewer?> GetViewerAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// <paramref name="allowAdmin"/> <c>false</c>: the view of a principal that is not admin although the DB role may be
+    /// (API key, a JWT issued before a promotion, D138). A DB admin then gets every library that is not being deleted with
+    /// the own age settings and <see cref="ItemViewer.IsAdmin"/> <c>false</c>; other users their normal view.
+    /// <c>true</c> is <see cref="GetViewerAsync(Guid, CancellationToken)"/>. The default fails closed (an admin view
+    /// without libraries) for test doubles; the real cache overrides it.
+    /// </summary>
+    async ValueTask<ItemViewer?> GetViewerAsync(Guid userId, bool allowAdmin, CancellationToken cancellationToken)
+    {
+        var viewer = await GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        return allowAdmin || viewer is not { IsAdmin: true } ? viewer : viewer with { IsAdmin = false };
+    }
+
+    /// <summary>
     /// Wie <see cref="GetViewerAsync"/>, synchron für Aufrufer ohne <c>await</c> (Sichtbarkeit von Events). Ein
     /// Fehltreffer liest einmal synchron aus der DB, <c>GET /events</c> füllt den Eintrag beim Verbinden vor.
     /// </summary>

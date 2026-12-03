@@ -32,7 +32,7 @@ public sealed class TrickplayService(IDbContextFactory<SnugshelfDbContext> conte
     /// <summary>Signierte relative URLs (zu <c>Http:BaseUrl</c>), leer ohne Bilder oder für Serien und Staffeln. <c>null</c> = nicht sichtbar.</summary>
     public async Task<PreviewsView?> ListAsync(Guid userId, bool isAdmin, Guid itemId, CancellationToken cancellationToken)
     {
-        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, allowAdmin: false, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return null;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);

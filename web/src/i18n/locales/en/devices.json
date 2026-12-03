@@ -1,0 +1,80 @@
+{
+  "nav": {
+    "devices": "Devices",
+    "adminDevices": "Devices"
+  },
+  "devices": {
+    "title": "Devices",
+    "lead": "Where you are signed in and which API keys exist.",
+    "listTitle": "Signed-in devices",
+    "empty": "No devices yet.",
+    "name": "Name",
+    "platform": "Platform",
+    "lastSeen": "Last seen",
+    "created": "Created",
+    "status": "Status",
+    "actions": "Actions",
+    "active": "Active",
+    "revokedAt": "Revoked {{date}}",
+    "current": "This device",
+    "apiKeyDevice": "API key",
+    "revoke": "Revoke",
+    "revokeFor": "Revoke {{name}}",
+    "confirmRevoke": "Revoke “{{name}}” now",
+    "confirmRevokeCurrent": "Revoke and sign out here"
+  },
+  "apiKeys": {
+    "title": "API keys",
+    "lead": "For scripts and IPTV apps. Each key signs in as a device of its own and never has admin rights.",
+    "name": "Key name",
+    "create": "Create API key",
+    "createdTitle": "New API key",
+    "createdOnce": "The key “{{name}}” is shown only now. Copy it and keep it somewhere safe.",
+    "key": "API key",
+    "copy": "Copy key",
+    "done": "Done",
+    "empty": "No API keys yet.",
+    "lastUsed": "Last used",
+    "valid": "Valid",
+    "invalid": "No longer valid",
+    "delete": "Delete",
+    "deleteFor": "Delete API key {{name}}",
+    "confirmDelete": "Delete “{{name}}” now"
+  },
+  "link": {
+    "title": "Link device",
+    "lead": "Enter the code your TV or console shows.",
+    "code": "Code",
+    "lookup": "Find device",
+    "loading": "Loading …",
+    "deviceTitle": "Device waiting for approval",
+    "deviceName": "Device",
+    "appVersion": "App version",
+    "ip": "Address",
+    "expiresAt": "Code valid until",
+    "warning": "Only approve a sign-in you started yourself on your own device. Whoever started it gets access to your account.",
+    "approve": "Approve sign-in",
+    "deny": "Deny",
+    "approved": "The device is signed in now. You can go back to it.",
+    "denied": "The sign-in was denied. The device is not signed in."
+  },
+  "adminDevices": {
+    "title": "Devices",
+    "lead": "All devices and API keys of all users.",
+    "user": "User",
+    "allUsers": "All users",
+    "includeRevoked": "Show revoked devices",
+    "empty": "No devices found.",
+    "apiKeyDeleted": "Key deleted",
+    "revokeFor": "Revoke {{name}} of {{user}}",
+    "more": "Load more"
+  },
+  "errors": {
+    "apikey": {
+      "limit_reached": "There are already 25 API keys. Delete one before you create a new one."
+    },
+    "device": {
+      "not_found": "This device does not exist (any more)."
+    }
+  }
+}

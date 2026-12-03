@@ -104,4 +104,33 @@ public sealed class FailedAttemptThrottleTests
 
         Assert.True(throttle.Count <= FailedAttemptThrottle.MaxEntries);
     }
+
+    [Fact]
+    public void Api_key_and_device_code_keys_differ_from_the_address_key_and_from_each_other()
+    {
+        var user = Guid.Parse("0191a2b3-c4d5-7e6f-8091-a2b3c4d5e6f7");
+        var keys = new[]
+        {
+            FailedAttemptKeys.Address(Attacker),
+            FailedAttemptKeys.ApiKey(Attacker),
+            FailedAttemptKeys.DeviceCode(user, Attacker),
+            FailedAttemptKeys.DeviceCodeAddress(Attacker),
+        };
+
+        Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal("apikey:198.51.100.9", keys[1]);
+        Assert.Equal("devicecode:0191a2b3c4d57e6f8091a2b3c4d5e6f7|198.51.100.9", keys[2]);
+        Assert.Equal("devicecode-ip:198.51.100.9", keys[3]);
+    }
+
+    [Fact]
+    public void Api_key_and_device_code_keys_share_one_ipv6_64()
+    {
+        var a = IPAddress.Parse("2001:db8:5:6::1");
+        var b = IPAddress.Parse("2001:db8:5:6:ffff::2");
+
+        Assert.Equal(FailedAttemptKeys.ApiKey(a), FailedAttemptKeys.ApiKey(b));
+        Assert.Equal(FailedAttemptKeys.DeviceCodeAddress(a), FailedAttemptKeys.DeviceCodeAddress(b));
+        Assert.Equal("apikey:2001:db8:5:6::/64", FailedAttemptKeys.ApiKey(a));
+    }
 }

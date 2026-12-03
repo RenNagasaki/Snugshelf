@@ -39,4 +39,38 @@ public sealed class AccessCodeTests
         Assert.Equal(AccessCodes.HashInput(code), AccessCodes.HashInput(code.ToLowerInvariant().Replace('-', ' ')));
         Assert.Equal(64, AccessCodes.HashInput(code)!.Length);
     }
+
+    [Fact]
+    public void User_codes_have_8_symbols_in_two_groups_and_differ()
+    {
+        var codes = Enumerable.Range(0, 200).Select(_ => AccessCodes.Generate(8)).ToList();
+
+        Assert.All(codes, c => Assert.Matches("^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$", c));
+        Assert.True(codes.Distinct(StringComparer.Ordinal).Count() > 190);
+    }
+
+    [Theory]
+    [InlineData("abcd-efgh", "ABCDEFGH")]
+    [InlineData(" oil0 - 1lio ", "01101110")]
+    [InlineData("ABCDEFGH", "ABCDEFGH")]
+    public void Normalize_with_length_8_ignores_case_spaces_and_dashes_and_maps_lookalikes(string input, string expected) =>
+        Assert.Equal(expected, AccessCodes.Normalize(input, 8));
+
+    [Theory]
+    [InlineData("ABCD-EFG")]
+    [InlineData("ABCD-EFGHJ")]
+    [InlineData("ABCD-EFGU")]
+    public void Normalize_with_length_8_rejects_other_lengths_and_symbols(string input) =>
+        Assert.Null(AccessCodes.Normalize(input, 8));
+
+    [Fact]
+    public void The_26_symbol_methods_keep_their_behavior()
+    {
+        var code = AccessCodes.Generate();
+
+        Assert.Equal(AccessCodes.Normalize(code), AccessCodes.Normalize(code, AccessCodes.Length));
+        Assert.Equal(AccessCodes.HashInput(code), AccessCodes.HashInput(code, AccessCodes.Length));
+        Assert.Null(AccessCodes.Normalize("ABCD-EFGH"));
+        Assert.Equal(AccessCodes.Hash("ABCDEFGH"), AccessCodes.HashInput("abcd efgh", 8));
+    }
 }

@@ -14,7 +14,7 @@ namespace Snugshelf.Data.Housekeeping;
 
 // Aufbewahrungsfristen der Tabellen aus M0/M1 (D57, D66, DATA_MODEL Block `Job`, Zeile `housekeeping`). Jeder Schritt
 // löscht per ExecuteDeleteAsync in Batches, die Bedingung steht im selben DELETE. Tabellen späterer Meilensteine bringen
-// ihre Schritte mit, ebenso die Anpassung von `devices` (ApiKey M5). `media-version-tombstones` lässt seit M4 Versionen mit Kandidat stehen.
+// ihre Schritte mit; `devices` keeps API key devices and `device-codes` came with M5 (D138). `media-version-tombstones` lässt seit M4 Versionen mit Kandidat stehen.
 // Sessions (M3, D80): `playback-sessions` läuft vor `devices`, beide anderen lassen Zeilen stehen, auf die eine zeigt.
 
 /// <summary>Feste Fristen aus DATA_MODEL (nicht einstellbar).</summary>
@@ -23,7 +23,7 @@ public static class HousekeepingPeriods
     /// <summary>Bestätigte <c>AdminNotice</c>s.</summary>
     public static readonly TimeSpan AcknowledgedNotices = TimeSpan.FromDays(90);
 
-    /// <summary>Abgelaufene oder eingelöste <c>PasswordResetCode</c>s und <c>Invitation</c>s (später <c>DeviceCode</c>).</summary>
+    /// <summary>Abgelaufene oder eingelöste <c>PasswordResetCode</c>s und <c>Invitation</c>s, <c>DeviceCode</c>s after their <c>ExpiresAt</c>.</summary>
     public static readonly TimeSpan UsedOrExpiredCodes = TimeSpan.FromDays(30);
 }
 
@@ -160,8 +160,9 @@ public sealed class PlaybackSessionRetentionStep(SnugshelfSettings settings, Hou
 /// <summary>
 /// <c>Device</c>-Zeilen ohne gültiges <c>RefreshToken</c>, deren <c>LastSeenAt</c> älter als <c>Auth:RefreshDays</c> ist
 /// (D57, D66 Punkt 2): Ihre Access-Tokens sind längst abgelaufen. Beide Bedingungen im selben <c>DELETE</c>, so trifft
-/// ein eben ausgegebenes Token das Löschen nicht. Ohne <c>PlaybackSession</c> (FK <c>RESTRICT</c>, D80), <c>ApiKey</c> (M5)
-/// kommt mit seiner Tabelle dazu.
+/// ein eben ausgegebenes Token das Löschen nicht. Ohne <c>PlaybackSession</c> (FK <c>RESTRICT</c>, D80). A device with a
+/// not deleted <c>ApiKey</c> stays while it is not revoked; a revoked API key device goes by the normal rule and takes
+/// its key along (FK <c>CASCADE</c>, D138).
 /// </summary>
 public sealed class DeviceRetentionStep(SnugshelfSettings settings, HousekeepingOptions options) : IHousekeepingStep
 {
@@ -177,10 +178,12 @@ public sealed class DeviceRetentionStep(SnugshelfSettings settings, Housekeeping
         var cutoff = now - TimeSpan.FromDays(settings.Auth.RefreshDays);
         var tokens = db.RefreshTokens;
         var sessions = db.PlaybackSessions;
+        var keys = db.ApiKeys;
         return HousekeepingDelete.BatchAsync(db.Devices,
             d => d.LastSeenAt < cutoff
                 && !tokens.Any(t => t.DeviceId == d.Id && t.ExpiresAt > now && t.RevokedAt == null && t.ReplacedAt == null)
-                && !sessions.Any(s => s.DeviceId == d.Id),
+                && !sessions.Any(s => s.DeviceId == d.Id)
+                && (d.AccessRevokedAt != null || !keys.Any(k => k.DeviceId == d.Id && k.DeletedAt == null)),
             options.BatchSize, cancellationToken);
     }
 }
@@ -199,6 +202,22 @@ public sealed class PasswordResetCodeRetentionStep(HousekeepingOptions options) 
         var cutoff = context.Now - HousekeepingPeriods.UsedOrExpiredCodes;
         return HousekeepingDelete.BatchAsync(db.PasswordResetCodes, c => c.ExpiresAt < cutoff || (c.UsedAt != null && c.UsedAt < cutoff),
             options.BatchSize, cancellationToken);
+    }
+}
+
+/// <summary><c>DeviceCode</c>s 30 days after <c>ExpiresAt</c> (fixed), with them their <c>RequestIp</c> (D138).</summary>
+public sealed class DeviceCodeRetentionStep(HousekeepingOptions options) : IHousekeepingStep
+{
+    public string Name => "device-codes";
+
+    public int Order => 55;
+
+    public Task<HousekeepingStepResult> RunAsync(SnugshelfDbContext db, HousekeepingContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(context);
+        var cutoff = context.Now - HousekeepingPeriods.UsedOrExpiredCodes;
+        return HousekeepingDelete.BatchAsync(db.DeviceCodes, c => c.ExpiresAt < cutoff, options.BatchSize, cancellationToken);
     }
 }
 
@@ -285,6 +304,7 @@ public static class HousekeepingServices
         services.AddSingleton<IHousekeepingStep, PlaybackSessionRetentionStep>();
         services.AddSingleton<IHousekeepingStep, DeviceRetentionStep>();
         services.AddSingleton<IHousekeepingStep, PasswordResetCodeRetentionStep>();
+        services.AddSingleton<IHousekeepingStep, DeviceCodeRetentionStep>();
         services.AddSingleton<IHousekeepingStep, InvitationRetentionStep>();
         services.AddSingleton<IHousekeepingStep, JobRetentionStep>();
         services.AddSingleton<IHousekeepingStep, MediaVersionTombstoneStep>();

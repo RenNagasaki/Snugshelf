@@ -30,6 +30,16 @@ public sealed class LogMaskingTests
     [InlineData("/api/v1/live/cid", "/api/v1/live/cid")]
     public void Masks_tokens(string input, string expected) => Assert.Equal(expected, LogMasking.Apply(input));
 
+    private const string Key = "snk1_AAAAAAAAAAAAAAAAAAAAb-_9zzzzzzzzzzzzzzzzzzz";
+
+    [Theory]
+    [InlineData("/api/v1/iptv/playlist.m3u?key=" + Key + "&x=1", "/api/v1/iptv/playlist.m3u?key=snk1_***&x=1")]
+    [InlineData("/api/v1/iptv/" + Key + "/playlist.m3u", "/api/v1/iptv/snk1_***/playlist.m3u")]
+    [InlineData("Bearer " + Key, "Bearer snk1_***")]
+    [InlineData("key " + Key + "x and " + Key, "key snk1_*** and snk1_***")]
+    [InlineData("snk1_tooShort", "snk1_tooShort")]
+    public void Masks_api_keys_anywhere(string input, string expected) => Assert.Equal(expected, LogMasking.Apply(input));
+
     [Fact]
     public void Enricher_masks_nested_properties()
     {

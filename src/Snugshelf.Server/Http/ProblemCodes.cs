@@ -52,6 +52,21 @@ public static class ProblemCodes
     public const string SetupTokenInvalid = "setup.token_invalid";
     /// <summary><c>/setup</c>, nachdem es einen Admin gibt (D18).</summary>
     public const string SetupCompleted = "setup.completed";
+    /// <summary>API key known but invalid (deleted, raised generation, disabled user, revoked device, D138); no refresh.</summary>
+    public const string ApiKeyInvalid = "auth.api_key_invalid";
+    /// <summary>API key on a route of policy <c>interactive</c> (account management, event stream, D138).</summary>
+    public const string ApiKeyForbidden = "auth.api_key_forbidden";
+    /// <summary>Device code not approved yet; poll again after <c>interval</c>.</summary>
+    public const string DeviceCodePending = "auth.device_code_pending";
+    /// <summary>Device code polled before <c>interval</c> passed; add 5 s to the interval (RFC 8628 3.5).</summary>
+    public const string DeviceCodeSlowDown = "auth.device_code_slow_down";
+    public const string DeviceCodeDenied = "auth.device_code_denied";
+    /// <summary>Device code unknown, expired, redeemed or its approval no longer valid.</summary>
+    public const string DeviceCodeInvalid = "auth.device_code_invalid";
+    /// <summary>A user has the maximum number of not deleted API keys.</summary>
+    public const string ApiKeyLimitReached = "apikey.limit_reached";
+    /// <summary>Unknown device or a device of another user.</summary>
+    public const string DeviceNotFound = "device.not_found";
     public const string InternalError = "server.internal_error";
     public const string Unavailable = "server.unavailable";
 

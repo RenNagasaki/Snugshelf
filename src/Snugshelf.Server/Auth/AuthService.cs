@@ -37,6 +37,12 @@ public sealed record AuthResult(AuthTokens? Tokens, int Status = StatusCodes.Sta
 public sealed record DeviceInfo(Guid? DeviceId, string? Name, string? Platform, string? AppVersion);
 
 /// <summary>
+/// A device signed in by <see cref="AuthService.SignInNewDevice"/>: the new device and the refresh token plaintext,
+/// valid once the caller has committed. <see cref="AuthService.IssueTokens"/> turns it into the token pair.
+/// </summary>
+public sealed record SignedInDevice(Device Device, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt);
+
+/// <summary>
 /// Login, Refresh, Logout und Logout-all (ARCHITECTURE §7, D29, D45, D56). Refresh-Tokens sind 256 Bit Zufall,
 /// gespeichert wird nur SHA-256. Refreshes derselben Familie laufen nacheinander (eine Instanz, D26).
 /// </summary>
@@ -101,12 +107,9 @@ public sealed partial class AuthService(
             var now = time.GetUtcNow();
             if (hasher.NeedsRehash(user.PasswordHash))
                 user.PasswordHash = hasher.Hash(password);
-            var (target, clockJump) = await ResolveDeviceAsync(db, user, device, now, cancellationToken).ConfigureAwait(false);
-            var (refreshToken, refreshRow) = NewRefreshToken(target.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
-            db.RefreshTokens.Add(refreshRow);
-            user.LastLoginAt = now;
-            user.LastActivityAt = now;
-            SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.Login, new JsonObject { ["deviceId"] = target.Id.ToString() }, user.Id, Ip: ip), now);
+            var (adopted, clockJump) = await AdoptDeviceAsync(db, user, device, now, cancellationToken).ConfigureAwait(false);
+            var signedIn = adopted is null ? SignInNewDevice(db, user, device, now) : SignIn(db, user, adopted, now);
+            SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.Login, new JsonObject { ["deviceId"] = signedIn.Device.Id.ToString() }, user.Id, Ip: ip), now);
             try
             {
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -118,12 +121,12 @@ public sealed partial class AuthService(
             }
             // Neues Device: Der Cache-Eintrag des Users kennt es noch nicht.
             cache.Invalidate(user.Id);
-            return await LoggedInAsync(user, target.Id, refreshToken, refreshRow.ExpiresAt, clockJump, now, cancellationToken).ConfigureAwait(false);
+            return await LoggedInAsync(user, signedIn, clockJump, now, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<AuthResult> LoggedInAsync(User user, Guid deviceId, string refreshToken, DateTimeOffset refreshExpiresAt,
-        DateTimeOffset? clockJump, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<AuthResult> LoggedInAsync(User user, SignedInDevice signedIn, DateTimeOffset? clockJump, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
 
         if (clockJump is { } revokedAt)
@@ -133,7 +136,49 @@ public sealed partial class AuthService(
                 $"A device was revoked at {revokedAt:O}, which is after the current server time {now:O}. The server clock jumped back.",
                 cancellationToken).ConfigureAwait(false);
         }
-        return AuthResult.Ok(Tokens(user, deviceId, refreshToken, refreshExpiresAt));
+        return AuthResult.Ok(IssueTokens(user, signedIn));
+    }
+
+    /// <summary>
+    /// Signs in a NEW device of <paramref name="user"/> inside the caller's context and transaction (login, device code
+    /// redemption, D138): adds the device (platform <c>api-key</c> stored as <c>unknown</c>) and a new refresh token
+    /// family with the user's current generation, and sets only <c>LastLoginAt</c> and <c>LastActivityAt</c> of the user.
+    /// It neither saves nor audits: the caller writes its audit, commits, then calls <see cref="IUserAuthStateCache.Invalidate"/>
+    /// for the user (the cache entry does not know the device yet) and <see cref="IssueTokens"/>.
+    /// </summary>
+    public SignedInDevice SignInNewDevice(SnugshelfDbContext db, User user, DeviceInfo info, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(info);
+        var device = new Device
+        {
+            UserId = user.Id,
+            Name = Clip(info.Name, Device.MaxNameLength) ?? "Unknown device",
+            Platform = LoginPlatform(info.Platform) ?? UnknownPlatform,
+            AppVersion = Clip(info.AppVersion, Device.MaxAppVersionLength),
+            CreatedAt = now,
+            LastSeenAt = now,
+        };
+        db.Devices.Add(device);
+        return SignIn(db, user, device, now);
+    }
+
+    /// <summary>Token pair of a device signed in by <see cref="SignInNewDevice"/>, after the caller's commit.</summary>
+    public AuthTokens IssueTokens(User user, SignedInDevice signedIn)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(signedIn);
+        return Tokens(user, signedIn.Device.Id, signedIn.RefreshToken, signedIn.RefreshTokenExpiresAt);
+    }
+
+    private SignedInDevice SignIn(SnugshelfDbContext db, User user, Device device, DateTimeOffset now)
+    {
+        var (refreshToken, refreshRow) = NewRefreshToken(device.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
+        db.RefreshTokens.Add(refreshRow);
+        user.LastLoginAt = now;
+        user.LastActivityAt = now;
+        return new SignedInDevice(device, refreshToken, refreshRow.ExpiresAt);
     }
 
     public async Task<AuthResult> RefreshAsync(string? refreshToken, IPAddress? address, CancellationToken cancellationToken)
@@ -295,19 +340,21 @@ public sealed partial class AuthService(
     /// <summary>
     /// D56: Die <c>deviceId</c> des Clients gilt nur, wenn das Device dem User gehört und sein <c>AccessRevokedAt</c>
     /// vor jetzt liegt (in Millisekunden, sonst wäre ein neues Token nicht von einem widerrufenen zu unterscheiden).
-    /// Sonst ein neues Device. Liegt <c>AccessRevokedAt</c> nach jetzt, ist die Uhr zurückgesprungen.
+    /// Sonst ein neues Device. Liegt <c>AccessRevokedAt</c> nach jetzt, ist die Uhr zurückgesprungen. An API key device
+    /// is never adopted (D138). <c>null</c> = the caller signs in a new device.
     /// </summary>
-    private static async Task<(Device Device, DateTimeOffset? ClockJump)> ResolveDeviceAsync(
+    private static async Task<(Device? Device, DateTimeOffset? ClockJump)> AdoptDeviceAsync(
         SnugshelfDbContext db, User user, DeviceInfo info, DateTimeOffset now, CancellationToken cancellationToken)
     {
         DateTimeOffset? clockJump = null;
         if (info.DeviceId is { } id && await db.Devices.FindAsync([id], cancellationToken).ConfigureAwait(false) is { } existing
-            && existing.UserId == user.Id)
+            && existing.UserId == user.Id
+            && !await db.ApiKeys.AnyAsync(k => k.DeviceId == id, cancellationToken).ConfigureAwait(false))
         {
             if (existing.AccessRevokedAt is not { } revoked || revoked.ToUnixTimeMilliseconds() < now.ToUnixTimeMilliseconds())
             {
                 existing.Name = Clip(info.Name, Device.MaxNameLength) ?? existing.Name;
-                existing.Platform = Clip(info.Platform, Device.MaxPlatformLength) ?? existing.Platform;
+                existing.Platform = LoginPlatform(info.Platform) ?? existing.Platform;
                 existing.AppVersion = Clip(info.AppVersion, Device.MaxAppVersionLength) ?? existing.AppVersion;
                 existing.LastSeenAt = now;
                 return (existing, null);
@@ -315,18 +362,16 @@ public sealed partial class AuthService(
             if (revoked > now)
                 clockJump = revoked;
         }
+        return (null, clockJump);
+    }
 
-        var device = new Device
-        {
-            UserId = user.Id,
-            Name = Clip(info.Name, Device.MaxNameLength) ?? "Unknown device",
-            Platform = Clip(info.Platform, Device.MaxPlatformLength) ?? "unknown",
-            AppVersion = Clip(info.AppVersion, Device.MaxAppVersionLength),
-            CreatedAt = now,
-            LastSeenAt = now,
-        };
-        db.Devices.Add(device);
-        return (device, clockJump);
+    private const string UnknownPlatform = Devices.DevicePlatforms.Unknown;
+
+    /// <summary>Client platform of a login; <c>api-key</c> in any case belongs only to API key devices (D138).</summary>
+    private static string? LoginPlatform(string? platform)
+    {
+        var clipped = Clip(platform, Device.MaxPlatformLength);
+        return clipped is not null && string.Equals(clipped, Devices.DevicePlatforms.ApiKey, StringComparison.OrdinalIgnoreCase) ? UnknownPlatform : clipped;
     }
 
     private static string? Clip(string? value, int max)

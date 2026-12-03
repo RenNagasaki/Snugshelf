@@ -63,7 +63,7 @@ public sealed class DecideFlow(
             return PlaybackResult<DecideResponse>.Fail(fresh.Failure!);
         var (user, device) = known;
 
-        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, allowAdmin: false, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return PlaybackResult<DecideResponse>.Fail(PlaybackCaller.Revoked);
         ChannelProgramItem? program = null;

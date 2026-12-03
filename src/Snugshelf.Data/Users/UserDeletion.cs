@@ -40,6 +40,7 @@ public static class CoreUserDeletionSteps
         new DevicesStep(),
         new PasswordResetCodesStep(),
         new InvitationsStep(),
+        new DeviceCodesStep(),
         new Cleanup.CleanupUserDeletionStep(),
         new AdminNoticesStep(),
         new LibraryAccessStep(),
@@ -50,10 +51,13 @@ public static class CoreUserDeletionSteps
         new Playlists.WatchlistWishUserDeletionStep(),
     ];
 
-    /// <summary><c>Device</c> löschen, <c>RefreshToken</c> hängen per FK <c>CASCADE</c> daran (D57).</summary>
+    /// <summary>
+    /// <c>Device</c> löschen, <c>RefreshToken</c> hängen per FK <c>CASCADE</c> daran (D57). API keys go before their
+    /// devices (D138).
+    /// </summary>
     private sealed class DevicesStep : IUserDeletionStep
     {
-        public IReadOnlyList<string> Tables { get; } = ["Device", "RefreshToken"];
+        public IReadOnlyList<string> Tables { get; } = ["ApiKey", "Device", "RefreshToken"];
 
         public int Order => 20;
 
@@ -63,6 +67,8 @@ public static class CoreUserDeletionSteps
             var ids = devices.Select(d => d.Id).ToList();
             var tokens = await db.RefreshTokens.Where(t => ids.Contains(t.DeviceId)).ToListAsync(cancellationToken).ConfigureAwait(false);
             db.RefreshTokens.RemoveRange(tokens);
+            db.ApiKeys.RemoveRange(await db.ApiKeys.Where(k => k.UserId == context.UserId || ids.Contains(k.DeviceId))
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
             db.Devices.RemoveRange(devices);
         }
     }
@@ -89,6 +95,20 @@ public static class CoreUserDeletionSteps
         {
             foreach (var invitation in await db.Invitations.Where(i => i.CreatedBy == context.UserId).ToListAsync(cancellationToken).ConfigureAwait(false))
                 invitation.CreatedBy = null;
+        }
+    }
+
+    /// <summary><c>ApprovedBy</c> to <c>null</c>; such a code can no longer be redeemed (D138).</summary>
+    private sealed class DeviceCodesStep : IUserDeletionStep
+    {
+        public IReadOnlyList<string> Tables { get; } = ["DeviceCode"];
+
+        public int Order => 40;
+
+        public async Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken)
+        {
+            foreach (var code in await db.DeviceCodes.Where(c => c.ApprovedBy == context.UserId).ToListAsync(cancellationToken).ConfigureAwait(false))
+                code.ApprovedBy = null;
         }
     }
 

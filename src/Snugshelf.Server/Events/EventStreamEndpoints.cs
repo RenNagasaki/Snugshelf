@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Server.Auth;
 
 namespace Snugshelf.Server.Events;
 
@@ -44,7 +45,8 @@ public static class EventStreamEndpoints
             .WithDescription(Description)
             .Produces(StatusCodes.Status200OK, contentType: ContentType)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .RequireAuthorization();
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization(SnugshelfAuth.InteractivePolicy);
         return api;
     }
 

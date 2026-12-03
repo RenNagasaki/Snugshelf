@@ -93,4 +93,18 @@ public sealed class UserDeletionTableTests
         Assert.DoesNotContain("User", tables);
         Assert.DoesNotContain("DatabaseInfo", tables);
     }
+
+    [Fact]
+    public void Api_keys_go_with_the_devices_and_device_codes_lose_their_approver()
+    {
+        var steps = Steps();
+
+        var keys = Assert.Single(steps, s => s.Tables.Contains("ApiKey"));
+        var codes = Assert.Single(steps, s => s.Tables.Contains("DeviceCode"));
+
+        Assert.Equal(["ApiKey", "Device", "RefreshToken"], keys.Tables);
+        Assert.Equal((20, 40), (keys.Order, codes.Order));
+        Assert.Contains("ApiKey", UserTables(Model()));
+        Assert.Contains("DeviceCode", UserTables(Model()));
+    }
 }

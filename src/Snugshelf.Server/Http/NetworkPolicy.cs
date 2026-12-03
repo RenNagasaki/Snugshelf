@@ -66,6 +66,23 @@ public sealed class NetworkPolicy
         return new IPNetwork(address, 64).BaseAddress + "/64";
     }
 
+    /// <summary>
+    /// Address as shown to a person and stored with a device code (D138): IPv4-mapped IPv6 as IPv4, IPv6 without scope
+    /// id, at most 45 characters; <c>unknown</c> without an address.
+    /// </summary>
+    public static string DisplayAddress(IPAddress? address)
+    {
+        if (address is null)
+            return "unknown";
+        address = Normalize(address);
+        if (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0)
+            address = new IPAddress(address.GetAddressBytes());
+        var text = address.ToString();
+        return text.Length <= MaxDisplayAddressLength ? text : text[..MaxDisplayAddressLength];
+    }
+
+    public const int MaxDisplayAddressLength = 45;
+
     private static bool Contains(IReadOnlyList<IPNetwork> networks, IPAddress address)
     {
         foreach (var network in networks)

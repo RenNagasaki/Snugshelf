@@ -11,7 +11,8 @@ namespace Snugshelf.Server.Tests;
 
 /// <summary>
 /// Test-Anmeldung ohne echtes Access-Token (seit T7, die echte Prüfung kommt seit T10 aus <c>AccessTokenHandler</c>):
-/// <c>Authorization: Bearer test-&lt;rolle&gt;:&lt;userId&gt;</c>.
+/// <c>Authorization: Bearer test-&lt;rolle&gt;:&lt;userId&gt;</c>, with <c>test-user+api-key:&lt;userId&gt;</c> as an API key
+/// principal (claim <c>kind=api-key</c>, D138).
 /// Ohne oder mit fremdem Header bleibt der Request anonym, dann antwortet der Host wie in Produktion mit 401.
 /// </summary>
 public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
@@ -19,6 +20,7 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
 {
     public const string SchemeName = "Test";
     private const string Prefix = "Bearer test-";
+    internal const string ApiKeySuffix = "+api-key";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -29,9 +31,15 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
         if (parts.Length != 2 || !Guid.TryParse(parts[1], out var userId))
             return Task.FromResult(AuthenticateResult.Fail("malformed test token"));
 
-        var identity = new ClaimsIdentity(
-            [new Claim(SnugshelfClaims.Subject, userId.ToString()), new Claim(SnugshelfClaims.Role, parts[0])],
-            SchemeName, SnugshelfClaims.Subject, SnugshelfClaims.Role);
+        var role = parts[0];
+        List<Claim> claims = [new Claim(SnugshelfClaims.Subject, userId.ToString())];
+        if (role.EndsWith(ApiKeySuffix, StringComparison.Ordinal))
+        {
+            role = role[..^ApiKeySuffix.Length];
+            claims.Add(new Claim(SnugshelfClaims.Kind, SnugshelfClaims.ApiKeyKind));
+        }
+        claims.Add(new Claim(SnugshelfClaims.Role, role));
+        var identity = new ClaimsIdentity(claims, SchemeName, SnugshelfClaims.Subject, SnugshelfClaims.Role);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
 }
@@ -57,4 +65,8 @@ public static class TestAuth
     public static AuthenticationHeaderValue Admin(Guid userId) => new("Bearer", $"test-{SnugshelfClaims.AdminRole}:{userId}");
 
     public static AuthenticationHeaderValue User(Guid userId) => new("Bearer", $"test-{SnugshelfClaims.UserRole}:{userId}");
+
+    /// <summary>An API key principal: role <c>user</c> and claim <c>kind=api-key</c> (D138).</summary>
+    public static AuthenticationHeaderValue ApiKey(Guid userId) =>
+        new("Bearer", $"test-{SnugshelfClaims.UserRole}{TestAuthHandler.ApiKeySuffix}:{userId}");
 }

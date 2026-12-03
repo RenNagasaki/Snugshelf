@@ -27,6 +27,10 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+
+    public DbSet<DeviceCode> DeviceCodes => Set<DeviceCode>();
+
     public DbSet<SecurityAudit> SecurityAudits => Set<SecurityAudit>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();

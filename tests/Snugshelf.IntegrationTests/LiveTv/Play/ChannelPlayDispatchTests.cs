@@ -12,6 +12,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Http;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Auth;

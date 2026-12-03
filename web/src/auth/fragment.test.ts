@@ -26,4 +26,14 @@ describe('Code im Fragment', () => {
     expect(peekPendingCode('invite')).toBe('AB CD');
     expect(replaced).toEqual(['/snug/invite']);
   });
+  it('turns the device code links into /link and keeps the user code in memory only', () => {
+    const replaced: string[] = [];
+    const history = { replaceState: (_d: unknown, _t: string, to: string) => replaced.push(to) } as unknown as History;
+
+    expect(takeCodeFromLocation({ hash: '#/link?code=ABCD-EFGH' } as Location, history, '/snug')).toBe('link');
+    expect(peekPendingCode('link')).toBe('ABCD-EFGH');
+    expect(takeCodeFromLocation({ hash: '#/link' } as Location, history, '')).toBe('link');
+    expect(takeCodeFromLocation({ hash: '#/links' } as Location, history, '')).toBeUndefined();
+    expect(replaced).toEqual(['/snug/link', '/link']);
+  });
 });

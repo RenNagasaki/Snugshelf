@@ -1,0 +1,58 @@
+/* Area devices (D138): own devices and API keys, linking a device by its code, admin list. */
+.devices-page,
+.link-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 65rem;
+}
+
+.devices-page .card,
+.link-page .card {
+  max-width: none;
+  margin: 0;
+}
+
+.devices-table {
+  width: 100%;
+}
+
+.device-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.api-key-form,
+.link-form,
+.devices-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.api-key-created {
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+}
+
+.link-device dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+}
+
+.link-device dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.link-device .warning {
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--warn-surface);
+  color: var(--text);
+}

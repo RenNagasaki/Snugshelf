@@ -18,11 +18,13 @@ public static class UserExportEndpoints
         api.MapGet("/users/me/export", ExportMeAsync)
             .WithTags("Users")
             .WithName("exportMyData")
-            .WithSummary("Export the own history (scope=history, default) or everything stored about the user (scope=full: devices, sessions, security audit). Never paths, never other users.")
-            .RequireAuthorization()
+            .WithSummary("Export the own history (scope=history, default) or everything stored about the user (scope=full: devices, sessions, security audit, API keys without the key). Never paths, never other users.")
+            .WithDescription("403 auth.api_key_forbidden: called with an API key.")
+            .RequireAuthorization(SnugshelfAuth.InteractivePolicy)
             .Produces<UserExport>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         api.MapGet("/users/{id:guid}/export", ExportUserAsync)
             .WithTags("Users")
             .WithName("exportUserData")

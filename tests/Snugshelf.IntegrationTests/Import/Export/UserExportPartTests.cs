@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -34,7 +35,7 @@ public sealed class UserExportPartTests(PostgresFixture postgres)
     {
         await using var h = await ImportHarness.StartAsync(kind, postgres, s =>
         {
-            s.AddSingleton<IUserExportPart>(new Part("apiKeys", UserExportPartScope.Full));
+            s.AddSingleton<IUserExportPart>(new Part("extras", UserExportPartScope.Full));
             s.AddSingleton<IUserExportPart>(new Part("notes", UserExportPartScope.History));
         });
         var user = await h.AddUserAsync("anna", h.LibraryId);
@@ -44,9 +45,61 @@ public sealed class UserExportPartTests(PostgresFixture postgres)
 
         Assert.Empty(history["keeps"]!.AsArray());
         Assert.Equal("notes", history["notes"]![0]!["key"]!.GetValue<string>());
-        Assert.False(history.ContainsKey("apiKeys"));
-        Assert.Equal("self", full["apiKeys"]![0]!["user"]!.GetValue<string>());
+        Assert.False(history.ContainsKey("extras"));
+        Assert.Equal("self", full["extras"]![0]!["user"]!.GetValue<string>());
         Assert.True(full.ContainsKey("notes"));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Api_keys_are_in_the_full_export_without_hash_with_validity_and_deletion(DatabaseKind kind)
+    {
+        await using var h = await ImportHarness.StartAsync(kind, postgres);
+        var user = await h.AddUserAsync("anna", h.LibraryId);
+        var t0 = ImportHarness.T0;
+        var lastSeen = t0.AddHours(5);
+        var liveDevice = new Device { UserId = user, Name = "IPTV", Platform = "api-key", CreatedAt = t0, LastSeenAt = lastSeen };
+        var goneDevice = new Device { UserId = user, Name = "Old", Platform = "api-key", CreatedAt = t0, LastSeenAt = t0, AccessRevokedAt = t0.AddDays(1) };
+        var deletedAt = t0.AddDays(1);
+        await using (var db = await h.Host.ContextAsync())
+        {
+            var generation = await db.Users.Where(u => u.Id == user).Select(u => u.TokenGeneration).SingleAsync(Ct);
+            db.Devices.AddRange(liveDevice, goneDevice);
+            db.ApiKeys.Add(new ApiKey { UserId = user, DeviceId = liveDevice.Id, Name = "IPTV", Hash = new string('a', 64), UserTokenGeneration = generation, CreatedAt = t0 });
+            db.ApiKeys.Add(new ApiKey
+            {
+                UserId = user, DeviceId = goneDevice.Id, Name = "Old", Hash = new string('b', 64), UserTokenGeneration = generation,
+                CreatedAt = t0.AddMinutes(1), DeletedAt = deletedAt,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var before = await ApiKeysAsync(h, user);
+        await using (var db = await h.Host.ContextAsync())
+            await db.Users.Where(u => u.Id == user).ExecuteUpdateAsync(u => u.SetProperty(x => x.TokenGeneration, x => x.TokenGeneration + 1), Ct);
+        var after = await ApiKeysAsync(h, user);
+        var history = JsonNode.Parse(await (await h.Host.SendAsync(HttpMethod.Get, "/users/me/export", userId: user)).Content.ReadAsStringAsync(Ct))!.AsObject();
+
+        Assert.False(history.ContainsKey("apiKeys"));
+        Assert.Equal(2, before.Count);
+        var live = before[0]!.AsObject();
+        Assert.Equal(["name", "createdAt", "lastUsedAt", "valid", "deletedAt"], live.Select(property => property.Key));
+        Assert.Equal(("IPTV", true), (live["name"]!.GetValue<string>(), live["valid"]!.GetValue<bool>()));
+        Assert.Equal(lastSeen, DateTimeOffset.Parse(live["lastUsedAt"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Null(live["deletedAt"]);
+        var gone = before[1]!.AsObject();
+        Assert.Equal(("Old", false), (gone["name"]!.GetValue<string>(), gone["valid"]!.GetValue<bool>()));
+        Assert.Equal(deletedAt, DateTimeOffset.Parse(gone["deletedAt"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal([false, false], after.Select(k => k!["valid"]!.GetValue<bool>()));
+        Assert.DoesNotContain(new string('a', 64), after.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    private static async Task<JsonArray> ApiKeysAsync(ImportHarness h, Guid user)
+    {
+        using var response = await h.Host.SendAsync(HttpMethod.Get, "/users/me/export?scope=full", userId: user);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        return JsonNode.Parse(text)!["apiKeys"]!.AsArray();
     }
 
     [Fact]

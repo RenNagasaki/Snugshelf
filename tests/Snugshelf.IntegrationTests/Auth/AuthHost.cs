@@ -10,6 +10,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Http;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -74,6 +75,7 @@ public sealed class AuthHost : IAsyncDisposable
             if (!_systemClock)
                 s.AddSingleton<TimeProvider>(Clock);
             s.Configure<RateLimitOptions>(o => o.Auth.PermitLimit = 1000);
+            ClientAddressFilter.AddHeaderOnlyTo(s);
             _extra?.Invoke(s);
         }, cancellationToken, _settings);
         Assert.True(Host.ExitCode == ExitCodes.Ok, Host.Messages);
@@ -139,19 +141,39 @@ public sealed class AuthHost : IAsyncDisposable
         return (await response.Content.ReadFromJsonAsync<AuthTokens>(Json, cancellationToken))!;
     }
 
-    /// <summary>Ein Request mit Access-Token. <c>/admin/notices</c> verlangt die Rolle admin, <c>logout</c> nur eine Anmeldung.</summary>
-    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string accessToken, CancellationToken cancellationToken)
+    /// <summary>
+    /// Ein Request mit Access-Token. <c>/admin/notices</c> verlangt die Rolle admin, <c>logout</c> nur eine Anmeldung.
+    /// <paramref name="from"/> sets the client address (without it the request has none, like the TestServer).
+    /// </summary>
+    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string accessToken, CancellationToken cancellationToken,
+        IPAddress? from = null)
     {
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        if (from is not null)
+            ClientAddressFilter.SetOn(request, from);
         return await Client.SendAsync(request, cancellationToken);
     }
 
-    /// <summary>Ein Request mit Access-Token und JSON-Body.</summary>
-    public async Task<HttpResponseMessage> SendJsonAsync(HttpMethod method, string path, string accessToken, object body, CancellationToken cancellationToken)
+    /// <summary>Ein Request mit Access-Token und JSON-Body, optional from a client address.</summary>
+    public async Task<HttpResponseMessage> SendJsonAsync(HttpMethod method, string path, string accessToken, object body, CancellationToken cancellationToken,
+        IPAddress? from = null)
     {
         using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body, options: Json) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        if (from is not null)
+            ClientAddressFilter.SetOn(request, from);
+        return await Client.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>A request without sign-in from a client address, with an optional JSON body.</summary>
+    public async Task<HttpResponseMessage> SendAnonymousAsync(HttpMethod method, string path, IPAddress from, CancellationToken cancellationToken,
+        object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null)
+            request.Content = JsonContent.Create(body, options: Json);
+        ClientAddressFilter.SetOn(request, from);
         return await Client.SendAsync(request, cancellationToken);
     }
 

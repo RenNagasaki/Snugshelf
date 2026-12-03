@@ -49,6 +49,18 @@ public static class SnugshelfClaims
         ArgumentNullException.ThrowIfNull(user);
         return user.HasClaim(Role, AdminRole);
     }
+
+    /// <summary>Kind of credential; only API key principals carry it (D138).</summary>
+    public const string Kind = "kind";
+
+    public const string ApiKeyKind = "api-key";
+
+    /// <summary>The request was authenticated with an API key (never admin, never <c>interactive</c>, D138).</summary>
+    public static bool IsApiKey(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.Identity?.IsAuthenticated == true && user.HasClaim(Kind, ApiKeyKind);
+    }
 }
 
 /// <summary>
@@ -63,6 +75,12 @@ public static class SnugshelfAuth
     /// <summary>Nur Admins (Rolle <c>admin</c> im Token) aus <c>Admin:AllowedNetworks</c> (§11).</summary>
     public const string AdminPolicy = "admin";
 
+    /// <summary>
+    /// Signed in with an access token, not an API key (D138): account management and the event stream. An API key
+    /// gets 403 <c>auth.api_key_forbidden</c>.
+    /// </summary>
+    public const string InteractivePolicy = "interactive";
+
     public static IServiceCollection AddSnugshelfAuth(this IServiceCollection services)
     {
         services.AddAuthentication(Scheme).AddScheme<AuthenticationSchemeOptions, AccessTokenHandler>(Scheme, null);
@@ -71,7 +89,10 @@ public static class SnugshelfAuth
         services.AddAuthorizationBuilder()
             .AddPolicy(AdminPolicy, p => p.RequireAuthenticatedUser()
                 .RequireClaim(SnugshelfClaims.Role, SnugshelfClaims.AdminRole)
-                .AddRequirements(new AdminNetworkRequirement()));
+                .AddRequirements(new AdminNetworkRequirement()))
+            .AddPolicy(InteractivePolicy, p => p.RequireAuthenticatedUser()
+                .AddRequirements(new InteractiveRequirement()));
+        services.AddSingleton<IAuthorizationHandler, InteractiveHandler>();
         services.AddSingleton<IFailedAttemptThrottle, FailedAttemptThrottle>();
 
         services.AddOptions<PasswordHashOptions>();

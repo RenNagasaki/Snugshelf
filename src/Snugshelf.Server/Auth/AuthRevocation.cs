@@ -96,8 +96,9 @@ public sealed class AuthRevocation(
     }
 
     /// <summary>
-    /// Sperrt ein Device (Logout, Reuse-Erkennung, später Widerruf in M5): <c>AccessRevokedAt</c> = jetzt, alle seine
-    /// Refresh-Tokens widerrufen, Folgen der Module mit der Reichweite dieses Devices. Noch ohne Speichern.
+    /// Locks out one device (logout, refresh token reuse detection, device management revoke and API key deletion of
+    /// D138): <c>AccessRevokedAt</c> = now, all its refresh tokens revoked, module consequences scoped to this device.
+    /// Does not save yet.
     /// </summary>
     public async Task<AuthChange> RevokeDeviceAsync(SnugshelfDbContext db, Device device, CancellationToken cancellationToken)
     {

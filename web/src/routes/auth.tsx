@@ -1,4 +1,5 @@
 import { createRoute } from '@tanstack/react-router';
+import { returnTarget } from '../app/guards';
 import { CodePage, InvitePage, LoginPage, ResetPage, SetupPage } from '../pages/auth';
 import type { ItemSlots } from '../item/slots';
 import { rootRoute, type NavEntry } from './root';
@@ -7,10 +8,13 @@ import { rootRoute, type NavEntry } from './root';
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  validateSearch: (search: Record<string, unknown>): { reset?: boolean } => (search.reset === true ? { reset: true } : {}),
+  validateSearch: (search: Record<string, unknown>): { reset?: boolean; redirect?: string } => {
+    const redirect = returnTarget(search.redirect);
+    return { ...(search.reset === true ? { reset: true } : {}), ...(redirect === undefined ? {} : { redirect }) };
+  },
   component: function Login() {
-    const { reset } = loginRoute.useSearch();
-    return <LoginPage resetDone={reset === true} />;
+    const { reset, redirect } = loginRoute.useSearch();
+    return <LoginPage resetDone={reset === true} {...(redirect === undefined ? {} : { redirect })} />;
   },
 });
 const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: SetupPage });

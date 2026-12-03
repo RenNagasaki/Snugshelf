@@ -110,6 +110,61 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Api_key_devices_stay_until_revoked_and_device_codes_go_30_days_after_expiry(DatabaseKind kind)
+    {
+        await using var h = await HousekeepingHost.StartAsync(kind, postgres);
+        var now = h.Now;
+        var user = NewUser("viewer");
+        var idle = now - TimeSpan.FromDays(90) - Minute;
+        var plain = new Device { UserId = user.Id, Name = "old tv", Platform = "web", CreatedAt = now - TimeSpan.FromDays(200), LastSeenAt = idle };
+        var keyDevice = new Device { UserId = user.Id, Name = "IPTV", Platform = "api-key", CreatedAt = now - TimeSpan.FromDays(200), LastSeenAt = idle };
+        var revokedKeyDevice = new Device
+        {
+            UserId = user.Id, Name = "old IPTV", Platform = "api-key", CreatedAt = now - TimeSpan.FromDays(200), LastSeenAt = idle,
+            AccessRevokedAt = now - TimeSpan.FromDays(100),
+        };
+        var key = new ApiKey { UserId = user.Id, DeviceId = keyDevice.Id, Name = "IPTV", Hash = new string('a', 64), CreatedAt = now - TimeSpan.FromDays(200) };
+        var deletedKey = new ApiKey
+        {
+            UserId = user.Id, DeviceId = revokedKeyDevice.Id, Name = "old IPTV", Hash = new string('b', 64), CreatedAt = now - TimeSpan.FromDays(200),
+            DeletedAt = now - TimeSpan.FromDays(100),
+        };
+        var expired = NewDeviceCode('1', now - TimeSpan.FromDays(30) - TimeSpan.FromSeconds(1));
+        var young = NewDeviceCode('2', now - TimeSpan.FromDays(30) + TimeSpan.FromSeconds(1));
+        await h.SeedAsync(db =>
+        {
+            db.Users.Add(user);
+            db.Devices.AddRange(plain, keyDevice, revokedKeyDevice);
+            db.ApiKeys.AddRange(key, deletedKey);
+            db.DeviceCodes.AddRange(expired, young);
+        });
+
+        var job = await h.RunAsync(JobKinds.Housekeeping);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        var result = HousekeepingHost.Result(job);
+        Assert.Equal(2, result["devices"]);
+        Assert.Equal(1, result["device-codes"]);
+        await using var check = await h.ContextAsync();
+        Assert.Equal([keyDevice.Id], await check.Devices.Select(d => d.Id).ToListAsync(Ct));
+        Assert.Equal([key.Id], await check.ApiKeys.Select(k => k.Id).ToListAsync(Ct));
+        Assert.Equal([young.Id], await check.DeviceCodes.Select(c => c.Id).ToListAsync(Ct));
+    }
+
+    private static DeviceCode NewDeviceCode(char hash, DateTimeOffset expiresAt) => new()
+    {
+        DeviceCodeHash = new string(hash, 64),
+        UserCodeHash = new string(hash, 64),
+        DeviceName = "Living room",
+        Platform = "android-tv",
+        RequestIp = "198.51.100.7",
+        RequestPartition = "198.51.100.7",
+        CreatedAt = expiresAt - TimeSpan.FromMinutes(10),
+        ExpiresAt = expiresAt,
+    };
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Steps_run_in_batches_each_in_its_own_transaction(DatabaseKind kind)
     {
         var probe = new BatchProbe();

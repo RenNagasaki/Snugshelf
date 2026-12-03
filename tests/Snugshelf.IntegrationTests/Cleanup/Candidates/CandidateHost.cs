@@ -121,7 +121,8 @@ internal sealed class CandidateHost : IAsyncDisposable
     public Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null, Guid? userId = null)
     {
         var request = new HttpRequestMessage(method, "/api/v1" + url) { Content = body is null ? null : JsonContent.Create(body) };
-        request.Headers.Authorization = userId is { } id && id != AdminId ? TestAuth.User(id) : TestAuth.Admin(userId ?? AdminId);
+        // The role comes from the token (D43, D138): an admin added by AddUserAsync signs in as admin.
+        request.Headers.Authorization = userId is { } id && id != AdminId && !_adminIds.ContainsKey(id) ? TestAuth.User(id) : TestAuth.Admin(userId ?? AdminId);
         return Client.SendAsync(request, Ct);
     }
 
@@ -187,8 +188,12 @@ internal sealed class CandidateHost : IAsyncDisposable
         foreach (var library in libraries)
             db.UserLibraryAccess.Add(new UserLibraryAccess { UserId = user.Id, LibraryId = library });
         await db.SaveChangesAsync(Ct);
+        if (role == UserRole.Admin)
+            _adminIds.TryAdd(user.Id, 0);
         return user.Id;
     }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> _adminIds = new();
 
     public Task<JobEnqueueResult> EnqueueAsync(JobRequest request) => Service<IJobScheduler>().EnqueueAsync(request, Ct);
 

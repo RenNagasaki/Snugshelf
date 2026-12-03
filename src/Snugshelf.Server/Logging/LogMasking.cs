@@ -17,7 +17,8 @@ public static partial class LogMasking
         ArgumentNullException.ThrowIfNull(value);
         if (value.Length == 0)
             return value;
-        var masked = QueryToken().Replace(value, "${prefix}" + Mask);
+        var masked = ApiKey().Replace(value, ApiKeyPrefix + Mask);
+        masked = QueryToken().Replace(masked, "${prefix}" + Mask);
         masked = StreamToken().Replace(masked, "${prefix}" + Mask);
         return LiveToken().Replace(masked, "${prefix}" + Mask);
     }
@@ -29,6 +30,12 @@ public static partial class LogMasking
     // /stream/{sessionId}/{st}/{rev}/… : das Segment nach der Session-ID ist das Token (D17).
     [GeneratedRegex(@"(?<prefix>/stream/[^/?#\s""']+/)[^/?#\s""']+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex StreamToken();
+
+    private const string ApiKeyPrefix = "snk1_";
+
+    // API keys (D138) anywhere in a text: query, path, header or message; trailing key characters go too.
+    [GeneratedRegex(@"snk1_[A-Za-z0-9_-]{43}[A-Za-z0-9_-]*", RegexOptions.CultureInvariant)]
+    private static partial Regex ApiKey();
 
     [GeneratedRegex(@"(?<prefix>/live/[^/?#\s""']+/)(?!viewers/)[^/?#\s""']+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LiveToken();

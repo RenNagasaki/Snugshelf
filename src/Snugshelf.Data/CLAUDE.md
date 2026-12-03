@@ -14,6 +14,11 @@ Moved from the root `CLAUDE.md` (M3.5 wave 0, character budget). Rules: `src/CLA
 ## Export (M3.5 follow-up, D101)
 - `Export/IUserExportPart`: a module's contribution to the data export (`Key` on the top level, `Scope` `History`/`Full`), register through DI. Collected by `Import/Export/UserExporter`, fixed keys (`UserExporter.ReservedKeys`) and duplicates throw on resolving.
 
+## Devices (M5, D138)
+- `ApiKey` and `DeviceCode` (`Configurations/AuthConfigurations.cs`, migration `AddApiKeysAndDeviceCodes`, rows in DATA_MODEL). `Export/ApiKeyExportPart` (`apiKeys`, scope `Full`): name, createdAt, lastUsedAt (the device's `LastSeenAt`), valid, deletedAt of every key, never the hash.
+- Housekeeping (`Housekeeping/RetentionSteps.cs`): `DeviceRetentionStep` keeps a not revoked device with a not deleted `ApiKey`, a revoked API key device goes by the normal rule with its key (cascade); `DeviceCodeRetentionStep` (`device-codes`, order 55) deletes codes 30 days after `ExpiresAt`, with them their `RequestIp`.
+- `IItemVisibilityCache.GetViewerAsync(userId, allowAdmin: false, ...)`: the view of a non-admin principal (API key, or a token with role `user` of a DB admin): for a DB admin every library not being deleted with the admin's own age settings and `IsAdmin = false`, cached apart from the full view and cleared by the same invalidations. The overload without `allowAdmin` keeps the old behavior.
+
 ## Playlists (D123)
 - `Playlists/PlaylistParticipants.cs`, registered through `AddSnugshelfPlaylistData` from `AddSnugshelfItemPurge`: `PlaylistPurgeParticipant` (delete entries of the batch items, counter `playlists.entries`), `PlaylistMergeParticipant` (first delete the duplicate with the larger position, then re-attach, otherwise this violates the unique index `(PlaylistId, ItemId)`), `PlaylistUserDeletionStep` (order 40, in `CoreUserDeletionSteps.All`), `PlaylistExportPart` (`playlists`, scope `Full`, without `db.Items`). Entities in `Core/Entities/Playlist.cs`, configuration `Configurations/PlaylistConfigurations.cs`.
 

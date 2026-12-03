@@ -91,7 +91,7 @@ public sealed class ImageService(
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (generation is null)
             return [];
-        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, allowAdmin: false, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return [];
         var found = await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.ItemId })

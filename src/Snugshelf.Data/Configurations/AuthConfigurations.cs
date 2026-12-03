@@ -61,6 +61,42 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
     }
 }
 
+internal sealed class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
+{
+    public void Configure(EntityTypeBuilder<ApiKey> builder)
+    {
+        builder.ToTable("ApiKey");
+        builder.Property(k => k.Name).HasMaxLength(ApiKey.MaxNameLength);
+        builder.Property(k => k.Hash).HasMaxLength(ApiKey.HashLength);
+        builder.HasIndex(k => k.Hash).IsUnique();
+        builder.HasIndex(k => k.DeviceId).IsUnique();
+        builder.HasIndex(k => k.UserId);
+        builder.HasOne<User>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Device>().WithMany().HasForeignKey(k => k.DeviceId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class DeviceCodeConfiguration : IEntityTypeConfiguration<DeviceCode>
+{
+    public void Configure(EntityTypeBuilder<DeviceCode> builder)
+    {
+        builder.ToTable("DeviceCode");
+        builder.Property(c => c.DeviceCodeHash).HasMaxLength(DeviceCode.HashLength);
+        builder.HasIndex(c => c.DeviceCodeHash).IsUnique();
+        builder.Property(c => c.UserCodeHash).HasMaxLength(DeviceCode.HashLength);
+        builder.HasIndex(c => c.UserCodeHash);
+        builder.Property(c => c.DeviceName).HasMaxLength(Device.MaxNameLength);
+        builder.Property(c => c.Platform).HasMaxLength(Device.MaxPlatformLength);
+        builder.Property(c => c.AppVersion).HasMaxLength(Device.MaxAppVersionLength);
+        builder.Property(c => c.RequestIp).HasMaxLength(DeviceCode.MaxRequestIpLength);
+        builder.Property(c => c.RequestPartition).HasMaxLength(DeviceCode.MaxRequestPartitionLength);
+        builder.HasIndex(c => c.RequestPartition);
+        builder.HasIndex(c => c.ExpiresAt);
+        builder.HasOne<User>().WithMany().HasForeignKey(c => c.ApprovedBy).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Device>().WithMany().HasForeignKey(c => c.DeviceId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
 internal sealed class SecurityAuditConfiguration : IEntityTypeConfiguration<SecurityAudit>
 {
     public void Configure(EntityTypeBuilder<SecurityAudit> builder)

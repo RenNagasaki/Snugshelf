@@ -70,6 +70,11 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Clip-Bibliothek | a library of type clips (Füllmaterial) | Filler-Bibliothek |
 | Clip-Tag / Tag | a label on a clip (`das Tag`, plural `Tags`) | Schlagwort, Label, der Tag |
 | Sender, Benutzer, Live-TV (administration) | the admin wording on the settings and users pages (`Darf Sender anlegen`) | Kanal, User |
+| Gerät / Geräte | an app, browser or API key that signs in (`Device`), page `/devices` and `/admin/devices` | Endgerät, Client, Sitzung |
+| API-Schlüssel | a key for scripts and IPTV clients; it is shown once and acts like its own device (D138) | API-Key, Token, Zugangsschlüssel |
+| Gerät verbinden | page `/link` where a signed-in person approves a TV or console by its code (device code, D138) | Gerät koppeln, Pairing |
+| Code (on `/link`) | the user code a device shows (`XXXX-XXXX`) | PIN, Gerätecode |
+| widerrufen | end a device's sign-in for good (`Widerrufen` as the button) | sperren (that disables a user), abmelden (that is the own sign-out) |
 
 ## English
 
@@ -110,3 +115,8 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Vor der Sendung / Unterbrechung / Nach der Sendung | Before / Break / After | Pre-roll, Mid-roll, Post-roll, ad break |
 | Auffüllen / Ersatz / Senderkennung | Padding / Fallback / Channel ident | Tail, Bumper |
 | Clip-Bibliothek / Clip-Tag / Tag | clip library / clip tag / tag | label |
+| Gerät / Geräte | device / Devices | client, session |
+| API-Schlüssel | API key | API token, access key |
+| Gerät verbinden | Link device | Pair device |
+| Code (on `/link`) | code | PIN |
+| widerrufen | revoke (`Revoke` as the button) | block, disable |

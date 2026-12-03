@@ -219,9 +219,12 @@ public sealed partial class ItemService(
     public const string ConflictCode = "item.conflict";
     public const string CursorInvalidCode = "item.cursor_invalid";
 
-    /// <summary>Sicht des Aufrufers: Admins ohne Grenzen, User aus dem Sichtbarkeits-Cache (unbekannt → <c>null</c>).</summary>
+    /// <summary>
+    /// Sicht des Aufrufers: Admins ohne Grenzen, User aus dem Sichtbarkeits-Cache (unbekannt → <c>null</c>).
+    /// <paramref name="isAdmin"/> comes from the principal; without it a DB admin gets the non-admin view (API key, D138).
+    /// </summary>
     public async ValueTask<ItemViewer?> ViewerAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken) =>
-        isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, allowAdmin: false, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Items, die der Aufrufer lesen darf: Admins alle (entfernte nur mit <paramref name="includeRemoved"/>), User über den Filter.</summary>
     private static IQueryable<Item> Readable(SnugshelfDbContext db, ItemViewer viewer, bool includeRemoved)

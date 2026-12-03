@@ -11,12 +11,14 @@ namespace Snugshelf.Data.Items;
 /// der Eintrag aus <see cref="ItemVisibilityIndex"/> (D66 Punkt 7). Wie der Auth-Cache (D45) merkt sich ein Füllen den
 /// Zählerstand vor dem Lesen und schreibt nur, wenn danach nicht verworfen wurde. Abonniert <see cref="ItemsScanned"/>
 /// und <see cref="ItemsRemoved"/>, damit der Scanner den Cache nicht kennen muss. <see cref="InvalidateAll"/> leert beide Teile.
+/// The non-admin view of a DB admin (<c>allowAdmin: false</c>, D138) is cached apart; both invalidations clear it too.
 /// </summary>
 public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
 {
     private readonly IServiceProvider _services;
     private readonly ItemVisibilityIndex _items;
     private readonly ConcurrentDictionary<Guid, ItemViewer> _viewers = new();
+    private readonly ConcurrentDictionary<Guid, ItemViewer> _restrictedViewers = new();
     private readonly ConcurrentDictionary<Guid, long> _counters = new();
     private readonly Lock _sync = new();
     private readonly IDisposable[] _subscriptions;
@@ -34,14 +36,20 @@ public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
         ];
     }
 
-    public async ValueTask<ItemViewer?> GetViewerAsync(Guid userId, CancellationToken cancellationToken)
+    public ValueTask<ItemViewer?> GetViewerAsync(Guid userId, CancellationToken cancellationToken) =>
+        GetViewerAsync(userId, allowAdmin: true, cancellationToken);
+
+    public async ValueTask<ItemViewer?> GetViewerAsync(Guid userId, bool allowAdmin, CancellationToken cancellationToken)
     {
-        if (_viewers.TryGetValue(userId, out var cached))
+        var viewers = allowAdmin ? _viewers : _restrictedViewers;
+        if (viewers.TryGetValue(userId, out var cached))
             return cached;
+        if (!allowAdmin && _viewers.TryGetValue(userId, out var full) && !full.IsAdmin)
+            return full;
         var before = Snapshot(userId);
         await using var db = await Contexts().CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var viewer = await LoadAsync(db, userId, cancellationToken).ConfigureAwait(false);
-        return Store(userId, before, viewer);
+        var viewer = await LoadAsync(db, userId, allowAdmin, cancellationToken).ConfigureAwait(false);
+        return Store(viewers, userId, before, viewer);
     }
 
     public ItemViewer? GetViewer(Guid userId)
@@ -50,8 +58,8 @@ public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
             return cached;
         var before = Snapshot(userId);
         using var db = Contexts().CreateDbContext();
-        var viewer = LoadAsync(db, userId, CancellationToken.None).AsTask().GetAwaiter().GetResult();
-        return Store(userId, before, viewer);
+        var viewer = LoadAsync(db, userId, allowAdmin: true, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        return Store(_viewers, userId, before, viewer);
     }
 
     public async ValueTask<bool> CanSeeItemAsync(Guid userId, Guid itemId, CancellationToken cancellationToken)
@@ -69,6 +77,7 @@ public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
         {
             _counters.AddOrUpdate(userId, 1, (_, c) => c + 1);
             _viewers.TryRemove(userId, out _);
+            _restrictedViewers.TryRemove(userId, out _);
         }
     }
 
@@ -84,6 +93,7 @@ public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
         {
             _epoch++;
             _viewers.Clear();
+            _restrictedViewers.Clear();
         }
         _items.Clear();
     }
@@ -96,12 +106,12 @@ public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
 
     internal int Count => _viewers.Count;
 
-    private ItemViewer? Store(Guid userId, (long Counter, long Epoch) before, ItemViewer? viewer)
+    private ItemViewer? Store(ConcurrentDictionary<Guid, ItemViewer> viewers, Guid userId, (long Counter, long Epoch) before, ItemViewer? viewer)
     {
         lock (_sync)
         {
             if (viewer is not null && Snapshot(userId) == before)
-                _viewers[userId] = viewer;
+                viewers[userId] = viewer;
         }
         return viewer;
     }
@@ -111,14 +121,20 @@ public sealed class ItemVisibilityCache : IItemVisibilityCache, IDisposable
 
     private IDbContextFactory<SnugshelfDbContext> Contexts() => ItemVisibilityIndex.Contexts(_services);
 
-    private static async ValueTask<ItemViewer?> LoadAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken)
+    private static async ValueTask<ItemViewer?> LoadAsync(SnugshelfDbContext db, Guid userId, bool allowAdmin, CancellationToken cancellationToken)
     {
         var user = await db.Users.AsNoTracking().Where(u => u.Id == userId && !u.IsSystem)
             .Select(u => new { u.Role, u.MaxAge, u.UnratedPolicy }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (user is null)
             return null;
         if (user.Role == UserRole.Admin)
-            return ItemViewer.Admin(userId);
+        {
+            if (allowAdmin)
+                return ItemViewer.Admin(userId);
+            var all = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null).Select(l => l.Id)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            return new ItemViewer(userId, false, all.ToHashSet(), user.MaxAge, user.UnratedPolicy);
+        }
         var libraries = await db.UserLibraryAccess.AsNoTracking().Where(a => a.UserId == userId).Select(a => a.LibraryId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return new ItemViewer(userId, false, libraries.ToHashSet(), user.MaxAge, user.UnratedPolicy);

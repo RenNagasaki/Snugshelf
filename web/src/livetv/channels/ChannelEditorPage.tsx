@@ -4,6 +4,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../../app/context';
 import { PageHeader, Tag } from '../../ui/blocks';
+import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorText, Notice } from '../../ui/forms';
 import { imageUrl } from '../../ui/items';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
@@ -25,7 +26,7 @@ import { toInt, type ChannelView, type LiveTvOptionsView } from '../model';
 import { ChannelFields, type Directory } from './ChannelFields';
 import { fromView, hasChanges, newChannelForm, toCreate, toPatch, validateChannel, type ChannelForm, type FormError } from './channelForm';
 import './channels.css';
-import { ChangedNotice, codeOf, ConfirmAction, gateScreen, useBaseline, useFieldMessages } from './editorParts';
+import { ChangedNotice, codeOf, gateScreen, useBaseline, useFieldMessages } from './editorParts';
 
 /** Logo limits of `PUT /channels/{id}/logo`, checked before the request. */
 export const logoTypes: readonly string[] = ['image/png', 'image/webp'];
@@ -307,18 +308,18 @@ function Danger({ id }: { readonly id: string }) {
     <fieldset className="field">
       <legend>{t('livetv.channel.dangerZone')}</legend>
       <div className="actions">
-        <ConfirmAction
-          label={t('livetv.channel.reset')}
+        <ConfirmButton
+          text={t('livetv.channel.reset')}
           question={t('livetv.channel.resetQuestion')}
           confirmLabel={t('livetv.channel.resetConfirm')}
-          pending={reset.isPending}
+          busy={reset.isPending}
           onConfirm={() => { reset.mutate(id); }}
         />
-        <ConfirmAction
-          label={t('livetv.channel.delete')}
+        <ConfirmButton
+          text={t('livetv.channel.delete')}
           question={t('livetv.channel.deleteQuestion')}
           confirmLabel={t('livetv.channel.deleteConfirm')}
-          pending={remove.isPending}
+          busy={remove.isPending}
           onConfirm={() => {
             remove.mutate(id, { onSuccess: () => void navigate({ to: '/livetv/channels' }) });
           }}

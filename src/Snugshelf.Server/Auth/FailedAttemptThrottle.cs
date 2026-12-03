@@ -63,6 +63,16 @@ public static class FailedAttemptKeys
 
     /// <summary>Code-Endpunkte: vor der Prüfung steht kein User fest.</summary>
     public static string Address(IPAddress? address) => "ip:" + NetworkPolicy.PartitionKey(address);
+
+    /// <summary>Unknown or malformed API keys per client partition (D138), not shared with the code endpoints.</summary>
+    public static string ApiKey(IPAddress? address) => "apikey:" + NetworkPolicy.PartitionKey(address);
+
+    /// <summary>Wrong user codes of a signed-in user per client partition (device code lookup, approve, deny, D138).</summary>
+    public static string DeviceCode(Guid userId, IPAddress? address) =>
+        "devicecode:" + userId.ToString("N") + "|" + NetworkPolicy.PartitionKey(address);
+
+    /// <summary>Wrong user codes per client partition over all users (D138).</summary>
+    public static string DeviceCodeAddress(IPAddress? address) => "devicecode-ip:" + NetworkPolicy.PartitionKey(address);
 }
 
 public sealed class FailedAttemptThrottle(TimeProvider time) : IFailedAttemptThrottle

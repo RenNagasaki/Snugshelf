@@ -226,7 +226,7 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
     private async Task<(ItemViewer? Viewer, int Status, string? Code, string? Message)> AuthorizeAsync(SnugshelfDbContext db, Guid userId, bool isAdmin,
         CancellationToken cancellationToken)
     {
-        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false);
+        var viewer = isAdmin ? ItemViewer.Admin(userId) : await visibility.GetViewerAsync(userId, allowAdmin: false, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return (null, 401, "auth.token_revoked", "The sign-in is no longer valid.");
         if (isAdmin)

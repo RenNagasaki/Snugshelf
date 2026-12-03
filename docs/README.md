@@ -79,6 +79,8 @@ flowchart LR
 | Host start, DI, pipeline | `src/Snugshelf.Server/Program.cs`, `src/Snugshelf.Server/SnugshelfHost.cs` |
 | HTTP endpoints | `src/Snugshelf.Server/Api/` |
 | Auth, tokens, keys | `src/Snugshelf.Server/Auth/`, `src/Snugshelf.Server/Keys/` |
+| API keys and device management (D138) | `src/Snugshelf.Server/Devices/`, `src/Snugshelf.Server/Api/ApiKeyEndpoints.cs`, `src/Snugshelf.Server/Api/DeviceEndpoints.cs` |
+| Device code login (D138) | `src/Snugshelf.Server/DeviceCodes/`, `src/Snugshelf.Server/Api/DeviceCodeEndpoints.cs` |
 | Job kinds and scheduler | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Server/Jobs/` |
 | Nightly chain | `src/Snugshelf.Server/Jobs/Nightly/NightlyChain.cs` |
 | CLI (`db`, `admin`, `healthcheck`) | `src/Snugshelf.Server/Cli/` |
@@ -97,6 +99,7 @@ flowchart LR
 | Live TV participants and rebuild collector | `src/Snugshelf.Data/LiveTv/` |
 | Live TV endpoints (skeletons until waves 1 and 2) | `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `src/Snugshelf.Server/Api/ChannelPlayEndpoints.cs`, `src/Snugshelf.Server/Api/GuideEndpoints.cs`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Api/FillerPresetEndpoints.cs`, `src/Snugshelf.Server/Api/ClipEndpoints.cs` |
 | Live TV WebUI | `web/src/livetv/`, `web/src/livetv-player/` |
+| Devices WebUI (`/devices`, `/link`, `/admin/devices`) | `web/src/devices/`, `web/src/pages/devices.tsx` |
 | WebUI routes, pages, shared UI | `web/src/routes/`, `web/src/pages/`, `web/src/ui/` |
 | WebUI API client (generated) | `web/src/api/` |
 | UI texts | `web/src/i18n/locales/` |

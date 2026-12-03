@@ -14,6 +14,12 @@ public interface IUserAuthStateCache
 {
     Task<bool> IsValidAsync(AccessTokenClaims claims, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// API key check (D138 decision 3): the key generation equals the user's, the user is neither disabled nor system and
+    /// the key device is known and was never revoked.
+    /// </summary>
+    Task<bool> IsApiKeyValidAsync(Guid userId, Guid deviceId, long keyGeneration, CancellationToken cancellationToken);
+
     /// <summary>Nach dem Commit einer Änderung an Generation, Sperre, Rolle, Devices oder beim Löschen des Users.</summary>
     void Invalidate(Guid userId);
 
@@ -58,6 +64,17 @@ public sealed class UserAuthStateCache(IServiceProvider services, TimeProvider t
         if (!state.Devices.TryGetValue(claims.DeviceId, out var revokedAt))
             return false;
         return Device.AccessAllowed(revokedAt, claims.IssuedAtMs);
+    }
+
+    public async Task<bool> IsApiKeyValidAsync(Guid userId, Guid deviceId, long keyGeneration, CancellationToken cancellationToken)
+    {
+        var state = await GetAsync(userId, reload: false, cancellationToken).ConfigureAwait(false);
+        if (state is not null && (keyGeneration > state.Generation || !state.Devices.ContainsKey(deviceId)))
+            state = await GetAsync(userId, reload: true, cancellationToken).ConfigureAwait(false);
+        // Deletion is checked by the caller from the key row; here it is the user and device state.
+        return state is not null
+            && state.Devices.TryGetValue(deviceId, out var revokedAt)
+            && ApiKey.IsValid(deletedAt: null, keyGeneration, state.Generation, state.Disabled, state.IsSystem, revokedAt);
     }
 
     public void Invalidate(Guid userId)

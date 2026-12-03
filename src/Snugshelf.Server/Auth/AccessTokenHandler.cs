@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
+using Snugshelf.Server.Devices;
 using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Auth;
@@ -11,6 +12,8 @@ namespace Snugshelf.Server.Auth;
 /// Generation, Sperre und Device gegen <see cref="IUserAuthStateCache"/> (D45, D56). Ein abgelehntes Token bekommt
 /// 401 als problem+json mit <c>auth.token_revoked</c>, <c>auth.token_expired</c> oder <c>auth.unauthorized</c>.
 /// Ein gültiger Request meldet die Aktivität an den <see cref="ActivityBuffer"/>.
+/// A value with the prefix <c>snk1_</c> is an API key and goes to <see cref="IApiKeyAuthenticator"/> (D138); its 429
+/// for a throttled client partition is written here with <c>Retry-After</c>.
 /// </summary>
 public sealed class AccessTokenHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -18,11 +21,13 @@ public sealed class AccessTokenHandler(
     UrlEncoder encoder,
     AccessTokenService tokens,
     IUserAuthStateCache cache,
-    ActivityBuffer activity)
+    ActivityBuffer activity,
+    IApiKeyAuthenticator apiKeys)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string BearerPrefix = "Bearer ";
     private const string FailureCodeItem = "snugshelf.auth.failure";
+    private const string RetryAfterItem = "snugshelf.auth.retry-after";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -32,6 +37,8 @@ public sealed class AccessTokenHandler(
         var raw = header[BearerPrefix.Length..].Trim();
         if (raw.Length == 0)
             return Fail(ProblemCodes.Unauthorized, "empty token");
+        if (raw.StartsWith(ApiKeyFormat.Prefix, StringComparison.Ordinal))
+            return await AuthenticateApiKeyAsync(raw).ConfigureAwait(false);
 
         var (status, claims) = await tokens.ValidateAsync(raw).ConfigureAwait(false);
         switch (status)
@@ -60,8 +67,23 @@ public sealed class AccessTokenHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SnugshelfAuth.Scheme));
     }
 
+    private async Task<AuthenticateResult> AuthenticateApiKeyAsync(string key)
+    {
+        var result = await apiKeys.AuthenticateAsync(key, Context.Connection.RemoteIpAddress, Context.RequestAborted).ConfigureAwait(false);
+        if (result.Principal is { } principal)
+            return AuthenticateResult.Success(new AuthenticationTicket(principal, SnugshelfAuth.Scheme));
+        if (result.Status == StatusCodes.Status429TooManyRequests && result.RetryAfter is { } wait)
+            Context.Items[RetryAfterItem] = wait;
+        return Fail(result.Code ?? ProblemCodes.Unauthorized, "api key rejected");
+    }
+
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        if (Context.Items[RetryAfterItem] is TimeSpan retryAfter)
+        {
+            await ThrottledProblem.Create(Context, retryAfter).ExecuteAsync(Context).ConfigureAwait(false);
+            return;
+        }
         var code = Context.Items[FailureCodeItem] as string;
         Response.Headers.WWWAuthenticate = code is null ? SnugshelfAuth.Scheme : $"{SnugshelfAuth.Scheme} error=\"invalid_token\"";
         await ApiProblem.WriteAsync(Context, StatusCodes.Status401Unauthorized, code ?? ProblemCodes.Unauthorized,
@@ -69,6 +91,7 @@ public sealed class AccessTokenHandler(
             {
                 ProblemCodes.TokenRevoked => "The access token was revoked. Refresh it.",
                 ProblemCodes.TokenExpired => "The access token expired. Refresh it.",
+                ProblemCodes.ApiKeyInvalid => "The API key is no longer valid.",
                 _ => "Not signed in.",
             }).ConfigureAwait(false);
     }

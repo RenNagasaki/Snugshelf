@@ -339,7 +339,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - **Wave 1 (parallel):** `m5-devices` (device code login, API keys, device management), `m5-sync` (`updatedSince`, ETags over all lists, check `POST /images/sign`, `oasdiff` in the CI), `m5-media-extras` (collections; trickplay moved forward as D126), `m5-ops` (Prometheus metrics, `snugshelf db migrate`).
 - **Can be moved forward:** `m5-release` (GHCR, cosign, SBOM, trivy) changes only `.gitlab-ci.yml` and `tools/` and can run alongside any earlier wave in which no other plan has `.gitlab-ci.yml` in `touches`.
 
-- [ ] Device code login, API keys (`/users/me/api-keys`, every key creates its own device with `Platform=api-key`, D30, bound to the `TokenGeneration`, D33), device management (admin and `/users/me/devices`, revoke a single device)
+- [x] Device code login, API keys (`/users/me/api-keys`, every key creates its own device with `Platform=api-key`, D30, bound to the `TokenGeneration`, D33), device management (admin and `/users/me/devices`, revoke a single device)
 - [ ] Delta sync (`updatedSince`), ETags (with number of the image window, `TokenGeneration` and HMAC `kid`, D17), `POST /images/sign`, breaking-change detection against the last release (e.g. `oasdiff`)
 - [x] Trickplay thumbnails (moved forward on 2026-11-28, D126: 10 JPEG images per movie/episode, `GET /items/{id}/previews`)
 - [ ] Collections

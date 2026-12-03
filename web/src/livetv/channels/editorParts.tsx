@@ -113,42 +113,6 @@ export function ChangedNotice({ text, onReload, error }: { readonly text: string
   );
 }
 
-/** A destructive action behind an inline confirmation (no `window.confirm`). */
-export function ConfirmAction({
-  label,
-  question,
-  confirmLabel,
-  pending,
-  onConfirm,
-}: {
-  readonly label: string;
-  readonly question: string;
-  readonly confirmLabel: string;
-  readonly pending: boolean;
-  readonly onConfirm: () => void;
-}) {
-  const { t } = useTranslation();
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button type="button" className="danger" onClick={() => { setAsking(true); }}>
-        {label}
-      </button>
-    );
-  }
-  return (
-    <span className="confirm">
-      <span>{question}</span>
-      <button type="button" className="danger" disabled={pending} onClick={onConfirm}>
-        {confirmLabel}
-      </button>
-      <button type="button" onClick={() => { setAsking(false); }}>
-        {t('actions.cancel')}
-      </button>
-    </span>
-  );
-}
-
 /**
  * Screen instead of an editor: 404 -> `channel.not_found`, `canEdit: false` or 403 -> `channel.edit_forbidden`, other
  * errors without data through `ErrorText`; `null` when the editor may render (a failed background refetch keeps it).

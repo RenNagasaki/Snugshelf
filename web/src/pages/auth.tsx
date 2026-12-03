@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { clearPendingCode, peekPendingCode, setPendingCode, type CodeKind } from '../auth/fragment';
 import { useAuth, useServices } from '../app/context';
+import { returnTarget } from '../app/guards';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useSystemInfo } from '../ui/system';
 import './auth.css';
@@ -28,7 +29,8 @@ function useSubmit(action: () => Promise<void>) {
   return { error, setError, busy, onSubmit };
 }
 
-export function LoginPage({ resetDone = false }: { readonly resetDone?: boolean }) {
+/** Sign-in; afterwards back to `redirect` (an in-app path, checked by `returnTarget`), otherwise home. */
+export function LoginPage({ resetDone = false, redirect }: { readonly resetDone?: boolean; readonly redirect?: string }) {
   const { t } = useTranslation();
   const { session } = useServices();
   const auth = useAuth();
@@ -37,7 +39,11 @@ export function LoginPage({ resetDone = false }: { readonly resetDone?: boolean 
   const [password, setPassword] = useState('');
   const submit = useSubmit(() => session.login(username, password));
 
-  if (auth.status === 'signedIn') return <Navigate to="/" />;
+  if (auth.status === 'signedIn') {
+    const target = returnTarget(redirect);
+    // `href` wins over `to` in TanStack Router; `to` only satisfies the typed route union.
+    return target === undefined ? <Navigate to="/" replace /> : <Navigate to="/" href={target} replace />;
+  }
   if (info.data?.setupRequired === true) return <Navigate to="/setup" />;
   return (
     <section className="card auth-card">

@@ -19,6 +19,20 @@ public sealed class AdminNetworkHandler(NetworkPolicy networks) : AuthorizationH
     }
 }
 
+/// <summary>Policy <c>interactive</c> (D138): fails for a principal authenticated with an API key.</summary>
+public sealed class InteractiveRequirement : IAuthorizationRequirement;
+
+public sealed class InteractiveHandler : AuthorizationHandler<InteractiveRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, InteractiveRequirement requirement)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.User.Identity?.IsAuthenticated == true && !SnugshelfClaims.IsApiKey(context.User))
+            context.Succeed(requirement);
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>
 /// 401 und 403 als problem+json. Scheitert die Policy am Netz, trägt die 403 <c>auth.admin_network_denied</c>, damit
 /// der Admin weiß, dass nicht seine Rolle fehlt.
@@ -36,6 +50,13 @@ public sealed class SnugshelfAuthorizationResultHandler : IAuthorizationMiddlewa
         {
             await ApiProblem.WriteAsync(context, StatusCodes.Status403Forbidden, ProblemCodes.AdminNetworkDenied,
                 "Admin functions are not available from this network.").ConfigureAwait(false);
+            return;
+        }
+        if (authorizeResult.Forbidden
+            && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<InteractiveRequirement>().Any() == true)
+        {
+            await ApiProblem.WriteAsync(context, StatusCodes.Status403Forbidden, ProblemCodes.ApiKeyForbidden,
+                "Not available with an API key.").ConfigureAwait(false);
             return;
         }
         await _default.HandleAsync(next, context, policy, authorizeResult).ConfigureAwait(false);

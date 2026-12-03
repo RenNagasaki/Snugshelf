@@ -22,6 +22,8 @@ using Snugshelf.Server.Auth;
 using Snugshelf.Server.Backup;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Database;
+using Snugshelf.Server.DeviceCodes;
+using Snugshelf.Server.Devices;
 using Snugshelf.Server.Events;
 using Snugshelf.Server.Health;
 using Snugshelf.Server.Http;
@@ -96,6 +98,9 @@ public static class SnugshelfHost
         services.AddSnugshelfStreaming();
         services.AddSnugshelfImport();
         services.AddSnugshelfCleanup();
+        services.AddSnugshelfDevices();
+        services.AddSnugshelfDeviceCodes();
+        services.AddSingleton<Data.Export.IUserExportPart, Data.Export.ApiKeyExportPart>();
         // Wiedergabe im Host (M3 Welle 0b): Fortschrittspuffer (Timer und Shutdown-Schritt 20), Timer session-timeout, Medien-Filter.
         services.AddSingleton<PlaybackWriteBuffer>();
         services.AddSingleton<IPlaybackWriteBuffer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());
@@ -158,9 +163,12 @@ public static class SnugshelfHost
         api.MapAppearanceEndpoints();
         api.MapServerSettingsEndpoints();
         api.MapAuthEndpoints();
+        api.MapDeviceCodeEndpoints();
         api.MapEventStreamEndpoints();
         api.MapAdminNoticeEndpoints();
         api.MapUserEndpoints();
+        api.MapApiKeyEndpoints();
+        api.MapDeviceEndpoints();
         api.MapAdminKeyEndpoints();
         api.MapJobEndpoints();
         api.MapLibraryEndpoints();
