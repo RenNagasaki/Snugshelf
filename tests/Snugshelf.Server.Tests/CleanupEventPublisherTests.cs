@@ -28,4 +28,25 @@ public sealed class CleanupEventPublisherTests
 
         Assert.Equal(0, contexts.InFlight);
     }
+
+    [Fact]
+    public async Task Stop_right_after_start_ends_the_loop_without_an_exception()
+    {
+        var bus = new InProcessEventBus(NullLogger<InProcessEventBus>.Instance);
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var rounds = 0;
+        while (rounds < 1000 && clock.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            var publisher = new CleanupEventPublisher(bus, services, NullLogger<CleanupEventPublisher>.Instance);
+            await publisher.StartAsync(TestContext.Current.CancellationToken);
+            await publisher.StopAsync(TestContext.Current.CancellationToken);
+            rounds++;
+        }
+        var forwarded = 0;
+        using var probe = bus.Subscribe<CleanupRunClientEvent>(_ => forwarded++);
+        bus.Publish(new CleanupRunChanged(Guid.CreateVersion7(), null, CleanupRunState.Running, null, 0, 0));
+
+        Assert.Equal(0, forwarded);
+    }
 }

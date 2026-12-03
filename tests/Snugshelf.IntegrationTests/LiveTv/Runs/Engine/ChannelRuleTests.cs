@@ -24,6 +24,8 @@ public sealed class ChannelRuleTests(PostgresFixture postgres)
 
     private static readonly (int X, int Y, int Width, int Height) OppositeCorner = (297, 157, 14, 14);
 
+    private static readonly (int X, int Y, int Width, int Height) TextLine = (110, 158, 100, 18);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -107,10 +109,12 @@ public sealed class ChannelRuleTests(PostgresFixture postgres)
         Assert.Equal(rig.At(6), playlist.Segments.Single(s => s.Sequence == 1).ProgramDateTime);
 
         var probe = await rig.ProbeFileAsync(live.Url, [playlist.Segments.Single(s => s.Sequence == 1)]);
-        // Segment 1 starts at channel 6 s: source 33 s = channel 8 s = 2 s in, source 36 s = channel 11 s = 5 s in.
-        var shown = await HlsProbe.LumaAsync(probe, 2, (40, 120, 240, 50), Ct);
-        var gone = await HlsProbe.LumaAsync(probe, 5, (40, 120, 240, 50), Ct);
-        Assert.True(shown > gone + 8, $"subtitle box luma {shown} at source 33 s, {gone} at source 36 s");
+        // Segment 1 starts at channel 6 s = source 31 s, so the cue [32 s, 34 s) covers [1 s, 3 s) of the segment. The box
+        // hugs the bottom-centred text line: in a wider box the thin glyphs average out (luma 2, measured).
+        var luma = await LumasAsync(probe, [0.5, 1.5, 2.5, 3.5], TextLine);
+        Assert.True(luma[1] > 20 && luma[2] > 20 && luma[0] < 5 && luma[3] < 5,
+            $"text line luma at source 31.5/32.5/33.5/34.5 s: {string.Join('/', luma)}");
+        Assert.True(Math.Abs(await LiveProbe.AudioStartOffsetAsync(probe, Ct)) <= LiveProbe.AacFrameSeconds, "audio and video of segment 1 start apart");
     }
 
     [Theory]
@@ -119,7 +123,7 @@ public sealed class ChannelRuleTests(PostgresFixture postgres)
     {
         await using var rig = await LiveRunRig.StartAsync(kind, postgres);
         var source = await rig.AddMediaAsync("VobSub", new LiveMediaSpec(45, Pattern: "color=c=black", VobSubLanguage: "eng"));
-        // As in the text case: source 33 s (a cue from 33 s to 35 s) = channel 8 s, source 36 s (no cue) = channel 11 s.
+        // As in the text case the run starts at source 31 s; the VobSub cues start every 4 s from 1 s, one at 33 s for 2 s.
         await rig.ReplaceProgramsAsync([(null, 5, 0, ProgramRole.Fallback), (source, 15, 30, ProgramRole.Content)]);
         await rig.EditChannelAsync(c => (c.SubtitleRule, c.SubtitleLanguage) = (ChannelSubtitleRule.Language, "eng"));
         await rig.MoveToAsync(rig.At(13));
@@ -127,9 +131,12 @@ public sealed class ChannelRuleTests(PostgresFixture postgres)
         var playlist = await rig.PlaylistUntilAsync(live.Url, p => p.Segments.Any(s => s.Sequence == 1));
 
         var probe = await rig.ProbeFileAsync(live.Url, [playlist.Segments.Single(s => s.Sequence == 1)]);
-        var shown = await HlsProbe.LumaAsync(probe, 2, (120, 60, 80, 40), Ct);
-        var gone = await HlsProbe.LumaAsync(probe, 5, (120, 60, 80, 40), Ct);
-        Assert.True(shown > 150 && gone < 40, $"VobSub box luma {shown} at source 33 s, {gone} at source 36 s");
+        // The cue [33 s, 35 s) covers [2 s, 4 s) of the segment. Samples stay off the cue start: FFmpeg overlays the first
+        // image cue of a process one frame late (also with -copyts and no seek, measured on jellyfin-ffmpeg 8.1.3).
+        var luma = await LumasAsync(probe, [1.5, 2.5, 3.5, 4.5], (120, 60, 80, 40));
+        Assert.True(luma[1] > 150 && luma[2] > 150 && luma[0] < 40 && luma[3] < 40,
+            $"VobSub box luma at source 32.5/33.5/34.5/35.5 s: {string.Join('/', luma)}");
+        Assert.True(Math.Abs(await LiveProbe.AudioStartOffsetAsync(probe, Ct)) <= LiveProbe.AacFrameSeconds, "audio and video of segment 1 start apart");
     }
 
     [Theory]
@@ -158,6 +165,14 @@ public sealed class ChannelRuleTests(PostgresFixture postgres)
         Assert.True(before > 150, $"picture before the grid point: {before}");
         Assert.True(after < 40, $"slate after the grid point: {after}");
         Assert.Single(playlist.Segments.Select(s => s.Init).Distinct());
+    }
+
+    private static async Task<int[]> LumasAsync(string probe, IReadOnlyList<double> seconds, (int X, int Y, int Width, int Height) box)
+    {
+        var luma = new int[seconds.Count];
+        for (var i = 0; i < seconds.Count; i++)
+            luma[i] = await HlsProbe.LumaAsync(probe, seconds[i], box, Ct);
+        return luma;
     }
 
     private static async Task AddLogoAsync(LiveRunRig rig, LogoMode mode)

@@ -50,7 +50,7 @@ public sealed class ChannelRunTests(PostgresFixture postgres)
         var probe = await rig.ProbeFileAsync(live.Url, playlist.Segments);
         Assert.Equal("h264,video;aac,audio", await HlsProbe.StreamsAsync(probe, Ct));
         Assert.Equal(["320x180"], await HlsProbe.FrameSizesAsync(probe, Ct));
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 36);
+        await LiveProbe.AssertGaplessWithAudioAsync(probe, 36, Ct);
         Assert.Equal(0, rig.Run().Discontinuities);
         Assert.True(rig.Run().PeakProcesses <= 2);
     }
@@ -101,7 +101,7 @@ public sealed class ChannelRunTests(PostgresFixture postgres)
         Assert.Equal(rig.At(56), playlist.Segments[0].ProgramDateTime);
         AssertGrid(rig, playlist with { Segments = playlist.Segments.Skip(1).ToList(), MediaSequence = 10 }, 10, 13);
         var probe = await rig.ProbeFileAsync(live.Url, playlist.Segments);
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 28);
+        await LiveProbe.AssertGaplessWithAudioAsync(probe, 28, Ct);
     }
 
     [Theory]
@@ -125,8 +125,8 @@ public sealed class ChannelRunTests(PostgresFixture postgres)
         Assert.Equal(1, playlist.Text.Split("#EXT-X-DISCONTINUITY\n").Length - 1);
         var before = await rig.ProbeFileAsync(live.Url, playlist.Segments.Where(s => s.Sequence < 3));
         var after = await rig.ProbeFileAsync(live.Url, playlist.Segments.Where(s => s.Sequence >= 3));
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(before, Ct), 18);
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(after, Ct), 16);
+        await LiveProbe.AssertGaplessWithAudioAsync(before, 18, Ct);
+        await LiveProbe.AssertGaplessWithAudioAsync(after, 16, Ct);
 
         // Cell 3 (the discontinuity) leaves the window: the playlist carries it in EXT-X-DISCONTINUITY-SEQUENCE instead.
         await rig.MoveToAsync(rig.At(40));
@@ -178,8 +178,7 @@ public sealed class ChannelRunTests(PostgresFixture postgres)
         Assert.Equal(grid.CellOf(rig.At(0)), playlist.MediaSequence);
         Assert.Equal(rig.At(0), playlist.Segments[0].ProgramDateTime);
         var probe = await rig.ProbeFileAsync(live.Url, playlist.Segments);
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 6 * playlist.Segments.Count);
-        Assert.Equal(6 * playlist.Segments.Count, await HlsProbe.DecodedAudioSecondsAsync(probe, Ct), 0.1);
+        await LiveProbe.AssertGaplessWithAudioAsync(probe, 6 * playlist.Segments.Count, Ct);
     }
 
     [Theory]
@@ -195,7 +194,7 @@ public sealed class ChannelRunTests(PostgresFixture postgres)
 
         AssertGrid(rig, playlist, 0, 3);
         var probe = await rig.ProbeFileAsync(live.Url, playlist.Segments);
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 24);
+        await LiveProbe.AssertGaplessWithAudioAsync(probe, 24, Ct);
         var started = rig.Run().ProgramsStarted;
         Assert.Equal(2, started.Count(id => id == started[0]));
     }
@@ -267,7 +266,7 @@ public sealed class ChannelRunTests(PostgresFixture postgres)
 
         AssertGrid(rig, playlist, 0, 3);
         var probe = await rig.ProbeFileAsync(live.Url, playlist.Segments);
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 24);
+        await LiveProbe.AssertGaplessWithAudioAsync(probe, 24, Ct);
     }
 
     /// <summary>The media sequence is the grid cell of the first program date-time and every segment starts at its cell.</summary>

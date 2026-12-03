@@ -15,6 +15,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Streaming.Sessions;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
 
@@ -28,18 +29,15 @@ internal sealed class LiveTvApiRig : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly Action<IServiceCollection>? _extra;
-
-    private LiveTvApiRig(ItemHost host, FakeTimeProvider clock, RecordingRequests requests, Action<IServiceCollection>? extra)
+    private LiveTvApiRig(ItemHost host, FakeTimeProvider clock, RecordingRequests requests)
     {
         Host = host;
         Clock = clock;
         Requests = requests;
-        _extra = extra;
         Subscribe();
     }
 
-    public ItemHost Host { get; private set; }
+    public ItemHost Host { get; }
 
     public FakeTimeProvider Clock { get; }
 
@@ -66,14 +64,7 @@ internal sealed class LiveTvApiRig : IAsyncDisposable
         var clock = new FakeTimeProvider(Now);
         var requests = new RecordingRequests();
         var host = await ItemHost.StartAsync(kind, postgres, Services(clock, requests, extra));
-        return new LiveTvApiRig(host, clock, requests, extra);
-    }
-
-    /// <summary>Restarts the host on the same database (the session registry loads open sessions again).</summary>
-    public async Task RestartAsync()
-    {
-        Host = await Host.RestartAsync(Services(Clock, Requests, _extra));
-        Subscribe();
+        return new LiveTvApiRig(host, clock, requests);
     }
 
     private static Action<IServiceCollection> Services(FakeTimeProvider clock, RecordingRequests requests, Action<IServiceCollection>? extra) => s =>
@@ -407,19 +398,18 @@ public sealed class ChannelApiTests(PostgresFixture postgres)
         var channel = seed.Channel(rig.AdminId, 1);
         seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
         await rig.SaveAsync(seed);
-        var sessionId = Guid.CreateVersion7();
-        var otherSession = Guid.CreateVersion7();
+        var device = new Device { UserId = rig.AdminId, Name = "TV", Platform = "web", CreatedAt = LiveTvApiRig.Now, LastSeenAt = LiveTvApiRig.Now };
+        var other = new Device { UserId = rig.AdminId, Name = "Phone", Platform = "web", CreatedAt = LiveTvApiRig.Now, LastSeenAt = LiveTvApiRig.Now };
         await using (var lease = await rig.ContextAsync())
         {
-            var device = new Device { UserId = rig.AdminId, Name = "TV", Platform = "web", CreatedAt = LiveTvApiRig.Now, LastSeenAt = LiveTvApiRig.Now };
-            var other = new Device { UserId = rig.AdminId, Name = "Phone", Platform = "web", CreatedAt = LiveTvApiRig.Now, LastSeenAt = LiveTvApiRig.Now };
             lease.Db.Devices.AddRange(device, other);
-            lease.Db.PlaybackSessions.AddRange(
-                Session(sessionId, rig.AdminId, device.Id, movie.Id, version.Id, channel.Id),
-                Session(otherSession, rig.AdminId, other.Id, movie.Id, version.Id, null));
             await lease.Db.SaveChangesAsync(Ct);
         }
-        await rig.RestartAsync();
+        var transitions = rig.Service<ISessionTransitions>();
+        var sessionId = (await transitions.OpenAsync(new SessionOpen(Start(rig.AdminId, device.Id, version, PlaybackMode.Live),
+            PlaybackSessionRole.Live, SessionReplacement.Device, channel.Id, Guid.NewGuid()), Ct)).Value!.SessionId;
+        var otherSession = (await transitions.OpenAsync(new SessionOpen(Start(rig.AdminId, other.Id, version, PlaybackMode.DirectPlay),
+            PlaybackSessionRole.Normal, SessionReplacement.Device), Ct)).Value!.SessionId;
         var open = await rig.ReadAsync<SessionView>(await rig.SendAsync(HttpMethod.Get, $"/sessions/{sessionId}"));
 
         var deleted = await rig.SendAsync(HttpMethod.Delete, $"/channels/{channel.Id}");
@@ -438,12 +428,8 @@ public sealed class ChannelApiTests(PostgresFixture postgres)
         Assert.False(await check.Db.ScheduleBlocks.AnyAsync(b => b.ChannelId == channel.Id, Ct));
     }
 
-    private static PlaybackSession Session(Guid id, Guid userId, Guid deviceId, Guid itemId, Guid versionId, Guid? channelId) => new()
-    {
-        Id = id, UserId = userId, DeviceId = deviceId, ItemId = itemId, MediaVersionId = versionId, Mode = PlaybackMode.DirectPlay,
-        StartedAt = LiveTvApiRig.Now, LastStreamedAt = LiveTvApiRig.Now, ChannelId = channelId,
-        Role = channelId is null ? PlaybackSessionRole.Normal : PlaybackSessionRole.Live,
-    };
+    private static PlaybackStart Start(Guid userId, Guid deviceId, MediaVersion version, PlaybackMode mode) =>
+        new(userId, deviceId, version.ItemId, version.Id, new PlaybackDecision(mode, [], null, null, null, false), false, 0, null);
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]

@@ -538,7 +538,7 @@ public sealed class SessionTransitionTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task A_mode_change_to_transcode_respects_max_transcodes_to_live_always_passes_and_the_mode_survives_a_restart(DatabaseKind kind)
+    public async Task A_mode_change_to_transcode_respects_max_transcodes_to_live_always_passes_and_a_restart_ends_the_session_timeout(DatabaseKind kind)
     {
         var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
         await using var _ = host;
@@ -558,7 +558,6 @@ public sealed class SessionTransitionTests(PostgresFixture postgres)
         var row = await RowAsync(host, live.SessionId);
         Assert.Equal((PlaybackMode.Transcode, PlaybackMode.Transcode), (row.Mode, PlaybackJson.ReadDecision(row.Decision)!.Mode));
 
-        await host.RestartAsync(Ct);
         Assert.Equal(PlaybackMode.Transcode, host.Service<IActiveSessions>().Find(live.SessionId)!.Decision.Mode);
 
         host.Service<ISessionRegistry>().ApplyUserLimits(admin.UserId, 1, 1);
@@ -566,6 +565,14 @@ public sealed class SessionTransitionTests(PostgresFixture postgres)
         Assert.Equal(live.SessionId, back.Value!.SessionId);
         Assert.Equal(PlaybackMode.Live, (await RowAsync(host, live.SessionId)).Mode);
         Assert.Equal(PlaybackMode.Live, host.Service<IActiveSessions>().Find(live.SessionId)!.Decision.Mode);
+
+        // D-14: no live session survives a restart, a mode change afterwards finds nothing.
+        await host.RestartAsync(Ct);
+        var ended = await RowAsync(host, live.SessionId);
+        Assert.Equal((SessionEndReason.Timeout, (DateTimeOffset?)Now(host)), (ended.EndReason, ended.EndedAt));
+        Assert.Null(host.Service<IActiveSessions>().Find(live.SessionId));
+        var gone = await Transitions(host).SetModeAsync(live.SessionId, PlaybackMode.Transcode, null, Ct);
+        Assert.Equal((404, PlaybackErrors.SessionNotFound), (gone.Failure!.Status, gone.Failure.Code));
     }
 
     [Theory]
@@ -643,7 +650,7 @@ public sealed class SessionTransitionTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Find_by_viewer_finds_the_session_before_and_after_a_restart_and_nothing_after_its_end(DatabaseKind kind)
+    public async Task Find_by_viewer_finds_the_open_session_and_nothing_after_a_restart_or_a_stop(DatabaseKind kind)
     {
         var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
         await using var _ = host;
@@ -655,11 +662,15 @@ public sealed class SessionTransitionTests(PostgresFixture postgres)
         Assert.Equal(live.SessionId, Transitions(host).FindByViewer(viewer));
         Assert.Null(Transitions(host).FindByViewer(Guid.NewGuid()));
         await host.RestartAsync(Ct);
-        Assert.Equal(live.SessionId, Transitions(host).FindByViewer(viewer));
+        Assert.Null(Transitions(host).FindByViewer(viewer));
+        Assert.Equal(SessionEndReason.Timeout, (await RowAsync(host, live.SessionId)).EndReason);
 
         admin = await FreshAsync(host, admin);
-        await PlaybackHarness.StopAsync(host, admin, live.SessionId, Ct);
-        Assert.Null(Transitions(host).FindByViewer(viewer));
+        var second = Guid.NewGuid();
+        var replayed = await OpenOkAsync(host, LiveOpen(admin, media, channel, second));
+        Assert.Equal(replayed.SessionId, Transitions(host).FindByViewer(second));
+        await PlaybackHarness.StopAsync(host, admin, replayed.SessionId, Ct);
+        Assert.Null(Transitions(host).FindByViewer(second));
     }
 
     [Theory]

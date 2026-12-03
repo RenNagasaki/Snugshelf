@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
@@ -157,15 +158,21 @@ public sealed class SessionLimitTests(PostgresFixture postgres)
         await SetLimitsAsync(host, admin.UserId, maxStreams: 1);
         var channelId = await AddChannelAsync(host, admin.UserId);
 
-        await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Preloaded, PlaybackMode.DirectPlay);
+        // A preloaded row survives the restart and counts against no limit; a live row ends Timeout at the restart (D-14).
+        var preloaded = await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Preloaded, PlaybackMode.DirectPlay);
+        var live = await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Live, PlaybackMode.Live);
         await host.RestartAsync(Ct);
+        Assert.Equal((SessionEndReason?)null, (await SessionRowAsync(host, preloaded)).EndReason);
+        Assert.Equal(SessionEndReason.Timeout, (await SessionRowAsync(host, live)).EndReason);
         var phone = await NewDeviceAsync(host, PlaybackHarness.AdminName);
         var played = await DecideOkAsync(host, phone, media.ItemId);
         using (var stop = await host.SendAsync(HttpMethod.Delete, $"/api/v1/sessions/{played.SessionId}", phone.AccessToken, Ct))
             Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
 
-        await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Live, PlaybackMode.Live);
+        // A stitch current session (Normal with a channel) survives the restart and counts.
+        var stitched = await AddOpenChannelSessionAsync(host, admin, media, channelId, PlaybackSessionRole.Normal, PlaybackMode.DirectPlay);
         await host.RestartAsync(Ct);
+        Assert.Equal((SessionEndReason?)null, (await SessionRowAsync(host, stitched)).EndReason);
         var tablet = await NewDeviceAsync(host, PlaybackHarness.AdminName);
         await AssertCodeAsync(await DecideAsync(host, tablet, media.ItemId), HttpStatusCode.TooManyRequests, PlaybackErrors.LimitReached);
     }
@@ -185,17 +192,25 @@ public sealed class SessionLimitTests(PostgresFixture postgres)
     }
 
     /// <summary>Inserted directly, so only the registry load after a restart knows it.</summary>
-    private static async Task AddOpenChannelSessionAsync(AuthHost host, AuthTokens device, PlaybackMedia media, Guid channelId,
+    private static async Task<Guid> AddOpenChannelSessionAsync(AuthHost host, AuthTokens device, PlaybackMedia media, Guid channelId,
         PlaybackSessionRole role, PlaybackMode mode)
     {
         var now = host.Clock.GetUtcNow();
         await using var db = await host.DbAsync(Ct);
-        db.PlaybackSessions.Add(new PlaybackSession
+        var session = new PlaybackSession
         {
             UserId = device.UserId, DeviceId = device.DeviceId, ItemId = media.ItemId, MediaVersionId = media.VersionId, Mode = mode,
             Role = role, ChannelId = channelId, StartedAt = now, LastStreamedAt = now,
-        });
+        };
+        db.PlaybackSessions.Add(session);
         await db.SaveChangesAsync(Ct);
+        return session.Id;
+    }
+
+    private static async Task<PlaybackSession> SessionRowAsync(AuthHost host, Guid sessionId)
+    {
+        await using var db = await host.DbAsync(Ct);
+        return await db.PlaybackSessions.AsNoTracking().SingleAsync(s => s.Id == sessionId, Ct);
     }
 
     [Theory]

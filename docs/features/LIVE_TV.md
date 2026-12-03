@@ -525,7 +525,7 @@ the host wiring.
 - `Channel.Version` (`IVersioned`) backs `PATCH /channels/{id}`; `Channel.ScheduleVersion` (long, raised only by
   schedule and filler writes) backs `ScheduleView.version`; the job writes rating fields with `ExecuteUpdate` without
   raising either. `FillerPreset` has `Version`, `CreatedAt`, `UpdatedAt`, `Name` max 200; `ScheduleBlock.Name` max 200.
-- `PlaybackSession.ViewerId?` (indexed): the live HLS viewer id of the `l1` token, persisted so a restart keeps it valid.
+- `PlaybackSession.ViewerId?` (indexed): the live HLS viewer id of the `l1` token, persisted with the session row; a restart ends every open `Live` session `Timeout` (D-14), so no viewer id stays valid across a restart and the client plays again.
 - Per-device indexes: `IX_PlaybackSession_OpenPerDevice` unique on `DeviceId` where
   `EndedAt IS NULL AND Role <> 'Preloaded'` (not `(DeviceId, Role)`: no flow needs `Normal` and `Live` open at once),
   `IX_PlaybackSession_PreloadPerDevice` unique on `DeviceId` where `EndedAt IS NULL AND Role = 'Preloaded'`.
@@ -657,8 +657,11 @@ session that is not `Preloaded`; a **run slot** is one shared channel run counte
     active above a limit. False for a normal, ended or unknown session.
   - `SetModeAsync(sessionId, mode, maxTranscodes?)`: only for `Live` sessions (others throw), under the user lock
     with a reservation; `Transcode` checks `MaxTranscodes` and `ServerMaxTranscodes` (429), back to `Live` always
-    passes; mode and decision survive a restart.
-  - `FindByViewer(viewerId)`: the open session of an `l1` viewer, also after a restart.
+    passes. A restart ends the session `Timeout` (D-14, startup step `live-sessions`); a mode change afterwards gives
+    404 `session_not_found`.
+  - `FindByViewer(viewerId)`: the open session of an `l1` viewer; null after its end and after a restart (a restart
+    ends every open `Live` session `Timeout`, D-14). Normal and stitch sessions (`Normal` with `ChannelId`) and
+    preloads survive a restart; only `Live` sessions end.
   - `TryAcquireRunSlot(key)`/`ReleaseRunSlot(key)`, `SessionRegistry.HeldRunSlots`: each held slot counts as one
     server transcode in every limit check; unlimited without `ServerMaxTranscodes`.
   - Promotion triggers (register): the first progress report of a preload (before the report applies), the current
@@ -1365,22 +1368,30 @@ rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `
   started players on a few seconds of buffer.
 - **Command (S1 form, no `-copyts`):** input `-ss` = source position of the process start, output `-t` = the rest of
   the program on the frame grid (frame index round((t - epoch) x fps), consecutive programs meet on one frame),
-  `-output_ts_offset` = 1 + (process start - epoch). Keyframes forced at every grid point, `-g 999999`, no scene-cut
-  keyframes, `-bf 0` (no B-frames, so fragment times need no reordering), `-preset veryfast`, threads from
-  `TranscodeProcessOptions`. Sources shorter than their program (a container that outlasts its video, a short audio
-  track) are padded: video `tpad=stop=-1:stop_mode=clone`, audio `apad`; `-t` ends the output, so the boundary cell
-  has no gap. A source without audio gets `anullsrc`; a program without item, with missing files or a file FFmpeg
-  cannot open plays the slate (black plus silence) for its length. Loudness: `loudnorm=I=-23:TP=-2:LRA=11` when
-  `LiveTv:Loudnorm`; its lookahead keeps the live edge at about now + 13 to 24 s instead of now + `AheadSeconds`
-  (measured 2026-12-03).
+  `-output_ts_offset` = 1 + (process start - epoch). After input `-ss` the main video and audio enter the graph at
+  pts 0 (measured with jellyfin-ffmpeg 8.1.3, 2026-12-03), so every output starts at its own time 0 with audio and video
+  within one AAC frame. Keyframes forced at every grid point, `-g 999999`, no scene-cut keyframes, `-bf 0` (no
+  B-frames, so fragment times need no reordering), `-preset veryfast`, threads from `TranscodeProcessOptions`. Sources
+  shorter than their program (a container that outlasts its video, a short audio track) are padded: video
+  `tpad=stop=-1:stop_mode=clone`, audio `apad`; `-t` ends the output, so the boundary cell has no gap. A source without
+  audio gets `anullsrc`; a program without item, with missing files or a file FFmpeg cannot open plays the slate (black
+  plus silence) for its length. Loudness: `loudnorm=I=-23:TP=-2:LRA=11` when `LiveTv:Loudnorm`; its lookahead keeps
+  the live edge at about now + 13 to 24 s instead of now + `AheadSeconds` (measured 2026-12-03). loudnorm stamps its
+  end-of-input flush (the last ~3 s of a source) 89 ms late while keeping every sample (jellyfin-ffmpeg 8.1.3,
+  measured 2026-12-03: a timestamp gap inside the program, `-t` then cut the late tail, 7 AAC frames short over 24 s),
+  so the audio is restamped by its sample count right after it (`asetpts=STARTPTS+N/SR/TB`).
 - **Channel track rules** (shared reading, `ChannelTracks`; languages compare through `PlaybackLanguages.Same`; no
   device-playable preference, the run transcodes every source):
   - Audio: among the streams in the channel's `AudioLanguage` the default one, else the lowest index; none in that
     language or no rule: the default stream, else the lowest index.
   - Subtitles (burned in): `Forced` = a forced stream in the language of the chosen audio (none when that has no
     language); `Language` = a stream in `SubtitleLanguage`, non-forced before forced; `None` = nothing. Tie-breaks:
-    text before image, default first, embedded before external, lowest index. Text subtitles go through
-    `setpts=PTS+{start}/TB,subtitles=...,setpts=PTS-{start}/TB`; image subtitles are overlaid.
+    text before image, default first, embedded before external, lowest index. Burn-ins keep the timestamps of the main input: text subtitles go through
+    `setpts=PTS+{seek}/TB,subtitles=...,setpts=PTS-{seek}/TB` (libass sees source time, the pts leaving equal the
+    pts entering); embedded image subtitles are overlaid directly; an external image file (VobSub, PGS) is its own
+    input with `-seek_timestamp 1 -ss {seek - 30}` and `setpts=PTS-{shift}/TB` to the main input's time 0. Measured
+    with jellyfin-ffmpeg 8.1.3 after a tune-in with in-point (2026-12-03): text and image cues show at their output
+    time; FFmpeg overlays the first image cue of a process one frame (40 ms at 25 fps) late, later cues on time.
 - **Logo:** burned in by `LogoPosition` and `LogoMode` (note in "API" > "Logo").
 - **Fragments and cells:** each process writes fMP4 into its own folder; the run moves every listed fragment into the
   run folder and places it on the frame grid by its container times (`tfdt` plus the first composition offset of
@@ -1411,8 +1422,11 @@ rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `
     request is 401 `playback.session_ended`, the engine finds `GET /channels/{id}` 404 and ends `gone`.
 - **Tests:** `LiveTvApiTests` rows of the six stream routes and the four viewer routes are `Implemented`, and every
   live route answers 401 without the viewer token (`media.token_invalid`) or without sign-in before anything else;
-  viewer classes `LiveTv/Runs/Viewers/*` and engine classes `LiveTv/Runs/Engine/*` (real FFmpeg, both providers);
-  list in `src/Snugshelf.Streaming/LiveTv/Runs/CLAUDE.md`.
+  viewer classes `LiveTv/Runs/Viewers/*` and engine classes `LiveTv/Runs/Engine/*` (real FFmpeg, both providers, green
+  with jellyfin-ffmpeg 8.1.3 as in CI); every engine gapless check is `LiveProbe.AssertGaplessWithAudioAsync`
+  (per-packet tolerances plus decoded audio within -1 AAC frame / +0.1 s of the expected seconds, because the fMP4
+  muxer stretches the packet before an audio timestamp gap); the burn-in tests also assert that video and audio of
+  the first segment start within one AAC frame; list in `src/Snugshelf.Streaming/LiveTv/Runs/CLAUDE.md`.
 - **Engine (WebUI):** `createLiveHlsEngine` pre-fetches the playlist, starts hls.js (`loadLiveHls`, `liveHlsConfig`:
   `liveSyncDuration` = live edge minus planned time, `autoStartLoad: false`) or native HLS (Safari), then one
   correction seek when shown and planned differ by more than 250 ms after the first frame. Progress every 10 s and on

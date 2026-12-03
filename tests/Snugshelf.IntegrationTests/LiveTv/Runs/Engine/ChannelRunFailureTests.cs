@@ -46,7 +46,7 @@ public sealed class ChannelRunFailureTests(PostgresFixture postgres)
         Assert.True(playlist.MediaSequence <= restartCell - 1, $"the window holds the cells before the restart cell {restartCell}: {playlist.Text}");
         Assert.Single(playlist.Segments.Select(s => s.Init).Distinct());
         var probe = await rig.ProbeFileAsync(live.Url, playlist.Segments);
-        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, Ct), 2 * playlist.Segments.Count);
+        await LiveProbe.AssertGaplessWithAudioAsync(probe, 2 * playlist.Segments.Count, Ct);
 
         var second = Assert.Single(rig.Run().LiveProcessIds);
         Kill(second);

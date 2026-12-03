@@ -281,8 +281,10 @@ public static class ProgramCommand
     private static string AudioGraph(string audioIn, bool loudnorm)
     {
         var chain = new List<string> { $"aresample={Int(AudioSampleRate)}", "aformat=sample_fmts=fltp:channel_layouts=stereo" };
+        // loudnorm stamps its end-of-input flush (the last ~3 s) 89 ms late (jellyfin-ffmpeg 8.1.3, measured): the
+        // samples are all there, so their count restores the timestamps (start pts kept, gapless audio, A/V in sync).
         if (loudnorm)
-            chain.AddRange(["loudnorm=I=-23:TP=-2:LRA=11", $"aresample={Int(AudioSampleRate)}"]);
+            chain.AddRange(["loudnorm=I=-23:TP=-2:LRA=11", $"aresample={Int(AudioSampleRate)}", "asetpts=STARTPTS+N/SR/TB"]);
         chain.Add("apad");
         // AAC priming: the encoder starts one frame early; shifting by it lets audio and video start together (LIVE_TV S1).
         chain.Add($"asetpts=PTS+{Int(AacFrameSamples)}/{Int(AudioSampleRate)}/TB");

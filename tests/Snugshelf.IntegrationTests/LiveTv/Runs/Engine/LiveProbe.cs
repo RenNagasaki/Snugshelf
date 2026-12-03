@@ -1,12 +1,39 @@
 using System.Globalization;
+using Snugshelf.IntegrationTests.Playback.Transcode;
 using Snugshelf.Streaming.Ffmpeg;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Runs.Engine;
 
-/// <summary>Checks on decoded live output: the strength of a tone in the audio (Goertzel over PCM) for the channel audio rule.</summary>
+/// <summary>
+/// Checks on decoded live output: gapless video and audio with audio coverage, A/V start alignment, and the strength of a
+/// tone in the audio (Goertzel over PCM) for the channel audio rule.
+/// </summary>
 public static class LiveProbe
 {
     private const int Rate = 48_000;
+
+    /// <summary>One AAC frame in seconds (1024 samples at 48 kHz).</summary>
+    public const double AacFrameSeconds = 1024.0 / Rate;
+
+    /// <summary>
+    /// <see cref="HlsProbe.AssertGapless"/> plus audio coverage: the decoded samples of the first audio track cover
+    /// <paramref name="expectedSeconds"/> within one AAC frame below and 0.1 s above (a restart overlap). The per-packet
+    /// check alone misses lost samples, because the fMP4 muxer stretches the duration of the packet before a timestamp gap.
+    /// </summary>
+    public static async Task AssertGaplessWithAudioAsync(string probe, double expectedSeconds, CancellationToken cancellationToken)
+    {
+        HlsProbe.AssertGapless(await HlsProbe.PacketsAsync(probe, cancellationToken), expectedSeconds);
+        var decoded = await HlsProbe.DecodedAudioSecondsAsync(probe, cancellationToken);
+        Assert.True(decoded >= expectedSeconds - AacFrameSeconds - 1e-9 && decoded <= expectedSeconds + 0.1,
+            $"decoded audio {decoded.ToString("0.000000", CultureInfo.InvariantCulture)} s, expected {expectedSeconds} s (-1 AAC frame, +0.1 s)");
+    }
+
+    /// <summary>Seconds from the first video packet to the first audio packet of <paramref name="probe"/>.</summary>
+    public static async Task<double> AudioStartOffsetAsync(string probe, CancellationToken cancellationToken)
+    {
+        var packets = await HlsProbe.PacketsAsync(probe, cancellationToken);
+        return packets.Where(p => p.Stream == 1).Min(p => p.Pts) - packets.Where(p => p.Stream == 0).Min(p => p.Pts);
+    }
 
     /// <summary>
     /// Goertzel power of each frequency in the first audio track of <paramref name="path"/>, decoded to mono 48 kHz PCM

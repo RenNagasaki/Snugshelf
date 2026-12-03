@@ -28,7 +28,9 @@ public sealed partial class CleanupEventPublisher(
         _subscriptions.Add(bus.Subscribe<CleanupCandidateChanged>(e => _candidates.Writer.TryWrite(e)));
         _subscriptions.Add(bus.Subscribe<CleanupRunChanged>(e =>
             bus.Publish(new CleanupRunClientEvent(e.RunId, e.RuleId, e.State, e.PausedReason, e.Items, e.Bytes))));
-        _loop = Task.Run(() => LoopAsync(_stopping.Token), CancellationToken.None);
+        // Read before Task.Run: a stop right after the start may dispose the source before the loop runs.
+        var stopping = _stopping.Token;
+        _loop = Task.Run(() => LoopAsync(stopping), CancellationToken.None);
         return Task.CompletedTask;
     }
 
