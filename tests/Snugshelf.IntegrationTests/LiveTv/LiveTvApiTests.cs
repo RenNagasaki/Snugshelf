@@ -18,7 +18,8 @@ namespace Snugshelf.IntegrationTests.LiveTv;
 /// Wave 0 skeleton of the Live TV API (LIVE_TV "API" and "Stream URL forms"): every route exists under tag
 /// <c>livetv</c>; a route whose plan has not implemented it yet answers 501 <c>request.not_implemented</c>, signed-in
 /// routes give 401 without sign-in, the logo GET and the stream routes are anonymous. A plan sets <c>Implemented</c> on
-/// its own rows and tests their behavior in its own classes. Both providers.
+/// its own rows and tests their behavior in its own classes. The live routes (<c>m6-livehls</c>) check the viewer token
+/// (stream routes) or the sign-in (viewer routes) first. Both providers.
 /// </summary>
 public sealed class LiveTvApiTests(PostgresFixture postgres)
 {
@@ -62,12 +63,16 @@ public sealed class LiveTvApiTests(PostgresFixture postgres)
         new("PUT", "/api/v1/clips/{itemId:guid}/tags", $"/clips/{Id}/tags", false, Body.JsonArray, Implemented: true),
         new("GET", "/api/v1/livetv/options", "/livetv/options", false, Implemented: true),
         new("GET", "/api/v1/livetv/users", "/livetv/users", false, Implemented: true),
-        new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/live.m3u8", $"/live/{Id}/l1.x/720p/live.m3u8", true),
-        new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/{initHash}/init.mp4", $"/live/{Id}/l1.x/720p/abc/init.mp4", true),
-        new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/seg/{mediaSequence:long}.m4s", $"/live/{Id}/l1.x/720p/seg/42.m4s", true),
-        new("GET", "/api/v1/live/{channelId:guid}/{lt}/shift/{rev}/live.m3u8", $"/live/{Id}/l1.x/shift/r1/live.m3u8", true),
-        new("GET", "/api/v1/live/{channelId:guid}/{lt}/shift/{rev}/{initHash}/init.mp4", $"/live/{Id}/l1.x/shift/r1/abc/init.mp4", true),
-        new("GET", "/api/v1/live/{channelId:guid}/{lt}/shift/{rev}/seg/{n:long}.m4s", $"/live/{Id}/l1.x/shift/r1/seg/7.m4s", true),
+        new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/live.m3u8", $"/live/{Id}/l1.x/720p/live.m3u8", true, Implemented: true),
+        new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/{initHash}/init.mp4", $"/live/{Id}/l1.x/720p/abc/init.mp4", true, Implemented: true),
+        new("GET", "/api/v1/live/{channelId:guid}/{lt}/{profile}/seg/{mediaSequence:long}.m4s", $"/live/{Id}/l1.x/720p/seg/42.m4s", true, Implemented: true),
+        new("GET", "/api/v1/live/{channelId:guid}/{lt}/shift/{rev}/live.m3u8", $"/live/{Id}/l1.x/shift/r1/live.m3u8", true, Implemented: true),
+        new("GET", "/api/v1/live/{channelId:guid}/{lt}/shift/{rev}/{initHash}/init.mp4", $"/live/{Id}/l1.x/shift/r1/abc/init.mp4", true, Implemented: true),
+        new("GET", "/api/v1/live/{channelId:guid}/{lt}/shift/{rev}/seg/{n:long}.m4s", $"/live/{Id}/l1.x/shift/r1/seg/7.m4s", true, Implemented: true),
+        new("POST", "/api/v1/live/{channelId:guid}/viewers/{viewerId:guid}/progress", $"/live/{Id}/viewers/{Id}/progress", false, Body.Json, Implemented: true),
+        new("POST", "/api/v1/live/{channelId:guid}/viewers/{viewerId:guid}/timeshift", $"/live/{Id}/viewers/{Id}/timeshift", false, Body.Json, Implemented: true),
+        new("DELETE", "/api/v1/live/{channelId:guid}/viewers/{viewerId:guid}/timeshift", $"/live/{Id}/viewers/{Id}/timeshift", false, Implemented: true),
+        new("DELETE", "/api/v1/live/{channelId:guid}/viewers/{viewerId:guid}", $"/live/{Id}/viewers/{Id}", false, Implemented: true),
     ];
 
     [Theory]
@@ -89,6 +94,23 @@ public sealed class LiveTvApiTests(PostgresFixture postgres)
                 failures.Add($"{route.Method} {route.Path} anonymous: {(int)anonymous.StatusCode} {anonymousCode}, expected 501");
             if (!route.Anonymous && anonymous.StatusCode != HttpStatusCode.Unauthorized)
                 failures.Add($"{route.Method} {route.Path} anonymous: {(int)anonymous.StatusCode} {anonymousCode}, expected 401");
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Live_routes_check_the_viewer_token_or_the_sign_in_before_anything_else(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var failures = new List<string>();
+        foreach (var route in Routes.Where(r => r.Template.StartsWith("/api/v1/live/", StringComparison.Ordinal)))
+        {
+            var anonymous = await SendAsync(host, route, signedIn: false);
+            var code = await CodeAsync(anonymous);
+            var expected = route.Anonymous ? "media.token_invalid" : ProblemCodes.Unauthorized;
+            if (anonymous.StatusCode != HttpStatusCode.Unauthorized || code != expected)
+                failures.Add($"{route.Method} {route.Path} anonymous: {(int)anonymous.StatusCode} {code}, expected 401 {expected}");
         }
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }

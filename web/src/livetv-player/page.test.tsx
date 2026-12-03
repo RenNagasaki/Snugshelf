@@ -154,7 +154,7 @@ describe('LiveTvPlayerPage: play request and factory', () => {
     expect(live.made.map((m) => m.play)).toEqual([livePlay]);
   });
 
-  it('shows "not available yet" for the shipped wave 0d live HLS engine', async () => {
+  it('shows "not available yet" when the shipped live HLS engine finds neither hls.js nor native HLS', async () => {
     for (const play of [livePlay]) {
       const { fetch } = playFetch(ok(play));
       renderPage(fetch, liveEngines);

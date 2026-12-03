@@ -51,7 +51,7 @@ public static class StreamEndpoints
                 context.Response.Headers.CacheControl = "no-store";
                 return Results.Text(playlist.Content, "application/vnd.apple.mpegurl");
             case HlsResponse.Files files:
-                return await FilesResult.OpenAsync(files.Paths) is { } result
+                return await FilesResult.OpenAsync(files.Paths, "private, max-age=3600") is { } result
                     ? result
                     : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Segment not found.");
             case HlsResponse.NoSpace:
@@ -67,21 +67,27 @@ public static class StreamEndpoints
     /// <summary>
     /// Init-Segment oder Segment aus einer oder mehreren Fragment-Dateien. Alle Dateien werden vor dem Antworten geöffnet:
     /// Löscht das Fenster eine danach, liest der offene Handle weiter.
+    /// Shared with <see cref="LiveStreamEndpoints"/>, which passes its own <c>Cache-Control</c>.
     /// </summary>
-    private sealed class FilesResult : IResult, IAsyncDisposable
+    internal sealed class FilesResult : IResult, IAsyncDisposable
     {
         private readonly List<FileStream> _files;
+        private readonly string _cacheControl;
 
-        private FilesResult(List<FileStream> files) => _files = files;
+        private FilesResult(List<FileStream> files, string cacheControl)
+        {
+            _files = files;
+            _cacheControl = cacheControl;
+        }
 
-        public static async Task<FilesResult?> OpenAsync(IReadOnlyList<string> paths)
+        public static async Task<FilesResult?> OpenAsync(IReadOnlyList<string> paths, string cacheControl)
         {
             var files = new List<FileStream>(paths.Count);
             try
             {
                 foreach (var path in paths)
                     files.Add(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024, useAsync: true));
-                return new FilesResult(files);
+                return new FilesResult(files, cacheControl);
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or IOException)
             {
@@ -99,7 +105,7 @@ public static class StreamEndpoints
                 var response = httpContext.Response;
                 response.ContentType = "video/mp4";
                 response.ContentLength = _files.Sum(f => f.Length);
-                response.Headers.CacheControl = "private, max-age=3600";
+                response.Headers.CacheControl = _cacheControl;
                 foreach (var file in _files)
                     await file.CopyToAsync(response.Body, httpContext.RequestAborted);
             }

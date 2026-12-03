@@ -384,7 +384,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Wave 0d Live TV: session transitions in the session register, play dispatch, module methods, player page with engine contract, playable-channel test rig
 - [x] Wave 0e Live TV: engine host with API access, `StitchPlay` for item-less programs, live HLS viewer DTOs, live TV options, editor user directory and `canEdit` for the editors
 - [x] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
-- [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
+- [x] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
 - [x] WebUI: channel management, schedule and filler editor, EPG grid over all channels
 - [ ] M3U/XMLTV export for IPTV clients with an API key (after `m5-devices`)
 
@@ -453,3 +453,4 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Scan: `stream-details` phase 1 should use `TryProbeAsync` so a missing ffprobe no longer marks `Level = 0` (D87 behaviour; out of scope of `m6-chapters`, 2026-12-02)
 - [ ] Tests: `Snugshelf.Server.Tests` failed once each in two quick verify runs on 2026-12-02 (M6 wave 1, exit 2, 355/355 green when run alone right after); captured on 2026-12-02 (M6 wave 0d quick verify): `ForwardedHeaderTests.Hsts_only_on_https_from_a_trusted_proxy` failed in host dispose with `InvalidOperationException: Collection was modified` from `ChannelTriggerService.Unsubscribe()` called by `ChannelTriggerService.StopAsync` (`src/Snugshelf.Streaming/LiveTv/Schedule/Triggers/`): the subscription list is enumerated while an event handler still adds or removes, so any host shutdown can fail
 - [ ] Playback: a stored position at or above the watched threshold from the history import (Plex `viewOffset`) blocks the event of a restart from 0 (start position = max(stored, session position) since M6 wave 0e, D137)
+- [ ] Live TV: admin notice for live runs slower than real time and live runs on the admin dashboard (`ResourceMonitor` reads only `ITranscodeManager.ProcessIds()`; plan `m6-livehls`, 2026-12-03)

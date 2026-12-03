@@ -1,0 +1,12 @@
+/* Live HLS engine (M6 m6-livehls): its notices sit over the picture, which is always dark. */
+.livetv-live-notice {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+}

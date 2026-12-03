@@ -2529,6 +2529,61 @@
         }
       }
     },
+    "/api/v1/live/{channelId}/viewers/{viewerId}": {
+      "delete": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Leave the channel: ends the viewer's session (Stopped) and leaves the channel run.",
+        "description": "404 playback.session_not_found.",
+        "operationId": "leaveLiveChannel",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "viewerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -11101,7 +11156,7 @@
           "livetv"
         ],
         "summary": "Sliding-window live playlist of a channel and profile, EXT-X-PROGRAM-DATE-TIME on every segment.",
-        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed). 429 livetv.capacity (the run had to start again and cannot).",
         "operationId": "getLivePlaylist",
         "parameters": [
           {
@@ -11151,8 +11206,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11179,8 +11254,8 @@
         "tags": [
           "livetv"
         ],
-        "summary": "Init segment of a channel and profile; initHash changes with the stream parameters.",
-        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "summary": "Init segment of a channel and profile; initHash is the content hash of the init file.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).",
         "operationId": "getLiveInit",
         "parameters": [
           {
@@ -11238,8 +11313,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11260,7 +11355,7 @@
           "livetv"
         ],
         "summary": "Media segment by media sequence number, counted from the channel epoch.",
-        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found (outside the kept window).",
+        "description": "401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).",
         "operationId": "getLiveSegment",
         "parameters": [
           {
@@ -11320,8 +11415,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11341,8 +11456,8 @@
         "tags": [
           "livetv"
         ],
-        "summary": "Live playlist of the viewer's timeshift stream after a long pause; rev is the revision of its decision.",
-        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found (also an outdated revision).",
+        "summary": "Live playlist of the viewer's timeshift stream after a long pause; rev identifies one timeshift stream of the viewer.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).",
         "operationId": "getTimeshiftPlaylist",
         "parameters": [
           {
@@ -11392,8 +11507,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11421,7 +11556,7 @@
           "livetv"
         ],
         "summary": "Init segment of the viewer's timeshift stream.",
-        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).",
         "operationId": "getTimeshiftInit",
         "parameters": [
           {
@@ -11479,8 +11614,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11501,7 +11656,7 @@
           "livetv"
         ],
         "summary": "Media segment of the viewer's timeshift stream.",
-        "description": "401 media.token_invalid, playback.session_ended. 404 request.not_found.",
+        "description": "401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).",
         "operationId": "getTimeshiftSegment",
         "parameters": [
           {
@@ -11561,6 +11716,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not Implemented",
             "content": {
@@ -11571,8 +11736,255 @@
               }
             }
           },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/viewers/{viewerId}/progress": {
+      "post": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Report the program date-time on screen every 10 s and on pause, resume, back to live and stop. Answers the state of the viewer's session.",
+        "description": "At the current content program the session and the item's progress are written, at the last content program only the item's progress, at a filler nothing. An ended viewer answers state ended with its reason. 404 playback.session_not_found (another user's, unknown or other-channel viewer).",
+        "operationId": "reportLiveProgress",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "viewerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/live/{channelId}/viewers/{viewerId}/timeshift": {
+      "post": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Start the viewer's timeshift stream at a program date-time after a pause beyond the window.",
+        "description": "at must lie at or before now and at or after the start of the viewer's last content program. 404 request.not_found (at outside that range), playback.session_not_found. 429 playback.limit_reached. 501 request.not_implemented (no channel runs).",
+        "operationId": "startLiveTimeshift",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "viewerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveTimeshiftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTimeshiftView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "livetv"
+        ],
+        "summary": "Back to live: end the viewer's timeshift stream and join the shared stream again.",
+        "description": "404 playback.session_not_found. 429 livetv.capacity (the run cannot start; the timeshift stream stays). 501 request.not_implemented (no channel runs).",
+        "operationId": "stopLiveTimeshift",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "viewerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -16929,6 +17341,54 @@
             "type": "string"
           },
           "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LiveProgressRequest": {
+        "required": [
+          "at",
+          "paused"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LiveTimeshiftRequest": {
+        "required": [
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LiveTimeshiftView": {
+        "required": [
+          "url",
+          "rev",
+          "startsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "string"
+          },
+          "startsAt": {
             "type": "string",
             "format": "date-time"
           }

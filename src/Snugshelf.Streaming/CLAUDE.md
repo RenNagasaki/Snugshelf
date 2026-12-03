@@ -51,8 +51,8 @@ Read before working on sessions, decision, transcode, `/files`, `/stream`, `/ses
 | Progress, watched threshold, hubs, history (`m3-progress`, also for `Server/Api/HistoryEndpoints`) | `src/Snugshelf.Streaming/Progress/CLAUDE.md` |
 | Live TV channels, schedule engine, fillers, `channel-schedule` job, guide (`m6-schedule`) | `src/Snugshelf.Streaming/LiveTv/Schedule/CLAUDE.md` |
 | Client stitching: decide window, channel path of `DecideFlow` and channel track rule, preloads, play handler (`m6-stitch`) | `src/Snugshelf.Streaming/LiveTv/Stitch/CLAUDE.md` |
-| Trickplay (D126: options, files, extractor, job, service, cache step) | `src/Snugshelf.Streaming/Trickplay/CLAUDE.md` |
-| Live HLS channel runs (`m6-livehls`) | `src/Snugshelf.Streaming/LiveTv/Runs/CLAUDE.md` |
+| Trickplay preview images (D126: options, files, extractor, job `trickplay`, service, cache step) | `src/Snugshelf.Streaming/Trickplay/CLAUDE.md` |
+| Live HLS channel runs and live sessions (`m6-livehls`; files below `/transcode/live/`, URLs through `LivePaths`, the exception to `MediaPaths`) | `src/Snugshelf.Streaming/LiveTv/Runs/CLAUDE.md` |
 
 ## Tests
 - `tests/Snugshelf.IntegrationTests/Playback/PlaybackDataTests.cs` (both providers): index per device and per session, `SET NULL`, purge, `library-delete` with an open session, merge, delete user, retention.

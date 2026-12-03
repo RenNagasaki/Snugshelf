@@ -712,6 +712,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live/{channelId}/viewers/{viewerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave the channel: ends the viewer's session (Stopped) and leaves the channel run.
+         * @description 404 playback.session_not_found.
+         */
+        delete: operations["leaveLiveChannel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -2556,7 +2576,7 @@ export interface paths {
         };
         /**
          * Sliding-window live playlist of a channel and profile, EXT-X-PROGRAM-DATE-TIME on every segment.
-         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         * @description 401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed). 429 livetv.capacity (the run had to start again and cannot).
          */
         get: operations["getLivePlaylist"];
         put?: never;
@@ -2575,8 +2595,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Init segment of a channel and profile; initHash changes with the stream parameters.
-         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         * Init segment of a channel and profile; initHash is the content hash of the init file.
+         * @description 401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).
          */
         get: operations["getLiveInit"];
         put?: never;
@@ -2596,7 +2616,7 @@ export interface paths {
         };
         /**
          * Media segment by media sequence number, counted from the channel epoch.
-         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found (outside the kept window).
+         * @description 401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).
          */
         get: operations["getLiveSegment"];
         put?: never;
@@ -2615,8 +2635,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Live playlist of the viewer's timeshift stream after a long pause; rev is the revision of its decision.
-         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found (also an outdated revision).
+         * Live playlist of the viewer's timeshift stream after a long pause; rev identifies one timeshift stream of the viewer.
+         * @description 401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).
          */
         get: operations["getTimeshiftPlaylist"];
         put?: never;
@@ -2636,7 +2656,7 @@ export interface paths {
         };
         /**
          * Init segment of the viewer's timeshift stream.
-         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         * @description 401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).
          */
         get: operations["getTimeshiftInit"];
         put?: never;
@@ -2656,12 +2676,56 @@ export interface paths {
         };
         /**
          * Media segment of the viewer's timeshift stream.
-         * @description 401 media.token_invalid, playback.session_ended. 404 request.not_found.
+         * @description 401 media.token_invalid, playback.session_ended. 404 channel.not_found (the viewer lost access), request.not_found (outside the window, unknown init hash or revision, other profile). 429 playback.limit_reached. 503 server.unavailable (not ready in time, or the channel run failed).
          */
         get: operations["getTimeshiftSegment"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/viewers/{viewerId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the program date-time on screen every 10 s and on pause, resume, back to live and stop. Answers the state of the viewer's session.
+         * @description At the current content program the session and the item's progress are written, at the last content program only the item's progress, at a filler nothing. An ended viewer answers state ended with its reason. 404 playback.session_not_found (another user's, unknown or other-channel viewer).
+         */
+        post: operations["reportLiveProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{channelId}/viewers/{viewerId}/timeshift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the viewer's timeshift stream at a program date-time after a pause beyond the window.
+         * @description at must lie at or before now and at or after the start of the viewer's last content program. 404 request.not_found (at outside that range), playback.session_not_found. 429 playback.limit_reached. 501 request.not_implemented (no channel runs).
+         */
+        post: operations["startLiveTimeshift"];
+        /**
+         * Back to live: end the viewer's timeshift stream and join the shared stream again.
+         * @description 404 playback.session_not_found. 429 livetv.capacity (the run cannot start; the timeshift stream stays). 501 request.not_implemented (no channel runs).
+         */
+        delete: operations["stopLiveTimeshift"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3883,6 +3947,21 @@ export interface components {
             profile: string;
             /** Format: date-time */
             serverTime: string;
+        };
+        LiveProgressRequest: {
+            /** Format: date-time */
+            at: string;
+            paused: boolean;
+        };
+        LiveTimeshiftRequest: {
+            /** Format: date-time */
+            at: string;
+        };
+        LiveTimeshiftView: {
+            url: string;
+            rev: string;
+            /** Format: date-time */
+            startsAt: string;
         };
         LiveTvOptionsView: {
             profiles: components["schemas"]["LiveTvProfileView"][];
@@ -6407,6 +6486,45 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    leaveLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13060,8 +13178,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13110,8 +13246,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13160,8 +13314,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13211,8 +13383,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13261,8 +13451,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13304,6 +13512,189 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    reportLiveProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    startLiveTimeshift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveTimeshiftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTimeshiftView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    stopLiveTimeshift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

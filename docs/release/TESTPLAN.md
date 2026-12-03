@@ -181,6 +181,22 @@ What goes live on `:edge` with `m6-schedule`: the channel, schedule, filler pres
 - [ ] Benchmarks B9 (`LiveTvNowBenchmark`, `now` p95 < 50 ms) and B10 (`LiveTvBuildBenchmark`, one `Extend` < 2 s): gap, only indicative values from a developer machine (DEPLOYMENT "Benchmarks"); open: reference run on 4 cores
 - [ ] Known limits (documented, LIVE_TV "Engine rules"): a lowered owner `MaxAge` applies from the next run, materialized programs keep airing up to `HorizonHours`; a playlist edit raises no rating event (decision Q4); item changes that arrive just before a crash stay unflagged until the ticker's first round
 
+## 9. Live TV live HLS (M6 `m6-livehls`)
+
+What goes live on `:edge` with `m6-livehls`: shared live HLS channel runs (`/live/{channelId}/{lt}/...`), the `l1`
+viewer token, live sessions with boundary advance and per-item progress, timeshift streams, the viewer routes and the
+WebUI engine `liveHls.ts`; no migration. Nothing runs until a viewer plays a channel in live HLS mode.
+
+- [ ] Plan, viewer and engine tests: `Streaming.Tests/LiveTv/Runs` (`Plan/`, `Viewers/`), `LiveTv/Runs/Viewers/*Tests` and `LiveTv/Runs/Engine/*Tests` (both providers, real FFmpeg), `LiveTvApiTests`, `MediaUrlViewerTokenTests`, `LogMaskingTests`; tick once a pipeline of the merged commit ran them
+- [ ] E2E `livetv-livehls.spec.ts` in `prefix-livetv`/`prefix-livetv-webkit` and `lan-livetv`/`lan-livetv-webkit` green in the `e2e` job; that job below 80 % of its 40 min timeout
+- [ ] By hand in Safari (native HLS, not Playwright WebKit): play a channel across a mixed cell (a program boundary inside a segment) and a discontinuity cell (an init change), no stall and no jump of the shown time
+- [ ] By hand per hardware encoder (NVENC, VAAPI, QSV): two consecutive programs of the same source and profile give the same init hash (no `EXT-X-DISCONTINUITY` between them); log line "new init" once per run
+- [ ] By hand: a 2 h run with one viewer; the run folder stays at window size (`WindowSegments + KeepSegments` segments plus the inits in use), no process folders of finished programs left
+- [ ] By hand: restart the server with open live viewers; their sessions end `Timeout`, the page re-plays once and plays again, `{Paths:Transcode}/live/` holds nothing from before
+- [ ] By hand: a channel with an epoch more than a year old plays in Safari and WebKit (large media sequence numbers and program date-times)
+- [ ] Cold start (play to first frame) on the reference hardware (4 cores) with the default profiles; only indicative local values so far (Chromium 2016 ms, WebKit 1804 ms with the small E2E profiles, LIVE_TV "Live HLS (`m6-livehls`)")
+- [ ] Known limits (documented, LIVE_TV "Live HLS (`m6-livehls`)"): a run slower than real time only logs a warning (no admin notice, no automatic profile drop; ROADMAP Backlog); run processes are not on the admin dashboard yet; with `Loudnorm` the live edge sits at about now + 13 to 24 s
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

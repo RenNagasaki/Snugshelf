@@ -513,6 +513,9 @@ e2e:
   stage: verify
   extends: .docker
   needs: [build:image]
+  # Estimate 2026-12-03, not yet measured in CI: about 18 to 24 min = 5.5 min before M6 wave 2, the live HLS spec (locally
+  # 4.5 min Chromium plus 3 min WebKit) and the stitch and web specs; the prefix and lan chains run in parallel.
+  timeout: 40m
   variables:
     APP_PREFIX: e2e-prefix-$CI_JOB_ID
     APP_LAN: e2e-lan-$CI_JOB_ID
@@ -524,6 +527,19 @@ e2e:
     # Die Kette kommt von einer IP und wenigen Usern, mit den Standard-Limits wartete sie minutenlang (wie serve.mjs).
     APP_AUTH_LIMIT: SNUGSHELF__Http__RateLimits__Auth__PermitLimit=1000
     APP_API_LIMIT: SNUGSHELF__Http__RateLimits__Api__PermitLimit=100000
+    # Small live HLS profiles bound the FFmpeg cost of livetv-livehls.spec.ts (same values in web/e2e/serve.mjs). The keys
+    # stay 1080p/720p, because the frozen createChannel of web/e2e/livetv.ts sends profileKey '1080p'.
+    APP_LIVE_0_KEY: SNUGSHELF__LiveTv__Profiles__0__Key=1080p
+    APP_LIVE_0_WIDTH: SNUGSHELF__LiveTv__Profiles__0__Width=320
+    APP_LIVE_0_HEIGHT: SNUGSHELF__LiveTv__Profiles__0__Height=180
+    APP_LIVE_0_FPS: SNUGSHELF__LiveTv__Profiles__0__Fps=25
+    APP_LIVE_0_BITRATE: SNUGSHELF__LiveTv__Profiles__0__VideoBitrate=600000
+    APP_LIVE_1_KEY: SNUGSHELF__LiveTv__Profiles__1__Key=720p
+    APP_LIVE_1_WIDTH: SNUGSHELF__LiveTv__Profiles__1__Width=256
+    APP_LIVE_1_HEIGHT: SNUGSHELF__LiveTv__Profiles__1__Height=144
+    APP_LIVE_1_FPS: SNUGSHELF__LiveTv__Profiles__1__Fps=25
+    APP_LIVE_1_BITRATE: SNUGSHELF__LiveTv__Profiles__1__VideoBitrate=300000
+    APP_LIVE_CHANNELS: SNUGSHELF__LiveTv__MaxActiveChannels=2
     # amd64 ist die Hauptplattform (arm64 prüft smoke:image mit). Der Runner ist amd64, also ohne Emulation.
     APP_PLATFORM: linux/amd64
     PLATFORM: linux/amd64
@@ -534,10 +550,11 @@ e2e:
     - *pull-platform
     - |
       wait_healthy() { for i in $(seq 90); do docker exec "$1" snugshelf healthcheck && return 0; sleep 2; done; docker exec "$1" snugshelf healthcheck; }
+      live_env="-e $APP_LIVE_0_KEY -e $APP_LIVE_0_WIDTH -e $APP_LIVE_0_HEIGHT -e $APP_LIVE_0_FPS -e $APP_LIVE_0_BITRATE -e $APP_LIVE_1_KEY -e $APP_LIVE_1_WIDTH -e $APP_LIVE_1_HEIGHT -e $APP_LIVE_1_FPS -e $APP_LIVE_1_BITRATE -e $APP_LIVE_CHANNELS"
       # Plattform ausdrücklich und eigener Tag ($LOCAL_IMAGE): nach smoke:image [linux/arm64] zeigte `$IMAGE_TAG` sonst auf
       # die arm64-Variante, die unter QEMU läuft (zwei Pipelines am 2026-11-19: POST /setup > 5 s, Abbruch).
-      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "$APP_TEST_SOURCE" -e "$APP_AUTH_LIMIT" -e "$APP_API_LIMIT" -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
-      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "$APP_TEST_SOURCE" -e "$APP_AUTH_LIMIT" -e "$APP_API_LIMIT" -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
+      docker run -d --name "$APP_PREFIX" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "$APP_TEST_SOURCE" -e "$APP_AUTH_LIMIT" -e "$APP_API_LIMIT" $live_env -e SNUGSHELF__Http__BaseUrl=/snug -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
+      docker run -d --name "$APP_LAN" --platform "$APP_PLATFORM" -p 0:8420 -e "$APP_ENV" -e "$APP_TEST_SOURCE" -e "$APP_AUTH_LIMIT" -e "$APP_API_LIMIT" $live_env -e "SNUGSHELF__Setup__Token=$E2E_SETUP_TOKEN" "$LOCAL_IMAGE"
       test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker inspect --format '{{.Image}}' "$APP_PREFIX")")" = "$APP_PLATFORM"
       # Medienordner der Admin-Abläufe (D66 Punkt 9): leere .mkv, gehören im Container root, Lesen (644/755) reicht dem Scan.
       for app in "$APP_PREFIX" "$APP_LAN"; do docker cp web/e2e/fixtures/media/. "$app":/media; done

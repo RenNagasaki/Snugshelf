@@ -44,6 +44,12 @@ public sealed record SessionTokenResult(MediaTokenStatus Status, Guid SessionId,
 public sealed record ImageTokenInfo(Guid UserId, long Window, string Kid, DateTimeOffset ExpiresAt);
 
 /// <summary>
+/// Plain text of a viewer token <c>l1</c>, not yet checked: the viewer to resolve before
+/// <see cref="IMediaUrlSigner.VerifyViewer"/> and the key id of its MAC.
+/// </summary>
+public sealed record ViewerTokenInfo(Guid ViewerId, string Kid);
+
+/// <summary>
 /// Signierte Medien-URLs (ARCHITECTURE §7, D17), HMAC-SHA256 mit dem Schlüssel <see cref="SigningKeyPurpose.MediaUrl"/>.
 /// Signiert wird mit dem aktuellen Schlüssel, geprüft mit der <c>kid</c> aus dem Token. Die Tokens sind URL-sicher
 /// (Pfadsegment und Query) und enthalten keinen Punkt-Pfad.
@@ -53,6 +59,8 @@ public sealed record ImageTokenInfo(Guid UserId, long Window, string Kid, DateTi
 /// <item><b>Bild-Token</b> <c>i1.{userId}.{fenster}.{kid}.{mac}</c>: HMAC über UserId, TokenGeneration, Bild-ID und
 /// 24-h-Fenster (UTC). Ausgestellt in Fenster N, gültig bis zum Ende von N+1. Die Generation steht nicht im Token, geprüft
 /// wird gegen die aktuelle des Users.</item>
+/// <item><b>Viewer token</b> <c>l1.{viewerId}.{kid}.{mac}</c> of a live HLS viewer (LIVE_TV "Stream URL forms"): HMAC over
+/// the viewer id and the user id, no expiry. Like <c>s1</c> a bearer capability, valid while the viewer's session lives.</item>
 /// </list>
 /// </summary>
 public interface IMediaUrlSigner
@@ -86,6 +94,17 @@ public interface IMediaUrlSigner
     /// Eine Revalidierung über die Fenstergrenze, nach einem Passwortwechsel oder nach <c>keys/rotate</c> gibt so 200.
     /// </summary>
     string ImageUrlVersion(long tokenGeneration);
+
+    string SignViewer(Guid viewerId, Guid userId);
+
+    /// <summary>Reads the plain text of a viewer token without checking it, <c>null</c> for a broken format.</summary>
+    ViewerTokenInfo? ReadViewerToken(string? token);
+
+    /// <summary>
+    /// Checks format, key and MAC of a viewer token for <paramref name="userId"/> (the user of the viewer's session).
+    /// Whether the viewer's session lives is the caller's check.
+    /// </summary>
+    MediaTokenStatus VerifyViewer(string? token, Guid userId);
 }
 
 /// <inheritdoc cref="IMediaUrlSigner"/>
@@ -96,6 +115,7 @@ public sealed class MediaUrlSigner(ISigningKeys keys, ISessionLiveness sessions,
 
     private const string SessionPrefix = "s1";
     private const string ImagePrefix = "i1";
+    private const string ViewerPrefix = "l1";
     private const char Separator = '.';
     private const int MacBytes = 32;
 
@@ -197,6 +217,37 @@ public sealed class MediaUrlSigner(ISigningKeys keys, ISessionLiveness sessions,
         tokenGeneration.ToString(CultureInfo.InvariantCulture),
         keys.Current(SigningKeyPurpose.MediaUrl).Kid);
 
+    public string SignViewer(Guid viewerId, Guid userId)
+    {
+        var key = keys.Current(SigningKeyPurpose.MediaUrl);
+        var mac = ViewerMac(key, viewerId, userId);
+        return string.Join(Separator, ViewerPrefix, viewerId.ToString("N"), key.Kid, Base64Url.EncodeToString(mac));
+    }
+
+    public ViewerTokenInfo? ReadViewerToken(string? token) => TryReadViewer(token, out var info, out _) ? info : null;
+
+    public MediaTokenStatus VerifyViewer(string? token, Guid userId)
+    {
+        if (!TryReadViewer(token, out var info, out var mac))
+            return MediaTokenStatus.Invalid;
+        if (keys.Find(SigningKeyPurpose.MediaUrl, info.Kid) is not { } key)
+            return MediaTokenStatus.UnknownKey;
+        return CryptographicOperations.FixedTimeEquals(mac, ViewerMac(key, info.ViewerId, userId))
+            ? MediaTokenStatus.Valid
+            : MediaTokenStatus.Invalid;
+    }
+
+    private static bool TryReadViewer(string? token, out ViewerTokenInfo info, out byte[] mac)
+    {
+        info = null!;
+        mac = [];
+        if (!TrySplit(token, ViewerPrefix, 4, out var parts) || !Guid.TryParseExact(parts[1], "N", out var viewerId)
+            || !TryReadMac(parts[3], out mac))
+            return false;
+        info = new ViewerTokenInfo(viewerId, parts[2]);
+        return true;
+    }
+
     private long CurrentWindow() => WindowOf(time.GetUtcNow());
 
     /// <summary>Ganzzahlig in Ticks: Eine Division als <c>double</c> rundet kurz vor der Grenze schon ins nächste Fenster.</summary>
@@ -241,6 +292,9 @@ public sealed class MediaUrlSigner(ISigningKeys keys, ISessionLiveness sessions,
 
     private static byte[] SessionMac(SigningKey key, Guid sessionId, Guid userId) =>
         Mac(key, $"snugshelf/st/session/v1|{sessionId:N}|{userId:N}");
+
+    private static byte[] ViewerMac(SigningKey key, Guid viewerId, Guid userId) =>
+        Mac(key, $"snugshelf/st/viewer/v1|{viewerId:N}|{userId:N}");
 
     /// <summary>Für Bilder ergibt das wörtlich die Daten vor D120 (<c>snugshelf/st/image/v1|user|gen|image|window</c>), alte Tokens bleiben gültig.</summary>
     private static byte[] WindowedMac(SigningKey key, string kind, Guid userId, long generation, string subject, long window) =>

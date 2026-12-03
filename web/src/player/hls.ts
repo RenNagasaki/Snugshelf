@@ -82,3 +82,70 @@ export function hlsConfig(startSeconds: number, defaults: HlsPolicies = {}): Par
   if (manifest !== undefined) config.manifestLoadPolicy = manifest;
   return config;
 }
+
+/** One fragment of a loaded live playlist: start on the media timeline in seconds, program date-time in ms. */
+export interface LiveFragment {
+  readonly start: number;
+  readonly duration: number;
+  readonly programDateTime: number | null;
+}
+
+export interface LiveLevelDetails {
+  readonly fragments: readonly LiveFragment[];
+}
+
+/** What the live HLS engine of a channel (`livetv-player/liveHls.ts`, M6 `m6-livehls`) needs from hls.js. */
+export interface LiveHlsLike {
+  loadSource(url: string): void;
+  attachMedia(media: HTMLMediaElement): void;
+  startLoad(startPosition: number): void;
+  stopLoad(): void;
+  destroy(): void;
+  /** Program date-time of the frame on screen. */
+  readonly playingDate: Date | null;
+  on(event: 'hlsError', listener: (event: 'hlsError', data: HlsErrorData) => void): void;
+  on(event: 'hlsLevelLoaded', listener: (event: 'hlsLevelLoaded', data: { readonly details: LiveLevelDetails }) => void): void;
+  /** The media source is open on the element (asynchronous after `attachMedia`, slower in WebKit on a reused element). */
+  on(event: 'hlsMediaAttached', listener: (event: 'hlsMediaAttached') => void): void;
+}
+
+export interface LiveHlsModule {
+  isSupported(): boolean;
+  create(config: Partial<HlsConfig>): LiveHlsLike;
+  readonly defaults?: HlsPolicies;
+}
+
+export type LiveHlsLoader = () => Promise<LiveHlsModule>;
+
+/** The same lazy hls.js chunk as `loadHls`, typed for live playback. */
+export const loadLiveHls: LiveHlsLoader = async () => {
+  const module = await loadHls();
+  return {
+    isSupported: () => module.isSupported(),
+    create: (config) => module.create(config) as unknown as LiveHlsLike,
+    ...(module.defaults === undefined ? {} : { defaults: module.defaults }),
+  };
+};
+
+export interface LiveHlsTiming {
+  /** Live edge minus the planned time: how far the server encodes ahead. */
+  readonly aheadSeconds: number;
+  /** Summed `EXTINF` of the playlist. */
+  readonly windowSeconds: number;
+}
+
+/**
+ * Live config (LIVE_TV S1): the engine starts loading itself at the planned position (`startLoad`) and hls.js keeps
+ * that distance to the live edge. hls.js throws on a max latency that is not above the sync duration.
+ */
+export function liveHlsConfig(timing: LiveHlsTiming, defaults: HlsPolicies = {}): Partial<HlsConfig> {
+  const policies = hlsConfig(0, defaults);
+  delete policies.startPosition;
+  const liveSyncDuration = Math.max(0, timing.aheadSeconds);
+  return {
+    ...policies,
+    autoStartLoad: false,
+    liveSyncDuration,
+    liveMaxLatencyDuration: Math.max(timing.windowSeconds, liveSyncDuration + 1),
+  };
+}

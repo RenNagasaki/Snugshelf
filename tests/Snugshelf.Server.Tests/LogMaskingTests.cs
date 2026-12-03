@@ -17,6 +17,17 @@ public sealed class LogMaskingTests
     [InlineData("/api/v1/stream/sid", "/api/v1/stream/sid")]
     [InlineData("?first=1&stx=keep&atoken=keep", "?first=1&stx=keep&atoken=keep")]
     [InlineData("", "")]
+    [InlineData("/api/v1/live/cid/l1.vid.kid.mac/720p/live.m3u8", "/api/v1/live/cid/***/720p/live.m3u8")]
+    [InlineData("http://h/api/v1/live/cid/l1.vid.kid.mac/720p/0123abcd/init.mp4", "http://h/api/v1/live/cid/***/720p/0123abcd/init.mp4")]
+    [InlineData("/prefix/api/v1/live/cid/l1.vid.kid.mac/1080p/seg/42.m4s", "/prefix/api/v1/live/cid/***/1080p/seg/42.m4s")]
+    [InlineData("/api/v1/live/cid/l1.vid.kid.mac/shift/0a1b2c3d4e5f/live.m3u8", "/api/v1/live/cid/***/shift/0a1b2c3d4e5f/live.m3u8")]
+    [InlineData("/api/v1/live/cid/l1.vid.kid.mac/shift/0a1b2c3d4e5f/0123abcd/init.mp4", "/api/v1/live/cid/***/shift/0a1b2c3d4e5f/0123abcd/init.mp4")]
+    [InlineData("/api/v1/live/cid/l1.vid.kid.mac/shift/0a1b2c3d4e5f/seg/7.m4s", "/api/v1/live/cid/***/shift/0a1b2c3d4e5f/seg/7.m4s")]
+    [InlineData("GET /api/v1/live/cid/l1.vid.kid.mac responded 401", "GET /api/v1/live/cid/*** responded 401")]
+    [InlineData("/api/v1/live/cid/viewers/vid/progress", "/api/v1/live/cid/viewers/vid/progress")]
+    [InlineData("/api/v1/live/cid/viewers/vid/timeshift", "/api/v1/live/cid/viewers/vid/timeshift")]
+    [InlineData("/api/v1/live/cid/viewers/vid", "/api/v1/live/cid/viewers/vid")]
+    [InlineData("/api/v1/live/cid", "/api/v1/live/cid")]
     public void Masks_tokens(string input, string expected) => Assert.Equal(expected, LogMasking.Apply(input));
 
     [Fact]

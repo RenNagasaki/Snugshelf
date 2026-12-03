@@ -2,7 +2,9 @@
   "livetvPlayer": {
     "live": {
       "backToLive": "Zurück zu Live",
-      "timeshiftStarting": "Zeitversetztes Ansehen startet …"
+      "timeshiftStarting": "Zeitversetztes Ansehen startet …",
+      "timeshiftUnavailable": "Zeitversetztes Ansehen ist gerade nicht möglich. Weiter mit Live.",
+      "backToLiveUnavailable": "Zurück zu Live ist gerade nicht möglich. Versuch es gleich noch einmal."
     }
   }
 }

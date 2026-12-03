@@ -423,6 +423,26 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   - Nothing runs while paused. "Back to live" ends the timeshift stream and rejoins the shared one.
   - Safari and hls.js both resume at the paused position on their own (S1, Safari check). The player only handles
     the case beyond the window.
+- **As implemented (`m6-livehls`, 2026-12-03; runtime in "Live HLS (`m6-livehls`)"):**
+  - **Boundary advance:** after a segment request answered 200, the server takes the program covering the start of
+    the segment's first fragment. A later program with an item advances the session directly to it (programs skipped
+    over get no session); a program without item, the same or an earlier one changes nothing. When the program left
+    behind is a content program it becomes the viewer's last content program (fillers never). An advance failure is
+    logged and never fails the segment.
+  - **Item positions:** `PositionTicks` of every live session is an item position: at play `InPoint + (now -
+    StartsAt)`, at an advance `InPoint + (first fragment - StartsAt)`, clamped to the program, so the start-position
+    rule of the progress sink works unchanged.
+  - **Progress:** `at` in the current content program goes through the register and the sinks; `at` in the last
+    content program only reaches the sinks with its ended session; a filler program or anything older writes nothing.
+    The answer is the open session's `SessionView`, else the newest one (ended, with reason).
+  - **Viewer activity:** a viewer counts for its run while its last stream request or progress report is within
+    `IdleSeconds`, its session is open and its mode is `Live` (or it is joining back from a timeshift). The engine
+    sends the last progress and the leave `DELETE` on `pagehide` with `keepalive`.
+  - **Timeshift:** `at` in the current program switches the session to `Mode = Transcode` (429 refuses); `at` from
+    the start of the last content program up to the current program opens a session for the program covering `at`
+    (policy `Device`, role `Live`, same viewer); anything else is 404 `request.not_found`. The viewer leaves the run only
+    once the shift stream started. "Back to live" joins the run first (429 `livetv.capacity` keeps the timeshift), then
+    stops the shift stream and switches the mode back to `Live`.
 
 ### Decision: client-stitching viewer
 
@@ -766,6 +786,9 @@ the editors stays with wave 2. Settings are always named in full (`LiveTv:Preloa
   - **Late progress and timeshift range (live HLS):** a late progress report (for a program before the viewer's
     current one) and the allowed range of `LiveTimeshiftRequest.At` refer to the viewer's last content program;
     filler programs never count.
+    Live HLS as implemented (`m6-livehls`): the last content program is kept per viewer in memory (lost on a restart,
+    which ends every live session anyway); a late report for it reaches only the sinks with its ended session, and a
+    timeshift `at` before its start is 404 `request.not_found`.
   - **E2E channel numbers:** `m6-web` 7000-7099, `m6-livehls` 8000-8099, `m6-stitch` 9000-9099, with offset +0, +10,
     +20, +30 per Playwright project (`prefix-livetv`, `prefix-livetv-webkit`, `lan-livetv`, `lan-livetv-webkit`),
     through `createChannel({ number })` (`web/e2e/livetv.ts`; a 409 `channel.number_taken` throws).
@@ -785,7 +808,7 @@ the editors stays with wave 2. Settings are always named in full (`LiveTv:Preloa
 |---|---|
 | Frozen | `ISessionTransitions.cs`, `SessionRegistry.cs`, `SessionRules.cs`, `PlaybackSessionStore.cs`, `PlaybackCaller.cs`, `ChannelPlayEndpoints.cs`, `ItemVisibilityTests.cs`, `LivePlayRig.cs`, `ClientAddressFilter.cs`, `SessionStoreHook.cs`, `PlaybackHarness*`, `web/src/livetv-player/engine.ts`, the page (`web/src/pages/livetv-player.tsx`), `page.css` and `page.test.tsx`, `web/e2e/livetv.ts`, `web/e2e/livetv.setup.ts`, `web/playwright.config.ts`; since wave 0e also `src/Snugshelf.Core/LiveTv/LiveTvViews.cs`, `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `src/Snugshelf.Streaming/LiveTv/Schedule/Api/LiveTvChannelService.*.cs`, `ChannelApiTests.cs`, `LiveTvOptionsApiTests.cs`, `ChannelPlayDispatchTests.cs`, `src/Snugshelf.Streaming/Progress/ProgressSink.cs`, `ProgressTests.cs` |
 | `m6-stitch` | `src/Snugshelf.Streaming/LiveTv/Stitch/**`, `src/Snugshelf.Streaming/Playback/DecideFlow.cs`, `src/Snugshelf.Core/Playback/PlaybackApi.cs`, `tests/Snugshelf.IntegrationTests/LiveTv/Stitch/**`, `tests/Snugshelf.Streaming.Tests/LiveTv/Stitch/**`, `web/src/livetv-player/stitch.ts`, `stitch.test.ts`, `stitch.css`, `LiveChrome.tsx`, `LiveChrome.test.tsx`, `web/src/i18n/locales/{de,en}/livetv-player.json`, `web/e2e/livetv-stitch.spec.ts`, every file of `web/src/player/` except `hls.ts` (listed one by one in its `claims:`, including `CLAUDE.md` and `controls.CLAUDE.md`) |
-| `m6-livehls` | `src/Snugshelf.Streaming/LiveTv/Runs/**`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Playback/MediaSessionFilter.cs`, `src/Snugshelf.Core/Security/MediaUrls.cs` (`l1`), `tests/Snugshelf.IntegrationTests/LiveTv/Runs/**`, `tests/Snugshelf.Streaming.Tests/LiveTv/Runs/**`, `tests/Snugshelf.IntegrationTests/LiveTv/LiveTvApiTests.cs` (moved from wave 0e), `tests/Snugshelf.Core.Tests/MediaUrlViewerTokenTests.cs`, `src/Snugshelf.Server/Logging/LogMasking.cs`, `tests/Snugshelf.Server.Tests/LogMaskingTests.cs`, `web/src/livetv-player/liveHls.ts`, `liveHls.test.ts`, `liveHls.css`, `web/src/player/hls.ts` (a separate `LiveHlsLike`/`loadLiveHls`, `HlsLike` unchanged), `web/src/i18n/locales/{de,en}/livetv-live.json`, `web/e2e/livetv-livehls.spec.ts`, `web/e2e/serve.mjs`, `.gitlab-ci.yml` |
+| `m6-livehls` (also the section "Live HLS (`m6-livehls`)" of this file) | `src/Snugshelf.Streaming/LiveTv/Runs/**`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Playback/MediaSessionFilter.cs`, `src/Snugshelf.Core/Security/MediaUrls.cs` (`l1`), `tests/Snugshelf.IntegrationTests/LiveTv/Runs/**`, `tests/Snugshelf.Streaming.Tests/LiveTv/Runs/**`, `tests/Snugshelf.IntegrationTests/LiveTv/LiveTvApiTests.cs` (moved from wave 0e), `tests/Snugshelf.Core.Tests/MediaUrlViewerTokenTests.cs`, `src/Snugshelf.Server/Logging/LogMasking.cs`, `tests/Snugshelf.Server.Tests/LogMaskingTests.cs`, `web/src/livetv-player/liveHls.ts`, `liveHls.test.ts`, `liveHls.css`, `web/src/player/hls.ts` (a separate `LiveHlsLike`/`loadLiveHls`, `HlsLike` unchanged), `web/src/i18n/locales/{de,en}/livetv-live.json`, `web/e2e/livetv-livehls.spec.ts`, `web/e2e/serve.mjs`, `.gitlab-ci.yml` |
 | `m6-web` | `web/src/livetv/**`, `web/src/pages/livetv.tsx`, `livetv.test.tsx`, `web/src/routes/livetv.tsx`, `web/src/routes/CLAUDE.md`, `web/src/i18n/locales/{de,en}/livetv.json` and `livetv-filler.json`, `web/src/pages/settings.tsx`, `settings.test.tsx`, `users.tsx`, `users.test.tsx`, `web/src/i18n/locales/{de,en}/settings.json` and `users.json`, `web/e2e/livetv-web.spec.ts`, `web/e2e/a11y.spec.ts` |
 | Shared (all three, per the common wave 2 rule) | `docs/features/LIVE_TV.md`, `docs/features/PLAYBACK.md`, `docs/ROADMAP.md`, `docs/api/openapi.json`, `web/src/api/schema.gen.ts`, `web/CLAUDE.md`, `web/e2e/CLAUDE.md`, `src/Snugshelf.Server/Api/CLAUDE.md`, `src/Snugshelf.Streaming/CLAUDE.md`; also `docs/release/TESTPLAN.md` (`m6-livehls`) and `docs/sprache.md` (`m6-web`) |
 
@@ -1263,6 +1286,9 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
     on filler programs. Live HLS burns it in, client stitching draws it as an overlay with the same windows (evaluated
     from `engine.shownAt()` once per second, up to 1 s later than a frame-accurate burn-in; accepted). Wave 2 plans add
     only their mode note inside their own sections.
+  - Live HLS note (`m6-livehls`): the channel run burns the logo into every program process it starts (looped image
+    input, `overlay` with `enable` windows relative to the process start, so `Intermittent` is frame-accurate); a logo
+    change applies from the next program process. Details in "Live HLS (`m6-livehls`)".
   - Client stitching (`m6-stitch`): `img.livetv-logo` in the stitch overlay, `logoVisible` judged from
     `engine.shownAt()` once per second, so it switches up to 1 s later than the burn-in; a refetched channel view
     brings a freshly signed `logoUrl` and the image keeps the old picture until the new one has loaded.
@@ -1282,6 +1308,24 @@ Details:
 - Segment files are shared by all viewers of the channel and profile, in `/transcode/live/{channelId}/{profile}/`.
 - Timeshift: `GET /api/v1/live/{channelId}/{lt}/shift/{rev}/...`, keyed by viewer id plus `rev` (wave 0e, developer
   decision 2026-12-02). Viewer routes (progress, timeshift start and stop, leave): "Wave 0e additions".
+- **As implemented (`m6-livehls`):**
+  - `rev` = first 12 lowercase hex of SHA-256 over `"{viewerId:N}|{at.UtcTicks}"` (`ShiftRevision`), folder
+    `/transcode/live/shift/{viewerId:N}/{rev}/`; at most one shift stream per viewer, a new one replaces the old.
+    Its grid uses `epoch = at`, its program date-times are channel time (`at + n x SegmentSeconds`).
+  - The `l1` token is a bearer secret in the path, like `s1`: `LogMasking` masks the segment after
+    `/live/{channelId}/` (never `viewers/`), the viewer routes carry no token. The MAC covers viewer id and user id
+    (`snugshelf/st/viewer/v1|{viewerId:N}|{userId:N}`); the filter resolves the viewer, checks the MAC for its user and
+    that the route channel is the viewer's (else 401 `media.token_invalid`); an unknown or ended viewer is 401
+    `playback.session_ended`.
+  - Every stream request also checks the channel for the viewer's user (`LiveChannelAccess`, cached per user and
+    channel for `SegmentSeconds` on the schedule clock), so a viewer who lost the channel gets 404 `channel.not_found`
+    within one segment, and checks the profile (the viewer's run profile, else 404).
+  - Answers: playlist `Cache-Control: no-store`; init `private, max-age=31536000, immutable` (the URL carries the
+    init hash); segment `private, max-age=(WindowSegments + KeepSegments) x SegmentSeconds`. 404 `request.not_found`
+    outside the window or for an unknown init hash or `rev`; 503 `server.unavailable` with `Retry-After: 2` after a
+    bounded real-clock wait of 2 x `SegmentSeconds` for a cell that is not ready yet, and at once for a failed run.
+    The window is computed on the schedule clock. A playlist request of a viewer whose run does not exist (idle stop,
+    restart of the run) joins it again.
 
 **Client stitching:** the normal `/files/{id}?st=` and `/stream/{sessionId}/{st}/{rev}/...` URLs of each program's
 session; nothing new.
@@ -1294,6 +1338,98 @@ session; nothing new.
 | Live HLS channel run | no | no | 1 per run | 1 per run |
 | Live HLS timeshift | 1 (the viewer's session) | 1 | 1 | no |
 | Client stitching | as normal playback; a preloaded session counts only once promoted | as normal | as normal | no |
+
+### Live HLS (`m6-livehls`)
+
+Owned by `m6-livehls` (ownership table in "Wave 0e additions"); `m6-stitch` aligns its track rules to the channel
+rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `CLAUDE.md`), routes in
+`LiveStreamEndpoints.cs`, engine `web/src/livetv-player/liveHls.ts`.
+
+- **Run lifecycle:** run key `live:{channelId:N}:{profile}` (also the run slot key). The first `play` of a key starts
+  the run after checking free space, `LiveTv:MaxActiveChannels` over running runs and the run slot, all under one
+  lock (refusal: 429 `livetv.capacity`, the just opened session ends `Stopped`). Every viewer of the key shares it. A
+  run without counting viewers stops `IdleSeconds` later (sweep every second on the schedule clock); stopping sends
+  SIGTERM, kills after 5 s, removes the folder and releases slot and capacity in `finally`.
+- **Clocks:** schedule decisions use the injected `TimeProvider`: the cell of now, the window end, which program
+  process starts, viewer activity, idle stop and timeshift idle. Waiting for FFmpeg output (segment readiness, process
+  exit, the kill grace) uses the real clock with bounded waits.
+- **Program processes:** one FFmpeg process per program, at most two per run (current and next). Programs that end
+  before the cell of now are never produced; a fresh start begins at the cell before now with the program covering
+  it; the next program's process starts once now + `AheadSeconds` reaches its start - `LeadSeconds`. The run reads
+  the program rows when it starts a process, so schedule edits apply from the next program boundary.
+- **Burst (2026-12-03):** pacing is `-readrate 1` with `-readrate_initial_burst`. A process that starts behind now (the
+  fresh start at the cell before now, a crash restart) bursts up to now + `AheadSeconds` + one segment at once
+  (`ChannelRuns.BurstSeconds`), so the window reaches its end at encoder speed; other processes burst `AheadSeconds`.
+  The first playlist of a run waits (real clock, up to 2 x `SegmentSeconds` = 12 s by default) until the window
+  reaches the cell before the one of now + `AheadSeconds`, then answers with what is ready; a shorter first window
+  started players on a few seconds of buffer.
+- **Command (S1 form, no `-copyts`):** input `-ss` = source position of the process start, output `-t` = the rest of
+  the program on the frame grid (frame index round((t - epoch) x fps), consecutive programs meet on one frame),
+  `-output_ts_offset` = 1 + (process start - epoch). Keyframes forced at every grid point, `-g 999999`, no scene-cut
+  keyframes, `-bf 0` (no B-frames, so fragment times need no reordering), `-preset veryfast`, threads from
+  `TranscodeProcessOptions`. Sources shorter than their program (a container that outlasts its video, a short audio
+  track) are padded: video `tpad=stop=-1:stop_mode=clone`, audio `apad`; `-t` ends the output, so the boundary cell
+  has no gap. A source without audio gets `anullsrc`; a program without item, with missing files or a file FFmpeg
+  cannot open plays the slate (black plus silence) for its length. Loudness: `loudnorm=I=-23:TP=-2:LRA=11` when
+  `LiveTv:Loudnorm`; its lookahead keeps the live edge at about now + 13 to 24 s instead of now + `AheadSeconds`
+  (measured 2026-12-03).
+- **Channel track rules** (shared reading, `ChannelTracks`; languages compare through `PlaybackLanguages.Same`; no
+  device-playable preference, the run transcodes every source):
+  - Audio: among the streams in the channel's `AudioLanguage` the default one, else the lowest index; none in that
+    language or no rule: the default stream, else the lowest index.
+  - Subtitles (burned in): `Forced` = a forced stream in the language of the chosen audio (none when that has no
+    language); `Language` = a stream in `SubtitleLanguage`, non-forced before forced; `None` = nothing. Tie-breaks:
+    text before image, default first, embedded before external, lowest index. Text subtitles go through
+    `setpts=PTS+{start}/TB,subtitles=...,setpts=PTS-{start}/TB`; image subtitles are overlaid.
+- **Logo:** burned in by `LogoPosition` and `LogoMode` (note in "API" > "Logo").
+- **Fragments and cells:** each process writes fMP4 into its own folder; the run moves every listed fragment into the
+  run folder and places it on the frame grid by its container times (`tfdt` plus the first composition offset of
+  `trun`, `FragmentTimes`), not by FFmpeg's rounded `EXTINF`. A cell is ready only when its fragments cover it without
+  a gap from its start (or from a timeline start) to its end; from then on it never changes. Cells the window already
+  trimmed are not holes (a program longer than the window keeps producing past them). The window stops before the
+  first cell a running process still owes. A mismatch cell keeps only the fragments of its newest init.
+- **Inits:** `InitHash` = first 16 hex of SHA-256 over the init bytes; a program's init is compared with the init of
+  the newest ready segment, `EXT-X-DISCONTINUITY` plus `EXT-X-MAP` only where it differs. Every init stays served
+  while a kept segment references it. FFmpeg version, encoder and profile are logged with each new init hash.
+- **Capacity and disk:** each run counts as one server transcode and one active channel; free space is checked before
+  a run start (refusal 429 `livetv.capacity`) and before each program process (refusal: slate plus a warning).
+- **Failures:** an unexpected FFmpeg exit restarts that program once at its first incomplete cell; a second one before
+  a clean end marks the run `Failed` (processes stop, slot and capacity released, sessions stay open, every stream
+  request 503 `server.unavailable`, the page shows `failed`); the marker expires `IdleSeconds` after its last request
+  or a new `play` for the key starts a fresh run. A hardware encoder failing before its first fragment switches the
+  run to software. Slower than real time logs a warning once per minute (channel, program, encoder, last stderr line)
+  and keeps going; there is no automatic profile drop and no admin notice yet (ROADMAP Backlog).
+- **Purge:** a running program whose row lost its item switches to the slate at the first cell no playlist listed yet.
+- **Lifecycle rules (D-14):**
+  - Restart: no run survives. Startup step `live-sessions` (slot `StartupSlots.Sessions`, before `sessions`) ends
+    every open `Live` session `Timeout` with `EndedAt` = now in one transaction; the engine maps it (and a progress
+    404) to `revoked`, so the page re-plays once. The hosted service `LiveRunStartupCleanup` empties
+    `{Paths:Transcode}/live/` at start (not a slot-11 step: slot 11 holds only the session steps).
+  - Channel deleted or hidden: `DeleteAsync` ends the channel's sessions `Revoked`; the runtime reacts to the channel
+    client event (`removed`, `updated`): a run whose channel row is gone stops at once, otherwise every remaining viewer
+    is checked again without the cache and one who lost the channel has its session ended `Revoked`. Its next stream
+    request is 401 `playback.session_ended`, the engine finds `GET /channels/{id}` 404 and ends `gone`.
+- **Tests:** `LiveTvApiTests` rows of the six stream routes and the four viewer routes are `Implemented`, and every
+  live route answers 401 without the viewer token (`media.token_invalid`) or without sign-in before anything else;
+  viewer classes `LiveTv/Runs/Viewers/*` and engine classes `LiveTv/Runs/Engine/*` (real FFmpeg, both providers);
+  list in `src/Snugshelf.Streaming/LiveTv/Runs/CLAUDE.md`.
+- **Engine (WebUI):** `createLiveHlsEngine` pre-fetches the playlist, starts hls.js (`loadLiveHls`, `liveHlsConfig`:
+  `liveSyncDuration` = live edge minus planned time, `autoStartLoad: false`) or native HLS (Safari), then one
+  correction seek when shown and planned differ by more than 250 ms after the first frame. Progress every 10 s and on
+  pause; a resume before the window's first program date-time starts a timeshift; "Back to live"; 429 ends `limit`,
+  503 fails `server.unavailable`, other stream errors ask the server (`GET /channels/{id}`, then progress) for
+  `gone`, `revoked` or `ended`; native HLS standing still 10 s does the same.
+- **E2E (`web/e2e/livetv-livehls.spec.ts`, channel numbers 8000-8099):** tune-in within 1 s of the planned position,
+  three program boundaries with different sources without a stall, pause beyond the window into timeshift and back
+  to live, a channel deleted while playing ends `gone`, in `<run>-livetv` (Chromium) and `<run>-livetv-webkit`. The
+  servers run small live profiles (`1080p` key at 320x180, `720p` key at 256x144, 25 fps, `MaxActiveChannels` 2;
+  `APP_LIVE_*` variables of the CI job `e2e`, the same values in `web/e2e/serve.mjs`), because the frozen
+  `createChannel` sends `profileKey` `1080p`.
+  - Measured locally (2026-12-03, developer machine, not the reference hardware): Chromium cold start 2016 ms, worst
+    tune-in deviation 131 ms, back to live 115 ms; WebKit cold start 1804 ms, worst 421 ms, back to live 307 ms. Spec
+    durations about 4.5 min (Chromium) and 3 min (WebKit); the whole `prefix` chain 12.8 to 13.1 min. CI job `e2e`
+    timeout raised to 40 min (estimate, the first measured CI time decides the post-merge check). Cold start on the
+    reference hardware is a TESTPLAN item.
 
 ### Endpoint files and WebUI area (wave 0 skeleton)
 

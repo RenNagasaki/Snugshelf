@@ -1,6 +1,6 @@
-# CLAUDE.md: Trickplay (`Snugshelf.Streaming/Trickplay`)
+# CLAUDE.md: Trickplay (D126, `Snugshelf.Streaming/Trickplay`)
 
-Part of `src/Snugshelf.Streaming/CLAUDE.md`, moved verbatim from there (2026-12-03, size budget).
+Part of `src/Snugshelf.Streaming/CLAUDE.md`, moved verbatim from there (2026-12-03, `m6-stitch` and `m6-livehls`, size budget).
 
 ## Trickplay (D126, `Trickplay/`)
 - `TrickplayModule.AddSnugshelfTrickplay` (last call in `AddSnugshelfStreaming`): `TrickplayOptions` (`TryAdd`, images 10, width 480, `-q:v` 5, 60 s per image), `TrickplayFiles` (`{Paths:Cache}/trickplay/{versionId:D}/{n}.jpg`, temporary `{id}.{zufall}.tmp`, `Complete` checks first and last image), `TrickplayExtractor` (one FFmpeg per image, `-ss` before `-i`, `FfmpegTools.RunAsync(…, lowPriority: true, …)`, first image failed -> abort), `TrickplayJobHandler` (job `trickplay`), `TrickplayScanSubscriber` (`ItemsScanned` -> one job per library, none without FFmpeg), `TrickplayService` (`ListAsync`/`GetAsync`, routes in `Server/Api/ItemEndpoints`), `TrickplayCacheStep` (`trickplay-cache`, order 86).

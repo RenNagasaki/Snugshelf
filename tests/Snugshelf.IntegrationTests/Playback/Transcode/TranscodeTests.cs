@@ -441,7 +441,8 @@ public sealed class TranscodeTests(PostgresFixture postgres)
 
         // Shutdown-Schritt 3: alle Prozesse beendet, /transcode leer.
         pid = manager.Inspect(current.SessionId)!.ProcessId!.Value;
-        var step = host.Service<IEnumerable<IShutdownStep>>().Single(s => s.Order == ShutdownOrder.Transcode);
+        // Live runs share the order (LiveRunShutdownStep); this test is about the transcode step.
+        var step = host.Service<IEnumerable<IShutdownStep>>().OfType<TranscodeShutdownStep>().Single();
         await step.RunAsync(Ct);
         Assert.True(Exited(pid));
         Assert.Equal(0, manager.Status().Processes);
