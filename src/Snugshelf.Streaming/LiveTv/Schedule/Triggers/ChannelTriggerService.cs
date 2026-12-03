@@ -14,15 +14,18 @@ public sealed class ChannelTriggerService(IEventBus bus, ChannelTriggerQueue que
 {
     internal static readonly TimeSpan Quiet = TimeSpan.FromSeconds(2);
 
-    private readonly List<IDisposable> _subscriptions = [];
+    private IDisposable[] _subscriptions = [];
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
-        _subscriptions.Add(bus.Subscribe<ItemsScanned>(e => queue.Add(e.LibraryId, e.ItemIds)));
-        _subscriptions.Add(bus.Subscribe<ItemsChanged>(e => queue.Add(e.LibraryId, e.ItemIds)));
-        _subscriptions.Add(bus.Subscribe<ItemsRemoved>(e => queue.Add(e.LibraryId, e.ItemIds)));
-        _subscriptions.Add(bus.Subscribe<ItemsMerged>(e => queue.Add(e.LibraryId, e.Items.Select(m => m.IntoItemId))));
-        _subscriptions.Add(bus.Subscribe<ClipTagsChanged>(e => queue.Add(null, e.ItemIds)));
+        _subscriptions =
+        [
+            bus.Subscribe<ItemsScanned>(e => queue.Add(e.LibraryId, e.ItemIds)),
+            bus.Subscribe<ItemsChanged>(e => queue.Add(e.LibraryId, e.ItemIds)),
+            bus.Subscribe<ItemsRemoved>(e => queue.Add(e.LibraryId, e.ItemIds)),
+            bus.Subscribe<ItemsMerged>(e => queue.Add(e.LibraryId, e.Items.Select(m => m.IntoItemId))),
+            bus.Subscribe<ClipTagsChanged>(e => queue.Add(null, e.ItemIds)),
+        ];
         return base.StartAsync(cancellationToken);
     }
 
@@ -55,10 +58,10 @@ public sealed class ChannelTriggerService(IEventBus bus, ChannelTriggerQueue que
         base.Dispose();
     }
 
+    // Under WebApplicationFactory the factory dispose and Program's own shutdown stop the host at the same time.
     private void Unsubscribe()
     {
-        foreach (var subscription in _subscriptions)
+        foreach (var subscription in Interlocked.Exchange(ref _subscriptions, []))
             subscription.Dispose();
-        _subscriptions.Clear();
     }
 }

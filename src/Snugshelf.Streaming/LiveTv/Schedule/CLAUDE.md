@@ -83,7 +83,9 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
 ## Tests
 - Pure: `tests/Snugshelf.Streaming.Tests/LiveTv/` (`Engine/` calendar and SplitMix64 golden values, `Sequencer/` orders,
   rounds, play modes, resume and one-shot vs incremental vs rebuild, `Fillers/` conditions, mid-roll, padding, picks,
-  suffix rule).
+  suffix rule, `Schedule/ChannelTriggerServiceTests` a second stop during unsubscribing).
+- Hosted services that subscribe to the bus must stand two concurrent stops (`WebApplicationFactory` dispose next to
+  `Program`'s shutdown): swap the subscription array atomically, never enumerate a `List` another stop clears.
 - Both providers: `tests/Snugshelf.IntegrationTests/LiveTv/Schedule/` (`ScheduleRig`/`ScheduleScene` seed items, clips
   and channels directly; `DeterminismTests` is the M6 exit criterion; `ScheduleJobTests`, `TickerTests`, API, rating,
   trigger, maintenance and export classes), `LiveTv/LiveTvApiTests` (route table), benchmarks
