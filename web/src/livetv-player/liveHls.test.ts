@@ -429,6 +429,32 @@ describe('createLiveHlsEngine: start procedure', () => {
     ]);
   });
 
+  it('waits for the program date-time after a first playing without one, then corrects once on timeupdate', async () => {
+    const r = rig();
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.video.time = 119.5;
+    r.video.fire('playing');
+    r.video.fire('timeupdate');
+    expect(r.video.seeks).toEqual([]);
+    expect(r.firstFrames).toEqual([]);
+    expect(r.states).toEqual([]);
+
+    r.instance().playingDate = new Date(base + 1500 - 2000);
+    r.video.fire('timeupdate');
+    r.video.fire('timeupdate');
+    expect(r.video.seeks).toEqual([121.5]);
+    expect(r.firstFrames).toEqual([]);
+
+    r.instance().playingDate = new Date(base + 1500);
+    r.video.fire('seeked');
+    r.video.fire('timeupdate');
+    expect(r.video.seeks).toEqual([121.5]);
+    expect(r.firstFrames).toEqual([base + 1500]);
+    expect(r.states).toEqual([['playing', 0]]);
+  });
+
   it('does not seek at exactly 250 ms and seeks backwards when shown is ahead', async () => {
     const r = rig();
     await start(r);

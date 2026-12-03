@@ -144,30 +144,62 @@ test('live HLS: tune-in within 1 s of the planned position', async ({ page }, te
 interface MediaEvent {
   readonly type: string;
   readonly wall: number;
+  readonly currentTime: number;
 }
 interface MediaSample {
   readonly wall: number;
   readonly currentTime: number;
   readonly shownAt: number;
 }
+/** One write of `currentTime` (the engine's correction, hls.js start position or its hole nudge of +1 us). */
+interface MediaSeek {
+  readonly wall: number;
+  readonly from: number;
+  readonly to: number;
+}
 interface Recording {
   readonly events: MediaEvent[];
   readonly samples: MediaSample[];
+  readonly seeks: MediaSeek[];
 }
 
-/** Records the `<video>` events and a `currentTime` sample every 100 ms from page load on (media events do not bubble). */
+/** A seek that moves the picture; hls.js flushes the video pipeline at a video hole with a 1 us seek. */
+const correctionMinSeconds = 0.01;
+
+/**
+ * Records the `<video>` events with `currentTime`, every write of `currentTime` with the position before it (a seeking
+ * event alone does not show how far it moved) and a sample every 100 ms from page load on (media events do not bubble).
+ */
 async function recordMedia(page: Page) {
   await page.addInitScript(() => {
-    const recording: Recording = { events: [], samples: [] };
+    const recording: Recording = { events: [], samples: [], seeks: [] };
     (window as unknown as { liveRecording: Recording }).liveRecording = recording;
     for (const type of ['playing', 'waiting', 'seeking', 'seeked']) {
       document.addEventListener(
         type,
         (event) => {
-          if (event.target instanceof HTMLVideoElement) recording.events.push({ type, wall: Date.now() });
+          if (event.target instanceof HTMLVideoElement) recording.events.push({ type, wall: Date.now(), currentTime: event.target.currentTime });
         },
         true,
       );
+    }
+    const property: { get?: (this: HTMLMediaElement) => number; set?: (this: HTMLMediaElement, value: number) => void; enumerable?: boolean } | undefined =
+      Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    const get = property?.get;
+    const set = property?.set;
+    if (property !== undefined && get !== undefined && set !== undefined) {
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+        configurable: true,
+        enumerable: property.enumerable ?? true,
+        get(this: HTMLMediaElement) {
+          return get.call(this);
+        },
+        set(this: HTMLMediaElement, value: number) {
+          const from = get.call(this);
+          set.call(this, value);
+          if (this instanceof HTMLVideoElement) recording.seeks.push({ wall: Date.now(), from, to: value });
+        },
+      });
     }
     window.setInterval(() => {
       const video = document.querySelector<HTMLVideoElement>('.livetv-player video');
@@ -205,15 +237,21 @@ test('live HLS: three program boundaries with different sources without a stall'
   await expect
     .poll(async () => (await readRecording(page)).samples.some((s) => s.shownAt >= thirdEnd + 2000), { message: 'recorded past the third end', timeout: 5000 })
     .toBe(true);
-  const { events, samples } = await readRecording(page);
+  const { events, samples, seeks } = await readRecording(page);
   testInfo.annotations.push({ type: 'boundaries', description: `${titles.join(' > ')}, third end ${String(Math.round(aheadMs / 1000))} s ahead` });
 
   const firstPlaying = events.find((e) => e.type === 'playing');
   if (firstPlaying === undefined) throw new Error('no playing event');
   const after = events.filter((e) => e.wall >= firstPlaying.wall);
-  const seeks = after.filter((e) => e.type === 'seeking');
-  expect(seeks.length, 'at most one correction seek').toBeLessThanOrEqual(1);
-  const seekStart = seeks.at(0)?.wall;
+  const seeksAfter = seeks.filter((s) => s.wall >= firstPlaying.wall);
+  const corrections = seeksAfter.filter((s) => Math.abs(s.to - s.from) > correctionMinSeconds);
+  const nudges = seeksAfter.filter((s) => Math.abs(s.to - s.from) <= correctionMinSeconds);
+  if (nudges.length > 0) {
+    testInfo.annotations.push({ type: 'nudges', description: nudges.map((s) => `${new Date(s.wall).toISOString()} at ${s.from.toFixed(6)}`).join(', ') });
+  }
+  const correctionList = corrections.map((s) => `${new Date(s.wall).toISOString()}: ${s.from.toFixed(3)} -> ${s.to.toFixed(3)}`);
+  expect(corrections.length, `at most one correction seek (${correctionList.join(', ')})`).toBeLessThanOrEqual(1);
+  const seekStart = corrections.at(0)?.wall;
   const seekEnd = seekStart === undefined ? undefined : after.find((e) => e.type === 'seeked' && e.wall >= seekStart)?.wall;
   const corrected = (wall: number) => seekStart !== undefined && wall >= seekStart && (seekEnd === undefined || wall <= seekEnd + 1000);
   const stalls = after.filter((e) => e.type === 'waiting' && !corrected(e.wall));

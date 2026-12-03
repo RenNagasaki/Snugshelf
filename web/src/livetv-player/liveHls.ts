@@ -119,7 +119,7 @@ interface StreamSource {
   readonly anchorLocal: number;
 }
 
-type LoadPhase = 'loading' | 'awaitingFrame' | 'correcting' | 'running';
+type LoadPhase = 'loading' | 'awaitingFrame' | 'awaitingDate' | 'correcting' | 'running';
 
 type PlaylistFetch = { readonly ok: true; readonly window: PlaylistWindow | null } | { readonly ok: false; readonly status?: number };
 
@@ -303,8 +303,13 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   };
 
   const onFirstFrame = () => {
-    phase = 'correcting';
     const now = shown();
+    // hls.js may report `playing` before it knows the fragment on screen; `timeupdate` retries.
+    if (now === null && !native) {
+      phase = 'awaitingDate';
+      return;
+    }
+    phase = 'correcting';
     if (now === null) {
       completeStart();
       return;
@@ -321,6 +326,9 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     if (finished) return;
     if (phase === 'awaitingFrame') onFirstFrame();
     else if (phase === 'running' && !paused) emit(streamState());
+  };
+  const onTimeUpdate = () => {
+    if (!finished && phase === 'awaitingDate') onFirstFrame();
   };
   const onSeeked = () => {
     if (!finished && phase === 'correcting') completeStart();
@@ -447,6 +455,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
 
   const listen = () => {
     video.addEventListener('playing', onPlaying);
+    video.addEventListener('timeupdate', onTimeUpdate);
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('waiting', onWaiting);
     video.addEventListener('error', onMediaError);
@@ -457,6 +466,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   };
   const unlisten = () => {
     video.removeEventListener('playing', onPlaying);
+    video.removeEventListener('timeupdate', onTimeUpdate);
     video.removeEventListener('seeked', onSeeked);
     video.removeEventListener('waiting', onWaiting);
     video.removeEventListener('error', onMediaError);
