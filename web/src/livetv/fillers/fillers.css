@@ -1,0 +1,29 @@
+/* Filler presets (m6-web T4). No inline styles (CSP). */
+.livetv-preset-row {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.livetv-preset-name {
+  font-weight: 600;
+}
+
+.livetv-preset-meta {
+  color: var(--muted);
+}
+
+.livetv-preset-editor form {
+  max-width: 36rem;
+}
+
+.livetv-preset-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.livetv-preset-warning {
+  color: var(--warn);
+}

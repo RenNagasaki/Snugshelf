@@ -10,7 +10,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { CandidatePoster } from './metadata';
-import { AdminSettingsPage } from './settings';
+import { AdminSettingsPage, liveTvCreatorsValues, liveTvPlaybackValues } from './settings';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -39,12 +39,13 @@ afterEach(() => {
 
 const savedView = {
   metadataLanguage: 'en-US', updatedAt: null, backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+  liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching',
 };
 
-function settingsApi(puts: unknown[]) {
+function settingsApi(puts: unknown[], stored: typeof savedView = savedView) {
   return async (request: Request) => {
     const path = new URL(request.url).pathname;
-    if (request.method === 'GET' && path === '/api/v1/server-settings') return json(savedView);
+    if (request.method === 'GET' && path === '/api/v1/server-settings') return json(stored);
     if (request.method === 'GET' && path === '/api/v1/libraries') return json([{ id: 'lib-a', name: 'Movies', deletingAt: null }, { id: 'lib-b', name: 'Shows', deletingAt: null }]);
     if (request.method === 'PUT' && path === '/api/v1/server-settings') {
       const body = JSON.parse(await request.text()) as typeof savedView;
@@ -69,7 +70,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     fireEvent.click(save);
 
     await waitFor(() => {
-      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [] }]);
+      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching' }]);
     });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved. Existing metadata changes after “Refresh metadata” on the libraries page.');
     expect(screen.getByLabelText<HTMLSelectElement>('Metadata language').value).toBe('de-DE');
@@ -87,7 +88,10 @@ describe('Server-Einstellungen (D120, D125)', () => {
 
     await waitFor(() => {
       expect(puts).toEqual([
-        { metadataLanguage: 'en-US', backdropEnabled: false, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'] },
+        {
+          metadataLanguage: 'en-US', backdropEnabled: false, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'],
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching',
+        },
       ]);
     });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved.');
@@ -107,6 +111,73 @@ describe('Server-Einstellungen (D120, D125)', () => {
     renderWith(AdminSettingsPage, settingsApi([]));
     fireEvent.click(await screen.findByLabelText('Play theme music on movie and show pages'));
     expect(screen.getByLabelText<HTMLInputElement>('Theme music volume: 50 %').disabled).toBe(true);
+  });
+});
+
+describe('Live TV server settings (M6)', () => {
+  const stored = { ...savedView, liveTvCreators: 'adminsAndAllowed', liveTvDefaultPlayback: 'liveHls' };
+
+  it('shows the stored creators and default playback with Save disabled while unchanged', async () => {
+    renderWith(AdminSettingsPage, settingsApi([], stored));
+
+    const creators = await screen.findByLabelText<HTMLSelectElement>('Who may create channels');
+    const playback = screen.getByLabelText<HTMLSelectElement>('Default playback');
+    expect(creators.value).toBe('adminsAndAllowed');
+    expect(creators.selectedOptions[0]?.textContent).toBe('Admins and allowed users');
+    expect(playback.value).toBe('liveHls');
+    expect(playback.selectedOptions[0]?.textContent).toBe('Live HLS');
+    expect([...creators.options].map((o) => o.value)).toEqual([...liveTvCreatorsValues]);
+    expect([...playback.options].map((o) => o.value)).toEqual([...liveTvPlaybackValues]);
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+    expect(save.disabled).toBe(true);
+
+    fireEvent.change(playback, { target: { value: 'clientStitching' } });
+    expect(save.disabled).toBe(false);
+    fireEvent.change(playback, { target: { value: 'liveHls' } });
+    expect(save.disabled).toBe(true);
+  });
+
+  it('sends a changed creators value with the stored playback', async () => {
+    const puts: unknown[] = [];
+    renderWith(AdminSettingsPage, settingsApi(puts, stored));
+
+    fireEvent.change(await screen.findByLabelText('Who may create channels'), { target: { value: 'admins' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(puts).toEqual([
+        {
+          metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls',
+        },
+      ]);
+    });
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved.');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
+  it('sends a changed default playback with the stored creators', async () => {
+    const puts: unknown[] = [];
+    renderWith(AdminSettingsPage, settingsApi(puts));
+
+    fireEvent.change(await screen.findByLabelText('Default playback'), { target: { value: 'liveHls' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(puts).toEqual([
+        {
+          metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls',
+        },
+      ]);
+    });
+  });
+
+  it('keeps an unknown stored value selected instead of showing the first choice', async () => {
+    renderWith(AdminSettingsPage, settingsApi([], { ...savedView, liveTvDefaultPlayback: 'futureMode' }));
+    const playback = await screen.findByLabelText<HTMLSelectElement>('Default playback');
+    expect(playback.value).toBe('futureMode');
+    expect([...playback.options].map((o) => o.value)).toEqual(['clientStitching', 'liveHls', 'futureMode']);
   });
 });
 

@@ -1208,7 +1208,24 @@ session; nothing new.
 - **WebUI** (D136): area `livetv` (`web/src/livetv/`, route `/livetv`, channel list, guide and the admin and owner
   editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, page and engine contract frozen
   after wave 0d, `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`, ownership in "Wave 0e additions").
-  Neither has a navigation entry yet. Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
+  Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
+- **WebUI area `livetv` (`m6-web`, module notes `web/src/livetv/CLAUDE.md`):**
+  - Routes `/livetv` (channel list), `/livetv/guide`, `/livetv/channels`, `/livetv/channels/new`,
+    `/livetv/channels/$id`, `/livetv/channels/$id/schedule`, `/livetv/fillers`, `/livetv/clips` (static segments win
+    over the player's `/livetv/$id`). Navigation group `main`: 8 "Live TV" (active only on `/livetv` itself) and 9
+    "Guide"; `livetv-player` still has no navigation entry. Texts: `livetv.json` and `livetv-filler.json`
+    (`livetvFiller.*`, filler preset and clip tag body texts, no `errors.*`).
+  - Wave 0e routes in the editors: `GET /livetv/options` gives the effective create right (`canCreateChannels`: "New
+    channel", "New preset", clip tag link; never derived from the role), the profile choices and the default time zone
+    of the create form; `GET /livetv/users` fills the member list of a `selected` channel and the admin-only owner
+    select (stored members missing from the directory are dropped before the `PATCH`); `ChannelSummary.canEdit` builds
+    the management list from `GET /channels` without a request per channel.
+  - `timeZone` and `number` are not clearable on edit (`ChannelPatch.clear` cannot name them): the editor has no empty
+    time zone choice, sends `timeZone` only when another zone is picked and requires `number`.
+  - **Cache shape contract (binding for every plan that reads `['livetv', ...]` query keys):** the cached value of every
+    `['livetv', ...]` key is the unwrapped API response unchanged, never a `select` result stored in the cache;
+    `['livetv','channels']` holds the raw `GET /channels` body and `['livetv','channel',id]` the raw `ChannelView`, so
+    `m6-stitch` reads both with its own `queryFn`. Key list and invalidation rules: `web/src/livetv/CLAUDE.md`.
 
 ### Exit criterion "tune-in within 1 s"
 

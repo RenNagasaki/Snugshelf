@@ -8,8 +8,9 @@ import { useAuth, useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { CopyField, ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
-import { PageHeader } from '../ui/blocks';
+import { PageHeader, Switch } from '../ui/blocks';
 import { useUsers } from '../ui/users';
+import { useServerSettings } from './settings';
 
 type UserPatch = components['schemas']['UserPatchRequest'];
 
@@ -44,7 +45,15 @@ function AgeOptions() {
  * Altersfreigabe eines Users (Plan `m2-state`, `PATCH /users/{id}`): `maxAge` und `unratedPolicy`. Für Admins
  * ausgegraut mit Hinweis, die Grenze gilt für sie nicht (`VisibleItemsFor`).
  */
-function UserRestrictions({ user, onChange }: { readonly user: UserView; readonly onChange: (body: UserPatch) => void }) {
+function UserRestrictions({
+  user,
+  adminsOnly,
+  onChange,
+}: {
+  readonly user: UserView;
+  readonly adminsOnly: boolean;
+  readonly onChange: (body: UserPatch) => void;
+}) {
   const { t } = useTranslation();
   const isAdmin = user.role === 'admin';
   const hintId = `restrictions-hint-${user.id}`;
@@ -77,6 +86,18 @@ function UserRestrictions({ user, onChange }: { readonly user: UserView; readonl
         <span id={hintId} className="hint">
           {t('admin.users.restrictionsAdmin')}
         </span>
+      )}
+      {isAdmin ? (
+        <span className="hint">{t('admin.users.channels.adminAlways')}</span>
+      ) : (
+        <Switch
+          label={t('admin.users.channels.mayCreate')}
+          hint={adminsOnly ? t('admin.users.channels.adminsOnly') : undefined}
+          checked={user.canCreateChannels}
+          onChange={(canCreateChannels) => {
+            onChange({ canCreateChannels });
+          }}
+        />
       )}
     </div>
   );
@@ -223,6 +244,8 @@ export function AdminUsersPage() {
   const auth = useAuth();
   const queries = useQueryClient();
   const users = useUsers();
+  const settings = useServerSettings();
+  const adminsOnly = settings.data?.liveTvCreators === 'admins';
   const [role, setRole] = useState<'user' | 'admin'>('user');
   const [isGuest, setIsGuest] = useState(false);
   // Bibliotheksauswahl beim Einladen (ROADMAP M1): nur für die Rolle User, Admins sehen alles.
@@ -356,7 +379,7 @@ export function AdminUsersPage() {
               <td>{user.disabled ? t('admin.users.disabled') : t('admin.users.active')}</td>
               <td>{formatDate(user.lastLoginAt, i18n.language)}</td>
               <td>
-                <UserRestrictions user={user} onChange={(body) => { restrict(user, body); }} />
+                <UserRestrictions user={user} adminsOnly={adminsOnly} onChange={(body) => { restrict(user, body); }} />
               </td>
               <td>
                 <UserLimits

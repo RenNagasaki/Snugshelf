@@ -385,7 +385,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Wave 0e Live TV: engine host with API access, `StitchPlay` for item-less programs, live HLS viewer DTOs, live TV options, editor user directory and `canEdit` for the editors
 - [ ] Client stitching: `now` API with offset, WebUI live mode (no seek bar, live badge, now/next overlay, channel up/down), progress and watched like normal playback
 - [ ] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
-- [ ] WebUI: channel management, schedule and filler editor, EPG grid over all channels
+- [x] WebUI: channel management, schedule and filler editor, EPG grid over all channels
 - [ ] M3U/XMLTV export for IPTV clients with an API key (after `m5-devices`)
 
 **Exit criteria:** The schedule of a channel with three blocks and mixed orders is identical for the same seed over 7 days (test). A tune-in at any time shows a frame within 1 s of the planned position (schedule position at the wall time, compared 2 to 5 s after the first frame; LIVE_TV "Planned position"), in both playback modes. Live HLS plays in Chromium and WebKit E2E across three program boundaries with different sources without a stall. Two viewers of one channel use one FFmpeg; 60 s after the last viewer no FFmpeg runs for the channel. A viewer below the channel rating does not see the channel in any list, guide or `now` call (404).

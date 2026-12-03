@@ -53,6 +53,11 @@
         "maxFor": "Max. keep marks for {{name}}",
         "hint": "0 = unlimited, keeping cannot be forbidden.",
         "saveFor": "Save quota for {{name}}"
+      },
+      "channels": {
+        "mayCreate": "May create channels",
+        "adminAlways": "Create channels: always (admin)",
+        "adminsOnly": "Takes effect only when the server settings let admins and allowed users create channels."
       }
     }
   },

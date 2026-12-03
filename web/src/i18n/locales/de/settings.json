@@ -17,7 +17,22 @@
       "themeHint": "Eine theme.mp3 im Film- oder Serienordner hat immer Vorrang. Der Download holt Serienmelodien einmal je Serie nach TVDB-ID von einem Fremddienst; Benutzer können die Titelmelodie im Konto abschalten.",
       "featured": "Bibliotheken in „Neu auf deinem Regal“",
       "featuredHint": "Keine gewählt = alle Bibliotheken.",
-      "savedPlain": "Gespeichert."
+      "savedPlain": "Gespeichert.",
+      "liveTv": {
+        "title": "Live-TV",
+        "creators": "Wer darf Sender anlegen",
+        "creatorsValues": {
+          "admins": "Nur Admins",
+          "adminsAndAllowed": "Admins und freigegebene Benutzer"
+        },
+        "creatorsHint": "Einzelne Benutzer gibst du auf der Seite Benutzer frei.",
+        "playback": "Standard-Wiedergabe",
+        "playbackValues": {
+          "clientStitching": "Client-Stitching",
+          "liveHls": "Live-HLS"
+        },
+        "playbackHint": "Client-Stitching: Jedes Gerät spielt die Sendungen nacheinander als normale Wiedergabe. Live-HLS: Der Server erzeugt je Sender einen gemeinsamen Livestream. Ein Sender kann davon abweichen."
+      }
     }
   }
 }

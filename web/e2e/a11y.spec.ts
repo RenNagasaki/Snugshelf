@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn } from './helpers';
+import { admin, expectNoAxeViolations, signIn, signInForToken } from './helpers';
 
 /**
  * Ausstiegskriterium M2 (WCAG 2.2 AA als Grundlage): axe über jede Seite der WebUI, auch die, die kein Ablauf-Spec
@@ -38,6 +38,45 @@ test('Seiten des Admins', async ({ browser }) => {
     await signIn(page, admin.name, admin.password);
     for (const path of ['', 'account', 'about', 'search', 'watchlist', 'favorites', 'discover', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings']) {
       await expectPage(page, path);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+// Channel numbers reserved for plan `m6-web` (7000 to 7099), offset per project so no other spec collides.
+const liveTvNumbers: Partial<Readonly<Record<string, number>>> = { 'prefix-items': 7040, 'lan-items': 7050 };
+
+test('Live TV pages', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const project = test.info().project.name;
+  const number = liveTvNumbers[project];
+  if (number === undefined) throw new Error(`no channel number range for the project ${project}`);
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await context.newPage();
+    const authorization = await signInForToken(page, admin.name, admin.password);
+    for (const path of ['livetv', 'livetv/guide', 'livetv/channels', 'livetv/channels/new', 'livetv/fillers', 'livetv/clips']) {
+      await expectPage(page, path);
+    }
+    const headers = { authorization };
+    const options = await page.request.get('api/v1/livetv/options', { headers });
+    expect(options.status(), await options.text()).toBe(200);
+    const profile = ((await options.json()) as { profiles: { key: string }[] }).profiles.at(0);
+    if (profile === undefined) throw new Error('GET /livetv/options lists no quality profile');
+    // A plain channel without a schedule: createChannel of livetv.ts needs the livetv setup library.
+    const created = await page.request.post('api/v1/channels', {
+      headers,
+      data: { name: `A11y channel ${project}`, number, visibility: 'private', playback: 'clientStitching', profileKey: profile.key, subtitleRule: 'off' },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const id = ((await created.json()) as { id: string }).id;
+    try {
+      await expectPage(page, `livetv/channels/${id}`);
+      await expectPage(page, `livetv/channels/${id}/schedule`);
+    } finally {
+      const removed = await page.request.delete(`api/v1/channels/${id}`, { headers });
+      expect(removed.ok(), `DELETE channel ${id}: ${String(removed.status())}`).toBe(true);
     }
   } finally {
     await context.close();

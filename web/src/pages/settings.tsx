@@ -19,6 +19,9 @@ export function useServerSettings() {
 
 type ServerSettings = components['schemas']['ServerSettingsView'];
 
+export const liveTvCreatorsValues = ['admins', 'adminsAndAllowed'] as const;
+export const liveTvPlaybackValues = ['clientStitching', 'liveHls'] as const;
+
 /**
  * `/admin/settings` (D120, D125): Sprache der Metadaten (wirkt erst nach „Metadaten aktualisieren“), unscharfer
  * Hintergrund, Titelmelodie mit Lautstärke und automatischem Download, Bibliotheken des Karussells (leer = alle).
@@ -53,6 +56,8 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     themeVolume: Number(saved.themeVolume),
     themeDownload: saved.themeDownload,
     featuredLibraryIds: saved.featuredLibraryIds,
+    liveTvCreators: saved.liveTvCreators,
+    liveTvDefaultPlayback: saved.liveTvDefaultPlayback,
   });
   const [done, setDone] = useState<'language' | 'plain' | null>(null);
   const change = (patch: Partial<typeof form>) => {
@@ -78,7 +83,9 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     form.themeMusicEnabled === saved.themeMusicEnabled &&
     form.themeVolume === Number(saved.themeVolume) &&
     form.themeDownload === saved.themeDownload &&
-    sameIds(form.featuredLibraryIds, saved.featuredLibraryIds);
+    sameIds(form.featuredLibraryIds, saved.featuredLibraryIds) &&
+    form.liveTvCreators === saved.liveTvCreators &&
+    form.liveTvDefaultPlayback === saved.liveTvDefaultPlayback;
   const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
   return (
     <form onSubmit={submit} aria-label={t('admin.settings.title')}>
@@ -127,6 +134,37 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
         ))}
         <p className="hint">{t('admin.settings.featuredHint')}</p>
       </fieldset>
+      <fieldset className="field">
+        <legend>{t('admin.settings.liveTv.title')}</legend>
+        <label htmlFor={`${id}-creators`}>{t('admin.settings.liveTv.creators')}</label>
+        <select
+          id={`${id}-creators`}
+          aria-describedby={`${id}-creators-hint`}
+          value={form.liveTvCreators}
+          onChange={(e) => { change({ liveTvCreators: e.target.value }); }}
+        >
+          {withStored(liveTvCreatorsValues, form.liveTvCreators).map((value) => (
+            <option key={value} value={value}>
+              {t(`admin.settings.liveTv.creatorsValues.${value}`, { defaultValue: value })}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-creators-hint`} className="hint">{t('admin.settings.liveTv.creatorsHint')}</p>
+        <label htmlFor={`${id}-playback`}>{t('admin.settings.liveTv.playback')}</label>
+        <select
+          id={`${id}-playback`}
+          aria-describedby={`${id}-playback-hint`}
+          value={form.liveTvDefaultPlayback}
+          onChange={(e) => { change({ liveTvDefaultPlayback: e.target.value }); }}
+        >
+          {withStored(liveTvPlaybackValues, form.liveTvDefaultPlayback).map((value) => (
+            <option key={value} value={value}>
+              {t(`admin.settings.liveTv.playbackValues.${value}`, { defaultValue: value })}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-playback-hint`} className="hint">{t('admin.settings.liveTv.playbackHint')}</p>
+      </fieldset>
       <button type="submit" disabled={save.isPending || unchanged}>
         {t('admin.settings.save')}
       </button>
@@ -134,6 +172,10 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
       {done !== null && <Notice>{t(done === 'language' ? 'admin.settings.saved' : 'admin.settings.savedPlain')}</Notice>}
     </form>
   );
+}
+
+function withStored(values: readonly string[], stored: string): readonly string[] {
+  return values.includes(stored) ? values : [...values, stored];
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {

@@ -1,24 +1,135 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import type { ItemSlots } from '../item/slots';
+import { ChannelEditorPage } from '../livetv/channels/ChannelEditorPage';
+import { ManageChannelsPage } from '../livetv/channels/ManageChannelsPage';
+import { ClipTagsPage } from '../livetv/clips/ClipTagsPage';
+import { FillerPresetsPage } from '../livetv/fillers/FillerPresetsPage';
+import { GuidePage } from '../livetv/guide/GuidePage';
+import { parseClipTagsSearch } from '../livetv/model';
+import { ScheduleEditorPage } from '../livetv/schedule/ScheduleEditorPage';
 import { LiveTvPage } from '../pages/livetv';
 import { rootRoute, type NavEntry } from './root';
 
-/** Area `livetv` (M6): channel list and guide `/livetv`, building blocks in `src/livetv/`, texts `locales/<language>/livetv.json`. */
-const liveTvRoute = createRoute({
+/**
+ * Area `livetv` (M6, plan `m6-web`): channel list `/livetv`, guide, channel management, schedule, filler presets and
+ * clip tags; building blocks in `src/livetv/`, texts `locales/<language>/livetv.json` and `livetv-filler.json`.
+ * `/livetv/$id` is the player of area `livetv-player`; the static segments here win over it.
+ */
+const listRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/livetv',
-  component: function LiveTvRoute() {
+  component: () => (
+    <RequireAuth>
+      <LiveTvPage />
+    </RequireAuth>
+  ),
+});
+
+const guideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/guide',
+  component: () => (
+    <RequireAuth>
+      <GuidePage />
+    </RequireAuth>
+  ),
+});
+
+const manageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/channels',
+  component: () => (
+    <RequireAuth>
+      <ManageChannelsPage />
+    </RequireAuth>
+  ),
+});
+
+const newChannelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/channels/new',
+  component: () => (
+    <RequireAuth>
+      <ChannelEditorPage />
+    </RequireAuth>
+  ),
+});
+
+const channelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/channels/$id',
+  component: function ChannelRoute() {
+    const { id } = channelRoute.useParams();
     return (
       <RequireAuth>
-        <LiveTvPage />
+        <ChannelEditorPage key={id} id={id} />
       </RequireAuth>
     );
   },
 });
 
-export const routes = [liveTvRoute] as const;
+const scheduleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/channels/$id/schedule',
+  component: function ScheduleRoute() {
+    const { id } = scheduleRoute.useParams();
+    return (
+      <RequireAuth>
+        <ScheduleEditorPage key={id} id={id} />
+      </RequireAuth>
+    );
+  },
+});
 
-export const nav: readonly NavEntry[] = [];
+const fillersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/fillers',
+  component: () => (
+    <RequireAuth>
+      <FillerPresetsPage />
+    </RequireAuth>
+  ),
+});
+
+const clipsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/livetv/clips',
+  validateSearch: parseClipTagsSearch,
+  component: () => (
+    <RequireAuth>
+      <ClipTagsPage />
+    </RequireAuth>
+  ),
+});
+
+export const routes = [listRoute, guideRoute, manageRoute, newChannelRoute, channelRoute, scheduleRoute, fillersRoute, clipsRoute] as const;
+
+/** Sidebar group `main`: "Live TV" (8, active only on `/livetv` itself) and "Guide" (9). */
+export const nav: readonly NavEntry[] = [
+  {
+    order: 8,
+    group: 'main',
+    visible: 'signedIn',
+    Link: function LiveTvLink() {
+      const { t } = useTranslation();
+      return (
+        <Link to="/livetv" activeOptions={{ exact: true }}>
+          {t('nav.livetv')}
+        </Link>
+      );
+    },
+  },
+  {
+    order: 9,
+    group: 'main',
+    visible: 'signedIn',
+    Link: function GuideLink() {
+      const { t } = useTranslation();
+      return <Link to="/livetv/guide">{t('nav.guide')}</Link>;
+    },
+  },
+];
 
 export const slots: ItemSlots = {};

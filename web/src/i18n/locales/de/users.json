@@ -53,6 +53,11 @@
         "maxFor": "Max. Behalten-Markierungen für {{name}}",
         "hint": "0 = unbegrenzt, Behalten verbieten geht nicht.",
         "saveFor": "Kontingent für {{name}} speichern"
+      },
+      "channels": {
+        "mayCreate": "Darf Sender anlegen",
+        "adminAlways": "Sender anlegen: immer (Admin)",
+        "adminsOnly": "Wirkt erst, wenn in den Server-Einstellungen Admins und freigegebene Benutzer Sender anlegen dürfen."
       }
     }
   },

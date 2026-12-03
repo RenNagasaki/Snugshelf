@@ -62,6 +62,14 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Programmübersicht | the guide of all channels over time | EPG, Fernsehprogramm, Guide |
 | Sendeplan | the editable schedule of a channel (blocks and entries) | Zeitplan, Programmplan |
 | Füllmaterial | clips that fill gaps between programs (filler) | Filler, Lückenfüller |
+| Block / Sendeblock | a time block of a Sendeplan; `Block` in buttons and headings, `Sendeblock` in running text | Zeitfenster, Abschnitt |
+| Sendeplatz | one entry of a block (`entry` in code and docs) | Eintrag, Slot |
+| Füllmaterial-Vorlage / Vorlage | reusable filler settings; the full term in headings, `Vorlage` in buttons (`Neue Vorlage`) | Preset, Profil |
+| Vor der Sendung / Unterbrechung / Nach der Sendung | filler roles pre-roll, mid-roll, post-roll | Pre-Roll, Werbepause |
+| Auffüllen / Ersatz / Senderkennung | filler roles tail (padding up to the next start), fallback, channel ident | Padding, Fallback, Ident |
+| Clip-Bibliothek | a library of type clips (Füllmaterial) | Filler-Bibliothek |
+| Clip-Tag / Tag | a label on a clip (`das Tag`, plural `Tags`) | Schlagwort, Label, der Tag |
+| Sender, Benutzer, Live-TV (administration) | the admin wording on the settings and users pages (`Darf Sender anlegen`) | Kanal, User |
 
 ## English
 
@@ -96,3 +104,9 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Programmübersicht | Guide | EPG, TV listings |
 | Sendeplan | schedule | |
 | Füllmaterial | filler | |
+| Block / Sendeblock | block | time slot |
+| Sendeplatz | slot | entry (in the UI) |
+| Füllmaterial-Vorlage / Vorlage | filler preset (headings) / preset (buttons, `New preset`) | template, profile |
+| Vor der Sendung / Unterbrechung / Nach der Sendung | Before / Break / After | Pre-roll, Mid-roll, Post-roll, ad break |
+| Auffüllen / Ersatz / Senderkennung | Padding / Fallback / Channel ident | Tail, Bumper |
+| Clip-Bibliothek / Clip-Tag / Tag | clip library / clip tag / tag | label |
