@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- Many parallel hosts in one process: workstation GC paused up to a third of the CI wall time. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../src/Snugshelf.Server/Snugshelf.Server.csproj" />
   </ItemGroup>
