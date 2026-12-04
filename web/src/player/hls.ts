@@ -130,13 +130,12 @@ export const loadLiveHls: LiveHlsLoader = async () => {
 export interface LiveHlsTiming {
   /** Live edge minus the planned time: how far the server encodes ahead. */
   readonly aheadSeconds: number;
-  /** Summed `EXTINF` of the playlist. */
-  readonly windowSeconds: number;
 }
 
 /**
  * Live config (LIVE_TV S1): the engine starts loading itself at the planned position (`startLoad`) and hls.js keeps
- * that distance to the live edge. hls.js throws on a max latency that is not above the sync duration.
+ * that distance to the live edge. No latency catch-up: a young run's window is short and its edge runs up to a segment
+ * past the sync point, so any finite max latency jumped the playhead one segment ahead (WebKit E2E, 2026-12-04).
  */
 export function liveHlsConfig(timing: LiveHlsTiming, defaults: HlsPolicies = {}): Partial<HlsConfig> {
   const policies = hlsConfig(0, defaults);
@@ -146,6 +145,8 @@ export function liveHlsConfig(timing: LiveHlsTiming, defaults: HlsPolicies = {})
     ...policies,
     autoStartLoad: false,
     liveSyncDuration,
-    liveMaxLatencyDuration: Math.max(timing.windowSeconds, liveSyncDuration + 1),
+    liveMaxLatencyDuration: Number.POSITIVE_INFINITY,
+    // Starts at the fragment holding the start position without a seek; the engine's correction seek covers the rest.
+    startOnSegmentBoundary: true,
   };
 }

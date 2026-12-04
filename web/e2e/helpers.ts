@@ -1,15 +1,32 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 /** Gemeinsam für onboarding.spec.ts und admin.spec.ts (ein frischer Server je Lauf, Admin aus der Ersteinrichtung). */
 export const setupToken = process.env.E2E_SETUP_TOKEN ?? 'e2e-setup-token-0123456789';
 export const admin = { name: 'admin', password: 'admin password 1' };
 
 export async function signIn(page: Page, name: string, password: string) {
-  await page.goto('login');
+  await gotoLogin(page);
   await page.getByLabel('User name').fill(name);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await submitPastRateLimit(page.getByRole('button', { name: 'Sign in' }), page.getByRole('heading', { name: `Welcome, ${name}` }));
+}
+
+/**
+ * Linux WebKit (CI 2026-12-04) once never received the 200 the server sent for the first `login` request of a fresh
+ * page and canceled the navigation after 35 s ("Provisional navigation canceled"). Exactly that error is retried once
+ * and reported as flaky (annotation plus job log line); every other failure and a second cancel stay red.
+ */
+async function gotoLogin(page: Page) {
+  try {
+    await page.goto('login');
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('Provisional navigation canceled')) throw error;
+    const description = `first navigation to login canceled by the browser, retried once: ${error.message.split('\n')[0] ?? ''}`;
+    test.info().annotations.push({ type: 'flaky', description });
+    console.warn(`e2e flaky: ${description}`);
+    await page.goto('login');
+  }
 }
 
 /**

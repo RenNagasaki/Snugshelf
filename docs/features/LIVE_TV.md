@@ -148,7 +148,8 @@ and needs one init per viewer. Conditions:
   - Safari: `getStartDate() + currentTime`
   - client stitching: program start plus the item position minus the in-point
 - The criterion is |shown - planned| <= 1 s, measured 2 to 5 s after the first frame.
-- Live HLS reaches it with 18 s of encode-ahead plus one correction seek after the first frame. Client stitching
+- Live HLS reaches it with 18 s of encode-ahead plus one correction seek after the first frame (start order: hls.js
+  starts on the fragment boundary, `play()` after `canplay`; "Engine (WebUI)" in the m6-livehls section). Client stitching
   starts each session at the planned position (S2) and corrects with at most two seeks within 5 s after the first
   frame of a tune-in and of every program swap (rules in "Wave 2: client stitching (`m6-stitch`)").
 - The cold-start time is not part of the criterion. On slow software encoders it is 2 to 8 s.
@@ -1432,8 +1433,12 @@ rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `
   muxer stretches the packet before an audio timestamp gap); the burn-in tests also assert that video and audio of
   the first segment start within one AAC frame; list in `src/Snugshelf.Streaming/LiveTv/Runs/CLAUDE.md`.
 - **Engine (WebUI):** `createLiveHlsEngine` pre-fetches the playlist, starts hls.js (`loadLiveHls`, `liveHlsConfig`:
-  `liveSyncDuration` = live edge minus planned time, `autoStartLoad: false`) or native HLS (Safari), then one
-  correction seek when shown and planned differ by more than 250 ms after the first frame. Progress every 10 s and on
+  `liveSyncDuration` = live edge minus planned time, `autoStartLoad: false`, `liveMaxLatencyDuration` infinite so
+  hls.js never jumps toward the edge while the playhead is in the window, `startOnSegmentBoundary` so hls.js starts at
+  the fragment holding the planned time without a start seek) or native HLS (Safari). `play()` waits for the first
+  `canplay` (or the `seeked` of a start seek still running): on Linux WebKit a `play()` overlapping the start seek
+  after the first append froze the page (E2E, 2026-12-04). Then one correction seek when shown and planned differ by
+  more than 250 ms after the first frame; it also covers the offset inside the first fragment. Progress every 10 s and on
   pause; a resume before the window's first program date-time starts a timeshift; "Back to live"; 429 ends `limit`,
   503 fails `server.unavailable`, other stream errors ask the server (`GET /channels/{id}`, then progress) for
   `gone`, `revoked` or `ended`; native HLS standing still 10 s does the same. A refused `play()` (autoplay policy,

@@ -91,6 +91,7 @@ class FakeVideo implements LiveVideoLike {
   readonly seeks: number[] = [];
   muted = false;
   paused = true;
+  seeking = false;
   plays = 0;
   pauses = 0;
   removed = false;
@@ -309,6 +310,7 @@ async function running(options: { native?: boolean } = {}): Promise<Rig> {
     r.video.fire('seeked');
   } else {
     r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.video.fire('canplay');
     r.instance().playingDate = new Date(base + 1500);
     r.video.time = 119.5;
     r.video.fire('playing');
@@ -338,10 +340,10 @@ afterEach(async () => {
 describe('liveHlsConfig and the playlist helpers', () => {
   it('turns the live timing into hls.js live options with the 4xx retry rule on every load policy', () => {
     const policy = { default: { maxTimeToFirstByteMs: 1, maxLoadTimeMs: 2, timeoutRetry: null, errorRetry: { maxNumRetry: 3, retryDelayMs: 4, maxRetryDelayMs: 5 } } } as LoadPolicy;
-    const config = liveHlsConfig({ aheadSeconds: 18, windowSeconds: 36 }, { fragLoadPolicy: policy, playlistLoadPolicy: policy, manifestLoadPolicy: policy });
+    const config = liveHlsConfig({ aheadSeconds: 18 }, { fragLoadPolicy: policy, playlistLoadPolicy: policy, manifestLoadPolicy: policy });
     expect(config.autoStartLoad).toBe(false);
     expect(config.liveSyncDuration).toBe(18);
-    expect(config.liveMaxLatencyDuration).toBe(36);
+    expect(config.liveMaxLatencyDuration).toBe(Number.POSITIVE_INFINITY);
     expect(config.startPosition).toBeUndefined();
     for (const loaded of [config.fragLoadPolicy, config.playlistLoadPolicy, config.manifestLoadPolicy]) {
       expect(loaded?.default.errorRetry?.shouldRetry).toBe(retryUnless4xx);
@@ -349,12 +351,12 @@ describe('liveHlsConfig and the playlist helpers', () => {
     }
   });
 
-  it('keeps the max latency above the sync duration and never syncs behind the edge', () => {
-    expect(liveHlsConfig({ aheadSeconds: 40, windowSeconds: 36 })).toEqual({ autoStartLoad: false, liveSyncDuration: 40, liveMaxLatencyDuration: 41 });
-    expect(liveHlsConfig({ aheadSeconds: -2, windowSeconds: 36 })).toEqual({ autoStartLoad: false, liveSyncDuration: 0, liveMaxLatencyDuration: 36 });
+  it('never syncs behind the edge and never lets hls.js jump to the live edge while the playhead is in the window', () => {
+    expect(liveHlsConfig({ aheadSeconds: 40 })).toEqual({ autoStartLoad: false, liveSyncDuration: 40, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
+    expect(liveHlsConfig({ aheadSeconds: -2 })).toEqual({ autoStartLoad: false, liveSyncDuration: 0, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
   });
 
-  it('reads first program date-time, live edge and summed EXTINF, also across a discontinuity', () => {
+  it('reads first program date-time and live edge, also across a discontinuity', () => {
     const text = [
       '#EXTM3U',
       '#EXT-X-MAP:URI="a/init.mp4"',
@@ -367,7 +369,7 @@ describe('liveHlsConfig and the playlist helpers', () => {
       '#EXTINF:2.500,',
       'seg/2.m4s',
     ].join('\n');
-    expect(parseLivePlaylist(text)).toEqual({ firstAt: base, edgeAt: base + 8500, seconds: 8.5 });
+    expect(parseLivePlaylist(text)).toEqual({ firstAt: base, edgeAt: base + 8500 });
     expect(parseLivePlaylist('#EXTM3U\n#EXT-X-VERSION:7\n')).toBeNull();
   });
 
@@ -385,7 +387,7 @@ describe('createLiveHlsEngine: start procedure', () => {
     const r = rig();
     await start(r);
     expect(requests(r)).toEqual([`GET ${origin}/${liveUrl}`]);
-    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 18, liveMaxLatencyDuration: 36 });
+    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 18, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
     expect(r.instance().source).toBe(`${origin}/${liveUrl}`);
     expect(r.instance().attached).toBe(true);
     expect(r.instance().startLoads).toEqual([]);
@@ -394,14 +396,44 @@ describe('createLiveHlsEngine: start procedure', () => {
     r.instance().levelLoaded(fragments(base - 18_000, 100));
     r.instance().levelLoaded(fragments(base - 12_000, 106));
     expect(r.instance().startLoads).toEqual([119.5]);
+    expect(r.video.plays).toBe(0);
+    r.video.fire('canplay');
     expect(r.video.plays).toBe(1);
+  });
+
+  it('calls play() only after the hls.js start seek has ended, and only once', async () => {
+    const r = rig();
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.video.seeking = true;
+    r.video.fire('canplay');
+    expect(r.video.plays).toBe(0);
+    r.video.seeking = false;
+    r.video.fire('seeked');
+    expect(r.video.plays).toBe(1);
+    r.video.fire('canplay');
+    r.video.fire('seeked');
+    expect(r.video.plays).toBe(1);
+  });
+
+  it('a pause before the stream can play keeps it paused', async () => {
+    const r = rig();
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.engine.pause();
+    r.video.fire('canplay');
+    await flush();
+    expect(r.video.plays).toBe(0);
+    expect(r.states.at(-1)?.[0]).toBe('paused');
   });
 
   it('counts the local time since the play answer into the server time', async () => {
     const r = rig();
     await advance(2000);
     await start(r);
-    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 16, liveMaxLatencyDuration: 36 });
+    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 16, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
   });
 
   it('seeks once by planned minus shown above 250 ms, also outside the buffered range, then reports the first frame', async () => {
@@ -665,11 +697,15 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     expect(shift?.body).toEqual({ at: iso(base + 1500) });
     expect(r.instance(0).destroyed).toBe(true);
     expect(r.instance().source).toBe(`${origin}/${shiftUrl}`);
-    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 18, liveMaxLatencyDuration: 19 });
+    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 18, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
     expect(r.container.querySelector('[role="status"]')).toBeNull();
 
+    const plays = r.video.plays;
     r.instance().levelLoaded(fragments(base + 1500, 0, 3));
     expect(r.instance().startLoads).toEqual([0]);
+    expect(r.video.plays).toBe(plays);
+    r.video.fire('canplay');
+    expect(r.video.plays).toBe(plays + 1);
     r.instance().playingDate = new Date(base + 1500);
     r.video.time = 0;
     r.video.fire('playing');
@@ -696,7 +732,7 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
       expect(notice?.textContent).toBe('Watching from the pause is not possible right now. Back to live.');
       expect(notice?.className).toBe('livetv-live-notice');
       expect(r.hls.instances.map((h) => h.source)).toEqual([`${origin}/${liveUrl}`, `${origin}/${liveUrl}`]);
-      expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 4.5, liveMaxLatencyDuration: 36 });
+      expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 4.5, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
 
       r.instance().levelLoaded(fragments(base + 30_000, 200));
       r.instance().playingDate = new Date(base + 61_500);
@@ -758,7 +794,7 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     expect(r.container.querySelector('[role="status"]')).toBeNull();
     expect(r.instance(1).destroyed).toBe(true);
     expect(r.instance().source).toBe(`${origin}/${liveUrl}`);
-    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 18, liveMaxLatencyDuration: 36 });
+    expect(r.instance().config).toEqual({ autoStartLoad: false, liveSyncDuration: 18, liveMaxLatencyDuration: Number.POSITIVE_INFINITY, startOnSegmentBoundary: true });
     r.instance().levelLoaded(fragments(base + 61_500 - 18_000, 300));
     expect(r.instance().startLoads).toEqual([318]);
     r.instance().playingDate = new Date(base + 61_500);
@@ -913,6 +949,7 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     await r.engine.resume();
     r.video.refusePlay = 'NotAllowedError';
     r.instance().levelLoaded(fragments(base + 1500, 0, 3));
+    r.video.fire('canplay');
     await flush();
     expect(r.states.at(-1)?.[0]).toBe('paused');
     expect(warn).toHaveBeenCalledWith('live HLS: play() refused', 'NotAllowedError');
@@ -934,6 +971,7 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     await start(r);
     await advance(1500);
     r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.video.fire('canplay');
     await flush();
     expect(r.states).toEqual([['paused', 0]]);
     expect(warn).toHaveBeenCalledWith('live HLS: play() refused', 'AbortError');
@@ -958,6 +996,7 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     expect(r.video.plays).toBe(plays);
     r.instance().mediaAttached();
     expect(r.instance().startLoads).toEqual([318]);
+    r.video.fire('canplay');
     expect(r.video.plays).toBe(plays + 1);
   });
 });

@@ -58,10 +58,21 @@ async function channelByName(api: APIRequestContext, authorization: string, name
   return ((await list.json()) as { id: string; name: string }[]).find((c) => c.name === name)?.id ?? null;
 }
 
-/** Live HLS channel with the audio rule `eng`: found by name (one run across the tests of a project) or created. */
+async function deleteChannel(api: APIRequestContext, authorization: string, id: string) {
+  const headers = { authorization };
+  const deleted = await api.delete(`api/v1/channels/${id}`, { headers });
+  expect(deleted.status(), await deleted.text()).toBe(204);
+  expect((await api.get(`api/v1/channels/${id}`, { headers })).status()).toBe(404);
+}
+
+/**
+ * Live HLS channel with the audio rule `eng`: found by name (one run across the tests of a project) or created.
+ * `E2E_FRESH_CHANNEL=1` (repeat runs, `tools/e2e-repeat.sh`) recreates it, so every test tunes into a just-started run as in CI.
+ */
 async function liveChannel(api: APIRequestContext, authorization: string, libraryId: string, spec: ChannelSpec): Promise<string> {
   const existing = await channelByName(api, authorization, spec.name);
-  if (existing !== null) return existing;
+  if (existing !== null && process.env.E2E_FRESH_CHANNEL !== '1') return existing;
+  if (existing !== null) await deleteChannel(api, authorization, existing);
   const id = await createChannel(api, authorization, { name: spec.name, libraryId, playback: 'liveHls', titles: spec.titles, number: spec.number });
   const headers = { authorization };
   const channel = await api.get(`api/v1/channels/${id}`, { headers });

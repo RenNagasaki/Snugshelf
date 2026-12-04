@@ -16,6 +16,7 @@ export interface LiveVideoLike {
   currentTime: number;
   muted: boolean;
   readonly paused: boolean;
+  readonly seeking: boolean;
   play(): Promise<void>;
   pause(): void;
   load(): void;
@@ -50,15 +51,12 @@ export interface PlaylistWindow {
   readonly firstAt: number;
   /** Newest program date-time plus its `EXTINF`. */
   readonly edgeAt: number;
-  /** Summed `EXTINF`. */
-  readonly seconds: number;
 }
 
 /** Reads the segments' `EXT-X-PROGRAM-DATE-TIME` and `EXTINF`; null without a dated segment. */
 export function parseLivePlaylist(text: string): PlaylistWindow | null {
   let firstAt: number | null = null;
   let edgeAt = 0;
-  let seconds = 0;
   let pendingAt: number | null = null;
   let pendingSeconds: number | null = null;
   for (const raw of text.split('\n')) {
@@ -72,13 +70,12 @@ export function parseLivePlaylist(text: string): PlaylistWindow | null {
       if (at !== null && Number.isFinite(at)) {
         firstAt ??= at;
         edgeAt = at + pendingSeconds * 1000;
-        seconds += pendingSeconds;
       }
       pendingAt = null;
       pendingSeconds = null;
     }
   }
-  return firstAt === null ? null : { firstAt, edgeAt, seconds };
+  return firstAt === null ? null : { firstAt, edgeAt };
 }
 
 /** Media position of a program date-time in the loaded fragments, clamped to them; null without dated fragments. */
@@ -154,6 +151,8 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   let stopped = false;
   let left = false;
   let paused = false;
+  /** Generation whose first `play()` waits for `canplay` or the end of the hls.js start seek; 0 = none. */
+  let playPending = 0;
   let pausedAt: Date | null = null;
   let lastShown: Date | null = null;
   let program: ProgramView | null = null;
@@ -330,7 +329,16 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   const onTimeUpdate = () => {
     if (!finished && phase === 'awaitingDate') onFirstFrame();
   };
+  const playWhenSettled = () => {
+    if (playPending !== generation || finished || video.seeking) return;
+    playPending = 0;
+    if (!paused) void playVideo(generation);
+  };
+  const onCanPlay = () => {
+    playWhenSettled();
+  };
   const onSeeked = () => {
+    playWhenSettled();
     if (!finished && phase === 'correcting') completeStart();
   };
   const onWaiting = () => {
@@ -367,7 +375,8 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       if (gen !== generation || loading || !attached || details === null) return;
       loading = true;
       instance.startLoad(positionOf(details, plannedAt(source)) ?? -1);
-      void playVideo(gen);
+      // Linux WebKit froze when play() overlapped the start seek after the first append (E2E, 2026-12-04).
+      playPending = gen;
     };
     instance.on('hlsMediaAttached', () => {
       attached = true;
@@ -411,7 +420,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       fail('server.unavailable');
       return;
     }
-    const timing: LiveHlsTiming = { aheadSeconds: (fetched.window.edgeAt - plannedAt(next)) / 1000, windowSeconds: fetched.window.seconds };
+    const timing: LiveHlsTiming = { aheadSeconds: (fetched.window.edgeAt - plannedAt(next)) / 1000 };
     phase = 'awaitingFrame';
     stallTime = -1;
     stallSince = Date.now();
@@ -472,6 +481,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   const listen = () => {
     video.addEventListener('playing', onPlaying);
     video.addEventListener('timeupdate', onTimeUpdate);
+    video.addEventListener('canplay', onCanPlay);
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('waiting', onWaiting);
     video.addEventListener('error', onMediaError);
@@ -483,6 +493,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   const unlisten = () => {
     video.removeEventListener('playing', onPlaying);
     video.removeEventListener('timeupdate', onTimeUpdate);
+    video.removeEventListener('canplay', onCanPlay);
     video.removeEventListener('seeked', onSeeked);
     video.removeEventListener('waiting', onWaiting);
     video.removeEventListener('error', onMediaError);
