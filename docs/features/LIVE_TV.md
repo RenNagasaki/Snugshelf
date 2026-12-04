@@ -1437,7 +1437,9 @@ rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `
   correction seek when shown and planned differ by more than 250 ms after the first frame. Progress every 10 s and on
   pause; a resume before the window's first program date-time starts a timeshift; "Back to live"; 429 ends `limit`,
   503 fails `server.unavailable`, other stream errors ask the server (`GET /channels/{id}`, then progress) for
-  `gone`, `revoked` or `ended`; native HLS standing still 10 s does the same.
+  `gone`, `revoked` or `ended`; native HLS standing still 10 s does the same. A refused `play()` (autoplay policy,
+  aborted load; WebKit E2E 2026-12-04, pipeline of `d9b675b`) reports `paused` at the stream's position with a
+  console warning naming the error, so Resume plays it with the next gesture instead of leaving the engine stuck.
 - **E2E (`web/e2e/livetv-livehls.spec.ts`, channel numbers 8000-8099):** tune-in within 1 s of the planned position,
   three program boundaries with different sources without a stall, pause beyond the window into timeshift and back
   to live, a channel deleted while playing ends `gone`, in `<run>-livetv` (Chromium) and `<run>-livetv-webkit`. The

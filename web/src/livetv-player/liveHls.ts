@@ -340,6 +340,22 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     if (native && !finished) void investigate();
   };
 
+  // A refused play() (autoplay policy, aborted load) leaves the element paused: report paused at the stream's
+  // position, so Resume plays it with the user's next gesture.
+  const playVideo = async (gen: number): Promise<boolean> => {
+    try {
+      await video.play();
+      return true;
+    } catch (error) {
+      if (gen !== generation || isFinished() || paused) return false;
+      console.warn('live HLS: play() refused', (error as { name?: unknown } | null)?.name);
+      paused = true;
+      pausedAt = shown() ?? new Date(plannedAt(source));
+      emit('paused');
+      return false;
+    }
+  };
+
   const startHls = (hlsModule: LiveHlsModule, url: string, timing: LiveHlsTiming, gen: number) => {
     const instance = hlsModule.create(liveHlsConfig(timing, hlsModule.defaults));
     hls = instance;
@@ -351,7 +367,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       if (gen !== generation || loading || !attached || details === null) return;
       loading = true;
       instance.startLoad(positionOf(details, plannedAt(source)) ?? -1);
-      void video.play().catch(() => undefined);
+      void playVideo(gen);
     };
     instance.on('hlsMediaAttached', () => {
       attached = true;
@@ -372,7 +388,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   const startNative = (url: string) => {
     native = true;
     video.setAttribute('src', url);
-    void video.play().catch(() => undefined);
+    void playVideo(generation);
   };
 
   /** Start procedure of one stream (LIVE_TV S1): pre-fetch, hls.js with the live timing, `startLoad`, one correction. */
@@ -556,7 +572,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
         return;
       }
       if (at === null || fetched.window === null || at.getTime() >= fetched.window.firstAt) {
-        await video.play().catch(() => undefined);
+        if (!(await playVideo(generation))) return;
         emit(streamState());
         await report();
         return;

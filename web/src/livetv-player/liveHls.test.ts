@@ -96,6 +96,8 @@ class FakeVideo implements LiveVideoLike {
   removed = false;
   nativeHls = false;
   startDate = Number.NaN;
+  /** Name of the `DOMException` the next `play()` calls reject with; null plays. */
+  refusePlay: string | null = null;
   readonly attributes = new Map<string, string>();
   private readonly listeners = new Map<string, Set<() => void>>();
 
@@ -108,6 +110,7 @@ class FakeVideo implements LiveVideoLike {
   }
   play() {
     this.plays += 1;
+    if (this.refusePlay !== null) return Promise.reject(new DOMException('refused', this.refusePlay));
     this.paused = false;
     return Promise.resolve();
   }
@@ -900,6 +903,46 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     expect(shift.startLoads).toEqual([]);
     expect(r.server.sent).toHaveLength(sent);
     expectLiveResumed(r);
+  });
+
+  it('a refused play of the timeshift stream reports paused with the cause, and the next resume plays it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const r = await pausedBeyondWindow();
+    r.server.on('POST', timeshiftRoute, json(shiftView));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base + 1500, 3)), m3u8(playlist(base + 1500, 4)));
+    await r.engine.resume();
+    r.video.refusePlay = 'NotAllowedError';
+    r.instance().levelLoaded(fragments(base + 1500, 0, 3));
+    await flush();
+    expect(r.states.at(-1)?.[0]).toBe('paused');
+    expect(warn).toHaveBeenCalledWith('live HLS: play() refused', 'NotAllowedError');
+
+    r.video.refusePlay = null;
+    const plays = r.video.plays;
+    await r.engine.resume();
+    expect(r.video.plays).toBe(plays + 1);
+    expect(r.server.sent.filter((s) => s.method === 'POST' && s.url === `${viewer}/timeshift`)).toHaveLength(1);
+    expect(r.hls.instances).toHaveLength(2);
+    expect(r.states.at(-1)?.[0]).toBe('timeshift');
+    warn.mockRestore();
+  });
+
+  it('a refused play at tune-in reports paused, and resume plays the live stream without a timeshift', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const r = rig();
+    r.video.refusePlay = 'AbortError';
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    await flush();
+    expect(r.states).toEqual([['paused', 0]]);
+    expect(warn).toHaveBeenCalledWith('live HLS: play() refused', 'AbortError');
+
+    r.video.refusePlay = null;
+    await r.engine.resume();
+    expect(r.states.at(-1)?.[0]).toBe('playing');
+    expect(r.hls.instances).toHaveLength(1);
+    warn.mockRestore();
   });
 
   it('starts loading only after the media source of the reused element is open (WebKit)', async () => {
