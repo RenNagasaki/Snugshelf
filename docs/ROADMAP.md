@@ -372,6 +372,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - **Wave 0e (after wave 0d, plan `m6-wave0e`):** contract gaps the wave 2 drafts found in frozen files: engine host with API access, channel id and play request; `StitchPlay` for programs without an item and the preload lead; Core DTOs of the live HLS viewer routes; the API parts the editors need (live TV options, editor user directory, `canEdit` in the channel summary).
 - **Wave 2 (parallel, after wave 1):** `m6-stitch` (client stitching API and live mode of the WebUI player), `m6-livehls` (shared channel stream), `m6-web` (channel management, schedule and filler editor, EPG grid).
 - **Wave 3:** `m6-iptv` (M3U/XMLTV), depends on `m6-livehls` and the M5 API keys (`m5-devices`).
+- **Acceptance M6 (2026-12-04):** exit criteria each assigned to a test (DEPLOYMENT "Criterion -> test/evidence (M6)"). Evidence: the green origin/main pipeline of 2026-12-04 on `fde96ce` (E2E of the live TV specs in `prefix`/`lan` x Chromium/WebKit) and the last full `test:server:pg18` run of the same day on `d9b675b` (backend unchanged since). The IPTV E2E needed a fix before that: the tune-in poll now waits out `503 channel.schedule_pending` like `429`. Known follow-ups without a test: chunking of `ItemService.GuideDetailsAsync` with many ids, revoking a device while an IPTV viewer plays.
 
 - [x] Spikes M6: shared live HLS over program boundaries (continuous timeline or discontinuity, hls.js and Safari), gap and preloading of client stitching, ErsatzTV semantics mapping, chapter coverage and probe cost; result in `docs/features/LIVE_TV.md`
 - [x] Wave 0 Live TV: schema of both providers, participants, contracts, job kind, lock key, client event, settings `LiveTv`, endpoint files, WebUI area `livetv`
@@ -387,6 +388,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 - [x] Live HLS: one shared FFmpeg stream per channel and profile, started on the first viewer, stopped after the last, channel rule for audio language and subtitle burn-in, logo burned in, progress per item on the server
 - [x] WebUI: channel management, schedule and filler editor, EPG grid over all channels
 - [x] M3U/XMLTV export for IPTV clients with an API key (after `m5-devices`)
+- [x] Acceptance M6: exit criteria each assigned to a test and green in CI (DEPLOYMENT "Criterion -> test/evidence (M6)")
 
 **Exit criteria:** The schedule of a channel with three blocks and mixed orders is identical for the same seed over 7 days (test). A tune-in at any time shows a frame within 1 s of the planned position (schedule position at the wall time, compared 2 to 5 s after the first frame; LIVE_TV "Planned position"), in both playback modes. Live HLS plays in Chromium and WebKit E2E across three program boundaries with different sources without a stall. Two viewers of one channel use one FFmpeg; 60 s after the last viewer no FFmpeg runs for the channel. A viewer below the channel rating does not see the channel in any list, guide or `now` call (404).
 
