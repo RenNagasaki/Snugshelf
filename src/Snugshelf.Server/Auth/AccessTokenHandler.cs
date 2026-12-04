@@ -29,6 +29,16 @@ public sealed class AccessTokenHandler(
     private const string FailureCodeItem = "snugshelf.auth.failure";
     private const string RetryAfterItem = "snugshelf.auth.retry-after";
 
+    /// <summary>
+    /// The problem code and, for a throttled API key, the retry-after this handler stored for the request when it rejected
+    /// the <c>Authorization</c> value; null when it rejected nothing. Lets anonymous routes answer the same failure.
+    /// </summary>
+    public static AuthFailure? FailureOf(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Items[FailureCodeItem] is string code ? new AuthFailure(code, context.Items[RetryAfterItem] as TimeSpan?) : null;
+    }
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var header = Request.Headers.Authorization.ToString();
@@ -102,3 +112,6 @@ public sealed class AccessTokenHandler(
         return AuthenticateResult.Fail(reason);
     }
 }
+
+/// <summary>A rejected <c>Authorization</c> value: problem code and, for a throttled client, the wait.</summary>
+public sealed record AuthFailure(string Code, TimeSpan? RetryAfter);

@@ -45,9 +45,9 @@ function fakeApi(handler: Handler) {
 
 const signedIn: AuthState = { status: 'signedIn', userId: 'u-1', role: 'admin', deviceId: 'd-current' };
 
-function renderPage(page: ReactNode, fetch: (request: Request) => Promise<Response>, logout = vi.fn(() => Promise.resolve())) {
+function renderPage(page: ReactNode, fetch: (request: Request) => Promise<Response>, logout = vi.fn(() => Promise.resolve()), baseUrl = '') {
   const session = { subscribe: () => () => undefined, getState: () => signedIn, logout } as unknown as AuthSession;
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl, session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRoute({ component: Outlet });
   const pageRoute = createRoute({ getParentRoute: () => root, path: '/', component: () => <>{page}</> });
@@ -115,6 +115,37 @@ describe('/devices: API keys', () => {
     expect(screen.queryByRole('region', { name: 'New API key' })).toBeNull();
     expect(screen.queryByDisplayValue(plaintextKey)).toBeNull();
     expect(document.body.textContent).not.toContain(plaintextKey);
+  });
+
+  it('shows the M3U and XMLTV URLs of the created key under the path prefix', async () => {
+    const api = fakeApi((call) => {
+      if (call.path === '/api/v1/users/me/devices') return json([]);
+      if (call.method === 'GET' && call.path === '/api/v1/users/me/api-keys') return json([]);
+      if (call.method === 'POST' && call.path === '/api/v1/users/me/api-keys') {
+        return json({ id: 'k-1', name: 'Kodi', deviceId: 'dev-k-1', createdAt: '2026-12-03T10:00:00Z', key: plaintextKey }, 201);
+      }
+      return undefined;
+    });
+    renderPage(<DevicesPage />, api.fetch, undefined, '/snugshelf');
+
+    await screen.findByText('No API keys yet.');
+    fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'Kodi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create API key' }));
+
+    const shown = await screen.findByRole('region', { name: 'New API key' });
+    // jsdom serves the test page at http://localhost:3000.
+    expect(within(shown).getByLabelText<HTMLInputElement>('Channel list (M3U)').value).toBe(
+      `http://localhost:3000/snugshelf/api/v1/iptv/channels.m3u?api_key=${plaintextKey}`,
+    );
+    expect(within(shown).getByLabelText<HTMLInputElement>('Guide (XMLTV)').value).toBe(`http://localhost:3000/snugshelf/api/v1/iptv/guide.xml?api_key=${plaintextKey}`);
+    expect(within(shown).getByText('IPTV apps take these two URLs. Each app that plays at the same time needs its own key. The URLs contain the key, keep them just as secret.')).toBeDefined();
+    fireEvent.click(within(shown).getByRole('button', { name: 'Copy channel list' }));
+    expect(await within(shown).findByText('Selected – press Ctrl+C (Mac: ⌘+C) to copy.')).toBeDefined();
+    expect(within(shown).getByRole('button', { name: 'Copy guide' })).toBeDefined();
+
+    fireEvent.click(within(shown).getByRole('button', { name: 'Done' }));
+    expect(document.body.textContent).not.toContain('api_key=');
+    expect(screen.queryByDisplayValue(/api_key=/)).toBeNull();
   });
 
   it('maps the limit error code to its text', async () => {

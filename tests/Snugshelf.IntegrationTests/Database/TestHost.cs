@@ -1,12 +1,17 @@
 using System.Diagnostics;
+using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 using Snugshelf.Server;
 using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Http;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
 
@@ -15,9 +20,14 @@ namespace Snugshelf.IntegrationTests.Database;
 /// <summary>
 /// Der echte Host (<see cref="SnugshelfHost"/>) auf einem TestServer, ohne <c>Program</c>: Die Tests rufen die
 /// Startschritte selbst und sehen ihren Exit-Code. Nur nach grünem Start läuft der Host (Health, Monitor).
+/// With the setting <see cref="LoopbackSetting"/> = <c>true</c> the host listens with Kestrel on a free loopback port
+/// instead (for clients outside the process, such as FFmpeg): <see cref="BaseAddress"/> is the bound address and
+/// <see cref="CreateClient"/> a real <see cref="HttpClient"/> on it that does not follow redirects.
 /// </summary>
 public sealed class TestHost : IAsyncDisposable
 {
+    public const string LoopbackSetting = "Test:Loopback";
+
     private readonly WebApplication _app;
     private bool _started;
     private string? _ownedRoot;
@@ -35,6 +45,9 @@ public sealed class TestHost : IAsyncDisposable
     public int ExitCode { get; private set; } = -1;
 
     public IServiceProvider Services => _app.Services;
+
+    /// <summary>The bound address in loopback mode (e.g. <c>http://127.0.0.1:54321</c>), else null.</summary>
+    public Uri? BaseAddress { get; private set; }
 
     public string Messages => string.Join(Environment.NewLine, Logs.RenderedWithProperties());
 
@@ -54,7 +67,9 @@ public sealed class TestHost : IAsyncDisposable
                 EnvironmentName = "Production",
                 Args = ["--hostBuilder:reloadConfigOnChange=false"],
             });
-            builder.WebHost.UseTestServer();
+            var loopback = string.Equals(settings.GetValueOrDefault(LoopbackSetting), "true", StringComparison.OrdinalIgnoreCase);
+            if (!loopback)
+                builder.WebHost.UseTestServer();
             builder.Configuration.Sources.Clear();
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -67,6 +82,12 @@ public sealed class TestHost : IAsyncDisposable
             var logs = new CapturingSink();
             builder.Services.AddSingleton<ILogEventSink>(logs);
             builder.Services.AddFastPasswordHashing();
+            if (loopback)
+            {
+                foreach (var setup in builder.Services.Where(d => d.ImplementationType == typeof(KestrelSetup)).ToList())
+                    builder.Services.Remove(setup);
+                builder.Services.Configure<KestrelServerOptions>(o => o.Listen(IPAddress.Loopback, 0));
+            }
             configureServices?.Invoke(builder.Services);
 
             var app = builder.Build();
@@ -81,6 +102,8 @@ public sealed class TestHost : IAsyncDisposable
                 await app.StartAsync(cancellationToken);
                 started = Stopwatch.GetTimestamp();
                 host._started = true;
+                if (loopback)
+                    host.BaseAddress = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
             }
             return host;
         }
@@ -99,7 +122,8 @@ public sealed class TestHost : IAsyncDisposable
         return host;
     }
 
-    public HttpClient CreateClient() => _app.GetTestClient();
+    public HttpClient CreateClient() =>
+        BaseAddress is { } address ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { BaseAddress = address } : _app.GetTestClient();
 
     public async ValueTask DisposeAsync()
     {

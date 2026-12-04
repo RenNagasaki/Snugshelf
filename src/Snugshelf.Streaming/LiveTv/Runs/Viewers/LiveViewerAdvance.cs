@@ -13,14 +13,24 @@ namespace Snugshelf.Streaming.LiveTv.Runs;
 /// session advances directly to it (programs skipped over get no session) at the item position of that fragment. A
 /// program without item, the same or an earlier program change nothing. The program left behind becomes the last content
 /// program when it is a content program. Runs under the viewer's lock; a failure is logged and never fails the segment.
+/// <para>
+/// IPTV viewers only (work package <c>m6-iptv</c> decision 2): after an advance whose left program is a content program,
+/// the sinks get that program's ended session at <c>left.PositionAt(min(left.EndsAt, now))</c> and the throttle restarts;
+/// otherwise, at most once per <see cref="ServerProgressInterval"/> on the schedule clock, a progress at
+/// <c>min(first fragment, now)</c>, not paused, through <see cref="LiveViewerProgress"/> like a reported one.
+/// </para>
 /// </summary>
 public sealed partial class LiveViewerAdvance(
     IDbContextFactory<SnugshelfDbContext> contexts,
     LiveSessions sessions,
     ISessionTransitions transitions,
     IActiveSessions active,
+    LiveViewerProgress progress,
+    TimeProvider time,
     ILogger<LiveViewerAdvance> logger)
 {
+    public static readonly TimeSpan ServerProgressInterval = TimeSpan.FromSeconds(10);
+
     public async Task AfterSegmentAsync(Guid viewerId, DateTimeOffset firstFragmentAt, CancellationToken cancellationToken)
     {
         try
@@ -30,7 +40,17 @@ public sealed partial class LiveViewerAdvance(
             await state.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await AdvanceAsync(state, firstFragmentAt, cancellationToken).ConfigureAwait(false);
+                var outcome = Advanced.Nothing;
+                try
+                {
+                    outcome = await AdvanceAsync(state, firstFragmentAt, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    LogAdvanceFailed(logger, e, viewerId);
+                }
+                if (state.Iptv)
+                    await ServerProgressAsync(state, firstFragmentAt, outcome, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -43,23 +63,54 @@ public sealed partial class LiveViewerAdvance(
         }
     }
 
-    private async Task AdvanceAsync(LiveViewerState state, DateTimeOffset at, CancellationToken cancellationToken)
+    private async Task ServerProgressAsync(LiveViewerState state, DateTimeOffset firstFragmentAt, Advanced outcome, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var now = time.GetUtcNow();
+            if (outcome.Left is { Role: ProgramRole.Content } left)
+            {
+                state.LastServerProgressAt = now;
+                await progress.NotifyEndedAsync(state, left.PositionAt(left.EndsAt < now ? left.EndsAt : now), paused: false, cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
+            if (state.LastServerProgressAt is { } last && now - last < ServerProgressInterval)
+                return;
+            state.LastServerProgressAt = now;
+            var at = firstFragmentAt < now ? firstFragmentAt : now;
+            var program = outcome.LookedUp && at == firstFragmentAt ? outcome.AtFragment : await ProgramAtAsync(state.ChannelId, at, cancellationToken).ConfigureAwait(false);
+            await progress.ApplyAsync(state, transitions.FindByViewer(state.ViewerId), program, at, paused: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LogServerProgressFailed(logger, e, state.ViewerId);
+        }
+    }
+
+    private async Task<LiveProgram?> ProgramAtAsync(Guid channelId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await LivePrograms.AtAsync(db, channelId, at, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Advanced> AdvanceAsync(LiveViewerState state, DateTimeOffset at, CancellationToken cancellationToken)
     {
         if (state.Current is not { } current || transitions.FindByViewer(state.ViewerId) is not { } sessionId)
-            return;
+            return Advanced.Nothing;
         LiveProgram? next;
         Guid? versionId;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             next = await LivePrograms.AtAsync(db, state.ChannelId, at, cancellationToken).ConfigureAwait(false);
             if (next is null || next.StartsAt <= current.StartsAt || next.ItemId is null)
-                return;
+                return new Advanced(true, next, null);
             versionId = await LivePrograms.VersionOfAsync(db, next, cancellationToken).ConfigureAwait(false);
         }
         if (versionId is not { } version)
         {
             LogNoVersion(logger, state.ViewerId, next.Id);
-            return;
+            return new Advanced(true, next, null);
         }
         var leaving = active.Find(sessionId);
         var advanced = await sessions.AdvanceAsync(new LiveSessionAdvance(state.ViewerId, next.ItemId!.Value, version, next.PositionAt(at)),
@@ -67,7 +118,7 @@ public sealed partial class LiveViewerAdvance(
         if (advanced.Value is null)
         {
             LogAdvanceRefused(logger, state.ViewerId, next.Id, advanced.Failure!.Code);
-            return;
+            return new Advanced(true, next, null);
         }
         if (current.Role == ProgramRole.Content)
         {
@@ -76,10 +127,20 @@ public sealed partial class LiveViewerAdvance(
             state.LastContentVersionId = leaving?.MediaVersionId;
         }
         state.Current = next;
+        return new Advanced(true, next, current);
+    }
+
+    /// <summary>What an advance saw: the program at the fragment when it was looked up, and the program left behind.</summary>
+    private sealed record Advanced(bool LookedUp, LiveProgram? AtFragment, LiveProgram? Left)
+    {
+        public static readonly Advanced Nothing = new(false, null, null);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Live viewer {ViewerId} could not advance at a program boundary")]
     private static partial void LogAdvanceFailed(ILogger logger, Exception exception, Guid viewerId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live viewer {ViewerId} could not write its server-derived progress")]
+    private static partial void LogServerProgressFailed(ILogger logger, Exception exception, Guid viewerId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Live viewer {ViewerId} stays: program {ProgramId} has no playable version")]
     private static partial void LogNoVersion(ILogger logger, Guid viewerId, long programId);

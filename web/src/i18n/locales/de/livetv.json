@@ -24,7 +24,9 @@
       "now": "Jetzt",
       "next": "Danach",
       "nothingNow": "Gerade läuft nichts.",
-      "manage": "Sender verwalten"
+      "manage": "Sender verwalten",
+      "iptvHint": "Du kannst die Sender auch in einer IPTV-App ansehen.",
+      "iptvLink": "API-Schlüssel anlegen"
     },
     "guide": {
       "earlier": "Früher",

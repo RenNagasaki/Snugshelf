@@ -215,6 +215,7 @@ public static class SnugshelfHost
         api.MapFillerPresetEndpoints();
         api.MapClipEndpoints();
         api.MapLiveStreamEndpoints();
+        api.MapIptvEndpoints();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

@@ -201,6 +201,22 @@ WebUI engine `liveHls.ts`; no migration. Nothing runs until a viewer plays a cha
 - [ ] Cold start (play to first frame) on the reference hardware (4 cores) with the default profiles; only indicative local values so far (Chromium 2016 ms, WebKit 1804 ms with the small E2E profiles, LIVE_TV "Live HLS (`m6-livehls`)")
 - [ ] Known limits (documented, LIVE_TV "Live HLS (`m6-livehls`)"): a run slower than real time only logs a warning (no admin notice, no automatic profile drop; ROADMAP Backlog); run processes are not on the admin dashboard yet; with `Loudnorm` the live edge sits at about now + 13 to 24 s
 
+## 10. Live TV IPTV (M6 `m6-iptv`)
+
+What goes live on `:edge` with `m6-iptv`: the `/iptv` routes (M3U, XMLTV, stream tune-in with 302, logo) with an API
+key in `api_key` or the `Bearer` header, IPTV viewers on live HLS (also for client stitching channels) with
+server-derived progress, the IPTV URLs on the devices page; no migration. Nothing changes until a user creates a key
+and loads the M3U in an IPTV app.
+
+- [ ] Tests: `Server.Tests/Iptv/*`, `LogMaskingTests`, `IntegrationTests/Iptv/*` (both providers, incl. `IptvFfmpegClientTests` with jellyfin-ffmpeg 8.1.3), `LiveTv/Runs/Viewers/LiveIptv*Tests`; tick once a pipeline of the merged commit ran them
+- [ ] E2E `livetv-iptv.spec.ts` in `prefix-livetv` and `lan-livetv` green in the `e2e` job
+- [ ] By hand per client (TiviMate, Kodi IPTV Simple with inputstream.adaptive, VLC): load the M3U and the XMLTV from the devices page, the guide shows series titles with episode titles, tune in, switch channels five times in a row (no 429 with the default `MaxActiveChannels`), watch past a program boundary
+- [ ] By hand per client: pause longer than the window (`(WindowSegments + 1) x SegmentSeconds`) and resume; note whether the client reloads the stream URL on its own (D139 decision 6 expects it)
+- [ ] By hand: behind a reverse proxy with https and `Http:BaseUrl`, once passing the prefix on and once cutting it off; every M3U, XMLTV and redirect URL is `https://<public host><prefix>/...` and plays
+- [ ] By hand: two IPTV apps with one key: on the same channel both play (one shared session); on different channels they replace each other (expected, D139 (8)); with a second key both play side by side
+- [ ] By hand: watch a movie past the watched threshold in an IPTV client; it shows as watched in the WebUI and in the history
+- [ ] Known limits (D139): clients sharing one key share one session (two apps at once need two keys); activity is refreshed by M3U, XMLTV and tune-in requests, not per segment; no timeshift and no leave over IPTV (a stopped client idles out after `LiveTv:IdleSeconds`); fMP4 HLS only (MPEG-TS in the ROADMAP Backlog)
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

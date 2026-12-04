@@ -24,7 +24,9 @@
       "now": "Now",
       "next": "Next",
       "nothingNow": "Nothing on air right now.",
-      "manage": "Manage channels"
+      "manage": "Manage channels",
+      "iptvHint": "You can also watch the channels in an IPTV app.",
+      "iptvLink": "Create an API key"
     },
     "guide": {
       "earlier": "Earlier",

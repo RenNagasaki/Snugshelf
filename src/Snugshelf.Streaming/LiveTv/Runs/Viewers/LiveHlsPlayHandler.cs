@@ -43,16 +43,28 @@ public sealed class LiveHlsPlayHandler(
 
     public async Task<LiveTvResult<ChannelPlayResponse>> PlayAsync(ChannelPlayContext context, CancellationToken cancellationToken)
     {
+        var played = await TuneAsync(context, null, cancellationToken).ConfigureAwait(false);
+        return played.Value is { } live
+            ? LiveTvResult<ChannelPlayResponse>.Ok(new ChannelPlayResponse(LiveTvPlayback.LiveHls, Live: live))
+            : Fail<ChannelPlayResponse, LivePlay>(played);
+    }
+
+    /// <summary>
+    /// The live HLS tune-in of <see cref="PlayAsync"/>; <paramref name="steps"/> (IPTV) may answer with an existing viewer
+    /// once the profile is known and acts on the new viewer right after its session opened, before the join.
+    /// </summary>
+    internal async Task<LiveTvResult<LivePlay>> TuneAsync(ChannelPlayContext context, ILiveTuneSteps? steps, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(context);
         if (_runs is null)
-            return LiveTvResult<ChannelPlayResponse>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.");
+            return LiveTvResult<LivePlay>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.");
         var userId = context.Viewer.UserId;
         var now = await channels.NowAsync(context.Viewer, context.ChannelId, null, cancellationToken).ConfigureAwait(false);
         if (now.Value is not { } current)
-            return Fail(now);
+            return Fail<LivePlay, NowView>(now);
         var channel = await channels.GetAsync(context.Viewer, context.ChannelId, cancellationToken).ConfigureAwait(false);
         if (channel.Value is not { } view)
-            return Fail(channel);
+            return Fail<LivePlay, ChannelView>(channel);
 
         var serverTime = current.ServerTime;
         LiveProgram? program;
@@ -68,34 +80,58 @@ public sealed class LiveHlsPlayHandler(
             versionId = program is null ? null : await LivePrograms.VersionOfAsync(db, program, cancellationToken).ConfigureAwait(false);
         }
         if (program?.ItemId is not { } itemId || versionId is not { } version)
-            return LiveTvResult<ChannelPlayResponse>.Fail(503, LiveTvErrors.SchedulePending, "No program with a playable item within the horizon yet.");
+            return LiveTvResult<LivePlay>.Fail(503, LiveTvErrors.SchedulePending, "No program with a playable item within the horizon yet.");
 
         var (maxStreams, _, maxRemoteBitrate) = await sessions.LimitsAsync(userId, cancellationToken).ConfigureAwait(false);
         var limit = LiveProfiles.EffectiveLimit(context.Request.MaxBitrate, context.IsRemote, maxRemoteBitrate);
         var profile = profiles.Resolve(context.Request.Profile, view.ProfileKey, view.LowProfileKey, limit);
         if (profile.Value is not { } profileKey)
-            return Fail(profile);
+            return Fail<LivePlay, string>(profile);
+        if (steps is not null && await steps.ReuseAsync(profileKey, cancellationToken).ConfigureAwait(false) is { } reused)
+            return reused;
 
         var position = program.PositionAt(serverTime);
         var started = await sessions.StartViewerAsync(
             new LiveSessionStart(userId, context.DeviceId, context.ChannelId, itemId, version, position, context.IsRemote, maxStreams),
             profileKey, program, cancellationToken).ConfigureAwait(false);
         if (started.Value is not { } session)
-            return LiveTvResult<ChannelPlayResponse>.Fail(started.Failure!.Status, started.Failure.Code, started.Failure.Message);
+            return LiveTvResult<LivePlay>.Fail(started.Failure!.Status, started.Failure.Code, started.Failure.Message);
+        if (steps is not null)
+            await steps.OpenedAsync(session.ViewerId, profileKey, cancellationToken).ConfigureAwait(false);
 
-        if (_streams?.RunState(context.ChannelId, profileKey) == LiveRunState.Failed)
-            await _runs.StopAsync(context.ChannelId, profileKey, cancellationToken).ConfigureAwait(false);
-        var joined = await _runs.JoinAsync(context.ChannelId, profileKey, session.ViewerId, cancellationToken).ConfigureAwait(false);
+        var joined = await JoinAsync(context.ChannelId, profileKey, session.ViewerId, cancellationToken).ConfigureAwait(false);
         if (!joined.Succeeded)
         {
             await registry.StopAsync(session.SessionId, userId, isAdmin: false, cancellationToken).ConfigureAwait(false);
-            return Fail(joined);
+            return Fail<LivePlay, ChannelRunInfo>(joined);
         }
-        var url = LivePaths.Playlist(context.ChannelId, signer.SignViewer(session.ViewerId, userId), profileKey);
-        return LiveTvResult<ChannelPlayResponse>.Ok(new ChannelPlayResponse(LiveTvPlayback.LiveHls,
-            Live: new LivePlay(session.ViewerId, url, profileKey, time.GetUtcNow())));
+        return LiveTvResult<LivePlay>.Ok(Answer(context.ChannelId, session.ViewerId, userId, profileKey));
     }
 
-    private static LiveTvResult<ChannelPlayResponse> Fail<T>(LiveTvResult<T> failed) =>
-        LiveTvResult<ChannelPlayResponse>.Fail(failed.Status, failed.Code!, failed.Message ?? failed.Code!);
+    /// <summary>Joins the run of the channel and profile; a failed run of the key is stopped first, so the join starts a fresh one.</summary>
+    internal async Task<LiveTvResult<ChannelRunInfo>> JoinAsync(Guid channelId, string profileKey, Guid viewerId, CancellationToken cancellationToken)
+    {
+        if (_runs is null)
+            return LiveTvResult<ChannelRunInfo>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.");
+        if (_streams?.RunState(channelId, profileKey) == LiveRunState.Failed)
+            await _runs.StopAsync(channelId, profileKey, cancellationToken).ConfigureAwait(false);
+        return await _runs.JoinAsync(channelId, profileKey, viewerId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The answer for a viewer: a freshly signed playlist URL and the server time.</summary>
+    internal LivePlay Answer(Guid channelId, Guid viewerId, Guid userId, string profileKey) =>
+        new(viewerId, LivePaths.Playlist(channelId, signer.SignViewer(viewerId, userId), profileKey), profileKey, time.GetUtcNow());
+
+    internal static LiveTvResult<TResult> Fail<TResult, T>(LiveTvResult<T> failed) =>
+        LiveTvResult<TResult>.Fail(failed.Status, failed.Code!, failed.Message ?? failed.Code!);
+}
+
+/// <summary>Hooks of an IPTV tune-in into <see cref="LiveHlsPlayHandler.TuneAsync"/>.</summary>
+internal interface ILiveTuneSteps
+{
+    /// <summary>An answer with an existing viewer for the resolved profile, or <c>null</c> to open a new viewer.</summary>
+    Task<LiveTvResult<LivePlay>?> ReuseAsync(string profileKey, CancellationToken cancellationToken);
+
+    /// <summary>The new viewer's session is open (the device's previous one ended); the run is not joined yet.</summary>
+    Task OpenedAsync(Guid viewerId, string profileKey, CancellationToken cancellationToken);
 }

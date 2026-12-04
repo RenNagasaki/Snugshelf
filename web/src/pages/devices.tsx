@@ -6,6 +6,7 @@ import { unwrap } from '../api/client';
 import { useAuth, useServices } from '../app/context';
 import { useCursorList } from '../cleanup/paging';
 import { deviceKeys, useApiKeys, useMyDevices, type AdminDeviceView, type ApiKeyCreated, type DeviceView } from '../devices/api';
+import { useIptvUrls } from '../devices/iptvUrls';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { Card, PageHeader, Tag } from '../ui/blocks';
 import { formatDate } from '../ui/format';
@@ -120,6 +121,19 @@ function MyDevices() {
   );
 }
 
+/** M3U and XMLTV URLs of a new key for IPTV apps; they carry the key, so they are shown only with it. */
+function IptvFields({ apiKey }: { readonly apiKey: string }) {
+  const { t } = useTranslation();
+  const urls = useIptvUrls(apiKey);
+  return (
+    <>
+      <p className="hint">{t('apiKeys.iptvHint')}</p>
+      <CopyField label={t('apiKeys.iptvPlaylist')} value={urls.playlist} copyLabel={t('apiKeys.copyPlaylist')} />
+      <CopyField label={t('apiKeys.iptvGuide')} value={urls.guide} copyLabel={t('apiKeys.copyGuide')} />
+    </>
+  );
+}
+
 function ApiKeys() {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
@@ -163,6 +177,7 @@ function ApiKeys() {
         <div className="api-key-created" role="region" aria-label={t('apiKeys.createdTitle')}>
           <Notice>{t('apiKeys.createdOnce', { name: created.name })}</Notice>
           <CopyField label={t('apiKeys.key')} value={created.key} copyLabel={t('apiKeys.copy')} />
+          <IptvFields apiKey={created.key} />
           <button type="button" onClick={() => { setCreated(null); }}>
             {t('apiKeys.done')}
           </button>

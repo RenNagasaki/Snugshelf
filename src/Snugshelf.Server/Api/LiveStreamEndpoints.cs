@@ -209,7 +209,7 @@ public static class LiveStreamEndpoints
         if (Streams(context) is null)
             return ApiProblem.NotImplemented();
         var viewer = MediaSessionFilter.Viewer(context)!;
-        var allowed = await access.CheckAsync(viewer.UserId, channelId, bypassCache: false, cancellationToken);
+        var allowed = await access.CheckAsync(viewer.UserId, viewer.ViewerId, channelId, bypassCache: false, cancellationToken);
         if (!allowed.Succeeded)
             return ChannelEndpoints.Problem(allowed);
         if (profile is not null && !string.Equals(profile, viewer.Profile, StringComparison.Ordinal))

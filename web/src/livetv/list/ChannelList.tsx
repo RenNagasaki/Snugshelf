@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../../app/context';
@@ -86,17 +87,31 @@ export function ChannelList({ channels, refetch }: { readonly channels: readonly
   const logos = useLogoRetry(refetch);
   if (channels.length === 0) return <p className="livetv-empty">{t('livetv.empty')}</p>;
   return (
-    <ul className="livetv-list" aria-label={t('livetv.channels')}>
-      {byNumber(channels).map((channel) => (
-        <ChannelRow
-          key={channel.id}
-          channel={channel}
-          logoHidden={logos.hidden.has(channel.id)}
-          onLogoError={() => {
-            logos.failed(channel.id);
-          }}
-        />
-      ))}
-    </ul>
+    <>
+      <ul className="livetv-list" aria-label={t('livetv.channels')}>
+        {byNumber(channels).map((channel) => (
+          <ChannelRow
+            key={channel.id}
+            channel={channel}
+            logoHidden={logos.hidden.has(channel.id)}
+            onLogoError={() => {
+              logos.failed(channel.id);
+            }}
+          />
+        ))}
+      </ul>
+      <IptvHint />
+    </>
+  );
+}
+
+/** Points to `/devices`, where a new API key shows the M3U and XMLTV URLs for IPTV apps. */
+export function IptvHint() {
+  const { t } = useTranslation();
+  return (
+    <p className="hint">
+      {t('livetv.list.iptvHint')}{' '}
+      <Link to="/devices">{t('livetv.list.iptvLink')}</Link>
+    </p>
   );
 }

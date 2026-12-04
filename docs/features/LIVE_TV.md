@@ -1267,6 +1267,10 @@ Rules the work package of `m6-schedule` (2026-12-02) fixed where this file was s
 | `POST /live/{channelId}/viewers/{viewerId}/timeshift` (`startLiveTimeshift`, `m6-livehls`) | `LiveTimeshiftRequest`: `at` | `LiveTimeshiftView`: `url`, `rev`, `startsAt` | 401, 404 `playback.session_not_found`, 404 `request.not_found` (`at` outside the range), 429 `playback.limit_reached` |
 | `DELETE /live/{channelId}/viewers/{viewerId}/timeshift` (`stopLiveTimeshift`, `m6-livehls`) | none | 204 | 401, 404 `playback.session_not_found`, 429 `livetv.capacity` |
 | `DELETE /live/{channelId}/viewers/{viewerId}` (`leaveLiveChannel`, `m6-livehls`) | none | 204 | 401, 404 `playback.session_not_found` |
+| `GET /iptv/channels.m3u` (`getIptvPlaylist`, tag `iptv`, `m6-iptv`) | API key: `api_key` or `Bearer snk1_...` | M3U (`audio/x-mpegurl`), `private, no-store` | 401 `auth.unauthorized`, `auth.api_key_invalid`, 429 `auth.too_many_attempts` |
+| `GET /iptv/guide.xml` (`getIptvGuide`, `m6-iptv`) | API key | XMLTV (`application/xml`), `private, no-store` | as above |
+| `GET /iptv/channels/{id}/stream.m3u8` (`tuneIptvChannel`, `m6-iptv`) | API key | 302 to the viewer's live playlist, `private, no-store` | as above, 401 `auth.token_revoked`, 404 `channel.not_found`, 409 `livetv.bitrate_limit`, 429 `playback.limit_reached`, `livetv.capacity`, 503 `channel.schedule_pending`; HEAD 405 |
+| `GET /iptv/channels/{id}/logo?v={hash}` (`getIptvChannelLogo`, `m6-iptv`) | API key | the image, `private, max-age=31536000, immutable` | as above, 404 `channel.not_found` (no access, no logo, stale hash) |
 
 - **Latency target for `now`:** p95 below 50 ms on the reference hardware (4 cores) with 20 channels and a 48 h
   horizon. It reads one materialized row by (`ChannelId`, `StartsAt <= at < EndsAt`) and never builds on request.
@@ -1340,6 +1344,7 @@ session; nothing new.
 | Live HLS viewer | 1 per viewer | no | no | no |
 | Live HLS channel run | no | no | 1 per run | 1 per run |
 | Live HLS timeshift | 1 (the viewer's session) | 1 | 1 | no |
+| IPTV viewer (`m6-iptv`) | 1 per key (its device) | no | no | no (its run counts as a live HLS run) |
 | Client stitching | as normal playback; a preloaded session counts only once promoted | as normal | as normal | no |
 
 ### Live HLS (`m6-livehls`)
@@ -1444,6 +1449,45 @@ rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `
     durations about 4.5 min (Chromium) and 3 min (WebKit); the whole `prefix` chain 12.8 to 13.1 min. CI job `e2e`
     timeout raised to 40 min (estimate, the first measured CI time decides the post-merge check). Cold start on the
     reference hardware is a TESTPLAN item.
+
+### IPTV (`m6-iptv`)
+
+Product decisions: D139 (binding text in the work package of plan `2026-12-04-m6-iptv`). Code: `src/Snugshelf.Server/Iptv/`
+and `Api/IptvEndpoints.cs` (module notes in `Iptv/CLAUDE.md`), viewer side in `src/Snugshelf.Streaming/LiveTv/Runs/Viewers/`
+(`LiveIptvTuneIn`, notes in `Runs/CLAUDE.md`). Routes in the API table above (tag `iptv`).
+
+- **Key:** only API keys, only on `/iptv/*`: query parameter `api_key` or `Authorization: Bearer snk1_...`. A header key reuses
+  the result of `AccessTokenHandler` (checked once; header wins over the query); a JWT header is ignored, a JWT alone is 401.
+  Every URL in the M3U and XMLTV carries the key in `api_key`, because clients cannot send headers on follow-up requests.
+- **M3U:** `#EXTM3U url-tvg="<guide>" x-tvg-url="<guide>"`; per visible channel in number order `#EXTINF:-1 tvg-id="<id N>"
+  tvg-chno tvg-name [tvg-logo] group-title="Snugshelf",<name>`, two `#KODIPROP` lines (inputstream.adaptive, HLS mime type)
+  and the stream URL. Names are sanitized (quotes replaced, control characters removed).
+- **XMLTV:** channels (name and number as display names, logo icon) and programmes from now - 1 h to now +
+  `LiveTv:HorizonHours`, read in guide windows of at most 24 h and deduplicated; episodes `title` = series, `sub-title` =
+  episode, `desc`, `category` `Series`, `episode-num` (`xmltv_ns`, `onscreen`); movies `title`, `desc`, `category` `Movie`,
+  `date`; item details through `ItemService.GuideDetailsAsync` (visible items only); fillers folded as in `GET /guide`.
+- **Tune-in:** the stream URL checks user, device and channel like `play`, then `LiveIptvTuneIn` plays live HLS whatever the
+  channel's mode and answers 302 to the absolute live playlist URL. Tune-ins are serialized per device; the same device,
+  channel and profile reuses its viewer (fresh URL, run joined again); anything else replaces the device's session, and a
+  replaced viewer's run without another counting viewer stops at once, so zapping does not hold `MaxActiveChannels`. No leave
+  and no timeshift over IPTV: a client that stops requesting idles out after `IdleSeconds`; one that paused beyond the window
+  gets 404 for old segments and is expected to reload the stream URL. HEAD is 405, so a probe never tunes in.
+- **IPTV viewer view:** stream requests of an IPTV viewer are checked with the key's non-admin view (D138 (1)); the engine's
+  re-check on a channel event keeps the user's view (an admin key's session is not revoked when the audience narrows, its
+  stream requests still answer 404 within one segment). A channel's owner always sees it.
+- **Server-derived progress:** after every 200 segment of an IPTV viewer the server applies `at = min(segment start, now)`,
+  `paused = false`, through the reported-progress rules, at most every 10 s on the schedule clock; an advance out of a
+  content program writes that program's ended session at `PositionAt(min(EndsAt, now))` to the sinks. Position bias: the
+  fetched segment can run ahead of the screen by the client's buffer, `min(..., now)` caps it at the planned position.
+- **URLs:** absolute from `Request.Scheme` (trusted `X-Forwarded-Proto`), the `Host` header and `Http:BaseUrl`, never
+  `Request.PathBase`; the proxy must forward the public `Host` (DEPLOYMENT).
+- **Security:** the M3U and XMLTV URLs are as secret as the key: logs mask every `api_key` value; operators mask it in proxy
+  access logs; deleting the key (or revoking its device) cuts the client off (next stream request 401
+  `playback.session_ended`, next tune-in 401 `auth.api_key_invalid`). Clients sharing one key share one session; each app
+  that plays at the same time needs its own key. Rate limits: a header key is limited per user, a query key per client
+  address (it is checked after the limiter).
+- **Limits:** fMP4 HLS only (MPEG-TS in the ROADMAP Backlog); activity is refreshed by M3U, XMLTV and tune-in requests, not
+  per segment.
 
 ### Endpoint files and WebUI area (wave 0 skeleton)
 

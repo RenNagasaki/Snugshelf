@@ -17,7 +17,8 @@ public static partial class LogMasking
         ArgumentNullException.ThrowIfNull(value);
         if (value.Length == 0)
             return value;
-        var masked = ApiKey().Replace(value, ApiKeyPrefix + Mask);
+        var masked = ApiKeyQuery().Replace(value, "${prefix}" + Mask);
+        masked = ApiKey().Replace(masked, ApiKeyPrefix + Mask);
         masked = QueryToken().Replace(masked, "${prefix}" + Mask);
         masked = StreamToken().Replace(masked, "${prefix}" + Mask);
         return LiveToken().Replace(masked, "${prefix}" + Mask);
@@ -36,6 +37,10 @@ public static partial class LogMasking
     // API keys (D138) anywhere in a text: query, path, header or message; trailing key characters go too.
     [GeneratedRegex(@"snk1_[A-Za-z0-9_-]{43}[A-Za-z0-9_-]*", RegexOptions.CultureInvariant)]
     private static partial Regex ApiKey();
+
+    // ?api_key=... (m6-iptv): the whole value, also when it is not a well-formed key.
+    [GeneratedRegex(@"(?<prefix>(?:[?&;]|%3[fF]|%26)api_key(?:=|%3[dD]))[^&\s]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ApiKeyQuery();
 
     [GeneratedRegex(@"(?<prefix>/live/[^/?#\s""']+/)(?!viewers/)[^/?#\s""']+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LiveToken();

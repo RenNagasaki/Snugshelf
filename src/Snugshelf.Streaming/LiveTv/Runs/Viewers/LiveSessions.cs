@@ -114,6 +114,51 @@ public sealed class LiveSessions(
     /// <summary>True while the viewer goes back from a timeshift to the shared stream: the run must keep counting it.</summary>
     public bool IsJoining(Guid viewerId) => _viewers.TryGetValue(viewerId, out var state) && state.Joining;
 
+    /// <summary>The viewer of the device's open live session, or <c>null</c>; only viewers in memory, so none after a restart.</summary>
+    public LiveViewer? OpenViewerOfDevice(Guid deviceId)
+    {
+        foreach (var state in _viewers.Values)
+        {
+            if (state.DeviceId == deviceId && transitions.FindByViewer(state.ViewerId) is { } open)
+                return state.View(open);
+        }
+        return null;
+    }
+
+    /// <summary>True when the viewer tuned in through IPTV (<see cref="LiveIptvTuneIn"/>).</summary>
+    public bool IsIptv(Guid viewerId) => _viewers.TryGetValue(viewerId, out var state) && state.Iptv;
+
+    /// <summary>
+    /// True while the viewer's open session is on the shared stream (mode <c>Live</c>) and the viewer is not joining back
+    /// from a timeshift, the only state an IPTV tune-in reuses.
+    /// </summary>
+    public bool IsOnSharedStream(Guid viewerId) =>
+        _viewers.TryGetValue(viewerId, out var state) && !state.Joining && transitions.FindByViewer(viewerId) is { } open
+        && registry.Find(open)?.Decision.Mode == PlaybackMode.Live;
+
+    /// <summary>
+    /// True when another viewer than <paramref name="exceptViewerId"/> still counts for the run of the channel and profile:
+    /// an open session in mode <c>Live</c>, or joining back from a timeshift.
+    /// </summary>
+    public bool HasCountingViewer(Guid channelId, string profile, Guid exceptViewerId)
+    {
+        foreach (var state in _viewers.Values)
+        {
+            if (state.ViewerId == exceptViewerId || state.ChannelId != channelId || !string.Equals(state.Profile, profile, StringComparison.Ordinal)
+                || transitions.FindByViewer(state.ViewerId) is not { } open)
+                continue;
+            if (state.Joining || registry.Find(open)?.Decision.Mode == PlaybackMode.Live)
+                return true;
+        }
+        return false;
+    }
+
+    internal void MarkIptv(Guid viewerId)
+    {
+        if (_viewers.TryGetValue(viewerId, out var state))
+            state.Iptv = true;
+    }
+
     /// <summary>
     /// The answer of a viewer route: the open session's view, else the newest session's (ended, with its reason), else
     /// 404 <see cref="PlaybackErrors.SessionNotFound"/>.
@@ -205,6 +250,12 @@ internal sealed class LiveViewerState(Guid viewerId, Guid userId, Guid channelId
     public DateTimeOffset LastUsed { get; set; } = lastUsed;
 
     public bool Joining { get; set; }
+
+    /// <summary>Tuned in through IPTV: stream requests use the key's non-admin view and segments derive progress.</summary>
+    public bool Iptv { get; set; }
+
+    /// <summary>Schedule-clock time of the last server-derived progress of an IPTV viewer (10 s throttle).</summary>
+    public DateTimeOffset? LastServerProgressAt { get; set; }
 
     public LiveViewer View(Guid? openSessionId) => new(viewerId, userId, channelId, deviceId, profile, openSessionId, openSessionId ?? LastSessionId);
 }

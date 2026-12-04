@@ -102,6 +102,13 @@ public sealed record ItemCard(
 public sealed record ItemCardPage(IReadOnlyList<ItemCard> Items, string? NextCursor);
 
 /// <summary>
+/// Guide details of a visible item (<see cref="ItemService.GuideDetailsAsync"/>, plan <c>m6-iptv</c>): <see cref="ShowTitle"/>
+/// only for a season or episode whose show the viewer sees, <see cref="Season"/> and <see cref="Episode"/> from the parent
+/// and own index numbers, <see cref="Overview"/> the summary.
+/// </summary>
+public sealed record ItemGuideDetails(Guid Id, ItemKind Kind, string Title, string? ShowTitle, int? Season, int? Episode, int? Year, string? Overview);
+
+/// <summary>
 /// Sortierung von <c>GET /items</c> (<c>ItemQueries</c>): <see cref="Title"/> auf <c>Item.SortKey</c>, <see cref="UserRating"/>
 /// = eigene Bewertung. Keyset über (Wert, Id), Items ohne Wert in beiden Richtungen zuletzt.
 /// </summary>
@@ -320,6 +327,33 @@ public sealed partial class ItemService(
             .ToDictionary(i => i.Id);
         var ordered = ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
         return await CardsAsync(db, viewer, ordered, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Guide details of the visible items among <paramref name="itemIds"/> (IPTV XMLTV, plan <c>m6-iptv</c>), unordered;
+    /// hidden, removed and unknown ids give nothing. Chunks of <see cref="MaxLimit"/> ids with at most three queries each:
+    /// the items, their parents and the shows above seasons, read like the show of <see cref="CardsAsync(ItemViewer, IReadOnlyList{Guid}, CancellationToken)"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<ItemGuideDetails>> GuideDetailsAsync(ItemViewer viewer, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var result = new List<ItemGuideDetails>();
+        if (itemIds.Count == 0)
+            return result;
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var chunk in itemIds.Distinct().Chunk(MaxLimit))
+        {
+            var items = await Readable(db, viewer, includeRemoved: false).Where(i => chunk.Contains(i.Id))
+                .Select(i => new { i.Id, i.Kind, i.Title, i.ParentId, i.ParentIndexNumber, i.IndexNumber, i.Year, i.Summary })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            var rows = await ShowRowsAsync(db, viewer, items.Where(i => i.Kind is ItemKind.Season or ItemKind.Episode).Select(i => i.ParentId),
+                cancellationToken).ConfigureAwait(false);
+            result.AddRange(items.Select(i => new ItemGuideDetails(i.Id, i.Kind, i.Title,
+                i.Kind is ItemKind.Season or ItemKind.Episode ? ShowOf(rows, i.ParentId)?.Title : null,
+                i.Kind == ItemKind.Episode ? i.ParentIndexNumber : null, i.Kind == ItemKind.Episode ? i.IndexNumber : null, i.Year, i.Summary)));
+        }
+        return result;
     }
 
     public async Task<ItemResult<ItemView>> PatchAsync(Guid userId, Guid id, ItemPatch patch, CancellationToken cancellationToken)
@@ -612,13 +646,8 @@ public sealed partial class ItemService(
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(i => i.ItemId);
 
         // Serie zu Staffel (Eltern) und Episode (Großeltern), nur wenn der Aufrufer sie sieht.
-        var parentIds = items.Where(i => i.Kind is ItemKind.Season or ItemKind.Episode && i.ParentId is not null)
-            .Select(i => i.ParentId!.Value).Distinct().ToList();
-        var rows = await RowsAsync(db, viewer, parentIds, cancellationToken).ConfigureAwait(false);
-        var showIds = rows.Values.Where(p => p.Kind == ItemKind.Season && p.ParentId is not null).Select(p => p.ParentId!.Value)
-            .Where(id => !rows.ContainsKey(id)).Distinct().ToList();
-        foreach (var (id, row) in await RowsAsync(db, viewer, showIds, cancellationToken).ConfigureAwait(false))
-            rows[id] = row;
+        var rows = await ShowRowsAsync(db, viewer, items.Where(i => i.Kind is ItemKind.Season or ItemKind.Episode).Select(i => i.ParentId),
+            cancellationToken).ConfigureAwait(false);
         // Laufzeit ohne Metadaten: längste Dauer der Versionen (D81, M-10).
         var withoutRuntime = items.Where(i => i.Runtime is null && i.Kind is ItemKind.Movie or ItemKind.Episode).Select(i => i.Id).ToList();
         var versionRuntimes = new Dictionary<Guid, TimeSpan>();
@@ -634,23 +663,36 @@ public sealed partial class ItemService(
         }
         long? RuntimeSeconds(Item item) =>
             (item.Runtime ?? (versionRuntimes.TryGetValue(item.Id, out var length) ? length : null)) is { } runtime ? (long)runtime.TotalSeconds : null;
-        (Guid? Id, string? Title) Show(Item item)
-        {
-            if (item.ParentId is not { } parentId || !rows.TryGetValue(parentId, out var parent))
-                return (null, null);
-            if (parent.Kind == ItemKind.Show)
-                return (parent.Id, parent.Title);
-            return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && show.Kind == ItemKind.Show ? (show.Id, show.Title) : (null, null);
-        }
-
         return [.. items.Select(i =>
         {
             var poster = images[i.Id].OrderBy(x => x.Kind).FirstOrDefault();
-            var (showId, showTitle) = Show(i);
-            return new ItemCard(i.Id, i.LibraryId, i.Kind, i.Title, i.Year, i.IndexNumber, i.ParentIndexNumber, showId, showTitle,
+            var show = ShowOf(rows, i.ParentId);
+            return new ItemCard(i.Id, i.LibraryId, i.Kind, i.Title, i.Year, i.IndexNumber, i.ParentIndexNumber, show?.Id, show?.Title,
                 poster is null ? null : new ItemImageView(poster.Id, poster.Kind, ImageUrl(viewer.UserId, generation, poster.Id), poster.BlurHash),
                 states[i.Id], RuntimeSeconds(i), badges.GetValueOrDefault(i.Id)?.DeleteAt);
         })];
+    }
+
+    /// <summary>Parents (<paramref name="parentIds"/>) and the shows above seasons among them, only those the viewer sees; at most two queries.</summary>
+    private static async Task<Dictionary<Guid, ParentRow>> ShowRowsAsync(SnugshelfDbContext db, ItemViewer viewer, IEnumerable<Guid?> parentIds,
+        CancellationToken cancellationToken)
+    {
+        var rows = await RowsAsync(db, viewer, [.. parentIds.OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
+        var showIds = rows.Values.Where(p => p.Kind == ItemKind.Season && p.ParentId is not null).Select(p => p.ParentId!.Value)
+            .Where(id => !rows.ContainsKey(id)).Distinct().ToList();
+        foreach (var (id, row) in await RowsAsync(db, viewer, showIds, cancellationToken).ConfigureAwait(false))
+            rows[id] = row;
+        return rows;
+    }
+
+    /// <summary>The show of an item with parent <paramref name="parentId"/>: the parent itself or the parent's parent, from <see cref="ShowRowsAsync"/>.</summary>
+    private static ParentRow? ShowOf(Dictionary<Guid, ParentRow> rows, Guid? parentId)
+    {
+        if (parentId is not { } id || !rows.TryGetValue(id, out var parent))
+            return null;
+        if (parent.Kind == ItemKind.Show)
+            return parent;
+        return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && show.Kind == ItemKind.Show ? show : null;
     }
 
     private static async Task<Dictionary<Guid, ParentRow>> RowsAsync(SnugshelfDbContext db, ItemViewer viewer, List<Guid> ids, CancellationToken cancellationToken) =>

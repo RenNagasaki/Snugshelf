@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Items;
@@ -52,27 +53,42 @@ public static class ChannelPlayEndpoints
         ItemService items, ILiveTvChannels channels, [FromServices] IEnumerable<IChannelPlayHandler> handlers, ServerSettingsService settings,
         IDbContextFactory<SnugshelfDbContext> contexts, NetworkPolicy network, CancellationToken cancellationToken)
     {
+        var checkedCaller = await CheckCallerAsync(id, user, context, items, channels, contexts, network, cancellationToken);
+        if (checkedCaller.Problem is { } problem)
+            return problem;
+        var caller = checkedCaller.Caller!;
+
+        request ??= new ChannelPlayRequest();
+        var mode = request.Mode ?? await EffectiveModeAsync(caller.Channel.Playback, settings, cancellationToken);
+        if (handlers.LastOrDefault(h => h.Mode == mode) is not { } handler)
+            return ApiProblem.NotImplemented();
+        var result = await handler.PlayAsync(caller.Context(request), cancellationToken);
+        return result.Succeeded ? TypedResults.Ok(result.Value!) : ChannelEndpoints.Problem(result);
+    }
+
+    /// <summary>
+    /// The checks every tune-in runs before a play handler (<c>play</c> and the IPTV stream URL): user and device freshly
+    /// through <see cref="PlaybackCaller"/>, the channel for the caller's view, and whether the client is remote.
+    /// </summary>
+    internal static async Task<(ChannelCaller? Caller, ProblemHttpResult? Problem)> CheckCallerAsync(
+        Guid id, ClaimsPrincipal user, HttpContext context, ItemService items, ILiveTvChannels channels,
+        IDbContextFactory<SnugshelfDbContext> contexts, NetworkPolicy network, CancellationToken cancellationToken)
+    {
         if (SnugshelfClaims.UserId(user) is not { } userId || SnugshelfClaims.DeviceId(user) is not { } deviceId
             || SnugshelfClaims.IssuedAtMsOf(user) is not { } issuedAtMs)
-            return ApiProblem.NotSignedIn();
+            return (null, ApiProblem.NotSignedIn());
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {
             if ((await PlaybackCaller.CheckAsync(db, userId, deviceId, issuedAtMs, cancellationToken)).Failure is { } failure)
-                return PlaybackProblems.From(failure);
+                return (null, PlaybackProblems.From(failure));
         }
         if (await ChannelEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
+            return (null, ApiProblem.NotSignedIn());
         var channel = await channels.GetAsync(viewer, id, cancellationToken);
         if (!channel.Succeeded)
-            return ChannelEndpoints.Problem(channel);
-
-        request ??= new ChannelPlayRequest();
-        var mode = request.Mode ?? await EffectiveModeAsync(channel.Value!.Playback, settings, cancellationToken);
-        if (handlers.LastOrDefault(h => h.Mode == mode) is not { } handler)
-            return ApiProblem.NotImplemented();
+            return (null, ChannelEndpoints.Problem(channel));
         var isRemote = !network.IsLocal(context.Connection.RemoteIpAddress);
-        var result = await handler.PlayAsync(new ChannelPlayContext(viewer, deviceId, issuedAtMs, isRemote, id, request), cancellationToken);
-        return result.Succeeded ? TypedResults.Ok(result.Value!) : ChannelEndpoints.Problem(result);
+        return (new ChannelCaller(viewer, deviceId, issuedAtMs, isRemote, id, channel.Value!), null);
     }
 
     private static async Task<LiveTvPlayback> EffectiveModeAsync(ChannelPlayback playback, ServerSettingsService settings, CancellationToken cancellationToken) =>
@@ -82,4 +98,10 @@ public static class ChannelPlayEndpoints
             ChannelPlayback.LiveHls => LiveTvPlayback.LiveHls,
             _ => Enum.Parse<LiveTvPlayback>((await settings.GetAsync(cancellationToken)).LiveTvDefaultPlayback, ignoreCase: true),
         };
+}
+
+/// <summary>A caller that passed <see cref="ChannelPlayEndpoints.CheckCallerAsync"/> for one channel.</summary>
+internal sealed record ChannelCaller(ItemViewer Viewer, Guid DeviceId, long IssuedAtMs, bool IsRemote, Guid ChannelId, ChannelView Channel)
+{
+    public ChannelPlayContext Context(ChannelPlayRequest request) => new(Viewer, DeviceId, IssuedAtMs, IsRemote, ChannelId, request);
 }

@@ -136,7 +136,7 @@ describe('Channel list /livetv', () => {
     renderLiveTv(<LiveTvPage />, { handler: api({ channels: () => [channel({ id: 'c1', number: 1, name: 'One', canEdit: true })] }) });
 
     await screen.findByRole('link', { name: 'Manage channels' });
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Manage channels', 'Watch One']);
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Manage channels', 'Watch One', 'Create an API key']);
   });
 
   it('drops a row on a removed event and refetches on updated and programs', async () => {

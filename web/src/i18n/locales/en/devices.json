@@ -39,7 +39,12 @@
     "invalid": "No longer valid",
     "delete": "Delete",
     "deleteFor": "Delete API key {{name}}",
-    "confirmDelete": "Delete “{{name}}” now"
+    "confirmDelete": "Delete “{{name}}” now",
+    "iptvHint": "IPTV apps take these two URLs. Each app that plays at the same time needs its own key. The URLs contain the key, keep them just as secret.",
+    "iptvPlaylist": "Channel list (M3U)",
+    "iptvGuide": "Guide (XMLTV)",
+    "copyPlaylist": "Copy channel list",
+    "copyGuide": "Copy guide"
   },
   "link": {
     "title": "Link device",

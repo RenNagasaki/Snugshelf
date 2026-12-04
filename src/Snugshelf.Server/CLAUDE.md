@@ -10,6 +10,7 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules: `src/CLAUDE.md`; check com
 | Backup/restore | `Backup/CLAUDE.md` |
 | Auth: access tokens, per-request cache, `AuthRevocation`, policy `interactive`, user administration, immediate key rotation (M0 T10 to T12) | `Auth/CLAUDE.md` |
 | API keys and device management: `ApiKeyAuthenticator` (only key check), `Auth/ApiKeyCache`, `DeviceService` (lists, the one revoke path), `ApiKeyService` (D138) | `Devices/CLAUDE.md` |
+| IPTV export (D139): `/iptv` routes, `IptvKeyFilter` (query or header key), M3U and XMLTV writers, `IptvUrls`, `IptvGuideReader` | `Iptv/CLAUDE.md` |
 | Device code login (D138 decision 7): `DeviceCodeService` (start, poll, lookup, approve, deny), caps on open codes, races and throttle, `Api/DeviceCodeEndpoints` | `DeviceCodes/CLAUDE.md` |
 | DB start in the host: provider choice, `DatabaseStartup`, `InstanceLockMonitor`, `db upgrade` | `Database/CLAUDE.md` |
 | Playback: endpoints `Playback`/`MediaFile`/`Stream`/`Session`/`Progress`/`Transcoding`/`Activity`, `Playback/` (filter, buffer, timer) | `../Snugshelf.Streaming/CLAUDE.md` |

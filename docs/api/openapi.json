@@ -12753,6 +12753,265 @@
           }
         }
       }
+    },
+    "/api/v1/iptv/channels.m3u": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "M3U channel list of every channel the key's user may see, by number, with absolute stream, logo and guide URLs carrying the key.",
+        "description": "401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After).",
+        "operationId": "getIptvPlaylist",
+        "parameters": [
+          {
+            "name": "api_key",
+            "in": "query",
+            "description": "API key, for clients that cannot send Authorization: Bearer. The header wins when both are present.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "audio/x-mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/iptv/guide.xml": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "XMLTV guide of the visible channels from now - 1 h to now + LiveTv:HorizonHours (UTC times, yyyyMMddHHmmss +0000).",
+        "description": "401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After).",
+        "operationId": "getIptvGuide",
+        "parameters": [
+          {
+            "name": "api_key",
+            "in": "query",
+            "description": "API key, for clients that cannot send Authorization: Bearer. The header wins when both are present.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/iptv/channels/{id}/stream.m3u8": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Tune in as live HLS whatever the channel's playback mode and answer 302 to the absolute live playlist URL of the key device's viewer. The same key and channel reuse the viewer; another channel replaces the device's session.",
+        "description": "401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After). 401 auth.token_revoked (user disabled, device revoked). 404 channel.not_found. 409 livetv.bitrate_limit. 429 playback.limit_reached, livetv.capacity. 503 channel.schedule_pending.",
+        "operationId": "tuneIptvChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api_key",
+            "in": "query",
+            "description": "API key, for clients that cannot send Authorization: Bearer. The header wins when both are present.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Found"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/iptv/channels/{id}/logo": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "The logo image of a visible channel; v is the logo hash from the M3U or XMLTV. Cache-Control: private, max-age=31536000, immutable.",
+        "description": "401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After). 404 channel.not_found (no access, no logo or a stale hash).",
+        "operationId": "getIptvChannelLogo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "api_key",
+            "in": "query",
+            "description": "API key, for clients that cannot send Authorization: Bearer. The header wins when both are present.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21333,6 +21592,9 @@
     },
     {
       "name": "Import"
+    },
+    {
+      "name": "iptv"
     }
   ]
 }

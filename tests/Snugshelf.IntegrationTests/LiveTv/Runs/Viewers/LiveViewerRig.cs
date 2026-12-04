@@ -22,10 +22,24 @@ public sealed record RunCall(string Operation, Guid ChannelId, string Profile, G
 /// <summary>
 /// <see cref="IChannelRuns"/> stand-in of the viewer tests: records every call and answers <see cref="JoinAnswer"/> (default:
 /// a running run). <see cref="ViewerJoining"/> is asked at every join, so a test sees whether the viewer counted as joining.
+/// With <see cref="MaxActive"/> a join that would start a run beyond that many running runs is 429 <c>livetv.capacity</c>
+/// like <c>LiveTv:MaxActiveChannels</c>; a stop ends a run, a leave does not (the real run idles out later).
 /// </summary>
 public sealed class FakeChannelRuns : IChannelRuns
 {
     private readonly ConcurrentQueue<RunCall> _calls = new();
+    private readonly HashSet<(Guid ChannelId, string Profile)> _active = [];
+
+    public int? MaxActive { get; set; }
+
+    public IReadOnlyList<(Guid ChannelId, string Profile)> Active
+    {
+        get
+        {
+            lock (_active)
+                return [.. _active];
+        }
+    }
 
     public IReadOnlyList<RunCall> Calls => [.. _calls];
 
@@ -44,13 +58,23 @@ public sealed class FakeChannelRuns : IChannelRuns
     public Task StopAsync(Guid channelId, string profileKey, CancellationToken cancellationToken)
     {
         _calls.Enqueue(new RunCall("stop", channelId, profileKey, null, false));
+        lock (_active)
+            _active.Remove((channelId, profileKey));
         return Task.CompletedTask;
     }
 
     public Task<LiveTvResult<ChannelRunInfo>> JoinAsync(Guid channelId, string profileKey, Guid viewerId, CancellationToken cancellationToken)
     {
         _calls.Enqueue(new RunCall("join", channelId, profileKey, viewerId, ViewerJoining(viewerId)));
-        return Task.FromResult(JoinAnswer ?? LiveTvResult<ChannelRunInfo>.Ok(new ChannelRunInfo(channelId, profileKey, DateTimeOffset.UnixEpoch, 1)));
+        if (JoinAnswer is { } answer)
+            return Task.FromResult(answer);
+        lock (_active)
+        {
+            if (!_active.Contains((channelId, profileKey)) && _active.Count >= (MaxActive ?? int.MaxValue))
+                return Task.FromResult(LiveTvResult<ChannelRunInfo>.Fail(429, LiveTvErrors.Capacity, "No channel run can start."));
+            _active.Add((channelId, profileKey));
+        }
+        return Task.FromResult(LiveTvResult<ChannelRunInfo>.Ok(new ChannelRunInfo(channelId, profileKey, DateTimeOffset.UnixEpoch, 1)));
     }
 
     public void Leave(Guid channelId, string profileKey, Guid viewerId) => _calls.Enqueue(new RunCall("leave", channelId, profileKey, viewerId, false));
@@ -164,17 +188,23 @@ public sealed class LiveViewerRig : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<LiveViewerRig> StartAsync(DatabaseKind kind, PostgresFixture postgres, params (string Key, string? Value)[] settings)
+    public static Task<LiveViewerRig> StartAsync(DatabaseKind kind, PostgresFixture postgres, params (string Key, string? Value)[] settings) =>
+        StartAsync(kind, postgres, null, settings);
+
+    /// <summary>Starts the rig; <paramref name="services"/> runs after the registrations of the fakes.</summary>
+    public static async Task<LiveViewerRig> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? services,
+        params (string Key, string? Value)[] settings)
     {
         var runs = new FakeChannelRuns();
         var streams = new FakeLiveStreams();
         var segmentSeconds = settings.LastOrDefault(s => s.Key == "LiveTv:SegmentSeconds").Value;
         if (segmentSeconds is not null)
             streams.SegmentSeconds = int.Parse(segmentSeconds, System.Globalization.CultureInfo.InvariantCulture);
-        var play = await LivePlayRig.StartAsync(kind, postgres, services =>
+        var play = await LivePlayRig.StartAsync(kind, postgres, s =>
         {
-            services.AddSingleton<IChannelRuns>(runs);
-            services.AddSingleton<ILiveStreams>(streams);
+            s.AddSingleton<IChannelRuns>(runs);
+            s.AddSingleton<ILiveStreams>(streams);
+            services?.Invoke(s);
         }, [("Playback:ResumeMinSeconds", "1"), .. settings]);
         streams.Epoch = play.Epoch;
         streams.FragmentPath = Path.Combine(play.Host.Database.Root, "live-fragment.m4s");

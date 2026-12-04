@@ -2964,6 +2964,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/iptv/channels.m3u": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * M3U channel list of every channel the key's user may see, by number, with absolute stream, logo and guide URLs carrying the key.
+         * @description 401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After).
+         */
+        get: operations["getIptvPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iptv/guide.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * XMLTV guide of the visible channels from now - 1 h to now + LiveTv:HorizonHours (UTC times, yyyyMMddHHmmss +0000).
+         * @description 401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After).
+         */
+        get: operations["getIptvGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iptv/channels/{id}/stream.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tune in as live HLS whatever the channel's playback mode and answer 302 to the absolute live playlist URL of the key device's viewer. The same key and channel reuse the viewer; another channel replaces the device's session.
+         * @description 401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After). 401 auth.token_revoked (user disabled, device revoked). 404 channel.not_found. 409 livetv.bitrate_limit. 429 playback.limit_reached, livetv.capacity. 503 channel.schedule_pending.
+         */
+        get: operations["tuneIptvChannel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iptv/channels/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo image of a visible channel; v is the logo hash from the M3U or XMLTV. Cache-Control: private, max-age=31536000, immutable.
+         * @description 401 auth.unauthorized (no key, a JWT alone, an unknown or malformed key), auth.api_key_invalid. 429 auth.too_many_attempts (with Retry-After). 404 channel.not_found (no access, no logo or a stale hash).
+         */
+        get: operations["getIptvChannelLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14657,6 +14737,207 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getIptvPlaylist: {
+        parameters: {
+            query?: {
+                /** @description API key, for clients that cannot send Authorization: Bearer. The header wins when both are present. */
+                api_key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/x-mpegurl": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getIptvGuide: {
+        parameters: {
+            query?: {
+                /** @description API key, for clients that cannot send Authorization: Bearer. The header wins when both are present. */
+                api_key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    tuneIptvChannel: {
+        parameters: {
+            query?: {
+                /** @description API key, for clients that cannot send Authorization: Bearer. The header wins when both are present. */
+                api_key?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getIptvChannelLogo: {
+        parameters: {
+            query?: {
+                v?: string;
+                /** @description API key, for clients that cannot send Authorization: Bearer. The header wins when both are present. */
+                api_key?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

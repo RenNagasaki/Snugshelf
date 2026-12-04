@@ -12,6 +12,7 @@ Area detail of `devices` (M5, plan `m5-devices`, D138 decisions 6, 7 and 9), mov
 - Revoking the calling device (`current`) signs out like the logout of the profile menu and goes to `/login`.
 - A created key is shown once (the server answers it only on `POST`, `no-store`).
 - `/link` looks up the user code first (name, platform, app version, IP), warns to approve only a sign-in started on one's own device (RFC 8628 5.4), then approve or deny.
+- IPTV (`m6-iptv`): the created-key panel also shows "Channel list (M3U)" and "Guide (XMLTV)" `CopyField`s plus a hint (one key per simultaneous app, URLs as secret as the key). URLs from `iptvUrls.ts` (`iptvUrls(origin, baseUrl, key)`, hook `useIptvUrls(key)`): `window.location.origin` + `AppServices.baseUrl` + `/api/v1/iptv/channels.m3u|guide.xml?api_key=<encodeURIComponent(key)>`, built client-side (the server routes are not called here).
 
 ## Sign-in return target
 - `RequireAuth` (`src/app/guards.tsx`) passes path and search of the page as `redirect` to `/login`; the login route and `LoginPage` follow it only through `returnTarget`: an in-app path that starts with `/` and not with `//` or `/\` (browsers read those as another host, open redirect), else home.

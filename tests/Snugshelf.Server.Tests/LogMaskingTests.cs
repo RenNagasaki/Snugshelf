@@ -40,6 +40,17 @@ public sealed class LogMaskingTests
     [InlineData("snk1_tooShort", "snk1_tooShort")]
     public void Masks_api_keys_anywhere(string input, string expected) => Assert.Equal(expected, LogMasking.Apply(input));
 
+    [Theory]
+    [InlineData("/api/v1/iptv/channels.m3u?api_key=" + Key, "/api/v1/iptv/channels.m3u?api_key=***")]
+    [InlineData("/api/v1/iptv/guide.xml?x=1&api_key=" + Key + "&y=2", "/api/v1/iptv/guide.xml?x=1&api_key=***&y=2")]
+    [InlineData("/api/v1/iptv/channels.m3u?api_key=0123456789&v=abc", "/api/v1/iptv/channels.m3u?api_key=***&v=abc")]
+    [InlineData("GET /api/v1/iptv/guide.xml?API_KEY=0123456789 responded 401", "GET /api/v1/iptv/guide.xml?API_KEY=*** responded 401")]
+    [InlineData("/a%3Fapi_key%3D0123456789", "/a%3Fapi_key%3D***")]
+    [InlineData("?api_key=", "?api_key=***")]
+    [InlineData("?xapi_key=keep&api_keys=keep", "?xapi_key=keep&api_keys=keep")]
+    public void Masks_the_whole_api_key_query_value(string input, string expected) =>
+        Assert.Equal(expected, LogMasking.Apply(input));
+
     [Fact]
     public void Enricher_masks_nested_properties()
     {

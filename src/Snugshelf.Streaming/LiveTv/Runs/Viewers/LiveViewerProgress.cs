@@ -45,30 +45,44 @@ public sealed class LiveViewerProgress(
             LiveProgram? program;
             await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
                 program = await LivePrograms.AtAsync(db, channelId, at, cancellationToken).ConfigureAwait(false);
-            if (program is { Role: ProgramRole.Content, ItemId: { } itemId })
-            {
-                var position = program.PositionAt(at);
-                if (open is { } sessionId && state.Current?.Id == program.Id)
-                {
-                    var reported = await registry.ReportProgressAsync(sessionId, userId, position, paused, cancellationToken).ConfigureAwait(false);
-                    if (reported.Value is { State: not SessionState.Ended })
-                        await NotifyAsync(new PlaybackProgress(sessionId, userId, itemId, registry.Find(sessionId)?.MediaVersionId, position, paused, Stopped: false),
-                            cancellationToken).ConfigureAwait(false);
-                    return reported;
-                }
-                if (state.LastContent?.Id == program.Id && state.LastContentSessionId is { } endedId)
-                {
-                    await NotifyAsync(new PlaybackProgress(endedId, userId, itemId, state.LastContentVersionId, position, paused, Stopped: false),
-                        cancellationToken).ConfigureAwait(false);
-                }
-            }
-            return await sessions.ViewAsync(state.View(open), cancellationToken).ConfigureAwait(false);
+            return await ApplyAsync(state, open, program, at, paused, cancellationToken).ConfigureAwait(false)
+                ?? await sessions.ViewAsync(state.View(open), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             state.Gate.Release();
         }
     }
+
+    /// <summary>
+    /// The write of a progress at <paramref name="at"/> on <paramref name="program"/> (the program covering it), under the
+    /// viewer's lock: the register's answer at the current content program, else <c>null</c> (sinks only at the last
+    /// content program, nothing otherwise). Also the server-derived progress of IPTV viewers (<see cref="LiveViewerAdvance"/>).
+    /// </summary>
+    internal async Task<PlaybackResult<SessionView>?> ApplyAsync(LiveViewerState state, Guid? open, LiveProgram? program, DateTimeOffset at,
+        bool paused, CancellationToken cancellationToken)
+    {
+        if (program is not { Role: ProgramRole.Content, ItemId: { } itemId })
+            return null;
+        var position = program.PositionAt(at);
+        if (open is { } sessionId && state.Current?.Id == program.Id)
+        {
+            var reported = await registry.ReportProgressAsync(sessionId, state.UserId, position, paused, cancellationToken).ConfigureAwait(false);
+            if (reported.Value is { State: not SessionState.Ended })
+                await NotifyAsync(new PlaybackProgress(sessionId, state.UserId, itemId, registry.Find(sessionId)?.MediaVersionId, position, paused, Stopped: false),
+                    cancellationToken).ConfigureAwait(false);
+            return reported;
+        }
+        if (state.LastContent?.Id == program.Id)
+            await NotifyEndedAsync(state, position, paused, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    /// <summary>Sinks only: a progress of the last content program with its ended session.</summary>
+    internal Task NotifyEndedAsync(LiveViewerState state, long position, bool paused, CancellationToken cancellationToken) =>
+        state is { LastContent.ItemId: { } itemId, LastContentSessionId: { } endedId }
+            ? NotifyAsync(new PlaybackProgress(endedId, state.UserId, itemId, state.LastContentVersionId, position, paused, Stopped: false), cancellationToken)
+            : Task.CompletedTask;
 
     private async Task NotifyAsync(PlaybackProgress progress, CancellationToken cancellationToken)
     {

@@ -28,7 +28,9 @@ public static class LiveHlsModule
         services.AddSingleton<IShutdownStep, LiveRunShutdownStep>();
         services.AddHostedService<LiveRunSweeper>();
         // Never TryAdd: the stitch module registers its handler for the same service type first, the dispatch takes the last of a mode.
-        services.AddSingleton<IChannelPlayHandler, LiveHlsPlayHandler>();
+        services.AddSingleton<LiveHlsPlayHandler>();
+        services.AddSingleton<IChannelPlayHandler>(sp => sp.GetRequiredService<LiveHlsPlayHandler>());
+        services.AddSingleton<LiveIptvTuneIn>();
         return services;
     }
 }

@@ -39,7 +39,12 @@
     "invalid": "Nicht mehr gültig",
     "delete": "Löschen",
     "deleteFor": "API-Schlüssel {{name}} löschen",
-    "confirmDelete": "„{{name}}“ jetzt löschen"
+    "confirmDelete": "„{{name}}“ jetzt löschen",
+    "iptvHint": "IPTV-Apps brauchen diese beiden Adressen. Jede App, die gleichzeitig abspielt, braucht einen eigenen Schlüssel. Die Adressen enthalten den Schlüssel, halte sie genauso geheim.",
+    "iptvPlaylist": "Senderliste (M3U)",
+    "iptvGuide": "Programmübersicht (XMLTV)",
+    "copyPlaylist": "Senderliste kopieren",
+    "copyGuide": "Programmübersicht kopieren"
   },
   "link": {
     "title": "Gerät verbinden",
