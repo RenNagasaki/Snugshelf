@@ -186,6 +186,26 @@ const realDeps: StitchDeps = {
   },
 };
 
+async function playRefusal(video: HTMLVideoElement): Promise<string | null> {
+  try {
+    await video.play();
+    return null;
+  } catch (error) {
+    const name = (error as { name?: unknown } | null)?.name;
+    return typeof name === 'string' ? name : 'unknown';
+  }
+}
+
+const haveFutureData = 3;
+
+function onceCanPlay(video: HTMLVideoElement, callback: () => void) {
+  if (video.readyState >= haveFutureData) {
+    callback();
+    return;
+  }
+  video.addEventListener('canplay', callback, { once: true });
+}
+
 /**
  * Stitch engine (D-7 and D-12 of plan `m6-stitch`): two `<video>` elements, the visible one and the standby one that
  * holds the preloaded next program; one normal session per program, swapped at the out-point.
@@ -480,21 +500,32 @@ class StitchEngine {
     this.mediaEngines.delete(video);
   }
 
-  private async playVisible(): Promise<void> {
+  /**
+   * Plays the visible element. A refused autoplay retries muted, an aborted play() (a load interrupted it) retries once
+   * the element can play; any other or repeated refusal reports paused, so Resume plays it with the user's gesture.
+   */
+  private async playVisible(afterAbort = false): Promise<void> {
     const video = this.visible;
-    try {
-      await video.play();
-    } catch (error) {
-      const refused = (error as { name?: unknown } | null)?.name === 'NotAllowedError';
-      if (this.halted || video !== this.visible || this.paused || !refused || video.muted) return;
+    let refusal = await playRefusal(video);
+    if (refusal === null || this.playSuperseded(video)) return;
+    if (refusal === 'AbortError' && !afterAbort) {
+      onceCanPlay(video, () => {
+        if (!this.playSuperseded(video)) void this.playVisible(true);
+      });
+      return;
+    }
+    if (refusal === 'NotAllowedError' && !video.muted) {
       this.setMuted(true);
       this.overlay.dispatchEvent(new CustomEvent(stitchMutedEvent, { detail: { muted: true } }));
-      try {
-        await video.play();
-      } catch {
-        // stays paused, the page offers pause/resume
-      }
+      refusal = await playRefusal(video);
+      if (refusal === null || this.playSuperseded(video)) return;
     }
+    console.warn('stitch: play() refused', refusal);
+    this.pause();
+  }
+
+  private playSuperseded(video: HTMLVideoElement): boolean {
+    return this.halted || video !== this.visible || this.paused;
   }
 
   private setMuted(muted: boolean) {

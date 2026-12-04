@@ -337,6 +337,12 @@ function setup(options: SetupOptions = {}) {
 
 type Harness = ReturnType<typeof setup>;
 
+function firstVideo(h: Harness): FakeVideo {
+  const video = h.videos[0];
+  if (video === undefined) throw new Error('no video');
+  return video;
+}
+
 async function started(options: SetupOptions = {}): Promise<Harness> {
   const harness = setup(options);
   await harness.engine.start();
@@ -888,14 +894,80 @@ describe('autoplay, mute and stop', () => {
     const h = setup();
     const events: unknown[] = [];
     stitchOverlayOf(h.engine)?.addEventListener(stitchMutedEvent, (e) => events.push((e as CustomEvent).detail));
-    const first = h.videos[0];
-    if (first === undefined) throw new Error('no video');
+    const first = firstVideo(h);
     first.rejectPlay = 'NotAllowedError';
     await h.engine.start();
     expect(h.visible().playCalls).toBe(2);
     expect(h.visible().el.muted).toBe(true);
     expect(h.standby().el.muted).toBe(true);
     expect(events).toEqual([{ muted: true }]);
+  });
+
+  it('an aborted play retries once the element can play and then plays', async () => {
+    const h = setup();
+    const first = firstVideo(h);
+    first.rejectPlay = 'AbortError';
+    await h.engine.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.visible().playCalls).toBe(1);
+    expect(h.log).toEqual(['program 1']);
+
+    h.visible().el.dispatchEvent(new Event('canplay'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.visible().playCalls).toBe(2);
+    expect(h.visible().el.muted).toBe(false);
+    expect(h.log).toEqual(['program 1', 'firstFrame', 'state playing 0']);
+  });
+
+  it('a second abort after canplay reports paused with the cause, and resume plays', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const h = setup();
+    const video = firstVideo(h);
+    video.rejectPlay = 'AbortError';
+    await h.engine.start();
+    video.rejectPlay = 'AbortError';
+    video.el.dispatchEvent(new Event('canplay'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.log).toEqual(['program 1', 'state paused 0']);
+    expect(warn).toHaveBeenCalledWith('stitch: play() refused', 'AbortError');
+
+    await h.engine.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.visible().playCalls).toBe(3);
+    expect(h.log).toContain('firstFrame');
+    expect(h.log.at(-1)).toBe('state playing 0');
+    warn.mockRestore();
+  });
+
+  it('a play refused for another reason reports paused without a retry', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const h = setup();
+    const video = firstVideo(h);
+    video.rejectPlay = 'NotSupportedError';
+    await h.engine.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playCalls).toBe(1);
+    expect(h.log).toEqual(['program 1', 'state paused 0']);
+    expect(warn).toHaveBeenCalledWith('stitch: play() refused', 'NotSupportedError');
+    warn.mockRestore();
+  });
+
+  it('a refused autoplay that stays refused muted reports paused', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const h = setup();
+    const video = firstVideo(h);
+    const play = video.el.play.bind(video.el);
+    video.el.play = () => {
+      video.rejectPlay = 'NotAllowedError';
+      return play();
+    };
+    await h.engine.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playCalls).toBe(2);
+    expect(video.el.muted).toBe(true);
+    expect(h.log).toEqual(['program 1', 'state paused 0']);
+    expect(warn).toHaveBeenCalledWith('stitch: play() refused', 'NotAllowedError');
+    warn.mockRestore();
   });
 
   it('setMuted mutes both elements', async () => {
