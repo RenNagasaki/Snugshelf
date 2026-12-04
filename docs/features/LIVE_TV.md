@@ -368,18 +368,17 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   - `ProgressSink` writes `UserItemState` and at most one `PlayEvent` per session (unique index
     `IX_PlayEvent_PerSession`).
   - A session whose start position is already past `Playback:WatchedPercent` never writes an event
-    (`Snugshelf.Streaming/Progress/ProgressSink.cs`, start-past-threshold rule). As built since wave 0e: the start
-    position is `max(stored UserItemState position, PlaybackSession.PositionTicks)`, both read once at the first report
-    the sink sees for the session. `PlaybackSession.PositionTicks` is the decide's `positionTicks ?? 0` until the write
+    (`Snugshelf.Streaming/Progress/ProgressSink.cs`, start-past-threshold rule). As built since wave 0e and D140: the
+    start position is `PlaybackSession.PositionTicks`, read once at the first report the sink sees for the session; the
+    stored `UserItemState` position does not count (D140). `PlaybackSession.PositionTicks` is the decide's `positionTicks ?? 0` until the write
     buffer flushes the first report; when the sink sees the session for the first time after a host restart or a prune
     of its memory (`Playback:StreamIdleHours`), it is the last flushed position. So a session that starts past the
-    threshold (channel tune-in, no stored position) never writes a `PlayEvent`, while a restart from 0 with a stored
-    position below the threshold, a resume, a seek over the threshold and a track change still count. Clients pass the
-    resume point as `positionTicks` on `decide` (the WebUI does).
+    threshold (channel tune-in, or a resume past it) never writes a `PlayEvent`, while a restart from 0 (whatever the
+    stored position, also one past the threshold from the history import), a resume below the threshold, a seek over
+    the threshold and a track change still count. Clients pass the resume point as `positionTicks` on `decide` (the
+    WebUI does); `decide` without it starts at 0 and counts like a restart.
   - Accepted limitation: a watched write that failed before a host restart is not caught up, because the session row
-    then holds the last flushed position at or above the threshold. Known and unchanged: a stored position at or above
-    the threshold (only reachable through the history import) blocks the event also for a restart from 0 (ROADMAP
-    Backlog).
+    then holds the last flushed position at or above the threshold.
 - **Transcoding:** `TranscodeManager` runs one FFmpeg per session, keyed by `sessionId` with folder
   `/transcode/{sessionId}`, idle stop after 60 s, VOD playlists only. Nothing shares a run between viewers.
 

@@ -20,8 +20,7 @@ namespace Snugshelf.Streaming.Progress;
 /// Gesehen-Übergang <c>item-state</c> für Item, Staffel und Serie.
 /// <list type="bullet">
 /// <item>Event on the first report at or past the threshold that has none yet, unless the session started at or past it
-/// (start position = max(stored position, session <c>PositionTicks</c>) at the first report the sink sees per session,
-/// wave 0e D-8) or the user has a <c>Manual</c> event on the item since <c>StartedAt</c> (M-7). A failed write is caught
+/// (start position = session <c>PositionTicks</c> at the first report the sink sees per session, wave 0e D-8, D140) or the user has a <c>Manual</c> event on the item since <c>StartedAt</c> (M-7). A failed write is caught
 /// up by the next report.</item>
 /// <item>Event als eigener <c>SaveChanges</c> ohne äußere Transaktion. Eine Verletzung des Unique-Index je Session erkennt
 /// ein frischer Kontext (<c>AnyAsync</c>), ohne Provider-Typen und ohne Raw SQL.</item>
@@ -183,21 +182,20 @@ public sealed partial class ProgressSink(
     }
 
     /// <summary>
-    /// Start position of the session (D-8): max(stored position, session <c>PositionTicks</c>), read once at the first
-    /// report the sink sees for the session. The session row holds the decide's start until the first flush, after a
-    /// restart or prune the last flushed position.
+    /// Start position of the session (D-8, D140): the session's <c>PositionTicks</c>, read once at the first report the
+    /// sink sees for the session. The session row holds the decide's start until the first flush, after a restart or
+    /// prune the last flushed position. The stored resume point does not count: below the threshold it cannot change the
+    /// outcome, at or past it only the history import writes it, and a restart from 0 must still count.
     /// </summary>
     private static async Task<long> StartPositionAsync(SnugshelfDbContext db, PlaybackProgress progress, SessionMemory memory, CancellationToken cancellationToken)
     {
         if (memory.StartPosition is { } known)
             return known;
-        var stored = await db.UserItemStates.AsNoTracking().Where(s => s.UserId == progress.UserId && s.ItemId == progress.ItemId)
-            .Select(s => s.PositionTicks).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var sessionId = progress.SessionId;
         var session = await db.PlaybackSessions.AsNoTracking().Where(s => s.Id == sessionId).Select(s => s.PositionTicks)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         lock (memory.Gate)
-            memory.StartPosition ??= Math.Max(stored, session);
+            memory.StartPosition ??= session;
         return memory.StartPosition.Value;
     }
 

@@ -157,10 +157,11 @@ public sealed class ProgressTests(PostgresFixture postgres)
             db.UserItemStates.Add(new UserItemState { UserId = adminId, ItemId = media.ItemId, PositionTicks = Minutes(92) });
             await db.SaveChangesAsync(Ct);
         }
-        var decided = await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct);
+        // D140: a resume declares its start; decide without positionTicks starts at 0.
+        var sessionId = await DecideAtAsync(host, admin, media.ItemId, Minutes(92));
 
-        await PlaybackHarness.ProgressOkAsync(host, admin, decided.SessionId, Minutes(92), paused: false, Ct);
-        await PlaybackHarness.ProgressOkAsync(host, admin, decided.SessionId, Minutes(96), paused: false, Ct);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(92), paused: false, Ct);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(96), paused: false, Ct);
 
         Assert.Empty(await EventsAsync(host, adminId, media.ItemId, Ct));
         Assert.False((await StateAsync(host, adminId, media.ItemId, Ct))!.Watched);
@@ -244,6 +245,25 @@ public sealed class ProgressTests(PostgresFixture postgres)
         await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(95), paused: false, Ct);
 
         Assert.Equal(sessionId, Assert.Single(await EventsAsync(host, adminId, itemId, Ct)).PlaybackSessionId);
+    }
+
+    /// <summary>D140: only the history import (Plex <c>viewOffset</c>) stores a position at or past the threshold.</summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task With_an_imported_position_past_the_threshold_a_restart_from_zero_writes_exactly_one_event(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var (adminId, itemId) = await MovieWithStoredPositionAsync(host, admin, Threshold(host) + Minutes(1));
+        var sessionId = await DecideAtAsync(host, admin, itemId, 0);
+
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(30), paused: false, Ct);
+        await PlaybackHarness.ProgressOkAsync(host, admin, sessionId, Minutes(95), paused: false, Ct);
+
+        var played = Assert.Single(await EventsAsync(host, adminId, itemId, Ct));
+        Assert.Equal((PlayOrigin.Session, (Guid?)sessionId), (played.Origin, played.PlaybackSessionId));
+        var state = (await StateAsync(host, adminId, itemId, Ct))!;
+        Assert.Equal((true, 0L), (state.Watched, state.PositionTicks));
     }
 
     [Theory]
