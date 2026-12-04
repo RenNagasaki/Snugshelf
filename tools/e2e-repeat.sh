@@ -36,7 +36,7 @@ die() { echo "e2e-repeat: ERROR: $*" >&2; exit 3; }
 log() { echo "e2e-repeat: $*"; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LABEL_KEY=snugshelf.e2e-repeat.run
+RUN_LABEL=snugshelf.e2e-repeat.run
 PLATFORM=linux/amd64
 LAN_PLACEHOLDER=http://192.0.2.1:9/
 
@@ -85,14 +85,14 @@ check_endpoint() {
 
 remove_run() {
   local id="$1" ids
-  ids="$(docker ps -aq --filter "label=$LABEL_KEY=$id")" || true
+  ids="$(docker ps -aq --filter "label=$RUN_LABEL=$id")" || true
   # shellcheck disable=SC2086
   [ -z "$ids" ] || docker rm -f -v $ids >/dev/null || true
-  ids="$(docker network ls -q --filter "label=$LABEL_KEY=$id")" || true
+  ids="$(docker network ls -q --filter "label=$RUN_LABEL=$id")" || true
   # shellcheck disable=SC2086
   [ -z "$ids" ] || docker network rm $ids >/dev/null || true
   if [ "${2:-remove-image}" = remove-image ]; then
-    ids="$(docker image ls -q --filter "label=$LABEL_KEY=$id" | sort -u)" || true
+    ids="$(docker image ls -q --filter "label=$RUN_LABEL=$id" | sort -u)" || true
     # shellcheck disable=SC2086
     [ -z "$ids" ] || docker rmi -f $ids >/dev/null || true
   fi
@@ -129,7 +129,7 @@ SETUP_TOKEN="e2e-setup-token-$RUN"
 BUILT_IMAGE=
 APPS=("$APP_PREFIX")
 [ "$LAN" = 0 ] || APPS+=("$APP_LAN")
-LABELS=(--label "$LABEL_KEY=$RUN" --label docker-host.keep=true)
+LABELS=(--label "$RUN_LABEL=$RUN" --label docker-host.keep=true)
 
 cleanup() {
   local code=$?
@@ -165,7 +165,7 @@ fi
 if [ -z "$IMAGE" ]; then
   BUILT_IMAGE="snugshelf-e2e-repeat:$RUN"
   log "building $BUILT_IMAGE ($PLATFORM) from the working tree"
-  docker build --platform "$PLATFORM" --label "$LABEL_KEY=$RUN" -t "$BUILT_IMAGE" "$ROOT" || die "image build failed"
+  docker build --platform "$PLATFORM" --label "$RUN_LABEL=$RUN" -t "$BUILT_IMAGE" "$ROOT" || die "image build failed"
   IMAGE="$BUILT_IMAGE"
 fi
 
