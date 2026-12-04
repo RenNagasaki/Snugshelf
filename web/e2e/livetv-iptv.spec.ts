@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { saved, signInForToken } from './helpers';
 import { createChannel, livetvAdmin, livetvMediaReady, readLivetvSetup } from './livetv';
 
@@ -100,12 +100,16 @@ test('IPTV: key from /devices, M3U and XMLTV from its URLs, the stream URL plays
 
     const streamUrl = streamOf(m3u, stitching)?.url ?? '';
     // MaxActiveChannels is 2 on the E2E servers and other livetv specs may hold runs: wait out 429 livetv.capacity.
+    // The guide above also counts the dead-air rows from before the schedule job: wait out 503 channel.schedule_pending.
+    const retryLater = async (response: APIResponse) =>
+      response.status() === 429
+      || (response.status() === 503 && ((await response.json()) as { code?: string }).code === 'channel.schedule_pending');
     let tuned = await request.get(streamUrl, { maxRedirects: 0 });
     await expect
       .poll(async () => {
-        if (tuned.status() === 429) tuned = await request.get(streamUrl, { maxRedirects: 0 });
+        if (await retryLater(tuned)) tuned = await request.get(streamUrl, { maxRedirects: 0 });
         return tuned.status();
-      }, { message: 'tune-in answers 302 once a channel run is free', timeout: 90_000, intervals: [2_000] })
+      }, { message: 'tune-in answers 302 once a channel run is free and the schedule applies', timeout: 90_000, intervals: [2_000] })
       .toBe(302);
     const location = tuned.headers().location;
     expect(location).toMatch(new RegExp(`^${escapeRegExp(new URL('api/v1/live/', baseURL).href)}${stitching.id}/[^/]+/[^/]+/live\\.m3u8$`));
