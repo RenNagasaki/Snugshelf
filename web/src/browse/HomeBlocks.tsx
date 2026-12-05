@@ -281,7 +281,7 @@ export function FreshShelf({ hubs, libraries }: { readonly hubs: readonly Hub[];
           key={hub.libraryId ?? 'all'}
           hub={hub}
           level={3}
-          title={hub.libraryId === null ? t('home.fresh') : (libraries.get(hub.libraryId) ?? t('home.fresh'))}
+          title={hub.libraryId === null ? t('home.fresh') : (libraries.get(hub.libraryId) ?? '')}
         />
       ))}
     </section>

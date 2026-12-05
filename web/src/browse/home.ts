@@ -12,6 +12,11 @@ export function freshHubs(hubs: readonly Hub[]): Hub[] {
   return hubs.filter((h) => h.key === recentlyAddedKey && h.items.length > 0);
 }
 
+/** Hubs whose library the page can name; a library-scoped row without its name would repeat the section title. */
+export function namedHubs(hubs: readonly Hub[], libraries: ReadonlyMap<string, string>): Hub[] {
+  return hubs.filter((h) => h.libraryId === null || libraries.has(h.libraryId));
+}
+
 /** Karussell „Neu auf deinem Regal“: die Karten des Hubs `featured` (D121). */
 export function featuredCards(hubs: readonly Hub[]): ItemCard[] {
   return hubs.find((h) => h.key === featuredKey)?.items ?? [];

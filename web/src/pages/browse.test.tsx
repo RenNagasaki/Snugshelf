@@ -7,16 +7,17 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { itemKeys } from '../ui/items';
 import { BrowseHomePage } from './browse';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderHome(libraries: unknown[]) {
+function renderHome(libraries: unknown[] | Promise<unknown[]>, hubs: unknown[] = []) {
   const fetch = (request: Request) => {
     const path = new URL(request.url).pathname;
-    if (path === '/api/v1/libraries') return Promise.resolve(json(libraries));
+    if (path === '/api/v1/libraries') return Promise.resolve(libraries).then((l) => json(l));
     if (path === '/api/v1/users/me') return Promise.resolve(json({ id: 'u1', name: 'anna' }));
-    if (path === '/api/v1/home') return Promise.resolve(json({ hubs: [] }));
+    if (path === '/api/v1/home') return Promise.resolve(json({ hubs }));
     return Promise.resolve(json({}, 501));
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
@@ -57,5 +58,49 @@ describe('home page with clips libraries', () => {
     await waitFor(() => { expect(client.getQueryState(['libraries'])?.status).toBe('success'); });
     expect(await screen.findByText('Welcome, anna')).toBeDefined();
     expect(screen.queryByText('No libraries set up yet.')).toBeNull();
+  });
+});
+
+const movie = (id: string, libraryId: string) => ({
+  id,
+  libraryId,
+  kind: 'movie',
+  title: id,
+  year: null,
+  indexNumber: null,
+  parentIndexNumber: null,
+  showId: null,
+  showTitle: null,
+  poster: null,
+  userState: { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null },
+});
+
+describe('home page while the libraries are still loading', () => {
+  it('names no row like its section and shows the rows with their library names once loaded', async () => {
+    let resolveLibraries: (libraries: unknown[]) => void = () => undefined;
+    const libraries = new Promise<unknown[]>((resolve) => { resolveLibraries = resolve; });
+    const client = renderHome(libraries, [
+      { key: 'recently-added', libraryId: 'lib-m', items: [movie('m1', 'lib-m')] },
+      { key: 'recently-added', libraryId: 'lib-s', items: [movie('m2', 'lib-s')] },
+    ]);
+    await waitFor(() => { expect(client.getQueryState(itemKeys.home())?.status).toBe('success'); });
+
+    expect(screen.queryAllByRole('region')).toEqual([]);
+
+    resolveLibraries([
+      { id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null },
+      { id: 'lib-s', name: 'Shows', type: 'shows', deletingAt: null },
+    ]);
+    expect(await screen.findByRole('region', { name: 'Movies' })).toBeDefined();
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies', 'Shows']);
+  });
+
+  it('drops the row of a library it cannot name', async () => {
+    renderHome([{ id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null }], [
+      { key: 'recently-added', libraryId: 'lib-m', items: [movie('m1', 'lib-m')] },
+      { key: 'recently-added', libraryId: 'lib-gone', items: [movie('m2', 'lib-gone')] },
+    ]);
+    expect(await screen.findByRole('region', { name: 'Movies' })).toBeDefined();
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies']);
   });
 });

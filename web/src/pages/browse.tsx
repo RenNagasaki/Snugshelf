@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks';
-import { continueCards, featuredCards, featuredKey, freshHubs, homeShape, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
+import { continueCards, featuredCards, featuredKey, freshHubs, homeShape, namedHubs, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
 import { HomeSkeleton } from '../browse/HomeSkeleton';
 import { HomeHubs } from '../browse/HomeHubs';
 import { homeQuery } from '../browse/queries';
@@ -28,13 +28,16 @@ export function BrowseHomePage() {
   const libraries = useLibraries();
   const appearance = useAppearance();
   const home = useQuery(homeQuery(api));
-  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
-  const names = new Map(visible.map((l) => [l.id, l.name]));
+  const visible = useMemo(() => (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l)), [libraries.data]);
+  const names = useMemo(() => new Map(visible.map((l) => [l.id, l.name])), [visible]);
   const shelves = useShelves(me.data?.id);
-  const hubs = useMemo(() => shelfHubs(home.data?.hubs ?? [], shelves.choice), [home.data, shelves.choice]);
+  const loaded = home.data !== undefined && libraries.data !== undefined;
+  const hubs = useMemo(
+    () => (loaded ? namedHubs(shelfHubs(home.data.hubs, shelves.choice), names) : []),
+    [loaded, home.data, shelves.choice, names],
+  );
   const homeHero = (appearance.data?.homeHero ?? readCachedAppearance().homeHero) && isShelfOn(shelves.choice, featuredKey);
   const featured = homeHero ? featuredCards(hubs) : [];
-  const loaded = home.data !== undefined;
   useEffect(() => {
     if (loaded) rememberHomeShape(homeShape(hubs, homeHero));
   }, [loaded, hubs, homeHero]);
@@ -43,7 +46,8 @@ export function BrowseHomePage() {
       <h2 className="home-welcome">{t('home.welcome', { name: me.data?.name ?? '' })}</h2>
       {libraries.isSuccess && visible.length === 0 && <p>{t('home.empty')}</p>}
       {home.isError && <ErrorText error={home.error} />}
-      {home.isPending && <HomeSkeleton shape={readHomeShape(homeHero)} />}
+      {libraries.isError && <ErrorText error={libraries.error} />}
+      {(home.isPending || libraries.isPending) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
       <HomeCarousel cards={featured} />
       <ContinueWatching cards={continueCards(hubs)} />
       <FreshShelf hubs={freshHubs(hubs)} libraries={names} />
