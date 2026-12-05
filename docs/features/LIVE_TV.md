@@ -19,7 +19,7 @@ Product decisions: D135 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md); milesto
 - **Playback:** two modes, chosen per server default and overridable per channel. Client stitching plays normal
   sessions one after another. Live HLS is one shared FFmpeg stream per channel and profile.
 - **History:** watching counts like normal playback; clips never write history.
-- **Extras:** EPG grid, now/next overlay with channel switching, and M3U/XMLTV once the M5 API keys exist.
+- **Extras:** EPG grid, channel switching in the player (no now/next overlay since D142, the programs list shows the schedule), and M3U/XMLTV once the M5 API keys exist.
 
 ## Glossary (binding from wave 0 on)
 
@@ -696,7 +696,7 @@ session that is not `Preloaded`; a **run slot** is one shared channel run counte
   response mode through `LiveEngineFactory` (`web/src/livetv-player/engine.ts`) and shows every state; it owns re-play
   on `revoked`, the end states, pause/resume and "Back to live" (shown in `timeshift` with `canGoLive`). Since D141
   (plan `unified-player`) the page uses the shared controls of the normal player (section "Unified player"); `LiveChrome`
-  keeps now/next, the logo overlay, the stitch subtitles and the auto-mute notice and renders no buttons.
+  keeps the logo overlay, the stitch subtitles and the auto-mute notice and renders no buttons.
   Measurement attributes for the exit criterion: `data-shown-at`, `data-sampled-at`, `data-first-frame-at`,
   `data-play-requested-at`, updated together.
 - **E2E:** projects `<run>-livetv-setup` (after `<run>-cleanup`, one library on a sibling media folder),
@@ -908,11 +908,12 @@ web in `web/src/livetv-player/stitch.ts` and `LiveChrome.tsx`. It builds on "Dec
   - **Start order:** a tune-in (also after channel up or a re-tune) calls `play()` only on the first `canplay` outside
     a seek, else on the next `seeked`, like live HLS: on Linux WebKit a `play()` overlapping the hls.js start seek was
     refused with `NotSupportedError` and the page closed (E2E, 2026-12-05). Resume keeps its direct `play()` (user gesture).
-- **Chrome (`LiveChrome.tsx`):** live badge, now/next overlay (content programs only; folded "now" of the channel
-  summary during a filler; in `timeshift` the engine's program), channel up/down by number with wrap
-  (`ArrowUp`/`PageUp`, `ArrowDown`/`PageDown`), `m` mute, `i` now/next, no seek bar and no second pause control.
+- **Chrome (`LiveChrome.tsx`):** live badge, channel up/down by number with wrap (`ArrowUp`/`PageUp`,
+  `ArrowDown`/`PageDown`), `m` mute, no seek bar and no second pause control (the now/next overlay and its `i` key of
+  this wave were removed by D142).
   Superseded by D141 (section "Unified player"): buttons, keys and the badge moved to the shared controls of the page;
-  client stitching shows a non-interactive progress of the running program instead of a seek bar.
+  client stitching shows a non-interactive progress of the running program instead of a seek bar. D142 removed now/next
+  and the `i` key.
   Subtitles: `SubtitleOverlay` portaled into the stitch overlay, remounted per session; the engine adds the text
   `<track>` elements of the decision; image subtitles are burned in by the transcode path. Texts below
   `livetvPlayer.chrome.*` in `livetv-player.json`.
@@ -1533,8 +1534,8 @@ and the shared controls of the normal player (`web/src/player/PlayerControls.tsx
   of the running program instead of a seek bar, no +/-10 s, no picture in picture; `setVolume` applies to both video
   elements and to every element loaded after a swap.
 - **Both modes:** play/pause (engine pause and resume, timeshift as before), volume slider and mute (the stitch
-  auto-mute keeps working, the volume carries over to the next channel), channel down/up buttons and keys, now/next
-  (opens with the shared controls, `i` and the info button; closes when they idle), live badge in the top bar while live, time text
+  auto-mute keeps working, the volume carries over to the next channel), channel down/up buttons and keys (no now/next overlay, no
+  info button and no `i` key since D142: the programs list shows the schedule), live badge in the top bar while live, time text
   "LIVE" plus the shown time while live, else the distance behind live. No quality and no audio/subtitle choice
   (developer decision 2026-12-05). The queue button `Sendungen`/"Programs" lists the channel's guide groups from the
   full hour 2 h before to the full hour 7 h after the current hour on the server clock (not pickable, running one

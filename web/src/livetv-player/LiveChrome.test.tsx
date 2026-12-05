@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, useParams } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
@@ -15,7 +15,6 @@ import {
   logoTickMs,
   logoVisible,
   neighbourChannel,
-  nowNextShowMs,
   type ChannelSummary,
   type ChannelView,
   type LiveChromeProps,
@@ -43,7 +42,6 @@ const program = (
 const movieA = program(7, 'Movie A', '2026-12-02T20:05:00Z', '2026-12-02T21:30:00Z');
 const bumper = program(8, 'Bumper', '2026-12-02T21:30:00Z', '2026-12-02T21:30:03Z', 'postRoll');
 const movieB = program(9, 'Movie B', '2026-12-02T21:30:03Z', '2026-12-02T23:00:00Z');
-const liveShow = program(12, 'Live Show', '2026-12-02T23:00:00Z', '2026-12-03T00:00:00Z');
 
 const summary = (id: string, number: number, now: ProgramView | null = null, next: ProgramView | null = null): ChannelSummary => ({
   id,
@@ -85,16 +83,11 @@ const channelView = (overrides: Partial<ChannelView> = {}): ChannelView => ({
   ...overrides,
 });
 
-/** Times as the chrome shows them: local `HH:mm`, computed independently of `Intl`. */
-const hhmm = (iso: string) => {
-  const date = new Date(iso);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-};
 
 type ChromeState = Omit<LiveChromeProps, 'channelId'>;
-type ChromeInput = Pick<ChromeState, 'state' | 'engine' | 'engineState'> & Partial<ChromeState>;
+type ChromeInput = Pick<ChromeState, 'state' | 'engine'> & Partial<ChromeState>;
 
-const chromeDefaults = { controlsShown: false, showToken: 0, autoMuted: false, placement: { raised: false, offset: 0 } } as const;
+const chromeDefaults = { autoMuted: false, placement: { raised: false, offset: 0 } } as const;
 
 function store(initial: ChromeInput) {
   let value: ChromeState = { ...chromeDefaults, ...initial };
@@ -258,7 +251,6 @@ async function renderChrome(options: { channels: ChannelSummary[]; channel?: Cha
 const chrome = () => document.querySelector<HTMLElement>('.livetv-chrome');
 const text = (selector: string, scope: ParentNode = document) => scope.querySelector(selector)?.textContent ?? null;
 const live = (programState: ProgramView, next: ProgramView | null = null): LiveProgramState => ({ program: programState, next });
-const isOpen = (scope: ParentNode) => scope.querySelector('.livetv-nownext-overlay')?.classList.contains('is-open') ?? null;
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -327,117 +319,55 @@ describe('logoVisible', () => {
 });
 
 describe('LiveChrome', () => {
-  it('shows now from the engine and next from the summary with local times, and the raw program id', async () => {
-    await renderChrome({
+  it('sets the raw program id and refetches the channel list exactly once per program change, not on mount', async () => {
+    const { queryClient, update } = await renderChrome({
       channels: [summary('c1', 5, movieA, movieB)],
-      initial: { state: live(movieA, bumper), engine: null, engineState: 'playing' },
+      initial: { state: live(movieA, bumper), engine: null },
     });
+    let fetches = 0;
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ['livetv', 'channels'],
+      queryFn: () => {
+        fetches += 1;
+        return Promise.resolve([summary('c1', 5, movieA, movieB)]);
+      },
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await settle();
+    const initial = fetches;
     expect(chrome()?.dataset.programId).toBe('7');
-    expect(text('.livetv-nownext-now .livetv-nownext-label')).toBe('Now');
-    expect(text('.livetv-nownext-now .livetv-nownext-title')).toBe('Movie A');
-    expect(text('.livetv-nownext-now .livetv-nownext-time')).toBe(`${hhmm(movieA.startsAt)} - ${hhmm(movieA.endsAt)}`);
-    expect(text('.livetv-nownext-next .livetv-nownext-title')).toBe('Movie B');
-    expect(text('.livetv-nownext-next .livetv-nownext-time')).toBe(`${hhmm(movieB.startsAt)} - ${hhmm(movieB.endsAt)}`);
-  });
-
-  it('shows the no-program text for an empty title, a missing next and a non-content summary next', async () => {
-    const untitled = { ...movieA, title: '' };
-    const fallback = program(20, 'Off air', movieA.endsAt, '2026-12-02T22:00:00Z', 'fallback', null);
-    await renderChrome({
-      channels: [summary('c1', 5, untitled, fallback)],
-      initial: { state: live(untitled), engine: null, engineState: 'playing' },
-    });
-    expect(text('.livetv-nownext-now .livetv-nownext-title')).toBe('No program');
-    expect(text('.livetv-nownext-now .livetv-nownext-time')).toBeNull();
-    expect(text('.livetv-nownext-next .livetv-nownext-title')).toBe('No program');
-  });
-
-  it('during a post-roll shows the folded content title, refetches the channels and does not re-open the overlay', async () => {
-    const stitch = stitchEngine();
-    const { api, update } = await renderChrome({
-      channels: [summary('c1', 5, movieA, movieB)],
-      initial: { state: live(movieA, bumper), engine: stitch.engine, engineState: 'playing' },
-    });
-    expect(isOpen(stitch.overlay)).toBe(true);
-    await advance(nowNextShowMs - 1);
-    expect(isOpen(stitch.overlay)).toBe(true);
-    await advance(1);
-    expect(isOpen(stitch.overlay)).toBe(false);
-    const listCalls = api.calls.filter((path) => path === '/api/v1/channels').length;
 
     await update({ state: live(bumper, movieB) });
+    await settle();
     expect(chrome()?.dataset.programId).toBe('8');
-    expect(text('.livetv-nownext-now .livetv-nownext-title', stitch.overlay)).toBe('Movie A');
-    expect(isOpen(stitch.overlay)).toBe(false);
-    expect(api.calls.filter((path) => path === '/api/v1/channels')).toHaveLength(listCalls + 1);
+    expect(fetches).toBe(initial + 1);
 
-    api.data.channels = [summary('c1', 5, movieB, liveShow)];
-    await update({ state: live(movieB, liveShow) });
-    expect(text('.livetv-nownext-now .livetv-nownext-title', stitch.overlay)).toBe('Movie B');
-    expect(isOpen(stitch.overlay)).toBe(true);
-    expect(api.calls.filter((path) => path === '/api/v1/channels')).toHaveLength(listCalls + 2);
+    await update({ state: live(movieB, null) });
+    await settle();
+    expect(chrome()?.dataset.programId).toBe('9');
+    expect(fetches).toBe(initial + 2);
+    unsubscribe();
   });
 
-  it("in timeshift with a post-roll shows the engine's preceding content program, not the live summary", async () => {
-    const { update } = await renderChrome({
-      channels: [summary('c1', 5, liveShow, null)],
-      initial: { state: live(movieA, bumper), engine: null, engineState: 'timeshift' },
-    });
-    expect(text('.livetv-nownext-now .livetv-nownext-title')).toBe('Movie A');
-    expect(text('.livetv-nownext-next .livetv-nownext-title')).toBe('No program');
-
-    await update({ state: live(bumper, movieB) });
-    expect(text('.livetv-nownext-now .livetv-nownext-title')).toBe('Movie A');
-    expect(text('.livetv-nownext-next .livetv-nownext-title')).toBe('Movie B');
-  });
-
-  it('in timeshift with a filler and no content program seen shows the no-program text', async () => {
-    await renderChrome({
-      channels: [summary('c1', 5, liveShow, null)],
-      initial: { state: live(bumper, movieB), engine: null, engineState: 'timeshift' },
-    });
-    expect(text('.livetv-nownext-now .livetv-nownext-title')).toBe('No program');
-  });
-
-  it('re-opens the overlay on a new show token (info button, i key)', async () => {
+  it('renders no now/next overlay in either engine', async () => {
     const stitch = stitchEngine();
     const { update } = await renderChrome({
-      channels: [summary('c1', 5, movieA)],
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      channels: [summary('c1', 5, movieA, movieB)],
+      initial: { state: live(movieA, movieB), engine: stitch.engine },
     });
-    await advance(nowNextShowMs);
-    expect(isOpen(stitch.overlay)).toBe(false);
-    await update({ showToken: 1 });
-    expect(isOpen(stitch.overlay)).toBe(true);
-    await advance(nowNextShowMs - 1);
-    expect(isOpen(stitch.overlay)).toBe(true);
-    await advance(1);
-    expect(isOpen(stitch.overlay)).toBe(false);
+    expect(document.querySelector('.livetv-nownext')).toBeNull();
+    await update({ engine: fakeEngine().engine });
+    expect(document.querySelector('.livetv-nownext')).toBeNull();
   });
 
-  it('keeps the overlay open while the shared controls are shown', async () => {
-    const stitch = stitchEngine();
-    const { update } = await renderChrome({
-      channels: [summary('c1', 5, movieA)],
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
-    });
-    await update({ controlsShown: true });
-    await advance(nowNextShowMs * 2);
-    expect(isOpen(stitch.overlay)).toBe(true);
-    await update({ controlsShown: false });
-    expect(isOpen(stitch.overlay)).toBe(false);
-  });
-
-  it('renders now/next, logo and subtitles into the stitch overlay', async () => {
+  it('renders the logo into the stitch overlay', async () => {
     const stitch = stitchEngine();
     await renderChrome({
       channels: [summary('c1', 5, movieA)],
       channel: channelView({ logoUrl: 'api/v1/channels/c1/logo?v=1', logoMode: 'always', logoPosition: 'bottomLeft' }),
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      initial: { state: live(movieA), engine: stitch.engine },
     });
     const root = chrome() as HTMLElement;
-    expect(root.querySelector('.livetv-nownext')).toBeNull();
-    expect(stitch.overlay.querySelector('.livetv-nownext-overlay')).not.toBeNull();
     const loader = stitch.overlay.querySelector('img.livetv-logo-loader');
     expect(loader?.getAttribute('src')).toBe('/base/api/v1/channels/c1/logo?v=1');
     fireEvent.load(loader as Element);
@@ -449,16 +379,13 @@ describe('LiveChrome', () => {
     expect(root.querySelector('img')).toBeNull();
   });
 
-  it('renders now/next as an overlay in the chrome and neither logo nor subtitles for another engine', async () => {
+  it('renders neither logo nor subtitles for another engine', async () => {
     const other = fakeEngine();
     await renderChrome({
       channels: [summary('c1', 5, movieA)],
       channel: channelView({ logoUrl: 'api/v1/channels/c1/logo?v=1', logoMode: 'always' }),
-      initial: { state: live(movieA), engine: other.engine, engineState: 'playing' },
+      initial: { state: live(movieA), engine: other.engine },
     });
-    const root = chrome() as HTMLElement;
-    expect(text('.livetv-nownext-now .livetv-nownext-title', root)).toBe('Movie A');
-    expect(isOpen(root)).toBe(true);
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('.player-subtitles')).toBeNull();
   });
@@ -470,7 +397,7 @@ describe('LiveChrome', () => {
     const { update } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
       channel: channelView({ logoUrl: 'api/v1/channels/c1/logo?v=1', logoMode: 'intermittent' }),
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      initial: { state: live(movieA), engine: stitch.engine },
     });
     fireEvent.load(stitch.overlay.querySelector('img.livetv-logo-loader') as Element);
     await advance(logoTickMs);
@@ -499,7 +426,7 @@ describe('LiveChrome', () => {
     await renderChrome({
       channels: [summary('c1', 5, movieA)],
       channel: channelView({ logoUrl: 'api/v1/channels/c1/logo?v=1', logoMode: 'always' }),
-      initial: { state: live(bumper, movieB), engine: stitch.engine, engineState: 'playing' },
+      initial: { state: live(bumper, movieB), engine: stitch.engine },
     });
     fireEvent.load(stitch.overlay.querySelector('img.livetv-logo-loader') as Element);
     await advance(logoTickMs);
@@ -511,7 +438,7 @@ describe('LiveChrome', () => {
     const { api, queryClient } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
       channel: channelView({ logoUrl: 'api/v1/channels/c1/logo?v=1&sig=old', logoMode: 'always' }),
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      initial: { state: live(movieA), engine: stitch.engine },
     });
     fireEvent.load(stitch.overlay.querySelector('img.livetv-logo-loader') as Element);
     await settle();
@@ -591,7 +518,7 @@ describe('LiveChrome', () => {
       const stitch = stitchEngine({ video: first.video, decision: decision('s-1') });
       await renderChrome({
         channels: [summary('c1', 5, movieA)],
-        initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+        initial: { state: live(movieA), engine: stitch.engine },
       });
       expect(first.track.mode).toBe('hidden');
       act(() => {
@@ -618,7 +545,7 @@ describe('LiveChrome', () => {
       const stitch = stitchEngine({ video: first.video, decision: decision('s-1') });
       const { update } = await renderChrome({
         channels: [summary('c1', 5, movieA)],
-        initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+        initial: { state: live(movieA), engine: stitch.engine },
       });
       const box = () => stitch.overlay.querySelector<HTMLElement>('.player-subtitles');
       expect(box()?.classList.contains('is-raised')).toBe(false);
@@ -631,7 +558,7 @@ describe('LiveChrome', () => {
   it('shows the auto-muted notice while the page reports it', async () => {
     const { update } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
-      initial: { state: live(movieA), engine: null, engineState: 'playing' },
+      initial: { state: live(movieA), engine: null },
     });
     expect(screen.queryByRole('status')).toBeNull();
     await update({ autoMuted: true });
@@ -644,7 +571,7 @@ describe('LiveChrome', () => {
     const stitch = stitchEngine();
     await renderChrome({
       channels: [summary('c1', 5, movieA), summary('c2', 6)],
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      initial: { state: live(movieA), engine: stitch.engine },
     });
     expect(document.querySelectorAll('button')).toHaveLength(0);
     expect(document.querySelector('input')).toBeNull();

@@ -11,7 +11,6 @@ import { LiveTvPlayerPage, liveEngines, sampleIntervalMs, type LiveEngines } fro
 import type { DeviceProfile } from '../player/deviceProfile';
 import { formatTime } from '../livetv/time';
 import { idleMs } from '../player/stageControls';
-import { nowNextShowMs } from './LiveChrome';
 import { LiveEngineUnavailable, type ChannelPlayResponse, type LiveEngine, type LiveEngineFactory, type LiveEngineHost } from './engine';
 
 const profile = { containers: ['mp4'], video: [], audio: [], subtitles: { text: ['webvtt'], image: false } } as unknown as DeviceProfile;
@@ -457,7 +456,7 @@ describe('LiveTvPlayerPage: controls', () => {
     const { made } = await playingWith(stitchPlay);
     withProgram(made[0], '2026-12-02T12:00:00.000Z');
     await waitFor(() => {
-      expect(barButtons()).toEqual(['Pause', 'Channel down', 'Channel up', 'Mute', 'Show now and next', 'Programs', ...views]);
+      expect(barButtons()).toEqual(['Pause', 'Channel down', 'Channel up', 'Mute', 'Programs', ...views]);
     });
     expect(document.querySelector('.player-seek')).toBeNull();
     const progress = document.querySelector<HTMLProgressElement>('.player-progress');
@@ -546,41 +545,24 @@ describe('LiveTvPlayerPage: controls', () => {
     expect(barButtons()[0]).toBe('Pause');
   });
 
-  it('now/next follows the controls: open after tune-in, with movement, on i and the info button, closed once they idle', async () => {
-    const { made } = await playingWith(stitchPlay);
+  it.each([
+    { mode: 'stitching', play: stitchPlay },
+    { mode: 'live HLS', play: livePlay },
+  ])('$mode: no now/next overlay, also not on i, and the controls hide idleMs after the last movement', async ({ play }) => {
+    const { made } = await playingWith(play);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     withProgram(made[0], '2026-12-02T12:00:00.000Z');
-    const isOpen = () => document.querySelector('.livetv-nownext-overlay')?.classList.contains('is-open') ?? null;
-    const advance = (ms: number) => {
-      act(() => {
-        vi.advanceTimersByTime(ms);
-      });
-    };
-    fireEvent.pointerMove(stage() as HTMLElement);
-    expect(isOpen()).toBe(true);
-    advance(nowNextShowMs);
-    expect(isOpen()).toBe(false);
+    expect(document.querySelector('.livetv-nownext')).toBeNull();
+    fireEvent.keyDown(stage() as HTMLElement, { key: 'i' });
+    expect(document.querySelector('.livetv-nownext')).toBeNull();
 
     fireEvent.mouseEnter(stage() as HTMLElement);
     fireEvent.pointerMove(stage() as HTMLElement);
-    expect(isOpen()).toBe(true);
-    advance(idleMs);
-    expect(isOpen()).toBe(false);
-
-    fireEvent.keyDown(stage() as HTMLElement, { key: 'i' });
-    expect(isOpen()).toBe(true);
-    advance(nowNextShowMs);
-    expect(isOpen()).toBe(false);
-
-    const info = within(bar()).getByRole('button', { name: 'Show now and next' });
+    expect(stage()?.classList.contains('is-controls-shown')).toBe(true);
     act(() => {
-      info.focus();
+      vi.advanceTimersByTime(idleMs);
     });
-    fireEvent.click(info);
-    expect(isOpen()).toBe(true);
-    advance(nowNextShowMs);
-    expect(document.activeElement).toBe(info);
-    expect(isOpen()).toBe(false);
+    expect(stage()?.classList.contains('is-controls-shown')).toBe(false);
   });
 
   it('programs button: in page view it focuses the card, outside page view it opens the overlay, back to page closes it', async () => {
@@ -739,7 +721,7 @@ describe('LiveTvPlayerPage: channel keys', () => {
       expect(view.queries.getQueryData(['livetv', 'channels'])).toEqual(listedChannels);
     });
     await waitFor(() => {
-      expect(barButtons()).toEqual(['Pause', 'Mute', 'Show now and next', 'Programs', ...views]);
+      expect(barButtons()).toEqual(['Pause', 'Mute', 'Programs', ...views]);
     });
     expect(within(bar()).queryByRole('button', { name: 'Channel up' })).toBeNull();
     expect(within(bar()).queryByRole('button', { name: 'Channel down' })).toBeNull();

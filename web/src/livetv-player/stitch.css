@@ -59,45 +59,6 @@
   text-transform: uppercase;
 }
 
-.livetv-nownext {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.livetv-nownext p {
-  margin: 0;
-}
-
-.livetv-nownext-label {
-  font-weight: 700;
-}
-
-.livetv-nownext-time {
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Above the picture, which is always dark, so the text is light in both appearances. Top centre below the top bar keeps
-   it clear of the logo corners and the subtitles. */
-.livetv-nownext-overlay {
-  position: absolute;
-  top: var(--livetv-safe-top, 4%);
-  left: 50%;
-  max-width: 60%;
-  transform: translateX(-50%);
-  padding: 10px 14px;
-  border-radius: var(--radius-input);
-  background: rgb(0 0 0 / 0.65);
-  color: #ffffff;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.livetv-nownext-overlay.is-open {
-  opacity: 1;
-}
-
 .livetv-automuted {
   position: absolute;
   left: 12px;
@@ -140,10 +101,4 @@
 .livetv-logo-bottomRight {
   bottom: calc(var(--livetv-safe-bottom, 0px) + 4%);
   right: 3%;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .livetv-nownext-overlay {
-    transition: none;
-  }
 }

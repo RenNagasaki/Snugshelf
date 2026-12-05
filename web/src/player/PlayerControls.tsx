@@ -29,7 +29,6 @@ export const controlIcons = {
   fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   channelUp: 'M6 15l6-6 6 6',
   channelDown: 'M6 9l6 6 6-6',
-  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
   queue: iconPaths.playlist,
 } as const;
 
@@ -74,7 +73,7 @@ export interface PlayerControlsProps {
   readonly active: boolean;
   /** After +/-10 s in the bar: "Up next" or channel down/up. */
   readonly leading?: ReactNode;
-  /** After the spacer, before quality: e.g. "Back to live", now/next. */
+  /** After the spacer, before quality: e.g. "Back to live". */
   readonly trailing?: ReactNode;
   /** "Audio & subtitles" (`TrackMenu`, speed from `transport.rate`); null = no button. */
   readonly tracks: ControlMenu | null;

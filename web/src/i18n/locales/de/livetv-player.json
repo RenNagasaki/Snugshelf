@@ -16,8 +16,7 @@
     },
     "controls": {
       "channelUp": "Nächster Sender",
-      "channelDown": "Vorheriger Sender",
-      "nowNext": "Jetzt und danach anzeigen"
+      "channelDown": "Vorheriger Sender"
     },
     "time": {
       "live": "LIVE · {{time}}",
@@ -38,9 +37,6 @@
     },
     "chrome": {
       "live": "Live",
-      "now": "Jetzt",
-      "next": "Danach",
-      "noProgram": "Keine Sendung",
       "time": "{{start}} - {{end}}",
       "autoMuted": "Der Browser hat den Sender ohne Ton gestartet. Wähle „Ton an“, um ihn zu hören."
     }

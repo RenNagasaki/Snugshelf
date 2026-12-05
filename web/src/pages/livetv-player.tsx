@@ -246,14 +246,12 @@ interface LiveRoundProps {
   readonly onReport: (report: RoundReport) => void;
   readonly onPictureClick: () => void;
   readonly onPictureDoubleClick: () => void;
-  readonly controlsShown: boolean;
-  readonly showToken: number;
   readonly autoMuted: boolean;
   readonly placement: SubtitlePlacement;
 }
 
 /** One play round of one channel: the engine mount, the round state and the live chrome. Keyed by the shell. */
-function LiveRound({ roundKey, channelId, engines, deviceProfile, replay, onReport, onPictureClick, onPictureDoubleClick, controlsShown, showToken, autoMuted, placement }: LiveRoundProps) {
+function LiveRound({ roundKey, channelId, engines, deviceProfile, replay, onReport, onPictureClick, onPictureDoubleClick, autoMuted, placement }: LiveRoundProps) {
   const { i18n } = useTranslation();
   const services = useServices();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -303,9 +301,6 @@ function LiveRound({ roundKey, channelId, engines, deviceProfile, replay, onRepo
           state={report.program}
           channelId={channelId}
           engine={report.engine}
-          engineState={report.engineState}
-          controlsShown={controlsShown}
-          showToken={showToken}
           autoMuted={autoMuted}
           placement={placement}
         />
@@ -363,7 +358,6 @@ export function LiveTvPlayerPage({
   const [queueOpen, setQueueOpen] = useState(false);
   const queueCard = useQueueCard();
   const [placement, setPlacement] = useState<SubtitlePlacement>({ raised: true, offset: 0 });
-  const [showToken, setShowToken] = useState(0);
 
   const restart = useCallback(() => {
     setRound((n) => n + 1);
@@ -406,9 +400,6 @@ export function LiveTvPlayerPage({
     },
     [navigate],
   );
-  const showNowNext = useCallback(() => {
-    setShowToken((n) => n + 1);
-  }, []);
   const extraKeys = useMemo(
     () => ({
       ArrowUp: () => {
@@ -423,9 +414,8 @@ export function LiveTvPlayerPage({
       PageDown: () => {
         tune(down);
       },
-      i: showNowNext,
     }),
-    [tune, up, down, showNowNext],
+    [tune, up, down],
   );
   const stage = useStageControls({ transport, mode, setMode, queueOpen, setQueueOpen, extraKeys });
 
@@ -487,8 +477,6 @@ export function LiveTvPlayerPage({
               onReport={onReport}
               onPictureClick={stage.onPictureClick}
               onPictureDoubleClick={stage.onPictureDoubleClick}
-              controlsShown={running && placement.raised}
-              showToken={showToken}
               autoMuted={transport.autoMuted}
               placement={placement}
             />
@@ -529,14 +517,12 @@ export function LiveTvPlayerPage({
                   </>
                 }
                 trailing={
-                  <>
-                    {engineState === 'timeshift' && engine.canGoLive && (
-                      <button type="button" className="player-text-button" onClick={() => void engine.goLive()}>
-                        <span>{t('livetvPlayer.live.backToLive')}</span>
-                      </button>
-                    )}
-                    <IconButton label={t('livetvPlayer.controls.nowNext')} d={controlIcons.info} onClick={showNowNext} />
-                  </>
+                  engineState === 'timeshift' &&
+                  engine.canGoLive && (
+                    <button type="button" className="player-text-button" onClick={() => void engine.goLive()}>
+                      <span>{t('livetvPlayer.live.backToLive')}</span>
+                    </button>
+                  )
                 }
                 tracks={null}
                 quality={null}

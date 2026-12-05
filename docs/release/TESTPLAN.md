@@ -235,6 +235,7 @@ Every viewer of a title or a channel sees it at once.
 - [x] By hand: keyboard seeks on the seek bar (Home, End, arrows) in both players land on the target without jumping back
 - [x] By hand: in page view the queue button focuses the card in both players (`/play/<episode>` season, `/livetv/<channel>` programs)
 - [x] By hand: queue overlay in window and in fullscreen view, pick an entry (normal player); the next title plays in the same view
+- [ ] By hand (D142): neither live mode shows a now/next overlay or an info button, `i` does nothing; the programs list ("Programs") shows the schedule with the running program marked
 - [ ] Known limits (D141): no seek in client stitching (progress only), no quality and no audio/subtitle choice in live TV, no queue actions (shuffle, repeat, automatic next), no collection source until collections exist
 
 ## Mixed states in parallel operation

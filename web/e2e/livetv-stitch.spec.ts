@@ -131,10 +131,9 @@ test('client stitching: tune-in and the next boundary within 1 s, channel up to 
   await expect
     .poll(async () => {
       const now = await page.request.get(`api/v1/channels/${lowerId}/now`, { headers: { authorization } });
-      const title = ((await now.json()) as { program: { title: string } }).program.title;
-      // The stitch engine's overlay above the picture holds now/next, outside `.livetv-chrome`.
-      return (await player.locator('.stitch-overlay .livetv-nownext-now .livetv-nownext-title').textContent()) === title;
-    }, { message: 'now title of the overlay equals the now API program title' })
+      const id = String(((await now.json()) as { program: { id: number } }).program.id);
+      return (await player.locator('.livetv-chrome').getAttribute('data-program-id')) === id;
+    }, { message: 'program id of the chrome equals the now API program id' })
     .toBe(true);
 
   const boundary = await expectBoundaryNearPlanned(page);

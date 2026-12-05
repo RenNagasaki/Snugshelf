@@ -16,8 +16,7 @@
     },
     "controls": {
       "channelUp": "Channel up",
-      "channelDown": "Channel down",
-      "nowNext": "Show now and next"
+      "channelDown": "Channel down"
     },
     "time": {
       "live": "LIVE · {{time}}",
@@ -38,9 +37,6 @@
     },
     "chrome": {
       "live": "Live",
-      "now": "Now",
-      "next": "Next",
-      "noProgram": "No program",
       "time": "{{start}} - {{end}}",
       "autoMuted": "The browser started the channel without sound. Select Unmute to hear it."
     }
