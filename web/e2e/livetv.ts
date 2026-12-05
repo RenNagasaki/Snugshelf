@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 
 /**
- * Helpers of the Live TV E2E projects (M6 wave 0d, frozen for wave 2): `<run>-livetv-setup` (`livetv.setup.ts`) creates
+ * Helpers of the Live TV E2E projects (M6 wave 0d): `<run>-livetv-setup` (`livetv.setup.ts`) creates
  * one library over real media and the admin `livetv-admin`, the specs of `<run>-livetv` and `<run>-livetv-webkit` only
  * create channels over that library. Measurement attributes: `web/src/pages/livetv-player.tsx`.
  */

@@ -39,7 +39,7 @@ const child = spawn('dotnet', [dll], {
     // Verzögerung bleibt (D69). Gleiche Werte in .gitlab-ci.yml (APP_AUTH_LIMIT, APP_API_LIMIT).
     SNUGSHELF__Http__RateLimits__Auth__PermitLimit: '1000',
     SNUGSHELF__Http__RateLimits__Api__PermitLimit: '100000',
-    // Small live HLS profiles bound the FFmpeg cost of livetv-livehls.spec.ts. The keys stay, because the frozen
+    // Small live HLS profiles bound the FFmpeg cost of livetv-livehls.spec.ts. The keys stay, because
     // createChannel sends profileKey '1080p'. Same values in .gitlab-ci.yml (job e2e, APP_LIVE_*).
     SNUGSHELF__LiveTv__Profiles__0__Key: '1080p',
     SNUGSHELF__LiveTv__Profiles__0__Width: '320',

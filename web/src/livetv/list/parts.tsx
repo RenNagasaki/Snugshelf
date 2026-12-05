@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { isFillerOnly, type ProgramView } from '../model';
+import { programTitle } from '../../livetv-player/programTitle';
+import type { ProgramView } from '../model';
 import { formatTime } from '../time';
 
 const nameMarker = '\u0000';
@@ -40,7 +41,7 @@ export function WatchLink({ id, name, className }: { readonly id: string; readon
 /** Title of a program; an item-less padding group reads as filler. */
 export function useProgramTitle(): (program: Pick<ProgramView, 'itemId' | 'role' | 'title'>) => string {
   const { t } = useTranslation();
-  return (program) => (isFillerOnly(program) || program.title === '' ? t('livetv.filler') : program.title);
+  return (program) => programTitle(t, program);
 }
 
 /** "<title>, <start> to <end>": the comma is only for screen readers, title and times are separate lines. */
