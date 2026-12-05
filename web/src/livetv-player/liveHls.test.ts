@@ -952,6 +952,58 @@ describe('createLiveHlsEngine: pause, timeshift and back to live', () => {
     expectLiveResumed(r);
   });
 
+  /** `DELETE .../timeshift` answers only once `open()` runs. */
+  function gatedDelete(r: Rig, answer: () => Response) {
+    const gate: { open: () => void } = { open: () => undefined };
+    r.server.on(
+      'DELETE',
+      timeshiftRoute,
+      () =>
+        new Promise<Response>((resolve) => {
+          gate.open = () => {
+            resolve(answer());
+          };
+        }),
+    );
+    return gate;
+  }
+
+  it('back to live: a fatal 404 of the shift playlist while the DELETE is pending still restarts live', async () => {
+    const r = await pausedBeyondWindow();
+    r.server.on('POST', timeshiftRoute, json(shiftView));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base + 1500, 3)));
+    const gate = gatedDelete(r, noContent);
+    await r.engine.resume();
+    const shift = r.instance();
+    const from = r.server.sent.length;
+    const wentLive = r.engine.goLive();
+    await flush();
+    shift.error({ details: 'levelLoadError', fatal: true, response: { code: 404 } });
+    await flush();
+    gate.open();
+    await wentLive;
+    expect(withoutProgress(r, from)).toEqual([`DELETE ${viewer}/timeshift`, `GET ${origin}/${liveUrl}`]);
+    expect(shift.destroyed).toBe(true);
+    expectLiveResumed(r);
+  });
+
+  it('back to live refused with 429 after a fatal error of the shift stream: the stream failure counts', async () => {
+    const r = await pausedBeyondWindow();
+    r.server.on('POST', timeshiftRoute, json(shiftView));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base + 1500, 3)));
+    r.server.on('GET', '/api/v1/channels/c1', problem(404, 'channel.not_found'));
+    const gate = gatedDelete(r, problem(429, 'livetv.capacity'));
+    await r.engine.resume();
+    const wentLive = r.engine.goLive();
+    await flush();
+    r.instance().error({ details: 'levelLoadError', fatal: true, response: { code: 404 } });
+    await flush();
+    gate.open();
+    await wentLive;
+    await flush();
+    expect(r.ended).toEqual(['gone']);
+  });
+
   it('a refused play of the timeshift stream reports paused with the cause, and the next resume plays it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const r = await pausedBeyondWindow();

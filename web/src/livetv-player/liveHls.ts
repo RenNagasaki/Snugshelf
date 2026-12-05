@@ -133,6 +133,12 @@ export function liveHlsEngineFactory(deps: LiveHlsDependencies = defaultDependen
 
 export const createLiveHlsEngine: LiveEngineFactory = liveHlsEngineFactory();
 
+/** A fatal error of the shift stream while its `DELETE` ran. */
+interface ShiftLeave {
+  failed: boolean;
+  status: number | undefined;
+}
+
 function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDependencies): LiveEngine {
   const { services, channelId } = host;
   const viewerPath = { channelId, viewerId: live.viewerId };
@@ -159,6 +165,8 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   let pausedAt: Date | null = null;
   /** A seek while paused that the loaded window could not take; resume runs it. */
   let pausedSeekPending = false;
+  /** Set while `DELETE .../timeshift` runs: the server drops the shift playlist before it answers (CI 2026-12-05). */
+  let leavingShift: ShiftLeave | null = null;
   let lastShown: Date | null = null;
   let program: ProgramView | null = null;
   let nextProgram: ProgramView | null = null;
@@ -481,6 +489,11 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     });
     instance.on('hlsError', (_event, data) => {
       if (gen !== generation || !data.fatal) return;
+      if (leavingShift !== null) {
+        leavingShift.failed = true;
+        leavingShift.status = data.response?.code;
+        return;
+      }
       streamFailed(data.response?.code);
     });
     instance.attachMedia(video as unknown as HTMLMediaElement);
@@ -665,24 +678,43 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     playWhenSettled();
   };
 
+  /** Ends the timeshift on the server; a fatal error of the shift stream meanwhile counts only if the server refuses. */
+  const stopShift = async () => {
+    const leaving: ShiftLeave = { failed: false, status: undefined };
+    leavingShift = leaving;
+    try {
+      const result = await services.api.DELETE('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', timeshiftPath);
+      return { ok: result.response.ok, status: result.response.status, leaving };
+    } finally {
+      leavingShift = null;
+    }
+  };
+
+  /** A refused back to live: 429 keeps the timeshift with a notice unless its stream already failed. */
+  const shiftStopRefused = (stop: { status: number; leaving: ShiftLeave }) => {
+    if (stop.status === 429 && !stop.leaving.failed) {
+      showNotice('backToLiveUnavailable', true);
+      return true;
+    }
+    streamFailed(stop.leaving.failed ? stop.leaving.status : stop.status);
+    return false;
+  };
+
   /** Back to the live position: in place in the live stream, else stop the timeshift and reload live. */
   const goLiveNow = async (resuming: boolean) => {
     if (shiftDecided !== null) await shiftDecided;
     if (isFinished()) return;
     if (source.kind === 'shift') {
-      const result = await services.api.DELETE('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', timeshiftPath);
+      const stop = await stopShift();
       if (isFinished()) return;
-      if (result.response.ok) {
+      if (stop.ok) {
         hideNotice();
         paused = false;
         pausedSeekPending = false;
         await load(liveSource);
         await report();
-      } else if (result.response.status === 429) {
-        showNotice('backToLiveUnavailable', true);
-        if (resuming) await playOn();
-      } else {
-        streamFailed(result.response.status);
+      } else if (shiftStopRefused(stop) && resuming) {
+        await playOn();
       }
       return;
     }
@@ -719,16 +751,14 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       await startTimeshift(new Date(at), 'seek');
       return;
     }
-    const result = await services.api.DELETE('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', timeshiftPath);
+    const stop = await stopShift();
     if (isFinished()) return;
-    if (result.response.ok) {
+    if (stop.ok) {
       hideNotice();
       await load(liveSource, new Date(at));
       await report();
-    } else if (result.response.status === 429) {
-      showNotice('backToLiveUnavailable', true);
     } else {
-      streamFailed(result.response.status);
+      shiftStopRefused(stop);
     }
   };
 
