@@ -21,8 +21,8 @@ export interface LiveChromeProps {
   readonly channelId: string;
   readonly engine: LiveEngine | null;
   readonly engineState: LiveEngineState;
-  /** The stage has hover or focus: now/next stays open. */
-  readonly hovered: boolean;
+  /** The shared controls are shown: now/next stays open with them. */
+  readonly controlsShown: boolean;
   /** A new value opens now/next for `nowNextShowMs` (info button, `i`). */
   readonly showToken: number;
   readonly autoMuted: boolean;
@@ -126,7 +126,7 @@ function useStitchView(source: StitchViewSource | null): StitchView | null {
  * overlay element above the picture. It renders no buttons and handles no keys: play, volume, channel up/down, the
  * info button and "Back to live" belong to the shared controls of the page (`player/PlayerControls.tsx`).
  */
-export function LiveChrome({ state, channelId, engine, engineState, hovered, showToken, autoMuted, placement }: LiveChromeProps) {
+export function LiveChrome({ state, channelId, engine, engineState, controlsShown, showToken, autoMuted, placement }: LiveChromeProps) {
   const { t, i18n } = useTranslation();
   const { baseUrl } = useServices();
   const queryClient = useQueryClient();
@@ -212,7 +212,7 @@ export function LiveChrome({ state, channelId, engine, engineState, hovered, sho
     </p>
   );
 
-  const overlayOpen = timedOpen || hovered;
+  const overlayOpen = timedOpen || controlsShown;
   const nowNext = (
     <div className={overlayOpen ? 'livetv-nownext livetv-nownext-overlay is-open' : 'livetv-nownext livetv-nownext-overlay'} aria-hidden={!overlayOpen || undefined}>
       {line(t('livetvPlayer.chrome.now'), now, 'livetv-nownext-now')}

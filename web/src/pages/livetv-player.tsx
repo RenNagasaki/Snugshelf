@@ -246,14 +246,14 @@ interface LiveRoundProps {
   readonly onReport: (report: RoundReport) => void;
   readonly onPictureClick: () => void;
   readonly onPictureDoubleClick: () => void;
-  readonly hovered: boolean;
+  readonly controlsShown: boolean;
   readonly showToken: number;
   readonly autoMuted: boolean;
   readonly placement: SubtitlePlacement;
 }
 
 /** One play round of one channel: the engine mount, the round state and the live chrome. Keyed by the shell. */
-function LiveRound({ roundKey, channelId, engines, deviceProfile, replay, onReport, onPictureClick, onPictureDoubleClick, hovered, showToken, autoMuted, placement }: LiveRoundProps) {
+function LiveRound({ roundKey, channelId, engines, deviceProfile, replay, onReport, onPictureClick, onPictureDoubleClick, controlsShown, showToken, autoMuted, placement }: LiveRoundProps) {
   const { i18n } = useTranslation();
   const services = useServices();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -304,7 +304,7 @@ function LiveRound({ roundKey, channelId, engines, deviceProfile, replay, onRepo
           channelId={channelId}
           engine={report.engine}
           engineState={report.engineState}
-          hovered={hovered}
+          controlsShown={controlsShown}
           showToken={showToken}
           autoMuted={autoMuted}
           placement={placement}
@@ -363,8 +363,6 @@ export function LiveTvPlayerPage({
   const [queueOpen, setQueueOpen] = useState(false);
   const queueCard = useQueueCard();
   const [placement, setPlacement] = useState<SubtitlePlacement>({ raised: true, offset: 0 });
-  const [pointerIn, setPointerIn] = useState(false);
-  const [focusIn, setFocusIn] = useState(false);
   const [showToken, setShowToken] = useState(0);
 
   const restart = useCallback(() => {
@@ -477,19 +475,7 @@ export function LiveTvPlayerPage({
             tabIndex={-1}
             onKeyDown={stage.onKeyDown}
             onPointerMove={stage.wake}
-            onMouseEnter={() => {
-              setPointerIn(true);
-            }}
-            onMouseLeave={() => {
-              setPointerIn(false);
-            }}
-            onFocus={() => {
-              stage.wake();
-              setFocusIn(true);
-            }}
-            onBlur={(e) => {
-              if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setFocusIn(false);
-            }}
+            onFocus={stage.wake}
           >
             <LiveRound
               key={roundKey}
@@ -501,7 +487,7 @@ export function LiveTvPlayerPage({
               onReport={onReport}
               onPictureClick={stage.onPictureClick}
               onPictureDoubleClick={stage.onPictureDoubleClick}
-              hovered={pointerIn || focusIn}
+              controlsShown={running && placement.raised}
               showToken={showToken}
               autoMuted={transport.autoMuted}
               placement={placement}

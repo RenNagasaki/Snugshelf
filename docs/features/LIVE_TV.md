@@ -1534,7 +1534,7 @@ and the shared controls of the normal player (`web/src/player/PlayerControls.tsx
   elements and to every element loaded after a swap.
 - **Both modes:** play/pause (engine pause and resume, timeshift as before), volume slider and mute (the stitch
   auto-mute keeps working, the volume carries over to the next channel), channel down/up buttons and keys, now/next
-  (opens on hover or focus of the stage, `i` and the info button), live badge in the top bar while live, time text
+  (opens with the shared controls, `i` and the info button; closes when they idle), live badge in the top bar while live, time text
   "LIVE" plus the shown time while live, else the distance behind live. No quality and no audio/subtitle choice
   (developer decision 2026-12-05). The queue button `Sendungen`/"Programs" lists the channel's guide groups from the
   full hour 2 h before to the full hour 7 h after the current hour on the server clock (not pickable, running one

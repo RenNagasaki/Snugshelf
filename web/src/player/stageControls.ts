@@ -44,13 +44,19 @@ export function useStageControls({ transport, mode, setMode, queueOpen, setQueue
     if (mode === 'page') setQueueOpen(false);
   }, [mode, setQueueOpen]);
 
-  const wake = useCallback(() => {
-    setAwake(true);
+  const armIdle = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setAwake(false);
     }, idle);
   }, [idle]);
+
+  const wake = useCallback(() => {
+    setAwake(true);
+    armIdle();
+  }, [armIdle]);
+
+  useEffect(armIdle, [armIdle]);
 
   const toggleFullscreen = useCallback(() => {
     setMode(mode === 'fullscreen' ? 'page' : 'fullscreen');

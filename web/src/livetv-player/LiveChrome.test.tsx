@@ -94,7 +94,7 @@ const hhmm = (iso: string) => {
 type ChromeState = Omit<LiveChromeProps, 'channelId'>;
 type ChromeInput = Pick<ChromeState, 'state' | 'engine' | 'engineState'> & Partial<ChromeState>;
 
-const chromeDefaults = { hovered: false, showToken: 0, autoMuted: false, placement: { raised: false, offset: 0 } } as const;
+const chromeDefaults = { controlsShown: false, showToken: 0, autoMuted: false, placement: { raised: false, offset: 0 } } as const;
 
 function store(initial: ChromeInput) {
   let value: ChromeState = { ...chromeDefaults, ...initial };
@@ -415,16 +415,16 @@ describe('LiveChrome', () => {
     expect(isOpen(stitch.overlay)).toBe(false);
   });
 
-  it('keeps the overlay open while the stage has hover or focus', async () => {
+  it('keeps the overlay open while the shared controls are shown', async () => {
     const stitch = stitchEngine();
     const { update } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
       initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
     });
-    await update({ hovered: true });
+    await update({ controlsShown: true });
     await advance(nowNextShowMs * 2);
     expect(isOpen(stitch.overlay)).toBe(true);
-    await update({ hovered: false });
+    await update({ controlsShown: false });
     expect(isOpen(stitch.overlay)).toBe(false);
   });
 

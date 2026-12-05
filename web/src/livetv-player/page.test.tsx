@@ -10,6 +10,7 @@ import { initI18n } from '../i18n';
 import { LiveTvPlayerPage, liveEngines, sampleIntervalMs, type LiveEngines } from '../pages/livetv-player';
 import type { DeviceProfile } from '../player/deviceProfile';
 import { formatTime } from '../livetv/time';
+import { idleMs } from '../player/stageControls';
 import { nowNextShowMs } from './LiveChrome';
 import { LiveEngineUnavailable, type ChannelPlayResponse, type LiveEngine, type LiveEngineFactory, type LiveEngineHost } from './engine';
 
@@ -545,28 +546,41 @@ describe('LiveTvPlayerPage: controls', () => {
     expect(barButtons()[0]).toBe('Pause');
   });
 
-  it('opens now/next on hover of the stage, on i and with the info button', async () => {
+  it('now/next follows the controls: open after tune-in, with movement, on i and the info button, closed once they idle', async () => {
     const { made } = await playingWith(stitchPlay);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     withProgram(made[0], '2026-12-02T12:00:00.000Z');
     const isOpen = () => document.querySelector('.livetv-nownext-overlay')?.classList.contains('is-open') ?? null;
+    const advance = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    fireEvent.pointerMove(stage() as HTMLElement);
     expect(isOpen()).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(nowNextShowMs);
-    });
+    advance(nowNextShowMs);
     expect(isOpen()).toBe(false);
+
     fireEvent.mouseEnter(stage() as HTMLElement);
+    fireEvent.pointerMove(stage() as HTMLElement);
     expect(isOpen()).toBe(true);
-    fireEvent.mouseLeave(stage() as HTMLElement);
+    advance(idleMs);
     expect(isOpen()).toBe(false);
+
     fireEvent.keyDown(stage() as HTMLElement, { key: 'i' });
     expect(isOpen()).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(nowNextShowMs);
-    });
+    advance(nowNextShowMs);
     expect(isOpen()).toBe(false);
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Show now and next' }));
+
+    const info = within(bar()).getByRole('button', { name: 'Show now and next' });
+    act(() => {
+      info.focus();
+    });
+    fireEvent.click(info);
     expect(isOpen()).toBe(true);
+    advance(nowNextShowMs);
+    expect(document.activeElement).toBe(info);
+    expect(isOpen()).toBe(false);
   });
 
   it('programs button: in page view it focuses the card, outside page view it opens the overlay, back to page closes it', async () => {
