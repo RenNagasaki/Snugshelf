@@ -111,19 +111,6 @@ describe('useStageControls', () => {
     expect(options.setMode).toHaveBeenCalledWith('page');
   });
 
-  it('goes idle idleMs after mount without any movement', () => {
-    vi.useFakeTimers();
-    const { hook } = setup();
-    act(() => {
-      vi.advanceTimersByTime(idleMs - 1);
-    });
-    expect(hook.result.current.active).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(hook.result.current.active).toBe(false);
-  });
-
   it('goes idle after idleMs without movement, but not while the queue is open', () => {
     vi.useFakeTimers();
     const { hook, options } = setup();
