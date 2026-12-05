@@ -358,6 +358,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - [ ] Player template: intro marks from chapters and `Intro überspringen` (skip intro), table `MediaMarker`, `markers[]` in `decide` (D131)
 - [x] Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)
 - [ ] Player template: spike "Stream to device" (Cast SDK and CSP, secure context, AirPlay with hls.js, profile and session of the receiver, D132), result in PLAYBACK
+- [ ] Player: the live TV player uses the same layout and controls as the normal player (only features live TV lacks are left out); the normal player gets a queue button next to the fullscreen buttons: the playlist while one plays, else the current season of the series, later the collection; in live TV the same button shows the channel's schedule (moved from the Backlog 2026-12-05, plan `unified-player`)
 
 **Exit criteria:** Device code login E2E green. `oasdiff` reports no breaking change against the last release. A signed multi-arch release on GHCR can be checked with `cosign verify` and carries an SBOM attestation. Migration test SQLite -> Postgres green.
 
@@ -458,4 +459,3 @@ Taken over from the old local worklog on 2026-11-30.
 - [x] Playback: a stored position at or above the watched threshold from the history import (Plex `viewOffset`) blocks the event of a restart from 0 (start position = max(stored, session position) since M6 wave 0e, D137); fixed 2026-12-04 (D140): the start position is the session position only, test `ProgressTests.With_an_imported_position_past_the_threshold_a_restart_from_zero_writes_exactly_one_event`
 - [ ] IPTV: MPEG-TS output for clients without fMP4 HLS (older smart TV IPTV apps, tuner emulations); `m6-iptv` serves fMP4 HLS only (D139, 2026-12-04)
 - [ ] Live TV: admin notice for live runs slower than real time and live runs on the admin dashboard (`ResourceMonitor` reads only `ITranscodeManager.ProcessIds()`; plan `m6-livehls`, 2026-12-03)
-- [ ] Player: the live TV player uses the same layout and controls as the normal player (only features live TV lacks are left out); the normal player gets a queue button next to the fullscreen buttons: the playlist while one plays, else the current season of the series, later the collection; in live TV the same button shows the channel's schedule. Design: the developer's player design canvas (link in the local notes, 2026-12-05). Needs `/developer-plan`
