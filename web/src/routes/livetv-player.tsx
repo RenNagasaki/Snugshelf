@@ -15,7 +15,7 @@ const liveTvPlayerRoute = createRoute({
     const { id } = liveTvPlayerRoute.useParams();
     return (
       <RequireAuth>
-        <LiveTvPlayerPage key={id} id={id} />
+        <LiveTvPlayerPage id={id} />
       </RequireAuth>
     );
   },

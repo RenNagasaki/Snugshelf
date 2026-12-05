@@ -20,7 +20,7 @@ const playerRoute = createRoute({
     const { playlist } = playerRoute.useSearch();
     return (
       <RequireAuth>
-        <PlayerPage key={id} id={id} {...(playlist === undefined ? {} : { playlist })} />
+        <PlayerPage id={id} {...(playlist === undefined ? {} : { playlist })} />
       </RequireAuth>
     );
   },

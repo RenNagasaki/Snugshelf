@@ -1198,3 +1198,50 @@ describe('slate re-check', () => {
     expect(h.decides()).toHaveLength(1);
   });
 });
+
+describe('volume, seek and picture in picture', () => {
+  it('setVolume applies to the visible and the standby element and to the element loaded after the next swap', async () => {
+    const h = await started();
+    h.engine.setVolume(0.3);
+    expect(h.videos.map((v) => [v.el.volume, v.el.muted])).toEqual([
+      [0.3, false],
+      [0.3, false],
+    ]);
+
+    await h.advanceTo(30_060);
+    const outgoing = firstVideo(h);
+    expect(h.standby()).toBe(outgoing);
+    for (const video of h.videos) video.el.volume = 1;
+    const loads = h.medias.filter((m) => m.video === outgoing.el).flatMap((m) => m.loads).length;
+    await h.advanceTo(51_000);
+    expect(h.medias.filter((m) => m.video === outgoing.el).flatMap((m) => m.loads)).toHaveLength(loads + 1);
+    expect(outgoing.el.volume).toBe(0.3);
+  });
+
+  it('setVolume(0) mutes both elements and a later volume unmutes them', async () => {
+    const h = await started();
+    h.engine.setVolume(0);
+    expect(h.videos.map((v) => [v.el.volume, v.el.muted])).toEqual([
+      [0, true],
+      [0, true],
+    ]);
+    h.engine.setVolume(0.5);
+    expect(h.videos.map((v) => [v.el.volume, v.el.muted])).toEqual([
+      [0.5, false],
+      [0.5, false],
+    ]);
+  });
+
+  it('cannot seek: no range, seekTo leaves both elements where they are, no picture-in-picture element', async () => {
+    const h = await started();
+    await h.advanceTo(12_000);
+    const before = h.videos.map((v) => [v.el.currentTime, v.seeks.length]);
+    const sent = h.requests.length;
+    expect(h.engine.canSeek).toBe(false);
+    expect(h.engine.seekRange()).toBeNull();
+    await h.engine.seekTo(new Date(epoch + 2000));
+    expect(h.videos.map((v) => [v.el.currentTime, v.seeks.length])).toEqual(before);
+    expect(h.requests).toHaveLength(sent);
+    expect(h.engine.pictureInPictureElement()).toBeNull();
+  });
+});

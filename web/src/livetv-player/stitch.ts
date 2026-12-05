@@ -279,6 +279,7 @@ class StitchEngine {
   private ticker: number | null = null;
   private unsubscribe: (() => void) | null = null;
   private muted = false;
+  private volume = 1;
 
   constructor(
     private readonly deps: StitchDeps,
@@ -313,6 +314,13 @@ class StitchEngine {
       setMuted: (muted) => {
         this.setMuted(muted);
       },
+      setVolume: (volume) => {
+        this.setVolume(volume);
+      },
+      canSeek: false,
+      seekRange: () => null,
+      seekTo: () => Promise.resolve(),
+      pictureInPictureElement: () => null,
       shownAt: () => {
         const shown = this.shownMs();
         return shown === null ? null : new Date(shown);
@@ -495,6 +503,7 @@ class StitchEngine {
     this.mediaEngines.set(video, media);
     this.setTracks(video, decision);
     video.muted = this.muted;
+    video.volume = this.volume;
     return media.load({ url: imageUrl(this.services.baseUrl, decision.streamUrl), mode: decision.mode }, startSeconds, false);
   }
 
@@ -548,6 +557,13 @@ class StitchEngine {
     this.muted = muted;
     this.visible.muted = muted;
     this.standby.muted = muted;
+  }
+
+  private setVolume(volume: number) {
+    this.volume = Math.min(1, Math.max(0, volume));
+    this.visible.volume = this.volume;
+    this.standby.volume = this.volume;
+    this.setMuted(this.volume === 0);
   }
 
   private startFrameLoop(video: HTMLVideoElement) {

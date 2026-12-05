@@ -217,6 +217,26 @@ and loads the M3U in an IPTV app.
 - [ ] By hand: watch a movie past the watched threshold in an IPTV client; it shows as watched in the WebUI and in the history
 - [ ] Known limits (D139): clients sharing one key share one session (two apps at once need two keys); activity is refreshed by M3U, XMLTV and tune-in requests, not per segment; no timeshift and no leave over IPTV (a stopped client idles out after `LiveTv:IdleSeconds`); fMP4 HLS only (MPEG-TS in the ROADMAP Backlog)
 
+## 11. Unified player (WebUI, plan `unified-player`, D141)
+
+What goes live on `:edge` with `unified-player`: the shared controls on both player pages (`/play/$id`, `/livetv/$id`),
+the queue button and list (playlist, season, live TV programs), the view kept across titles and channels, live HLS
+seeking through the server's timeshift rule and the volume slider in live TV; no migration, no server or API change.
+Every viewer of a title or a channel sees it at once.
+
+- [ ] Unit tests: `web/src/player/{transport,stageControls,queue,player}` tests, `web/src/livetv-player/{liveHls,stitch,liveTransport,programsQueue,LiveChrome,page}` tests green in `test:web`; tick once a pipeline of the merged commit ran them
+- [ ] E2E `player-queue.spec.ts` in `prefix-playback` and `lan-playback` green in the `e2e` job (season queue: card focus in page view, overlay in window view, pick keeps window view, two-step Esc; playlist queue keeps `?playlist=`; movie without playlist has no button; axe with the overlay open and closed)
+- [ ] E2E `livetv-livehls.spec.ts` in every livetv project green (programs card and overlay, axe, in-place seek through "Back 10 seconds" into `timeshift`, "Back to live" within 1 s); the shift-stream seek (Home on the seek bar, `POST .../timeshift` at the program start) in `prefix-livetv` only
+- [ ] E2E `livetv-stitch.spec.ts` in every livetv project green (live badge in the top bar, no seek bar, one progress, no skip buttons, programs list without "From the start", channel up from the bar, axe)
+- [ ] By hand in Safari (native HLS, not Playwright WebKit): seek back on a live HLS channel inside the window and to the program start (timeshift), then "Back to live"; the shown time follows and no jump back
+- [ ] By hand on an iPhone: fullscreen of a live HLS channel (video fullscreen fallback) and back; client stitching hides the fullscreen button where only video fullscreen exists
+- [ ] By hand: picture in picture on a live HLS channel across a timeshift reload (seek to the program start, then "Back to live"); the picture-in-picture window keeps playing or closes cleanly, the page stays usable
+- [ ] By hand: channel up/down in real browser fullscreen (both modes); fullscreen stays, the new channel plays
+- [ ] By hand: keyboard seeks on the seek bar (Home, End, arrows) in both players land on the target without jumping back
+- [ ] By hand: in page view the queue button focuses the card in both players (`/play/<episode>` season, `/livetv/<channel>` programs)
+- [ ] By hand: queue overlay in window and in fullscreen view, pick an entry (normal player); the next title plays in the same view
+- [ ] Known limits (D141): no seek in client stitching (progress only), no quality and no audio/subtitle choice in live TV, no queue actions (shuffle, repeat, automatic next), no collection source until collections exist
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

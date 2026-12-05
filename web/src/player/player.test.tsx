@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
@@ -374,20 +374,94 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     play.mockRestore();
   });
 
-  it('Folge: Titelzeile mit Serie, „Up next“ in Reihenfolge ab der nächsten Nummer, Knopf spielt die nächste', async () => {
+  it('episode: title line with the show, the season card in page view, "Up next" plays the next episode', async () => {
     const episode = { ...item('episode'), title: 'First', parentId: 'season-1', indexNumber: 1, parentIndexNumber: 1, summary: 'Mara finds the log.' };
     const router = renderPlayer(episode);
     expect(await screen.findByText('Tides · Season 1 · Episode 1')).toBeDefined();
-    const aside = await screen.findByRole('complementary', { name: 'Up next' });
+    const aside = await screen.findByRole('complementary', { name: 'List: Season' });
     await waitFor(() => {
-      expect([...aside.querySelectorAll('.player-next-title')].map((e) => e.textContent)).toEqual(['2. Second', '3. Third']);
+      expect([...aside.querySelectorAll('.player-queue-number')].map((e) => e.textContent)).toEqual(['0', '1', '2', '3']);
     });
-    expect(aside.querySelector('.player-next-meta')?.textContent).toBe('25 min');
+    expect(aside.querySelector('[aria-current="true"] .player-queue-title')?.textContent).toBe('1First');
+    expect([...aside.querySelectorAll('.player-queue-meta')].map((e) => e.textContent)).toEqual(['25 min', '25 min', '25 min', '25 min · Watched']);
+    expect(screen.queryByRole('complementary', { name: 'Up next' })).toBeNull();
     expect(screen.getByText('Mara finds the log.')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Up next: Second' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/play/e-2');
     });
+  });
+
+  it('queue button in page view focuses the card and opens no overlay', async () => {
+    const scrolled: Element[] = [];
+    const scroll = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    });
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scroll, configurable: true, writable: true });
+    try {
+      const episode = { ...item('episode'), title: 'First', parentId: 'season-1', indexNumber: 1, parentIndexNumber: 1 };
+      renderPlayer(episode);
+      const stage = await screen.findByRole('region', { name: 'Player: First' });
+      const card = await screen.findByRole('complementary', { name: 'List: Season' });
+      const button = await screen.findByRole('button', { name: 'Season' });
+      expect({ expanded: button.getAttribute('aria-expanded'), controls: button.getAttribute('aria-controls') }).toEqual({ expanded: null, controls: card.id });
+      fireEvent.click(button);
+      expect(document.activeElement).toBe(card);
+      expect(scrolled).toEqual([card]);
+      expect(within(stage).queryByRole('region', { name: 'List: Season' })).toBeNull();
+      expect(stage.querySelector('.player-queue')).toBeNull();
+      expect(within(card).getByRole('heading', { name: 'Season 1' }).tagName).toBe('H3');
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('queue button outside page view opens the overlay (title no heading); Esc closes it before the window view; back to page closes it', async () => {
+    const episode = { ...item('episode'), title: 'First', parentId: 'season-1', indexNumber: 1, parentIndexNumber: 1 };
+    renderPlayer(episode);
+    const stage = await screen.findByRole('region', { name: 'Player: First' });
+    const button = await screen.findByRole('button', { name: 'Season' });
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+    expect(screen.queryByRole('complementary', { name: 'List: Season' })).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    const overlay = within(stage).getByRole('region', { name: 'List: Season' });
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-controls')).toBe(overlay.id);
+    expect(overlay.querySelector('[aria-current="true"]')?.textContent).toContain('First');
+    expect(within(stage).queryAllByRole('heading')).toEqual([]);
+    expect(overlay.querySelector('.player-queue-name')?.textContent).toBe('Season 1');
+
+    fireEvent.keyDown(stage, { key: 'Escape' });
+    expect(within(stage).queryByRole('region', { name: 'List: Season' })).toBeNull();
+    expect(stage.className).toBe('player-stage player-stage--window');
+    fireEvent.keyDown(stage, { key: 'Escape' });
+    expect(stage.className).toBe('player-stage player-stage--page');
+    expect(await screen.findByRole('complementary', { name: 'List: Season' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+    fireEvent.click(button);
+    fireEvent.click(within(stage).getByRole('button', { name: 'Close list' }));
+    expect(within(stage).queryByRole('region', { name: 'List: Season' })).toBeNull();
+
+    fireEvent.click(button);
+    expect(within(stage).getByRole('region', { name: 'List: Season' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'In page' }));
+    expect(within(stage).queryByRole('region', { name: 'List: Season' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+    expect(within(stage).queryByRole('region', { name: 'List: Season' })).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('while scrubbing the time text and aria-valuetext show the thumb position', async () => {
+    renderPlayer({ ...item('movie'), runtimeSeconds: 600 });
+    const seek = await screen.findByRole('slider', { name: 'Position' });
+    expect(document.querySelector('.player-time')?.textContent).toBe('0:00 / 10:00');
+    fireEvent.pointerDown(seek);
+    fireEvent.change(seek, { target: { value: '83' } });
+    expect(document.querySelector('.player-time')?.textContent).toBe('1:23 / 10:00');
+    expect(seek.getAttribute('aria-valuetext')).toBe('1:23 / 10:00');
+    fireEvent.pointerUp(window);
   });
 
   it('subtitles: no default track, above the control bar while it is shown, at the bottom once it fades out', async () => {
@@ -463,8 +537,99 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
   it('Film ohne Playlist: kein Knopf für den nächsten Titel, kein „Up next“', async () => {
     renderPlayer(item('movie'));
     await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+    await screen.findByText('Playback: Direct Play');
     expect(screen.queryByRole('button', { name: /^Up next/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Season|Playlist)$/ })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});
+
+describe('view kept across titles', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  it('a new uncached id in window view keeps the stage, gets its own decide and drops the old tracks', async () => {
+    const decided: string[] = [];
+    let releaseSecond: () => void = () => undefined;
+    const secondLoaded = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const subtitle = { streamId: 't-1', language: 'en', url: 'api/v1/subtitles/t-1.vtt?st=tok', forced: false, assUrl: 'api/v1/subtitles/t-1.ass?st=tok', infoUrl: 'api/v1/subtitles/t-1/info?st=tok' };
+    const decision = (itemId: string) => ({
+      sessionId: `s-${itemId}`,
+      mode: 'directPlay',
+      reasons: [],
+      streamUrl: `api/v1/files/${itemId}?st=tok`,
+      subtitles: itemId === 'item-1' ? [subtitle] : [],
+      startPositionTicks: 0,
+      audioTracks: [],
+      subtitleTracks: itemId === 'item-1' ? [{ streamId: 't-1', language: 'en', title: null, codec: 'srt', channels: null, forced: false, default: false, image: false }] : [],
+      audioStreamId: null,
+      subtitleStreamId: itemId === 'item-1' ? 't-1' : null,
+      subtitleBurned: false,
+    });
+    const fetch = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/system/info') return json({ stallSeconds: 10 });
+      if (path === '/api/v1/playback/decide') {
+        const itemId = ((await request.json()) as { itemId: string }).itemId;
+        decided.push(itemId);
+        return json(decision(itemId));
+      }
+      if (path.startsWith('/api/v1/sessions/')) return json({ id: 's-1', itemId: 'item-1', mode: 'directPlay', state: 'active' });
+      if (path === '/api/v1/items/item-2') {
+        await secondLoaded;
+        return json({ id: 'item-2', title: 'Sintel', kind: 'movie' });
+      }
+      return json(item('movie'));
+    };
+    const base = services(fetch, signedIn);
+    const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
+    const loadHls = vi.fn();
+    const root = createRootRoute({ component: () => <Outlet /> });
+    const play = createRoute({
+      getParentRoute: () => root,
+      path: '/play/$id',
+      component: function Play() {
+        const { id } = play.useParams();
+        return <PlayerPage id={id} loadHls={loadHls} />;
+      },
+    });
+    const router = createRouter({ routeTree: root.addChildren([play]), history: createMemoryHistory({ initialEntries: ['/play/item-1'] }) });
+    render(
+      <ServicesProvider services={app}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+
+    const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
+    await waitFor(() => {
+      expect(document.querySelector('track')?.getAttribute('src')).toBe('http://test/api/v1/subtitles/t-1.vtt?st=tok');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
+    expect(document.documentElement.classList.contains('player-window-open')).toBe(true);
+
+    await act(async () => {
+      await router.navigate({ to: '/play/$id', params: { id: 'item-2' } });
+    });
+    expect(document.querySelector('.player-stage')).toBe(stage);
+    expect(stage.className).toBe('player-stage player-stage--window');
+    expect(document.documentElement.classList.contains('player-window-open')).toBe(true);
+
+    releaseSecond();
+    expect(await screen.findByRole('region', { name: 'Player: Sintel' })).toBe(stage);
+    await waitFor(() => {
+      expect(decided).toEqual(['item-1', 'item-2']);
+    });
+    await waitFor(() => {
+      expect(document.querySelector('video')?.getAttribute('src')).toBe('http://test/api/v1/files/item-2?st=tok');
+    });
+    expect(document.querySelector('track')).toBeNull();
+    expect(stage.className).toBe('player-stage player-stage--window');
+    expect(document.documentElement.classList.contains('player-window-open')).toBe(true);
   });
 });
 

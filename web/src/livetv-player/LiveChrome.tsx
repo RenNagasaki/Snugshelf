@@ -1,16 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
-import { ownKeyTargets } from '../player/PlayerControls';
 import { SubtitleOverlay, type SubtitlePlacement } from '../player/subtitles';
 import { imageUrl } from '../ui/items';
 import type { LiveEngine, LiveEngineState, LiveProgramState, ProgramView } from './engine';
-import { stitchMutedEvent, stitchOverlayOf, stitchViewOf, type StitchView, type StitchViewSource } from './stitch';
+import { stitchOverlayOf, stitchViewOf, type StitchView, type StitchViewSource } from './stitch';
 import '../player/player.css';
 import './stitch.css';
 
@@ -23,6 +21,13 @@ export interface LiveChromeProps {
   readonly channelId: string;
   readonly engine: LiveEngine | null;
   readonly engineState: LiveEngineState;
+  /** The stage has hover or focus: now/next stays open. */
+  readonly hovered: boolean;
+  /** A new value opens now/next for `nowNextShowMs` (info button, `i`). */
+  readonly showToken: number;
+  readonly autoMuted: boolean;
+  /** Placement of the stitch subtitles, from the shared controls. */
+  readonly placement: SubtitlePlacement;
 }
 
 /** How long the now/next overlay stays open after tune-in, a content change or the info key. */
@@ -54,6 +59,30 @@ export function logoVisible(mode: LogoMode, program: ProgramView | null, shownAt
   return elapsed >= 0 && elapsed % logoPeriodMs < logoWindowMs;
 }
 
+/** Visible channels (raw response, key shared with the Live TV area). */
+export function useLiveChannels() {
+  const { api } = useServices();
+  return useQuery({
+    queryKey: ['livetv', 'channels'],
+    queryFn: async () => unwrap(await api.GET('/api/v1/channels')),
+  });
+}
+
+/** One channel (raw response, key shared with the Live TV area). */
+export function useLiveChannel(channelId: string) {
+  const { api } = useServices();
+  return useQuery({
+    queryKey: ['livetv', 'channel', channelId],
+    queryFn: async () => unwrap(await api.GET('/api/v1/channels/{id}', { params: { path: { id: channelId } } })),
+  });
+}
+
+/** The channels above and below by number; null where there is no other channel. */
+export function useNeighbourChannels(channelId: string): { readonly up: ChannelSummary | null; readonly down: ChannelSummary | null } {
+  const list = useLiveChannels().data ?? [];
+  return { up: neighbourChannel(list, channelId, 'up'), down: neighbourChannel(list, channelId, 'down') };
+}
+
 const isContent = (program: ProgramView | null | undefined): program is ProgramView => program?.role === 'content';
 
 /**
@@ -82,7 +111,6 @@ function nowNextOf(
   };
 }
 
-const subtitlePlacement: SubtitlePlacement = { raised: false, offset: 0 };
 const noView = () => null;
 const noSubscription = () => () => undefined;
 
@@ -93,35 +121,20 @@ function useStitchView(source: StitchViewSource | null): StitchView | null {
 }
 
 /**
- * Live chrome of both live modes (D-8 of plan `m6-stitch`): live badge, now/next, channel up/down, mute; for a stitch
- * engine the now/next overlay, the logo and the text subtitles go into its overlay element above the picture. Never a
- * seek bar or a second pause control (the page owns pause/resume and "Back to live").
+ * Live chrome of both live modes, below the shared controls (D141 of plan `unified-player`): now/next, the auto-mute
+ * notice and `data-program-id`; for a stitch engine the now/next overlay, the logo and the text subtitles go into its
+ * overlay element above the picture. It renders no buttons and handles no keys: play, volume, channel up/down, the
+ * info button and "Back to live" belong to the shared controls of the page (`player/PlayerControls.tsx`).
  */
-export function LiveChrome({ state, channelId, engine, engineState }: LiveChromeProps) {
+export function LiveChrome({ state, channelId, engine, engineState, hovered, showToken, autoMuted, placement }: LiveChromeProps) {
   const { t, i18n } = useTranslation();
-  const { api, baseUrl } = useServices();
+  const { baseUrl } = useServices();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const channels = useQuery({
-    queryKey: ['livetv', 'channels'],
-    queryFn: async () => unwrap(await api.GET('/api/v1/channels')),
-  });
-  const channel = useQuery({
-    queryKey: ['livetv', 'channel', channelId],
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/channels/{id}', {
-          params: { path: { id: channelId } },
-        }),
-      ),
-  });
+  const channels = useLiveChannels();
+  const channel = useLiveChannel(channelId);
 
   const overlay = stitchOverlayOf(engine);
   const view = useStitchView(stitchViewOf(engine));
-  const [muted, setMuted] = useState(false);
-  const [autoMuted, setAutoMuted] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [shownAtMs, setShownAtMs] = useState<number | null>(null);
   const [loadedLogo, setLoadedLogo] = useState<string | null>(null);
 
@@ -134,10 +147,11 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
 
   const nowKey = now === null ? null : String(now.id);
   const [openFor, setOpenFor] = useState(nowKey);
+  const [openToken, setOpenToken] = useState(showToken);
   const [timedOpen, setTimedOpen] = useState(true);
-  const [openToken, setOpenToken] = useState(0);
-  if (openFor !== nowKey) {
+  if (openFor !== nowKey || openToken !== showToken) {
     setOpenFor(nowKey);
+    setOpenToken(showToken);
     setTimedOpen(true);
   }
   useEffect(() => {
@@ -147,7 +161,7 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
     return () => {
       window.clearTimeout(timer);
     };
-  }, [nowKey, openToken]);
+  }, [nowKey, showToken]);
 
   const programId = program === null ? null : String(program.id);
   const previousProgram = useRef(programId);
@@ -163,19 +177,6 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
   }, [programId, queryClient]);
 
   useEffect(() => {
-    if (overlay === null) return;
-    const onMuted = (event: Event) => {
-      const value = (event as CustomEvent<{ readonly muted: boolean }>).detail.muted;
-      setMuted(value);
-      setAutoMuted(value);
-    };
-    overlay.addEventListener(stitchMutedEvent, onMuted);
-    return () => {
-      overlay.removeEventListener(stitchMutedEvent, onMuted);
-    };
-  }, [overlay]);
-
-  useEffect(() => {
     if (overlay === null || engine === null) return;
     const timer = window.setInterval(() => {
       setShownAtMs(engine.shownAt()?.getTime() ?? null);
@@ -184,47 +185,6 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
       window.clearInterval(timer);
     };
   }, [engine, overlay]);
-
-  const list = channels.data ?? [];
-  const up = neighbourChannel(list, channelId, 'up');
-  const down = neighbourChannel(list, channelId, 'down');
-  const tune = (target: ChannelSummary | null) => {
-    if (target !== null) void navigate({ to: '/livetv/$id', params: { id: target.id } });
-  };
-  const toggleMute = () => {
-    const value = !muted;
-    engine?.setMuted(value);
-    setMuted(value);
-    setAutoMuted(false);
-  };
-  const showNowNext = () => {
-    setTimedOpen(true);
-    setOpenToken((n) => n + 1);
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.target instanceof HTMLElement && ownKeyTargets.has(e.target.tagName)) return;
-    switch (e.key) {
-      case 'ArrowUp':
-      case 'PageUp':
-        tune(up);
-        break;
-      case 'ArrowDown':
-      case 'PageDown':
-        tune(down);
-        break;
-      case 'm':
-        toggleMute();
-        break;
-      case 'i':
-        showNowNext();
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-  };
 
   const time = (value: string) =>
     new Date(value).toLocaleTimeString(i18n.language, {
@@ -251,81 +211,29 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
       )}
     </p>
   );
-  const nowNext = (className: string, hidden: boolean) => (
-    <div className={className} aria-hidden={hidden || undefined}>
+
+  const overlayOpen = timedOpen || hovered;
+  const nowNext = (
+    <div className={overlayOpen ? 'livetv-nownext livetv-nownext-overlay is-open' : 'livetv-nownext livetv-nownext-overlay'} aria-hidden={!overlayOpen || undefined}>
       {line(t('livetvPlayer.chrome.now'), now, 'livetv-nownext-now')}
       {line(t('livetvPlayer.chrome.next'), next, 'livetv-nownext-next')}
     </div>
   );
-
-  const overlayOpen = timedOpen || hovered || focused;
   const logo = channel.data;
   const logoSrc = logo?.logoUrl == null ? null : imageUrl(baseUrl, logo.logoUrl);
-  const live = engineState === 'playing' || engineState === 'buffering';
 
   return (
-    <div
-      className="livetv-chrome"
-      data-program-id={programId ?? undefined}
-      role="group"
-      aria-label={t('livetvPlayer.chrome.label')}
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      onMouseEnter={() => {
-        setHovered(true);
-      }}
-      onMouseLeave={() => {
-        setHovered(false);
-      }}
-      onFocus={() => {
-        setFocused(true);
-      }}
-      onBlur={(e) => {
-        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setFocused(false);
-      }}
-    >
-      <div className="livetv-chrome-bar">
-        {live && <span className="livetv-badge">{t('livetvPlayer.chrome.live')}</span>}
-        {down !== null && (
-          <button
-            type="button"
-            onClick={() => {
-              tune(down);
-            }}
-          >
-            {t('livetvPlayer.chrome.channelDown')}
-          </button>
-        )}
-        {up !== null && (
-          <button
-            type="button"
-            onClick={() => {
-              tune(up);
-            }}
-          >
-            {t('livetvPlayer.chrome.channelUp')}
-          </button>
-        )}
-        <button type="button" onClick={toggleMute}>
-          {muted ? t('livetvPlayer.chrome.unmute') : t('livetvPlayer.chrome.mute')}
-        </button>
-        <button type="button" onClick={showNowNext}>
-          {t('livetvPlayer.chrome.info')}
-        </button>
-      </div>
+    <div className="livetv-chrome" data-program-id={programId ?? undefined}>
       {autoMuted && (
         <p className="notice livetv-automuted" role="status">
           {t('livetvPlayer.chrome.autoMuted')}
         </p>
       )}
       {overlay === null
-        ? nowNext('livetv-nownext', false)
+        ? nowNext
         : createPortal(
             <>
-              {nowNext(
-                overlayOpen ? 'livetv-nownext livetv-nownext-overlay is-open' : 'livetv-nownext livetv-nownext-overlay',
-                !overlayOpen,
-              )}
+              {nowNext}
               {logo !== undefined && logoSrc !== null && loadedLogo !== null && (
                 <img
                   className={`livetv-logo livetv-logo-${logo.logoPosition}`}
@@ -345,7 +253,7 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
                   }}
                 />
               )}
-              {view !== null && <StitchSubtitles key={view.decision.sessionId} view={view} baseUrl={baseUrl} />}
+              {view !== null && <StitchSubtitles key={view.decision.sessionId} view={view} baseUrl={baseUrl} placement={placement} />}
             </>,
             overlay,
           )}
@@ -353,7 +261,7 @@ export function LiveChrome({ state, channelId, engine, engineState }: LiveChrome
   );
 }
 
-function StitchSubtitles({ view, baseUrl }: { readonly view: StitchView; readonly baseUrl: string }) {
+function StitchSubtitles({ view, baseUrl, placement }: { readonly view: StitchView; readonly baseUrl: string; readonly placement: SubtitlePlacement }) {
   const video = useMemo(() => ({ current: view.video }), [view.video]);
-  return <SubtitleOverlay video={video} decision={view.decision} placement={subtitlePlacement} baseUrl={baseUrl} />;
+  return <SubtitleOverlay video={video} decision={view.decision} placement={placement} baseUrl={baseUrl} />;
 }

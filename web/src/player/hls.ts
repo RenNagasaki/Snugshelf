@@ -105,6 +105,8 @@ export interface LiveHlsLike {
   readonly playingDate: Date | null;
   on(event: 'hlsError', listener: (event: 'hlsError', data: HlsErrorData) => void): void;
   on(event: 'hlsLevelLoaded', listener: (event: 'hlsLevelLoaded', data: { readonly details: LiveLevelDetails }) => void): void;
+  /** A live reload merged into the level; the details hold the current window with aligned fragment starts. */
+  on(event: 'hlsLevelUpdated', listener: (event: 'hlsLevelUpdated', data: { readonly details: LiveLevelDetails }) => void): void;
   /** The media source is open on the element (asynchronous after `attachMedia`, slower in WebKit on a reused element). */
   on(event: 'hlsMediaAttached', listener: (event: 'hlsMediaAttached') => void): void;
 }

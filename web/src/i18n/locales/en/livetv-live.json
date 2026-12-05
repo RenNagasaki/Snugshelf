@@ -4,7 +4,8 @@
       "backToLive": "Back to live",
       "timeshiftStarting": "Starting timeshift …",
       "timeshiftUnavailable": "Watching from the pause is not possible right now. Back to live.",
-      "backToLiveUnavailable": "Back to live is not possible right now. Try again in a moment."
+      "backToLiveUnavailable": "Back to live is not possible right now. Try again in a moment.",
+      "seekUnavailable": "This point cannot be played right now."
     }
   }
 }

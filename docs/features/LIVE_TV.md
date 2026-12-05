@@ -694,8 +694,9 @@ session that is not `Preloaded`; a **run slot** is one shared channel run counte
   handler.
 - **Player page and engine contract:** `web/src/pages/livetv-player.tsx` calls `play`, mounts the engine of the
   response mode through `LiveEngineFactory` (`web/src/livetv-player/engine.ts`) and shows every state; it owns re-play
-  on `revoked`, the end states, pause/resume and "Back to live" (shown in `timeshift` with `canGoLive`). `LiveChrome`
-  (stitch) adds live badge, now/next, channel up/down, mute and the logo overlay, never a second pause control.
+  on `revoked`, the end states, pause/resume and "Back to live" (shown in `timeshift` with `canGoLive`). Since D141
+  (plan `unified-player`) the page uses the shared controls of the normal player (section "Unified player"); `LiveChrome`
+  keeps now/next, the logo overlay, the stitch subtitles and the auto-mute notice and renders no buttons.
   Measurement attributes for the exit criterion: `data-shown-at`, `data-sampled-at`, `data-first-frame-at`,
   `data-play-requested-at`, updated together.
 - **E2E:** projects `<run>-livetv-setup` (after `<run>-cleanup`, one library on a sibling media folder),
@@ -815,6 +816,11 @@ the editors stays with wave 2. Settings are always named in full (`LiveTv:Preloa
 | `m6-web` | `web/src/livetv/**`, `web/src/pages/livetv.tsx`, `livetv.test.tsx`, `web/src/routes/livetv.tsx`, `web/src/routes/CLAUDE.md`, `web/src/i18n/locales/{de,en}/livetv.json` and `livetv-filler.json`, `web/src/pages/settings.tsx`, `settings.test.tsx`, `users.tsx`, `users.test.tsx`, `web/src/i18n/locales/{de,en}/settings.json` and `users.json`, `web/e2e/livetv-web.spec.ts`, `web/e2e/a11y.spec.ts` |
 | Shared (all three, per the common wave 2 rule) | `docs/features/LIVE_TV.md`, `docs/features/PLAYBACK.md`, `docs/ROADMAP.md`, `docs/api/openapi.json`, `web/src/api/schema.gen.ts`, `web/CLAUDE.md`, `web/e2e/CLAUDE.md`, `src/Snugshelf.Server/Api/CLAUDE.md`, `src/Snugshelf.Streaming/CLAUDE.md`; also `docs/release/TESTPLAN.md` (`m6-livehls`) and `docs/sprache.md` (`m6-web`) |
 
+**End of the freeze (D141, 2026-12-05):** all three wave 2 plans are merged, so plan `unified-player` lifted the freeze
+of the web player files of the "Frozen" row: `web/src/livetv-player/engine.ts`, the page
+(`web/src/pages/livetv-player.tsx`), `page.css`, `page.test.tsx`, `web/e2e/livetv.ts` and `web/playwright.config.ts`
+change like any other file from now on (section "Unified player").
+
 New test helpers go into each plan's own files.
 
 ### Wave 2: client stitching (`m6-stitch`)
@@ -905,12 +911,14 @@ web in `web/src/livetv-player/stitch.ts` and `LiveChrome.tsx`. It builds on "Dec
 - **Chrome (`LiveChrome.tsx`):** live badge, now/next overlay (content programs only; folded "now" of the channel
   summary during a filler; in `timeshift` the engine's program), channel up/down by number with wrap
   (`ArrowUp`/`PageUp`, `ArrowDown`/`PageDown`), `m` mute, `i` now/next, no seek bar and no second pause control.
+  Superseded by D141 (section "Unified player"): buttons, keys and the badge moved to the shared controls of the page;
+  client stitching shows a non-interactive progress of the running program instead of a seek bar.
   Subtitles: `SubtitleOverlay` portaled into the stitch overlay, remounted per session; the engine adds the text
   `<track>` elements of the decision; image subtitles are burned in by the transcode path. Texts below
   `livetvPlayer.chrome.*` in `livetv-player.json`.
 - **Logo:** `img.livetv-logo.livetv-logo-<position>` in the stitch overlay, rule `logoVisible(mode, program,
   shownAtMs)` (API > Logo).
-- **Page test:** `web/src/livetv-player/page.test.tsx` (frozen by wave 0d) was changed by this plan in two places: the
+- **Page test:** `web/src/livetv-player/page.test.tsx` (frozen by wave 0d until D141) was changed by this plan in two places: the
   render harness gets a `QueryClientProvider` (the chrome queries channels) and the controls check is scoped to
   `.livetv-player-controls` buttons; the "not available yet" case is narrowed to live HLS, because client stitching
   now plays.
@@ -1498,6 +1506,42 @@ and `Api/IptvEndpoints.cs` (module notes in `Iptv/CLAUDE.md`), viewer side in `s
 - **Limits:** fMP4 HLS only (MPEG-TS in the ROADMAP Backlog); activity is refreshed by M3U, XMLTV and tune-in requests, not
   per segment.
 
+### Unified player (`unified-player`, D141)
+
+Plan `unified-player` (2026-12-05). The live player `/livetv/$id` uses the layout, the stage with the three view modes
+and the shared controls of the normal player (`web/src/player/PlayerControls.tsx` on a `PlayerTransport`,
+`useStageControls`); only what live TV lacks is left out. Notes: `web/src/livetv-player/CLAUDE.md` "Unified player".
+
+- **Engine contract additions (`engine.ts`):** `setVolume(volume)` (0..1 on every element of the engine, also those
+  loaded later; 0 mutes), `canSeek`, `seekRange()` (`{ start, end }` on the server clock, null while unknown or without
+  seeking), `seekTo(at)` (program date-time, clamped into the range, no-op without `canSeek`) and
+  `pictureInPictureElement()` (null where the engine swaps elements). No new host callback; existing members unchanged.
+- **Live HLS seek:** the seek range mirrors the server's timeshift rule (`LiveViewerActions`, `LiveViewerAdvance`):
+  end = the planned live position (`serverNow()`), never the playlist edge; start = the start of the last content
+  program the viewer advanced out of (the engine counts a program as left once the loaded edge passed its `endsAt`,
+  like the server, which advances a viewer when a segment of the next program is served), else the current program
+  (content or filler); fillers never count and the start never moves backwards. A target inside the playing stream's
+  window seeks in place (in the live stream more than `correctionThresholdMs` behind live = state `timeshift` with
+  `canGoLive`; "Back to live" then seeks in place without `DELETE`); before the window `POST .../timeshift` with the
+  clamped `at` (from a shift stream too, replacing it); past a shift stream's edge the live stream at the target when
+  its window holds it (`DELETE`, one load), else a new `POST`; at the live position back to live. Seeks are serialized
+  (latest target wins), wait for a start to settle, stay paused while paused; a 404 `request.not_found` keeps the stream
+  (notice `seekUnavailable`), another refusal while shifted reloads live (notice `timeshiftUnavailable`). The start
+  order (`play()` only after `canplay` or `seeked`) is unchanged. Controls: seek bar over the range, +/-10 s, arrow
+  keys, "Back to live" whenever behind live, picture in picture, "From the start" in the programs list.
+- **Client stitching:** no seek (`canSeek` false; seeking would need a larger engine rework), a non-interactive progress
+  of the running program instead of a seek bar, no +/-10 s, no picture in picture; `setVolume` applies to both video
+  elements and to every element loaded after a swap.
+- **Both modes:** play/pause (engine pause and resume, timeshift as before), volume slider and mute (the stitch
+  auto-mute keeps working, the volume carries over to the next channel), channel down/up buttons and keys, now/next
+  (opens on hover or focus of the stage, `i` and the info button), live badge in the top bar while live, time text
+  "LIVE" plus the shown time while live, else the distance behind live. No quality and no audio/subtitle choice
+  (developer decision 2026-12-05). The queue button `Sendungen`/"Programs" lists the channel's guide groups from the
+  full hour 2 h before to the full hour 7 h after the current hour on the server clock (not pickable, running one
+  current, guide error as text while playback goes on). The stage, view mode and controls survive a channel change;
+  each channel is a fresh keyed round below them. Engine layers (slate, stitch overlay, logo, notices) sit below the
+  controls and take no clicks.
+
 ### Endpoint files and WebUI area (wave 0 skeleton)
 
 - **Server:**
@@ -1511,7 +1555,7 @@ and `Api/IptvEndpoints.cs` (module notes in `Iptv/CLAUDE.md`), viewer side in `s
     (`src/Snugshelf.Streaming/LiveTv/Runs/`).
 - **WebUI** (D136): area `livetv` (`web/src/livetv/`, route `/livetv`, channel list, guide and the admin and owner
   editors, `m6-web`) and area `livetv-player` (`web/src/livetv-player/`, route `/livetv/$id`, page and engine contract frozen
-  after wave 0d, `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`, ownership in "Wave 0e additions").
+  after wave 0d until D141, `stitch.ts` for `m6-stitch` and `liveHls.ts` for `m6-livehls`, ownership in "Wave 0e additions").
   Error texts `channel.*`, `schedule.*`, `logo.*`, `livetv.*`, `filler_preset.*` live in `livetv.json`.
 - **WebUI area `livetv` (`m6-web`, module notes `web/src/livetv/CLAUDE.md`):**
   - Routes `/livetv` (channel list), `/livetv/guide`, `/livetv/channels`, `/livetv/channels/new`,

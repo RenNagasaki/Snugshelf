@@ -65,10 +65,10 @@ export const media = {
   toggleMute(video: HTMLVideoElement | null) {
     if (video !== null) video.muted = !video.muted;
   },
-  setVolume(video: HTMLVideoElement | null, percent: number) {
+  setVolume(video: HTMLVideoElement | null, volume01: number) {
     if (video === null) return;
-    video.volume = percent / 100;
-    video.muted = percent === 0;
+    video.volume = volume01;
+    video.muted = volume01 === 0;
   },
   setRate(video: HTMLVideoElement | null, rate: number) {
     if (video !== null) video.playbackRate = rate;

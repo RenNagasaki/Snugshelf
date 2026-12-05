@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
@@ -16,13 +16,16 @@ import { createMediaEngine, type MediaElementLike, type MediaEngine } from './me
 import { PlaybackMachine, type DecideInput, type DecideResponse, type PlayerView } from './playbackMachine';
 import { secondsToTicks, startProgressReporter } from './progress';
 import { parseSessionEvent, PlaybackEventTypes } from './sessionEvents';
-import { media as control, useMediaState } from './mediaState';
-import { idleMs, ownKeyTargets, PlayerControls, seekBy, seekStep, togglePlay, type NextTarget, type PlayerHeading } from './PlayerControls';
+import { useMediaState } from './mediaState';
+import { controlIcons, IconButton, PlayerControls, type NextTarget, type PlayerHeading } from './PlayerControls';
+import type { QueueCardTarget, QueueSource } from './queue';
 import { playerQualities, type MaxQuality } from './quality';
 import { QualityMenu } from './QualityMenu';
 import { TrackMenu, type TrackChange } from './TrackMenu';
 import { SubtitleOverlay, type SubtitleRenderer } from './subtitles';
-import { useViewMode } from './viewMode';
+import { useStageControls } from './stageControls';
+import { useVideoTransport } from './transport';
+import { useViewMode, type ViewMode } from './viewMode';
 import './player.css';
 
 type DecideRequest = components['schemas']['DecideRequest'];
@@ -134,8 +137,12 @@ interface PlayerProps {
   readonly item: ItemDetail;
   readonly heading: PlayerHeading;
   readonly next?: NextTarget | null;
+  readonly queue?: QueueSource | null;
+  /** The page's queue card, focused by the queue button in page view. */
+  readonly queueCard: QueueCardTarget;
   readonly loadHls?: HlsLoader;
   readonly onEnded?: () => void;
+  readonly onViewMode?: (mode: ViewMode) => void;
 }
 
 /**
@@ -145,43 +152,62 @@ interface PlayerProps {
  * `/system/info` (ohne Antwort 10). Bedienung über `PlayerControls` statt `controls`, Ansichten Seite, Browser-Vollbild
  * und Vollbild über `useViewMode`.
  */
-export function Player({ item, heading, next = null, loadHls = defaultLoadHls, onEnded }: PlayerProps) {
+export function Player({ item, heading, next = null, queue = null, queueCard, loadHls = defaultLoadHls, onEnded, onViewMode }: PlayerProps) {
   const { t } = useTranslation();
   const info = useSystemInfo();
   if (info.isPending) return <p role="status">{t('player.status.starting')}</p>;
   const stallSeconds = Number(info.data?.stallSeconds ?? 10) || 10;
-  return <PlayerCore item={item} heading={heading} next={next} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} />;
+  return <PlayerCore item={item} heading={heading} next={next} queue={queue} queueCard={queueCard} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} onViewMode={onViewMode} />;
 }
 
 interface CoreProps {
   readonly item: ItemDetail;
   readonly heading: PlayerHeading;
   readonly next: NextTarget | null;
+  readonly queue: QueueSource | null;
+  readonly queueCard: QueueCardTarget;
   readonly loadHls: HlsLoader;
   readonly stallSeconds: number;
   readonly onEnded: (() => void) | undefined;
+  readonly onViewMode: ((mode: ViewMode) => void) | undefined;
 }
 
-function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: CoreProps) {
+// Unvollständige DTOs in Tests: `userState` kann fehlen.
+const resumeTicks = (item: ItemDetail) => Number((item as Partial<ItemDetail>).userState?.positionTicks ?? 0);
+
+/** Stage, `<video>` and view stay mounted across items; everything below belongs to one item and resets on a change. */
+function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSeconds, onEnded, onViewMode }: CoreProps) {
   const { t, i18n } = useTranslation();
   const { api, session, baseUrl } = useServices();
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<PlaybackMachine | null>(null);
   const languageRef = useRef(i18n.language);
-  const idleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [view, setView] = useState<PlayerView>({ kind: 'starting' });
   const [decision, setDecision] = useState<DecideResponse | undefined>(undefined);
-  const [active, setActive] = useState(true);
   const [quality, setQuality] = useState<MaxQuality | null>(null);
   const [subtitleRenderer, setSubtitleRenderer] = useState<SubtitleRenderer>('webvtt');
+  const [queueOpen, setQueueOpen] = useState(false);
   const qualities = playerQualities(useMe().data?.playbackPrefs?.maxQuality);
   const currentQuality = quality ?? qualities[0] ?? 'original';
   const media = useMediaState(videoRef, Number(item.runtimeSeconds ?? 0) || 0);
+  const transport = useVideoTransport(videoRef, media);
   const { mode, setMode } = useViewMode(stageRef, videoRef);
+  const stage = useStageControls({ transport, mode, setMode, queueOpen, setQueueOpen });
   const itemId = item.id;
-  // Unvollständige DTOs in Tests: `userState` kann fehlen.
-  const [resume] = useState(() => Number((item as Partial<ItemDetail>).userState?.positionTicks ?? 0));
+  const [shown, setShown] = useState(() => ({ itemId, resume: resumeTicks(item) }));
+  if (shown.itemId !== itemId) {
+    setShown({ itemId, resume: resumeTicks(item) });
+    setView({ kind: 'starting' });
+    setDecision(undefined);
+    setQuality(null);
+    setSubtitleRenderer('webvtt');
+  }
+  const resume = shown.resume;
+
+  useEffect(() => {
+    onViewMode?.(mode);
+  }, [mode, onViewMode]);
 
   useEffect(() => {
     languageRef.current = i18n.language;
@@ -218,13 +244,6 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
     if (view.kind === 'signIn') void session.refresh().catch(() => false);
   }, [view.kind, session]);
 
-  useEffect(
-    () => () => {
-      clearTimeout(idleTimer.current);
-    },
-    [],
-  );
-
   useServerEvent(
     PlaybackEventTypes.session,
     useCallback((event: ServerEvent) => {
@@ -249,50 +268,6 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
     void machineRef.current?.retry();
   }, []);
 
-  const wake = () => {
-    setActive(true);
-    clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => {
-      setActive(false);
-    }, idleMs);
-  };
-
-  const toggleFullscreen = () => {
-    setMode(mode === 'fullscreen' ? 'page' : 'fullscreen');
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    wake();
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === 'Escape' && mode === 'window') {
-      setMode('page');
-      return;
-    }
-    if (e.target instanceof HTMLElement && ownKeyTargets.has(e.target.tagName)) return;
-    const video = videoRef.current;
-    switch (e.key) {
-      case ' ':
-      case 'k':
-        togglePlay(video);
-        break;
-      case 'ArrowLeft':
-        seekBy(video, -seekStep, media.duration);
-        break;
-      case 'ArrowRight':
-        seekBy(video, seekStep, media.duration);
-        break;
-      case 'm':
-        control.toggleMute(video);
-        break;
-      case 'f':
-        toggleFullscreen();
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-  };
-
   return (
     <div className="player">
       <div
@@ -302,9 +277,9 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
         role="region"
         aria-label={t('player.region', { title: item.title })}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
-        onPointerMove={wake}
-        onFocus={wake}
+        onKeyDown={stage.onKeyDown}
+        onPointerMove={stage.wake}
+        onFocus={stage.wake}
       >
         <video
           ref={videoRef}
@@ -313,10 +288,8 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
           preload="auto"
           aria-label={t('player.video', { title: item.title })}
           onEnded={onEnded}
-          onClick={() => {
-            togglePlay(videoRef.current);
-          }}
-          onDoubleClick={toggleFullscreen}
+          onClick={stage.onPictureClick}
+          onDoubleClick={stage.onPictureDoubleClick}
         >
           {decision?.subtitles.map((s) => (
             <track
@@ -330,17 +303,21 @@ function PlayerCore({ item, heading, next, loadHls, stallSeconds, onEnded }: Cor
           ))}
         </video>
         <PlayerControls
-          video={videoRef}
-          media={media}
+          transport={transport}
           heading={heading}
           mode={mode}
           onMode={setMode}
-          next={next}
-          active={active}
+          fullscreenAvailable
+          active={stage.active}
+          leading={next === null ? null : <IconButton label={t('player.controls.next', { title: next.title })} d={controlIcons.next} onClick={next.go} />}
+          queue={queue}
+          queueCard={queueCard}
+          queueOpen={queueOpen}
+          onQueueOpen={setQueueOpen}
           subtitles={(placement) => (
             <SubtitleOverlay video={videoRef} decision={decision} placement={placement} baseUrl={baseUrl} onRenderer={setSubtitleRenderer} />
           )}
-          tracks={decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} />}
+          tracks={{ menu: decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} /> }}
           quality={
             decision === undefined
               ? null

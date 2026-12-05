@@ -1,5 +1,6 @@
 /* Client stitching (m6-stitch): the engine's overlay layer above the picture and the live chrome (LiveChrome.tsx).
-   Every position lives here, never inline (CSP). */
+   Every position lives here, never inline (CSP). All of it stays below the shared controls (`.player-overlay`,
+   z-index 3) and inside the safe area of page.css (`--livetv-safe-top`, `--livetv-safe-bottom`). */
 /* The engine's root fills the stage; the standby element keeps decoding behind the visible one. */
 .stitch,
 .stitch-video,
@@ -19,9 +20,11 @@
   visibility: hidden;
 }
 
+/* Clicks pass to the stage (pause on click, fullscreen on double click). */
 .stitch-slate {
   z-index: 1;
   background: #000000;
+  pointer-events: none;
 }
 
 .stitch-slate[hidden] {
@@ -36,20 +39,16 @@
   container-type: inline-size;
 }
 
+/* Layer of the chrome for engines without an overlay of their own (live HLS). */
 .livetv-chrome {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.livetv-chrome-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .livetv-badge {
+  align-self: center;
   padding: 2px 8px;
   border-radius: var(--radius-input);
   background: #c62828;
@@ -79,11 +78,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Above the picture, which is always dark, so the text is light in both appearances. Top centre keeps it clear of
-   the logo corners and the subtitles. */
+/* Above the picture, which is always dark, so the text is light in both appearances. Top centre below the top bar keeps
+   it clear of the logo corners and the subtitles. */
 .livetv-nownext-overlay {
   position: absolute;
-  top: 4%;
+  top: var(--livetv-safe-top, 4%);
   left: 50%;
   max-width: 60%;
   transform: translateX(-50%);
@@ -99,6 +98,18 @@
   opacity: 1;
 }
 
+.livetv-automuted {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 12px);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+}
+
 .livetv-logo {
   position: absolute;
   max-width: 12%;
@@ -112,22 +123,22 @@
 }
 
 .livetv-logo-topLeft {
-  top: 4%;
+  top: var(--livetv-safe-top, 4%);
   left: 3%;
 }
 
 .livetv-logo-topRight {
-  top: 4%;
+  top: var(--livetv-safe-top, 4%);
   right: 3%;
 }
 
 .livetv-logo-bottomLeft {
-  bottom: 4%;
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 4%);
   left: 3%;
 }
 
 .livetv-logo-bottomRight {
-  bottom: 4%;
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 4%);
   right: 3%;
 }
 

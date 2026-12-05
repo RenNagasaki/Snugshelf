@@ -61,6 +61,9 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Sendung | one program of a channel's timeline | Programm, Beitrag |
 | Programmübersicht | the guide of all channels over time | EPG, Fernsehprogramm, Guide |
 | Sendeplan | the editable schedule of a channel (blocks and entries) | Zeitplan, Programmplan |
+| Sendungen | the list button of the live player: the channel's programs around now | Sendeplan, Programm |
+| Liste | the list behind the list button of a player (playlist, season, programs), region `Liste: <name>` | Warteschlange, Queue |
+| Von Anfang an | live player: back to the start of what can be watched again | Neu starten, Restart |
 | Füllmaterial | clips that fill gaps between programs (filler) | Filler, Lückenfüller |
 | Block / Sendeblock | a time block of a Sendeplan; `Block` in buttons and headings, `Sendeblock` in running text | Zeitfenster, Abschnitt |
 | Sendeplatz | one entry of a block (`entry` in code and docs) | Eintrag, Slot |
@@ -108,6 +111,9 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Sendung | program | show (a series is a show) |
 | Programmübersicht | Guide | EPG, TV listings |
 | Sendeplan | schedule | |
+| Sendungen (live player list) | Programs | Schedule |
+| Liste (player) | List | Queue |
+| Von Anfang an | From the start | Restart |
 | Füllmaterial | filler | |
 | Block / Sendeblock | block | time slot |
 | Sendeplatz | slot | entry (in the UI) |

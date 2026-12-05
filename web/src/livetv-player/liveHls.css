@@ -1,9 +1,10 @@
-/* Live HLS engine (M6 m6-livehls): its notices sit over the picture, which is always dark. */
+/* Live HLS engine (M6 m6-livehls): its notices sit over the picture, which is always dark, inside the safe area above
+   the bottom bar (`--livetv-safe-bottom`, page.css). */
 .livetv-live-notice {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 12px;
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 12px);
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--radius-input);

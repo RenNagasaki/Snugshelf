@@ -90,8 +90,11 @@ class FakeVideo implements LiveVideoLike {
   time = 0;
   readonly seeks: number[] = [];
   muted = false;
+  volume = 1;
   paused = true;
   seeking = false;
+  /** Native HLS: the seekable media range, null = none. */
+  seekableRange: [number, number] | null = null;
   plays = 0;
   pauses = 0;
   removed = false;
@@ -135,6 +138,10 @@ class FakeVideo implements LiveVideoLike {
     return this.nativeHls && type === 'application/vnd.apple.mpegurl' ? 'maybe' : '';
   }
   getStartDate = () => new Date(this.startDate);
+  get seekable() {
+    const range = this.seekableRange;
+    return { length: range === null ? 0 : 1, start: () => range?.[0] ?? 0, end: () => range?.[1] ?? 0 };
+  }
   addEventListener(type: string, listener: () => void) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type)?.add(listener);
@@ -155,6 +162,7 @@ interface FakeHls {
   destroyed: boolean;
   playingDate: Date | null;
   levelLoaded(details: LiveLevelDetails): void;
+  levelUpdated(details: LiveLevelDetails): void;
   mediaAttached(): void;
   error(data: HlsErrorData): void;
 }
@@ -182,6 +190,9 @@ function fakeHlsModule(supported: boolean) {
         playingDate: null,
         levelLoaded: (details) => {
           emit('hlsLevelLoaded', { details });
+        },
+        levelUpdated: (details) => {
+          emit('hlsLevelUpdated', { details });
         },
         mediaAttached: () => {
           emit('hlsMediaAttached');
@@ -1107,6 +1118,425 @@ describe('createLiveHlsEngine: error mapping', () => {
   });
 });
 
+describe('createLiveHlsEngine: seek range', () => {
+  const content = (id: number, from: number, to: number): ProgramView => ({ id, itemId: `i${String(id)}`, title: `P${String(id)}`, role: 'content', startsAt: iso(from), endsAt: iso(to), inPointMs: 0, outPointMs: to - from });
+  const filler = (id: number, from: number, to: number): ProgramView => ({ ...content(id, from, to), role: 'preRoll', title: '' });
+  const nowAnswer = (program: ProgramView, next: ProgramView | null) => json({ serverTime: iso(base), program, offsetMs: 0, next });
+  const range = (r: Rig) => {
+    const value = r.engine.seekRange();
+    return value === null ? null : [value.start.getTime(), value.end.getTime()];
+  };
+
+  it('ends at the planned live position on the server clock, not at the playlist edge 18 s ahead', async () => {
+    const r = rig();
+    expect(r.engine.canSeek).toBe(true);
+    expect(r.engine.seekRange()).toBeNull();
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.instance().playingDate = new Date(base + 1500);
+    r.video.fire('playing');
+    await flush();
+    expect(range(r)).toEqual([base - 60_000, base + 1500]);
+    await advance(3000);
+    expect(range(r)).toEqual([base - 60_000, base + 4500]);
+  });
+
+  it('starts at the current program after tune-in during content and during a filler', async () => {
+    const during = rig();
+    const program = content(7, base - 30_000, base + 40_000);
+    during.server.on('GET', '/api/v1/channels/c1/now', nowAnswer(program, null));
+    await start(during);
+    during.instance().levelLoaded(fragments(base - 18_000, 100));
+    during.instance().playingDate = new Date(base);
+    during.video.fire('playing');
+    await flush();
+    expect(range(during)).toEqual([base - 30_000, base]);
+
+    const inFiller = rig();
+    const preRoll = filler(8, base - 10_000, base + 3000);
+    inFiller.server.on('GET', '/api/v1/channels/c1/now', nowAnswer(preRoll, content(9, base + 3000, base + 90_000)));
+    await start(inFiller);
+    inFiller.instance().levelLoaded(fragments(base - 18_000, 100));
+    inFiller.instance().playingDate = new Date(base);
+    inFiller.video.fire('playing');
+    await flush();
+    expect(range(inFiller)).toEqual([base - 10_000, base]);
+  });
+
+  it('keeps the start of content program P once a loaded fragment passed its end, also in the filler after it', async () => {
+    const r = rig();
+    const p = content(1, base - 60_000, base + 20_000);
+    const f = filler(2, base + 20_000, base + 80_000);
+    r.server.on('GET', '/api/v1/channels/c1/now', nowAnswer(p, f), nowAnswer(f, null));
+    await start(r);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.instance().playingDate = new Date(base);
+    r.video.fire('playing');
+    await flush();
+    r.instance().levelUpdated(fragments(base - 12_000, 106));
+    expect(range(r)).toEqual([base - 60_000, base]);
+
+    await advance(21_000);
+    r.instance().playingDate = new Date(base + 20_500);
+    await advance(1000);
+    expect(r.programs.map((s) => s.program.id)).toEqual([1, 2]);
+    expect(range(r)).toEqual([base - 60_000, base + 22_000]);
+  });
+
+  it('never counts a filler as left: in the content after it the range starts at that content', async () => {
+    const r = rig();
+    const f = filler(3, base - 20_000, base + 2000);
+    const c = content(4, base + 2000, base + 90_000);
+    r.server.on('GET', '/api/v1/channels/c1/now', nowAnswer(f, c), nowAnswer(c, null));
+    await start(r);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.instance().playingDate = new Date(base);
+    r.video.fire('playing');
+    await flush();
+    r.instance().playingDate = new Date(base + 2500);
+    await advance(3000);
+    expect(r.programs.map((s) => s.program.id)).toEqual([3, 4]);
+    expect(range(r)).toEqual([base + 2000, base + 3000]);
+  });
+
+  it('a seek from P2 back into P1 reports P1 within one tick and leaves the range start unchanged', async () => {
+    const r = rig();
+    r.server.on('GET', '/api/v1/channels/c1/now', nowAnswer(program1, program2), nowAnswer(program2, null), nowAnswer(program1, program2));
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    r.instance().playingDate = new Date(base + 1500);
+    r.video.fire('playing');
+    await flush();
+    await advance(5000);
+    r.instance().playingDate = new Date(base + 6000);
+    await advance(1000);
+    expect(r.programs.map((s) => s.program.id)).toEqual([1, 2]);
+    expect(range(r)?.[0]).toBe(base - 60_000);
+
+    await r.engine.seekTo(new Date(base + 2000));
+    expect(r.video.seeks.at(-1)).toBe(120);
+    r.instance().playingDate = new Date(base + 2000);
+    await advance(1000);
+    expect(r.programs.map((s) => s.program.id)).toEqual([1, 2, 1]);
+    expect(range(r)?.[0]).toBe(base - 60_000);
+  });
+
+  it('is null for native HLS without getStartDate', async () => {
+    const r = rig({ native: true });
+    Reflect.deleteProperty(r.video, 'getStartDate');
+    await start(r);
+    r.video.fire('playing');
+    await flush();
+    expect(r.engine.seekRange()).toBeNull();
+    await r.engine.seekTo(new Date(base - 5000));
+    expect(r.video.seeks).toEqual([]);
+  });
+
+  it('follows the native seekable range for the advance', async () => {
+    const r = rig({ native: true });
+    const p = content(5, base - 60_000, base + 10_000);
+    const f = filler(6, base + 10_000, base + 70_000);
+    r.server.on('GET', '/api/v1/channels/c1/now', nowAnswer(p, f), nowAnswer(f, null));
+    await start(r);
+    r.video.startDate = base - 18_000;
+    r.video.time = 18;
+    r.video.fire('playing');
+    r.video.fire('seeked');
+    await flush();
+    r.video.seekableRange = [0, 36];
+    await advance(5000);
+    r.video.time = 24;
+    await advance(5000);
+    r.video.time = 29;
+    await advance(2000);
+    expect(r.programs.map((s) => s.program.id)).toEqual([5, 6]);
+    expect(range(r)?.[0]).toBe(base - 60_000);
+  });
+});
+
+describe('createLiveHlsEngine: seekTo', () => {
+  const timeshiftRoute = '/api/v1/live/c1/viewers/v1/timeshift';
+  const shiftPosts = (r: Rig) => r.server.sent.filter((s) => s.method === 'POST' && s.url === `${viewer}/timeshift`).map((s) => s.body);
+  const shiftAt = (startsAt: number, url = shiftUrl) => json({ url, rev: 'abc', startsAt: iso(startsAt) });
+  const after = (r: Rig, from: number) =>
+    r.server.sent
+      .slice(from)
+      .filter((s) => !s.url.endsWith('/progress') && !s.url.includes('/now'))
+      .map((s) => `${s.method} ${s.url}`);
+  const notice = (r: Rig) => r.container.querySelector('[role="status"]')?.textContent ?? null;
+
+  /** The shift stream started at `startsAt` plays its first frame on time. */
+  function shiftPlays(r: Rig, startsAt: number) {
+    r.instance().levelLoaded(fragments(startsAt, 0, 3));
+    r.video.fire('canplay');
+    r.instance().playingDate = new Date(startsAt);
+    r.video.time = 0;
+    r.video.fire('playing');
+  }
+
+  /** Running live, then a seek before the window into a shift stream that starts at `startsAt` and plays. */
+  async function shifted(startsAt: number) {
+    const r = await running();
+    r.server.on('POST', timeshiftRoute, shiftAt(startsAt));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(startsAt, 3)));
+    r.server.on('DELETE', timeshiftRoute, noContent);
+    await r.engine.seekTo(new Date(startsAt));
+    shiftPlays(r, startsAt);
+    await flush();
+    return r;
+  }
+
+  it('seeks in place inside the window by the latest level details, reports timeshift, and goes live in place', async () => {
+    const r = await running();
+    r.instance().levelUpdated(fragments(base - 6000, 112));
+    const from = r.server.sent.length;
+    await r.engine.seekTo(new Date(base - 3000));
+    expect(after(r, from)).toEqual([`GET ${origin}/${liveUrl}`]);
+    expect(r.video.seeks).toEqual([115]);
+    expect(r.hls.instances).toHaveLength(1);
+    expect(r.states.at(-1)?.[0]).toBe('timeshift');
+    expect(r.engine.canGoLive).toBe(true);
+
+    await r.engine.goLive();
+    expect(after(r, from)).toEqual([`GET ${origin}/${liveUrl}`]);
+    expect(r.video.seeks).toEqual([115, 119.5]);
+    expect(r.states.at(-1)?.[0]).toBe('playing');
+    expect(r.hls.instances).toHaveLength(1);
+  });
+
+  it('seeks native HLS in place through getStartDate()', async () => {
+    const r = await running({ native: true });
+    await r.engine.seekTo(new Date(base - 3000));
+    expect(r.video.seeks.at(-1)).toBe(15);
+    expect(r.states.at(-1)?.[0]).toBe('timeshift');
+  });
+
+  it('a stall leaving the picture 400 ms behind keeps playing, also over the ticks', async () => {
+    const r = await running();
+    r.instance().playingDate = new Date(base + 1100);
+    r.video.fire('waiting');
+    r.video.fire('playing');
+    expect(r.states.slice(-2)).toEqual([
+      ['buffering', 400],
+      ['playing', 400],
+    ]);
+    await advance(3000);
+    expect(r.states.at(-1)?.[0]).toBe('playing');
+  });
+
+  it('reports the distance behind live again on the tick once it changed by more than a second', async () => {
+    const r = await running();
+    const count = r.states.length;
+    await advance(500);
+    expect(r.states).toHaveLength(count);
+    await advance(1000);
+    expect(r.states.slice(count)).toEqual([['playing', 1500]]);
+  });
+
+  it('a seek before the window starts a timeshift at the target clamped into the range', async () => {
+    const r = await running();
+    r.server.on('POST', timeshiftRoute, shiftAt(base - 60_000));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 60_000, 3)));
+    await r.engine.seekTo(new Date(base - 100_000));
+    expect(shiftPosts(r)).toEqual([{ at: iso(base - 60_000) }]);
+    expect(r.instance().source).toBe(`${origin}/${shiftUrl}`);
+    shiftPlays(r, base - 60_000);
+    expect(r.states.at(-1)).toEqual(['timeshift', 61_500]);
+  });
+
+  it('a seek from a shift stream before its window starts a second timeshift', async () => {
+    const r = await shifted(base - 60_000);
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 40_000, 3)));
+    r.server.on('POST', timeshiftRoute, shiftAt(base - 50_000, 'api/v1/live/c1/tok/shift/def/live.m3u8'));
+    r.server.on('GET', '/api/v1/live/c1/tok/shift/def/live.m3u8', m3u8(playlist(base - 50_000, 3)));
+    await r.engine.seekTo(new Date(base - 50_000));
+    expect(shiftPosts(r)).toEqual([{ at: iso(base - 60_000) }, { at: iso(base - 50_000) }]);
+    expect(r.instance().source).toBe(`${origin}/api/v1/live/c1/tok/shift/def/live.m3u8`);
+  });
+
+  it('a seek past the shift edge into the live window stops the timeshift and loads live once at the target', async () => {
+    const r = await shifted(base - 60_000);
+    const from = r.server.sent.length;
+    const seeks = r.video.seeks.length;
+    await r.engine.seekTo(new Date(base - 5000));
+    expect(after(r, from)).toEqual([`GET ${origin}/${shiftUrl}`, `GET ${origin}/${liveUrl}`, `DELETE ${viewer}/timeshift`, `GET ${origin}/${liveUrl}`]);
+    expect(r.instance().source).toBe(`${origin}/${liveUrl}`);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    expect(r.instance().startLoads).toEqual([113]);
+    r.video.fire('canplay');
+    r.instance().playingDate = new Date(base - 5000);
+    r.video.time = 113;
+    r.video.fire('playing');
+    expect(r.video.seeks).toHaveLength(seeks);
+    expect(r.states.at(-1)).toEqual(['timeshift', 6500]);
+    expect(r.instance().startLoads).toEqual([113]);
+  });
+
+  it('a seek to the live position while shifted goes back to live', async () => {
+    const r = await shifted(base - 60_000);
+    r.server.on('DELETE', timeshiftRoute, noContent);
+    const from = r.server.sent.length;
+    await r.engine.seekTo(new Date(base + 1500 - 200));
+    expect(after(r, from)).toEqual([`DELETE ${viewer}/timeshift`, `GET ${origin}/${liveUrl}`]);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    expect(r.instance().startLoads).toEqual([119.5]);
+  });
+
+  it('a seek refused with 404 request.not_found keeps the shift stream and its position and shows the notice', async () => {
+    const r = await shifted(base - 60_000);
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 40_000, 3)));
+    r.server.on('POST', timeshiftRoute, problem(404, 'request.not_found'));
+    const seeks = r.video.seeks.length;
+    await r.engine.seekTo(new Date(base - 50_000));
+    expect(notice(r)).toBe('This point cannot be played right now.');
+    expect(r.hls.instances).toHaveLength(2);
+    expect(r.instance().destroyed).toBe(false);
+    expect(r.video.seeks).toHaveLength(seeks);
+    expect(r.states.at(-1)?.[0]).toBe('timeshift');
+    await advance(noticeMs);
+    expect(notice(r)).toBeNull();
+  });
+
+  it('a seek refused with 404 while live keeps the live stream with the notice', async () => {
+    const r = await running();
+    r.server.on('POST', timeshiftRoute, problem(404, 'request.not_found'));
+    await r.engine.seekTo(new Date(base - 40_000));
+    expect(notice(r)).toBe('This point cannot be played right now.');
+    expect(r.hls.instances).toHaveLength(1);
+    expect(r.instance().destroyed).toBe(false);
+  });
+
+  it('another refusal while shifted reloads the live stream with the notice', async () => {
+    const r = await shifted(base - 60_000);
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 40_000, 3)));
+    r.server.on('POST', timeshiftRoute, problem(429, 'playback.limit_reached'));
+    await r.engine.seekTo(new Date(base - 50_000));
+    expect(notice(r)).toBe('Watching from the pause is not possible right now. Back to live.');
+    expect(r.hls.instances.map((h) => [h.source, h.destroyed])).toEqual([
+      [`${origin}/${liveUrl}`, true],
+      [`${origin}/${shiftUrl}`, true],
+      [`${origin}/${liveUrl}`, false],
+    ]);
+  });
+
+  it('two seeks during one pending timeshift start give exactly two starts: the first and the last target', async () => {
+    const r = await running();
+    const gate: { open: () => void } = { open: () => undefined };
+    r.server.on(
+      'POST',
+      timeshiftRoute,
+      () =>
+        new Promise<Response>((resolve) => {
+          gate.open = () => {
+            resolve(shiftAt(base - 30_000)());
+          };
+        }),
+      shiftAt(base - 55_000, 'api/v1/live/c1/tok/shift/def/live.m3u8'),
+    );
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 30_000, 3)));
+    r.server.on('GET', '/api/v1/live/c1/tok/shift/def/live.m3u8', m3u8(playlist(base - 55_000, 3)));
+    const first = r.engine.seekTo(new Date(base - 30_000));
+    await flush();
+    void r.engine.seekTo(new Date(base - 50_000));
+    const last = r.engine.seekTo(new Date(base - 55_000));
+    await flush();
+    expect(shiftPosts(r)).toEqual([{ at: iso(base - 30_000) }]);
+    gate.open();
+    await flush();
+    shiftPlays(r, base - 30_000);
+    await first;
+    await last;
+    expect(shiftPosts(r)).toEqual([{ at: iso(base - 30_000) }, { at: iso(base - 55_000) }]);
+  });
+
+  it('a seek during the start waits for the first frame', async () => {
+    const r = rig();
+    await start(r);
+    await advance(1500);
+    r.instance().levelLoaded(fragments(base - 18_000, 100));
+    const seeked = r.engine.seekTo(new Date(base - 3000));
+    await flush();
+    expect(r.video.seeks).toEqual([]);
+    expect(requests(r)).toEqual([`GET ${origin}/${liveUrl}`]);
+    r.video.fire('canplay');
+    r.instance().playingDate = new Date(base + 1500);
+    r.video.fire('playing');
+    await seeked;
+    expect(r.video.seeks).toEqual([115]);
+    expect(r.firstFrames).toEqual([base + 1500]);
+  });
+
+  it('a seek while paused stays paused and resume plays at the target', async () => {
+    const r = await running();
+    r.engine.pause();
+    const plays = r.video.plays;
+    await r.engine.seekTo(new Date(base - 3000));
+    expect(r.video.seeks).toEqual([115]);
+    expect(r.video.paused).toBe(true);
+    expect(r.video.plays).toBe(plays);
+    expect(r.states.at(-1)?.[0]).toBe('paused');
+    await r.engine.resume();
+    expect(r.video.plays).toBe(plays + 1);
+    expect(r.states.at(-1)?.[0]).toBe('timeshift');
+    expect(shiftPosts(r)).toEqual([]);
+  });
+
+  it('a seek while paused before the loaded window starts its timeshift on resume, and plays only after canplay', async () => {
+    const r = await running();
+    r.engine.pause();
+    r.server.on('POST', timeshiftRoute, shiftAt(base - 50_000));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 50_000, 3)));
+    await r.engine.seekTo(new Date(base - 50_000));
+    expect(shiftPosts(r)).toEqual([]);
+    const plays = r.video.plays;
+    await r.engine.resume();
+    expect(shiftPosts(r)).toEqual([{ at: iso(base - 50_000) }]);
+    r.instance().levelLoaded(fragments(base - 50_000, 0, 3));
+    expect(r.video.plays).toBe(plays);
+    r.video.fire('canplay');
+    expect(r.video.plays).toBe(plays + 1);
+  });
+
+  it('resume after an in-place seek while paused waits for seeked before play()', async () => {
+    const r = await running();
+    r.engine.pause();
+    r.server.on('POST', timeshiftRoute, shiftAt(base - 50_000));
+    r.server.on('GET', `/${shiftUrl}`, m3u8(playlist(base - 50_000, 3)));
+    await r.engine.seekTo(new Date(base - 50_000));
+    r.server.on('GET', `/${liveUrl}`, m3u8(playlist(base - 60_000, 12)));
+    r.video.seeking = true;
+    const plays = r.video.plays;
+    await r.engine.resume();
+    expect(shiftPosts(r)).toEqual([]);
+    expect(r.video.plays).toBe(plays);
+    r.video.seeking = false;
+    r.video.fire('seeked');
+    expect(r.video.plays).toBe(plays + 1);
+  });
+});
+
+describe('createLiveHlsEngine: volume and picture in picture', () => {
+  it('setVolume sets the volume and mutes at 0', async () => {
+    const r = await running();
+    r.engine.setVolume(0.4);
+    expect([r.video.volume, r.video.muted]).toEqual([0.4, false]);
+    r.engine.setVolume(0);
+    expect([r.video.volume, r.video.muted]).toEqual([0, true]);
+    r.engine.setVolume(0.7);
+    expect([r.video.volume, r.video.muted]).toEqual([0.7, false]);
+  });
+
+  it('offers its video element for picture in picture', () => {
+    const r = rig();
+    const element = document.createElement('video');
+    const engine = liveHlsEngineFactory({ loadHls: () => Promise.resolve(r.hls.module), createVideo: () => element })(livePlay, r.host);
+    expect(engine.pictureInPictureElement()).toBe(element);
+    expect(r.engine.pictureInPictureElement()).toBeNull();
+  });
+});
+
 describe('livetv-live texts', () => {
   it('has the engine notices in German and English', () => {
     const de = i18n.getFixedT('de');
@@ -1116,5 +1546,7 @@ describe('livetv-live texts', () => {
     expect(en('livetvPlayer.live.backToLiveUnavailable')).toBe('Back to live is not possible right now. Try again in a moment.');
     expect(de('livetvPlayer.live.backToLiveUnavailable')).toBe('Zurück zu Live ist gerade nicht möglich. Versuch es gleich noch einmal.');
     expect(de('livetvPlayer.live.timeshiftStarting')).toBe('Zeitversetztes Ansehen startet …');
+    expect(en('livetvPlayer.live.seekUnavailable')).toBe('This point cannot be played right now.');
+    expect(de('livetvPlayer.live.seekUnavailable')).toBe('Diese Stelle lässt sich gerade nicht abspielen.');
   });
 });

@@ -1,11 +1,13 @@
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
-import { signInForToken } from './helpers';
+import { expectNoAxeViolations, signInForToken } from './helpers';
 import { coldStartMs, createChannel, expectShownNearPlanned, livetvAdmin, livetvMediaReady, readLivetvSetup } from './livetv';
 
 /**
  * Shared live HLS (plan `m6-livehls` owns this file), exit criteria in `<run>-livetv` (Chromium) and
  * `<run>-livetv-webkit`: tune-in within 1 s of the planned position, three program boundaries with different sources
  * without a stall, pause beyond the window into timeshift and back to live, a channel deleted while playing ends `gone`.
+ * Plan `unified-player` added the shared controls: an in-place seek and back to live in every project, the programs
+ * list, axe while playing, and in the Chromium `prefix` run a seek to the program start through a shift stream.
  * The servers run the small live profiles (`serve.mjs`, `.gitlab-ci.yml` job `e2e`) and the default run settings.
  */
 test.describe.configure({ mode: 'serial' });
@@ -87,6 +89,7 @@ async function liveChannel(api: APIRequestContext, authorization: string, librar
 }
 
 interface Program {
+  readonly id: number | string;
   readonly title: string;
   readonly startsAt: string;
   readonly endsAt: string;
@@ -99,6 +102,9 @@ async function programAt(api: APIRequestContext, authorization: string, channelI
 }
 
 const root = (page: Page) => page.locator('.livetv-player');
+/** The control bar; `.player-big-play` carries the same play/pause name, so buttons are picked inside the bar. */
+const bar = (page: Page) => root(page).locator('.player-bar');
+const barButton = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true });
 
 /** Only inside `expect.poll`: throws while the page has no shown time. */
 async function shownAtMs(page: Page): Promise<number> {
@@ -347,24 +353,139 @@ test('live HLS: pause beyond the window, timeshift and back to live', async ({ p
   const tunedIn = await shownSample(page, 'a sample with the shown time after tune-in');
   const current = await programAt(page.request, authorization, id, new Date(tunedIn.shownAt).toISOString());
   await waitShownPast(page, Date.parse(current.endsAt) + 1000, 180_000, 'shown past the next program start');
-  await root(page).getByRole('button', { name: 'Pause' }).click();
+  await barButton(page, 'Pause').click();
   await expect(root(page)).toHaveAttribute('data-engine-state', 'paused');
 
   const beyondWindowMs = (windowSegments + 1) * segmentSeconds * 1000;
   const pausedSince = Date.now();
   await expect.poll(() => Date.now() - pausedSince, { intervals: [1000], timeout: beyondWindowMs + 10_000 }).toBeGreaterThanOrEqual(beyondWindowMs);
 
-  await root(page).getByRole('button', { name: 'Resume' }).click();
+  await barButton(page, 'Play').click();
   await expect(root(page)).toHaveAttribute('data-engine-state', 'timeshift', { timeout: 30_000 });
-  await expect(root(page).getByRole('button', { name: 'Back to live' })).toBeVisible();
+  await expect(barButton(page, 'Back to live')).toBeVisible();
   const atFlip = Date.parse((await root(page).getAttribute('data-sampled-at')) ?? '');
   const inTimeshift = await shownSample(page, 'a sample with the shown time in timeshift', Number.isNaN(atFlip) ? Number.NEGATIVE_INFINITY : atFlip);
   expect(inTimeshift.sampledAt - inTimeshift.shownAt, 'timeshift plays behind live').toBeGreaterThan(beyondWindowMs - 5000);
 
-  await root(page).getByRole('button', { name: 'Back to live' }).click();
+  await barButton(page, 'Back to live').click();
   await expect(root(page)).toHaveAttribute('data-engine-state', 'playing', { timeout: 30_000 });
   const worstMs = await expectNearPlannedFromNow(page, { toleranceMs: 1000, fromMs: 2000, toMs: 5000 });
   testInfo.annotations.push({ type: 'backToLiveWorstMs', description: String(worstMs) });
+  await leave(page);
+});
+
+/** "Back to live" in the bar, then playing again within 1 s of the planned position 2 to 5 s later. */
+async function backToLive(page: Page): Promise<number> {
+  await barButton(page, 'Back to live').click();
+  await expect(root(page)).toHaveAttribute('data-engine-state', 'playing', { timeout: 30_000 });
+  await expect(barButton(page, 'Back to live')).toHaveCount(0);
+  return expectNearPlannedFromNow(page, { toleranceMs: 1000, fromMs: 2000, toMs: 5000 });
+}
+
+test('live HLS: programs list, in-place seek and back to live, axe while playing', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const spec = boundaryChannel(testInfo);
+  const { authorization, libraryId } = await prepare(page, testInfo, spec.titles);
+  const id = await liveChannel(page.request, authorization, libraryId, spec);
+  await openChannel(page, id);
+  await expect(root(page)).toHaveAttribute('data-engine-state', 'playing', { timeout: 30_000 });
+  const seek = root(page).locator('.player-seek');
+  await expect(seek).toHaveAttribute('aria-valuetext', /^Live, \d/);
+  await expect(barButton(page, 'Back to live')).toHaveCount(0);
+
+  // Page view: the programs button focuses the card; the running program is current there.
+  const programsCard = root(page).locator('aside.player-queue-card[aria-label="List: Programs"]');
+  await barButton(page, 'Programs').click();
+  await expect(programsCard).toBeFocused();
+  await expect(root(page).locator('.player-stage .player-queue')).toHaveCount(0);
+  await expect(programsCard.getByRole('button', { name: 'From the start' })).toBeVisible();
+  await expect(async () => {
+    const shown = await shownSample(page, 'a sample with the shown time');
+    const running = await programAt(page.request, authorization, id, new Date(shown.shownAt).toISOString());
+    await expect(programsCard.locator('li[aria-current="true"] .player-queue-title')).toContainText(running.title, { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+
+  // Window view: the button opens the list inside the stage, Esc closes it.
+  await barButton(page, 'Browser window').click();
+  await expect(page.locator('html')).toHaveClass(/player-window-open/);
+  await barButton(page, 'Programs').click();
+  const programs = root(page).locator('.player-stage').getByRole('region', { name: 'List: Programs' });
+  await expect(programs).toBeVisible();
+  await expect(programs.getByRole('button', { name: 'From the start' })).toBeVisible();
+  await expect(programs.locator('li[aria-current="true"]')).toHaveCount(1);
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(programs).toHaveCount(0);
+  await expect(page.locator('html')).toHaveClass(/player-window-open/);
+  await barButton(page, 'In page').click();
+  await expect(page.locator('html')).not.toHaveClass(/player-window-open/);
+  await expectNoAxeViolations(page);
+  // The smaller page-view stage left the pointer outside; the faded controls take no clicks until it moves in.
+  await root(page).locator('.player-stage').hover();
+
+  // 10 s back stays inside the live stream's window (its start lies 12 to 23 s behind live): no shift stream.
+  const shiftRequests: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/timeshift')) shiftRequests.push(r.url());
+  });
+  await barButton(page, 'Back 10 seconds').click();
+  await expect(root(page)).toHaveAttribute('data-engine-state', 'timeshift', { timeout: 30_000 });
+  await expect(seek).toHaveAttribute('aria-valuetext', /^\d+:\d\d behind live$/);
+  await expect(root(page).locator('.player-time')).toHaveText(/^-\d+:\d\d$/);
+  const atFlip = Date.parse((await root(page).getAttribute('data-sampled-at')) ?? '');
+  const behind = await shownSample(page, 'a sample after the in-place seek', Number.isNaN(atFlip) ? Number.NEGATIVE_INFINITY : atFlip);
+  expect(behind.sampledAt - behind.shownAt, 'the in-place seek plays behind live').toBeGreaterThan(1000);
+  expect(shiftRequests, 'an in-place seek asks the server for no shift stream').toEqual([]);
+
+  const worstMs = await backToLive(page);
+  await expect(seek).toHaveAttribute('aria-valuetext', /^Live, \d/);
+  testInfo.annotations.push({ type: 'inPlaceBackToLiveWorstMs', description: String(worstMs) });
+  await leave(page);
+});
+
+const transcodeTitle = 'Transcode Probe';
+
+test('live HLS: a seek to the program start opens a shift stream', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'prefix-livetv', 'only the Chromium prefix run plays the 120 s Transcode Probe, the one program longer than the live window');
+  test.setTimeout(480_000);
+  const spec = boundaryChannel(testInfo);
+  const { authorization, libraryId } = await prepare(page, testInfo, spec.titles);
+  const id = await liveChannel(page.request, authorization, libraryId, spec);
+  await openChannel(page, id);
+
+  // The seek target (the program start) must lie before the live stream's window: one window plus a segment into it.
+  const intoMs = (windowSegments + 1) * segmentSeconds * 1000;
+  const tunedIn = await shownSample(page, 'a sample with the shown time after tune-in');
+  let program = await programAt(page.request, authorization, id, new Date(tunedIn.shownAt).toISOString());
+  const roomy = (p: Program) => p.title === transcodeTitle && Date.parse(p.endsAt) - Math.max(tunedIn.shownAt, Date.parse(p.startsAt) + intoMs) > 30_000;
+  for (let i = 0; i < 6 && !roomy(program); i++) program = await programAt(page.request, authorization, id, program.endsAt);
+  expect(roomy(program), `a ${transcodeTitle} program with room after ${String(intoMs / 1000)} s (found ${program.title})`).toBe(true);
+  const target = Math.max(tunedIn.shownAt, Date.parse(program.startsAt) + intoMs);
+  await waitShownPast(page, target, target - tunedIn.shownAt + 60_000, `shown ${String(intoMs / 1000)} s into ${transcodeTitle}`);
+  await expect(root(page).locator('.livetv-chrome')).toHaveAttribute('data-program-id', String(program.id));
+
+  // The body is read in a route: `response.request().postDataJSON()` came back null in Chromium (2 of 3 runs, 2026-12-05).
+  const shiftBodies: { at: string }[] = [];
+  await page.route('**/timeshift', async (route) => {
+    if (route.request().method() === 'POST') shiftBodies.push(route.request().postDataJSON() as { at: string });
+    await route.fallback();
+  });
+  const posted = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/timeshift'));
+  const seek = root(page).locator('.player-seek');
+  await seek.focus();
+  await seek.press('Home');
+  const response = await posted;
+  expect(response.status(), await response.text()).toBeLessThan(300);
+  expect(shiftBodies, 'one timeshift start').toHaveLength(1);
+  const at = Date.parse(shiftBodies[0]?.at ?? '');
+  expect(at, 'the shift starts at or before the program start').toBeLessThanOrEqual(Date.parse(program.startsAt) + 1000);
+  await expect(root(page)).toHaveAttribute('data-engine-state', 'timeshift', { timeout: 30_000 });
+  const shiftedAt = Date.parse((await root(page).getAttribute('data-sampled-at')) ?? '');
+  const inShift = await shownSample(page, 'a sample from the shift stream', Number.isNaN(shiftedAt) ? Number.NEGATIVE_INFINITY : shiftedAt);
+  expect(inShift.sampledAt - inShift.shownAt, 'the shift stream plays behind live').toBeGreaterThan(intoMs - 5000);
+
+  const worstMs = await backToLive(page);
+  testInfo.annotations.push({ type: 'shiftBackToLiveWorstMs', description: String(worstMs) });
   await leave(page);
 });
 

@@ -1,6 +1,7 @@
 {
   "livetvPlayer": {
     "title": "Sender ansehen",
+    "back": "Zurück zu Live-TV",
     "loading": "Sender wird eingeschaltet …",
     "unavailable": "Dieser Sender lässt sich hier noch nicht abspielen.",
     "gone": "Diesen Sender gibt es nicht mehr, oder du kannst ihn nicht mehr sehen.",
@@ -14,22 +15,33 @@
       "revoked": "Deine Anmeldung ist beendet. Bitte melde dich erneut an."
     },
     "controls": {
-      "label": "Bedienung des Senders",
-      "pause": "Pause",
-      "resume": "Fortsetzen"
+      "channelUp": "Nächster Sender",
+      "channelDown": "Vorheriger Sender",
+      "nowNext": "Jetzt und danach anzeigen"
+    },
+    "time": {
+      "live": "LIVE · {{time}}",
+      "liveValue": "Live, {{time}}",
+      "behind": "-{{time}}",
+      "behindValue": "{{time}} hinter Live"
+    },
+    "programs": {
+      "button": "Sendungen",
+      "eyebrow": "Sender",
+      "count_one": "{{count}} Sendung",
+      "count_other": "{{count}} Sendungen",
+      "over": "Vorbei",
+      "running": "Läuft bis {{end}}",
+      "until": "Bis {{end}}",
+      "error": "Die Sendungen lassen sich gerade nicht laden. Der Sender läuft weiter.",
+      "fromStart": "Von Anfang an"
     },
     "chrome": {
-      "label": "Sender",
       "live": "Live",
       "now": "Jetzt",
       "next": "Danach",
       "noProgram": "Keine Sendung",
       "time": "{{start}} - {{end}}",
-      "channelUp": "Nächster Sender",
-      "channelDown": "Vorheriger Sender",
-      "mute": "Ton aus",
-      "unmute": "Ton an",
-      "info": "Jetzt und danach anzeigen",
       "autoMuted": "Der Browser hat den Sender ohne Ton gestartet. Wähle „Ton an“, um ihn zu hören."
     }
   }

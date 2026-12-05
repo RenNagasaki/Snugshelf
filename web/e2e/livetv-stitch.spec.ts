@@ -1,11 +1,14 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { signInForToken } from './helpers';
+import { expectNoAxeViolations, signInForToken } from './helpers';
 import { coldStartMs, createChannel, expectShownNearPlanned, livetvAdmin, livetvMediaReady, readLivetvSetup } from './livetv';
 
 /**
  * Client stitching (plan `m6-stitch` owns this file). Projects `<run>-livetv` and `<run>-livetv-webkit` over the library
  * of `<run>-livetv-setup`: tune-in and a program boundary within 1 s of the planned position (exit criterion), and
  * channel up between the spec's own adjacent channel numbers (range 9000-9099, LIVE_TV "Wave 0e additions").
+ * Plan `unified-player`: the shared controls show the progress of the program instead of a seek bar, channel up sits
+ * in `.player-bar`, the programs button focuses the card in page view and opens the list in window view, axe while
+ * playing.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -120,9 +123,11 @@ test('client stitching: tune-in and the next boundary within 1 s, channel up to 
   const tuneIn = await expectShownNearPlanned(page, tolerance);
   testInfo.annotations.push({ type: 'worstMs', description: `tune-in ${String(tuneIn.worstMs)} (${String(tuneIn.samples)} samples)` });
 
-  const chrome = player.locator('.livetv-chrome');
-  await expect(chrome.locator('.livetv-badge')).toBeVisible();
-  await expect(player.locator('input[type=range]')).toHaveCount(0);
+  await expect(player.locator('.player-top .livetv-badge')).toBeVisible();
+  await expect(player.locator('.player-seek')).toHaveCount(0);
+  await expect(player.locator('progress.player-progress')).toHaveCount(1);
+  const bar = player.locator('.player-bar');
+  await expect(bar.getByRole('button', { name: 'Back 10 seconds' })).toHaveCount(0);
   await expect
     .poll(async () => {
       const now = await page.request.get(`api/v1/channels/${lowerId}/now`, { headers: { authorization } });
@@ -135,7 +140,32 @@ test('client stitching: tune-in and the next boundary within 1 s, channel up to 
   const boundary = await expectBoundaryNearPlanned(page);
   testInfo.annotations.push({ type: 'worstMs', description: `boundary ${String(boundary.worstMs)} (${String(boundary.samples)} samples)` });
 
-  await chrome.getByRole('button', { name: 'Channel up' }).click();
+  // Page view: the programs button focuses the card next to the player, no overlay in the small stage.
+  const programsButton = bar.getByRole('button', { name: 'Programs', exact: true });
+  const programsCard = player.locator('aside.player-queue-card[aria-label="List: Programs"]');
+  await programsButton.click();
+  await expect(programsCard).toBeFocused();
+  await expect(programsCard.locator('li[aria-current="true"]')).toHaveCount(1);
+  await expect(player.locator('.player-stage .player-queue')).toHaveCount(0);
+
+  await bar.getByRole('button', { name: 'Browser window' }).click();
+  await expect(page.locator('html')).toHaveClass(/player-window-open/);
+  await programsButton.click();
+  const programs = player.locator('.player-stage').getByRole('region', { name: 'List: Programs' });
+  await expect(programs).toBeVisible();
+  await expect(programs.locator('li[aria-current="true"]')).toHaveCount(1);
+  await expect(programs.getByRole('button', { name: 'From the start' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await programs.getByRole('button', { name: 'Close list' }).click();
+  await expect(programs).toHaveCount(0);
+  await bar.getByRole('button', { name: 'In page' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/player-window-open/);
+  await expectNoAxeViolations(page);
+
+  // The smaller page-view stage left the pointer outside; the faded controls take no clicks until it moves in.
+  await player.locator('.player-stage').hover();
+
+  await bar.getByRole('button', { name: 'Channel up' }).click();
   await expect(page).toHaveURL(new RegExp(`/livetv/${higherId}$`));
   await expect(page.locator(`.livetv-player[data-channel-id="${higherId}"]`)).toHaveAttribute('data-engine-state', 'playing', { timeout: 60_000 });
 });

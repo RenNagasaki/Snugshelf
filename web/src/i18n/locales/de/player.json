@@ -94,7 +94,6 @@
     },
     "playTitle": "{{title}} abspielen",
     "region": "Player: {{title}}",
-    "nextUp": "Als Nächstes",
     "seasonEpisode": "Staffel {{season}} · Folge {{episode}}",
     "controls": {
       "pause": "Pause",
@@ -127,6 +126,17 @@
         "720p": "720p",
         "480p": "480p"
       }
+    },
+    "queue": {
+      "playlist": "Playlist",
+      "season": "Staffel",
+      "region": "Liste: {{label}}",
+      "close": "Liste schließen",
+      "watched": "Gesehen",
+      "episodes_one": "{{count}} Folge",
+      "episodes_other": "{{count}} Folgen",
+      "titles_one": "{{count}} Titel",
+      "titles_other": "{{count}} Titel"
     }
   }
 }

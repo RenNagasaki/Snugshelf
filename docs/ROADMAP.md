@@ -358,7 +358,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - [ ] Player template: intro marks from chapters and `Intro überspringen` (skip intro), table `MediaMarker`, `markers[]` in `decide` (D131)
 - [x] Player: styled subtitles through libass (JASSUB): ASS/SSA with MKV font attachments, SRT positions and colors, WebVTT only as fallback (D134)
 - [ ] Player template: spike "Stream to device" (Cast SDK and CSP, secure context, AirPlay with hls.js, profile and session of the receiver, D132), result in PLAYBACK
-- [ ] Player: the live TV player uses the same layout and controls as the normal player (only features live TV lacks are left out); the normal player gets a queue button next to the fullscreen buttons: the playlist while one plays, else the current season of the series, later the collection; in live TV the same button shows the channel's schedule (moved from the Backlog 2026-12-05, plan `unified-player`)
+- [x] Player: the live TV player uses the same layout and controls as the normal player (only features live TV lacks are left out); the normal player gets a queue button next to the fullscreen buttons: the playlist while one plays, else the current season of the series, later the collection; in live TV the same button shows the channel's schedule (moved from the Backlog 2026-12-05, plan `unified-player`)
 
 **Exit criteria:** Device code login E2E green. `oasdiff` reports no breaking change against the last release. A signed multi-arch release on GHCR can be checked with `cosign verify` and carries an SBOM attestation. Migration test SQLite -> Postgres green.
 

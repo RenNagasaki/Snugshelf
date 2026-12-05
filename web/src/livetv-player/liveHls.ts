@@ -1,7 +1,7 @@
 // Shared live HLS playback of a channel (l1 token, timeshift), filled by plan `m6-livehls`.
 import i18n from 'i18next';
 import type { components } from '../api/schema.gen';
-import { liveHlsConfig, loadLiveHls, type LiveHlsLike, type LiveHlsLoader, type LiveHlsModule, type LiveHlsTiming, type LiveLevelDetails } from '../player/hls';
+import { liveHlsConfig, loadLiveHls, type LiveHlsLike, type LiveHlsLoader, type LiveHlsModule, type LiveFragment, type LiveHlsTiming, type LiveLevelDetails } from '../player/hls';
 import { progressIntervalMs } from '../player/progress';
 import { imageUrl } from '../ui/items';
 import { LiveEngineUnavailable, type LiveEndReason, type LiveEngine, type LiveEngineFactory, type LiveEngineHost, type LiveEngineState, type ProgramView } from './engine';
@@ -15,6 +15,7 @@ type SessionEndReason = components['schemas']['SessionEndReason'];
 export interface LiveVideoLike {
   currentTime: number;
   muted: boolean;
+  volume: number;
   readonly paused: boolean;
   readonly seeking: boolean;
   play(): Promise<void>;
@@ -26,6 +27,8 @@ export interface LiveVideoLike {
   canPlayType(type: string): string;
   /** Safari: program date-time of media time 0 of a native HLS stream (an invalid date while unknown). */
   getStartDate?: () => Date;
+  /** Native HLS: the media range the playlist offers. */
+  readonly seekable?: { readonly length: number; start(index: number): number; end(index: number): number };
   addEventListener(type: string, listener: () => void): void;
   removeEventListener(type: string, listener: () => void): void;
 }
@@ -154,9 +157,21 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   /** Generation whose first `play()` waits for `canplay` or the end of the hls.js start seek; 0 = none. */
   let playPending = 0;
   let pausedAt: Date | null = null;
+  /** A seek while paused that the loaded window could not take; resume runs it. */
+  let pausedSeekPending = false;
   let lastShown: Date | null = null;
   let program: ProgramView | null = null;
+  let nextProgram: ProgramView | null = null;
+  /** The last content program the server advanced this viewer out of (`LiveViewerAdvance`), mirrored by the loaded edge. */
+  let lastContent: ProgramView | null = null;
+  let programStale = false;
   let programLoading = false;
+  /** Latest level details of the playing hls.js instance (live and shift streams alike). */
+  let latest: LiveLevelDetails | null = null;
+  /** Set by a user seek behind the live position in the live stream, cleared by going live. */
+  let userBehind = false;
+  let lastState: LiveEngineState | null = null;
+  let lastBehind = 0;
   let investigating = false;
   let stallTime = -1;
   let stallSince = Date.now();
@@ -165,21 +180,43 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   let ticker: number | null = null;
   let progressTimer: number | null = null;
 
+  const nativeStart = (): number | null => {
+    const start = video.getStartDate?.().getTime();
+    return start === undefined || !Number.isFinite(start) ? null : start;
+  };
   const shown = (): Date | null => {
     if (hls !== undefined) return hls.playingDate;
     if (!native) return null;
-    const start = video.getStartDate?.().getTime();
-    return start === undefined || !Number.isFinite(start) ? null : new Date(start + video.currentTime * 1000);
+    const start = nativeStart();
+    return start === null ? null : new Date(start + video.currentTime * 1000);
   };
   const reportAt = (): Date => {
     const now = shown();
     if (now !== null) lastShown = now;
     return lastShown ?? new Date(plannedAt(source));
   };
-  const streamState = (): LiveEngineState => (source.kind === 'shift' ? 'timeshift' : 'playing');
-  const emit = (state: LiveEngineState) => {
+  const behindLive = () => {
     const now = shown();
-    host.onState(state, now === null ? 0 : serverNow() - now.getTime());
+    return now === null ? 0 : serverNow() - now.getTime();
+  };
+  const streamState = (): LiveEngineState => (source.kind === 'shift' || userBehind ? 'timeshift' : 'playing');
+
+  const seekWaiters = new Set<() => void>();
+  const wakeSeekers = () => {
+    const waiting = [...seekWaiters];
+    seekWaiters.clear();
+    for (const wake of waiting) wake();
+  };
+  const nextWake = () =>
+    new Promise<void>((resolve) => {
+      seekWaiters.add(resolve);
+    });
+
+  const emit = (state: LiveEngineState) => {
+    lastState = state;
+    lastBehind = behindLive();
+    host.onState(state, lastBehind);
+    wakeSeekers();
   };
 
   const hideNotice = () => {
@@ -188,7 +225,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     notice?.remove();
     notice = null;
   };
-  const showNotice = (key: 'timeshiftStarting' | 'timeshiftUnavailable' | 'backToLiveUnavailable', passing: boolean) => {
+  const showNotice = (key: 'timeshiftStarting' | 'timeshiftUnavailable' | 'backToLiveUnavailable' | 'seekUnavailable', passing: boolean) => {
     hideNotice();
     const element = document.createElement('p');
     element.className = 'livetv-live-notice';
@@ -219,6 +256,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     clearTimers();
     teardownMedia();
     hideNotice();
+    wakeSeekers();
   };
   const end = (reason: LiveEndReason) => {
     if (finished) return;
@@ -229,6 +267,47 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     if (finished) return;
     finish();
     host.onError(code);
+  };
+
+  /** Program date-time span of what the playing stream has loaded: hls.js level details or the native seekable range. */
+  const loadedWindow = (): PlaylistWindow | null => {
+    if (hls !== undefined) {
+      const dated = (latest?.fragments ?? []).filter((f): f is LiveFragment & { programDateTime: number } => f.programDateTime !== null);
+      const first = dated[0];
+      const last = dated[dated.length - 1];
+      if (first === undefined || last === undefined) return null;
+      return { firstAt: first.programDateTime, edgeAt: last.programDateTime + last.duration * 1000 };
+    }
+    const start = native ? nativeStart() : null;
+    const seekable = video.seekable;
+    if (start === null || seekable === undefined || seekable.length === 0) return null;
+    return { firstAt: start + seekable.start(0) * 1000, edgeAt: start + seekable.end(seekable.length - 1) * 1000 };
+  };
+  /** Media position of a program date-time in the playing stream. */
+  const positionAt = (at: number): number | null => {
+    if (hls !== undefined) return latest === null ? null : positionOf(latest, at);
+    const start = native ? nativeStart() : null;
+    return start === null ? null : (at - start) / 1000;
+  };
+
+  // The server advances a viewer when a segment of a later program is served, so a program whose end the loaded
+  // edge passed counts as left; seeks backwards never move `lastContent` back (the server compares program starts).
+  const trackAdvance = () => {
+    const edge = loadedWindow()?.edgeAt;
+    if (edge === undefined) return;
+    for (const candidate of [program, nextProgram]) {
+      if (candidate?.role !== 'content' || edge <= Date.parse(candidate.endsAt)) continue;
+      if (lastContent === null || Date.parse(candidate.startsAt) > Date.parse(lastContent.startsAt)) lastContent = candidate;
+    }
+  };
+
+  const rangeImpossible = () => native && video.getStartDate === undefined;
+  const seekRange = (): { readonly start: Date; readonly end: Date } | null => {
+    if (program === null || finished) return null;
+    if (rangeImpossible()) return null;
+    const end = serverNow();
+    const start = Math.min(Date.parse((lastContent ?? program).startsAt), end);
+    return { start: new Date(start), end: new Date(end) };
   };
 
   const postProgress = (at: Date) =>
@@ -363,6 +442,11 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       return false;
     }
   };
+  const playOn = async () => {
+    if (!(await playVideo(generation))) return;
+    emit(streamState());
+    await report();
+  };
 
   const startHls = (hlsModule: LiveHlsModule, url: string, timing: LiveHlsTiming, gen: number) => {
     const instance = hlsModule.create(liveHlsConfig(timing, hlsModule.defaults));
@@ -378,13 +462,22 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       // Linux WebKit froze when play() overlapped the start seek after the first append (E2E, 2026-12-04).
       playPending = gen;
     };
+    const levelChanged = (changed: LiveLevelDetails) => {
+      if (gen !== generation) return;
+      latest = changed;
+      trackAdvance();
+    };
     instance.on('hlsMediaAttached', () => {
       attached = true;
       startWhenReady();
     });
     instance.on('hlsLevelLoaded', (_event, data) => {
       if (!loading) details = data.details;
+      levelChanged(data.details);
       startWhenReady();
+    });
+    instance.on('hlsLevelUpdated', (_event, data) => {
+      levelChanged(data.details);
     });
     instance.on('hlsError', (_event, data) => {
       if (gen !== generation || !data.fatal) return;
@@ -400,11 +493,17 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     void playVideo(generation);
   };
 
-  /** Start procedure of one stream (LIVE_TV S1): pre-fetch, hls.js with the live timing, `startLoad`, one correction. */
-  const load = async (next: StreamSource) => {
+  /**
+   * Start procedure of one stream (LIVE_TV S1): pre-fetch, hls.js with the live timing, `startLoad`, one correction.
+   * `startAt` replaces the source's planned position as the start and correction target; `serverNow` stays live.
+   */
+  const load = async (next: StreamSource, startAt?: Date) => {
     generation += 1;
     const gen = generation;
-    source = next;
+    source = startAt === undefined ? next : { ...next, anchorAt: startAt.getTime(), anchorLocal: Date.now() };
+    userBehind = next.kind === 'live' && startAt !== undefined && serverNow() - startAt.getTime() > correctionThresholdMs;
+    latest = null;
+    programStale = true;
     phase = 'loading';
     teardownMedia();
     module ??= await deps.loadHls().catch(() => undefined);
@@ -420,7 +519,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       fail('server.unavailable');
       return;
     }
-    const timing: LiveHlsTiming = { aheadSeconds: (fetched.window.edgeAt - plannedAt(next)) / 1000 };
+    const timing: LiveHlsTiming = { aheadSeconds: (fetched.window.edgeAt - plannedAt(source)) / 1000 };
     phase = 'awaitingFrame';
     stallTime = -1;
     stallSince = Date.now();
@@ -432,13 +531,19 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
   const checkProgram = async () => {
     const now = shown();
     if (now === null || programLoading || finished) return;
-    if (program !== null && now.getTime() < Date.parse(program.endsAt)) return;
+    const at = now.getTime();
+    if (!programStale && program !== null && at >= Date.parse(program.startsAt) && at < Date.parse(program.endsAt)) return;
     programLoading = true;
     try {
       const result = await services.api.GET('/api/v1/channels/{id}/now', { params: { path: { id: channelId }, query: { at: now.toISOString() } } });
       if (result.data !== undefined && !isFinished()) {
+        programStale = false;
+        const changed = program?.id !== result.data.program.id || nextProgram?.id !== result.data.next?.id;
         program = result.data.program;
-        host.onProgram({ program: result.data.program, next: result.data.next });
+        nextProgram = result.data.next;
+        trackAdvance();
+        if (changed) host.onProgram({ program: result.data.program, next: result.data.next });
+        wakeSeekers();
       }
     } catch {
       // Tried again on the next tick.
@@ -451,7 +556,9 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     if (finished) return;
     const now = shown();
     if (now !== null) lastShown = now;
+    trackAdvance();
     void checkProgram();
+    if (phase === 'running' && lastState !== null && Math.abs(behindLive() - lastBehind) > 1000) emit(lastState);
     if (!native || phase !== 'running' || paused) {
       stallSince = Date.now();
       return;
@@ -509,7 +616,11 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
    */
   let shiftDecided: Promise<void> | null = null;
 
-  const startTimeshift = async (at: Date) => {
+  /**
+   * `resume`: a refusal (429/404) goes back to the live stream. `seek`: a range refusal (404 `request.not_found`, the
+   * server changed nothing) keeps the stream; any other refusal of a shifted viewer reloads live (the server restored it).
+   */
+  const startTimeshift = async (at: Date, purpose: 'resume' | 'seek') => {
     let decided: () => void = () => undefined;
     const pending = new Promise<void>((resolve) => {
       decided = resolve;
@@ -520,16 +631,23 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       const result = await services.api.POST('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', { ...timeshiftPath, body: { at: at.toISOString() } });
       if (isFinished()) return;
       const status = result.response.status;
+      const code = (result.error as { code?: unknown } | undefined)?.code;
       let loading: Promise<void>;
       if (result.data !== undefined) {
         hideNotice();
         loading = load({ kind: 'shift', url: result.data.url, anchorAt: Date.parse(result.data.startsAt), anchorLocal: Date.now() });
-      } else if (status === 429 || status === 404) {
+      } else if (purpose === 'resume' && (status === 429 || status === 404)) {
+        showNotice('timeshiftUnavailable', true);
+        loading = load(liveSource);
+      } else if (purpose === 'resume') {
+        hideNotice();
+        streamFailed(status);
+        return;
+      } else if (source.kind === 'shift' && !(status === 404 && code === 'request.not_found')) {
         showNotice('timeshiftUnavailable', true);
         loading = load(liveSource);
       } else {
-        hideNotice();
-        streamFailed(status);
+        showNotice('seekUnavailable', true);
         return;
       }
       await loading;
@@ -541,8 +659,160 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     }
   };
 
+  const playAfterSeek = (resuming: boolean) => {
+    if (!resuming) return;
+    playPending = generation;
+    playWhenSettled();
+  };
+
+  /** Back to the live position: in place in the live stream, else stop the timeshift and reload live. */
+  const goLiveNow = async (resuming: boolean) => {
+    if (shiftDecided !== null) await shiftDecided;
+    if (isFinished()) return;
+    if (source.kind === 'shift') {
+      const result = await services.api.DELETE('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', timeshiftPath);
+      if (isFinished()) return;
+      if (result.response.ok) {
+        hideNotice();
+        paused = false;
+        pausedSeekPending = false;
+        await load(liveSource);
+        await report();
+      } else if (result.response.status === 429) {
+        showNotice('backToLiveUnavailable', true);
+        if (resuming) await playOn();
+      } else {
+        streamFailed(result.response.status);
+      }
+      return;
+    }
+    if (!userBehind && !paused) {
+      if (resuming) await playOn();
+      return;
+    }
+    const position = positionAt(serverNow());
+    if (position !== null) video.currentTime = position;
+    userBehind = false;
+    programStale = true;
+    const wasPaused = paused;
+    paused = false;
+    pausedSeekPending = false;
+    playAfterSeek(resuming || wasPaused);
+    emit('playing');
+    await report();
+  };
+
+  const seekInPlace = (at: number, resuming: boolean) => {
+    const position = positionAt(at);
+    if (position !== null) video.currentTime = position;
+    if (source.kind === 'live') userBehind = serverNow() - at > correctionThresholdMs;
+    programStale = true;
+    playAfterSeek(resuming);
+    emit(streamState());
+  };
+
+  /** From a shift stream past its edge: back to the live stream at the target when its window holds it, else a new shift. */
+  const leaveShiftTo = async (at: number) => {
+    const liveWindow = await fetchPlaylist(liveSource.url);
+    if (isFinished()) return;
+    if (!liveWindow.ok || liveWindow.window === null || at < liveWindow.window.firstAt) {
+      await startTimeshift(new Date(at), 'seek');
+      return;
+    }
+    const result = await services.api.DELETE('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', timeshiftPath);
+    if (isFinished()) return;
+    if (result.response.ok) {
+      hideNotice();
+      await load(liveSource, new Date(at));
+      await report();
+    } else if (result.response.status === 429) {
+      showNotice('backToLiveUnavailable', true);
+    } else {
+      streamFailed(result.response.status);
+    }
+  };
+
+  /** The seek procedure (plan `unified-player` T2.3): in place, a timeshift start, back to live or a live load at the target. */
+  const seekNow = async (target: Date, resuming: boolean) => {
+    const range = seekRange();
+    if (range === null) {
+      if (resuming) await playOn();
+      return;
+    }
+    const at = Math.min(Math.max(target.getTime(), range.start.getTime()), range.end.getTime());
+    if (range.end.getTime() - at <= correctionThresholdMs) {
+      await goLiveNow(resuming);
+      return;
+    }
+    const fetched = await fetchPlaylist(source.url);
+    if (isFinished()) return;
+    if (!fetched.ok) {
+      streamFailed(fetched.status);
+      return;
+    }
+    const playing = fetched.window;
+    if (playing !== null && at >= playing.firstAt && (at < playing.edgeAt || source.kind === 'live')) {
+      seekInPlace(at, resuming);
+      await report();
+      return;
+    }
+    const gen = generation;
+    if (playing === null || at < playing.firstAt) await startTimeshift(new Date(at), 'seek');
+    else await leaveShiftTo(at);
+    if (resuming && gen === generation && !isFinished()) await playOn();
+  };
+
+  const pausedSeek = (target: Date) => {
+    const range = seekRange();
+    if (range === null) return;
+    const at = Math.min(Math.max(target.getTime(), range.start.getTime()), range.end.getTime());
+    pausedAt = new Date(at);
+    const loaded = loadedWindow();
+    const position = loaded !== null && at >= loaded.firstAt && at < loaded.edgeAt ? positionAt(at) : null;
+    pausedSeekPending = position === null;
+    if (position !== null) {
+      video.currentTime = position;
+      if (source.kind === 'live') userBehind = serverNow() - at > correctionThresholdMs;
+      programStale = true;
+    }
+    emit('paused');
+  };
+
+  let pendingTarget: Date | 'live' | null = null;
+  let seekRunning = false;
+  let seeksDone: Promise<void> = Promise.resolve();
+  const startSettled = () => paused || rangeImpossible() || (phase === 'running' && shiftDecided === null && program !== null);
+  /** One seek at a time; only the latest pending target runs after it; a seek waits for a start to settle. */
+  const runSeeks = async () => {
+    try {
+      while (pendingTarget !== null && !isFinished()) {
+        const target = pendingTarget;
+        if (target !== 'live' && !startSettled()) {
+          await (shiftDecided === null ? nextWake() : Promise.race([shiftDecided, nextWake()]));
+          continue;
+        }
+        pendingTarget = null;
+        if (target === 'live') await goLiveNow(false);
+        else if (paused) pausedSeek(target);
+        else await seekNow(target, false);
+      }
+    } finally {
+      seekRunning = false;
+    }
+  };
+  const enqueue = (target: Date | 'live'): Promise<void> => {
+    pendingTarget = target;
+    wakeSeekers();
+    if (!seekRunning) {
+      seekRunning = true;
+      seeksDone = runSeeks();
+    }
+    return seeksDone;
+  };
+
   return {
     canGoLive: true,
+    canSeek: true,
     async start() {
       listen();
       await load(liveSource);
@@ -567,6 +837,7 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
     pause() {
       if (finished || paused) return;
       pausedAt = reportAt();
+      pausedSeekPending = false;
       paused = true;
       video.pause();
       emit('paused');
@@ -576,6 +847,11 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
       if (finished || !paused) return;
       paused = false;
       const at = pausedAt;
+      if (pausedSeekPending && at !== null) {
+        pausedSeekPending = false;
+        await seekNow(at, true);
+        return;
+      }
       const fetched = await fetchPlaylist(source.url);
       if (isFinished()) return;
       if (!fetched.ok) {
@@ -583,32 +859,23 @@ function liveHlsEngine(live: LivePlay, host: LiveEngineHost, deps: LiveHlsDepend
         return;
       }
       if (at === null || fetched.window === null || at.getTime() >= fetched.window.firstAt) {
-        if (!(await playVideo(generation))) return;
-        emit(streamState());
-        await report();
+        await playOn();
         return;
       }
-      await startTimeshift(at);
+      await startTimeshift(at, 'resume');
     },
-    async goLive() {
-      if (shiftDecided !== null) await shiftDecided;
-      if (isFinished() || source.kind !== 'shift') return;
-      const result = await services.api.DELETE('/api/v1/live/{channelId}/viewers/{viewerId}/timeshift', timeshiftPath);
-      if (isFinished()) return;
-      if (result.response.ok) {
-        hideNotice();
-        paused = false;
-        await load(liveSource);
-        await report();
-      } else if (result.response.status === 429) {
-        showNotice('backToLiveUnavailable', true);
-      } else {
-        streamFailed(result.response.status);
-      }
-    },
+    goLive: () => enqueue('live'),
     setMuted(muted) {
       video.muted = muted;
     },
+    setVolume(volume) {
+      const clamped = Math.min(1, Math.max(0, volume));
+      video.volume = clamped;
+      video.muted = clamped === 0;
+    },
+    seekRange,
+    seekTo: (at) => enqueue(at),
+    pictureInPictureElement: () => (video instanceof HTMLVideoElement ? video : null),
     shownAt: shown,
   };
 }

@@ -94,7 +94,6 @@
     },
     "playTitle": "Play {{title}}",
     "region": "Player: {{title}}",
-    "nextUp": "Up next",
     "seasonEpisode": "Season {{season}} · Episode {{episode}}",
     "controls": {
       "pause": "Pause",
@@ -127,6 +126,17 @@
         "720p": "720p",
         "480p": "480p"
       }
+    },
+    "queue": {
+      "playlist": "Playlist",
+      "season": "Season",
+      "region": "List: {{label}}",
+      "close": "Close list",
+      "watched": "Watched",
+      "episodes_one": "{{count}} episode",
+      "episodes_other": "{{count}} episodes",
+      "titles_one": "{{count}} title",
+      "titles_other": "{{count}} titles"
     }
   }
 }

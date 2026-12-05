@@ -9,7 +9,7 @@ import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import type { DecideResponse } from '../player/playbackMachine';
-import type { LiveEngine, LiveEngineState, LiveProgramState, ProgramView } from './engine';
+import type { LiveEngine, LiveProgramState, ProgramView } from './engine';
 import {
   LiveChrome,
   logoTickMs,
@@ -20,7 +20,7 @@ import {
   type ChannelView,
   type LiveChromeProps,
 } from './LiveChrome';
-import { registerStitchEngine, stitchMutedEvent, type StitchView } from './stitch';
+import { registerStitchEngine, type StitchView } from './stitch';
 
 const program = (
   id: number,
@@ -92,9 +92,12 @@ const hhmm = (iso: string) => {
 };
 
 type ChromeState = Omit<LiveChromeProps, 'channelId'>;
+type ChromeInput = Pick<ChromeState, 'state' | 'engine' | 'engineState'> & Partial<ChromeState>;
 
-function store(initial: ChromeState) {
-  let value = initial;
+const chromeDefaults = { hovered: false, showToken: 0, autoMuted: false, placement: { raised: false, offset: 0 } } as const;
+
+function store(initial: ChromeInput) {
+  let value: ChromeState = { ...chromeDefaults, ...initial };
   const listeners = new Set<() => void>();
   return {
     get: () => value,
@@ -124,6 +127,11 @@ function fakeEngine() {
     setMuted: (value) => {
       muted.push(value);
     },
+    setVolume: () => undefined,
+    canSeek: false,
+    seekRange: () => null,
+    seekTo: () => Promise.resolve(),
+    pictureInPictureElement: () => null,
     shownAt: () => shown,
   };
   return {
@@ -209,7 +217,7 @@ const advance = async (ms: number) => {
   await settle();
 };
 
-async function renderChrome(options: { channels: ChannelSummary[]; channel?: ChannelView; initial: ChromeState; at?: string }) {
+async function renderChrome(options: { channels: ChannelSummary[]; channel?: ChannelView; initial: ChromeInput; at?: string }) {
   const api = channelApi(options.channels, options.channel);
   const props = store(options.initial);
   const root = createRootRoute({ component: () => <Outlet /> });
@@ -319,18 +327,6 @@ describe('logoVisible', () => {
 });
 
 describe('LiveChrome', () => {
-  it.each<{ state: LiveEngineState; badge: boolean }>([
-    { state: 'starting', badge: false },
-    { state: 'playing', badge: true },
-    { state: 'buffering', badge: true },
-    { state: 'paused', badge: false },
-    { state: 'timeshift', badge: false },
-    { state: 'ended', badge: false },
-  ])('live badge in state $state: $badge', async ({ state, badge }) => {
-    await renderChrome({ channels: [summary('c1', 5, movieA)], initial: { state: live(movieA), engine: null, engineState: state } });
-    expect(text('.livetv-badge')).toBe(badge ? 'Live' : null);
-  });
-
   it('shows now from the engine and next from the summary with local times, and the raw program id', async () => {
     await renderChrome({
       channels: [summary('c1', 5, movieA, movieB)],
@@ -403,35 +399,32 @@ describe('LiveChrome', () => {
     expect(text('.livetv-nownext-now .livetv-nownext-title')).toBe('No program');
   });
 
-  it('re-opens the overlay with the info button and the i key', async () => {
+  it('re-opens the overlay on a new show token (info button, i key)', async () => {
     const stitch = stitchEngine();
-    await renderChrome({
+    const { update } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
       initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
     });
     await advance(nowNextShowMs);
     expect(isOpen(stitch.overlay)).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Show now and next' }));
-    await settle();
+    await update({ showToken: 1 });
     expect(isOpen(stitch.overlay)).toBe(true);
-    await advance(nowNextShowMs);
+    await advance(nowNextShowMs - 1);
+    expect(isOpen(stitch.overlay)).toBe(true);
+    await advance(1);
     expect(isOpen(stitch.overlay)).toBe(false);
-    fireEvent.keyDown(chrome() as HTMLElement, { key: 'i' });
-    await settle();
-    expect(isOpen(stitch.overlay)).toBe(true);
   });
 
-  it('keeps the overlay open while the chrome has hover', async () => {
+  it('keeps the overlay open while the stage has hover or focus', async () => {
     const stitch = stitchEngine();
-    await renderChrome({
+    const { update } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
       initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
     });
-    fireEvent.mouseEnter(chrome() as HTMLElement);
+    await update({ hovered: true });
     await advance(nowNextShowMs * 2);
     expect(isOpen(stitch.overlay)).toBe(true);
-    fireEvent.mouseLeave(chrome() as HTMLElement);
-    await settle();
+    await update({ hovered: false });
     expect(isOpen(stitch.overlay)).toBe(false);
   });
 
@@ -456,7 +449,7 @@ describe('LiveChrome', () => {
     expect(root.querySelector('img')).toBeNull();
   });
 
-  it('renders now/next inline and neither logo nor subtitles for another engine', async () => {
+  it('renders now/next as an overlay in the chrome and neither logo nor subtitles for another engine', async () => {
     const other = fakeEngine();
     await renderChrome({
       channels: [summary('c1', 5, movieA)],
@@ -465,6 +458,7 @@ describe('LiveChrome', () => {
     });
     const root = chrome() as HTMLElement;
     expect(text('.livetv-nownext-now .livetv-nownext-title', root)).toBe('Movie A');
+    expect(isOpen(root)).toBe(true);
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('.player-subtitles')).toBeNull();
   });
@@ -618,69 +612,42 @@ describe('LiveChrome', () => {
       expect(text('.player-subtitles', stitch.overlay)).toBe('Second line');
       expect(stitch.overlay.querySelectorAll('.player-subtitles')).toHaveLength(1);
     });
+
+    it('raises the subtitles above the bottom bar with the placement of the shared controls', async () => {
+      const first = videoWithTrack();
+      const stitch = stitchEngine({ video: first.video, decision: decision('s-1') });
+      const { update } = await renderChrome({
+        channels: [summary('c1', 5, movieA)],
+        initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      });
+      const box = () => stitch.overlay.querySelector<HTMLElement>('.player-subtitles');
+      expect(box()?.classList.contains('is-raised')).toBe(false);
+      await update({ placement: { raised: true, offset: 96 } });
+      expect(box()?.classList.contains('is-raised')).toBe(true);
+      expect(box()?.style.getPropertyValue('--player-subtitles-offset')).toBe('96px');
+    });
   });
 
-  it('navigates to the neighbour by number with buttons and keys, wrapping around', async () => {
-    const channels = [summary('c1', 5, movieA), summary('c2', 2), summary('c3', 9)];
-    const { router } = await renderChrome({ channels, at: 'c3', initial: { state: live(movieA), engine: null, engineState: 'playing' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Channel up' }));
-    await settle();
-    expect(router.state.location.pathname).toBe('/livetv/c2');
-    fireEvent.click(screen.getByRole('button', { name: 'Channel down' }));
-    await settle();
-    expect(router.state.location.pathname).toBe('/livetv/c3');
-    fireEvent.keyDown(chrome() as HTMLElement, { key: 'PageDown' });
-    await settle();
-    expect(router.state.location.pathname).toBe('/livetv/c1');
-    fireEvent.keyDown(chrome() as HTMLElement, { key: 'ArrowUp' });
-    await settle();
-    expect(router.state.location.pathname).toBe('/livetv/c3');
-  });
-
-  it('leaves keys inside a button alone', async () => {
-    const channels = [summary('c1', 5, movieA), summary('c2', 2)];
-    const { router } = await renderChrome({ channels, initial: { state: live(movieA), engine: null, engineState: 'playing' } });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Mute' }), { key: 'ArrowUp' });
-    await settle();
-    expect(router.state.location.pathname).toBe('/livetv/c1');
-  });
-
-  it('hides channel up and down with a single channel', async () => {
-    await renderChrome({ channels: [summary('c1', 5, movieA)], initial: { state: live(movieA), engine: null, engineState: 'playing' } });
-    expect(screen.queryByRole('button', { name: 'Channel up' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Channel down' })).toBeNull();
-  });
-
-  it('mutes through the engine and follows the auto-muted signal', async () => {
-    const stitch = stitchEngine();
-    await renderChrome({
+  it('shows the auto-muted notice while the page reports it', async () => {
+    const { update } = await renderChrome({
       channels: [summary('c1', 5, movieA)],
-      initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
+      initial: { state: live(movieA), engine: null, engineState: 'playing' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
-    expect(stitch.muted).toEqual([true]);
-    fireEvent.keyDown(chrome() as HTMLElement, { key: 'm' });
-    expect(stitch.muted).toEqual([true, false]);
-    expect(screen.getByRole('button', { name: 'Mute' })).not.toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
-
-    act(() => {
-      stitch.overlay.dispatchEvent(new CustomEvent(stitchMutedEvent, { detail: { muted: true } }));
-    });
+    await update({ autoMuted: true });
     expect(screen.getByRole('status').textContent).toBe('The browser started the channel without sound. Select Unmute to hear it.');
-    fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
-    expect(stitch.muted).toEqual([true, false, false]);
+    await update({ autoMuted: false });
     expect(screen.queryByRole('status')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Mute' })).not.toBeNull();
   });
 
-  it('has no seek bar', async () => {
+  it('renders no buttons and no seek bar', async () => {
     const stitch = stitchEngine();
     await renderChrome({
       channels: [summary('c1', 5, movieA), summary('c2', 6)],
       initial: { state: live(movieA), engine: stitch.engine, engineState: 'playing' },
     });
-    expect(document.querySelector('input[type=range]')).toBeNull();
-    expect(screen.queryByRole('slider')).toBeNull();
+    expect(document.querySelectorAll('button')).toHaveLength(0);
+    expect(document.querySelector('input')).toBeNull();
+    expect(document.querySelector('.livetv-badge')).toBeNull();
   });
 });

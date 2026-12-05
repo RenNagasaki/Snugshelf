@@ -73,8 +73,8 @@ const itemSpec = /(a11y|account|age|appearance|item-edit|item-state|search)\.spe
 // Limit `auth` der Ersteinrichtung) und nach den Item-Specs, deren Treffer die eigenen Bibliotheken sonst verändern.
 const browseSpec = /browse\.spec\.ts$/;
 // Player und Admin-Seiten der Wiedergabe (M3 Welle 2, H-5): zuletzt, eigene Bibliothek auf `fixtures/media/player`, eine
-// Anmeldung je Datei. Braucht den User `bob` aus admin.spec.ts.
-const playbackSpec = /(player|playback-admin)\.spec\.ts$/;
+// Anmeldung je Datei; player-queue.spec.ts (unified-player) mit eigenen Bibliotheken auf `fixtures/media/player-queue`. Braucht den User `bob` aus admin.spec.ts.
+const playbackSpec = /(player|player-queue|playback-admin)\.spec\.ts$/;
 // Echte Medien (Nachzug M3): nach `<lauf>-playback`, damit die echten Sessions die leere Aktivität dort nicht stören.
 const mediaSpec = /playback-media\.spec\.ts$/;
 // Admin-Seite Import (Nachzug M3.5): ganz zuletzt, ein DryRun gegen die Quelle vom Typ `test` (D103) mit eigener Bibliothek.
