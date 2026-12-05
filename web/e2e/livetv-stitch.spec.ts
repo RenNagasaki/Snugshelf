@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { signInForToken } from './helpers';
 import { coldStartMs, createChannel, expectShownNearPlanned, livetvAdmin, livetvMediaReady, readLivetvSetup } from './livetv';
 
@@ -12,6 +12,17 @@ test.describe.configure({ mode: 'serial' });
 const numberOffsets: Readonly<Partial<Record<string, number>>> = { 'prefix-livetv': 0, 'prefix-livetv-webkit': 10, 'lan-livetv': 20, 'lan-livetv-webkit': 30 };
 const titles = ['Direct Probe', 'Remux Probe'];
 const tolerance = { toleranceMs: 1000, fromMs: 2000, toMs: 5000 };
+
+/** Deletes channels of an earlier run with these names, so repeat runs (`tools/e2e-repeat.sh`) can reuse the numbers. */
+async function removeChannels(api: APIRequestContext, authorization: string, names: readonly string[]) {
+  const headers = { authorization };
+  const list = await api.get('api/v1/channels', { headers });
+  expect(list.status(), await list.text()).toBe(200);
+  for (const channel of ((await list.json()) as { id: string; name: string }[]).filter((c) => names.includes(c.name))) {
+    const deleted = await api.delete(`api/v1/channels/${channel.id}`, { headers });
+    expect(deleted.status(), await deleted.text()).toBe(204);
+  }
+}
 
 interface Sample {
   readonly programId: string | null;
@@ -77,6 +88,7 @@ test('client stitching: tune-in and the next boundary within 1 s, channel up to 
   const { libraryId } = readLivetvSetup(testInfo);
   const authorization = await signInForToken(page, livetvAdmin.name, livetvAdmin.password);
   const name = (n: number) => `Stitch ${testInfo.project.name} ${String(n)}`;
+  await removeChannels(page.request, authorization, [name(lower), name(lower + 1)]);
   // Higher number first: a spec running next to this one without `number` gets max + 1, which must not be lower + 1.
   const higherId = await createChannel(page.request, authorization, {
     name: name(lower + 1),

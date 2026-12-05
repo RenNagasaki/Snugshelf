@@ -206,6 +206,22 @@ function onceCanPlay(video: HTMLVideoElement, callback: () => void) {
   video.addEventListener('canplay', callback, { once: true });
 }
 
+/** Calls back on the first `canplay` outside a seek, else on the next `seeked` (start order of live HLS, LIVE_TV). */
+function onceSettled(video: HTMLVideoElement, callback: () => void) {
+  if (video.readyState >= haveFutureData && !video.seeking) {
+    callback();
+    return;
+  }
+  const settle = () => {
+    if (video.seeking) return;
+    video.removeEventListener('canplay', settle);
+    video.removeEventListener('seeked', settle);
+    callback();
+  };
+  video.addEventListener('canplay', settle);
+  video.addEventListener('seeked', settle);
+}
+
 /**
  * Stitch engine (D-7 and D-12 of plan `m6-stitch`): two `<video>` elements, the visible one and the standby one that
  * holds the preloaded next program; one normal session per program, swapped at the out-point.
@@ -642,7 +658,10 @@ class StitchEngine {
     await this.loadInto(video, decision, this.plannedSeconds(program));
     if (epoch !== this.epoch) return;
     this.startFrameLoop(video);
-    await this.playVisible();
+    // Linux WebKit refused (NotSupportedError) or froze a play() overlapping the hls.js start seek (E2E, 2026-12-05).
+    onceSettled(video, () => {
+      if (epoch === this.epoch && !this.playSuperseded(video)) void this.playVisible();
+    });
   }
 
   private resetProgramState() {

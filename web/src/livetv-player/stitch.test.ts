@@ -82,6 +82,9 @@ interface FakeVideo {
   seekLatencyMs: number | null;
   rejectPlay: string | null;
   endAt: number | null;
+  readyState: number;
+  /** The next load starts like hls.js on a real element: not playable yet and inside its start seek. */
+  holdStart: boolean;
   roll(): void;
   completeSeek(): void;
   end(): void;
@@ -110,6 +113,8 @@ function fakeVideo(): FakeVideo {
     seekLatencyMs: null,
     rejectPlay: null,
     endAt: null,
+    readyState: 4,
+    holdStart: false,
     roll: () => {
       freeze();
       rolling = true;
@@ -141,11 +146,13 @@ function fakeVideo(): FakeVideo {
   });
   Object.defineProperty(el, 'paused', { configurable: true, get: () => paused });
   Object.defineProperty(el, 'seeking', { configurable: true, get: () => seeking });
+  Object.defineProperty(el, 'readyState', { configurable: true, get: () => fake.readyState });
   el.play = () => {
     fake.playCalls += 1;
     if (fake.rejectPlay !== null) {
       const name = fake.rejectPlay;
       fake.rejectPlay = null;
+      if (name === 'AbortError') fake.readyState = 0;
       return Promise.reject(new DOMException('refused', name));
     }
     freeze();
@@ -161,6 +168,11 @@ function fakeVideo(): FakeVideo {
     base = value;
     baseAt = Date.now();
     rolling = false;
+    if (fake.holdStart) {
+      fake.holdStart = false;
+      fake.readyState = 1;
+      seeking = true;
+    }
   };
   return fake;
 }
@@ -937,6 +949,37 @@ describe('autoplay, mute and stop', () => {
     expect(h.log).toContain('firstFrame');
     expect(h.log.at(-1)).toBe('state playing 0');
     warn.mockRestore();
+  });
+
+  it('plays only once the start seek ended and the element can play, never while hls.js seeks to the start', async () => {
+    const h = setup();
+    const video = firstVideo(h);
+    video.holdStart = true;
+    await h.engine.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playCalls).toBe(0);
+
+    video.readyState = 4;
+    video.el.dispatchEvent(new Event('canplay'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playCalls).toBe(0);
+
+    video.completeSeek();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playCalls).toBe(1);
+    expect(h.log).toEqual(['program 1', 'firstFrame', 'state playing 0']);
+  });
+
+  it('a stop during the start seek never plays', async () => {
+    const h = setup();
+    const video = firstVideo(h);
+    video.holdStart = true;
+    await h.engine.start();
+    await h.engine.stop();
+    video.readyState = 4;
+    video.completeSeek();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playCalls).toBe(0);
   });
 
   it('a play refused for another reason reports paused without a retry', async () => {

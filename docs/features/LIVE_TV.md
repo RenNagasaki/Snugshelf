@@ -899,6 +899,9 @@ web in `web/src/livetv-player/stitch.ts` and `LiveChrome.tsx`. It builds on "Dec
     measured seek latency of the first. Capped at 2 s. `shownAt()` keeps the value from before a seek while `seeking`.
   - **Autoplay:** when `play()` is refused with `NotAllowedError`, the engine mutes itself, fires `stitch-muted` on
     the overlay and retries once; any other failure is not retried.
+  - **Start order:** a tune-in (also after channel up or a re-tune) calls `play()` only on the first `canplay` outside
+    a seek, else on the next `seeked`, like live HLS: on Linux WebKit a `play()` overlapping the hls.js start seek was
+    refused with `NotSupportedError` and the page closed (E2E, 2026-12-05). Resume keeps its direct `play()` (user gesture).
 - **Chrome (`LiveChrome.tsx`):** live badge, now/next overlay (content programs only; folded "now" of the channel
   summary during a filler; in `timeshift` the engine's program), channel up/down by number with wrap
   (`ArrowUp`/`PageUp`, `ArrowDown`/`PageDown`), `m` mute, `i` now/next, no seek bar and no second pause control.
