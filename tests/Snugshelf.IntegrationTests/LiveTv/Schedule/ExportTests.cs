@@ -98,10 +98,23 @@ public sealed class ExportTests(PostgresFixture postgres)
             BlockId = evening.Id, Index = 2, SourceKind = ScheduleSourceKind.Playlist, SourcePlaylistId = foreignList.Id,
             Order = ScheduleOrder.Chronological, PlayMode = SchedulePlayMode.One,
         };
+        var comedyPin = new ChannelAudioPin
+        {
+            ChannelId = channel.Id, ItemId = matrix.Id, StreamIndex = 2, Language = "ger", Title = "Comedy", Channels = 2,
+            CreatedAt = ScheduleSeed.T0.AddMinutes(1), UpdatedAt = ScheduleSeed.T0.AddMinutes(1),
+        };
+        var removedPin = new ChannelAudioPin
+        {
+            ChannelId = channel.Id, ItemId = removed.Id, StreamIndex = 1, CreatedAt = ScheduleSeed.T0, UpdatedAt = ScheduleSeed.T0,
+        };
+        var foreignPin = new ChannelAudioPin
+        {
+            ChannelId = othersChannel.Id, ItemId = matrix.Id, StreamIndex = 7, CreatedAt = ScheduleSeed.T0, UpdatedAt = ScheduleSeed.T0,
+        };
         await using (var db = await host.ContextAsync())
         {
             await seed.SaveAsync(db);
-            db.AddRange(ads, breaks, foreignPreset, morning, evening, random, list, gone, purged, foreign);
+            db.AddRange(ads, breaks, foreignPreset, morning, evening, random, list, gone, purged, foreign, comedyPin, removedPin, foreignPin);
             db.ChannelFillers.AddRange(
                 new ChannelFiller { ChannelId = channel.Id, Role = FillerRole.PreRoll, FillerPresetId = ads.Id },
                 new ChannelFiller { ChannelId = channel.Id, Role = FillerRole.Tail, FillerPresetId = foreignPreset.Id },
@@ -243,6 +256,15 @@ public sealed class ExportTests(PostgresFixture postgres)
                     new JsonObject { ["role"] = "PreRoll", ["presetName"] = "Ads" },
                     new JsonObject { ["role"] = "Tail", ["presetName"] = null }),
             },
+            ["audioPins"] = new JsonArray(
+                new JsonObject
+                {
+                    ["itemId"] = removed.Id.ToString("D"), ["streamIndex"] = 1, ["language"] = null, ["title"] = null, ["channels"] = null,
+                },
+                new JsonObject
+                {
+                    ["itemId"] = matrix.Id.ToString("D"), ["streamIndex"] = 2, ["language"] = "ger", ["title"] = "Comedy", ["channels"] = 2,
+                }),
         };
         Assert.Equal(new JsonArray(expected).ToJsonString(), full["channels"]!.ToJsonString());
 

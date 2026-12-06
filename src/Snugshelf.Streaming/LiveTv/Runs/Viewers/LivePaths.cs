@@ -4,7 +4,7 @@ namespace Snugshelf.Streaming.LiveTv.Runs;
 
 /// <summary>
 /// The one place of the live HLS URL forms (LIVE_TV "Stream URL forms"), relative to the base like <c>MediaPaths</c>.
-/// Kept here instead of <c>MediaPaths</c> because Core is frozen for M6. The viewer token is a path segment, so the
+/// Kept here instead of <c>MediaPaths</c> because Core was frozen during M6. The viewer token is a path segment, so the
 /// playlists can name inits and segments relative to the playlist.
 /// </summary>
 public static class LivePaths

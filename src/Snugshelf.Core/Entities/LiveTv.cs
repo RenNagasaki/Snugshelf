@@ -262,6 +262,37 @@ public sealed class ClipTag
     public ClipTagSource Source { get; set; }
 }
 
+/// <summary>
+/// The audio track a channel plays for one item (D143), resolved by <c>ChannelAudioRule</c> in both playback modes.
+/// <see cref="StreamIndex"/> is the embedded stream index of the primary file; <see cref="Language"/> (normalized),
+/// <see cref="Title"/> and <see cref="Channels"/> describe the track so the pin survives a rescan that moves the index.
+/// </summary>
+public sealed class ChannelAudioPin : Entity
+{
+    public const int MaxLanguageLength = 35;
+
+    public const int MaxTitleLength = 300;
+
+    /// <summary>The pin list of a channel has no paging.</summary>
+    public const int MaxPerChannel = 1000;
+
+    public Guid ChannelId { get; set; }
+
+    public Guid ItemId { get; set; }
+
+    public int StreamIndex { get; set; }
+
+    public string? Language { get; set; }
+
+    public string? Title { get; set; }
+
+    public int? Channels { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 public enum ChannelVisibility
 {
     Private,

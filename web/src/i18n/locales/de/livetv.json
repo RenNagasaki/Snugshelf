@@ -246,6 +246,39 @@
         "repeatOrder": "Ein Mindestabstand passt nur zur zufälligen Reihenfolge.",
         "customTitle": "Ein eigener Titel hat höchstens 200 Zeichen."
       }
+    },
+    "audio": {
+      "title": "Audiospuren",
+      "lead": "Lege fest, welche Audiospur ein Titel auf diesem Sender spielt. Ohne Festlegung wählt die Regel des Senders.",
+      "empty": "Auf diesem Sender hat noch kein Titel eine eigene Audiospur.",
+      "hiddenItem": "Verborgener Titel",
+      "unmatched": "Diese Audiospur passt nicht mehr zu jeder Version des Titels. Dort wählt die Regel des Senders.",
+      "remove": "Audiospur von {{title}} entfernen",
+      "add": "Audiospur festlegen",
+      "close": "Schließen",
+      "search": "Film, Folge oder Clip suchen",
+      "kinds": {
+        "movie": "Film",
+        "episode": "Folge",
+        "clip": "Clip"
+      },
+      "otherTitle": "Anderer Titel",
+      "pickerFor": "Audiospur von {{title}}",
+      "version": "Version",
+      "versionNumber": "Version {{n}}",
+      "versionDefault": "Standard",
+      "track": "Audiospur",
+      "channelRule": "Regel des Senders",
+      "channelRuleTrack": "Regel des Senders ({{track}})",
+      "markPinned": "für diesen Sender festgelegt",
+      "markRule": "Regel des Senders",
+      "noAudio": "Dieser Titel hat keine Audiospur.",
+      "timing": "Gilt ab einer der nächsten Sendungen.",
+      "save": "Audiospur speichern",
+      "saved": "Die Audiospur ist gespeichert.",
+      "button": "Audiospur",
+      "buttonFor": "Audiospur für {{title}}",
+      "dialogTitle": "Audiospur: {{title}}"
     }
   },
   "errors": {
@@ -256,7 +289,8 @@
       "edit_forbidden": "Nur der Besitzer und Admins können diesen Sender ändern.",
       "version_conflict": "Der Sender wurde inzwischen geändert. Lade ihn neu und versuch es noch einmal.",
       "source_forbidden": "Der Sendeplan nutzt einen Titel aus einem Regal, das der Besitzer nicht sehen kann.",
-      "schedule_pending": "Für diesen Zeitpunkt steht noch keine Sendung fest. Versuch es gleich noch einmal."
+      "schedule_pending": "Für diesen Zeitpunkt steht noch keine Sendung fest. Versuch es gleich noch einmal.",
+      "audio_pins_full": "Ein Sender legt die Audiospur für höchstens 1000 Titel fest. Entferne zuerst eine andere Audiospur."
     },
     "schedule": {
       "invalid": "Der Sendeplan ist nicht gültig. Prüfe die markierten Felder."

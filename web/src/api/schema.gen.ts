@@ -2714,6 +2714,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/channels/{id}/audio-pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audio track pins of the channel, oldest first. A hidden or removed item is listed without title (hidden); matched = the pin resolves on every playable version of the item. Owner and admins only.
+         * @description 403 channel.edit_forbidden. 404 channel.not_found.
+         */
+        get: operations["listChannelAudioPins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{id}/audio-pins/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The playable versions of a movie, episode or clip and the embedded audio tracks of mediaVersionId (default version when omitted), with the track the pin resolves to (pinnedIndex) and the one the channel rule picks (ruleIndex). Owner and admins only.
+         * @description 400 request.invalid (field mediaVersionId: not a playable version of the item). 403 channel.edit_forbidden. 404 channel.not_found, item.not_found (not visible to the caller, removed, not playable or without media).
+         */
+        get: operations["getChannelAudioTracks"];
+        /**
+         * Pin the audio track the channel plays for the item, by the stream index of an embedded audio track of mediaVersionId (default version when omitted). Applies from one of the next programs; the running one keeps its audio.
+         * @description 400 request.invalid (field streamIndex: missing body or no such audio track; field mediaVersionId). 403 channel.edit_forbidden. 404 channel.not_found, item.not_found. 409 channel.audio_pins_full (at most 1000 pins per channel).
+         */
+        put: operations["putChannelAudioPin"];
+        post?: never;
+        /**
+         * Remove the pin of the item; the channel rule applies again from one of the next programs. 204 also without a pin.
+         * @description 403 channel.edit_forbidden. 404 channel.not_found.
+         */
+        delete: operations["deleteChannelAudioPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/livetv/options": {
         parameters: {
             query?: never;
@@ -3240,6 +3288,62 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: null | string;
             newPassword: null | string;
+        };
+        ChannelAudioPinInput: {
+            /** Format: int32 */
+            streamIndex: null | number | string;
+            /** Format: uuid */
+            mediaVersionId?: null | string;
+        };
+        ChannelAudioPinList: {
+            items: components["schemas"]["ChannelAudioPinView"][];
+        };
+        ChannelAudioPinView: {
+            /** Format: uuid */
+            itemId: string;
+            title: null | string;
+            hidden: boolean;
+            /** Format: int32 */
+            streamIndex: number | string;
+            language: null | string;
+            trackTitle: null | string;
+            /** Format: int32 */
+            channels: null | number | string;
+            matched: null | boolean;
+        };
+        ChannelAudioTrack: {
+            /** Format: int32 */
+            index: number | string;
+            language: null | string;
+            title: null | string;
+            /** Format: int32 */
+            channels: null | number | string;
+            codec: null | string;
+            isDefault: boolean;
+        };
+        ChannelAudioTracks: {
+            /** Format: uuid */
+            itemId: string;
+            title: string;
+            /** Format: uuid */
+            mediaVersionId: string;
+            versions: components["schemas"]["ChannelAudioVersion"][];
+            tracks: components["schemas"]["ChannelAudioTrack"][];
+            /** Format: int32 */
+            pinnedIndex: null | number | string;
+            /** Format: int32 */
+            ruleIndex: null | number | string;
+        };
+        ChannelAudioVersion: {
+            /** Format: uuid */
+            id: string;
+            isDefault: boolean;
+            /** Format: int32 */
+            width: null | number | string;
+            /** Format: int32 */
+            height: null | number | string;
+            /** Format: int64 */
+            runtimeTicks: null | number | string;
         };
         ChannelCreate: {
             name: string;
@@ -13866,6 +13970,236 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listChannelAudioPins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAudioPinList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getChannelAudioTracks: {
+        parameters: {
+            query?: {
+                mediaVersionId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAudioTracks"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    putChannelAudioPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ChannelAudioPinInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAudioTracks"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteChannelAudioPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -81,7 +81,7 @@ public static class ProgramCommand
         var intoProgram = frames.SecondsOf(startFrame - frames.FrameOf(source.StartsAt));
         var seek = ((decimal)source.InPoint.Ticks / TimeSpan.TicksPerSecond) + intoProgram;
 
-        var audio = source.IsSlate ? null : ChannelTracks.Audio(source.Audio, rules.AudioLanguage);
+        var audio = source.IsSlate ? null : ChannelTracks.Audio(source.Audio, source.AudioPin, rules.AudioLanguage);
         var subtitle = source.IsSlate || source.Video is null ? null : ChannelTracks.Subtitle(source.Subtitles, rules.SubtitleRule, rules.SubtitleLanguage, audio);
         var logoEnable = logoPath is null ? null : LogoEnable(rules.LogoMode, source.Role, intoProgram, frames.SecondsOf(endFrame - startFrame));
         var multiPart = source.Parts.Count > 1;

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiError } from '../api/problem';
 import { ServicesProvider } from '../app/context';
-import { liveTvKeys, useChannel, useClips, useGuide, usePutLogo, useSchedule } from './api';
+import { liveTvKeys, useAudioPins, useAudioTracks, useChannel, useClips, useGuide, usePutLogo, useSchedule } from './api';
 import { useChannelEvents } from './events';
 import { fakeServices, json, problem, route, testQueryClient, type Handler } from './testHarness';
 
@@ -144,5 +144,30 @@ describe('channel events', () => {
       expect(calls.filter((c) => c.path === '/api/v1/channels/c1')).toHaveLength(2);
     });
     expect(calls.filter((c) => c.path === '/api/v1/channels/c1/schedule')).toHaveLength(1);
+  });
+
+  it('refetches the audio pins and tracks of the channel on updated, not those of another channel', async () => {
+    const tracks = { itemId: 'm1', title: 'Movie', mediaVersionId: 'v1', versions: [], tracks: [], pinnedIndex: null, ruleIndex: null };
+    const { result, send, calls } = hook(
+      () => {
+        useChannelEvents();
+        return [useAudioPins('c1'), useAudioTracks('c1', 'm1'), useAudioPins('c2')] as const;
+      },
+      (call) => {
+        if (call.method === 'GET' && call.path.endsWith('/audio-pins')) return json({ items: [] });
+        if (route(call, 'GET', '/api/v1/channels/c1/audio-pins/m1')) return json(tracks);
+        return undefined;
+      },
+    );
+    await waitFor(() => {
+      expect(result.current.map((q) => q.isSuccess)).toEqual([true, true, true]);
+    });
+
+    send('channel', { type: 'channel', channelId: 'c1', change: 'updated' });
+
+    await waitFor(() => {
+      expect(calls.filter((c) => c.path.startsWith('/api/v1/channels/c1/audio-pins'))).toHaveLength(4);
+    });
+    expect(calls.filter((c) => c.path === '/api/v1/channels/c2/audio-pins')).toHaveLength(1);
   });
 });

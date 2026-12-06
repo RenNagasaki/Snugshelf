@@ -482,6 +482,7 @@ public sealed class LiveTvParticipantTests(PostgresFixture postgres)
                 new ChannelFiller { ChannelId = earlyChannel.Channel.Id, Role = FillerRole.Fallback, FillerPresetId = shared.Id });
             var session = OpenSession(late, device, m.A.Id, m.VersionA, now, mine.Channel.Id);
             db.PlaybackSessions.Add(session);
+            db.ChannelAudioPins.AddRange(Pin(mine.Channel.Id, m.A.Id, 1, now), Pin(lateChannel.Channel.Id, m.B.Id, 2, now));
             await db.SaveChangesAsync(Ct);
             (own, otherChannel, sessionId, privatePreset, sharedPreset) = (mine.Channel.Id, lateChannel.Channel.Id, session.Id, onlyMine.Id, shared.Id);
         }
@@ -506,5 +507,101 @@ public sealed class LiveTvParticipantTests(PostgresFixture postgres)
         Assert.True(await check.Channels.AnyAsync(c => c.Id == otherChannel, Ct));
         var ended = await check.PlaybackSessions.SingleAsync(s => s.Id == sessionId, Ct);
         Assert.Equal((null, (SessionEndReason?)SessionEndReason.Revoked, (DateTimeOffset?)now), (ended.ChannelId, ended.EndReason, ended.EndedAt));
+        var pin = Assert.Single(await check.ChannelAudioPins.ToListAsync(Ct));
+        Assert.Equal((otherChannel, m.B.Id, 2), (pin.ChannelId, pin.ItemId, pin.StreamIndex));
+    }
+
+    private static ChannelAudioPin Pin(Guid channelId, Guid itemId, int streamIndex, DateTimeOffset now, string? language = "ger", string? title = null) => new()
+    {
+        ChannelId = channelId, ItemId = itemId, StreamIndex = streamIndex, Language = language, Title = title, Channels = 2, CreatedAt = now,
+        UpdatedAt = now,
+    };
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Item_purge_removes_the_pins_of_the_item_and_locks_a_channel_that_only_pins_it_without_a_rebuild(DatabaseKind kind)
+    {
+        await using var rig = await Rig.StartAsync(kind, postgres);
+        var m = await AddMoviesAsync(rig);
+        var now = rig.Now;
+        Guid pinOnly, other;
+        await using (var db = await rig.Host.ContextAsync())
+        {
+            pinOnly = AddChannel(db, rig.Host.AdminId, 1, now).Channel.Id;
+            other = AddChannel(db, rig.Host.AdminId, 2, now).Channel.Id;
+            db.ChannelAudioPins.AddRange(Pin(pinOnly, m.A.Id, 1, now), Pin(other, m.B.Id, 2, now));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using (var db = await rig.Host.ContextAsync())
+        {
+            var livetv = rig.Services.GetServices<IItemPurgeParticipant>().Single(p => p.Module == "livetv");
+            var keys = await livetv.LockKeysAsync(db, PurgeReason.ItemPurge, m.LibraryId, Ct);
+            Assert.Equal(new[] { pinOnly, other }.Select(JobLockKeys.Channel).Order(StringComparer.Ordinal), keys.Order(StringComparer.Ordinal));
+        }
+        var result = await Purger(rig).PurgeItemAsync(m.A.Id, rig.Host.AdminId, Ct);
+
+        Assert.True(result.Succeeded, result.Refusal?.Code);
+        Assert.Equal(1, result.Counters["livetv.audioPins"]);
+        Assert.False(result.Counters.ContainsKey("livetv.channels"));
+        Assert.Empty(rig.Requests.All);
+        await using var check = await rig.Host.ContextAsync();
+        var pin = Assert.Single(await check.ChannelAudioPins.ToListAsync(Ct));
+        Assert.Equal((other, m.B.Id), (pin.ChannelId, pin.ItemId));
+        Assert.Equal(new[] { pinOnly, other }.Order(), (await check.Channels.Select(c => c.Id).ToListAsync(Ct)).Order());
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Merge_repoints_a_pin_drops_the_source_pin_where_the_target_is_pinned_and_locks_pin_only_channels(DatabaseKind kind)
+    {
+        await using var rig = await Rig.StartAsync(kind, postgres);
+        var m = await AddMoviesAsync(rig, removeA: false);
+        var now = rig.Now;
+        var (target, source) = (m.A.Id, m.B.Id);
+        Guid moving, conflicting, untouched;
+        await using (var db = await rig.Host.ContextAsync())
+        {
+            moving = AddChannel(db, rig.Host.AdminId, 1, now).Channel.Id;
+            conflicting = AddChannel(db, rig.Host.AdminId, 2, now).Channel.Id;
+            untouched = AddChannel(db, rig.Host.AdminId, 3, now).Channel.Id;
+            db.ChannelAudioPins.AddRange(
+                Pin(moving, source, 3, now, title: "Comedy"),
+                Pin(conflicting, source, 3, now, title: "Comedy"),
+                Pin(conflicting, target, 1, now, language: "eng"),
+                Pin(untouched, target, 2, now));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var participants = rig.Services.GetServices<IItemMergeParticipant>().ToList();
+        var merge = new ItemMerge(m.LibraryId, [new ItemMergePair(source, target)], []);
+        PurgeCounters livetvCounters;
+        await using (var db = await rig.Host.ContextAsync())
+        {
+            var livetv = participants.Single(p => p.Module == "livetv");
+            var keys = await livetv.LockKeysAsync(db, merge, Ct);
+            Assert.Equal(new[] { moving, conflicting }.Select(JobLockKeys.Channel).Order(StringComparer.Ordinal), keys.Order(StringComparer.Ordinal));
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            livetvCounters = await livetv.ApplyAsync(db, merge, Ct);
+            foreach (var participant in participants.Where(p => p != livetv))
+                await participant.ApplyAsync(db, merge, Ct);
+            await db.SaveChangesAsync(Ct);
+            await db.MediaVersions.Where(v => v.ItemId == source).ExecuteUpdateAsync(u => u.SetProperty(v => v.ItemId, target), Ct);
+            await db.Items.Where(i => i.Id == source).ExecuteDeleteAsync(Ct);
+            await transaction.CommitAsync(Ct);
+        }
+
+        Assert.Equal(1, livetvCounters["livetv.audioPins"]);
+        await using var check = await rig.Host.ContextAsync();
+        var pins = (await check.ChannelAudioPins.ToListAsync(Ct)).OrderBy(p => p.StreamIndex).ThenBy(p => p.ChannelId)
+            .Select(p => (p.ChannelId, p.ItemId, p.StreamIndex, p.Language, p.Title)).ToList();
+        Assert.Equal(
+            new[]
+            {
+                (conflicting, target, 1, (string?)"eng", (string?)null),
+                (untouched, target, 2, (string?)"ger", (string?)null),
+                (moving, target, 3, (string?)"ger", (string?)"Comedy"),
+            },
+            pins);
     }
 }

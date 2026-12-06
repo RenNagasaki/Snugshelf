@@ -10,6 +10,7 @@ import { ChangedNotice, codeOf, gateScreen, useBaseline, useFieldMessages } from
 import { useChannelEvents } from '../events';
 import '../livetv.css';
 import type { ChannelView, FillerPresetView, ScheduleView } from '../model';
+import { AudioPins } from './AudioPins';
 import { BlockEditor, FillerSet, type EditorContext } from './ScheduleParts';
 import { fromView, move, newBlock, scheduleLimits, toView, validate, type ScheduleError } from './scheduleForm';
 import './schedule.css';
@@ -168,6 +169,7 @@ function ScheduleEditor({
           </button>
         </div>
       </form>
+      <AudioPins channelId={id} />
     </>
   );
 }

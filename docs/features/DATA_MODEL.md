@@ -238,6 +238,8 @@ Channel (Id, Number unique, Name, Description?, OwnerUserId, Visibility=Private|
  │       └─ SourcePosition (EntryId, Round, Index, RoundSeed, RoundStartedAt, UpdatedAt)   key `EntryId`, CASCADE; `RoundStartedAt` (M6 wave 0b,
  │                     `AddSourcePositionRoundStart`, existing rows get `UpdatedAt`): UTC start of the current round, a `Chronological`/`Shuffle` round
  │                     holds exactly the items with `Item.CreatedAt <= RoundStartedAt`, so an item added during a round plays from the next round on
+ ├─ ChannelAudioPin (Id, ChannelId, ItemId, StreamIndex, Language?, Title?, Channels?, CreatedAt, UpdatedAt)   D143, unique (ChannelId, ItemId), index ItemId,
+ │                     both CASCADE, at most 1000 per channel; purge deletes, merge repoints (target pin wins); channels that only pin an item are locked, never rebuilt
  ├─ ChannelFiller (Id, ChannelId, Role, FillerPresetId, BlockId?)   unique (ChannelId, Role) where BlockId IS NULL (`IX_ChannelFiller_ChannelWide`),
  │                     unique (ChannelId, Role, BlockId) where BlockId IS NOT NULL (`IX_ChannelFiller_PerBlock`); all FKs CASCADE; `Role` equals the preset's role
  └─ ChannelProgram (Id long identity, ChannelId, StartsAt, EndsAt, ItemId?, MediaVersionId?, InPointTicks, OutPointTicks, Role=Content|PreRoll|MidRoll|PostRoll|Tail|Fallback|Ident,

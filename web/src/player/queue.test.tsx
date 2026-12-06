@@ -221,6 +221,35 @@ describe('QueuePanel', () => {
     expect(region.querySelector('ol')?.getAttribute('tabindex')).toBeNull();
   });
 
+  it('entries without an action render only their item; an action follows the item, outside its link', async () => {
+    const withAction: QueueSource = {
+      ...collection,
+      entries: collection.entries.map((e) => ({ ...e, action: <button type="button">{`Act on ${e.title}`}</button> })),
+    };
+    const shape = (root: HTMLElement) =>
+      [...root.querySelectorAll('li')].map((li) => ({ className: li.className, children: [...li.children].map((c) => `${c.tagName}.${c.className}`) }));
+    renderWithRouter(
+      () => json({}),
+      () => (
+        <>
+          <QueuePanel source={collection} variant="card" />
+          <QueuePanel source={withAction} variant="overlay" id="q" />
+        </>
+      ),
+    );
+    const card = await screen.findByRole('complementary', { name: 'List: Collection' });
+    expect(shape(card)).toEqual([
+      { className: 'player-queue-entry is-current', children: ['A.player-queue-item'] },
+      { className: 'player-queue-entry is-upcoming', children: ['DIV.player-queue-item'] },
+    ]);
+    const region = screen.getByRole('region', { name: 'List: Collection' });
+    expect(shape(region)).toEqual([
+      { className: 'player-queue-entry is-current has-action', children: ['A.player-queue-item', 'DIV.player-queue-action'] },
+      { className: 'player-queue-entry is-upcoming has-action', children: ['DIV.player-queue-item', 'DIV.player-queue-action'] },
+    ]);
+    expect(within(region).getByRole('button', { name: 'Act on Big Buck Bunny' }).closest('a')).toBeNull();
+  });
+
   it('the overlay closes on its close button and after picking an entry', async () => {
     renderWithRouter(
       () => json({}),

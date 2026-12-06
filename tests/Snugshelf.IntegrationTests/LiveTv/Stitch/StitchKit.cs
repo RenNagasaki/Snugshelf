@@ -15,7 +15,7 @@ using Snugshelf.Server.Jobs;
 namespace Snugshelf.IntegrationTests.LiveTv.Stitch;
 
 /// <summary>
-/// Helpers of the <c>m6-stitch</c> tests on top of the frozen <see cref="LivePlayRig"/> and <see cref="PlaybackHarness"/>:
+/// Helpers of the <c>m6-stitch</c> tests on top of <see cref="LivePlayRig"/> and <see cref="PlaybackHarness"/>:
 /// <c>decide</c> with <c>channelId</c>/<c>preloadFor</c>, session rows, item-less channels, a higher-ranked second version,
 /// removed and unplayable items and channels with track rules.
 /// </summary>
@@ -137,14 +137,16 @@ internal static class StitchKit
 
     /// <summary>
     /// A content program of <paramref name="itemId"/> on <paramref name="channelId"/> from <paramref name="startsAt"/> for
-    /// <paramref name="length"/>, written through the DB next to the dead-air programs of a channel without blocks.
+    /// <paramref name="length"/>, written through the DB next to the dead-air programs of a channel without blocks;
+    /// <paramref name="entryId"/> = the schedule entry that produced it.
     /// </summary>
-    public static async Task<long> AddProgramAsync(AuthHost host, Guid channelId, Guid itemId, Guid? versionId, DateTimeOffset startsAt, TimeSpan length)
+    public static async Task<long> AddProgramAsync(AuthHost host, Guid channelId, Guid itemId, Guid? versionId, DateTimeOffset startsAt, TimeSpan length,
+        Guid? entryId = null)
     {
         await using var db = await host.DbAsync(Ct);
         var program = new ChannelProgram
         {
-            ChannelId = channelId, ItemId = itemId, MediaVersionId = versionId, StartsAt = startsAt, EndsAt = startsAt + length,
+            ChannelId = channelId, ItemId = itemId, MediaVersionId = versionId, StartsAt = startsAt, EndsAt = startsAt + length, EntryId = entryId,
             InPointTicks = 0, OutPointTicks = length.Ticks, Role = ProgramRole.Content, GroupId = long.MaxValue / 2, Title = "Stitch test",
         };
         db.ChannelPrograms.Add(program);

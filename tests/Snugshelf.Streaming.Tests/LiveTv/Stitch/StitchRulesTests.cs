@@ -1,4 +1,5 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Streaming.LiveTv.Stitch;
 
 namespace Snugshelf.Streaming.Tests.LiveTv.Stitch;
@@ -120,6 +121,56 @@ public sealed class StitchRulesTests
 
         Assert.Equal(german.Id, choice.AudioStreamId);
         Assert.Equal(germanForced.Id, choice.SubtitleStreamId);
+    }
+
+    [Fact]
+    public void A_pin_wins_over_the_channel_language_and_a_forced_subtitle_follows_the_pinned_language()
+    {
+        var english = Audio(1, "eng", isDefault: true);
+        var german = Audio(2, "ger");
+        var englishForced = Subtitle(3, "eng", forced: true);
+        var germanForced = Subtitle(4, "ger", forced: true);
+
+        var choice = StitchRules.ChannelTracks([english, german, englishForced, germanForced], "eng", ChannelSubtitleRule.Forced, null,
+            pin: new AudioPinRef(2, "ger", null, 2));
+
+        Assert.Equal((german.Id, germanForced.Id), (choice.AudioStreamId, choice.SubtitleStreamId));
+    }
+
+    [Fact]
+    public void A_track_named_in_the_request_wins_over_the_pin()
+    {
+        var english = Audio(1, "eng", isDefault: true);
+        var german = Audio(2, "ger");
+        var french = Audio(3, "fre");
+
+        var choice = StitchRules.ChannelTracks([english, german, french], "eng", ChannelSubtitleRule.Off, null, requestedAudio: french,
+            pin: new AudioPinRef(2, "ger", null, 2));
+
+        Assert.Equal(french.Id, choice.AudioStreamId);
+    }
+
+    [Fact]
+    public void A_pin_that_resolves_to_no_track_leaves_the_channel_language()
+    {
+        var english = Audio(1, "eng", isDefault: true);
+        var german = Audio(2, "ger");
+
+        var choice = StitchRules.ChannelTracks([english, german], "ger", ChannelSubtitleRule.Off, null, pin: new AudioPinRef(2, "ger", "Comedy dub", 2));
+
+        Assert.Equal(german.Id, choice.AudioStreamId);
+        Assert.Equal(english.Id, StitchRules.ChannelAudio([english, german], null, new AudioPinRef(2, "ger", "Comedy dub", 2))?.Id);
+    }
+
+    [Fact]
+    public void An_external_audio_file_is_never_a_channel_track_not_even_through_a_pin()
+    {
+        var external = Audio(0, "ger", isDefault: true);
+        external.ExternalPath = "/media/movie.ger.mka";
+        var english = Audio(1, "eng");
+
+        Assert.Equal(english.Id, StitchRules.ChannelAudio([external, english], "ger")?.Id);
+        Assert.Equal(english.Id, StitchRules.ChannelAudio([external, english], null, new AudioPinRef(0, "ger", null, 2))?.Id);
     }
 
     [Fact]

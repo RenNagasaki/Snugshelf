@@ -7,6 +7,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
+using Snugshelf.Data.LiveTv;
 
 namespace Snugshelf.Streaming.LiveTv.Stitch;
 
@@ -20,9 +21,9 @@ public interface IChannelProgramItems
     Task<PlaybackResult<ChannelProgramItem>> FindAsync(ItemViewer viewer, Guid channelId, Guid itemId, CancellationToken cancellationToken);
 }
 
-/// <summary>The item of a program with the program's version and the channel's track fields.</summary>
+/// <summary>The item of a program with the program's version, the channel's track fields and the channel's audio pin of the item (D143).</summary>
 public sealed record ChannelProgramItem(Guid ItemId, ItemKind Kind, Guid? ParentId, Guid? MediaVersionId, long ProgramId,
-    string? ChannelAudioLanguage, ChannelSubtitleRule ChannelSubtitleRule, string? ChannelSubtitleLanguage);
+    string? ChannelAudioLanguage, ChannelSubtitleRule ChannelSubtitleRule, string? ChannelSubtitleLanguage, AudioPinRef? AudioPin);
 
 /// <summary>
 /// <see cref="IChannelProgramItems"/>: the one direct item reader that answers a user (row in <c>ItemVisibilityTests</c>,
@@ -60,8 +61,9 @@ public sealed class ChannelProgramItems(
             .Select(i => new { i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return NotFound();
+        var pins = await ChannelAudioPinRows.ForItemsAsync(db, channelId, [itemId], cancellationToken).ConfigureAwait(false);
         return PlaybackResult<ChannelProgramItem>.Ok(new ChannelProgramItem(itemId, item.Kind, item.ParentId, program.MediaVersionId, program.Id,
-            view.AudioLanguage, view.SubtitleRule, view.SubtitleLanguage));
+            view.AudioLanguage, view.SubtitleRule, view.SubtitleLanguage, pins.GetValueOrDefault(itemId)));
     }
 
     private static PlaybackResult<ChannelProgramItem> NotFound() =>

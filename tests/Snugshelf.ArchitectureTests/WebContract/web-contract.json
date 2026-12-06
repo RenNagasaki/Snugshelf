@@ -59,6 +59,7 @@
   },
   "liveTv": {
     "errors": [
+      "channel.audio_pins_full",
       "channel.create_forbidden",
       "channel.edit_forbidden",
       "channel.not_found",

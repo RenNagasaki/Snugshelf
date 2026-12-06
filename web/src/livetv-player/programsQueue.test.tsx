@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
@@ -185,5 +185,126 @@ describe('useProgramsQueue', () => {
     expect(live.calls).toEqual([movie.startsAt.replace('Z', '.000Z')]);
     expect(document.querySelectorAll('.player-queue-card a')).toHaveLength(0);
     expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Movie');
+  });
+});
+
+describe('useProgramsQueue: "Audio track" for editors', () => {
+  const tracksPath = '/api/v1/channels/c1/audio-pins/i2';
+  const tracks = {
+    itemId: 'i2',
+    title: 'Movie',
+    mediaVersionId: 'v1',
+    versions: [{ id: 'v1', isDefault: true, width: null, height: null, runtimeTicks: null }],
+    tracks: [
+      { index: 1, language: 'en', title: null, channels: 2, codec: 'aac', isDefault: true },
+      { index: 2, language: 'de', title: 'Comedy dub', channels: 2, codec: 'aac', isDefault: false },
+    ],
+    pinnedIndex: 2,
+    ruleIndex: 1,
+  };
+
+  function audioApi() {
+    const writes: { method: string; path: string; body: unknown }[] = [];
+    const fetch = async (request: Request) => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/guide') return guideOf([movie, padding])();
+      const reply = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      if (url.pathname !== tracksPath) return reply({ status: 501, code: 'request.not_implemented', title: 'x' }, 501);
+      if (request.method === 'GET') return reply(tracks);
+      const text = await request.text();
+      writes.push({ method: request.method, path: url.pathname, body: text === '' ? undefined : (JSON.parse(text) as unknown) });
+      return request.method === 'DELETE' ? reply(null, 204) : reply(tracks);
+    };
+    return { writes, fetch };
+  }
+
+  function Stage({ canEdit, onStageKey }: { readonly canEdit: boolean; readonly onStageKey: (key: string) => void }) {
+    const source = useProgramsQueue('c1', null, () => serverTime, canEdit);
+    return (
+      <div
+        className="player-stage"
+        data-testid="stage"
+        onKeyDown={(e) => {
+          onStageKey(e.key);
+        }}
+      >
+        <QueuePanel source={source} variant="overlay" id="q" />
+      </div>
+    );
+  }
+
+  function renderStage(fetch: (request: Request) => Promise<Response>, canEdit: boolean) {
+    const keys: string[] = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ServicesProvider services={services(fetch)}>
+        <QueryClientProvider client={client}>
+          <Stage
+            canEdit={canEdit}
+            onStageKey={(key) => {
+              keys.push(key);
+            }}
+          />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+    return keys;
+  }
+
+  it('adds the action only with canEdit and only to programs with an item, outside the entry', async () => {
+    const plain = renderQueue(guideApi(guideOf([movie, padding])).fetch, null, () => serverTime);
+    await loaded(plain.result);
+    expect(plain.result.current.entries.map((e) => e.action)).toEqual([undefined, undefined]);
+    plain.unmount();
+
+    renderStage(audioApi().fetch, true);
+    const region = await screen.findByRole('region', { name: 'List: Programs' });
+    const button = await screen.findByRole('button', { name: 'Audio track for Movie' });
+    expect(within(region).getAllByRole('button', { name: /^Audio track/ }).map((b) => b.textContent)).toEqual(['Audio track']);
+    expect(button.closest('.player-queue-item')).toBeNull();
+    expect(button.closest('li')?.querySelector('.player-queue-title')?.textContent).toContain('Movie');
+    cleanup();
+
+    renderStage(audioApi().fetch, false);
+    await screen.findByText('Movie');
+    expect(screen.queryAllByRole('button', { name: /^Audio track/ })).toEqual([]);
+  });
+
+  it('opens the dialog inside the stage overlay, keeps keys from the stage, saves with PUT and returns the focus', async () => {
+    const api = audioApi();
+    const keys = renderStage(api.fetch, true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audio track for Movie' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Audio track: Movie' });
+    expect(screen.getByTestId('stage').contains(dialog)).toBe(true);
+    const german = await within(dialog).findByRole<HTMLInputElement>('radio', { name: /^German/ });
+    expect(german.checked).toBe(true);
+    fireEvent.keyDown(german, { key: 'Escape' });
+    expect(keys).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^English/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save audio track' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(api.writes).toEqual([{ method: 'PUT', path: tracksPath, body: { streamIndex: 1, mediaVersionId: 'v1' } }]);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Audio track for Movie' }));
+  });
+
+  it('"Channel rule" removes the pin with DELETE; Close leaves without a write', async () => {
+    const api = audioApi();
+    renderStage(api.fetch, true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audio track for Movie' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Audio track: Movie' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Audio track for Movie' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Audio track for Movie' }));
+    dialog = await screen.findByRole('dialog', { name: 'Audio track: Movie' });
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /^Channel rule/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save audio track' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(api.writes).toEqual([{ method: 'DELETE', path: tracksPath, body: undefined }]);
   });
 });

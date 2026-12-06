@@ -246,6 +246,39 @@
         "repeatOrder": "A repeat distance only goes with the random order.",
         "customTitle": "An own title has at most 200 characters."
       }
+    },
+    "audio": {
+      "title": "Audio tracks",
+      "lead": "Set which audio track a title plays on this channel. Without one, the channel rule chooses.",
+      "empty": "No title has its own audio track on this channel yet.",
+      "hiddenItem": "Hidden title",
+      "unmatched": "This audio track no longer fits every version of the title. There the channel rule chooses.",
+      "remove": "Remove audio track of {{title}}",
+      "add": "Set an audio track",
+      "close": "Close",
+      "search": "Search for a movie, episode or clip",
+      "kinds": {
+        "movie": "Movie",
+        "episode": "Episode",
+        "clip": "Clip"
+      },
+      "otherTitle": "Other title",
+      "pickerFor": "Audio track of {{title}}",
+      "version": "Version",
+      "versionNumber": "Version {{n}}",
+      "versionDefault": "Default",
+      "track": "Audio track",
+      "channelRule": "Channel rule",
+      "channelRuleTrack": "Channel rule ({{track}})",
+      "markPinned": "set for this channel",
+      "markRule": "channel rule",
+      "noAudio": "This title has no audio track.",
+      "timing": "Applies from one of the next programs.",
+      "save": "Save audio track",
+      "saved": "The audio track is saved.",
+      "button": "Audio track",
+      "buttonFor": "Audio track for {{title}}",
+      "dialogTitle": "Audio track: {{title}}"
     }
   },
   "errors": {
@@ -256,7 +289,8 @@
       "edit_forbidden": "Only the owner and admins can change this channel.",
       "version_conflict": "The channel changed in the meantime. Reload it and try again.",
       "source_forbidden": "The schedule uses a title from a shelf the owner cannot see.",
-      "schedule_pending": "No program is set for this time yet. Try again in a moment."
+      "schedule_pending": "No program is set for this time yet. Try again in a moment.",
+      "audio_pins_full": "A channel sets the audio track for at most 1000 titles. Remove another audio track first."
     },
     "schedule": {
       "invalid": "The schedule is not valid. Check the marked fields."

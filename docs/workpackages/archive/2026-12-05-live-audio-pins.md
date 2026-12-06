@@ -108,36 +108,36 @@ the channel, in both playback modes, so the shared live HLS stream stays one str
 
 ## Acceptance criteria
 
-- [ ] Core tests of the rule: pinned index with equal language, title, channels; index moved -> the one equal
+- [x] Core tests of the rule: pinned index with equal language, title, channels; index moved -> the one equal
       stream; two equal untitled same-language streams with a moved index -> pin ignored; no match -> channel rule;
       no rule -> default flag, else lowest index.
-- [ ] Streaming tests: a request-named track wins over a pin; a `Forced` subtitle follows the pinned track's
+- [x] Streaming tests: a request-named track wins over a pin; a `Forced` subtitle follows the pinned track's
       language; the `ProgramCommand` filter graph takes `[0:<pinned index>]`; a multi-part version with forced
       embedded text subtitles in two languages and a pin on the second audio builds the merged WebVTT of the pinned
       language and `ProgramCommand.Build` does not throw.
-- [ ] Live HLS engine test (real FFmpeg, both providers): a two-track source (440 Hz and 1000 Hz) with a pin on the
+- [x] Live HLS engine test (real FFmpeg, both providers): a two-track source (440 Hz and 1000 Hz) with a pin on the
       1000 Hz track plays that track (bandpass RMS of 1000 Hz at least 20 dB above 440 Hz in the decoded output).
-- [ ] Client stitching (both providers): a channel `decide` of a pinned movie returns the pinned `audioStreamId`, also
+- [x] Client stitching (both providers): a channel `decide` of a pinned movie returns the pinned `audioStreamId`, also
       when the movie comes through a playlist entry; a re-decide with `sessionId` after a new pin keeps the old track.
-- [ ] API (both providers): GET/PUT/DELETE with exact bodies, PUT twice idempotent, 403 for a non-editor, 404 for an
+- [x] API (both providers): GET/PUT/DELETE with exact bodies, PUT twice idempotent, 403 for a non-editor, 404 for an
       invisible item, 400 for a missing index, 1000 pins ok and the 1001st 409, a hidden item listed without title and
       deletable, event `channel` `updated` after PUT and DELETE; `LiveTvApiTests` route table and
       `UserDeletionTableTests` green.
-- [ ] Participants (both providers): purge removes the item's pins; merge repoints a pin, drops the source pin on a
+- [x] Participants (both providers): purge removes the item's pins; merge repoints a pin, drops the source pin on a
       target conflict and locks a channel that only pins the item; a purge of a pinned item locks that channel and
       does not rebuild it; channel deletion removes its pins; the channel
       export contains them.
-- [ ] Migration `AddChannelAudioPins` exists for both providers and the migrations check is green.
-- [ ] Vitest: schedule editor section (list, add with movie, episode and clip, version select, remove, unmatched and
+- [x] Migration `AddChannelAudioPins` exists for both providers and the migrations check is green.
+- [x] Vitest: schedule editor section (list, add with movie, episode and clip, version select, remove, unmatched and
       hidden rows, no-audio item, error texts) and programs list (button only with `canEdit`, dialog PUT and DELETE,
       dialog inside the stage overlay); the normal player queue renders unchanged.
-- [ ] E2E (`livetv-web.spec.ts`): the admin pins the second track of `Two Audio Probe` on channel 7000 + offset and
+- [x] E2E written (`livetv-web.spec.ts`, runs in CI only; its green run is a post-merge check): the admin pins the second track of `Two Audio Probe` on channel 7000 + offset and
       sees it after a reload; a non-admin viewer of a public channel 7001 + offset sees no "Audio track" button in the
       programs list.
-- [ ] Every new string in every locale; web contract fixture updated for `channel.audio_pins_full`.
-- [ ] Docs updated as in Scope 8, D143 written, stale freeze lines rewritten; `openapi.json` exported and
+- [x] Every new string in every locale; web contract fixture updated for `channel.audio_pins_full`.
+- [x] Docs updated as in Scope 8, D143 written, stale freeze lines rewritten; `openapi.json` exported and
       `npm run api:check` green.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final tree; backlog item ticked.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final tree; backlog item ticked.
 
 ## Post-merge checks
 

@@ -238,6 +238,20 @@ Every viewer of a title or a channel sees it at once.
 - [ ] By hand (D142): neither live mode shows a now/next overlay or an info button, `i` does nothing; the programs list ("Programs") shows the schedule with the running program marked
 - [ ] Known limits (D141): no seek in client stitching (progress only), no quality and no audio/subtitle choice in live TV, no queue actions (shuffle, repeat, automatic next), no collection source until collections exist
 
+## 12. Live TV audio pins (plan `live-audio-pins`, D143)
+
+What goes live on `:edge` with `live-audio-pins`: the migration `AddChannelAudioPins` (both providers; after going
+live only reversible by a restore), four routes `/channels/{id}/audio-pins...`, the audio rule with pins in live HLS and
+client stitching, the "Audio tracks" section of the schedule editor and the editor-only "Audio track" button in the
+live player's programs list. Viewers see a changed track from one of the next programs of a pinned item on.
+
+- [ ] Unit and integration tests: `ChannelAudioRuleTests`, `AudioPinApiTests`, `LiveTvParticipantTests`, `AudioPinSourceTests`, `AudioPinEngineTests`, `AudioPinDecideTests` green on both providers in a pipeline of the merged commit
+- [ ] E2E `livetv-web.spec.ts` in every livetv project green (pin round trip in the schedule editor, no "Audio track" button for a non-editor)
+- [ ] By hand on `:edge`: a movie with two German tracks on a live HLS channel, pin the second track in the schedule editor; from the next program of the movie on, the second track plays
+- [ ] By hand on `:edge`: the same on a client stitching channel through the programs list button; a re-tune plays the pinned track
+- [ ] By hand: remove the pin ("Channel rule"); the channel rule's track plays again from one of the next programs
+- [ ] Known limits (D143): no viewer choice, no subtitle pins, no pin per show or season, the running program keeps its track
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

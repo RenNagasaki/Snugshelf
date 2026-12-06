@@ -6,7 +6,7 @@ namespace Snugshelf.IntegrationTests.LiveTv.Runs.Engine;
 
 /// <summary>
 /// Checks on decoded live output: gapless video and audio with audio coverage, A/V start alignment, and the strength of a
-/// tone in the audio (Goertzel over PCM) for the channel audio rule.
+/// tone in the audio (Goertzel over PCM, or a bandpass RMS through <c>astats</c>) for the channel audio rule and pins.
 /// </summary>
 public static class LiveProbe
 {
@@ -61,6 +61,25 @@ public static class LiveProbe
         var best = powers.MaxBy(p => p.Value);
         Assert.True(best.Value > 10 * powers.Where(p => p.Key != best.Key).Max(p => p.Value), $"no clear tone: {string.Join(", ", powers)}");
         return best.Key;
+    }
+
+    /// <summary>
+    /// Overall RMS level in dB (FFmpeg <c>astats</c>) of the first audio track of <paramref name="path"/>, decoded to mono,
+    /// after three 100 Hz wide bandpass filters around <paramref name="frequency"/>.
+    /// </summary>
+    public static async Task<double> BandRmsDbAsync(string path, int frequency, CancellationToken cancellationToken)
+    {
+        const string Label = "RMS level dB:";
+        // One 100 Hz biquad lets a 1000 Hz tone through a 440 Hz band at only -18 dB (measured); three in a row reach -54 dB.
+        var band = $"bandpass=f={frequency.ToString(CultureInfo.InvariantCulture)}:width_type=h:w=100";
+        var result = await FfmpegTools.RunAsync(FfmpegTools.Ffmpeg!, ["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-ac", "1",
+            "-af", $"{band},{band},{band},astats", "-f", "null", "-"],
+            TimeSpan.FromMinutes(1), cancellationToken);
+        Assert.True(result.ExitCode == 0, result.Errors);
+        var line = result.Errors.Split('\n').LastOrDefault(l => l.Contains(Label, StringComparison.Ordinal));
+        Assert.True(line is not null, $"no astats output: {result.Errors}");
+        var value = line[(line.IndexOf(Label, StringComparison.Ordinal) + Label.Length)..].Trim();
+        return value == "-inf" ? double.NegativeInfinity : double.Parse(value, CultureInfo.InvariantCulture);
     }
 
     private static double Goertzel(ReadOnlySpan<double> samples, int frequency)

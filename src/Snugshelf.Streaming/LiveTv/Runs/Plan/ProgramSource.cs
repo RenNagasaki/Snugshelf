@@ -1,4 +1,5 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.LiveTv;
 
 namespace Snugshelf.Streaming.LiveTv.Runs;
 
@@ -6,6 +7,7 @@ namespace Snugshelf.Streaming.LiveTv.Runs;
 /// What one program process plays, filled by the runtime from the program row and its media version. No
 /// <see cref="Parts"/> = slate (no item, missing file, or a source FFmpeg cannot open). <see cref="InPoint"/> is the
 /// position of <see cref="StartsAt"/> on the version timeline (for a multi-part version the timeline of the parts list).
+/// <see cref="AudioPin"/> is the channel's pin of the item (D143), <c>null</c> without one.
 /// </summary>
 public sealed record ProgramSource(
     long ProgramId,
@@ -16,7 +18,8 @@ public sealed record ProgramSource(
     IReadOnlyList<ProgramPart> Parts,
     ProgramVideo? Video,
     IReadOnlyList<ProgramAudio> Audio,
-    IReadOnlyList<ProgramSubtitle> Subtitles)
+    IReadOnlyList<ProgramSubtitle> Subtitles,
+    AudioPinRef? AudioPin = null)
 {
     public bool IsSlate => Parts.Count == 0;
 
@@ -35,8 +38,11 @@ public sealed record ProgramPart(string Path, double Duration, double StartTime 
 /// </summary>
 public sealed record ProgramVideo(int Index, int? Width, int? Height, string? SampleAspect, string? VideoRange);
 
-/// <summary>An audio stream of the source (absolute stream index).</summary>
-public sealed record ProgramAudio(int Index, string? Language, bool Default);
+/// <summary>An embedded audio stream of the source (absolute stream index); <see cref="Title"/> and <see cref="Channels"/> resolve a pin.</summary>
+public sealed record ProgramAudio(int Index, string? Language, bool Default, string? Title = null, int? Channels = null)
+{
+    public AudioCandidate Candidate => new(Index, Language, Title, Channels, Default);
+}
 
 /// <summary>
 /// A subtitle stream. Embedded: <see cref="Index"/> is the absolute stream index. External: <see cref="ExternalPath"/>,

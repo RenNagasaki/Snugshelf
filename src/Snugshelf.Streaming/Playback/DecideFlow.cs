@@ -191,14 +191,14 @@ public sealed class DecideFlow(
     }
 
     /// <summary>
-    /// Channel track rules (D-13 of <c>m6-stitch</c>): a track the request names wins, every other one comes from the
-    /// channel, marked carried so it never becomes a series preference; no channel subtitle means subtitles off.
+    /// Channel track rules (D-13 of <c>m6-stitch</c>, D143): a track the request names wins, every other one comes from the
+    /// channel (audio: the channel's pin of the item, else the channel language), marked carried so it never becomes a series preference; no channel subtitle means subtitles off.
     /// </summary>
     private static PlaybackDecisionInput WithChannelTracks(PlaybackDecisionInput input, DecideRequest request, ChannelProgramItem program,
         List<MediaStream> streams, MediaStream? requestedAudio)
     {
         var choice = StitchRules.ChannelTracks(streams, program.ChannelAudioLanguage, program.ChannelSubtitleRule,
-            program.ChannelSubtitleLanguage, requestedAudio);
+            program.ChannelSubtitleLanguage, requestedAudio, program.AudioPin);
         if (request.AudioStreamId is null && choice.AudioStreamId is { } audioId)
             input = input with { AudioStreamId = audioId, AudioCarried = true };
         if (request.SubtitleStreamId is null && !request.SubtitleOff)

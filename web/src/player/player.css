@@ -504,6 +504,22 @@
   list-style: none;
 }
 
+.player-queue-entry.has-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-queue-entry.has-action .player-queue-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.player-queue-action {
+  flex: none;
+  padding-right: 8px;
+}
+
 .player-queue-item {
   display: grid;
   grid-template-columns: 96px 1fr;

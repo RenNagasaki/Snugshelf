@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
-import type { ChannelCreate, ChannelPatch, ClipPage, FillerPresetInput, ScheduleView } from './model';
+import type { ChannelAudioPinInput, ChannelCreate, ChannelPatch, ClipPage, FillerPresetInput, ScheduleView } from './model';
 
 export interface ClipFilter {
   readonly libraryId?: string;
@@ -27,6 +27,9 @@ export const liveTvKeys = {
   clipTags: (libraryId?: string) => ['livetv', 'clipTags', libraryId] as const,
   options: ['livetv', 'options'] as const,
   users: ['livetv', 'users'] as const,
+  audioPins: (id: string) => ['livetv', 'audioPins', id] as const,
+  audioTracksOf: (id: string) => ['livetv', 'audioTracks', id] as const,
+  audioTracks: (id: string, itemId: string, versionId?: string) => ['livetv', 'audioTracks', id, itemId, versionId ?? 'default'] as const,
 };
 
 export function useChannels() {
@@ -268,6 +271,61 @@ export function usePutClipTags() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: liveTvKeys.clipsPrefix });
       void client.invalidateQueries({ queryKey: liveTvKeys.clipTagsPrefix });
+    },
+  });
+}
+
+/** Audio track pins of a channel (editors only: a 403 or 404 is final). */
+export function useAudioPins(id: string) {
+  const { api } = useServices();
+  return useQuery({
+    queryKey: liveTvKeys.audioPins(id),
+    retry: false,
+    queryFn: async () => unwrap(await api.GET('/api/v1/channels/{id}/audio-pins', { params: { path: { id } } })),
+  });
+}
+
+/** Versions and embedded audio tracks of an item for a pin; without `versionId` the default version. */
+export function useAudioTracks(id: string, itemId: string, versionId?: string) {
+  const { api } = useServices();
+  return useQuery({
+    queryKey: liveTvKeys.audioTracks(id, itemId, versionId),
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/channels/{id}/audio-pins/{itemId}', {
+          params: { path: { id, itemId }, query: versionId === undefined ? {} : { mediaVersionId: versionId } },
+        }),
+      ),
+  });
+}
+
+export function audioPinsChanged(client: QueryClient, id: string) {
+  void client.invalidateQueries({ queryKey: liveTvKeys.audioPins(id) });
+  void client.invalidateQueries({ queryKey: liveTvKeys.audioTracksOf(id) });
+}
+
+export function usePutAudioPin() {
+  const { api } = useServices();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, itemId, body }: { id: string; itemId: string; body: ChannelAudioPinInput }) =>
+      unwrap(await api.PUT('/api/v1/channels/{id}/audio-pins/{itemId}', { params: { path: { id, itemId } }, body })),
+    onSuccess: (_, { id }) => {
+      audioPinsChanged(client, id);
+    },
+  });
+}
+
+export function useDeleteAudioPin() {
+  const { api } = useServices();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, itemId }: { id: string; itemId: string }) => {
+      unwrap(await api.DELETE('/api/v1/channels/{id}/audio-pins/{itemId}', { params: { path: { id, itemId } } }));
+    },
+    onSuccess: (_, { id }) => {
+      audioPinsChanged(client, id);
     },
   });
 }

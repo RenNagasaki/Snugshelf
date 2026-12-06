@@ -23,6 +23,7 @@ internal sealed class ScheduleSeed
 
     private readonly List<object> _rows = [];
     private readonly Dictionary<Guid, ScheduleBlock> _blocks = [];
+    private readonly Dictionary<Guid, MediaFile> _files = [];
     private int _counter;
 
     public Library Library(string type)
@@ -57,6 +58,7 @@ internal sealed class ScheduleSeed
         };
         _rows.Add(version);
         _rows.Add(file);
+        _files[version.Id] = file;
         _rows.Add(new MediaStream { MediaFileId = file.Id, Index = 0, Type = MediaStreamType.Video, Codec = "h264" });
         var index = 0;
         foreach (var start in chaptersMs ?? [])
@@ -69,6 +71,22 @@ internal sealed class ScheduleSeed
         }
         return version;
     }
+
+    /// <summary>An embedded audio stream in the file of <paramref name="version"/> (a version of <see cref="Version"/>).</summary>
+    public MediaStream Audio(MediaVersion version, int index, string? language, string? title = null, int? channels = 2, bool isDefault = false,
+        string codec = "aac")
+    {
+        var stream = new MediaStream
+        {
+            MediaFileId = _files[version.Id].Id, Index = index, Type = MediaStreamType.Audio, Codec = codec, Language = language, Title = title,
+            Channels = channels, IsDefault = isDefault,
+        };
+        _rows.Add(stream);
+        return stream;
+    }
+
+    /// <summary>Any other row, saved with the scene.</summary>
+    public void Add(object row) => _rows.Add(row);
 
     /// <summary>An item with one playable 30-minute version.</summary>
     public Item Playable(Library library, ItemKind kind, string title, Item? parent = null, int? index = null, int? rating = null)

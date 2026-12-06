@@ -307,3 +307,46 @@ public sealed record ClipPage(IReadOnlyList<ClipView> Items, string? NextCursor)
 
 /// <summary>A tag in <c>GET /clips/tags</c> with the number of clips carrying it.</summary>
 public sealed record ClipTagCount(string Tag, int Count);
+
+/// <summary><c>GET /channels/{id}/audio-pins</c>: every audio track pin of the channel, oldest first.</summary>
+public sealed record ChannelAudioPinList(IReadOnlyList<ChannelAudioPinView> Items);
+
+/// <summary>
+/// One pin. <see cref="Title"/> is the guide title of the item, null with <see cref="Hidden"/> when the caller cannot see
+/// the item or it is removed. <see cref="Language"/>, <see cref="TrackTitle"/> and <see cref="Channels"/> describe the
+/// pinned track. <see cref="Matched"/>: the pin resolves on every playable version of the item (false without one); null
+/// for a hidden item.
+/// </summary>
+public sealed record ChannelAudioPinView(
+    Guid ItemId,
+    string? Title,
+    bool Hidden,
+    int StreamIndex,
+    string? Language,
+    string? TrackTitle,
+    int? Channels,
+    bool? Matched);
+
+/// <summary>
+/// <c>GET</c> and <c>PUT /channels/{id}/audio-pins/{itemId}</c>: the item's guide title, its playable versions, the
+/// embedded audio tracks of <see cref="MediaVersionId"/> (the requested or the default version), the track the pin
+/// resolves to on that version (<see cref="PinnedIndex"/>, null without a pin or when it does not resolve) and the track
+/// the channel rule picks without a pin (<see cref="RuleIndex"/>, null without audio).
+/// </summary>
+public sealed record ChannelAudioTracks(
+    Guid ItemId,
+    string Title,
+    Guid MediaVersionId,
+    IReadOnlyList<ChannelAudioVersion> Versions,
+    IReadOnlyList<ChannelAudioTrack> Tracks,
+    int? PinnedIndex,
+    int? RuleIndex);
+
+/// <summary>A playable version of the item; clients build the label from size and runtime.</summary>
+public sealed record ChannelAudioVersion(Guid Id, bool IsDefault, int? Width, int? Height, long? RuntimeTicks);
+
+/// <summary>An embedded audio track of the primary file; <see cref="Index"/> is the stream index a pin names.</summary>
+public sealed record ChannelAudioTrack(int Index, string? Language, string? Title, int? Channels, string? Codec, bool IsDefault);
+
+/// <summary><c>PUT /channels/{id}/audio-pins/{itemId}</c>: an embedded audio stream index of the version (the default one when null).</summary>
+public sealed record ChannelAudioPinInput(int? StreamIndex, Guid? MediaVersionId = null);

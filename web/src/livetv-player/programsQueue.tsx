@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGuide } from '../livetv/api';
+import { AudioPinAction } from '../livetv/audio/AudioPinAction';
 import type { ProgramView } from '../livetv/model';
 import { formatTime } from '../livetv/time';
 import type { QueueEntry, QueueSource } from '../player/queue';
@@ -39,9 +40,10 @@ const noPrograms: readonly ProgramView[] = [];
 
 /**
  * The channel's guide groups around the live position for the queue button (kind `programs`): start time as the
- * number, not pickable; "From the start" only where the engine can seek.
+ * number, not pickable; "From the start" only where the engine can seek. `canEdit` (the channel's) adds the
+ * "Audio track" action to every program with an item.
  */
-export function useProgramsQueue(channelId: string, engine: LiveEngine | null, serverNow: () => number): QueueSource {
+export function useProgramsQueue(channelId: string, engine: LiveEngine | null, serverNow: () => number, canEdit = false): QueueSource {
   const { t, i18n } = useTranslation();
   const [hour, setHour] = useState(() => Math.floor(serverNow() / hourMs));
   const span = programsWindow(hour * hourMs);
@@ -80,17 +82,19 @@ export function useProgramsQueue(channelId: string, engine: LiveEngine | null, s
       programs.map((program, index) => {
         const state = stateOf(index, marker);
         const end = formatTime(program.endsAt, language);
+        const title = programTitle(t, program);
         return {
           key: String(program.id),
           number: formatTime(program.startsAt, language),
-          title: programTitle(t, program),
+          title,
           meta: state === 'past' ? t('livetvPlayer.programs.over') : t(state === 'current' ? 'livetvPlayer.programs.running' : 'livetvPlayer.programs.until', { end }),
           image: null,
           state,
           target: null,
+          ...(canEdit && program.itemId !== null ? { action: <AudioPinAction channelId={channelId} itemId={program.itemId} title={title} /> } : {}),
         };
       }),
-    [programs, marker, language, t],
+    [programs, marker, language, t, canEdit, channelId],
   );
 
   const range = engine?.canSeek === true ? engine : null;

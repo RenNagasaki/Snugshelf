@@ -159,6 +159,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ClipTag> ClipTags => Set<ClipTag>();
 
+    public DbSet<ChannelAudioPin> ChannelAudioPins => Set<ChannelAudioPin>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

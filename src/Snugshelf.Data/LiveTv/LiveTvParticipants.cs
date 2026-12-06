@@ -28,6 +28,8 @@ public static class LiveTvDataServices
 /// </summary>
 internal static class LiveTvRows
 {
+    private const int ChunkSize = 500;
+
     /// <summary>
     /// Channels with a schedule entry or a program on an item of the library, a <see cref="ChannelLibrary"/> row on it or a
     /// filler preset using it as clip library (superset of what a hard deletion in the library touches).
@@ -62,6 +64,31 @@ internal static class LiveTvRows
         return await byEntry.Union(programs.Select(p => p.ChannelId)).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Channels with an audio pin on one of <paramref name="itemIds"/> (D143). Only for lock keys: a pin never makes a
+    /// channel rebuild, so <see cref="ChannelsOfItemsAsync"/> leaves pins out.
+    /// </summary>
+    public static async Task<IReadOnlyList<Guid>> ChannelsPinningAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> itemIds,
+        CancellationToken cancellationToken)
+    {
+        var result = new HashSet<Guid>();
+        foreach (var chunk in itemIds.Distinct().Chunk(ChunkSize))
+        {
+            result.UnionWith(await db.ChannelAudioPins.Where(p => chunk.Contains(p.ItemId)).Select(p => p.ChannelId).Distinct()
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
+        return [.. result];
+    }
+
+    /// <summary>Channels with an audio pin on an item of the library, for the lock keys of a hard deletion in it.</summary>
+    public static async Task<IReadOnlyList<Guid>> ChannelsPinningLibraryAsync(SnugshelfDbContext db, Guid libraryId,
+        CancellationToken cancellationToken)
+    {
+        var items = db.Items.Where(i => i.LibraryId == libraryId).Select(i => i.Id);
+        return await db.ChannelAudioPins.Where(p => items.Contains(p.ItemId)).Select(p => p.ChannelId).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Channels with a <see cref="ChannelLibrary"/> row on the library or a filler whose preset uses it as clip library.</summary>
     public static IQueryable<Guid> ChannelsUsingLibrary(SnugshelfDbContext db, Guid libraryId)
     {
@@ -77,7 +104,7 @@ internal static class LiveTvRows
 /// <summary>
 /// Hard deletion (D53, D136 "Hard deletion"): never refuses, never touches sessions (the playback participant ends and
 /// deletes them). Per affected channel the running program is nulled only when it plays a purged item, every later
-/// program is deleted, the entries and clip tags of the items go, and <c>RebuildFrom(now)</c> is recorded in
+/// program is deleted, the entries, clip tags and audio pins of the items go, and <c>RebuildFrom(now)</c> is recorded in
 /// <see cref="SnugshelfDbContext.ChannelRebuilds"/>. The final <c>library-delete</c> batch marks every channel using the
 /// library as source or clip library <c>RatingStale</c> and records a rebuild before the cascades run.
 /// </summary>
@@ -91,7 +118,8 @@ public sealed class LiveTvPurgeParticipant(TimeProvider time) : IItemPurgePartic
         if (reason == PurgeReason.FolderRemove)
             return [];
         var channels = await LiveTvRows.ChannelsOfLibraryAsync(db, libraryId, cancellationToken).ConfigureAwait(false);
-        return [.. channels.Select(JobLockKeys.Channel)];
+        var pinning = await LiveTvRows.ChannelsPinningLibraryAsync(db, libraryId, cancellationToken).ConfigureAwait(false);
+        return [.. channels.Union(pinning).Select(JobLockKeys.Channel)];
     }
 
     public Task<PurgeRefusal?> CheckAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken) =>
@@ -106,7 +134,7 @@ public sealed class LiveTvPurgeParticipant(TimeProvider time) : IItemPurgePartic
             return counters;
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
         var rebuilt = new HashSet<Guid>();
-        long programs = 0, entries = 0;
+        long programs = 0, entries = 0, pins = 0;
 
         if (batch.ItemIds.Count > 0)
         {
@@ -126,6 +154,7 @@ public sealed class LiveTvPurgeParticipant(TimeProvider time) : IItemPurgePartic
             }
             entries = await db.ScheduleEntries.Where(e => nullable.Contains(e.SourceItemId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.ClipTags.Where(t => ids.Contains(t.ItemId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            pins = await db.ChannelAudioPins.Where(p => ids.Contains(p.ItemId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (batch.Reason == PurgeReason.LibraryDelete && batch.IsFinal)
@@ -147,13 +176,16 @@ public sealed class LiveTvPurgeParticipant(TimeProvider time) : IItemPurgePartic
             counters["livetv.programs"] = programs;
         if (rebuilt.Count > 0)
             counters["livetv.channels"] = rebuilt.Count;
+        if (pins > 0)
+            counters["livetv.audioPins"] = pins;
         return counters;
     }
 }
 
 /// <summary>
 /// Merge after D67 (D136 "Hard deletion, merge, user deletion"): schedule entries and every program (past and future) of
-/// a pair move to the target, clip tags become the union. Never refuses.
+/// a pair move to the target, clip tags become the union, audio pins move unless the channel already pins the target
+/// (D143; the channels pinning a source are locked too). Never refuses.
 /// </summary>
 public sealed class LiveTvMergeParticipant : IItemMergeParticipant
 {
@@ -163,9 +195,10 @@ public sealed class LiveTvMergeParticipant : IItemMergeParticipant
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(merge);
-        var channels = await LiveTvRows.ChannelsOfItemsAsync(db, [.. merge.Pairs.Select(p => p.FromItemId)], null, cancellationToken)
-            .ConfigureAwait(false);
-        return [.. channels.Select(JobLockKeys.Channel)];
+        var from = merge.Pairs.Select(p => p.FromItemId).ToList();
+        var channels = await LiveTvRows.ChannelsOfItemsAsync(db, from, null, cancellationToken).ConfigureAwait(false);
+        var pinning = await LiveTvRows.ChannelsPinningAsync(db, from, cancellationToken).ConfigureAwait(false);
+        return [.. channels.Union(pinning).Select(JobLockKeys.Channel)];
     }
 
     public Task<PurgeRefusal?> CheckAsync(SnugshelfDbContext db, ItemMerge merge, CancellationToken cancellationToken) =>
@@ -176,7 +209,7 @@ public sealed class LiveTvMergeParticipant : IItemMergeParticipant
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(merge);
         var counters = new PurgeCounters();
-        long entries = 0, programs = 0, tags = 0;
+        long entries = 0, programs = 0, tags = 0, pins = 0;
         foreach (var pair in merge.Pairs)
         {
             Guid? from = pair.FromItemId;
@@ -196,6 +229,17 @@ public sealed class LiveTvMergeParticipant : IItemMergeParticipant
             }
             tags += await db.ClipTags.Where(t => t.ItemId == pair.FromItemId)
                 .ExecuteUpdateAsync(u => u.SetProperty(t => t.ItemId, pair.IntoItemId), cancellationToken).ConfigureAwait(false);
+
+            // The target's own pin wins; moving the source pin would break the key (ChannelId, ItemId).
+            var pinnedOnTarget = await db.ChannelAudioPins.Where(p => p.ItemId == pair.IntoItemId).Select(p => p.ChannelId)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (pinnedOnTarget.Count > 0)
+            {
+                await db.ChannelAudioPins.Where(p => p.ItemId == pair.FromItemId && pinnedOnTarget.Contains(p.ChannelId))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            }
+            pins += await db.ChannelAudioPins.Where(p => p.ItemId == pair.FromItemId)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.ItemId, pair.IntoItemId), cancellationToken).ConfigureAwait(false);
         }
         if (entries > 0)
             counters["livetv.entries"] = entries;
@@ -203,6 +247,8 @@ public sealed class LiveTvMergeParticipant : IItemMergeParticipant
             counters["livetv.programs"] = programs;
         if (tags > 0)
             counters["livetv.clipTags"] = tags;
+        if (pins > 0)
+            counters["livetv.audioPins"] = pins;
         return counters;
     }
 }
@@ -217,7 +263,7 @@ public sealed class LiveTvMergeParticipant : IItemMergeParticipant
 internal sealed class LiveTvUserDeletionStep : IUserDeletionStep
 {
     public IReadOnlyList<string> Tables { get; } =
-        ["Channel", "ChannelMember", "ChannelLibrary", "ScheduleBlock", "ScheduleEntry", "SourcePosition", "ChannelFiller", "ChannelProgram", "FillerPreset"];
+        ["Channel", "ChannelMember", "ChannelLibrary", "ScheduleBlock", "ScheduleEntry", "SourcePosition", "ChannelFiller", "ChannelProgram", "ChannelAudioPin", "FillerPreset"];
 
     public int Order => 15;
 

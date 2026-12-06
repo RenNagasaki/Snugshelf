@@ -13,7 +13,8 @@ namespace Snugshelf.Streaming.LiveTv.Schedule.Maintenance;
 /// <summary>
 /// Export key <c>channels</c> (scope <c>full</c>): the user's own channels with their schedule. A source item goes as id
 /// plus external ids (like <c>playlists</c>), a removed or purged one as id only; playlists and presets of another user
-/// (left behind by an owner change) go without their name. No member ids, no logo URL.
+/// (left behind by an owner change) go without their name. Audio pins go with item id and the pinned track. No member
+/// ids, no logo URL.
 /// </summary>
 public sealed class ChannelExportPart : IUserExportPart
 {
@@ -34,11 +35,14 @@ public sealed class ChannelExportPart : IUserExportPart
         var channelIds = channels.Select(c => c.Id).ToList();
         var blocks = new List<ScheduleBlock>();
         var fillers = new List<ChannelFiller>();
+        var pins = new List<ChannelAudioPin>();
         foreach (var chunk in channelIds.Chunk(ChunkSize))
         {
             blocks.AddRange(await db.ScheduleBlocks.AsNoTracking().Where(b => chunk.Contains(b.ChannelId))
                 .ToListAsync(cancellationToken).ConfigureAwait(false));
             fillers.AddRange(await db.ChannelFillers.AsNoTracking().Where(f => chunk.Contains(f.ChannelId))
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
+            pins.AddRange(await db.ChannelAudioPins.AsNoTracking().Where(p => chunk.Contains(p.ChannelId))
                 .ToListAsync(cancellationToken).ConfigureAwait(false));
         }
         var entries = new List<ScheduleEntry>();
@@ -80,6 +84,7 @@ public sealed class ChannelExportPart : IUserExportPart
         var blocksByChannel = blocks.ToLookup(b => b.ChannelId);
         var entriesByBlock = entries.ToLookup(e => e.BlockId);
         var fillersByChannel = fillers.ToLookup(f => f.ChannelId);
+        var pinsByChannel = pins.ToLookup(p => p.ChannelId);
         JsonArray Fillers(IEnumerable<ChannelFiller> list) =>
             new([.. list.OrderBy(f => f.Role).Select(f => (JsonNode)new JsonObject
             {
@@ -163,6 +168,14 @@ public sealed class ChannelExportPart : IUserExportPart
                     ["blocks"] = blockNodes,
                     ["fillers"] = Fillers(channelFillers.Where(f => f.BlockId == null)),
                 },
+                ["audioPins"] = new JsonArray([.. pinsByChannel[channel.Id].OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).Select(p => (JsonNode)new JsonObject
+                {
+                    ["itemId"] = p.ItemId.ToString("D"),
+                    ["streamIndex"] = p.StreamIndex,
+                    ["language"] = p.Language,
+                    ["title"] = p.Title,
+                    ["channels"] = p.Channels,
+                })]),
             });
         }
         return result;

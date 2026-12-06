@@ -137,6 +137,7 @@ function renderSchedule(state: Partial<State> & { put?: (call: Call) => Response
     }
     if (route(call, 'GET', '/api/v1/items/s1/children')) return json([card('se1', 'season', 'Season 1')]);
     if (route(call, 'GET', '/api/v1/playlists')) return json([{ id: 'pl1', name: 'Mine', entryCount: 2, updatedAt: '2026-01-01T00:00:00Z' }]);
+    if (route(call, 'GET', '/api/v1/channels/c1/audio-pins')) return json({ items: [] });
     return problem('request.not_implemented', 501);
   };
   return renderLiveTv(<ScheduleEditorPage id="c1" />, { handler, ...(auth === undefined ? {} : { auth }) });
@@ -163,6 +164,15 @@ async function addEntry(block: HTMLElement, n: number) {
 const newEntryView = (over: Partial<ScheduleEntryView>): ScheduleEntryView => entry({ id: null, sourceItemId: null, sourceTitle: null, ...over });
 
 describe('Schedule editor /livetv/channels/$id/schedule', () => {
+  it('shows the section "Audio tracks" below the schedule form, outside it', async () => {
+    renderSchedule({});
+    const form = await screen.findByRole('form', { name: 'Schedule' });
+    const section = await screen.findByRole('region', { name: 'Audio tracks' });
+    expect(form.contains(section)).toBe(false);
+    expect(form.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await within(section).findByText('No title has its own audio track on this channel yet.')).toBeTruthy();
+  });
+
   it('loads blocks, entries and fillers and saves the exact body after adding a block, a movie, a season and a channel-wide preset', async () => {
     const { calls } = renderSchedule({});
     const first = await screen.findByRole('group', { name: 'Block 1' });

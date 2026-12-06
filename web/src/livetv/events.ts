@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useServerEvent } from '../app/context';
 import type { ServerEvent } from '../events/sse';
-import { liveTvKeys } from './api';
+import { audioPinsChanged, liveTvKeys } from './api';
 
 /** Client event `channel` (not in OpenAPI, LIVE_TV "Job, lock and event"). */
 export const channelEventType = 'channel';
@@ -30,7 +30,10 @@ export function parseChannelEvent(data: string): ChannelEvent | null {
 
 /** Never touches a schedule that stays: an open schedule editor keeps its own state. */
 export function applyChannelEvent(client: QueryClient, event: ChannelEvent): void {
-  if (event.change === 'updated') void client.invalidateQueries({ queryKey: liveTvKeys.channel(event.channelId) });
+  if (event.change === 'updated') {
+    void client.invalidateQueries({ queryKey: liveTvKeys.channel(event.channelId) });
+    audioPinsChanged(client, event.channelId);
+  }
   if (event.change === 'removed') {
     const channel = client.getQueryCache().find({ queryKey: liveTvKeys.channel(event.channelId), exact: true });
     // An observed channel is reset instead: its data is dropped and the open editor refetches into the 404.

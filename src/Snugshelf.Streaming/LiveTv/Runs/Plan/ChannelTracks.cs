@@ -1,25 +1,26 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
 
 namespace Snugshelf.Streaming.LiveTv.Runs;
 
 /// <summary>
 /// The channel rules for audio and subtitles of live HLS (work package Scope 2, binding; <c>m6-stitch</c> aligns to
-/// them). Languages compare through <see cref="PlaybackLanguages.Same"/>. No device-playable preference: the run
-/// transcodes every source.
+/// them); the audio rule itself is <see cref="ChannelAudioRule"/> (D143), shared with client stitching. Languages compare
+/// through <see cref="PlaybackLanguages.Same"/>. No device-playable preference: the run transcodes every source.
 /// </summary>
 public static class ChannelTracks
 {
     /// <summary>
-    /// Among the streams in <paramref name="language"/> the default one, else the lowest index; none of that language or
-    /// no rule: the default stream, else the lowest index. <c>null</c> for a source without audio.
+    /// The audio stream <see cref="ChannelAudioRule.Choose"/> picks: the stream <paramref name="pin"/> resolves to, else among
+    /// the streams in <paramref name="language"/> the default one, else the lowest index; none of that language or no rule:
+    /// the default stream, else the lowest index. <c>null</c> for a source without audio.
     /// </summary>
-    public static ProgramAudio? Audio(IReadOnlyList<ProgramAudio> streams, string? language)
+    public static ProgramAudio? Audio(IReadOnlyList<ProgramAudio> streams, AudioPinRef? pin, string? language)
     {
         ArgumentNullException.ThrowIfNull(streams);
-        var matching = streams.Where(s => PlaybackLanguages.Same(s.Language, language)).ToList();
-        var candidates = matching.Count > 0 ? matching : streams;
-        return candidates.OrderByDescending(s => s.Default).ThenBy(s => s.Index).FirstOrDefault();
+        var chosen = ChannelAudioRule.Choose([.. streams.Select(s => s.Candidate)], pin, language);
+        return chosen is null ? null : streams.First(s => s.Index == chosen.Index);
     }
 
     /// <summary>

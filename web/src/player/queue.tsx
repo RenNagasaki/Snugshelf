@@ -18,6 +18,8 @@ export interface QueueEntry {
   readonly state: 'current' | 'past' | 'upcoming';
   /** Where picking the entry leads (`/play/$id`); null = not pickable. */
   readonly target: { readonly id: string; readonly playlist?: string } | null;
+  /** Control of the entry (live: "Audio track" for editors), rendered after the entry, never inside its link. */
+  readonly action?: ReactNode;
 }
 
 /** What the queue button lists: rendered generically, so a new kind needs only a source hook. */
@@ -92,7 +94,7 @@ const QueueList = memo(function QueueList({ entries, onPick }: { readonly entrie
         <li
           key={entry.key}
           ref={entry.state === 'current' ? currentRef : undefined}
-          className={`player-queue-entry is-${entry.state}`}
+          className={`player-queue-entry is-${entry.state}${entry.action === undefined ? '' : ' has-action'}`}
           {...(entry.state === 'current' ? { 'aria-current': 'true' as const } : {})}
         >
           {entry.target === null ? (
@@ -110,6 +112,7 @@ const QueueList = memo(function QueueList({ entries, onPick }: { readonly entrie
               <EntryContent entry={entry} />
             </Link>
           )}
+          {entry.action !== undefined && <div className="player-queue-action">{entry.action}</div>}
         </li>
       ))}
     </ol>

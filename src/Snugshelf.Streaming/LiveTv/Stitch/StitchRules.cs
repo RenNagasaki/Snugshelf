@@ -1,6 +1,6 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
-using Snugshelf.Streaming.Decision;
 
 namespace Snugshelf.Streaming.LiveTv.Stitch;
 
@@ -33,28 +33,31 @@ public static class StitchRules
     public static long TuneInPositionTicks(long inPointMs, long offsetMs) => (inPointMs + offsetMs) * TimeSpan.TicksPerMillisecond;
 
     /// <summary>
-    /// The tracks a channel plays (D-13): audio of <paramref name="audioLanguage"/> (default flag first, then index), else the
-    /// source default audio; subtitles by <paramref name="rule"/>, see <see cref="ChannelSubtitle"/>. The viewer's
+    /// The tracks a channel plays (D-13, D143): audio by <see cref="ChannelAudio"/> (the item's <paramref name="pin"/>, else
+    /// the channel language), subtitles by <paramref name="rule"/>, see <see cref="ChannelSubtitle"/>. The viewer's
     /// preferences and UI language never take part. <paramref name="requestedAudio"/> (a track the request names) replaces
-    /// the channel audio, so a <c>Forced</c> subtitle follows its language.
+    /// the channel audio and the pin, so a <c>Forced</c> subtitle follows its language.
     /// </summary>
     public static ChannelTrackChoice ChannelTracks(IReadOnlyList<MediaStream> streams, string? audioLanguage, ChannelSubtitleRule rule,
-        string? subtitleLanguage, MediaStream? requestedAudio = null)
+        string? subtitleLanguage, MediaStream? requestedAudio = null, AudioPinRef? pin = null)
     {
         ArgumentNullException.ThrowIfNull(streams);
-        var audio = requestedAudio ?? ChannelAudio(streams, audioLanguage);
+        var audio = requestedAudio ?? ChannelAudio(streams, audioLanguage, pin);
         return new ChannelTrackChoice(audio?.Id, ChannelSubtitle(streams, audio, rule, subtitleLanguage)?.Id);
     }
 
-    /// <summary>The audio track of <paramref name="audioLanguage"/>, default flag first, then index; else the source default audio.</summary>
-    public static MediaStream? ChannelAudio(IReadOnlyList<MediaStream> streams, string? audioLanguage)
+    /// <summary>
+    /// The embedded audio track (<c>ExternalPath</c> null) <see cref="ChannelAudioRule.Choose"/> picks: the one
+    /// <paramref name="pin"/> resolves to, else of <paramref name="audioLanguage"/> default flag first, then index; else the
+    /// default track, then the lowest index. <paramref name="streams"/> are the selectable streams of the version, which are
+    /// those of its primary file.
+    /// </summary>
+    public static MediaStream? ChannelAudio(IReadOnlyList<MediaStream> streams, string? audioLanguage, AudioPinRef? pin = null)
     {
         ArgumentNullException.ThrowIfNull(streams);
-        var tracks = streams.Where(s => s.Type == MediaStreamType.Audio).ToList();
-        var language = PlaybackLanguages.Normalize(audioLanguage);
-        return tracks.Where(s => language is not null && PlaybackLanguages.Same(s.Language, language))
-            .OrderByDescending(s => s.IsDefault).ThenBy(s => s.Index).FirstOrDefault()
-            ?? PlaybackDecider.DefaultAudio(tracks);
+        var tracks = streams.Where(s => s.Type == MediaStreamType.Audio && s.ExternalPath is null).ToList();
+        var chosen = ChannelAudioRule.Choose([.. tracks.Select(AudioCandidate.From)], pin, audioLanguage);
+        return chosen is null ? null : tracks.First(s => s.Index == chosen.Index);
     }
 
     /// <summary>

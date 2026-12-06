@@ -421,9 +421,8 @@ export function LiveTvPlayerPage({
 
   const offsetMs = current.offsetMs;
   const serverNow = useCallback(() => Date.now() + offsetMs, [offsetMs]);
-  const programs = useProgramsQueue(id, engine, serverNow);
-
   const channel = useLiveChannel(id);
+  const programs = useProgramsQueue(id, engine, serverNow, channel.data?.canEdit === true);
   const channelName = channel.data?.name ?? t('livetvPlayer.title');
 
   useEffect(() => {

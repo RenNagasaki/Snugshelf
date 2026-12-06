@@ -21,6 +21,11 @@ export type LiveTvOptionsView = Schemas['LiveTvOptionsView'];
 export type LiveTvProfileView = Schemas['LiveTvProfileView'];
 export type LiveTvUserView = Schemas['LiveTvUserView'];
 export type LogoResult = Schemas['LogoResult'];
+export type ChannelAudioPinView = Schemas['ChannelAudioPinView'];
+export type ChannelAudioPinInput = Schemas['ChannelAudioPinInput'];
+export type ChannelAudioTracks = Schemas['ChannelAudioTracks'];
+export type ChannelAudioTrack = Schemas['ChannelAudioTrack'];
+export type ChannelAudioVersion = Schemas['ChannelAudioVersion'];
 
 export type ChannelVisibility = Schemas['ChannelVisibility'];
 export type ChannelPlayback = Schemas['ChannelPlayback'];

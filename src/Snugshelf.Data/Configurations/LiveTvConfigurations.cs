@@ -161,6 +161,20 @@ internal sealed class MediaChapterConfiguration : IEntityTypeConfiguration<Media
     }
 }
 
+internal sealed class ChannelAudioPinConfiguration : IEntityTypeConfiguration<ChannelAudioPin>
+{
+    public void Configure(EntityTypeBuilder<ChannelAudioPin> builder)
+    {
+        builder.ToTable("ChannelAudioPin");
+        builder.Property(p => p.Language).HasMaxLength(ChannelAudioPin.MaxLanguageLength);
+        builder.Property(p => p.Title).HasMaxLength(ChannelAudioPin.MaxTitleLength);
+        builder.HasOne<Channel>().WithMany().HasForeignKey(p => p.ChannelId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Item>().WithMany().HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => new { p.ChannelId, p.ItemId }).IsUnique();
+        builder.HasIndex(p => p.ItemId);
+    }
+}
+
 internal sealed class ClipTagConfiguration : IEntityTypeConfiguration<ClipTag>
 {
     public void Configure(EntityTypeBuilder<ClipTag> builder)

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Metadata.Items;
@@ -11,7 +13,7 @@ namespace Snugshelf.Server.Api;
 
 /// <summary>
 /// <c>/channels</c> (LIVE_TV "API"): channels, schedule, reset, logo and <c>now</c> through <see cref="ILiveTvChannels"/>
-/// (<c>m6-schedule</c>); the caller's view comes from <c>ItemService.ViewerAsync</c> like <c>/playlists</c>. Signed in
+/// (<c>m6-schedule</c>), audio track pins through <see cref="IChannelAudioPins"/> (D143); the caller's view comes from <c>ItemService.ViewerAsync</c> like <c>/playlists</c>. Signed in
 /// through the group; the logo GET is anonymous with a signed URL like <c>/images</c>. A field path of a validation error
 /// is in the problem extension <c>field</c>. A second group <c>/livetv</c> holds only the editor reads (options and the
 /// editor user directory).
@@ -119,6 +121,42 @@ public static class ChannelEndpoints
             .Produces<NowView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        channels.MapGet("/{id:guid}/audio-pins", ListAudioPinsAsync)
+            .WithName("listChannelAudioPins")
+            .WithSummary("The audio track pins of the channel, oldest first. A hidden or removed item is listed without title (hidden); matched = the pin "
+                + "resolves on every playable version of the item. Owner and admins only.")
+            .WithDescription("403 channel.edit_forbidden. 404 channel.not_found.")
+            .Produces<ChannelAudioPinList>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        channels.MapGet("/{id:guid}/audio-pins/{itemId:guid}", GetAudioTracksAsync)
+            .WithName("getChannelAudioTracks")
+            .WithSummary("The playable versions of a movie, episode or clip and the embedded audio tracks of mediaVersionId (default version when "
+                + "omitted), with the track the pin resolves to (pinnedIndex) and the one the channel rule picks (ruleIndex). Owner and admins only.")
+            .WithDescription("400 request.invalid (field mediaVersionId: not a playable version of the item). 403 channel.edit_forbidden. "
+                + "404 channel.not_found, item.not_found (not visible to the caller, removed, not playable or without media).")
+            .Produces<ChannelAudioTracks>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        channels.MapPut("/{id:guid}/audio-pins/{itemId:guid}", PutAudioPinAsync)
+            .WithName("putChannelAudioPin")
+            .WithSummary("Pin the audio track the channel plays for the item, by the stream index of an embedded audio track of mediaVersionId "
+                + "(default version when omitted). Applies from one of the next programs; the running one keeps its audio.")
+            .WithDescription("400 request.invalid (field streamIndex: missing body or no such audio track; field mediaVersionId). "
+                + "403 channel.edit_forbidden. 404 channel.not_found, item.not_found. 409 channel.audio_pins_full (at most 1000 pins per channel).")
+            .Produces<ChannelAudioTracks>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        channels.MapDelete("/{id:guid}/audio-pins/{itemId:guid}", DeleteAudioPinAsync)
+            .WithName("deleteChannelAudioPin")
+            .WithSummary("Remove the pin of the item; the channel rule applies again from one of the next programs. 204 also without a pin.")
+            .WithDescription("403 channel.edit_forbidden. 404 channel.not_found.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         var editor = api.MapGroup("/livetv").WithTags(Tag)
             .RequireAuthorization()
@@ -229,6 +267,35 @@ public static class ChannelEndpoints
         await ViewerAsync(user, items, cancellationToken) is { } viewer
             ? OkOrProblem(await channels.NowAsync(viewer, id, at, cancellationToken))
             : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<ChannelAudioPinList>, ProblemHttpResult>> ListAudioPinsAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, IChannelAudioPins pins, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await pins.ListAsync(viewer, id, cancellationToken))
+            : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<ChannelAudioTracks>, ProblemHttpResult>> GetAudioTracksAsync(
+        Guid id, Guid itemId, Guid? mediaVersionId, ClaimsPrincipal user, ItemService items, IChannelAudioPins pins,
+        CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await pins.TracksAsync(viewer, id, itemId, mediaVersionId, cancellationToken))
+            : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<ChannelAudioTracks>, ProblemHttpResult>> PutAudioPinAsync(
+        Guid id, Guid itemId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ChannelAudioPinInput? request, ClaimsPrincipal user,
+        ItemService items, IChannelAudioPins pins, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? OkOrProblem(await pins.PutAsync(viewer, id, itemId, request, cancellationToken))
+            : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAudioPinAsync(
+        Guid id, Guid itemId, ClaimsPrincipal user, ItemService items, IChannelAudioPins pins, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await pins.DeleteAsync(viewer, id, itemId, cancellationToken);
+        return result.Succeeded ? TypedResults.NoContent() : Problem(result);
+    }
 
     private static async Task<Results<Ok<LiveTvOptionsView>, ProblemHttpResult>> OptionsAsync(
         ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>

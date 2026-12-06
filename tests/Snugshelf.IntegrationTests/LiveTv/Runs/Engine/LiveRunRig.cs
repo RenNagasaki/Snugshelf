@@ -185,10 +185,15 @@ public sealed class LiveRunRig : IAsyncDisposable
     }
 
     /// <summary>Generates a file into the movie library and adds item, version, file and streams for it.</summary>
-    public async Task<PlaybackMedia> AddMediaAsync(string title, LiveMediaSpec spec)
+    public async Task<PlaybackMedia> AddMediaAsync(string title, LiveMediaSpec spec) => (await AddPartsAsync(title, spec, 1)).Media;
+
+    /// <summary>
+    /// Generates <paramref name="parts"/> files of <paramref name="spec"/> into one version of a new movie (with more than
+    /// one: <c>PartNumber</c> 1 to n). <see cref="PlaybackMedia.FileId"/> is part 1; the files come back in part order.
+    /// </summary>
+    public async Task<(PlaybackMedia Media, IReadOnlyList<MediaFile> Files)> AddPartsAsync(string title, LiveMediaSpec spec, int parts)
     {
         var folder = Path.Combine(Host.Database.Root, "media", "live");
-        var generated = await LiveMedia.CreateAsync(folder, spec, Ct);
         var created = Epoch.AddDays(-1);
         var item = new Item
         {
@@ -196,17 +201,48 @@ public sealed class LiveRunRig : IAsyncDisposable
         };
         var version = new MediaVersion
         {
-            ItemId = item.Id, Container = spec.Container, Width = spec.Width, Height = spec.Height, VideoRange = "SDR", Runtime = TimeSpan.FromSeconds(spec.Seconds),
+            ItemId = item.Id, Container = spec.Container, Width = spec.Width, Height = spec.Height, VideoRange = "SDR",
+            Runtime = TimeSpan.FromSeconds(spec.Seconds * parts),
         };
-        var info = new FileInfo(generated.Path);
-        var file = new MediaFile { MediaVersionId = version.Id, Path = generated.Path, MTime = info.LastWriteTimeUtc, Size = info.Length };
-        foreach (var stream in generated.Streams)
-            stream.MediaFileId = file.Id;
+        var files = new List<MediaFile>();
+        var streams = new List<MediaStream>();
+        for (var part = 1; part <= parts; part++)
+        {
+            var generated = await LiveMedia.CreateAsync(folder, spec, Ct);
+            var info = new FileInfo(generated.Path);
+            var file = new MediaFile
+            {
+                MediaVersionId = version.Id, Path = generated.Path, MTime = info.LastWriteTimeUtc, Size = info.Length, PartNumber = parts > 1 ? part : null,
+            };
+            foreach (var stream in generated.Streams)
+                stream.MediaFileId = file.Id;
+            files.Add(file);
+            streams.AddRange(generated.Streams);
+        }
         await using var db = await Host.DbAsync(Ct);
-        db.AddRange(item, version, file);
-        db.AddRange(generated.Streams);
+        db.AddRange(item, version);
+        db.AddRange(files);
+        db.AddRange(streams);
         await db.SaveChangesAsync(Ct);
-        return new PlaybackMedia(item.Id, version.Id, file.Id, Guid.Empty, Guid.Empty, Guid.Empty, generated.Path);
+        return (new PlaybackMedia(item.Id, version.Id, files[0].Id, Guid.Empty, Guid.Empty, Guid.Empty, files[0].Path), files);
+    }
+
+    /// <summary>
+    /// Pins the embedded audio stream <paramref name="streamIndex"/> of part 1 of <paramref name="media"/> on the channel with
+    /// the values the pin API copies from it.
+    /// </summary>
+    public async Task PinAudioAsync(PlaybackMedia media, int streamIndex)
+    {
+        await using var db = await Host.DbAsync(Ct);
+        var stream = await db.MediaStreams.AsNoTracking()
+            .SingleAsync(s => s.MediaFileId == media.FileId && s.Index == streamIndex && s.Type == MediaStreamType.Audio, Ct);
+        var pin = AudioPinRef.Of(AudioCandidate.From(stream));
+        db.ChannelAudioPins.Add(new ChannelAudioPin
+        {
+            ChannelId = ChannelId, ItemId = media.ItemId, StreamIndex = pin.StreamIndex, Language = pin.Language, Title = pin.Title,
+            Channels = pin.Channels, CreatedAt = Epoch, UpdatedAt = Epoch,
+        });
+        await db.SaveChangesAsync(Ct);
     }
 
     /// <summary>

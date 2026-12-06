@@ -59,9 +59,16 @@ public static class FillerRules
     public static string DefaultTitle(SourceItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var title = item is { Kind: ItemKind.Episode, ShowTitle: { } show, Season: { } season, Episode: { } episode }
-            ? string.Create(CultureInfo.InvariantCulture, $"{show} - S{season:00}E{episode:00} - {item.Title}")
-            : item.Title;
+        return DefaultTitle(item.Kind, item.Title, item.ShowTitle, item.Season, item.Episode);
+    }
+
+    /// <summary><see cref="DefaultTitle(SourceItem)"/> for callers that read the item fields without a <see cref="SourceItem"/>.</summary>
+    public static string DefaultTitle(ItemKind kind, string itemTitle, string? showTitle, int? season, int? episode)
+    {
+        ArgumentNullException.ThrowIfNull(itemTitle);
+        var title = (kind, showTitle, season, episode) is (ItemKind.Episode, { } show, { } s, { } e)
+            ? string.Create(CultureInfo.InvariantCulture, $"{show} - S{s:00}E{e:00} - {itemTitle}")
+            : itemTitle;
         return title.Length > MaxTitleLength ? title[..MaxTitleLength] : title;
     }
 

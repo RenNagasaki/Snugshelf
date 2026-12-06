@@ -11,5 +11,6 @@ public static partial class LiveTvScheduleModule
         services.AddSingleton<ChannelLogoFiles>();
         services.AddSingleton<ILiveTvChannels, LiveTvChannelService>();
         services.AddSingleton<IFillerPresets, FillerPresetService>();
+        services.AddSingleton<IChannelAudioPins, ChannelAudioPinService>();
     }
 }

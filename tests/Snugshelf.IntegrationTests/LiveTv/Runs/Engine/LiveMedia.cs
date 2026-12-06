@@ -7,9 +7,10 @@ namespace Snugshelf.IntegrationTests.LiveTv.Runs.Engine;
 
 /// <summary>
 /// A source file for the channel run tests (<see cref="LiveMedia.CreateAsync"/>): frame rate as a fraction
-/// (<c>24000/1001</c>), size, sample aspect, audio channels per track (0 = no audio; track i is a sine of 440 + 110 x i Hz,
-/// languages from <see cref="AudioLanguages"/>), B-frames, a start time offset (MP4 only) and SRT cues as (from, to)
-/// seconds (MKV only, one embedded track in <see cref="SubtitleLanguage"/>), an external VobSub <c>.sub</c> in
+/// (<c>24000/1001</c>), size, sample aspect, audio channels per track (0 = no audio; track i is a sine of
+/// <see cref="AudioFrequencies"/>[i], default 440 + 110 x i Hz, languages from <see cref="AudioLanguages"/>), B-frames, a
+/// start time offset (MP4 only) and SRT cues as (from, to) seconds (MKV only, one embedded track per language of
+/// <see cref="SubtitleLanguages"/>, default one in <see cref="SubtitleLanguage"/>), an external VobSub <c>.sub</c> in
 /// <see cref="VobSubLanguage"/> (<see cref="TestMedia.WriteVobSubAsync"/>: from 1 s every 4 s for 2 s). <see cref="Pattern"/>
 /// is the lavfi picture.
 /// </summary>
@@ -27,9 +28,15 @@ public sealed record LiveMediaSpec(
     IReadOnlyList<(double From, double To)>? Cues = null,
     string? SubtitleLanguage = null,
     string Pattern = "testsrc2",
-    string? VobSubLanguage = null)
+    string? VobSubLanguage = null,
+    IReadOnlyList<int>? AudioFrequencies = null,
+    IReadOnlyList<string>? SubtitleLanguages = null)
 {
     public IReadOnlyList<string> Audio => AudioChannels == 0 ? [] : AudioLanguages ?? ["eng"];
+
+    public int Frequency(int track) => AudioFrequencies?[track] ?? 440 + (110 * track);
+
+    public IReadOnlyList<string?> Subtitles => Cues is not { Count: > 0 } ? [] : SubtitleLanguages is { } languages ? [.. languages] : [SubtitleLanguage];
 }
 
 /// <summary>Generated file with the streams as the scanner would record them.</summary>
@@ -55,7 +62,7 @@ public static class LiveMedia
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-threads", "2",
             "-f", "lavfi", "-i", $"{spec.Pattern}{(spec.Pattern.Contains('=', StringComparison.Ordinal) ? ':' : '=')}size={spec.Width}x{spec.Height}:rate={spec.Rate}:duration={seconds}" };
         for (var i = 0; i < spec.Audio.Count; i++)
-            args.AddRange(["-f", "lavfi", "-i", $"sine=frequency={(440 + (110 * i)).ToString(Inv)}:sample_rate=48000:duration={seconds}"]);
+            args.AddRange(["-f", "lavfi", "-i", $"sine=frequency={spec.Frequency(i).ToString(Inv)}:sample_rate=48000:duration={seconds}"]);
         string? srt = null;
         if (spec.Cues is { Count: > 0 } cues)
         {
@@ -70,7 +77,11 @@ public static class LiveMedia
         for (var i = 0; i < spec.Audio.Count; i++)
             args.AddRange(["-map", $"{(i + 1).ToString(Inv)}:a"]);
         if (srt is not null)
-            args.AddRange(["-map", $"{(spec.Audio.Count + 1).ToString(Inv)}:s", "-c:s", "srt"]);
+        {
+            foreach (var _ in spec.Subtitles)
+                args.AddRange(["-map", $"{(spec.Audio.Count + 1).ToString(Inv)}:s"]);
+            args.AddRange(["-c:s", "srt"]);
+        }
         var filters = spec.SampleAspect is { } sar ? $"setsar={sar.Replace(':', '/')}" : "null";
         args.AddRange(["-vf", filters, "-c:v", "libx264", "-preset", "ultrafast", "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "48",
             "-bf", spec.BFrames.ToString(Inv)]);
@@ -82,8 +93,11 @@ public static class LiveMedia
             for (var i = 0; i < spec.Audio.Count; i++)
                 args.AddRange([$"-metadata:s:a:{i.ToString(Inv)}", $"language={spec.Audio[i]}"]);
         }
-        if (srt is not null && spec.SubtitleLanguage is { } language)
-            args.AddRange(["-metadata:s:s:0", $"language={language}"]);
+        for (var i = 0; i < spec.Subtitles.Count; i++)
+        {
+            if (spec.Subtitles[i] is { } language)
+                args.AddRange([$"-metadata:s:s:{i.ToString(Inv)}", $"language={language}"]);
+        }
         if (spec.StartTime > 0)
             args.AddRange(["-output_ts_offset", spec.StartTime.ToString("0.###", Inv)]);
         if (spec.Container == "mp4")
@@ -106,8 +120,13 @@ public static class LiveMedia
                 SampleRate = 48_000,
             });
         }
-        if (srt is not null)
-            streams.Add(new MediaStream { Index = spec.Audio.Count + 1, Type = MediaStreamType.Subtitle, Codec = "subrip", Language = spec.SubtitleLanguage });
+        for (var i = 0; i < spec.Subtitles.Count; i++)
+        {
+            streams.Add(new MediaStream
+            {
+                Index = spec.Audio.Count + 1 + i, Type = MediaStreamType.Subtitle, Codec = "subrip", Language = spec.Subtitles[i],
+            });
+        }
         if (spec.VobSubLanguage is { } vobsub)
         {
             var sub = Path.Combine(folder, $"{name}.{vobsub}.sub");

@@ -17,9 +17,9 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
 | `ChannelRatingCalculator.cs` | Source closure, clip item source and clips (`ClipQueries.Matching`), rating and `ChannelLibrary`, `AffectedChannelsAsync`, `ProgramItemAsync` (`ResumeState.LastContent`) |
 | `Jobs/` | `ChannelScheduleJobHandler` (kind `channel-schedule`, counters), `ChannelScheduleTicker` (hosted, minute rounds) |
 | `Triggers/` | `ChannelTriggerQueue` (pending set), `ChannelTriggerService` (event subscriptions, 2 s quiet time), `ChannelTriggerProcessor` (lock, stale flag, requests) |
-| `Api/` | `LiveTvChannelService : ILiveTvChannels` (partials `.Schedule`, `.Read`, `.Logo`, `.Editor` = editor options and the editor user directory; `CanEdit` = admin or owner, also per row of `ListAsync`; one active-user predicate `IsActiveUser` for member checks and the directory), `FillerPresetService : IFillerPresets`, `ScheduleValidator` (field paths), `ProgramGroups` (folding by `GroupId`), `LogoImage`, `ChannelLogoFiles`, `LiveTvFields`; the create right through `Data/LiveTv/CreatorRights` (shared with the clip API) |
+| `Api/` | `LiveTvChannelService : ILiveTvChannels` (partials `.Schedule`, `.Read`, `.Logo`, `.Editor` = editor options and the editor user directory; `CanEdit` = admin or owner, also per row of `ListAsync`; one active-user predicate `IsActiveUser` for member checks and the directory), `FillerPresetService : IFillerPresets`, `ChannelAudioPinService : IChannelAudioPins` (D143 audio pins: `LiveTvChannelService.Gate` with the edit right, the one channel access check of every API service; items through `VisibleItemsFor` with the guide title `FillerRules.DefaultTitle`, versions and tracks through `MediaParts` and `ChannelAudioRule`; writes under `channel:{id}`, `updated` only when a row changed, never a rebuild), `ScheduleValidator` (field paths), `ProgramGroups` (folding by `GroupId`), `LogoImage`, `ChannelLogoFiles`, `LiveTvFields`; the create right through `Data/LiveTv/CreatorRights` (shared with the clip API) |
 | `Audience/` | `ChannelAudienceLoader` (channel plus `ChannelAudience` in one query), `ChannelEvents` (`updated`/`programs`/`removed`, narrowing as `updated` + `removed`) |
-| `Maintenance/` | housekeeping `channel-programs` (order 65, 8 days, random history kept; own single-statement batch delete because `HousekeepingDelete.BatchAsync` needs a Guid id and programs have a long identity) and `channel-logos` (order 88, orphans older than 1 h), export parts `channels`, `channelMemberships`, `fillerPresets` |
+| `Maintenance/` | housekeeping `channel-programs` (order 65, 8 days, random history kept; own single-statement batch delete because `HousekeepingDelete.BatchAsync` needs a Guid id and programs have a long identity) and `channel-logos` (order 88, orphans older than 1 h), export parts `channels` (with `audioPins`), `channelMemberships`, `fillerPresets` |
 
 ## Rules of the module
 - **Module hooks:** each area registers in its own `LiveTvScheduleModule.*.cs`; every hook file declares namespace
@@ -78,7 +78,8 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
   `tests/Snugshelf.IntegrationTests/LiveTv/Schedule/ScheduleQueryCounter.cs`.
 - **Rating writes:** rating fields via `ExecuteUpdate` without raising `Version` or `ScheduleVersion`;
   `ApplyAsync` also saves the caller's pending changes.
-- **Never change** migrations, `SnugshelfDbContext`, Core contracts or catalogs from here; the schema is wave 0's.
+- **Schema and Core contracts:** the M6 freeze ended with the M6 acceptance (2026-12-04, D143). A model or contract change
+  still goes through its own plan with migrations for both providers (`tools/add-migration.sh`), never as a side edit.
 
 ## Tests
 - Pure: `tests/Snugshelf.Streaming.Tests/LiveTv/` (`Engine/` calendar and SplitMix64 golden values, `Sequencer/` orders,
@@ -88,5 +89,5 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
   `Program`'s shutdown): swap the subscription array atomically, never enumerate a `List` another stop clears.
 - Both providers: `tests/Snugshelf.IntegrationTests/LiveTv/Schedule/` (`ScheduleRig`/`ScheduleScene` seed items, clips
   and channels directly; `DeterminismTests` is the M6 exit criterion; `ScheduleJobTests`, `TickerTests`, API, rating,
-  trigger, maintenance and export classes), `LiveTv/LiveTvApiTests` (route table), benchmarks
+  trigger, maintenance and export classes), `LiveTv/AudioPins/` (pin API), `LiveTv/LiveTvApiTests` (route table), benchmarks
   `Benchmarks/LiveTvNowBenchmark`, `LiveTvBuildBenchmark` (DEPLOYMENT B9/B10).

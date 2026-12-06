@@ -205,7 +205,7 @@ The client reports progress every ~10 s via `POST /api/v1/sessions/{id}/progress
   | `PasswordResetCode` | delete |
   | `Playlist`, `PlaylistEntry` | delete (D123, private playlists without value for others) |
   | `WatchlistWish` | delete (D127, own watchlist from Discover) |
-  | `Channel` (`OwnerUserId`) with `ChannelMember`, `ChannelLibrary`, `ScheduleBlock`, `ScheduleEntry`, `SourcePosition`, `ChannelFiller`, `ChannelProgram` | step `livetv` (order 15, M6 D136): open sessions of the user's channels end `Revoked`, then the channels are deleted with their cascades. `ChannelMember` rows of the user in other channels go by cascade, without an event |
+  | `Channel` (`OwnerUserId`) with `ChannelMember`, `ChannelLibrary`, `ScheduleBlock`, `ScheduleEntry`, `SourcePosition`, `ChannelFiller`, `ChannelProgram`, `ChannelAudioPin` | step `livetv` (order 15, M6 D136): open sessions of the user's channels end `Revoked`, then the channels are deleted with their cascades. `ChannelMember` rows of the user in other channels go by cascade, without an event |
   | `FillerPreset` (`OwnerUserId`) | delete, unless another owner's channel uses it: then it moves to the owner of the earliest-created such channel (ties by channel id), even without access to its clip library (the editor warns) |
   | `Invitation` (`CreatedBy`), `AdminNotice` (`AcknowledgedBy`), `DeviceCode` (`ApprovedBy`, M5) | `null`, open invitations stay valid, an approved device code can no longer be redeemed (D138) |
   | `ImportAccountMap` | `UserId = null` ("skip") |

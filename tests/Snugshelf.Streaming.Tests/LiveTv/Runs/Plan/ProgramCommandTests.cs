@@ -1,5 +1,6 @@
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Streaming.LiveTv.Runs;
 using Snugshelf.Streaming.Transcoding;
 
@@ -197,6 +198,50 @@ public sealed class ProgramCommandTests
         var source = Program(audio: [new ProgramAudio(4, "eng", false), new ProgramAudio(2, "ita", false)]);
 
         Assert.Equal($"[0:2]{AudioChain}[a]", AudioGraph(Build(source, NoRules with { AudioLanguage = "fre" })));
+    }
+
+    [Fact]
+    public void A_pin_of_the_item_takes_the_pinned_stream_over_the_channel_language_and_the_default_flag()
+    {
+        var source = Program(audio: [new ProgramAudio(1, "ger", true, "Original", 2), new ProgramAudio(2, "ger", false, "Comedy dub", 2)])
+            with { AudioPin = new AudioPinRef(2, "ger", "Comedy dub", 2) };
+
+        var result = Build(source, NoRules with { AudioLanguage = "ger" });
+
+        Assert.Equal($"[0:2]{AudioChain}[a]", AudioGraph(result));
+        Assert.Equal(2, result.Audio?.Index);
+    }
+
+    [Fact]
+    public void A_pin_whose_index_moved_takes_the_one_stream_equal_to_it()
+    {
+        var source = Program(audio: [new ProgramAudio(1, "ger", true, "Original", 2), new ProgramAudio(3, "ger", false, "Comedy dub", 2)])
+            with { AudioPin = new AudioPinRef(2, "ger", "Comedy dub", 2) };
+
+        Assert.Equal($"[0:3]{AudioChain}[a]", AudioGraph(Build(source, NoRules with { AudioLanguage = "ger" })));
+    }
+
+    [Fact]
+    public void A_pin_that_resolves_to_no_stream_leaves_the_channel_rule()
+    {
+        var source = Program(audio: [new ProgramAudio(1, "eng", true, null, 2), new ProgramAudio(2, "ger", false, null, 6)])
+            with { AudioPin = new AudioPinRef(2, "ger", null, 2) };
+
+        Assert.Equal($"[0:1]{AudioChain}[a]", AudioGraph(Build(source)));
+    }
+
+    [Fact]
+    public void A_forced_subtitle_follows_the_language_of_the_pinned_stream()
+    {
+        var source = Program(subtitles: [new ProgramSubtitle(3, "eng", true, false, false), new ProgramSubtitle(4, "ger", true, false, false)])
+            with { AudioPin = new AudioPinRef(2, "ger", null, null) };
+
+        var result = Build(source, NoRules with { AudioLanguage = "eng", SubtitleRule = ChannelSubtitleRule.Forced });
+
+        Assert.Equal((2, 4), (result.Audio?.Index, result.Subtitle?.Index));
+        Assert.Equal(
+            $"[0:0]{Fit},setpts=PTS+37.5/TB,subtitles=filename=/media/movie one.mkv:si=1,setpts=PTS-37.5/TB,fps=30,tpad=stop=-1:stop_mode=clone,{Tail}[v]",
+            VideoGraph(result));
     }
 
     [Fact]

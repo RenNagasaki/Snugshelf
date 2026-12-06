@@ -1,6 +1,6 @@
 ---
 title: "Live TV: audio track pins per channel and item"
-status: active
+status: done
 roadmap: none
 roadmap_reason: Follow-up after the accepted M6; the developer placed it in the ROADMAP Backlog (2026-12-05), which plan-cli does not count as a milestone; the backlog item is ticked with the merge
 claims: [src/Snugshelf.Core/Entities/LiveTv.cs, src/Snugshelf.Core/LiveTv/**, src/Snugshelf.Core/CLAUDE.md, src/Snugshelf.Data/**, src/Snugshelf.Data.Postgres/**, src/Snugshelf.Data.Sqlite/**, src/Snugshelf.Streaming/LiveTv/**, src/Snugshelf.Streaming/Playback/DecideFlow.cs, src/Snugshelf.Streaming/CLAUDE.md, src/Snugshelf.Server/Api/**, web/src/livetv/**, web/src/livetv-player/**, web/src/player/queue.tsx, web/src/player/queue.test.tsx, web/src/player/player.css, web/src/player/*CLAUDE.md, web/src/pages/livetv-player.tsx, web/src/i18n/locales/**, web/src/api/schema.gen.ts, web/e2e/livetv*, web/e2e/CLAUDE.md, web/CLAUDE.md, tests/**, docs/api/openapi.json, docs/features/LIVE_TV.md, docs/features/DATA_MODEL.md, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/release/TESTPLAN.md, docs/ROADMAP.md, docs/sprache.md]

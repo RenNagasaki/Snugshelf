@@ -180,3 +180,45 @@ export async function coldStartMs(page: Page): Promise<number> {
   ]);
   return Date.parse(first) - Date.parse(requested);
 }
+
+export interface LivetvViewer {
+  readonly id: string;
+  readonly name: string;
+  readonly password: string;
+}
+
+/** Deletes a user created by `createLivetvViewer`; an already deleted one is fine. */
+export async function deleteLivetvViewer(api: APIRequestContext, authorization: string, id: string) {
+  const response = await api.delete(`api/v1/users/${id}`, { headers: { authorization } });
+  expect([204, 404], await response.text()).toContain(response.status());
+}
+
+/**
+ * Creates the non-admin user `livetv-viewer-<project>` (invite with role `user`, redeemed through the API) who sees
+ * `libraryIds`: a channel is visible to a user only with access to every library of its titles. A leftover of an
+ * earlier run with the same name is deleted first. `authorization` = `Bearer ...` of `livetvAdmin`.
+ */
+export async function createLivetvViewer(api: APIRequestContext, authorization: string, project: string, libraryIds: readonly string[]): Promise<LivetvViewer> {
+  const headers = { authorization };
+  const name = `livetv-viewer-${project}`;
+  const password = 'livetv viewer password 1';
+  const listed = await api.get('api/v1/users', { headers });
+  expect(listed.status(), await listed.text()).toBe(200);
+  for (const user of ((await listed.json()) as { id: string; name: string }[]).filter((u) => u.name === name)) {
+    await deleteLivetvViewer(api, authorization, user.id);
+  }
+  // Invite and redeem share the rate limits `api` and `auth`: after a 429 they are sent again in the next window.
+  let code = '';
+  await expect(async () => {
+    const invite = await api.post('api/v1/users/invite', { headers, data: { role: 'user', isGuest: false, maxAge: null, libraryIds: [...libraryIds] } });
+    expect(invite.status(), await invite.text()).toBe(201);
+    code = ((await invite.json()) as { code: string }).code;
+  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 90_000 });
+  let id = '';
+  await expect(async () => {
+    const redeem = await api.post('api/v1/auth/invite', { data: { code, username: name, password } });
+    expect(redeem.status(), await redeem.text()).toBe(201);
+    id = ((await redeem.json()) as { userId: string }).userId;
+  }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 90_000 });
+  return { id, name, password };
+}

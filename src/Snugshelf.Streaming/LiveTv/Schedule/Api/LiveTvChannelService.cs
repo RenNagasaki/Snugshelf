@@ -242,7 +242,8 @@ public sealed partial class LiveTvChannelService(
         return LiveTvResult<Guid>.Ok(job.JobId, StatusCodes.Status202Accepted);
     }
 
-    private static LiveTvResult<T>? Gate<T>(ItemViewer viewer, ChannelWithAudience? row, bool edit)
+    /// <summary>The one channel access check of the API services: invisible or missing 404, a write by a non-editor 403.</summary>
+    internal static LiveTvResult<T>? Gate<T>(ItemViewer viewer, ChannelWithAudience? row, bool edit)
     {
         if (row is null || !ChannelAccess.CanSee(viewer, row.Audience))
             return NotFound<T>();

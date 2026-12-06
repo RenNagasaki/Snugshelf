@@ -3,8 +3,10 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
+using Snugshelf.Data.LiveTv;
 using Snugshelf.Streaming.Ffmpeg;
 using Snugshelf.Streaming.Subtitles;
 
@@ -16,9 +18,10 @@ public sealed record RunChannel(Guid Id, DateTimeOffset Epoch, ChannelRules Rule
 /// <summary>
 /// The one direct item reader of live HLS (work package Scope 4, pre-registered in <c>ItemVisibilityTests</c>): the
 /// programs of a channel over a time range as <see cref="ProgramSource"/>, independent of any viewer. The version is the
-/// program's own or <see cref="MediaParts.DefaultVersion"/>; files, streams, size, range and sample aspect come from the
-/// database in a fixed number of queries, then each file is probed once (sample aspect, start time and length for the
-/// <c>ConcatList</c>). A program without item, with missing files or with a file FFmpeg cannot open is a slate.
+/// program's own or <see cref="MediaParts.DefaultVersion"/>; files, streams, size, range, sample aspect and the channel's
+/// audio pins of the items (D143) come from the database in a fixed number of queries, then each file is probed once
+/// (sample aspect, start time and length for the <c>ConcatList</c>). A program without item, with missing files or with a
+/// file FFmpeg cannot open is a slate.
 /// </summary>
 public sealed partial class ChannelRunSources(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -50,22 +53,25 @@ public sealed partial class ChannelRunSources(
             .OrderBy(p => p.StartsAt).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (row is null)
             return null;
-        var sources = await SourcesAsync(db, [row], rules, cancellationToken).ConfigureAwait(false);
+        var sources = await SourcesAsync(db, channelId, [row], rules, cancellationToken).ConfigureAwait(false);
         return sources[0];
     }
 
-    /// <summary>Every program overlapping [<paramref name="from"/>, <paramref name="to"/>) by start, in three queries plus one probe per file.</summary>
+    /// <summary>
+    /// Every program overlapping [<paramref name="from"/>, <paramref name="to"/>) by start, in four queries (the pin read takes one
+    /// more per further 500 items) plus one probe per file.
+    /// </summary>
     public async Task<IReadOnlyList<ProgramSource>> ProgramsAsync(Guid channelId, DateTimeOffset from, DateTimeOffset to, ChannelRules rules,
         CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var rows = await db.ChannelPrograms.AsNoTracking().Where(p => p.ChannelId == channelId && p.EndsAt > from && p.StartsAt < to)
             .OrderBy(p => p.StartsAt).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return await SourcesAsync(db, rows, rules, cancellationToken).ConfigureAwait(false);
+        return await SourcesAsync(db, channelId, rows, rules, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<IReadOnlyList<ProgramSource>> SourcesAsync(SnugshelfDbContext db, IReadOnlyList<ChannelProgram> rows, ChannelRules rules,
-        CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ProgramSource>> SourcesAsync(SnugshelfDbContext db, Guid channelId, IReadOnlyList<ChannelProgram> rows,
+        ChannelRules rules, CancellationToken cancellationToken)
     {
         var itemIds = rows.Where(r => r.ItemId is not null).Select(r => r.ItemId!.Value).Distinct().ToList();
         var items = await db.Items.AsNoTracking().Where(i => itemIds.Contains(i.Id)).Select(i => i.Id)
@@ -73,18 +79,21 @@ public sealed partial class ChannelRunSources(
         var versions = await db.MediaVersions.AsNoTracking().Include(v => v.Files).ThenInclude(f => f.Streams)
             .Where(v => items.Contains(v.ItemId) && v.RemovedAt == null).ToListAsync(cancellationToken).ConfigureAwait(false);
         var byItem = versions.ToLookup(v => v.ItemId);
+        var pins = await ChannelAudioPinRows.ForItemsAsync(db, channelId, items, cancellationToken).ConfigureAwait(false);
         var result = new List<ProgramSource>(rows.Count);
         foreach (var row in rows)
         {
             var version = row.ItemId is not { } itemId ? null
                 : row.MediaVersionId is { } versionId ? byItem[itemId].FirstOrDefault(v => v.Id == versionId)
                 : MediaParts.DefaultVersion(byItem[itemId]);
-            result.Add(await SourceAsync(row, version, rules, cancellationToken).ConfigureAwait(false));
+            var pin = row.ItemId is { } pinned ? pins.GetValueOrDefault(pinned) : null;
+            result.Add(await SourceAsync(row, version, pin, rules, cancellationToken).ConfigureAwait(false));
         }
         return result;
     }
 
-    private async Task<ProgramSource> SourceAsync(ChannelProgram row, MediaVersion? version, ChannelRules rules, CancellationToken cancellationToken)
+    private async Task<ProgramSource> SourceAsync(ChannelProgram row, MediaVersion? version, AudioPinRef? pin, ChannelRules rules,
+        CancellationToken cancellationToken)
     {
         var slate = ProgramSource.Slate(row.Id, row.Role, row.StartsAt, row.EndsAt);
         if (version is null || !MediaParts.Playable(version) || MediaParts.Primary(version) is not { } primary)
@@ -109,11 +118,10 @@ public sealed partial class ChannelRunSources(
             parts.Add(new ProgramPart(file.Path, probe.Duration > 0 ? probe.Duration : file.Runtime?.TotalSeconds ?? 0, probe.StartTime));
         }
 
-        var audio = primary.Streams.Where(s => s.Type == MediaStreamType.Audio && s.ExternalPath is null)
-            .OrderBy(s => s.Index).Select(s => new ProgramAudio(s.Index, s.Language, s.IsDefault)).ToList();
+        var audio = ChannelAudioRule.Streams(version).Select(s => new ProgramAudio(s.Index, s.Language, s.IsDefault, s.Title, s.Channels)).ToList();
         var subtitleStreams = primary.Streams.Where(s => s.Type == MediaStreamType.Subtitle).OrderBy(s => s.Index).ToList();
         var subtitles = subtitleStreams.Select(s => Subtitle(s, version, multiPart)).ToList();
-        var chosen = ChannelTracks.Subtitle(subtitles, rules.SubtitleRule, rules.SubtitleLanguage, ChannelTracks.Audio(audio, rules.AudioLanguage));
+        var chosen = ChannelTracks.Subtitle(subtitles, rules.SubtitleRule, rules.SubtitleLanguage, ChannelTracks.Audio(audio, pin, rules.AudioLanguage));
         if (multiPart && chosen is { Image: false, External: false })
         {
             // libass reads no concat list: an embedded text subtitle of a multi-part version burns from the merged WebVTT file.
@@ -127,7 +135,7 @@ public sealed partial class ChannelRunSources(
         }
         var programVideo = video is null ? null : new ProgramVideo(video.Index, video.Width ?? version.Width, video.Height ?? version.Height, sampleAspect,
             version.VideoRange?.ToLowerInvariant());
-        return new ProgramSource(row.Id, row.Role, row.StartsAt, row.EndsAt, TimeSpan.FromTicks(row.InPointTicks), parts, programVideo, audio, subtitles);
+        return new ProgramSource(row.Id, row.Role, row.StartsAt, row.EndsAt, TimeSpan.FromTicks(row.InPointTicks), parts, programVideo, audio, subtitles, pin);
     }
 
     private static ProgramSubtitle Subtitle(MediaStream stream, MediaVersion version, bool multiPart)

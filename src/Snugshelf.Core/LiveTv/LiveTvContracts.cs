@@ -54,10 +54,14 @@ public static class LiveTvErrors
     /// <summary>409: the filler preset changed since the version the client sent.</summary>
     public const string FillerPresetVersionConflict = "filler_preset.version_conflict";
 
+    /// <summary>409: the channel already pins the audio track of <see cref="ChannelAudioPin.MaxPerChannel"/> items.</summary>
+    public const string AudioPinsFull = "channel.audio_pins_full";
+
     public static IReadOnlyList<string> All { get; } =
     [
         ChannelNotFound, CreateForbidden, NumberTaken, EditForbidden, VersionConflict, SourceForbidden, SchedulePending,
         ScheduleInvalid, LogoTooLarge, LogoUnsupported, Capacity, BitrateLimit, FillerPresetNotFound, FillerPresetVersionConflict,
+        AudioPinsFull,
     ];
 }
 
@@ -119,6 +123,32 @@ public interface ILiveTvChannels
 
     /// <summary>Editor user directory: active users a channel editor may pick as members; 403 EditForbidden otherwise.</summary>
     Task<LiveTvResult<IReadOnlyList<LiveTvUserView>>> EditorUsersAsync(ItemViewer viewer, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Audio track pins of a channel (D143, LIVE_TV "API"): every call needs the edit right (admin or owner, 403
+/// <see cref="LiveTvErrors.EditForbidden"/>; a channel the caller may not see 404 <see cref="LiveTvErrors.ChannelNotFound"/>).
+/// Items go through the caller's visibility: an item the caller cannot see, removed, not playable or without media is 404
+/// <c>item.not_found</c> on GET and PUT. A PUT or DELETE that changed a row raises the channel event <c>updated</c>.
+/// </summary>
+public interface IChannelAudioPins
+{
+    /// <summary>Every pin of the channel; a hidden or removed item is listed without title.</summary>
+    Task<LiveTvResult<ChannelAudioPinList>> ListAsync(ItemViewer viewer, Guid channelId, CancellationToken cancellationToken);
+
+    /// <summary>The playable versions of the item and the embedded audio tracks of <paramref name="mediaVersionId"/> (default when null).</summary>
+    Task<LiveTvResult<ChannelAudioTracks>> TracksAsync(ItemViewer viewer, Guid channelId, Guid itemId, Guid? mediaVersionId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Creates or replaces the pin from an embedded audio stream; 400 <c>request.invalid</c> (field <c>streamIndex</c> or
+    /// <c>mediaVersionId</c>), 409 <see cref="LiveTvErrors.AudioPinsFull"/> for a new pin beyond the limit.
+    /// </summary>
+    Task<LiveTvResult<ChannelAudioTracks>> PutAsync(ItemViewer viewer, Guid channelId, Guid itemId, ChannelAudioPinInput? input,
+        CancellationToken cancellationToken);
+
+    /// <summary>Removes the pin; succeeds also when there was none.</summary>
+    Task<LiveTvResult<bool>> DeleteAsync(ItemViewer viewer, Guid channelId, Guid itemId, CancellationToken cancellationToken);
 }
 
 /// <summary>A stored channel logo: absolute path below <c>{Paths:Config}/channel-logos</c> and its media type.</summary>

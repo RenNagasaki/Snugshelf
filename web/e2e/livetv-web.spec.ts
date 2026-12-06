@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { openAdmin, saved, signInForToken } from './helpers';
-import { livetvAdmin, livetvMediaReady, readLivetvSetup } from './livetv';
+import { createLivetvViewer, deleteLivetvViewer, livetvAdmin, livetvMediaReady, readLivetvSetup, type LivetvViewer } from './livetv';
 
 /**
  * Channel management, schedule and filler editor, guide (plan `m6-web` owns this file). Projects `<run>-livetv` and
@@ -26,12 +26,16 @@ interface Run {
   readonly context: BrowserContext;
   readonly page: Page;
   readonly authorization: string;
+  readonly libraryId: string;
   readonly channelName: string;
+  readonly viewerChannelName: string;
   readonly presetName: string;
   readonly number: number;
+  readonly viewerNumber: number;
   readonly movies: readonly { readonly id: string; readonly title: string }[];
   storedCreators: string | null;
   channelId: string | null;
+  viewer: LivetvViewer | null;
 }
 
 let run: Run | null = null;
@@ -53,12 +57,16 @@ async function signedInRun(browser: Browser, project: string, libraryId: string)
     context,
     page,
     authorization,
+    libraryId,
     channelName: `Web channel ${project}`,
+    viewerChannelName: `Public web channel ${project}`,
     presetName: `Bumper preset ${project}`,
     number: channelNumber(project, 0),
+    viewerNumber: channelNumber(project, 1),
     movies,
     storedCreators: null,
     channelId: null,
+    viewer: null,
   };
 }
 
@@ -72,6 +80,46 @@ async function openManagement(page: Page) {
   await openLiveTv(page);
   await page.getByRole('link', { name: 'Manage channels', exact: true }).click();
   await expect(page.locator('[data-page="livetv-manage"]')).toBeVisible();
+}
+
+/** Fills and submits the new channel form (client stitching, first profile) and returns the created channel. */
+async function createThroughForm(page: Page, name: string, number: number, visibility: 'private' | 'allUsers') {
+  const form = page.locator('[data-page="livetv-channel-new"]');
+  await form.getByLabel('Name', { exact: true }).fill(name);
+  await form.getByLabel('Channel number', { exact: true }).fill(String(number));
+  await form.getByLabel('Who sees the channel').selectOption(visibility);
+  await form.getByLabel('Playback', { exact: true }).selectOption('clientStitching');
+  await form.getByLabel('Quality profile', { exact: true }).selectOption({ index: 0 });
+  const created = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/v1\/channels$/.test(new URL(r.url()).pathname));
+  await form.getByRole('button', { name: 'Create channel' }).click();
+  const response = await created;
+  // A taken number in the reserved range is a real failure, not something to retry around.
+  expect(response.status(), `${String(number)}: ${await response.text()}`).toBe(201);
+  const view = (await response.json()) as { id: string; number: number | string; visibility: string; playback: string };
+  await expect(page).toHaveURL(new RegExp(`/livetv/channels/${view.id}/schedule$`));
+  await expect(page.locator('[data-page="livetv-schedule"]')).toBeVisible();
+  return view;
+}
+
+/** In the open schedule editor: one block for every day with `title` picked through the search, saved. */
+async function saveMovieBlock(page: Page, title: string) {
+  await page.getByRole('button', { name: 'Add block', exact: true }).click();
+  const block = page.getByRole('group', { name: 'Block 1', exact: true });
+  await block.getByRole('button', { name: 'Add slot', exact: true }).click();
+  const slot = block.getByRole('group', { name: /^Slot 1/ });
+  await slot.getByRole('button', { name: 'Choose source', exact: true }).click();
+  await slot.getByRole('searchbox', { name: 'Search for a title' }).fill(title);
+  await slot.getByRole('button', { name: `Choose ${title}`, exact: true }).first().click();
+  await expect(slot.locator('.livetv-source-title')).toHaveText(title);
+  await saved(page, () => page.getByRole('button', { name: 'Save schedule', exact: true }).click());
+  await expect(page.getByText(/^The schedule is saved\./)).toBeVisible();
+}
+
+/** Waits until the channel's `now` answers 200: the job has materialized programs, so a fresh guide read lists them. */
+async function waitForPrograms(api: APIRequestContext, authorization: string, channelId: string) {
+  await expect
+    .poll(async () => (await api.get(`api/v1/channels/${channelId}/now`, { headers: { authorization } })).status(), { message: `now of ${channelId}`, timeout: 120_000 })
+    .toBe(200);
 }
 
 async function restoreCreators(api: APIRequestContext, authorization: string, stored: string) {
@@ -88,7 +136,7 @@ async function removeLeftovers(state: Run) {
   const api = state.page.request;
   const headers = { authorization: state.authorization };
   const channels = (await (await api.get('api/v1/channels', { headers })).json()) as { id: string; name: string }[];
-  for (const channel of channels.filter((c) => c.id === state.channelId || c.name === state.channelName)) {
+  for (const channel of channels.filter((c) => c.id === state.channelId || c.name === state.channelName || c.name === state.viewerChannelName)) {
     await api.delete(`api/v1/channels/${channel.id}`, { headers });
   }
   const presets = (await (await api.get('api/v1/filler-presets', { headers })).json()) as { id: string; name: string }[];
@@ -110,6 +158,7 @@ test.afterAll(async () => {
   run = null;
   try {
     if (state.storedCreators !== null) await restoreCreators(state.page.request, state.authorization, state.storedCreators);
+    if (state.viewer !== null) await deleteLivetvViewer(state.page.request, state.authorization, state.viewer.id);
     await removeLeftovers(state);
   } finally {
     await state.context.close();
@@ -140,26 +189,13 @@ test('new channel: the form creates it and opens the schedule editor', async () 
   const { page } = state;
   await openManagement(page);
   await page.getByRole('link', { name: 'New channel', exact: true }).click();
-  const form = page.locator('[data-page="livetv-channel-new"]');
-  await form.getByLabel('Name', { exact: true }).fill(state.channelName);
-  await form.getByLabel('Channel number', { exact: true }).fill(String(state.number));
-  await form.getByLabel('Who sees the channel').selectOption('private');
-  await form.getByLabel('Playback', { exact: true }).selectOption('clientStitching');
-  await form.getByLabel('Quality profile', { exact: true }).selectOption({ index: 0 });
-  const created = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/v1\/channels$/.test(new URL(r.url()).pathname));
-  await form.getByRole('button', { name: 'Create channel' }).click();
-  const response = await created;
-  // A taken number in the reserved range is a real failure, not something to retry around.
-  expect(response.status(), `${String(state.number)}: ${await response.text()}`).toBe(201);
-  const view = (await response.json()) as { id: string; number: number | string; visibility: string; playback: string };
+  const view = await createThroughForm(page, state.channelName, state.number, 'private');
   state.channelId = view.id;
   expect({ number: Number(view.number), visibility: view.visibility, playback: view.playback }).toEqual({
     number: state.number,
     visibility: 'private',
     playback: 'clientStitching',
   });
-  await expect(page).toHaveURL(new RegExp(`/livetv/channels/${view.id}/schedule$`));
-  await expect(page.locator('[data-page="livetv-schedule"]')).toBeVisible();
 });
 
 test('schedule: a block for every day with one movie chosen through the search', async () => {
@@ -167,16 +203,7 @@ test('schedule: a block for every day with one movie chosen through the search',
   const { page } = state;
   const movie = state.movies.at(0);
   if (movie === undefined) throw new Error('no movie in the setup library');
-  await page.getByRole('button', { name: 'Add block', exact: true }).click();
-  const block = page.getByRole('group', { name: 'Block 1', exact: true });
-  await block.getByRole('button', { name: 'Add slot', exact: true }).click();
-  const slot = block.getByRole('group', { name: /^Slot 1/ });
-  await slot.getByRole('button', { name: 'Choose source', exact: true }).click();
-  await slot.getByRole('searchbox', { name: 'Search for a title' }).fill(movie.title);
-  await slot.getByRole('button', { name: `Choose ${movie.title}`, exact: true }).first().click();
-  await expect(slot.locator('.livetv-source-title')).toHaveText(movie.title);
-  await saved(page, () => page.getByRole('button', { name: 'Save schedule', exact: true }).click());
-  await expect(page.getByText(/^The schedule is saved\./)).toBeVisible();
+  await saveMovieBlock(page, movie.title);
 
   const schedule = await page.request.get(`api/v1/channels/${state.channelId ?? ''}/schedule`, { headers: { authorization: state.authorization } });
   expect(schedule.status(), await schedule.text()).toBe(200);
@@ -235,6 +262,84 @@ test('guide: the channel shows programs and its cell opens the player', async ()
   await watch.click();
   await expect(page).toHaveURL(new RegExp(`/livetv/${state.channelId ?? ''}$`));
   await expect(page.locator('.livetv-player')).toBeVisible();
+});
+
+test('audio tracks: the admin pins the second track of Two Audio Probe and sees it after a reload', async () => {
+  const state = current();
+  const { page } = state;
+  const probe = state.movies.find((m) => m.title === 'Two Audio Probe');
+  test.skip(probe === undefined, 'no Two Audio Probe in the setup library (make-media.sh without libx264)');
+  if (probe === undefined) return;
+  const headers = { authorization: state.authorization };
+  const tracksResponse = await page.request.get(`api/v1/channels/${state.channelId ?? ''}/audio-pins/${probe.id}`, { headers });
+  expect(tracksResponse.status(), await tracksResponse.text()).toBe(200);
+  const second = ((await tracksResponse.json()) as { tracks: { index: number | string; language: string | null }[] }).tracks.at(1);
+  expect(second?.language).toBe('de');
+
+  await openManagement(page);
+  await page.getByRole('link', { name: `${state.channelName} schedule`, exact: true }).click();
+  const section = page.getByRole('region', { name: 'Audio tracks', exact: true });
+  await expect(section.getByText('No title has its own audio track on this channel yet.')).toBeVisible();
+  await section.getByRole('button', { name: 'Set an audio track', exact: true }).click();
+  await section.getByRole('searchbox', { name: 'Search for a movie, episode or clip' }).fill(probe.title);
+  await section.getByRole('button', { name: `Choose ${probe.title}`, exact: true }).first().click();
+  const tracks = section.getByRole('group', { name: 'Audio track', exact: true });
+  await expect(tracks.getByRole('radio')).toHaveCount(3);
+  await tracks.getByRole('radio', { name: /^German/ }).check();
+  await saved(page, () => section.getByRole('button', { name: 'Save audio track', exact: true }).click());
+  await expect(section.getByText('The audio track is saved.')).toBeVisible();
+
+  const pins = await page.request.get(`api/v1/channels/${state.channelId ?? ''}/audio-pins`, { headers });
+  expect(pins.status(), await pins.text()).toBe(200);
+  const items = ((await pins.json()) as { items: { itemId: string; streamIndex: number | string; language: string | null }[] }).items;
+  expect(items.map((p) => ({ itemId: p.itemId, streamIndex: Number(p.streamIndex), language: p.language }))).toEqual([
+    { itemId: probe.id, streamIndex: Number(second?.index), language: 'de' },
+  ]);
+
+  await page.reload();
+  const row = page.getByRole('region', { name: 'Audio tracks', exact: true }).getByRole('listitem').filter({ hasText: probe.title });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('German');
+  await expect(row.getByRole('button', { name: `Remove audio track of ${probe.title}`, exact: true })).toBeVisible();
+});
+
+test('audio tracks: a viewer of a public channel sees no "Audio track" button in the programs list', async ({ browser }, testInfo) => {
+  test.setTimeout(300_000);
+  const state = current();
+  const { page } = state;
+  const movie = state.movies.at(0);
+  if (movie === undefined) throw new Error('no movie in the setup library');
+  await openManagement(page);
+  await page.getByRole('link', { name: 'New channel', exact: true }).click();
+  const view = await createThroughForm(page, state.viewerChannelName, state.viewerNumber, 'allUsers');
+  expect(view.visibility).toBe('allUsers');
+  await saveMovieBlock(page, movie.title);
+  await waitForPrograms(page.request, state.authorization, view.id);
+
+  // The owner (an admin) gets the button: the check below is not vacuous.
+  await page.goto(`livetv/${view.id}`);
+  const ownerCard = page.getByRole('complementary', { name: 'List: Programs', exact: true });
+  await expect(ownerCard.getByRole('button', { name: `Audio track for ${movie.title}`, exact: true }).first()).toBeVisible({ timeout: 30_000 });
+
+  state.viewer = await createLivetvViewer(page.request, state.authorization, testInfo.project.name, [state.libraryId]);
+  const context = await browser.newContext();
+  try {
+    const viewerPage = await context.newPage();
+    const viewerAuth = await signInForToken(viewerPage, state.viewer.name, state.viewer.password);
+    // The channel shows to others once its age rating is checked.
+    await expect
+      .poll(async () => (await viewerPage.request.get(`api/v1/channels/${view.id}`, { headers: { authorization: viewerAuth } })).status(), {
+        message: `${state.viewerChannelName} visible to ${state.viewer.name}`,
+        timeout: 120_000,
+      })
+      .toBe(200);
+    await viewerPage.goto(`livetv/${view.id}`);
+    const card = viewerPage.getByRole('complementary', { name: 'List: Programs', exact: true });
+    await expect(card.locator('.player-queue-entry').filter({ hasText: movie.title }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(viewerPage.getByRole('button', { name: /^Audio track/ })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });
 
 test('channel settings: deleting the channel removes it from the management list', async () => {

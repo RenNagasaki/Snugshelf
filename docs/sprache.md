@@ -64,6 +64,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Sendungen | the list button of the live player: the channel's programs around now | Sendeplan, Programm |
 | Liste | the list behind the list button of a player (playlist, season, programs), region `Liste: <name>` | Warteschlange, Queue |
 | Von Anfang an | live player: back to the start of what can be watched again | Neu starten, Restart |
+| Audiospur / Audiospuren | one audio stream of a title (player track menu); a channel editor can fix it per title on a channel (`Audiospur festlegen`) | Tonspur, Audiotrack, Sprachspur |
 | Füllmaterial | clips that fill gaps between programs (filler) | Filler, Lückenfüller |
 | Block / Sendeblock | a time block of a Sendeplan; `Block` in buttons and headings, `Sendeblock` in running text | Zeitfenster, Abschnitt |
 | Sendeplatz | one entry of a block (`entry` in code and docs) | Eintrag, Slot |
@@ -114,6 +115,7 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Sendungen (live player list) | Programs | Schedule |
 | Liste (player) | List | Queue |
 | Von Anfang an | From the start | Restart |
+| Audiospur / Audiospuren | audio track / Audio tracks | sound track, audio stream |
 | Füllmaterial | filler | |
 | Block / Sendeblock | block | time slot |
 | Sendeplatz | slot | entry (in the UI) |
