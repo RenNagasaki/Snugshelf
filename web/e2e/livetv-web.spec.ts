@@ -274,7 +274,8 @@ test('audio tracks: the admin pins the second track of Two Audio Probe and sees 
   const tracksResponse = await page.request.get(`api/v1/channels/${state.channelId ?? ''}/audio-pins/${probe.id}`, { headers });
   expect(tracksResponse.status(), await tracksResponse.text()).toBe(200);
   const second = ((await tracksResponse.json()) as { tracks: { index: number | string; language: string | null }[] }).tracks.at(1);
-  expect(second?.language).toBe('de');
+  // Track and pin languages are ISO 639-2/B as stored; only decide answers in BCP 47.
+  expect(second?.language).toBe('ger');
 
   await openManagement(page);
   await page.getByRole('link', { name: `${state.channelName} schedule`, exact: true }).click();
@@ -293,7 +294,7 @@ test('audio tracks: the admin pins the second track of Two Audio Probe and sees 
   expect(pins.status(), await pins.text()).toBe(200);
   const items = ((await pins.json()) as { items: { itemId: string; streamIndex: number | string; language: string | null }[] }).items;
   expect(items.map((p) => ({ itemId: p.itemId, streamIndex: Number(p.streamIndex), language: p.language }))).toEqual([
-    { itemId: probe.id, streamIndex: Number(second?.index), language: 'de' },
+    { itemId: probe.id, streamIndex: Number(second?.index), language: 'ger' },
   ]);
 
   await page.reload();
