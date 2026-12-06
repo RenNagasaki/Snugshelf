@@ -352,6 +352,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - [x] Page changes without a reload feel, stage 1 scrolling (D128: parameter change without a jump, back restores the position)
 - [x] Page changes without a reload feel, stages 2 to 5 (D128: preloading and loader, skeletons with CLS < 0,1, images from the cache without fade-in, `server-updated` without a hard reload)
 - [ ] TMDB key through the WebUI: in the initial setup and under `Admin` > `Einstellungen` (Settings), in the DB, takes precedence over `Metadata:TmdbApiKey` (D63, moved from M2)
+- [ ] WebUI admin page `Integrationen` for Sonarr/Radarr instances: create, edit, connection test, path mappings, webhook secret and URL, delete (D20 API from M1 had no page)
 - [x] Player template: to-watch shelf, favorites shelf and playlist under the player (slot `actions` without `PlayAction`, no API)
 - [x] Player template: quality selection in the player (`decide` with `sessionId`, position and `maxResolution`/`maxBitrate`, only for this playback, no API)
 - [ ] Player template: next episode automatically, setting `autoplayNext`, `GET /items/{id}/next` (D130)
