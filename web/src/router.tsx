@@ -11,6 +11,7 @@ import * as cleanup from './routes/cleanup';
 import * as devices from './routes/devices';
 import * as discover from './routes/discover';
 import * as importArea from './routes/import';
+import * as integrations from './routes/integrations';
 import * as jobs from './routes/jobs';
 import * as item from './routes/item';
 import * as itemEdit from './routes/item-edit';
@@ -44,6 +45,7 @@ const areas = [
   devices,
   discover,
   importArea,
+  integrations,
   item,
   itemEdit,
   itemState,
@@ -72,6 +74,7 @@ const routeTree = rootRoute.addChildren([
   ...devices.routes,
   ...discover.routes,
   ...importArea.routes,
+  ...integrations.routes,
   ...item.routes,
   ...itemEdit.routes,
   ...itemState.routes,

@@ -75,10 +75,14 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Clip-Tag / Tag | a label on a clip (`das Tag`, plural `Tags`) | Schlagwort, Label, der Tag |
 | Sender, Benutzer, Live-TV (administration) | the admin wording on the settings and users pages (`Darf Sender anlegen`) | Kanal, User |
 | Gerät / Geräte | an app, browser or API key that signs in (`Device`), page `/devices` and `/admin/devices` | Endgerät, Client, Sitzung |
-| API-Schlüssel | a key for scripts and IPTV clients; it is shown once and acts like its own device (D138) | API-Key, Token, Zugangsschlüssel |
+| API-Schlüssel | a key for scripts and IPTV clients; it is shown once and acts like its own device (D138) | API-Key (only for Sonarr/Radarr), Token, Zugangsschlüssel |
 | Gerät verbinden | page `/link` where a signed-in person approves a TV or console by its code (device code, D138) | Gerät koppeln, Pairing |
 | Code (on `/link`) | the user code a device shows (`XXXX-XXXX`) | PIN, Gerätecode |
 | widerrufen | end a device's sign-in for good (`Widerrufen` as the button) | sperren (that disables a user), abmelden (that is the own sign-out) |
+| Integrationen | admin page `/admin/integrations` for Sonarr/Radarr instances | Anbindungen |
+| API-Key (Sonarr/Radarr) | the key of an *arr instance, entered on the integrations page, named as Sonarr/Radarr name it | API-Schlüssel (that is Snugshelf's own key) |
+| Pfadzuordnung | *arr path -> Snugshelf path of the same folder | Pfad-Mapping |
+| Webhook-Secret | password of the *arr webhook connection, shown once after creating or renewing | Webhook-Passwort, Token |
 
 ## English
 
@@ -128,3 +132,7 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Gerät verbinden | Link device | Pair device |
 | Code (on `/link`) | code | PIN |
 | widerrufen | revoke (`Revoke` as the button) | block, disable |
+| Integrationen | Integrations | Connections |
+| API-Key (Sonarr/Radarr) | API key (on the integrations page) | token |
+| Pfadzuordnung | path mapping | path map |
+| Webhook-Secret | webhook secret | webhook password |

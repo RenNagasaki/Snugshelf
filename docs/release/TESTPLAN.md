@@ -252,6 +252,17 @@ live player's programs list. Viewers see a changed track from one of the next pr
 - [ ] By hand: remove the pin ("Channel rule"); the channel rule's track plays again from one of the next programs
 - [ ] Known limits (D143): no viewer choice, no subtitle pins, no pin per show or season, the running program keeps its track
 
+## 13. Integrations page (WebUI, plan `arr-web`)
+
+What goes live on `:edge` with `arr-web`: the admin page `/admin/integrations` for Sonarr/Radarr instances (create,
+edit, connection test, path mappings, webhook secret and URL, delete). WebUI only, the API exists since M1; no
+migration. The success display of the connection test is covered only by unit tests (the E2E app container cannot
+reach a fake *arr), so the manual item below is the end-to-end proof.
+
+- [ ] Unit tests `web/src/pages/integrations.test.tsx`, `src/integrations/arrInstances.test.ts`, `webhookUrl.test.ts` green in a pipeline of the merged commit
+- [ ] E2E `integrations.spec.ts` in `prefix-integrations` and `lan-integrations` green and `a11y.spec.ts` with `admin/integrations` green in a pipeline of the merged commit
+- [ ] By hand on `:edge` (mandatory before a tag): add the real Sonarr and Radarr in the WebUI, connection test green with every root folder mapped and present locally; create the webhook connection in *arr with the shown URL and secret, *arr's own `Test` button reaches Snugshelf
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

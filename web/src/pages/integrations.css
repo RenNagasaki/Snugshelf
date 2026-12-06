@@ -1,0 +1,53 @@
+/* Area integrations: Sonarr/Radarr instances. No inline styles (CSP style-src 'self'). */
+.integrations-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.arr-table {
+  width: 100%;
+}
+
+.arr-mappings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.arr-mapping {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.arr-mapping .field {
+  margin: 0;
+}
+
+.arr-mapping .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.arr-switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.arr-switch .hint {
+  grid-column: 1 / -1;
+}
+
+.arr-test-result table {
+  width: 100%;
+}
+
+.arr-webhook ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
