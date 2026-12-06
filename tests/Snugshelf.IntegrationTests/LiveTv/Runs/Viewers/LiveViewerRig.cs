@@ -268,7 +268,8 @@ public sealed class LiveViewerRig : IAsyncDisposable
         await Host.Service<IPlaybackWriteBuffer>().FlushAsync(Ct);
         await using var db = await Host.DbAsync(Ct);
         var rows = await db.PlaybackSessions.AsNoTracking().Where(s => s.ViewerId == viewerId).ToListAsync(Ct);
-        return [.. rows.OrderBy(s => s.StartedAt).ThenBy(s => s.Id)];
+        // Ids of the same millisecond have random order (v7), so on a tied start the closed session comes before the open one.
+        return [.. rows.OrderBy(s => s.StartedAt).ThenBy(s => s.EndedAt is null).ThenBy(s => s.EndedAt).ThenBy(s => s.Id)];
     }
 
     public async Task<UserItemState?> StateOfAsync(Guid userId, Guid itemId)

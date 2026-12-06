@@ -566,7 +566,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
         while (true)
         {
             await using var check = await contexts.CreateDbContextAsync(Ct);
-            var again = await check.Jobs.Where(j => j.TargetId == resumed && j.State != JobState.Interrupted).ToListAsync(Ct);
+            // Only a finished job: one still running at the next stop is interrupted again and rightly resumed once more.
+            var again = await check.Jobs.Where(j => j.TargetId == resumed && (j.State == JobState.Succeeded || j.State == JobState.Failed)).ToListAsync(Ct);
             if (again.Count == 1)
             {
                 Assert.Equal(parameters.Replace(" ", "", StringComparison.Ordinal), again[0].Parameters.Replace(" ", "", StringComparison.Ordinal));
