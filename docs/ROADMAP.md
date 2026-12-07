@@ -394,11 +394,19 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 
 **Exit criteria:** The schedule of a channel with three blocks and mixed orders is identical for the same seed over 7 days (test). A tune-in at any time shows a frame within 1 s of the planned position (schedule position at the wall time, compared 2 to 5 s after the first frame; LIVE_TV "Planned position"), in both playback modes. Live HLS plays in Chromium and WebKit E2E across three program boundaries with different sources without a stall. Two viewers of one channel use one FFmpeg; 60 s after the last viewer no FFmpeg runs for the channel. A viewer below the channel rating does not see the channel in any list, guide or `now` call (404).
 
+## M7: Requests (Sonarr/Radarr)
+Request titles from Discover into Sonarr/Radarr the way Seerr does, with a standard and a 4K target per kind. A library can be filled by several instances (for example Sonarr and Sonarr 4K), so the owning instance of a title is found through the *arr entry paths, not through the library (supersedes the one-instance-per-library part of D20). Planned 2026-12-07 as two plans in sequence.
+
+- [ ] *arr request targets (instance, quality profile, root folder, tags, standard/4K, default per kind) and instance ownership per title through the *arr entry paths instead of one instance per library, every consumer migrated (deletion via *arr, `inArrMonitored`, `dateAdded`, webhook)
+- [ ] Requests from Discover: approval queue, per-user rights (request, request in 4K, advanced, auto-approve standard/4K), season dialog for series, status per quality (available, available in 4K, requested, downloading)
+
+**Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).
+
 ## Afterwards (own planning rounds)
 - Apps: iOS/macOS (SwiftUI, AVPlayer), Android/Android TV (Kotlin, Media3/ExoPlayer). Alternatively a shared Flutter codebase (see Q7).
 - New library types in this order: audiobooks (feature scope of audiobookshelf, including import) -> podcasts -> music -> comics/manga -> e-books.
 - More import sources: Jellyfin/Emby, Tautulli, Trakt, file (format of the data export).
-- Intro and credits detection without chapters (audio fingerprint, D131), downloads/offline, Chromecast/AirPlay (after the spike from D132), SyncPlay as the watch party of the player template, Overseerr integration, OIDC, e-mail/push notifications.
+- Intro and credits detection without chapters (audio fingerprint, D131), downloads/offline, Chromecast/AirPlay (after the spike from D132), SyncPlay as the watch party of the player template, OIDC, e-mail/push notifications.
 
 ## Backlog
 
