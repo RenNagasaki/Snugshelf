@@ -247,9 +247,9 @@ live player's programs list. Viewers see a changed track from one of the next pr
 
 - [x] Unit and integration tests: `ChannelAudioRuleTests`, `AudioPinApiTests`, `LiveTvParticipantTests`, `AudioPinSourceTests`, `AudioPinEngineTests`, `AudioPinDecideTests` green on both providers in a pipeline of the merged commit (origin/main pipeline of 2026-12-06 on `624d5ce`, `test:server:pg18` runs both providers)
 - [x] E2E `livetv-web.spec.ts` in every livetv project green (pin round trip in the schedule editor, no "Audio track" button for a non-editor) (same pipeline: both pin tests ran in `prefix-livetv`, `lan-livetv`, `prefix-livetv-webkit`, `lan-livetv-webkit`, none skipped)
-- [ ] By hand on `:edge`: a movie with two German tracks on a live HLS channel, pin the second track in the schedule editor; from the next program of the movie on, the second track plays
-- [ ] By hand on `:edge`: the same on a client stitching channel through the programs list button; a re-tune plays the pinned track
-- [ ] By hand: remove the pin ("Channel rule"); the channel rule's track plays again from one of the next programs
+- [x] By hand on `:edge`: a movie with two German tracks on a live HLS channel, pin the second track in the schedule editor; from the next program of the movie on, the second track plays (developer, 2026-12-07)
+- [x] By hand on `:edge`: the same on a client stitching channel through the programs list button; a re-tune plays the pinned track (developer, 2026-12-07)
+- [x] By hand: remove the pin ("Channel rule"); the channel rule's track plays again from one of the next programs (developer, 2026-12-07)
 - [ ] Known limits (D143): no viewer choice, no subtitle pins, no pin per show or season, the running program keeps its track
 
 ## 13. Integrations page (WebUI, plan `arr-web`)
