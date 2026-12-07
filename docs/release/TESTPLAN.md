@@ -259,8 +259,8 @@ edit, connection test, path mappings, webhook secret and URL, delete). WebUI onl
 migration. The success display of the connection test is covered only by unit tests (the E2E app container cannot
 reach a fake *arr), so the manual item below is the end-to-end proof.
 
-- [ ] Unit tests `web/src/pages/integrations.test.tsx`, `src/integrations/arrInstances.test.ts`, `webhookUrl.test.ts` green in a pipeline of the merged commit
-- [ ] E2E `integrations.spec.ts` in `prefix-integrations` and `lan-integrations` green and `a11y.spec.ts` with `admin/integrations` green in a pipeline of the merged commit
+- [x] Unit tests `web/src/pages/integrations.test.tsx`, `src/integrations/arrInstances.test.ts`, `webhookUrl.test.ts` green in a pipeline of the merged commit (origin/main pipeline of 2026-12-07 after the live HLS boundary merge: 19 + 13 + 2 tests green in `test:web`)
+- [x] E2E `integrations.spec.ts` in `prefix-integrations` and `lan-integrations` green and `a11y.spec.ts` with `admin/integrations` green in a pipeline of the merged commit (same pipeline, 2026-12-07: all five integrations cases green in both projects, "Seiten des Admins" green in `prefix-items` and `lan-items`)
 - [ ] By hand on `:edge` (mandatory before a tag): add the real Sonarr and Radarr in the WebUI, connection test green with every root folder mapped and present locally; create the webhook connection in *arr with the shown URL and secret, *arr's own `Test` button reaches Snugshelf
 
 ## Mixed states in parallel operation
