@@ -544,6 +544,10 @@ e2e:
     APP_PLATFORM: linux/amd64
     PLATFORM: linux/amd64
     LOCAL_IMAGE: snugshelf-ci:e2e-$CI_JOB_ID
+    # Uploads of 37 and 45 MB succeeded, logs and diag/ add ~4 MB, so one live HLS trace of ~36.6 MB still fits.
+    E2E_ARTIFACT_BUDGET: "40000000"
+    # Below the 40m job timeout, so a timed-out script still leaves time for after_script and the artifact upload.
+    RUNNER_SCRIPT_TIMEOUT: 34m
   script:
     # Load of the Docker endpoint that runs the app containers (plan 2026-12-02-pg18-diagnosis), stopped in after_script.
     - mkdir -p diag && tools/ci/docker-host-sampler.sh start diag/docker-host.tsv
@@ -582,12 +586,15 @@ e2e:
       tar -C web --exclude=node_modules --exclude=e2e-results -cf - . | docker exec -i "$RUNNER" sh -c 'mkdir -p /e2e/web && tar -C /e2e/web -xf -'
       docker exec "$RUNNER" npm ci --no-audit --no-fund --ignore-scripts
       set +e; docker exec "$RUNNER" npx playwright test; code=$?; set -e
-      docker cp "$RUNNER:/e2e/web/e2e-results" web/e2e-results || true
       exit $code
   after_script:
     - tools/ci/docker-host-sampler.sh stop diag/docker-host.tsv || true
+    # A larger upload is refused with 413 and loses every artifact: drop the largest traces first (dropped-traces.txt).
+    - docker exec -i "$RUNNER" node --input-type=module - /e2e/web/e2e-results "$E2E_ARTIFACT_BUDGET" < tools/verify/e2e-artifacts.mjs || true
+    - docker cp "$RUNNER:/e2e/web/e2e-results" web/e2e-results || true
     - docker logs "$APP_PREFIX" > web/e2e-prefix.log 2>&1 || true
     - docker logs "$APP_LAN" > web/e2e-lan.log 2>&1 || true
+    - du -sk web/e2e-results web/e2e-prefix.log web/e2e-lan.log diag || true
     - docker rm -f -v "$APP_PREFIX" "$APP_LAN" "$RUNNER" || true
     - docker rmi "$LOCAL_IMAGE" || true
   artifacts:

@@ -69,25 +69,25 @@ thread). A failing `e2e` job always keeps its evidence, so the next red run is j
 
 ## Acceptance criteria
 
-- [ ] `tools/verify/e2e-artifacts.mjs` with node tests: under budget nothing deleted; over budget the largest
+- [x] `tools/verify/e2e-artifacts.mjs` with node tests: under budget nothing deleted; over budget the largest
       `trace.zip` goes first (ties by path) and a smaller one stays once the budget holds; non-trace files over
       budget deleted nothing and reported; empty and missing folder exit 0; `attachments/*.json` never deleted; the
       stdin invocation (`node --input-type=module - <dir> <budget>`) works in a spawned process.
-- [ ] Job `e2e`: budget variable `"40000000"`, `RUNNER_SCRIPT_TIMEOUT: 34m`, trim and `docker cp` in `after_script` before the runner is removed,
+- [x] Job `e2e`: budget variable `"40000000"`, `RUNNER_SCRIPT_TIMEOUT: 34m`, trim and `docker cp` in `after_script` before the runner is removed,
       sizes printed; `tools/verify/ci-rules.test.mjs` green.
-- [ ] `web/e2e/liveBoundaryJudgment.ts` with `web/tests/live-boundary-judgment.test.ts`: run 1 shape in CI ->
+- [x] `web/e2e/liveBoundaryJudgment.ts` with `web/tests/live-boundary-judgment.test.ts`: run 1 shape in CI ->
       skip verdict naming the freeze; the same locally -> fail; page-only gap -> fail; two correction seeks outside a
       freeze -> fail naming both origins; missing media samples with continuing page ticks -> no freeze;
       recovery ending early -> a later failure is outside; one failing check inside and one outside a freeze -> fail; no gaps -> the
       old checks unchanged (pass and fail cases).
-- [ ] The boundary test uses it, attaches `recording.json` by path in every run (also on an early failure) and prints
+- [x] The boundary test uses it, attaches `recording.json` by path in every run (also on an early failure) and prints
       the `e2e boundary:` line; a local `prefix-livetv-webkit` chain run (includes `prefix-livetv`) is green and
       `e2e-results` holds one `recording*.json` per project.
-- [ ] Decision D144 in `docs/OPEN_QUESTIONS.md`. Docs: `web/e2e/livetv.CLAUDE.md` (spec bullet), `tools/CLAUDE.md` (script), `docs/DEPLOYMENT.md` (`e2e` row and
+- [x] Decision D144 in `docs/OPEN_QUESTIONS.md`. Docs: `web/e2e/livetv.CLAUDE.md` (spec bullet), `tools/CLAUDE.md` (script), `docs/DEPLOYMENT.md` (`e2e` row and
       the M6 boundary criterion row), `docs/features/LIVE_TV.md` (E2E bullet) describe the freeze rule and the evidence.
-- [ ] Reproduction ran as in Scope 5; the Backlog entry lists projects, iterations, image, counts per class and the
+- [x] Reproduction ran as in Scope 5; the Backlog entry lists projects, iterations, image, counts per class and the
       origins of every app-class failure; an app-class failure is reported to the developer before the merge.
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` for exactly the merged tree.
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` for exactly the merged tree.
 
 ## Post-merge checks
 

@@ -1,6 +1,6 @@
 ---
 title: "E2E: live HLS boundary test robust against host load, CI artifacts under the size limit"
-status: active
+status: done
 roadmap: none
 roadmap_reason: Test and CI stability fix outside the planned milestones (red origin/main e2e on e235cd2)
 claims: [web/e2e/livetv-livehls.spec.ts, web/e2e/liveBoundaryJudgment.ts, web/tests/live-boundary-judgment.test.ts, web/e2e/livetv.CLAUDE.md, .gitlab-ci.yml, tools/verify/e2e-artifacts.mjs, tools/verify/e2e-artifacts.test.mjs, tools/CLAUDE.md, docs/DEPLOYMENT.md, docs/features/LIVE_TV.md, docs/OPEN_QUESTIONS.md, docs/ROADMAP.md]

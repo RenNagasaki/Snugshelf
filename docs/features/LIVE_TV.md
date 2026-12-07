@@ -1473,7 +1473,10 @@ rules below. Code: `src/Snugshelf.Streaming/LiveTv/Runs/` (module notes in its `
   to live, a channel deleted while playing ends `gone`, in `<run>-livetv` (Chromium) and `<run>-livetv-webkit`. The
   servers run small live profiles (`1080p` key at 320x180, `720p` key at 256x144, 25 fps, `MaxActiveChannels` 2;
   `APP_LIVE_*` variables of the CI job `e2e`, the same values in `web/e2e/serve.mjs`), because the frozen
-  `createChannel` sends `profileKey` `1080p`.
+  `createChannel` sends `profileKey` `1080p`. Freeze rule of the boundary test (D144): when every failing check lies
+  inside a proven host freeze (a gap over 1 s of both the page's recorder tick and the test-process clock at the same
+  time, plus the recovery until playback runs at 0.9 of wall again, at most 30 s), CI skips it as `environment-freeze`;
+  locally, or with one failing check outside a freeze, it fails, and every run attaches `recording.json`.
   - Measured locally (2026-12-03, developer machine, not the reference hardware): Chromium cold start 2016 ms, worst
     tune-in deviation 131 ms, back to live 115 ms; WebKit cold start 1804 ms, worst 421 ms, back to live 307 ms. Spec
     durations about 4.5 min (Chromium) and 3 min (WebKit); the whole `prefix` chain 12.8 to 13.1 min. CI job `e2e`
