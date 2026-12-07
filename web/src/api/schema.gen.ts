@@ -265,7 +265,7 @@ export interface paths {
         put?: never;
         /**
          * Webhook of the Sonarr/Radarr webhook connection (On Import, On Rename, On Delete). HTTP Basic: any user name, the webhook secret as password.
-         * @description Queues a partial scan of the affected folders, debounced per folder (30 s). Paths outside all library folders of the instance are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.
+         * @description Queues a partial scan of the affected folders, debounced per folder (30 s). Paths outside the folders of every library of the instance's kind are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.
          */
         post: operations["arrWebhook"];
         delete?: never;
@@ -1332,7 +1332,7 @@ export interface paths {
         put?: never;
         /**
          * Create a library with one type and at least one folder.
-         * @description 400 library.name_invalid, library.type_unknown, library.folders_required, library.folder_invalid, library.folder_not_found, library.rating_country_invalid, library.scan_schedule_invalid, library.arr_instance_not_found. 409 library.folder_overlap.
+         * @description 400 library.name_invalid, library.type_unknown, library.folders_required, library.folder_invalid, library.folder_not_found, library.rating_country_invalid, library.scan_schedule_invalid. 409 library.folder_overlap.
          */
         post: operations["createLibrary"];
         delete?: never;
@@ -1710,13 +1710,13 @@ export interface paths {
         get: operations["getArrInstance"];
         /**
          * Change an instance. An empty apiKey keeps the stored one, pathMappings is the complete new list, kind is fixed.
-         * @description Errors as for create, plus 404 arr.not_found.
+         * @description Errors as for create, plus 404 arr.not_found. A change of baseUrl, pathMappings or removeEntryAfterDelete is an ownership change (D145): 409 cleanup.run_in_progress while a cleanup run holds its lock, or 409 with the code of a module that refuses it.
          */
         put: operations["updateArrInstance"];
         post?: never;
         /**
          * Remove an instance.
-         * @description 409 arr.instance_in_use while a library still uses it: unlink the libraries first (PUT /libraries/{id}).
+         * @description Its request targets go with it. 409 arr.unmonitor_pending while items deleted through it still have to be unmonitored, 409 cleanup.run_in_progress while a cleanup run holds its lock, 409 arr.instance_busy while a deletion through it is executing.
          */
         delete: operations["deleteArrInstance"];
         options?: never;
@@ -1734,7 +1734,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Connection test: version, kind and root folders with their mapped Snugshelf path.
+         * Connection test: version, kind, root folders with their mapped Snugshelf path, quality profiles, tags and the ownership summary (entries, entries under a library folder of the kind, entries without a fitting mapping).
          * @description Problems of the instance come back as success=false with code arr.unreachable, arr.unauthorized, arr.bad_response, arr.kind_mismatch or arr.api_key_unreadable.
          */
         post: operations["testArrInstance"];
@@ -1756,6 +1756,70 @@ export interface paths {
         /** Create a new webhook secret. The old one stops working at once. */
         post: operations["renewArrWebhookSecret"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/arr/libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per library with an *arr kind: the instances whose mapped root folders lie under or contain one of its folders (D145). A library without any is not *arr-managed.
+         * @description complete=false when an instance of the kind did not answer (its coverage is then unknown). Clips libraries have kind null and no instances.
+         */
+        get: operations["listArrLibraryCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/arr/{id}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a request target (quality profile, root folder, tags, standard or 4K) to an instance (D145).
+         * @description The profile, root folder and tags (the anime ones too) are checked live against the instance. Omitted values: minimumAvailability released, seriesType standard, seasonFolders and searchOnAdd true. A new default replaces the previous default of the same kind and quality. 400 arr.target_name_invalid, arr.target_name_taken, arr.target_profile_invalid, arr.target_root_invalid, arr.target_tag_invalid, arr.target_field_invalid (a field of the other kind); 404 arr.not_found; 409 arr.target_conflict; 502 arr.unreachable, arr.unauthorized, arr.bad_response, arr.api_key_unreadable. A root folder outside all library folders of the kind is accepted with the warning arr.target_root_outside_libraries.
+         */
+        post: operations["createArrRequestTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/arr/targets/{targetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a request target. version is required.
+         * @description The body is the complete target, checked as for create. 404 arr.target_not_found, 409 item.conflict for a stale version, other errors as for create.
+         */
+        put: operations["updateArrRequestTarget"];
+        post?: never;
+        /**
+         * Remove a request target.
+         * @description 404 arr.target_not_found.
+         */
+        delete: operations["deleteArrRequestTarget"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2378,7 +2442,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Leave DryRun. 409 cleanup.rule.history_baseline_missing, cleanup.rule.read_only_mount, cleanup.rule.arr_missing, cleanup.run_in_progress. */
+        /** Leave DryRun. 409 cleanup.rule.history_baseline_missing, cleanup.rule.read_only_mount, cleanup.rule.arr_missing (no *arr instance covers a library of the rule), cleanup.arr_unavailable (coverage unknown because an instance did not answer), cleanup.run_in_progress. */
         post: operations["armCleanupRule"];
         delete?: never;
         options?: never;
@@ -3231,12 +3295,82 @@ export interface components {
             pathMappings: components["schemas"]["PathMapping"][];
             removeEntryAfterDelete: boolean;
             hasWebhookSecret: boolean;
-            libraryIds: string[];
+            /** Format: date-time */
+            createdAt: string;
+            targets: components["schemas"]["ArrRequestTargetView"][];
+        };
+        /** @enum {unknown} */
+        ArrKind: "sonarr" | "radarr" | null;
+        ArrLibraryCoverageView: {
+            /** Format: uuid */
+            libraryId: string;
+            kind: null | components["schemas"]["ArrKind"];
+            instanceIds: string[];
+            complete: boolean;
+        };
+        /** @enum {unknown} */
+        ArrMinimumAvailability: "announced" | "inCinemas" | "released" | null;
+        ArrOwnershipSummary: {
+            /** Format: int32 */
+            entries: number | string;
+            /** Format: int32 */
+            underLibraries: number | string;
+            /** Format: int32 */
+            unmapped: number | string;
+        };
+        ArrRequestTargetInput: {
+            name: null | string;
+            is4K: null | boolean;
+            isDefault: null | boolean;
+            /** Format: int32 */
+            qualityProfileId: null | number | string;
+            rootFolderPath: null | string;
+            tags: null | (number | string)[];
+            minimumAvailability: null | components["schemas"]["ArrMinimumAvailability"];
+            seriesType: null | components["schemas"]["ArrSeriesType"];
+            seasonFolders: null | boolean;
+            /** Format: int32 */
+            animeQualityProfileId: null | number | string;
+            animeRootFolderPath: null | string;
+            animeTags: null | (number | string)[];
+            searchOnAdd: null | boolean;
+            /** Format: int64 */
+            version: null | number | string;
+        };
+        ArrRequestTargetView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            instanceId: string;
+            kind: components["schemas"]["ArrKind"];
+            name: string;
+            is4K: boolean;
+            isDefault: boolean;
+            /** Format: int32 */
+            qualityProfileId: number | string;
+            rootFolderPath: string;
+            tags: (number | string)[];
+            minimumAvailability: null | components["schemas"]["ArrMinimumAvailability"];
+            seriesType: null | components["schemas"]["ArrSeriesType"];
+            seasonFolders: null | boolean;
+            /** Format: int32 */
+            animeQualityProfileId: null | number | string;
+            animeRootFolderPath: null | string;
+            animeTags: (number | string)[];
+            searchOnAdd: boolean;
+            /** Format: int64 */
+            version: number | string;
+            warnings: string[];
             /** Format: date-time */
             createdAt: string;
         };
         /** @enum {unknown} */
-        ArrKind: "sonarr" | "radarr";
+        ArrSeriesType: "standard" | "daily" | "anime" | null;
+        ArrTestQualityProfile: {
+            /** Format: int32 */
+            id: number | string;
+            name: string;
+        };
         ArrTestResult: {
             success: boolean;
             code: null | string;
@@ -3244,12 +3378,20 @@ export interface components {
             appName: null | string;
             version: null | string;
             rootFolders: components["schemas"]["ArrTestRootFolder"][];
+            qualityProfiles: components["schemas"]["ArrTestQualityProfile"][];
+            tags: components["schemas"]["ArrTestTag"][];
+            ownership: null | components["schemas"]["ArrOwnershipSummary"];
         };
         ArrTestRootFolder: {
             path: string;
             accessible: boolean;
             localPath: null | string;
             localExists: boolean;
+        };
+        ArrTestTag: {
+            /** Format: int32 */
+            id: number | string;
+            label: string;
         };
         ArrWebhookOutcome: {
             eventType: string;
@@ -4427,8 +4569,6 @@ export interface components {
             folders: null | string[];
             ratingCountry: null | string;
             scanSchedule: null | string;
-            /** Format: uuid */
-            arrInstanceId: null | string;
             settings?: null | components["schemas"]["JsonObject"];
         };
         LibraryView: {
@@ -4438,8 +4578,6 @@ export interface components {
             type: string;
             ratingCountry: string;
             scanSchedule: null | string;
-            /** Format: uuid */
-            arrInstanceId: null | string;
             /** Format: date-time */
             historyBaselineAt: null | string;
             folders: components["schemas"]["LibraryFolderView"][];
@@ -4448,6 +4586,7 @@ export interface components {
             /** Format: uuid */
             deleteJobId: null | string;
             settings: components["schemas"]["JsonObject"];
+            arrKind: null | components["schemas"]["ArrKind"];
         };
         LivePlay: {
             /** Format: uuid */
@@ -10325,6 +10464,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     deleteArrInstance: {
@@ -10451,6 +10599,251 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ArrWebhookSecret"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listArrLibraryCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrLibraryCoverageView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createArrRequestTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrRequestTargetInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrRequestTargetView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateArrRequestTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrRequestTargetInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrRequestTargetView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteArrRequestTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

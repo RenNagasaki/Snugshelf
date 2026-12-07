@@ -54,8 +54,11 @@ public sealed record CleanupRunJobParameters(
 /// <summary>Parameter von <c>trash-purge</c>: ein Eintrag (<c>DELETE /cleanup/trash/{id}</c>) oder leer = nächtlich nach Frist.</summary>
 public sealed record TrashPurgeJobParameters(Guid? EntryId = null);
 
-/// <summary>Eine selbst gelöschte oder verschobene Datei (<c>CleanupCandidate.FilesDeleted</c>).</summary>
-public sealed record CleanupDeletedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null);
+/// <summary>
+/// Eine selbst gelöschte oder verschobene Datei (<c>CleanupCandidate.FilesDeleted</c>). <c>DeleteViaArr</c> records the owning
+/// instance and its *arr entry (D145), so later steps never resolve owners again.
+/// </summary>
+public sealed record CleanupDeletedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null, Guid? InstanceId = null, int? ArrEntryId = null);
 
 /// <summary>JSON von <c>CleanupCandidate.FilesDeleted</c>.</summary>
 public static class CleanupFiles

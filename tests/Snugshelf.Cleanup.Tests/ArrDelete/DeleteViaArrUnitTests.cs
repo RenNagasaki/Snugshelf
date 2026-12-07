@@ -2,6 +2,7 @@ using Snugshelf.Cleanup.Actions;
 using Snugshelf.Cleanup.Actions.DeleteViaArr;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 
 namespace Snugshelf.Cleanup.Tests.ArrDelete;
 
@@ -10,20 +11,42 @@ public sealed class DeleteViaArrUnitTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Library Library(Guid? arr) => new() { Name = "l", Type = "movies", ArrInstanceId = arr };
+    private static readonly Guid Instance = Guid.CreateVersion7();
 
-    private static CleanupArmContext Context(params Library[] libraries) =>
-        new(new CleanupRule { Name = "r", NameKey = "r", Action = CleanupAction.DeleteViaArr }, CleanupConditions.Parse("{}"), libraries, []);
+    /// <summary>Coverage as <see cref="IArrOwnership.GetLibraryCoverageAsync"/> reports it (system boundary: it asks *arr).</summary>
+    private sealed class FixedCoverage(params ArrLibraryCoverage[] rows) : IArrOwnership
+    {
+        public Task<IArrOwnershipSnapshot> LoadAsync(ArrKind kind, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    // Die Aktion braucht für CheckArmAsync weder DB noch *arr.
-    private static DeleteViaArrAction Action() => new(null!, null!, null!);
+        public Task<IReadOnlyList<ArrLibraryCoverage>> GetLibraryCoverageAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ArrLibraryCoverage>>(rows);
+    }
+
+    private static Library Library() => new() { Name = "l", Type = "movies" };
+
+    private static ArrLibraryCoverage Covered(Library library) => new(library.Id, ArrKind.Radarr, [Instance], true);
+
+    private static ArrLibraryCoverage Uncovered(Library library, bool complete = true) => new(library.Id, ArrKind.Radarr, [], complete);
+
+    private static Task<string?> ArmAsync(IArrOwnership coverage, params Library[] libraries) =>
+        new DeleteViaArrAction(null!, null!, coverage, null!).CheckArmAsync(
+            new CleanupArmContext(new CleanupRule { Name = "r", NameKey = "r", Action = CleanupAction.DeleteViaArr }, CleanupConditions.Parse("{}"), libraries, []), Ct);
 
     [Fact]
-    public async Task Arming_needs_an_arr_instance_on_every_library_of_the_rule()
+    public async Task Arming_needs_an_instance_covering_every_library_of_the_rule()
     {
-        Assert.Null(await Action().CheckArmAsync(Context(Library(Guid.CreateVersion7()), Library(Guid.CreateVersion7())), Ct));
-        Assert.Equal(CleanupErrors.RuleArrMissing, await Action().CheckArmAsync(Context(Library(Guid.CreateVersion7()), Library(null)), Ct));
-        Assert.Equal(CleanupErrors.RuleArrMissing, await Action().CheckArmAsync(Context(Library(null)), Ct));
+        Library a = Library(), b = Library();
+        Assert.Null(await ArmAsync(new FixedCoverage(Covered(a), Covered(b)), a, b));
+        // A covering instance decides even when another instance of the kind did not answer.
+        Assert.Null(await ArmAsync(new FixedCoverage(Covered(a) with { Complete = false }), a));
+        Assert.Equal(CleanupErrors.RuleArrMissing, await ArmAsync(new FixedCoverage(Covered(a), Uncovered(b)), a, b));
+        // Not covered and an instance silent: unknown, so retryable rather than missing.
+        Assert.Equal(CleanupErrors.ArrUnavailable, await ArmAsync(new FixedCoverage(Covered(a), Uncovered(b, complete: false)), a, b));
+        // A library that is certainly not covered wins over one that cannot be told.
+        Assert.Equal(CleanupErrors.RuleArrMissing, await ArmAsync(new FixedCoverage(Uncovered(a, complete: false), Uncovered(b)), a, b));
+        // No row (library unknown to coverage) or a type without *arr (clips).
+        Assert.Equal(CleanupErrors.RuleArrMissing, await ArmAsync(new FixedCoverage(), a));
+        Assert.Equal(CleanupErrors.RuleArrMissing, await ArmAsync(new FixedCoverage(new ArrLibraryCoverage(a.Id, null, [], true)), a));
     }
 
     [Fact]

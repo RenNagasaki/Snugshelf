@@ -59,6 +59,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ArrInstance> ArrInstances => Set<ArrInstance>();
 
+    public DbSet<ArrRequestTarget> ArrRequestTargets => Set<ArrRequestTarget>();
+
     public DbSet<Genre> Genres => Set<Genre>();
 
     public DbSet<ItemGenre> ItemGenres => Set<ItemGenre>();

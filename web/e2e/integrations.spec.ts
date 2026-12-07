@@ -83,9 +83,10 @@ test('Create: the form passes axe, the webhook panel shows secret and absolute U
   webhookUrl = await panel.getByRole('textbox', { name: 'Webhook URL' }).inputValue();
   expect(secret).toBe(body.webhookSecret);
   expect(webhookUrl).toBe(new URL(`api/v1/hooks/arr/${instanceId}`, String(baseURL)).href);
-  const row = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: created.name, exact: true }) });
-  await expect(row).toContainText(unreachableUrl);
-  await expect(row).toContainText('Sonarr');
+  const card = page.getByRole('article', { name: created.name, exact: true });
+  await expect(card).toContainText(unreachableUrl);
+  await expect(card).toContainText('Sonarr');
+  await expect(card).toContainText('No request target');
   await expectNoAxeViolations(page);
 
   const accepted = await callWebhook(request, secret);
@@ -131,8 +132,8 @@ test('Edit: rename with an empty API key field keeps the instance and its mappin
   await expect(page.getByText(`\u201c${renamed}\u201d saved.`)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('rowheader', { name: renamed, exact: true })).toBeVisible();
-  await expect(page.getByRole('rowheader', { name: created.name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: renamed, exact: true })).toBeVisible();
+  await expect(page.getByRole('article', { name: created.name, exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: /^Webhook for / })).toHaveCount(0);
   await page.getByRole('button', { name: `Edit: ${renamed}`, exact: true }).click();
   const again = page.getByRole('form', { name: `Edit ${renamed}` });
@@ -141,14 +142,14 @@ test('Edit: rename with an empty API key field keeps the instance and its mappin
   await again.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('Delete: confirmed, the row is gone after a reload', async () => {
+test('Delete: confirmed, the card is gone after a reload', async () => {
   await page.getByRole('button', { name: `Delete: ${renamed}`, exact: true }).click();
   await saved(page, () => page.getByRole('button', { name: `Delete ${renamed} for good`, exact: true }).click());
-  await expect(page.getByRole('rowheader', { name: renamed, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: renamed, exact: true })).toHaveCount(0);
   const listed = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/api/v1/integrations/arr'));
   await page.reload();
   const instances = (await (await listed).json()) as { id: string }[];
   expect(instances.map((i) => i.id)).not.toContain(instanceId);
   await expect(page.getByRole('button', { name: 'Add instance' })).toBeVisible();
-  await expect(page.getByRole('rowheader', { name: renamed, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: renamed, exact: true })).toHaveCount(0);
 });

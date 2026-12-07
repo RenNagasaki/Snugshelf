@@ -225,6 +225,88 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("ArrInstance", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ArrRequestTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AnimeQualityProfileId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AnimeRootFolderPath")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("AnimeTags")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("ArrInstanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Is4K")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("MinimumAvailability")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("QualityProfileId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RootFolderPath")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<bool>("SearchOnAdd")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("SeasonFolders")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SeriesType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrInstanceId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Kind", "Is4K" }, "IX_ArrRequestTarget_DefaultPerKind")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\"");
+
+                    b.ToTable("ArrRequestTarget", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ArrUnmonitorPending", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1931,9 +2013,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("ArrInstanceId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1972,8 +2051,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("ArrInstanceId");
 
                     b.ToTable("Library", (string)null);
                 });
@@ -2716,6 +2793,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("ArrOwnershipCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("BackdropEnabled")
                         .HasColumnType("boolean");
 
@@ -3144,6 +3224,15 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ArrRequestTarget", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
+                        .WithMany()
+                        .HasForeignKey("ArrInstanceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -3614,14 +3703,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.Library", b =>
-                {
-                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
-                        .WithMany()
-                        .HasForeignKey("ArrInstanceId")
-                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.LibraryFolder", b =>

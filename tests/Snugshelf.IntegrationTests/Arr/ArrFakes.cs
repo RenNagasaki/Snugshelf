@@ -23,11 +23,15 @@ internal static class ArrFixtures
     });
 
     public static string Read(string name) => File.ReadAllText(Path.Combine(Folder.Value, name));
+
+    public static bool Exists(string name) => File.Exists(Path.Combine(Folder.Value, name));
 }
 
 /// <summary>
 /// Spielt eine Sonarr- bzw. Radarr-Instanz unter <c>http://sonarr.test</c>/<c>http://radarr.test</c> aus den Fixtures nach.
 /// Prüft den Header <c>X-Api-Key</c> und zählt die Anfragen je Pfad (Massenabruf, Review GAP-7).
+/// Several instances (D145): every host starting with <c>radarr</c> or <c>sonarr</c> is served, e.g. <c>radarr4k.test</c>;
+/// <see cref="Scenarios"/> gives a host its own state and <see cref="DownHosts"/> takes a single host offline.
 /// </summary>
 internal sealed class FakeArrHandler : HttpMessageHandler
 {
@@ -49,6 +53,25 @@ internal sealed class FakeArrHandler : HttpMessageHandler
     /// </summary>
     public FakeArrScenario? Scenario { get; set; }
 
+    /// <summary>Per host (<c>radarr4k.test</c>): its own state, before <see cref="Scenario"/>.</summary>
+    public ConcurrentDictionary<string, FakeArrScenario> Scenarios { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Hosts that refuse connections while the others answer.</summary>
+    public ConcurrentDictionary<string, bool> DownHosts { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The four instances of the shared-folder fixtures (<c>tests/fixtures/arr/shared</c>): Radarr and Radarr 4K share
+    /// <c>/movies/Dune (2021)</c> (1080p file 511, 2160p file 611), Sonarr and Sonarr 4K share <c>/tv/One Piece</c>
+    /// (season 1 in Sonarr, season 2 in Sonarr 4K).
+    /// </summary>
+    public void UseSharedFolderFixtures()
+    {
+        foreach (var host in SharedHosts)
+            Scenarios[host + ".test"] = new FakeArrScenario(Path.Combine("shared", host));
+    }
+
+    public static readonly IReadOnlyList<string> SharedHosts = ["radarr", "radarr4k", "sonarr", "sonarr4k"];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -59,20 +82,23 @@ internal sealed class FakeArrHandler : HttpMessageHandler
         // Sonarr läuft im Test unter dem URL-Präfix /base: Der Client muss ihn behalten.
         var path = uri.AbsolutePath.StartsWith("/base/", StringComparison.Ordinal) ? uri.AbsolutePath["/base".Length..] : uri.AbsolutePath;
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        var logged = new ArrRequest(app, request.Method, path, uri.Query, body);
+        var logged = new ArrRequest(app, request.Method, path, uri.Query, body, uri.Host);
         Log.Enqueue(logged);
-        if (Down)
+        if (Down || DownHosts.ContainsKey(uri.Host))
             throw new HttpRequestException("Connection refused");
         if (!request.Headers.TryGetValues("X-Api-Key", out var keys) || keys.Single() != ApiKey)
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
-        if (Scenario is { } scenario && path is not ("/api/v3/system/status" or "/api/v3/rootfolder"))
+        var hostScenario = Scenarios.TryGetValue(uri.Host, out var own) ? own : Scenario;
+        if (hostScenario is { } scenario && !SharedResources.Contains(path))
             return scenario.Intercept?.Invoke(logged) ?? scenario.Handle(logged);
         if (Derived(app, path, uri.Query) is { } derived)
             return derived;
         var fixture = (app, path, uri.Query) switch
         {
             (_, "/api/v3/system/status", _) => $"{app}-system-status.json",
-            ("sonarr", "/api/v3/rootfolder", _) => "sonarr-rootfolder.json",
+            (_, "/api/v3/rootfolder", _) => $"{app}-rootfolder.json",
+            (_, "/api/v3/qualityprofile", "") => $"{app}-qualityprofile.json",
+            (_, "/api/v3/tag", "") => $"{app}-tag.json",
             ("sonarr", "/api/v3/series", _) => "sonarr-series.json",
             ("sonarr", "/api/v3/episodefile", "?seriesId=11") => "sonarr-episodefile-11.json",
             ("sonarr", "/api/v3/episodefile", _) => null,
@@ -91,6 +117,10 @@ internal sealed class FakeArrHandler : HttpMessageHandler
             Content = new StringContent(ArrFixtures.Read(fixture), Encoding.UTF8, "application/json"),
         };
     }
+
+    /// <summary>Answered from the top-level fixtures even when a scenario serves the host.</summary>
+    private static readonly HashSet<string> SharedResources =
+        ["/api/v3/system/status", "/api/v3/rootfolder", "/api/v3/qualityprofile", "/api/v3/tag"];
 
     /// <summary>
     /// Antworten, die sich aus den Listen-Fixtures ergeben (<c>IArrClient</c>, M4): <c>movie/{id}</c>, <c>series/{id}</c>,
@@ -121,9 +151,12 @@ internal sealed class FakeArrHandler : HttpMessageHandler
 }
 
 /// <summary>Eine protokollierte Anfrage an den Fake (Pfad ohne URL-Präfix, Query mit <c>?</c>).</summary>
-internal sealed record ArrRequest(string App, HttpMethod Method, string Path, string Query, string? Body)
+internal sealed record ArrRequest(string App, HttpMethod Method, string Path, string Query, string? Body, string Host = "")
 {
     public override string ToString() => $"{App} {Method} {Path}{Query}";
+
+    /// <summary>With the host, for tests with several instances of one kind.</summary>
+    public string WithHost => $"{Method} {Host}{Path}{Query}";
 }
 
 /// <summary>
@@ -137,15 +170,25 @@ internal sealed class FakeArrScenario
 {
     private readonly Lock _gate = new();
 
-    public JsonArray Movies { get; } = Load("radarr-movie.json");
+    /// <summary>State from <c>tests/fixtures/arr/{folder}</c>; a missing list file is an empty list.</summary>
+    public FakeArrScenario(string folder = "cleanup")
+    {
+        Movies = Load(folder, "radarr-movie.json");
+        MovieFiles = Load(folder, "radarr-moviefile.json");
+        Series = Load(folder, "sonarr-series.json");
+        Episodes = Load(folder, "sonarr-episode.json");
+        EpisodeFiles = Load(folder, "sonarr-episodefile.json");
+    }
 
-    public JsonArray MovieFiles { get; } = Load("radarr-moviefile.json");
+    public JsonArray Movies { get; }
 
-    public JsonArray Series { get; } = Load("sonarr-series.json");
+    public JsonArray MovieFiles { get; }
 
-    public JsonArray Episodes { get; } = Load("sonarr-episode.json");
+    public JsonArray Series { get; }
 
-    public JsonArray EpisodeFiles { get; } = Load("sonarr-episodefile.json");
+    public JsonArray Episodes { get; }
+
+    public JsonArray EpisodeFiles { get; }
 
     /// <summary>*arr-Präfix → lokaler Ordner (wie die Pfad-Mappings der Instanz), damit ein <c>DELETE</c> die Datei wirklich löscht.</summary>
     public Dictionary<string, string> Mappings { get; } = new(StringComparer.Ordinal);
@@ -155,7 +198,8 @@ internal sealed class FakeArrScenario
 
     public static JsonNode Fixture(string name) => JsonNode.Parse(ArrFixtures.Read(Path.Combine("cleanup", name)))!;
 
-    private static JsonArray Load(string name) => Fixture(name).AsArray();
+    private static JsonArray Load(string folder, string name) =>
+        ArrFixtures.Exists(Path.Combine(folder, name)) ? JsonNode.Parse(ArrFixtures.Read(Path.Combine(folder, name)))!.AsArray() : [];
 
     /// <summary>Lokaler Pfad einer *arr-Datei über <see cref="Mappings"/>.</summary>
     public string? Local(string? arrPath)
@@ -183,7 +227,7 @@ internal sealed class FakeArrScenario
             var query = System.Web.HttpUtility.ParseQueryString(request.Query);
             return (request.App, resource, request.Method.Method, id) switch
             {
-                ("radarr", "movie", "GET", null) => Ok(Filter(Movies, "tmdbId", query["tmdbId"])),
+                ("radarr", "movie", "GET", null) => Ok(WithMovieFile(Filter(Movies, "tmdbId", query["tmdbId"]))),
                 ("radarr", "movie", "GET", { } m) => Single(Movies, m),
                 ("radarr", "movie", "PUT", { } m) => Replace(Movies, m, request.Body, HttpStatusCode.Accepted),
                 ("radarr", "movie", "DELETE", { } m) => Remove(Movies, m, deleteFile: false),
@@ -221,6 +265,21 @@ internal sealed class FakeArrScenario
             foreach (var episode in Episodes.Where(e => (int)e!["episodeFileId"]! == oldId))
                 episode!["episodeFileId"] = (int)replacement["id"]!;
         }
+    }
+
+    /// <summary>Radarr <c>MovieResource.movieFile</c>: the file <c>movieFileId</c> names, from the current state.</summary>
+    private JsonArray WithMovieFile(JsonArray movies)
+    {
+        foreach (var movie in movies)
+        {
+            var fileId = (int?)movie!["movieFileId"] ?? 0;
+            var file = MovieFiles.FirstOrDefault(f => (int)f!["id"]! == fileId);
+            if (file is not null)
+                movie["movieFile"] = file.DeepClone();
+            else
+                movie.AsObject().Remove("movieFile");
+        }
+        return movies;
     }
 
     private static JsonArray Filter(JsonArray list, string field, string? value) =>

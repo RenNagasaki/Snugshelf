@@ -121,13 +121,13 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         var action = new ScriptedAction(CleanupAction.DeleteViaArr,
             _ => Task.FromResult(new CleanupStepResult(CleanupStep.FilesDeleted, [f.File])
             {
-                Unmonitor = new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Movie, ArrIds = "{\"movieId\":21}" },
+                Unmonitor = [new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Movie, ArrIds = "{\"movieId\":21}" }],
             }),
             async _ =>
             {
                 await using var db = await host.ContextAsync();
                 dutiesSeenInStep2 = await db.ArrUnmonitorPending.CountAsync(a => a.CandidateId == f.CandidateId, Ct);
-                return new CleanupStepResult(CleanupStep.Unmonitored, []) { UnmonitorDone = true };
+                return new CleanupStepResult(CleanupStep.Unmonitored, []) { UnmonitoredInstances = [arr.Id] };
             },
             _ => Task.FromResult(CleanupStepResult.Done));
 
@@ -264,7 +264,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
             await shutdown.CancelAsync();
             return new CleanupStepResult(CleanupStep.FilesDeleted, [f.File])
             {
-                Unmonitor = new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Movie, ArrIds = "{\"movieId\":21}" },
+                Unmonitor = [new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Movie, ArrIds = "{\"movieId\":21}" }],
             };
         });
 

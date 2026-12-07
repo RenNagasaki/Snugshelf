@@ -38,17 +38,20 @@ internal sealed class FakeProbe : IMediaProbe
     }
 }
 
-/// <summary>*arr-<c>dateAdded</c>-Ersatz: ein Abruf je Scan wird gezählt.</summary>
+/// <summary>*arr-<c>dateAdded</c>-Ersatz: records each lookup by kind with its folders, one per scan.</summary>
 internal sealed class FakeArrDates : IArrDateAdded
 {
     public ConcurrentDictionary<string, DateTimeOffset> Dates { get; } = new(StringComparer.Ordinal);
 
-    public int Calls;
+    public ConcurrentQueue<(ArrKind Kind, string[] Folders)> Calls { get; } = new();
 
-    public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(Guid arrInstanceId, CancellationToken cancellationToken)
+    public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
+        ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
     {
-        Interlocked.Increment(ref Calls);
-        return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(Dates, StringComparer.Ordinal));
+        Calls.Enqueue((kind, [.. libraryFolders]));
+        return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(
+            Dates.Where(d => libraryFolders.Any(f => d.Key.StartsWith(f + Path.DirectorySeparatorChar, StringComparison.Ordinal))),
+            StringComparer.Ordinal));
     }
 }
 

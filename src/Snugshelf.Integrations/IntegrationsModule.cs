@@ -18,6 +18,10 @@ public static class IntegrationsModule
         services.AddSingleton<IPathMapper, ArrPathMapper>();
         services.AddSingleton<ArrSecrets>();
         services.AddSingleton<ArrApi>();
+        services.AddSingleton<ArrInstanceConnections>();
+        services.AddSingleton<ArrLibraryFolders>();
+        services.AddSingleton<ArrEntryLoader>();
+        services.AddSingleton<IArrOwnership, ArrOwnershipService>();
         services.AddSingleton<ArrInstanceService>();
         services.AddSingleton<IArrDateAdded, ArrDateAdded>();
         services.AddSingleton<IArrClient, ArrClient>();

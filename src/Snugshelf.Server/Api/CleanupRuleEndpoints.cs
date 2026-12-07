@@ -49,7 +49,7 @@ public static class CleanupRuleEndpoints
             .Produces<CleanupPreview>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status501NotImplemented);
         rules.MapPost("/{id:guid}/arm", ArmAsync).WithName("armCleanupRule")
-            .WithSummary("Leave DryRun. 409 cleanup.rule.history_baseline_missing, cleanup.rule.read_only_mount, cleanup.rule.arr_missing, cleanup.run_in_progress.")
+            .WithSummary("Leave DryRun. 409 cleanup.rule.history_baseline_missing, cleanup.rule.read_only_mount, cleanup.rule.arr_missing (no *arr instance covers a library of the rule), cleanup.arr_unavailable (coverage unknown because an instance did not answer), cleanup.run_in_progress.")
             .Produces<CleanupRuleView>().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status501NotImplemented);
         rules.MapPost("/{id:guid}/disarm", DisarmAsync).WithName("disarmCleanupRule")

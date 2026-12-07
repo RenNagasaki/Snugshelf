@@ -52,16 +52,16 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
             .CountAsync(j => j.Kind == JobKinds.MetadataRefresh && j.TargetType == JobTargetTypes.Library && j.TargetId == libraryId, Ct);
     }
 
-    private static async Task<(HttpStatusCode Status, string? Code)> CreateAsync(ItemHost host, string type, object settings, Guid? arrInstanceId = null)
+    private static async Task<(HttpStatusCode Status, string? Code)> CreateAsync(ItemHost host, string type, object settings)
     {
         var folder = host.Folder(Guid.NewGuid().ToString("N"));
-        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "L", type, folders = new[] { folder }, settings, arrInstanceId });
+        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "L", type, folders = new[] { folder }, settings });
         return (response.StatusCode, response.IsSuccessStatusCode ? null : await ItemHost.CodeAsync(response));
     }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Clips_library_keeps_a_valid_default_and_refuses_other_settings_and_arr(DatabaseKind kind)
+    public async Task Clips_library_keeps_a_valid_default_and_refuses_other_settings(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
@@ -74,17 +74,8 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, LibraryTypeNames.Movies, new { defaultAgeRating = 16 }));
         Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, LibraryTypeNames.Clips, new { language = "de-DE" }));
 
-        // An *arr instance is refused on a clips library before its existence is checked; a movies library reports the unknown id.
-        var arr = Guid.NewGuid();
-        Assert.Equal((HttpStatusCode.BadRequest, "request.invalid"), await CreateAsync(host, LibraryTypeNames.Clips, new { }, arr));
-        Assert.Equal((HttpStatusCode.BadRequest, LibraryService.ArrInstanceNotFoundCode), await CreateAsync(host, LibraryTypeNames.Movies, new { }, arr));
-        var folders = library.Folders.Select(f => f.Path).ToArray();
-        var update = await host.SendAsync(HttpMethod.Put, $"/libraries/{library.Id}", new { name = "Filler", folders, arrInstanceId = arr });
-        Assert.Equal((HttpStatusCode.BadRequest, "request.invalid"), (update.StatusCode, await ItemHost.CodeAsync(update)));
-
         await using var context = await host.ContextAsync();
         Assert.Equal(1, await context.Libraries.CountAsync(Ct));
-        Assert.Null(await context.Libraries.Where(l => l.Id == library.Id).Select(l => l.ArrInstanceId).SingleAsync(Ct));
     }
 
     [Theory]

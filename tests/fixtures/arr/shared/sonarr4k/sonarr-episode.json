@@ -1,0 +1,58 @@
+[
+  {
+    "id": 8101,
+    "seriesId": 81,
+    "tvdbId": 9000101,
+    "episodeFileId": 0,
+    "seasonNumber": 1,
+    "episodeNumber": 1,
+    "title": "Romance Dawn",
+    "airDate": "1999-10-11",
+    "runtime": 24,
+    "hasFile": false,
+    "monitored": true,
+    "unverifiedSceneNumbering": false
+  },
+  {
+    "id": 8102,
+    "seriesId": 81,
+    "tvdbId": 9000102,
+    "episodeFileId": 0,
+    "seasonNumber": 1,
+    "episodeNumber": 2,
+    "title": "Enter the Great Swordsman",
+    "airDate": "1999-10-12",
+    "runtime": 24,
+    "hasFile": false,
+    "monitored": true,
+    "unverifiedSceneNumbering": false
+  },
+  {
+    "id": 8201,
+    "seriesId": 81,
+    "tvdbId": 9000201,
+    "episodeFileId": 821,
+    "seasonNumber": 2,
+    "episodeNumber": 1,
+    "title": "Rivals",
+    "airDate": "2000-10-11",
+    "runtime": 24,
+    "hasFile": true,
+    "monitored": true,
+    "unverifiedSceneNumbering": false
+  },
+  {
+    "id": 8202,
+    "seriesId": 81,
+    "tvdbId": 9000202,
+    "episodeFileId": 822,
+    "seasonNumber": 2,
+    "episodeNumber": 2,
+    "title": "Crossing",
+    "airDate": "2000-10-12",
+    "runtime": 24,
+    "hasFile": true,
+    "monitored": true,
+    "unverifiedSceneNumbering": false
+  }
+]

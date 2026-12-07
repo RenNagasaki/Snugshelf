@@ -1,4 +1,4 @@
-import type { LibraryView } from '../ui/libraries';
+import type { ArrCoverage, ArrLibraryCoverageView, LibraryView } from '../ui/libraries';
 import type { ConditionVocabulary } from './conditions';
 import vocabularyJson from './testVocabulary.json';
 import type { CleanupCandidateView, CleanupRuleView, CleanupRunView, KeepMarkView, TrashEntryView } from './model';
@@ -43,7 +43,7 @@ export function library(over: Partial<LibraryView> = {}): LibraryView {
     type: 'movies',
     ratingCountry: 'US',
     scanSchedule: null,
-    arrInstanceId: null,
+    arrKind: null,
     historyBaselineAt: null,
     folders: [],
     deletingAt: null,
@@ -55,7 +55,16 @@ export function library(over: Partial<LibraryView> = {}): LibraryView {
 
 export const movies = library();
 export const shows = library({ id: 'lib-2', name: 'Shows', type: 'shows' });
-export const arrMovies = library({ id: 'lib-3', name: 'Radarr movies', arrInstanceId: 'arr-1' });
+export const arrMovies = library({ id: 'lib-3', name: 'Radarr movies' });
+
+/** Answer of `GET /integrations/arr/libraries`: Radarr and Radarr 4K cover `arrMovies` only. */
+export const coverageList: ArrLibraryCoverageView[] = [
+  { libraryId: 'lib-1', kind: 'radarr', instanceIds: [], complete: true },
+  { libraryId: 'lib-2', kind: 'sonarr', instanceIds: [], complete: true },
+  { libraryId: 'lib-3', kind: 'radarr', instanceIds: ['arr-1', 'arr-4k'], complete: true },
+];
+
+export const coverageOf = (list: readonly ArrLibraryCoverageView[]): ArrCoverage => new Map(list.map((c) => [c.libraryId, c]));
 
 export function run(over: Partial<CleanupRunView> = {}): CleanupRunView {
   return {

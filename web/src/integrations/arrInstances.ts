@@ -3,7 +3,7 @@ import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 
-export type ArrKind = components['schemas']['ArrKind'];
+export type ArrKind = NonNullable<components['schemas']['ArrKind']>;
 export type ArrInstanceView = components['schemas']['ArrInstanceView'];
 export type ArrInstanceInput = components['schemas']['ArrInstanceInput'];
 export type ArrTestResult = components['schemas']['ArrTestResult'];
@@ -16,7 +16,7 @@ export const maxPathMappings = 50;
 
 export const arrInstancesKey = ['integrations', 'arr'] as const;
 
-/** The library form links and unlinks instances and invalidates only `['libraries']`, so this list is never fresh. */
+/** Target warnings follow library folders that other pages change, so this list is never fresh. */
 export function arrInstancesQuery(api: ApiClient) {
   return queryOptions({
     queryKey: arrInstancesKey,
@@ -106,4 +106,10 @@ export function toArrInput(draft: ArrDraft, editing: boolean): ArrInstanceInput 
 export function isDirty(draft: ArrDraft, instance: ArrInstanceView): boolean {
   const stored = toArrInput(draftFrom(instance), true);
   return JSON.stringify(toArrInput(draft, true)) !== JSON.stringify(stored);
+}
+
+// The generated enum allows null because LibraryView.arrKind is nullable; the server never sends an instance without a kind.
+export function instanceKind(instance: Pick<ArrInstanceView, 'kind'>): ArrKind {
+  if (instance.kind === null) throw new Error('arr instance without kind');
+  return instance.kind;
 }

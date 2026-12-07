@@ -35,6 +35,12 @@ public sealed class ServerSettings : Entity, IVersioned
     /// <summary>Playback of channels with <see cref="ChannelPlayback.Default"/>.</summary>
     public LiveTvPlayback LiveTvDefaultPlayback { get; set; } = LiveTvPlayback.ClientStitching;
 
+    /// <summary>
+    /// Set by the one-time upgrade step of D145 after it put rules depending on *arr ownership into DryRun;
+    /// <c>null</c> until then.
+    /// </summary>
+    public DateTimeOffset? ArrOwnershipCheckedAt { get; set; }
+
     /// <summary><c>null</c>, solange nie geändert.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 

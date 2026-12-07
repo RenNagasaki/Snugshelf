@@ -397,7 +397,7 @@ Simulated 24/7 channels from movies, series, seasons, episodes and playlists wit
 ## M7: Requests (Sonarr/Radarr)
 Request titles from Discover into Sonarr/Radarr the way Seerr does, with a standard and a 4K target per kind. A library can be filled by several instances (for example Sonarr and Sonarr 4K), so the owning instance of a title is found through the *arr entry paths, not through the library (supersedes the one-instance-per-library part of D20). Planned 2026-12-07 as two plans in sequence.
 
-- [ ] *arr request targets (instance, quality profile, root folder, tags, standard/4K, default per kind) and instance ownership per title through the *arr entry paths instead of one instance per library, every consumer migrated (deletion via *arr, `inArrMonitored`, `dateAdded`, webhook)
+- [x] *arr request targets (instance, quality profile, root folder, tags, standard/4K, default per kind) and instance ownership per title through the *arr entry paths instead of one instance per library, every consumer migrated (deletion via *arr, `inArrMonitored`, `dateAdded`, webhook)
 - [ ] Requests from Discover: approval queue, per-user rights (request, request in 4K, advanced, auto-approve standard/4K), season dialog for series, status per quality (available, available in 4K, requested, downloading)
 
 **Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).

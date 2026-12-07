@@ -154,9 +154,10 @@
           "days": "Ganze Tage von 0 bis 3650 eingeben."
         },
         "actionNotes": {
-          "arrMissing": "„Über Sonarr/Radarr löschen“ braucht an jeder gewählten Bibliothek eine *arr-Instanz.",
+          "arrMissing": "„Über Sonarr/Radarr löschen“ braucht für jede gewählte Bibliothek eine Sonarr/Radarr-Instanz, deren Root-Ordner sie abdeckt.",
           "trashDiskFree": "Der Papierkorb gibt keinen Platz frei und passt deshalb nicht zum Auslöser „Freier Platz“.",
           "arrReload": "Sonarr/Radarr verwaltet eine gewählte Bibliothek: es lädt die Datei sonst neu, außer beim Löschen über Sonarr/Radarr.",
+          "arrUnknown": "Eine Sonarr/Radarr-Instanz hat nicht geantwortet, deshalb ist offen, ob sie jede gewählte Bibliothek abdeckt. Beim Scharfschalten wird es erneut geprüft.",
           "template": "Die Vorlage schlägt vor: {{action}}."
         },
         "users": {
@@ -371,10 +372,10 @@
         "limits_invalid": "Die Grenzen je Lauf müssen 1 oder größer sein.",
         "history_baseline_missing": "Für Bedingungen zur Wiedergabe-Historie erst die Historie importieren oder bestätigen, dass es keine gibt.",
         "read_only_mount": "Ein Ordner der Bibliothek ist nur lesbar eingebunden, die Aktion kann dort nicht löschen.",
-        "arr_missing": "„Über Sonarr/Radarr löschen“ braucht eine *arr-Instanz an jeder Bibliothek der Regel.",
+        "arr_missing": "„Über Sonarr/Radarr löschen“ braucht für jede Bibliothek der Regel eine Sonarr/Radarr-Instanz, deren Root-Ordner ihre Ordner abdeckt. Prüfe unter Integrationen Instanzen und Pfadzuordnungen.",
         "no_library": "Der Regel ist keine Bibliothek geblieben, sie läuft nur noch als Probelauf.",
         "user_set_changed": "Die feste Auswahl der Benutzer hat sich geändert, die Regel läuft nur noch als Probelauf.",
-        "arr_changed": "Die *arr-Instanz einer Bibliothek hat sich geändert, die Regel läuft nur noch als Probelauf.",
+        "arr_changed": "Die Sonarr/Radarr-Einrichtung hat sich geändert, die Regel läuft nur noch als Probelauf. Prüfe sie und schalte sie wieder scharf.",
         "changed": "Die Regel wurde geändert und läuft wieder als Probelauf."
       },
       "run_not_found": "Diesen Lauf gibt es nicht.",

@@ -263,6 +263,22 @@ reach a fake *arr), so the manual item below is the end-to-end proof.
 - [x] E2E `integrations.spec.ts` in `prefix-integrations` and `lan-integrations` green and `a11y.spec.ts` with `admin/integrations` green in a pipeline of the merged commit (same pipeline, 2026-12-07: all five integrations cases green in both projects, "Seiten des Admins" green in `prefix-items` and `lan-items`)
 - [ ] By hand on `:edge` (mandatory before a tag): add the real Sonarr and Radarr in the WebUI, connection test green with every root folder mapped and present locally; create the webhook connection in *arr with the shown URL and secret, *arr's own `Test` button reaches Snugshelf
 
+## 14. *arr request targets and ownership by path (plan `arr-request-targets`, D145)
+
+What goes live on `:edge`: several instances per kind, request targets (quality profile, root folder, tags, standard
+or 4K, one default per kind and quality) on the integrations page, the coverage route `GET /integrations/arr/libraries`
+instead of the library's instance select, and ownership by path for `DeleteViaArr`, `inArrMonitored`, `dateAdded` and
+the webhook. Migration `ArrRequestTargets` drops `Library.ArrInstanceId` (after going live only reversible by a
+restore) and rewrites the `FilesDeleted` of unfinished `DeleteViaArr` candidates; the first start puts every armed
+rule that depends on *arr into DryRun once.
+
+- [ ] Automated tests green in a pipeline of the merged commit: `ArrOwnershipResolverTests`, `ArrOwnershipTests`, `ArrTargetTests`, `ArrInstanceChangeTests`, `DeleteViaArrOwnershipTests`, `CleanupArrOwnershipTests`, `CleanupArrUpgradeStepTests`, `ArrOwnershipUpgradeTests` (both providers, incl. `The_bundled_sqlite_orders_json_group_array`), web `targets.test.ts` and `integrations.test.tsx`
+- [ ] By hand on `:edge`: two instances per kind (Sonarr + Sonarr 4K, Radarr + Radarr 4K); the connection test of each shows its root folders, profiles, tags and the ownership summary (entries, entries under a library folder, entries without a fitting mapping) with plausible counts; `GET /integrations/arr/libraries` lists both instances of the kind for the libraries they fill
+- [ ] By hand on `:edge`: request targets per instance, one standard and one 4K default per kind; the page shows no default warning afterwards
+- [ ] Not checkable in parallel operation, by hand before arming `DeleteViaArr` for real: a title folder both instances of a kind hold (1080p from Sonarr, 2160p from Sonarr 4K); a `MediaVersion` rule on the 2160p version deletes and unmonitors only through the 4K instance, the 1080p file and its entry in the standard instance stay untouched
+- [ ] By hand on the first `:edge` with this migration: every armed rule with `DeleteViaArr` or `inArrMonitored` is in DryRun with reason `cleanup.rule.arr_changed` and one admin notice per rule; a restart does not reset rules armed again afterwards
+- [ ] Rollback known, not exercised: `Down` cannot restore the library links; going back = pin the old digest + `db restore` of the backup the start wrote before the migration (a `pre-restore` archive of the current state is written by the restore)
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.
@@ -272,7 +288,7 @@ Who reads and writes what from the rollout on. There is no Snugshelf "old" (empt
 | Snugshelf -> media | all library folders (scan, ffprobe, playback) | nothing: mounts read-only, file actions cannot be armed there | `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions` | First scan and ffprobe read from the same disks as Plex: start the first scan outside peak hours |
 | Snugshelf -> Plex | libraries, history, `/status/sessions`, accounts via plex.tv, only `GET` | nothing | `PlexReadOnlyTests` (section 5, not yet run on the state) | The Plex token has full rights, Snugshelf stores it. Before creating the source the test must be green in the pipeline of the candidate |
 | Plex -> media | as before | as before | - | `.snugshelf-trash` appears only with `MoveToTrash`, never in DryRun |
-| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored` | only `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaArr`), never in DryRun | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
+| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored`, one bulk list per instance for ownership (D145), profiles, root folders and tags for request targets | only `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaArr`) through the owning instance, never in DryRun | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`, `DeleteViaArrOwnershipTests.A_version_in_a_shared_folder_is_deleted_and_unmonitored_only_through_its_owner` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
 | Sonarr/Radarr -> Snugshelf | - | webhook (in addition to the Plex connector) | `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored` | If Snugshelf is not reachable, *arr reports the connector as faulty. This does not touch the Plex connector (check by hand when creating it) |
 | existing deletion tool -> media | - | keeps deleting | Scan: `CleanupScanTests.Self_deleted_files_are_removed_at_once_without_mass_loss`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change` | Snugshelf sees deletions as `MissingSince`. A large wave of deletions can trigger the mass-loss protection (scan aborts without change, admin notice) |
 | GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |

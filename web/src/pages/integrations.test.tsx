@@ -8,6 +8,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import type { ArrInstanceView, ArrTestResult } from '../integrations/arrInstances';
+import type { ArrRequestTargetView } from '../integrations/targets';
 import * as integrations from '../routes/integrations';
 import { AdminIntegrationsPage } from './integrations';
 
@@ -36,18 +37,13 @@ function instance(over: Partial<ArrInstanceView> = {}): ArrInstanceView {
     pathMappings: [],
     removeEntryAfterDelete: false,
     hasWebhookSecret: true,
-    libraryIds: [],
     createdAt: '2026-12-01T00:00:00Z',
+    targets: [],
     ...over,
   };
 }
 
-const libraries = [
-  { id: 'lib-s', name: 'Shows' },
-  { id: 'lib-m', name: 'Movies' },
-];
-
-/** Fake API: list and libraries by default, everything else from `handler`, recorded in `calls`. */
+/** Fake API: the instance list by default, everything else from `handler`, recorded in `calls`. */
 function fakeApi(list: readonly ArrInstanceView[], handler: Handler = () => undefined) {
   const calls: Call[] = [];
   const fetch = async (request: Request) => {
@@ -58,7 +54,6 @@ function fakeApi(list: readonly ArrInstanceView[], handler: Handler = () => unde
     const answer = await handler(call);
     if (answer !== undefined) return answer;
     if (call.method === 'GET' && path === '/api/v1/integrations/arr') return json(list);
-    if (call.method === 'GET' && path === '/api/v1/libraries') return json(libraries);
     return problem('request.not_implemented', 501);
   };
   return { calls, fetch };
@@ -161,7 +156,7 @@ describe('create an instance', () => {
     cleanup();
 
     renderPage([instance({ id: 'arr-new' })], undefined, first.client);
-    expect(await screen.findByRole('row', { name: /^Sonarr/ })).toBeDefined();
+    expect(await screen.findByRole('article', { name: 'Sonarr' })).toBeDefined();
     expect(screen.queryByDisplayValue('whs_secret_123')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Webhook for Sonarr' })).toBeNull();
   });
@@ -276,6 +271,9 @@ describe('connection test', () => {
       { path: '/anime', accessible: true, localPath: null, localExists: false },
       { path: '/kids', accessible: false, localPath: '/media/kids', localExists: false },
     ],
+    qualityProfiles: [],
+    tags: [],
+    ownership: null,
   };
 
   it('locks the button while the test runs and then shows version and root folders with their markers', async () => {
@@ -324,7 +322,7 @@ describe('connection test', () => {
     expect(screen.getByText('Found: Radarr 5.2.6')).toBeDefined();
   });
 
-  it('drops the result of a row when its edit form opens', async () => {
+  it('drops the result of a card when its edit form opens', async () => {
     renderPage([instance()], (call) => (call.path.endsWith('/test') ? json(success) : undefined));
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection: Sonarr' }));
     expect(await screen.findByText('Connected: Sonarr 4.0.11.2680')).toBeDefined();
@@ -352,17 +350,16 @@ describe('renew and delete', () => {
     expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/integrations/arr/arr-1/webhook-secret', body: undefined }]);
   });
 
-  it('names the linked libraries when the server refuses with arr.instance_in_use', async () => {
-    renderPage([instance({ libraryIds: ['lib-s'] })], (call) => (call.method === 'DELETE' ? problem('arr.instance_in_use', 409) : undefined));
-    const row = await screen.findByRole('row', { name: /^Sonarr/ });
-    expect(await within(row).findByRole('link', { name: 'Shows' })).toBeDefined();
-    fireEvent.click(within(row).getByRole('button', { name: 'Delete: Sonarr' }));
-    fireEvent.click(within(row).getByRole('button', { name: 'Delete Sonarr for good' }));
-    expect((await within(row).findByRole('alert')).textContent).toBe('Libraries still use this instance. Unlink the libraries first.');
-    expect(within(row).getByText('Linked libraries: Shows')).toBeDefined();
+  it('shows the arr.instance_busy text in the card when a cleanup run still deletes through the instance', async () => {
+    renderPage([instance()], (call) => (call.method === 'DELETE' ? problem('arr.instance_busy', 409) : undefined));
+    const card = await screen.findByRole('article', { name: 'Sonarr' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Delete: Sonarr' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Delete Sonarr for good' }));
+    expect((await within(card).findByRole('alert')).textContent).toBe('A cleanup run is still deleting files through this instance. Delete it once the run is done.');
+    expect(screen.queryByText('server text')).toBeNull();
   });
 
-  it('removes the row after a 204', async () => {
+  it('removes the card after a 204', async () => {
     let list = [instance()];
     const api = fakeApi([], (call) => {
       if (call.method === 'GET' && call.path === '/api/v1/integrations/arr') return json(list);
@@ -400,7 +397,295 @@ describe('admin guard', () => {
     renderComponent(routeComponent, servicesFor(api.fetch), newClient());
     expect(await screen.findByRole('heading', { name: 'Integrations' })).toBeDefined();
     await waitFor(() => {
-      expect(screen.getByRole('row', { name: /^Sonarr/ })).toBeDefined();
+      expect(screen.getByRole('article', { name: 'Sonarr' })).toBeDefined();
     });
+  });
+});
+
+function target(over: Partial<ArrRequestTargetView> = {}): ArrRequestTargetView {
+  return {
+    id: 't-hd',
+    instanceId: 'arr-r',
+    kind: 'radarr',
+    name: 'HD',
+    is4K: false,
+    isDefault: false,
+    qualityProfileId: 4,
+    rootFolderPath: '/movies',
+    tags: [],
+    minimumAvailability: 'released',
+    seriesType: null,
+    seasonFolders: null,
+    animeQualityProfileId: null,
+    animeRootFolderPath: null,
+    animeTags: [],
+    searchOnAdd: true,
+    version: 7,
+    warnings: [],
+    createdAt: '2026-12-07T00:00:00Z',
+    ...over,
+  };
+}
+
+const radarr = (over: Partial<ArrInstanceView> = {}) => instance({ id: 'arr-r', kind: 'radarr', name: 'Radarr', baseUrl: 'http://radarr:7878', ...over });
+
+const tested: ArrTestResult = {
+  success: true,
+  code: null,
+  message: null,
+  appName: 'Radarr',
+  version: '5.2.6',
+  rootFolders: [
+    { path: '/movies', accessible: true, localPath: '/media/movies', localExists: true },
+    { path: '/movies-uhd', accessible: true, localPath: '/media/movies-uhd', localExists: true },
+  ],
+  qualityProfiles: [
+    { id: 4, name: 'HD-1080p' },
+    { id: 5, name: 'Ultra-HD' },
+  ],
+  tags: [
+    { id: 3, label: 'kids' },
+    { id: 8, label: 'request' },
+  ],
+  ownership: { entries: 3, underLibraries: 2, unmapped: 1 },
+};
+
+const optionTexts = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent);
+
+async function openTargets(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Edit: ${name}` }));
+  return { form: screen.getByRole('form', { name: `Edit ${name}` }), section: screen.getByRole('region', { name: 'Request targets' }) };
+}
+
+describe('instance cards and default banners', () => {
+  it('shows badges per card and warns about a kind without a standard default, with an info for a missing 4K default', async () => {
+    renderPage([
+      radarr({ targets: [target({ isDefault: true })] }),
+      radarr({ id: 'arr-r4', name: 'Radarr 4K', baseUrl: 'http://radarr4k:7878', targets: [target({ id: 't-uhd', instanceId: 'arr-r4', name: 'UHD', is4K: true })] }),
+      instance(),
+    ]);
+    const tagsOf = (card: HTMLElement) => Array.from(card.querySelectorAll('.arr-card-head .tag'), (tag) => tag.textContent);
+    const hd = await screen.findByRole('article', { name: 'Radarr' });
+    expect(tagsOf(hd)).toEqual(['Standard (Default)']);
+    expect(within(hd).getByRole('list', { name: 'Request targets' }).textContent).toBe('HD Standard (Default)');
+    expect(within(hd).getByText('http://radarr:7878')).toBeDefined();
+    expect(tagsOf(screen.getByRole('article', { name: 'Radarr 4K' }))).toEqual(['4K']);
+    expect(tagsOf(screen.getByRole('article', { name: 'Sonarr' }))).toEqual(['No request target']);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Sonarr has no default request target for standard quality, so requests have nowhere to go yet. Add a target and make it the default.',
+    );
+    expect(screen.getByRole('status').textContent).toBe('Radarr has 4K request targets, but none is the 4K default. 4K requests have nowhere to go until one is.');
+  });
+
+  it('shows no banner when every kind with instances has its defaults', async () => {
+    renderPage([radarr({ targets: [target({ isDefault: true }), target({ id: 't-uhd', name: 'UHD', is4K: true, isDefault: true })] })]);
+    const card = await screen.findByRole('article', { name: 'Radarr' });
+    expect(Array.from(card.querySelectorAll('.arr-card-head .tag'), (tag) => tag.textContent)).toEqual(['Standard (Default)', '4K (Default)']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('request target editor', () => {
+  it('keeps profile, root folder and tags disabled until a successful test, then sends the chosen values', async () => {
+    let list = [radarr()];
+    const { calls } = renderPage([], (call) => {
+      if (call.method === 'GET' && call.path === '/api/v1/integrations/arr') return json(list);
+      if (call.path === '/api/v1/integrations/arr/arr-r/test') return json(tested);
+      if (call.method === 'POST' && call.path === '/api/v1/integrations/arr/arr-r/targets') {
+        const created = target({ id: 't-new', name: 'Kids HD', isDefault: true, tags: [3] });
+        list = [radarr({ targets: [created] })];
+        return json(created, 201);
+      }
+      return undefined;
+    });
+    const { form, section } = await openTargets('Radarr');
+    expect(within(section).getByText('No request target yet.')).toBeDefined();
+    fireEvent.click(within(section).getByRole('button', { name: 'Add request target' }));
+    const editor = within(section).getByRole('form', { name: 'New request target' });
+    expect(within(editor).getByLabelText<HTMLSelectElement>('Quality profile').disabled).toBe(true);
+    expect(within(editor).getByLabelText<HTMLSelectElement>('Root folder').disabled).toBe(true);
+    expect(within(editor).getByRole<HTMLFieldSetElement>('group', { name: 'Tags' }).disabled).toBe(true);
+    expect(within(editor).getByText('Test the connection to choose quality profile, root folder and tags.')).toBeDefined();
+    expect(within(editor).getByLabelText<HTMLSelectElement>('Minimum availability').value).toBe('released');
+    expect(within(editor).queryByLabelText('Series type')).toBeNull();
+    expect(within(editor).queryByLabelText('Quality profile for anime')).toBeNull();
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Test connection: Radarr' }));
+    await waitFor(() => {
+      expect(within(editor).getByLabelText<HTMLSelectElement>('Quality profile').disabled).toBe(false);
+    });
+    expect(within(editor).queryByText('Test the connection to choose quality profile, root folder and tags.')).toBeNull();
+    expect(optionTexts(within(editor).getByLabelText('Quality profile'))).toEqual(['Choose …', 'HD-1080p', 'Ultra-HD']);
+    expect(optionTexts(within(editor).getByLabelText('Root folder'))).toEqual(['Choose …', '/movies', '/movies-uhd']);
+    type('Target name', ' Kids HD ', editor);
+    fireEvent.change(within(editor).getByLabelText('Quality profile'), { target: { value: '4' } });
+    fireEvent.change(within(editor).getByLabelText('Root folder'), { target: { value: '/movies' } });
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'kids' }));
+    fireEvent.change(within(editor).getByLabelText('Minimum availability'), { target: { value: 'inCinemas' } });
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'Default for this quality' }));
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save request target' }));
+
+    expect(await within(section).findByText('Kids HD')).toBeDefined();
+    expect(within(section).queryByRole('form', { name: 'New request target' })).toBeNull();
+    expect(writes(calls).filter((c) => c.path.endsWith('/targets'))).toEqual([
+      {
+        method: 'POST',
+        path: '/api/v1/integrations/arr/arr-r/targets',
+        body: {
+          name: 'Kids HD',
+          is4K: false,
+          isDefault: true,
+          qualityProfileId: 4,
+          rootFolderPath: '/movies',
+          tags: [3],
+          minimumAvailability: 'inCinemas',
+          seriesType: null,
+          seasonFolders: null,
+          animeQualityProfileId: null,
+          animeRootFolderPath: null,
+          animeTags: null,
+          searchOnAdd: true,
+          version: null,
+        },
+      },
+    ]);
+  });
+
+  it('a failed test leaves the dropdowns disabled', async () => {
+    renderPage([radarr()], (call) =>
+      call.path.endsWith('/test') ? json({ ...tested, success: false, code: 'arr.unauthorized', qualityProfiles: [], tags: [], rootFolders: [] }) : undefined,
+    );
+    const { form, section } = await openTargets('Radarr');
+    fireEvent.click(within(section).getByRole('button', { name: 'Add request target' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Test connection: Radarr' }));
+    expect(await within(form).findByText('The *arr instance rejects the API key.')).toBeDefined();
+    expect(within(section).getByLabelText<HTMLSelectElement>('Quality profile').disabled).toBe(true);
+  });
+
+  it('checks name, profile and root folder locally with the API texts and sends nothing', async () => {
+    const { calls } = renderPage([radarr()]);
+    const { section } = await openTargets('Radarr');
+    fireEvent.click(within(section).getByRole('button', { name: 'Add request target' }));
+    const editor = within(section).getByRole('form', { name: 'New request target' });
+    expect(within(editor).queryByText('The name must be 1 to 200 characters long.')).toBeNull();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save request target' }));
+    const errorOf = (label: string) => within(editor).getByLabelText(label).closest('.field')?.querySelector('.error')?.textContent;
+    expect(errorOf('Target name')).toBe('The name must be 1 to 200 characters long.');
+    expect(errorOf('Quality profile')).toBe('The instance does not know this quality profile. Test the connection and choose again.');
+    expect(errorOf('Root folder')).toBe('The instance does not know this root folder. Test the connection and choose again.');
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it('says that the instance keeps one quality per title when it gets a target of the second quality', async () => {
+    renderPage([radarr({ targets: [target({ isDefault: true })] })]);
+    const { section } = await openTargets('Radarr');
+    fireEvent.click(within(section).getByRole('button', { name: 'Add request target' }));
+    const editor = within(section).getByRole('form', { name: 'New request target' });
+    expect(within(editor).queryByRole('note')).toBeNull();
+    fireEvent.change(within(editor).getByLabelText('Quality'), { target: { value: '4k' } });
+    expect(within(editor).getByRole('note').textContent).toBe(
+      'This instance already has a Standard target. It keeps only one quality of a title at a time: a request in the other quality for a title it already has changes that title’s quality profile.',
+    );
+  });
+
+  it('edits a Sonarr target with its version and its series fields, and shows arr.target_name_taken at the name', async () => {
+    const stored = target({
+      id: 't-tv',
+      instanceId: 'arr-1',
+      kind: 'sonarr',
+      name: 'TV',
+      isDefault: true,
+      qualityProfileId: 9,
+      rootFolderPath: '/tv',
+      tags: [8],
+      minimumAvailability: null,
+      seriesType: 'standard',
+      seasonFolders: true,
+      animeQualityProfileId: 5,
+      version: 12,
+    });
+    const { calls } = renderPage([instance({ targets: [stored] })], (call) => (call.method === 'PUT' ? problem('arr.target_name_taken', 409) : undefined));
+    const { section } = await openTargets('Sonarr');
+    fireEvent.click(within(section).getByRole('button', { name: 'Edit request target: TV' }));
+    const editor = within(section).getByRole('form', { name: 'Edit request target TV' });
+    const profile = within(editor).getByLabelText<HTMLSelectElement>('Quality profile');
+    expect(profile.disabled).toBe(true);
+    expect(profile.value).toBe('9');
+    expect(optionTexts(within(editor).getByLabelText('Quality profile for anime'))).toEqual(['Same as above', '5']);
+    expect(within(editor).queryByLabelText('Minimum availability')).toBeNull();
+    type('Target name', 'Anime', editor);
+    fireEvent.change(within(editor).getByLabelText('Series type'), { target: { value: 'anime' } });
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'Season folders' }));
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save request target' }));
+
+    const alert = await within(editor).findByRole('alert');
+    expect(alert.textContent).toBe('This instance already has a request target with this name.');
+    expect(alert.closest('.field')?.querySelector('input')).toBe(within(editor).getByLabelText('Target name'));
+    expect(writes(calls)).toEqual([
+      {
+        method: 'PUT',
+        path: '/api/v1/integrations/arr/targets/t-tv',
+        body: {
+          name: 'Anime',
+          is4K: false,
+          isDefault: true,
+          qualityProfileId: 9,
+          rootFolderPath: '/tv',
+          tags: [8],
+          minimumAvailability: null,
+          seriesType: 'anime',
+          seasonFolders: false,
+          animeQualityProfileId: 5,
+          animeRootFolderPath: null,
+          animeTags: [],
+          searchOnAdd: true,
+          version: 12,
+        },
+      },
+    ]);
+  });
+
+  it('deletes a target after the confirmation and shows the root folder warning of a target', async () => {
+    let list = [radarr({ targets: [target({ warnings: ['arr.target_root_outside_libraries'] })] })];
+    const { calls } = renderPage([], (call) => {
+      if (call.method === 'GET' && call.path === '/api/v1/integrations/arr') return json(list);
+      if (call.method === 'DELETE') {
+        list = [radarr()];
+        return new Response(null, { status: 204 });
+      }
+      return undefined;
+    });
+    const { section } = await openTargets('Radarr');
+    expect(within(section).getByText('The root folder lies in no library folder: Snugshelf will not find what lands there.')).toBeDefined();
+    fireEvent.click(within(section).getByRole('button', { name: 'Delete request target: HD' }));
+    expect(writes(calls)).toEqual([]);
+    fireEvent.click(within(section).getByRole('button', { name: 'Delete request target HD for good' }));
+    expect(await within(section).findByText('No request target yet.')).toBeDefined();
+    expect(writes(calls)).toEqual([{ method: 'DELETE', path: '/api/v1/integrations/arr/targets/t-hd', body: undefined }]);
+  });
+
+  it('a new instance offers targets only after saving', async () => {
+    renderPage([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add instance' }));
+    expect(screen.getByText('Request targets can be added once the instance is saved.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Add request target' })).toBeNull();
+  });
+});
+
+describe('ownership summary in the test result', () => {
+  it('shows entries, entries under a library folder and unmapped ones, with a hint for the unmapped', async () => {
+    renderPage([radarr()], (call) => (call.path.endsWith('/test') ? json(tested) : undefined));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection: Radarr' }));
+    const table = await screen.findByRole('table', { name: 'Entries' });
+    expect(within(table).getAllByRole('row').map((row) => row.textContent)).toEqual(['Entries in total3', 'Under a library folder2', 'Outside the libraries or without a fitting path mapping1']);
+    expect(screen.getByText('Snugshelf cannot match these entries to a file. If they belong to a library, add the missing path mapping. While such an entry has the same id as a title, the title\'s owner stays unknown and rules through *arr do not act on it.')).toBeDefined();
+  });
+
+  it('no hint when every entry has a mapping', async () => {
+    renderPage([radarr()], (call) => (call.path.endsWith('/test') ? json({ ...tested, ownership: { entries: 2, underLibraries: 2, unmapped: 0 } }) : undefined));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection: Radarr' }));
+    expect(await screen.findByRole('table', { name: 'Entries' })).toBeDefined();
+    expect(screen.queryByText('Snugshelf cannot match these entries to a file. If they belong to a library, add the missing path mapping. While such an entry has the same id as a title, the title\'s owner stays unknown and rules through *arr do not act on it.')).toBeNull();
   });
 });

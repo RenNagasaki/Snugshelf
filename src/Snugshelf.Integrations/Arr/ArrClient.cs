@@ -8,7 +8,7 @@ namespace Snugshelf.Integrations.Arr;
 
 /// <summary>
 /// <see cref="IArrClient"/> über <see cref="ArrApi"/> (M4 Welle 0b). Lädt je Aufruf Instanz, Verbindung und Pfad-Mappings
-/// (<see cref="ArrInstanceService.LoadTargetAsync"/>), bildet <see cref="ArrApiException"/> auf <see cref="ArrCallStatus"/> ab
+/// (<see cref="ArrInstanceService.LoadConnectionAsync"/>), bildet <see cref="ArrApiException"/> auf <see cref="ArrCallStatus"/> ab
 /// und wirft selbst nie wegen der Instanz. Schreibend seit <c>m4-arr-delete</c>: PUT-Bodies sind das gelesene rohe Objekt mit nur
 /// geändertem <c>monitored</c> (unbekannte Felder bleiben), <c>moveFiles=false</c>, Entfernen fest mit <c>deleteFiles=false</c> (D20). <see cref="GetEpisodesAsync"/> und
 /// <see cref="ListEntriesAsync"/> (Welle 0b der Welle 1, Review B-3) geprüft 2026-11-25 gegen <c>openapi.json</c> (<c>develop</c>):
@@ -124,11 +124,10 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
             if (target.Instance.Kind == ArrKind.Radarr)
             {
                 var movies = await api.GetMoviesAsync(connection, cancellationToken).ConfigureAwait(false);
-                return movies.Select(m => new ArrEntryIds(ArrEntryKind.Movie, m.Id, m.Monitored, Positive(m.TmdbId), null, Text(m.ImdbId))).ToList();
+                return movies.Select(m => ArrEntries.Movie(m, Local(m.Path, target))).ToList();
             }
             var series = await api.GetSeriesAsync(connection, cancellationToken).ConfigureAwait(false);
-            return series.Select(s => new ArrEntryIds(ArrEntryKind.Series, s.Id, s.Monitored, Positive(s.TmdbId), Positive(s.TvdbId), Text(s.ImdbId)))
-                .ToList();
+            return series.Select(s => ArrEntries.Series(s, Local(s.Path, target))).ToList();
         }, cancellationToken);
 
     public Task<ArrCallResult<bool>> DeleteMovieFileAsync(Guid instanceId, int movieFileId, CancellationToken cancellationToken) =>
@@ -182,7 +181,7 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         WriteAsync(instanceId, ArrKind.Sonarr, target => api.RemoveSeriesAsync(target.Connection!, seriesId, cancellationToken), cancellationToken);
 
     /// <summary>Schreibender Aufruf mit derselben Statusabbildung wie die lesenden; Erfolg = <c>Ok(true)</c>.</summary>
-    private async Task<ArrCallResult<bool>> WriteAsync(Guid instanceId, ArrKind kind, Func<ArrTarget, Task> call, CancellationToken cancellationToken)
+    private async Task<ArrCallResult<bool>> WriteAsync(Guid instanceId, ArrKind kind, Func<ArrInstanceConnection, Task> call, CancellationToken cancellationToken)
     {
         var result = await CallAsync<object>(instanceId, kind, async target =>
         {
@@ -192,12 +191,10 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         return result.IsOk ? ArrCallResult<bool>.Ok(true) : ArrCallResult<bool>.Fail(result.Status, result.Code!);
     }
 
-    private ArrFile ToFile(ArrMediaFile file, int ownerId, ArrTarget target) =>
+    private ArrFile ToFile(ArrMediaFile file, int ownerId, ArrInstanceConnection target) =>
         new(file.Id, ownerId, file.Path, string.IsNullOrEmpty(file.Path) ? null : mapper.ToLocal(file.Path, target.Mappings), file.Size, file.SeasonNumber);
 
-    private static int? Positive(int? value) => value > 0 ? value : null;
-
-    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+    private string? Local(string? path, ArrInstanceConnection target) => string.IsNullOrEmpty(path) ? null : mapper.ToLocal(path, target.Mappings);
 
     private static int? Number(string? value) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
@@ -216,10 +213,10 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         }
     }
 
-    private async Task<ArrCallResult<T>> CallAsync<T>(Guid instanceId, ArrKind? kind, Func<ArrTarget, Task<T?>> call, CancellationToken cancellationToken)
+    private async Task<ArrCallResult<T>> CallAsync<T>(Guid instanceId, ArrKind? kind, Func<ArrInstanceConnection, Task<T?>> call, CancellationToken cancellationToken)
         where T : class
     {
-        var target = await instances.LoadTargetAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        var target = await instances.LoadConnectionAsync(instanceId, cancellationToken).ConfigureAwait(false);
         if (target is null)
             return ArrCallResult<T>.Fail(ArrCallStatus.NotFound, ArrErrors.NotFound);
         if (kind is { } k && target.Instance.Kind != k)

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 
@@ -23,6 +24,8 @@ public sealed class MoviesHandler : ILibraryTypeHandler
 {
     public string LibraryType => LibraryTypeNames.Movies;
 
+    public ArrKind? ArrKind => Core.Entities.ArrKind.Radarr;
+
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) => IdentityImpact.None;
 
     public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) => IdentityImpact.None;
@@ -43,6 +46,8 @@ public sealed class ShowsHandler : ILibraryTypeHandler
     public const string AbsoluteNumbering = "AbsoluteNumbering";
 
     public string LibraryType => LibraryTypeNames.Shows;
+
+    public ArrKind? ArrKind => Core.Entities.ArrKind.Sonarr;
 
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings)
     {

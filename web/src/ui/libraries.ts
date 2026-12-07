@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
@@ -22,6 +23,43 @@ export function libraryQuery(api: ApiClient, id: string) {
 export function useLibraries() {
   const { api } = useServices();
   return useQuery(librariesQuery(api));
+}
+
+export type ArrLibraryCoverageView = components['schemas']['ArrLibraryCoverageView'];
+
+/** Coverage per library id (`GET /integrations/arr/libraries`, D145). */
+export type ArrCoverage = ReadonlyMap<string, ArrLibraryCoverageView>;
+
+/** Below the key of the instance list: invalidating the instances also refreshes the coverage. */
+export const arrCoverageKey = ['integrations', 'arr', 'libraries'] as const;
+
+/** Coverage follows instance mappings and library folders, both changed elsewhere, so it is never fresh. */
+export function arrCoverageQuery(api: ApiClient) {
+  return queryOptions({
+    queryKey: arrCoverageKey,
+    queryFn: async () => unwrap(await api.GET('/api/v1/integrations/arr/libraries')),
+    staleTime: 0,
+  });
+}
+
+/** `undefined` while loading or after an error: then nothing is known about *arr. */
+export function useArrCoverage(): ArrCoverage | undefined {
+  const { api } = useServices();
+  const coverage = useQuery(arrCoverageQuery(api));
+  return useMemo(() => (coverage.data === undefined ? undefined : new Map(coverage.data.map((c) => [c.libraryId, c]))), [coverage.data]);
+}
+
+export type ArrManaged = 'managed' | 'unmanaged' | 'unknown';
+
+/**
+ * Whether *arr manages a library for its kind: an instance of the kind covers it. Without a covering instance it is
+ * `unknown` when an instance did not answer (`complete` false), when the coverage is missing or not loaded.
+ */
+export function arrManaged(libraryId: string, coverage: ArrCoverage | undefined): ArrManaged {
+  const entry = coverage?.get(libraryId);
+  if (entry === undefined) return 'unknown';
+  if (entry.instanceIds.length > 0) return 'managed';
+  return entry.complete ? 'unmanaged' : 'unknown';
 }
 
 /** Typen aus `LibraryTypeNames` (Core). Die API hat keine Liste dazu. */
@@ -57,7 +95,6 @@ export interface LibraryDraft {
   readonly folders: string;
   readonly ratingCountry: string;
   readonly scanSchedule: string;
-  readonly arrInstanceId: string;
   readonly episodeOrdering: string;
   readonly fileNumbering: string;
   /** Leer = Sprache des Servers. */
@@ -83,7 +120,6 @@ export function draftFrom(library?: LibraryView): LibraryDraft {
     folders: library?.folders.map((f) => f.path).join('\n') ?? '',
     ratingCountry: library?.ratingCountry ?? defaultRatingCountry,
     scanSchedule: library?.scanSchedule ?? '',
-    arrInstanceId: library?.arrInstanceId ?? '',
     episodeOrdering: settingText(library?.settings, orderingKey),
     fileNumbering: settingText(library?.settings, numberingKey),
     language: settingText(library?.settings, languageKey),
@@ -129,7 +165,6 @@ export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): Lib
     folders: parseFolders(draft.folders),
     ratingCountry: country !== '' && country !== baseCountry ? country : null,
     scanSchedule: draft.scanSchedule.trim() === '' ? null : draft.scanSchedule.trim(),
-    arrInstanceId: clips || draft.arrInstanceId === '' ? null : draft.arrInstanceId,
     // JsonObject erzeugt openapi-typescript als Record<string, never> (Schema ohne properties).
     settings: sameSettings(before, after) ? null : (after as NonNullable<LibraryInput['settings']>),
   };

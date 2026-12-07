@@ -53,6 +53,16 @@
     ],
     "librariesErrors": [
       "arr.entry_not_found",
+      "arr.instance_busy",
+      "arr.target_conflict",
+      "arr.target_field_invalid",
+      "arr.target_name_invalid",
+      "arr.target_name_taken",
+      "arr.target_not_found",
+      "arr.target_profile_invalid",
+      "arr.target_root_invalid",
+      "arr.target_root_outside_libraries",
+      "arr.target_tag_invalid",
       "arr.unmonitor_pending",
       "library.busy"
     ]

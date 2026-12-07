@@ -1,3 +1,5 @@
+using Snugshelf.Core.Entities;
+
 namespace Snugshelf.Core.Integrations;
 
 /// <summary>
@@ -6,5 +8,10 @@ namespace Snugshelf.Core.Integrations;
 /// </summary>
 public interface IArrDateAdded
 {
-    Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(Guid arrInstanceId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Every instance of <paramref name="kind"/>, restricted to files under <paramref name="libraryFolders"/>: the earliest
+    /// date any instance reports per mapped path (D19 minimum, D145).
+    /// </summary>
+    Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
+        ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken);
 }

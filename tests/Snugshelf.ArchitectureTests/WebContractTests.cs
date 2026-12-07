@@ -31,13 +31,28 @@ public sealed class WebContractTests
     // No Distinct: a duplicate code must reach the WebUI test, which counts the texts (only the cleanup list merges on purpose).
     private static string[] Sorted(IEnumerable<string> codes) => codes.Order(StringComparer.Ordinal).ToArray();
 
+    // The integrations page shows these through libraries.json, the owner of `arr.*` texts (web/CLAUDE.md).
+    private static readonly string[] ArrTargetErrors =
+    [
+        ArrErrors.TargetNotFound,
+        ArrErrors.TargetNameInvalid,
+        ArrErrors.TargetNameTaken,
+        ArrErrors.TargetProfileInvalid,
+        ArrErrors.TargetRootInvalid,
+        ArrErrors.TargetTagInvalid,
+        ArrErrors.TargetFieldInvalid,
+        ArrErrors.TargetConflict,
+        ArrErrors.TargetRootOutsideLibraries,
+        ArrErrors.InstanceBusy,
+    ];
+
     private static object Contract() => new
     {
         Cleanup = new
         {
             Errors = Sorted(CleanupErrors.All.Append(CleanupDataErrors.TrashLeft).Distinct()),
             MetadataErrors = Sorted([CleanupDataErrors.ItemProtected]),
-            LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy"]),
+            LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy", .. ArrTargetErrors]),
         },
         LiveTv = new { Errors = Sorted(LiveTvErrors.All) },
         Playback = new

@@ -197,7 +197,7 @@ This plan does two things:
   - then it sets the marker.
 - Existing instances get no target: a target needs a profile and root folder that only the instance knows. The WebUI
   warns while no default exists.
-- `Down` cannot restore the library links. Rollback = the `pre-restore` backup (TESTPLAN line).
+- `Down` cannot restore the library links. Rollback = pin the old image and `db restore` the backup the start wrote before the migration (TESTPLAN line).
 
 ### WebUI (admin page `Integrationen`, rule form)
 - One card per instance:
@@ -234,56 +234,56 @@ This plan does two things:
 
 ## Acceptance criteria
 
-- [ ] `ArrRequestTarget` exists in both providers. Switching the default keeps exactly one default per
+- [x] `ArrRequestTarget` exists in both providers. Switching the default keeps exactly one default per
       (kind, quality), deleting an instance deletes its targets, and `Kind` equals the instance kind (tests per
       provider).
-- [ ] The target API rejects an unknown profile, root folder or tag, a field of the other kind, a duplicate name, and
+- [x] The target API rejects an unknown profile, root folder or tag, a field of the other kind, a duplicate name, and
       a stale version, each with its code (host tests against `FakeArrHandler`).
-- [ ] The resolver unit tests cover each case with concrete paths:
+- [x] The resolver unit tests cover each case with concrete paths:
       - exact file match in the same folder for two instances;
       - deepest entry wins (`/media/tv/One Piece` beats `/media/tv`), while `/media/tv2` is not under `/media/tv`;
       - equal entry paths without a file match give `Ambiguous`;
       - no candidate gives `None`, or `Unknown` with an unreachable instance or an unmapped entry with the same tmdb
         id;
       - contradicting ids give `Unknown`.
-- [ ] Radarr and Radarr 4K share the movie folder `Dune (2021)` with `Dune (2021) - 1080p.mkv` and
+- [x] Radarr and Radarr 4K share the movie folder `Dune (2021)` with `Dune (2021) - 1080p.mkv` and
       `Dune (2021) - 2160p.mkv`:
       - `DeleteViaArr` scope `MediaVersion` on the 2160p version sends exactly one `DELETE /moviefile/{id}`, to
         `radarr4k.test`, and unmonitors only there;
       - `inArrMonitored` follows the owner of each version.
-- [ ] A merged movie (scope `Movie`) and a series (scope `Show`) with files in two instances: deletion and unmonitor
+- [x] A merged movie (scope `Movie`) and a series (scope `Show`) with files in two instances: deletion and unmonitor
       in both, each only its own files. A restart after instance A's `RemoveEntry` sends no DELETE to A (a GET
       answering 404 is allowed) and finishes B. When B's unmonitor fails, the candidate is `Deleted`, exactly B's duty stays open, and only A is audited as
       `Unmonitored`.
-- [ ] Safety:
+- [x] Safety:
       - a Radarr entry without a path mapping, with a `MoveToTrash` rule on `inArrMonitored = false`, gives no
         candidate;
       - with Radarr 4K unreachable, `DeleteViaArr` on a Radarr-owned version fails `cleanup.arr_unavailable` with
         zero DELETE requests.
-- [ ] `dateAdded` is the earliest date any instance reports for the path. The webhook of any instance schedules a
+- [x] `dateAdded` is the earliest date any instance reports for the path. The webhook of any instance schedules a
       partial scan for a folder of a library of its kind and never for clips (tests without any library link).
-- [ ] Instance changes:
+- [x] Instance changes:
       - creating, deleting, or changing an instance (base URL, mappings, `RemoveEntryAfterDelete`) puts the armed
         rules of libraries of its kind into DryRun with `cleanup.rule.arr_changed`, and leaves rules of the other
         kind armed;
       - the change answers 409 `cleanup.run_in_progress` while a run holds the lock;
       - delete answers 409 `arr.instance_busy` while an `Executing` candidate references the instance.
-- [ ] Arming `DeleteViaArr` on a library that no instance covers answers `cleanup.rule.arr_missing`.
+- [x] Arming `DeleteViaArr` on a library that no instance covers answers `cleanup.rule.arr_missing`.
       `GET /integrations/arr/libraries` reports the covering instances.
-- [ ] Upgrade (test per provider, migrating from `AddChannelAudioPins`):
+- [x] Upgrade (test per provider, migrating from `AddChannelAudioPins`):
       - `FilesDeleted` of `Executing`/`Failed` `DeleteViaArr` candidates gains `instanceId` in order, and `Deleted`
         rows stay unchanged;
       - an over-long row stays unchanged and later fails with `cleanup.arr_mismatch`;
       - the start step puts armed `DeleteViaArr` and `inArrMonitored` rules into DryRun exactly once.
-- [ ] `Library.ArrInstanceId`, `ArrInstanceView.LibraryIds`, `arr.instance_in_use` and
+- [x] `Library.ArrInstanceId`, `ArrInstanceView.LibraryIds`, `arr.instance_in_use` and
       `library.arr_instance_not_found` are gone from code, OpenAPI, `schema.gen.ts`, WebUI and texts.
-- [ ] The WebUI shows badges, default banners and the target editor with dropdowns from the test. The library form
+- [x] The WebUI shows badges, default banners and the target editor with dropdowns from the test. The library form
       has no instance select. Vitest covers the badge derivation, banners, editor validation and rule-form warnings.
       Texts exist in de and en. The web contract lists the new codes.
-- [ ] D145 is recorded, and ARCHITECTURE, DATA_MODEL, DELETION_RULES, DEPLOYMENT (B7), TESTPLAN and the CLAUDE.md files
+- [x] D145 is recorded, and ARCHITECTURE, DATA_MODEL, DELETION_RULES, DEPLOYMENT (B7), TESTPLAN and the CLAUDE.md files
       named in the plan are updated. The TESTPLAN has new manual items for two instances per kind, the shared
       folder and the rollback.
-- [ ] A green `VERIFY_LEVEL=quick node .claude/verify.js` covers exactly the final tree.
+- [x] A green `VERIFY_LEVEL=quick node .claude/verify.js` covers exactly the final tree.
 
 ## Post-merge checks
 

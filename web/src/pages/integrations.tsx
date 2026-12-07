@@ -1,38 +1,27 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
-import { ApiError } from '../api/problem';
 import { useServices } from '../app/context';
-import { arrInstancesKey, useArrInstances, type ArrInstanceView } from '../integrations/arrInstances';
+import { arrInstancesKey, instanceKind, useArrInstances, type ArrInstanceView } from '../integrations/arrInstances';
 import { InstanceForm } from '../integrations/InstanceForm';
+import { TargetBadges } from '../integrations/TargetEditor';
+import { defaultWarnings, targetBadges } from '../integrations/targets';
 import { TestButton, TestResult, useConnectionTest } from '../integrations/TestResult';
 import { WebhookPanel, type IssuedSecret } from '../integrations/WebhookPanel';
-import { PageHeader } from '../ui/blocks';
+import { PageHeader, Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText, Notice } from '../ui/forms';
-import { useLibraries } from '../ui/libraries';
 import '../ui/admin.css';
 import './integrations.css';
 
-function useLibraryNames() {
-  const libraries = useLibraries();
-  const names = new Map(libraries.data?.map((l) => [l.id, l.name]) ?? []);
-  return (ids: readonly string[]) => ids.map((id) => names.get(id)).filter((name): name is string => name !== undefined);
-}
-
-const columns = 5;
-
-function InstanceRow({
+function InstanceCard({
   instance,
-  libraryNames,
   onEdit,
   onIssued,
   onDeleted,
 }: {
   readonly instance: ArrInstanceView;
-  readonly libraryNames: (ids: readonly string[]) => string[];
   readonly onEdit: () => void;
   readonly onIssued: (issued: IssuedSecret) => void;
   readonly onDeleted: () => void;
@@ -40,6 +29,7 @@ function InstanceRow({
   const { t } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
+  const headingId = useId();
   const test = useConnectionTest(instance.id);
   const path = { params: { path: { id: instance.id } } };
   const renew = useMutation({
@@ -56,68 +46,73 @@ function InstanceRow({
     onSuccess: onDeleted,
     onSettled: () => queries.invalidateQueries({ queryKey: arrInstancesKey }),
   });
-  const linked = libraryNames(instance.libraryIds);
-  const inUse = remove.error instanceof ApiError && remove.error.problem.code === 'arr.instance_in_use';
-  const showResult = test.data !== undefined || test.error !== null;
+  const badges = targetBadges(instance.targets);
+  return (
+    <article className="card arr-card" aria-labelledby={headingId}>
+      <div className="arr-card-head">
+        <h3 id={headingId}>{instance.name}</h3>
+        <span>{t(`admin.integrations.kinds.${instanceKind(instance)}`)}</span>
+        {badges.length === 0 ? <Tag tone="warn">{t('admin.integrations.noTargetsBadge')}</Tag> : <TargetBadges badges={badges} />}
+      </div>
+      <p>
+        <code>{instance.baseUrl}</code>
+      </p>
+      {instance.targets.length > 0 && (
+        <ul className="plain-list arr-card-targets" aria-label={t('admin.integrations.targets.title')}>
+          {instance.targets.map((target) => (
+            <li key={target.id}>
+              {target.name}{' '}
+              <TargetBadges badges={[{ quality: target.is4K ? '4k' : 'standard', isDefault: target.isDefault }]} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          aria-label={t('admin.integrations.editFor', { name: instance.name })}
+          onClick={() => {
+            test.reset();
+            onEdit();
+          }}
+        >
+          {t('admin.integrations.edit')}
+        </button>
+        <TestButton name={instance.name} pending={test.isPending} onTest={() => { test.mutate(); }} />
+        <ConfirmButton
+          text={t('admin.integrations.renew')}
+          label={t('admin.integrations.renewFor', { name: instance.name })}
+          question={t('admin.integrations.renewQuestion')}
+          confirmLabel={t('admin.integrations.confirmRenew', { name: instance.name })}
+          busy={renew.isPending}
+          onConfirm={() => { renew.mutate(); }}
+        />
+        <ConfirmButton
+          text={t('admin.integrations.delete')}
+          label={t('admin.integrations.deleteFor', { name: instance.name })}
+          confirmLabel={t('admin.integrations.confirmDelete', { name: instance.name })}
+          busy={remove.isPending}
+          onConfirm={() => { remove.mutate(); }}
+        />
+      </div>
+      <ErrorText error={renew.error ?? remove.error} />
+      <TestResult result={test.data} error={test.error} />
+    </article>
+  );
+}
+
+/** Banners for kinds whose requests have no default target (warning) or no 4K default while 4K targets exist (info). */
+function DefaultBanners({ instances }: { readonly instances: readonly ArrInstanceView[] }) {
+  const { t } = useTranslation();
   return (
     <>
-      <tr>
-        <th scope="row">{instance.name}</th>
-        <td>{t(`admin.integrations.kinds.${instance.kind}`)}</td>
-        <td>
-          <code>{instance.baseUrl}</code>
-        </td>
-        <td>
-          {linked.length === 0 ? (
-            t('admin.integrations.noLibraries')
-          ) : (
-            <ul className="plain-list">
-              {linked.map((name) => (
-                <li key={name}>
-                  <Link to="/admin/libraries">{name}</Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </td>
-        <td className="actions">
-          <button
-            type="button"
-            aria-label={t('admin.integrations.editFor', { name: instance.name })}
-            onClick={() => {
-              test.reset();
-              onEdit();
-            }}
-          >
-            {t('admin.integrations.edit')}
-          </button>
-          <TestButton name={instance.name} pending={test.isPending} onTest={() => { test.mutate(); }} />
-          <ConfirmButton
-            text={t('admin.integrations.renew')}
-            label={t('admin.integrations.renewFor', { name: instance.name })}
-            question={t('admin.integrations.renewQuestion')}
-            confirmLabel={t('admin.integrations.confirmRenew', { name: instance.name })}
-            busy={renew.isPending}
-            onConfirm={() => { renew.mutate(); }}
-          />
-          <ConfirmButton
-            text={t('admin.integrations.delete')}
-            label={t('admin.integrations.deleteFor', { name: instance.name })}
-            confirmLabel={t('admin.integrations.confirmDelete', { name: instance.name })}
-            busy={remove.isPending}
-            onConfirm={() => { remove.mutate(); }}
-          />
-          <ErrorText error={renew.error ?? remove.error} />
-          {inUse && linked.length > 0 && <p>{t('admin.integrations.inUseBy', { names: linked.join(', ') })}</p>}
-        </td>
-      </tr>
-      {showResult && (
-        <tr className="arr-test-row">
-          <td colSpan={columns}>
-            <TestResult result={test.data} error={test.error} />
-          </td>
-        </tr>
-      )}
+      {defaultWarnings(instances).map((w) => (
+        <p key={`${w.kind}-${w.quality}`} className={`arr-banner ${w.severity}`} role={w.severity === 'warning' ? 'alert' : 'status'}>
+          {t(w.quality === 'standard' ? 'admin.integrations.banners.noDefault' : 'admin.integrations.banners.no4kDefault', {
+            kind: t(`admin.integrations.kinds.${w.kind}`),
+          })}
+        </p>
+      ))}
     </>
   );
 }
@@ -126,7 +121,6 @@ function InstanceRow({
 export function AdminIntegrationsPage() {
   const { t } = useTranslation();
   const instances = useArrInstances();
-  const libraryNames = useLibraryNames();
   const [editing, setEditing] = useState<ArrInstanceView | 'new' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   // The plaintext secret lives only here: the server never returns it again.
@@ -169,22 +163,13 @@ export function AdminIntegrationsPage() {
       <ErrorText error={instances.error} />
       {instances.data?.length === 0 && <p>{t('admin.integrations.none')}</p>}
       {instances.data !== undefined && instances.data.length > 0 && (
-        <table className="arr-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.integrations.name')}</th>
-              <th scope="col">{t('admin.integrations.kind')}</th>
-              <th scope="col">{t('admin.integrations.baseUrl')}</th>
-              <th scope="col">{t('admin.integrations.libraries')}</th>
-              <th scope="col">{t('admin.integrations.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <>
+          <DefaultBanners instances={instances.data} />
+          <div className="arr-cards">
             {instances.data.map((instance) => (
-              <InstanceRow
+              <InstanceCard
                 key={instance.id}
                 instance={instance}
-                libraryNames={libraryNames}
                 onEdit={() => { edit(instance); }}
                 onIssued={issue}
                 onDeleted={() => {
@@ -193,8 +178,8 @@ export function AdminIntegrationsPage() {
                 }}
               />
             ))}
-          </tbody>
-        </table>
+          </div>
+        </>
       )}
     </section>
   );

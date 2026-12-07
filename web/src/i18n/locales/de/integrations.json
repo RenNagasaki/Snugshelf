@@ -36,9 +36,6 @@
       "removeEntryHint": "Nur für Lösch-Regeln, die über Sonarr/Radarr löschen: Sind alle Dateien eines Films oder einer Serie gelöscht, wird der Eintrag aus Sonarr/Radarr entfernt und auf dessen Import-Ausschlussliste gesetzt. Aus: Der Eintrag bleibt, nicht überwacht.",
       "save": "Speichern",
       "testSavedOnly": "Erst speichern: Der Test nutzt die gespeicherten Werte.",
-      "libraries": "Bibliotheken",
-      "actions": "Aktionen",
-      "noLibraries": "Keine",
       "edit": "Bearbeiten",
       "editFor": "Bearbeiten: {{name}}",
       "test": "Verbindung testen",
@@ -66,7 +63,6 @@
       "delete": "Löschen",
       "deleteFor": "Löschen: {{name}}",
       "confirmDelete": "{{name}} endgültig löschen",
-      "inUseBy": "Verknüpfte Bibliotheken: {{names}}",
       "webhookTitle": "Webhook für {{name}}",
       "secretOnce": "Das Webhook-Secret von „{{name}}“ steht nur jetzt hier. Trag es gleich in Sonarr/Radarr ein.",
       "webhookSecret": "Webhook-Secret",
@@ -78,7 +74,71 @@
       "stepAuth": "Username: beliebig. Password: das Webhook-Secret.",
       "stepTriggers": "On Import, On Rename und On Delete einschalten, dann speichern.",
       "webhookReachable": "Sonarr/Radarr muss diese URL erreichen. Erreicht es Snugshelf unter einem anderen Host, ersetz den Host in der URL.",
-      "done": "Fertig"
+      "done": "Fertig",
+      "badges": {
+        "standard": "Standard",
+        "standardDefault": "Standard (Vorgabe)",
+        "4k": "4K",
+        "4kDefault": "4K (Vorgabe)"
+      },
+      "noTargetsBadge": "Kein Anfrageziel",
+      "banners": {
+        "noDefault": "{{kind}} hat kein Vorgabe-Anfrageziel für Standard-Qualität, Anfragen haben deshalb noch kein Ziel. Leg ein Ziel an und mach es zur Vorgabe.",
+        "no4kDefault": "{{kind}} hat 4K-Anfrageziele, aber keins ist die 4K-Vorgabe. 4K-Anfragen haben erst ein Ziel, wenn eins die Vorgabe ist."
+      },
+      "ownership": {
+        "title": "Einträge",
+        "entries": "Einträge gesamt",
+        "underLibraries": "Unter einem Bibliotheksordner",
+        "unmapped": "Außerhalb der Bibliotheken oder ohne passende Pfadzuordnung",
+        "unmappedHint": "Diese Einträge kann Snugshelf keiner Datei zuordnen. Liegen sie in einer Bibliothek, ergänz die fehlende Pfadzuordnung. Solange ein solcher Eintrag dieselbe ID wie ein Titel hat, bleibt dessen Besitzer unbekannt und Löschregeln über *arr greifen dort nicht."
+      },
+      "targets": {
+        "title": "Anfrageziele",
+        "none": "Noch kein Anfrageziel.",
+        "afterSave": "Anfrageziele lassen sich hinzufügen, sobald die Instanz gespeichert ist.",
+        "add": "Anfrageziel hinzufügen",
+        "createTitle": "Neues Anfrageziel",
+        "editTitle": "Anfrageziel {{name}} bearbeiten",
+        "editFor": "Anfrageziel bearbeiten: {{name}}",
+        "deleteFor": "Anfrageziel löschen: {{name}}",
+        "confirmDelete": "Anfrageziel {{name}} endgültig löschen",
+        "name": "Name des Ziels",
+        "quality": "Qualität",
+        "qualities": {
+          "standard": "Standard",
+          "4k": "4K"
+        },
+        "isDefault": "Vorgabe für diese Qualität",
+        "isDefaultHint": "Anfragen dieser Art und Qualität gehen hierhin. Eine andere Vorgabe derselben Art und Qualität ist dann keine mehr.",
+        "needsTest": "Verbindung testen, um Qualitätsprofil, Root-Ordner und Tags zu wählen.",
+        "profile": "Qualitätsprofil",
+        "rootFolder": "Root-Ordner",
+        "tags": "Tags",
+        "noTags": "Die Instanz hat keine Tags.",
+        "choose": "Auswählen …",
+        "missingOption": "{{value}} (nicht im letzten Test)",
+        "minimumAvailability": "Mindestverfügbarkeit",
+        "availabilities": {
+          "announced": "Angekündigt",
+          "inCinemas": "Im Kino",
+          "released": "Veröffentlicht"
+        },
+        "seriesType": "Serientyp",
+        "seriesTypes": {
+          "standard": "Standard",
+          "daily": "Täglich",
+          "anime": "Anime"
+        },
+        "seasonFolders": "Staffelordner",
+        "animeProfile": "Qualitätsprofil für Anime",
+        "animeRootFolder": "Root-Ordner für Anime",
+        "animeTags": "Tags für Anime",
+        "sameAsAbove": "Wie oben",
+        "searchOnAdd": "Beim Hinzufügen suchen",
+        "oneQuality": "Diese Instanz hat schon ein Ziel in {{other}}. Sie hält von einem Titel immer nur eine Qualität: Eine Anfrage in der anderen Qualität für einen Titel, den sie schon hat, ändert dessen Qualitätsprofil.",
+        "save": "Anfrageziel speichern"
+      }
     }
   }
 }

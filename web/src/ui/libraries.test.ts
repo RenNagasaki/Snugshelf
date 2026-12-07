@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryName, countryOptions, draftFrom, isBrowsableLibrary, parseFolders, toggleAccess, toLibraryInput, type LibraryView } from './libraries';
+import { arrManaged, countryName, countryOptions, draftFrom, isBrowsableLibrary, parseFolders, toggleAccess, toLibraryInput, type LibraryView } from './libraries';
 
 function library(extra: Partial<LibraryView> = {}): LibraryView {
   return {
@@ -8,7 +8,7 @@ function library(extra: Partial<LibraryView> = {}): LibraryView {
     type: 'shows',
     ratingCountry: 'AT',
     scanSchedule: null,
-    arrInstanceId: null,
+    arrKind: null,
     historyBaselineAt: null,
     folders: [{ id: 'f1', path: '/media/serien', initialScanCompletedAt: null }],
     deletingAt: null,
@@ -44,7 +44,6 @@ describe('Bibliotheks-Formular', () => {
       folders: ['/media/filme'],
       ratingCountry: null,
       scanSchedule: null,
-      arrInstanceId: null,
       settings: null,
     });
   });
@@ -101,11 +100,9 @@ describe('clips library form', () => {
       episodeOrdering: 'file',
       fileNumbering: 'tvdb.aired',
       language: 'de-DE',
-      arrInstanceId: 'arr-1',
       defaultAgeRating: '12',
     });
     expect(input.settings).toEqual({ DefaultAgeRating: 12 });
-    expect(input.arrInstanceId).toBeNull();
   });
 
   it('a movies library never carries a default age rating', () => {
@@ -146,5 +143,27 @@ describe('Zugriff pro User', () => {
     expect(toggleAccess(['b', 'gone'], 'a', true, deleting)).toEqual(['a', 'b']);
     expect(toggleAccess(['a', 'b'], 'a', false, deleting)).toEqual(['b']);
     expect(toggleAccess(['a'], 'a', true, deleting)).toEqual(['a']);
+  });
+});
+
+describe('*arr coverage of a library (D145)', () => {
+  const coverage = new Map([
+    ['lib-a', { libraryId: 'lib-a', kind: 'radarr' as const, instanceIds: ['arr-1'], complete: false }],
+    ['lib-b', { libraryId: 'lib-b', kind: 'radarr' as const, instanceIds: [], complete: true }],
+    ['lib-c', { libraryId: 'lib-c', kind: 'sonarr' as const, instanceIds: [], complete: false }],
+  ]);
+
+  it('a covering instance makes a library managed, even when another instance did not answer', () => {
+    expect(arrManaged('lib-a', coverage)).toBe('managed');
+  });
+
+  it('no covering instance: unmanaged when every instance answered, otherwise unknown', () => {
+    expect(arrManaged('lib-b', coverage)).toBe('unmanaged');
+    expect(arrManaged('lib-c', coverage)).toBe('unknown');
+  });
+
+  it('a library missing from the coverage or coverage not loaded is unknown', () => {
+    expect(arrManaged('lib-x', coverage)).toBe('unknown');
+    expect(arrManaged('lib-a', undefined)).toBe('unknown');
   });
 });

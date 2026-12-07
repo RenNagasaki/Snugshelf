@@ -1,4 +1,4 @@
-import type { LibraryView } from '../ui/libraries';
+import { arrManaged, type ArrCoverage, type LibraryView } from '../ui/libraries';
 import { canonicalTree, draftTree, toConditionNode, usesField, validateTree, type ConditionVocabulary, type DraftGroup, type TreeError } from './conditions';
 import { toNumber, type CleanupAction, type CleanupRuleInput, type CleanupRuleUser, type CleanupRuleView, type CleanupScope, type CleanupUserSet } from './model';
 
@@ -173,28 +173,39 @@ export function fitScope(scope: CleanupScope, libraries: readonly Pick<LibraryVi
   return allowed.includes(scope) ? scope : (allowed[0] ?? scope);
 }
 
-const allArr = (libraries: readonly Pick<LibraryView, 'arrInstanceId'>[]) => libraries.length > 0 && libraries.every((l) => l.arrInstanceId != null);
-export const anyArr = (libraries: readonly Pick<LibraryView, 'arrInstanceId'>[]) => libraries.some((l) => l.arrInstanceId != null);
+type LibraryIds = readonly Pick<LibraryView, 'id'>[];
+
+const allArr = (libraries: LibraryIds, coverage: ArrCoverage | undefined) =>
+  libraries.length > 0 && libraries.every((l) => arrManaged(l.id, coverage) === 'managed');
 
 /**
- * Vorschlag beim Anlegen (DELETION_RULES §Aktionen, D12): alle Bibliotheken mit *arr → `deleteViaArr`, sonst
- * `moveToTrash`; mit dem Auslöser `diskFreePercent` (der Papierkorb gibt keinen Platz frei) `deleteFiles`.
+ * Suggestion on create (DELETION_RULES actions, D145): every library *arr-managed -> `deleteViaArr`, otherwise
+ * `moveToTrash`; with the trigger `diskFreePercent` (the trash frees no space) `deleteFiles`.
  */
-export function defaultAction(libraries: readonly Pick<LibraryView, 'arrInstanceId'>[], usesDiskFree: boolean): CleanupAction {
-  if (allArr(libraries)) return 'deleteViaArr';
+export function defaultAction(libraries: LibraryIds, coverage: ArrCoverage | undefined, usesDiskFree: boolean): CleanupAction {
+  if (allArr(libraries, coverage)) return 'deleteViaArr';
   return usesDiskFree ? 'deleteFiles' : 'moveToTrash';
 }
 
-/** Ist die Aktion für diese Bibliotheken und Bedingungen wählbar? Grund als Textschlüssel, sonst `null`. */
-export function actionBlocked(action: CleanupAction, libraries: readonly Pick<LibraryView, 'arrInstanceId'>[], conditions: DraftGroup): string | null {
-  if (action === 'deleteViaArr' && !allArr(libraries)) return 'admin.cleanup.editor.actionNotes.arrMissing';
+/**
+ * Whether the action fits these libraries and conditions: the reason as a text key, otherwise `null`. `deleteViaArr` is
+ * blocked only by a library no instance covers for sure; with unknown coverage the server decides on arming.
+ */
+export function actionBlocked(action: CleanupAction, libraries: LibraryIds, coverage: ArrCoverage | undefined, conditions: DraftGroup): string | null {
+  if (action === 'deleteViaArr' && (libraries.length === 0 || libraries.some((l) => arrManaged(l.id, coverage) === 'unmanaged'))) {
+    return 'admin.cleanup.editor.actionNotes.arrMissing';
+  }
   if (action === 'moveToTrash' && usesField(conditions, 'diskFreePercent')) return 'admin.cleanup.editor.actionNotes.trashDiskFree';
   return null;
 }
 
-/** Warnung bei *arr-Bibliotheken neben direktem Löschen oder Papierkorb: *arr lädt die Datei sonst neu. */
-export const arrWarning = (action: CleanupAction, libraries: readonly Pick<LibraryView, 'arrInstanceId'>[]) =>
-  (action === 'deleteFiles' || action === 'moveToTrash') && anyArr(libraries);
+/** Warning for *arr-managed libraries with direct deletion or the trash: *arr would download the file again. */
+export const arrWarning = (action: CleanupAction, libraries: LibraryIds, coverage: ArrCoverage | undefined) =>
+  (action === 'deleteFiles' || action === 'moveToTrash') && libraries.some((l) => arrManaged(l.id, coverage) === 'managed');
+
+/** Note for `deleteViaArr` while an instance did not answer and the coverage of a chosen library is open. */
+export const arrUnknown = (action: CleanupAction, libraries: LibraryIds, coverage: ArrCoverage | undefined) =>
+  action === 'deleteViaArr' && coverage !== undefined && libraries.some((l) => arrManaged(l.id, coverage) === 'unknown');
 
 /** Feld zum Fehlercode des Servers beim Speichern, Anlegen oder in der Vorschau. */
 export function fieldOfCode(code: string | null): RuleField | null {

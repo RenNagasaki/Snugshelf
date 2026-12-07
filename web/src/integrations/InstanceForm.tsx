@@ -17,7 +17,9 @@ import {
   type ArrDraft,
   type ArrInstanceView,
   type MappingRow,
+  useArrInstances,
 } from './arrInstances';
+import { TargetSection } from './TargetEditor';
 import { TestButton, TestResult, useConnectionTest } from './TestResult';
 
 export type ArrInstanceCreated = components['schemas']['ArrInstanceCreated'];
@@ -111,6 +113,9 @@ export function InstanceForm({
   const [draft, setDraft] = useState<ArrDraft>(() => draftFrom(instance));
   const ids = { kind: useId(), name: useId(), url: useId(), urlHint: useId(), key: useId(), keyHint: useId(), remove: useId(), removeHint: useId(), testHint: useId() };
   const test = useConnectionTest(instance?.id ?? '');
+  const instances = useArrInstances();
+  // The page keeps the instance it opened; targets saved here arrive only through the refetched list.
+  const live = instance === undefined ? undefined : (instances.data?.find((i) => i.id === instance.id) ?? instance);
   const duplicates = duplicateRows(draft.mappings);
   const dirty = instance !== undefined && isDirty(draft, instance);
   const set = (patch: Partial<ArrDraft>) => {
@@ -135,99 +140,107 @@ export function InstanceForm({
     save.mutate();
   };
   const title = instance === undefined ? t('admin.integrations.createTitle') : t('admin.integrations.editTitle', { name: instance.name });
+  const tested = test.data?.success === true ? test.data : undefined;
   return (
-    <form className="card arr-form" onSubmit={submit} aria-label={title}>
-      <h3>{title}</h3>
-      <div className="field">
-        <label htmlFor={ids.kind}>{t('admin.integrations.kind')}</label>
-        <select
-          id={ids.kind}
-          value={draft.kind}
-          disabled={instance !== undefined}
-          onChange={(e) => { set({ kind: e.target.value as ArrDraft['kind'] }); }}
-        >
-          {arrKinds.map((kind) => (
-            <option key={kind} value={kind}>
-              {t(`admin.integrations.kinds.${kind}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={ids.name}>{t('admin.integrations.name')}</label>
-        <input id={ids.name} value={draft.name} required maxLength={200} autoComplete="off" onChange={(e) => { set({ name: e.target.value }); }} />
-      </div>
-      <div className="field">
-        <label htmlFor={ids.url}>{t('admin.integrations.baseUrl')}</label>
-        <input
-          id={ids.url}
-          type="url"
-          value={draft.baseUrl}
-          required
-          maxLength={2000}
-          autoComplete="off"
-          placeholder={draft.kind === 'radarr' ? 'http://radarr:7878' : 'http://sonarr:8989'}
-          aria-describedby={ids.urlHint}
-          onChange={(e) => { set({ baseUrl: e.target.value }); }}
-        />
-        <p className="hint" id={ids.urlHint}>
-          {t('admin.integrations.baseUrlHint')}
-        </p>
-      </div>
-      <div className="field">
-        <label htmlFor={ids.key}>{t('admin.integrations.apiKey')}</label>
-        <input
-          id={ids.key}
-          type="password"
-          value={draft.apiKey}
-          required={instance === undefined}
-          maxLength={200}
-          autoComplete="off"
-          aria-describedby={ids.keyHint}
-          onChange={(e) => { set({ apiKey: e.target.value }); }}
-        />
-        <p className="hint" id={ids.keyHint}>
-          {instance === undefined ? t('admin.integrations.apiKeyHint') : t('admin.integrations.apiKeyKeepHint')}
-        </p>
-      </div>
-      <MappingRows rows={draft.mappings} duplicates={duplicates} onChange={(mappings) => { set({ mappings }); }} />
-      <div className="field arr-switch">
-        <input
-          id={ids.remove}
-          type="checkbox"
-          checked={draft.removeEntryAfterDelete}
-          aria-describedby={ids.removeHint}
-          onChange={(e) => { set({ removeEntryAfterDelete: e.target.checked }); }}
-        />
-        <label htmlFor={ids.remove}>{t('admin.integrations.removeEntry')}</label>
-        <p className="hint" id={ids.removeHint}>
-          {t('admin.integrations.removeEntryHint')}
-        </p>
-      </div>
-      <ErrorText error={save.error} />
-      <div className="actions">
-        <button type="submit" disabled={save.isPending}>
-          {t('admin.integrations.save')}
-        </button>
-        {instance !== undefined && (
-          <TestButton
-            name={instance.name}
-            pending={test.isPending}
-            disabled={dirty}
-            {...(dirty ? { describedBy: ids.testHint } : {})}
-            onTest={() => { test.mutate(); }}
+    <div className="card arr-dialog">
+      <form onSubmit={submit} aria-label={title}>
+        <h3>{title}</h3>
+        <div className="field">
+          <label htmlFor={ids.kind}>{t('admin.integrations.kind')}</label>
+          <select
+            id={ids.kind}
+            value={draft.kind}
+            disabled={instance !== undefined}
+            onChange={(e) => { set({ kind: e.target.value as ArrDraft['kind'] }); }}
+          >
+            {arrKinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {t(`admin.integrations.kinds.${kind}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={ids.name}>{t('admin.integrations.name')}</label>
+          <input id={ids.name} value={draft.name} required maxLength={200} autoComplete="off" onChange={(e) => { set({ name: e.target.value }); }} />
+        </div>
+        <div className="field">
+          <label htmlFor={ids.url}>{t('admin.integrations.baseUrl')}</label>
+          <input
+            id={ids.url}
+            type="url"
+            value={draft.baseUrl}
+            required
+            maxLength={2000}
+            autoComplete="off"
+            placeholder={draft.kind === 'radarr' ? 'http://radarr:7878' : 'http://sonarr:8989'}
+            aria-describedby={ids.urlHint}
+            onChange={(e) => { set({ baseUrl: e.target.value }); }}
           />
+          <p className="hint" id={ids.urlHint}>
+            {t('admin.integrations.baseUrlHint')}
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor={ids.key}>{t('admin.integrations.apiKey')}</label>
+          <input
+            id={ids.key}
+            type="password"
+            value={draft.apiKey}
+            required={instance === undefined}
+            maxLength={200}
+            autoComplete="off"
+            aria-describedby={ids.keyHint}
+            onChange={(e) => { set({ apiKey: e.target.value }); }}
+          />
+          <p className="hint" id={ids.keyHint}>
+            {instance === undefined ? t('admin.integrations.apiKeyHint') : t('admin.integrations.apiKeyKeepHint')}
+          </p>
+        </div>
+        <MappingRows rows={draft.mappings} duplicates={duplicates} onChange={(mappings) => { set({ mappings }); }} />
+        <div className="field arr-switch">
+          <input
+            id={ids.remove}
+            type="checkbox"
+            checked={draft.removeEntryAfterDelete}
+            aria-describedby={ids.removeHint}
+            onChange={(e) => { set({ removeEntryAfterDelete: e.target.checked }); }}
+          />
+          <label htmlFor={ids.remove}>{t('admin.integrations.removeEntry')}</label>
+          <p className="hint" id={ids.removeHint}>
+            {t('admin.integrations.removeEntryHint')}
+          </p>
+        </div>
+        <ErrorText error={save.error} />
+        <div className="actions">
+          <button type="submit" disabled={save.isPending}>
+            {t('admin.integrations.save')}
+          </button>
+          {instance !== undefined && (
+            <TestButton
+              name={instance.name}
+              pending={test.isPending}
+              disabled={dirty}
+              {...(dirty ? { describedBy: ids.testHint } : {})}
+              onTest={() => { test.mutate(); }}
+            />
+          )}
+          <button type="button" onClick={onCancel}>
+            {t('actions.cancel')}
+          </button>
+        </div>
+        {dirty && (
+          <p className="hint" id={ids.testHint}>
+            {t('admin.integrations.testSavedOnly')}
+          </p>
         )}
-        <button type="button" onClick={onCancel}>
-          {t('actions.cancel')}
-        </button>
-      </div>
-      {dirty && (
-        <p className="hint" id={ids.testHint}>
-          {t('admin.integrations.testSavedOnly')}
-        </p>
+        {instance !== undefined && <TestResult result={test.data} error={test.error} />}
+      </form>
+      {live === undefined ? (
+        <p className="hint">{t('admin.integrations.targets.afterSave')}</p>
+      ) : (
+        <TargetSection instance={live} tested={tested} />
       )}
-      {instance !== undefined && <TestResult result={test.data} error={test.error} />}
-    </form>
+    </div>
   );
 }

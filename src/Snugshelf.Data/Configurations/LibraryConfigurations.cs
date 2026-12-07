@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Data.Configurations;
@@ -20,7 +23,6 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
         builder.Property(l => l.ScanSchedule).HasMaxLength(100);
         builder.HasMany(l => l.Folders).WithOne().HasForeignKey(f => f.LibraryId).OnDelete(DeleteBehavior.Cascade);
         // Instanz entfernt → Bibliothek ohne *arr (Lösch-Regeln mit DeleteViaArr gehen dann in den DryRun, M4).
-        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(l => l.ArrInstanceId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -162,4 +164,32 @@ internal sealed class ArrInstanceConfiguration : IEntityTypeConfiguration<ArrIns
         builder.Property(a => a.PathMappings).HasMaxLength(8000);
         builder.Property(a => a.WebhookSecretHash).HasMaxLength(512);
     }
+}
+
+internal sealed class ArrRequestTargetConfiguration : IEntityTypeConfiguration<ArrRequestTarget>
+{
+    internal const string DefaultFilter = "\"IsDefault\"";
+
+    private static readonly ValueComparer<List<int>> IntListComparer = new(
+        (a, b) => a!.SequenceEqual(b!), list => list.Aggregate(0, (hash, value) => HashCode.Combine(hash, value)), list => list.ToList());
+
+    public void Configure(EntityTypeBuilder<ArrRequestTarget> builder)
+    {
+        builder.ToTable("ArrRequestTarget");
+        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(t => t.ArrInstanceId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(t => t.Kind).HasConversion<string>().HasMaxLength(16);
+        builder.Property(t => t.Name).HasMaxLength(ArrRequestTarget.MaxNameLength);
+        builder.Property(t => t.RootFolderPath).HasMaxLength(ArrRequestTarget.MaxRootFolderLength);
+        builder.Property(t => t.AnimeRootFolderPath).HasMaxLength(ArrRequestTarget.MaxRootFolderLength);
+        builder.Property(t => t.MinimumAvailability).HasConversion<string>().HasMaxLength(16);
+        builder.Property(t => t.SeriesType).HasConversion<string>().HasMaxLength(16);
+        builder.Property(t => t.Tags).HasMaxLength(4000).HasConversion(IntListToJson(), IntListComparer);
+        builder.Property(t => t.AnimeTags).HasMaxLength(4000).HasConversion(IntListToJson(), IntListComparer);
+        builder.HasIndex(t => new { t.ArrInstanceId, t.Name }).IsUnique();
+        builder.HasIndex(t => new { t.Kind, t.Is4K }, "IX_ArrRequestTarget_DefaultPerKind").IsUnique().HasFilter(DefaultFilter);
+    }
+
+    private static ValueConverter<List<int>, string> IntListToJson() => new(
+        list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+        json => JsonSerializer.Deserialize<List<int>>(json, (JsonSerializerOptions?)null) ?? new List<int>());
 }

@@ -133,7 +133,8 @@ public sealed record ArrFile(int Id, int OwnerId, string? Path, string? LocalPat
 public sealed record ArrEpisodeInfo(int Id, int SeasonNumber, int EpisodeNumber, int? EpisodeFileId, bool Monitored);
 
 /// <summary>Film (<see cref="ArrEntryKind.Movie"/>) bzw. Serie (<see cref="ArrEntryKind.Series"/>) mit externen IDs; fehlende IDs (<c>0</c> oder leer) sind <c>null</c>.</summary>
-public sealed record ArrEntryIds(ArrEntryKind Kind, int Id, bool Monitored, int? TmdbId, int? TvdbId, string? ImdbId);
+public sealed record ArrEntryIds(
+    ArrEntryKind Kind, int Id, bool Monitored, int? TmdbId, int? TvdbId, string? ImdbId, string? Path = null, string? LocalPath = null);
 
 /// <summary>Gefundener Film bzw. gefundene Serie.</summary>
 public sealed record ArrEntry(ArrEntryKind Kind, int Id, string? Title, string? Path, bool Monitored);

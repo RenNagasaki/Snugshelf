@@ -43,30 +43,56 @@ public static class ArrEndpoints
         arr.MapPut("/{id:guid}", UpdateAsync)
             .WithName("updateArrInstance")
             .WithSummary("Change an instance. An empty apiKey keeps the stored one, pathMappings is the complete new list, kind is fixed.")
-            .WithDescription("Errors as for create, plus 404 arr.not_found.")
+            .WithDescription("Errors as for create, plus 404 arr.not_found. A change of baseUrl, pathMappings or removeEntryAfterDelete is an ownership change (D145): 409 cleanup.run_in_progress while a cleanup run holds its lock, or 409 with the code of a module that refuses it.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         arr.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("deleteArrInstance")
             .WithSummary("Remove an instance.")
-            .WithDescription("409 arr.instance_in_use while a library still uses it: unlink the libraries first (PUT /libraries/{id}).")
+            .WithDescription("Its request targets go with it. 409 arr.unmonitor_pending while items deleted through it still have to be unmonitored, 409 cleanup.run_in_progress while a cleanup run holds its lock, 409 arr.instance_busy while a deletion through it is executing.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         arr.MapPost("/{id:guid}/test", TestAsync)
             .WithName("testArrInstance")
-            .WithSummary("Connection test: version, kind and root folders with their mapped Snugshelf path.")
+            .WithSummary("Connection test: version, kind, root folders with their mapped Snugshelf path, quality profiles, tags and the ownership summary (entries, entries under a library folder of the kind, entries without a fitting mapping).")
             .WithDescription("Problems of the instance come back as success=false with code arr.unreachable, arr.unauthorized, arr.bad_response, arr.kind_mismatch or arr.api_key_unreadable.")
             .ProducesProblem(StatusCodes.Status404NotFound);
         arr.MapPost("/{id:guid}/webhook-secret", RenewSecretAsync)
             .WithName("renewArrWebhookSecret")
             .WithSummary("Create a new webhook secret. The old one stops working at once.")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        arr.MapGet("/libraries", ListLibraryCoverageAsync)
+            .WithName("listArrLibraryCoverage")
+            .WithSummary("Per library with an *arr kind: the instances whose mapped root folders lie under or contain one of its folders (D145). A library without any is not *arr-managed.")
+            .WithDescription("complete=false when an instance of the kind did not answer (its coverage is then unknown). Clips libraries have kind null and no instances.");
+        arr.MapPost("/{id:guid}/targets", CreateTargetAsync)
+            .WithName("createArrRequestTarget")
+            .WithSummary("Add a request target (quality profile, root folder, tags, standard or 4K) to an instance (D145).")
+            .WithDescription("The profile, root folder and tags (the anime ones too) are checked live against the instance. Omitted values: minimumAvailability released, seriesType standard, seasonFolders and searchOnAdd true. A new default replaces the previous default of the same kind and quality. 400 arr.target_name_invalid, arr.target_name_taken, arr.target_profile_invalid, arr.target_root_invalid, arr.target_tag_invalid, arr.target_field_invalid (a field of the other kind); 404 arr.not_found; 409 arr.target_conflict; 502 arr.unreachable, arr.unauthorized, arr.bad_response, arr.api_key_unreadable. A root folder outside all library folders of the kind is accepted with the warning arr.target_root_outside_libraries.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        arr.MapPut("/targets/{targetId:guid}", UpdateTargetAsync)
+            .WithName("updateArrRequestTarget")
+            .WithSummary("Change a request target. version is required.")
+            .WithDescription("The body is the complete target, checked as for create. 404 arr.target_not_found, 409 item.conflict for a stale version, other errors as for create.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        arr.MapDelete("/targets/{targetId:guid}", DeleteTargetAsync)
+            .WithName("deleteArrRequestTarget")
+            .WithSummary("Remove a request target.")
+            .WithDescription("404 arr.target_not_found.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         api.MapPost("/hooks/arr/{instanceId:guid}", WebhookAsync)
             .WithTags("Integrations")
             .WithName("arrWebhook")
             .WithSummary("Webhook of the Sonarr/Radarr webhook connection (On Import, On Rename, On Delete). HTTP Basic: any user name, the webhook secret as password.")
-            .WithDescription("Queues a partial scan of the affected folders, debounced per folder (30 s). Paths outside all library folders of the instance are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.")
+            .WithDescription("Queues a partial scan of the affected folders, debounced per folder (30 s). Paths outside the folders of every library of the instance's kind are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.")
             .Accepts<JsonElement>("application/json")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Hooks)
@@ -112,6 +138,36 @@ public static class ArrEndpoints
     {
         var result = await instances.TestAsync(id, cancellationToken);
         return result.Value is { } test ? TypedResults.Ok(test) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<ArrLibraryCoverageView>>, ProblemHttpResult>> ListLibraryCoverageAsync(
+        ArrInstanceService instances, CancellationToken cancellationToken)
+    {
+        var result = await instances.ListLibraryCoverageAsync(cancellationToken);
+        return result.Value is { } coverage ? TypedResults.Ok(coverage) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Created<ArrRequestTargetView>, ProblemHttpResult>> CreateTargetAsync(
+        Guid id, ArrRequestTargetInput input, ArrInstanceService instances, CancellationToken cancellationToken)
+    {
+        var result = await instances.CreateTargetAsync(id, input, cancellationToken);
+        return result.Value is { } target
+            ? TypedResults.Created($"integrations/arr/targets/{target.Id}", target)
+            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Ok<ArrRequestTargetView>, ProblemHttpResult>> UpdateTargetAsync(
+        Guid targetId, ArrRequestTargetInput input, ArrInstanceService instances, CancellationToken cancellationToken)
+    {
+        var result = await instances.UpdateTargetAsync(targetId, input, cancellationToken);
+        return result.Value is { } target ? TypedResults.Ok(target) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteTargetAsync(
+        Guid targetId, ArrInstanceService instances, CancellationToken cancellationToken)
+    {
+        var result = await instances.DeleteTargetAsync(targetId, cancellationToken);
+        return result.Value is not null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
     private static async Task<Results<Ok<ArrWebhookSecret>, ProblemHttpResult>> RenewSecretAsync(

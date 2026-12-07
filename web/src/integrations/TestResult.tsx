@@ -95,7 +95,35 @@ function Success({ result }: { readonly result: ArrTestResult }) {
           </tbody>
         </table>
       )}
+      <Ownership summary={result.ownership ?? null} />
     </div>
+  );
+}
+
+/** Ownership summary of one bulk call: entries, those under a library folder, those without a fitting path mapping. */
+function Ownership({ summary }: { readonly summary: ArrTestResult['ownership'] }) {
+  const { t } = useTranslation();
+  if (summary === null) return null;
+  const rows = [
+    ['entries', summary.entries],
+    ['underLibraries', summary.underLibraries],
+    ['unmapped', summary.unmapped],
+  ] as const;
+  return (
+    <>
+      <table className="arr-ownership">
+        <caption>{t('admin.integrations.ownership.title')}</caption>
+        <tbody>
+          {rows.map(([key, count]) => (
+            <tr key={key}>
+              <th scope="row">{t(`admin.integrations.ownership.${key}`)}</th>
+              <td>{String(count)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {Number(summary.unmapped) > 0 && <p className="hint">{t('admin.integrations.ownership.unmappedHint')}</p>}
+    </>
   );
 }
 

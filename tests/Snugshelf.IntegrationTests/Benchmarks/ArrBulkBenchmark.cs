@@ -29,6 +29,7 @@ namespace Snugshelf.IntegrationTests.Benchmarks;
 /// Instanz, die jeden Abruf um <see cref="Latency"/> verzögert und zählt. Erwartet: genau ein Aufruf von
 /// <see cref="IArrDateAdded"/> je Scan, darin bei Radarr genau ein <c>GET /movie</c>, bei Sonarr ein <c>GET /series</c> und
 /// genau ein <c>GET /episodefile</c> je Serie. Der Metadaten-Refresh ist durch einen leeren Handler ersetzt.
+/// Since D145 the library has no instance link: the scanner asks by kind and library folders, one bulk call per instance.
 /// </summary>
 [Trait(Bench.Category, Bench.Name)]
 public sealed class ArrBulkBenchmark(PostgresFixture postgres)
@@ -47,15 +48,16 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>Zählt die Aufrufe des echten <see cref="ArrDateAdded"/>.</summary>
+    /// <summary>Zählt die Aufrufe des echten <see cref="ArrDateAdded"/>; nur der Abruf nach Art zählt (D145).</summary>
     private sealed class CountingArrDates(ArrDateAdded inner) : IArrDateAdded
     {
         public int Calls;
 
-        public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(Guid arrInstanceId, CancellationToken cancellationToken)
+        public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
+            ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Calls);
-            return inner.GetByPathAsync(arrInstanceId, cancellationToken);
+            return inner.GetByPathAsync(kind, libraryFolders, cancellationToken);
         }
     }
 
@@ -81,7 +83,7 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         protected override HttpResponseMessage Answer(HttpRequestMessage request)
         {
             var uri = request.RequestUri!;
-            Requests.Enqueue(uri.PathAndQuery);
+            Requests.Enqueue(uri.Host + uri.PathAndQuery);
             var app = kind == ArrKind.Sonarr ? "sonarr" : "radarr";
             string? body = uri.AbsolutePath switch
             {
@@ -172,14 +174,17 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         setup.Stop();
 
         var from = kind == ArrKind.Sonarr ? "/tv/" : "/movies/";
-        var url = kind == ArrKind.Sonarr ? "http://sonarr.test" : "http://radarr.test";
-        var created = await host.ReadAsync<ArrInstanceCreated>(await host.SendAsync(HttpMethod.Post, "/integrations/arr",
-            JsonContentFor(new { kind, name = kind.ToString(), baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = new[] { new PathMapping(from, root + "/") } })),
-            HttpStatusCode.Created);
+        // Two instances of the kind (standard and 4K) report the same files: one bulk call each.
+        string[] hosts = kind == ArrKind.Sonarr ? ["sonarr.test", "sonarr4k.test"] : ["radarr.test", "radarr4k.test"];
+        foreach (var arrHost in hosts)
+        {
+            await host.ReadAsync<ArrInstanceCreated>(await host.SendAsync(HttpMethod.Post, "/integrations/arr",
+                JsonContentFor(new { kind, name = arrHost, baseUrl = "http://" + arrHost, apiKey = FakeArrHandler.ApiKey, pathMappings = new[] { new PathMapping(from, root + "/") } })),
+                HttpStatusCode.Created);
+        }
         var library = await host.ReadAsync<LibraryView>(await host.SendAsync(HttpMethod.Post, "/libraries", new
         {
             name = "bench", type = kind == ArrKind.Sonarr ? LibraryTypeNames.Shows : LibraryTypeNames.Movies, folders = new[] { root },
-            arrInstanceId = created.Instance.Id,
         }), HttpStatusCode.Created);
         while (arr.Requests.TryDequeue(out _))
         {
@@ -197,16 +202,19 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
             fromArr = await context.Items.CountAsync(i => i.LibraryId == library.Id && i.AddedAtSource == AddedAtSource.Arr
                 && (i.Kind == ItemKind.Episode || i.Kind == ItemKind.Movie), Ct);
         }
-        var bulk = requests.Count(r => r.StartsWith("/api/v3/movie", StringComparison.Ordinal) || r.StartsWith("/api/v3/series", StringComparison.Ordinal));
-        var perSeries = requests.Count(r => r.StartsWith("/api/v3/episodefile", StringComparison.Ordinal));
+        static string PathOf(string request) => request[request.IndexOf('/', StringComparison.Ordinal)..];
+        var bulk = requests.Count(r => PathOf(r).StartsWith("/api/v3/movie", StringComparison.Ordinal) || PathOf(r).StartsWith("/api/v3/series", StringComparison.Ordinal));
+        var perSeries = requests.Count(r => PathOf(r).StartsWith("/api/v3/episodefile", StringComparison.Ordinal));
         await Bench.ReportAsync($"B7 Sqlite {kind}: {files} files (setup {Bench.S(setup.Elapsed)}), full scan {Bench.S(watch.Elapsed)} with {summary.Added} added, "
             + $"IArrDateAdded calls {counting?.Calls}, HTTP {requests.Count} ({bulk} list, {perSeries} episodefile) à {Bench.S(Latency)}, "
             + $"{fromArr} items with AddedAtSource Arr");
 
         Assert.Equal(1, counting?.Calls);
-        Assert.Equal(1, bulk);
-        Assert.Equal(kind == ArrKind.Sonarr ? Series : 0, perSeries);
-        Assert.Equal(kind == ArrKind.Sonarr ? Series : 0, requests.Where(r => r.StartsWith("/api/v3/episodefile", StringComparison.Ordinal)).Distinct().Count());
+        Assert.Equal(hosts.Length, bulk);
+        Assert.All(hosts, h => Assert.Single(requests, r => r == h + (kind == ArrKind.Sonarr ? "/api/v3/series" : "/api/v3/movie")));
+        Assert.Equal(kind == ArrKind.Sonarr ? hosts.Length * Series : 0, perSeries);
+        Assert.Equal(kind == ArrKind.Sonarr ? hosts.Length * Series : 0,
+            requests.Where(r => PathOf(r).StartsWith("/api/v3/episodefile", StringComparison.Ordinal)).Distinct().Count());
         Assert.Equal(files, fromArr);
     }
 

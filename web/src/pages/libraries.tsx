@@ -12,6 +12,7 @@ import { isFinished, type JobView } from '../ui/jobs';
 import { useUsers } from '../ui/users';
 import {
   ageStages,
+  arrCoverageKey,
   countryName,
   countryOptions,
   draftFrom,
@@ -65,9 +66,8 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
   const { api } = useServices();
   const queries = useQueryClient();
   const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library));
-  const ids = { type: useId(), folders: useId(), arr: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId() };
+  const ids = { type: useId(), folders: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId() };
   const clips = draft.type === 'clips';
-  const arr = useQuery({ queryKey: ['integrations', 'arr'], queryFn: async () => unwrap(await api.GET('/api/v1/integrations/arr')) });
   const set = (patch: Partial<LibraryDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
   };
@@ -80,6 +80,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
     },
     onSuccess: (saved) => {
       void queries.invalidateQueries({ queryKey: ['libraries'] });
+      void queries.invalidateQueries({ queryKey: arrCoverageKey });
       onDone(saved);
     },
   });
@@ -149,19 +150,6 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
         onChange={(e) => { set({ scanSchedule: e.target.value }); }}
       />
       <p className="hint">{t('admin.libraries.scanScheduleHint')}</p>
-      {!clips && (
-        <div className="field">
-          <label htmlFor={ids.arr}>{t('admin.libraries.arrInstance')}</label>
-          <select id={ids.arr} value={draft.arrInstanceId} onChange={(e) => { set({ arrInstanceId: e.target.value }); }}>
-            <option value="">{t('admin.libraries.arrNone')}</option>
-            {arr.data?.map((instance) => (
-              <option key={instance.id} value={instance.id}>
-                {instance.name} ({instance.kind})
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       {draft.type === 'shows' && (
         <>
           <div className="field">
@@ -184,7 +172,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
           <p className="hint">{t('admin.libraries.fileNumberingHint')}</p>
         </>
       )}
-      <ErrorText error={save.error ?? arr.error} />
+      <ErrorText error={save.error} />
       <div className="actions">
         <button type="submit" disabled={save.isPending}>
           {t('admin.libraries.save')}

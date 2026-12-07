@@ -83,6 +83,8 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | API-Key (Sonarr/Radarr) | the key of an *arr instance, entered on the integrations page, named as Sonarr/Radarr name it | API-Schlüssel (that is Snugshelf's own key) |
 | Pfadzuordnung | *arr path -> Snugshelf path of the same folder | Pfad-Mapping |
 | Webhook-Secret | password of the *arr webhook connection, shown once after creating or renewing | Webhook-Passwort, Token |
+| Anfrageziel | what a request sends to an *arr instance: quality profile, root folder, tags, standard or 4K (D145) | Ziel (alone), Profil, Zielordner |
+| Vorgabe (`Standard (Vorgabe)`, `4K (Vorgabe)`) | the request target a kind uses by default for one quality | Standard (that is the quality), Default |
 
 ## English
 
@@ -136,3 +138,5 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | API-Key (Sonarr/Radarr) | API key (on the integrations page) | token |
 | Pfadzuordnung | path mapping | path map |
 | Webhook-Secret | webhook secret | webhook password |
+| Anfrageziel | request target | target (alone), profile |
+| Vorgabe | default (`Standard (Default)`, `4K (Default)`) | preset (that is the filler preset) |

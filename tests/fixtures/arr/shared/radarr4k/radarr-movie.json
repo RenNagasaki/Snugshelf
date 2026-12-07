@@ -1,0 +1,23 @@
+[
+  {
+    "id": 61,
+    "title": "Dune",
+    "originalTitle": "Dune",
+    "sortTitle": "dune",
+    "status": "released",
+    "year": 2021,
+    "path": "/movies/Dune (2021)",
+    "qualityProfileId": 9,
+    "hasFile": true,
+    "movieFileId": 611,
+    "monitored": false,
+    "minimumAvailability": "released",
+    "isAvailable": true,
+    "tmdbId": 438631,
+    "imdbId": "tt1160419",
+    "titleSlug": "438631",
+    "rootFolderPath": "/movies/",
+    "tags": [],
+    "added": "2023-01-31T10:00:00Z"
+  }
+]

@@ -19,8 +19,8 @@ public sealed record CleanupStepLoopResult(bool Succeeded, string? FailedCode, I
 /// <para>
 /// Je Schritt unter den <see cref="ICleanupAction.StepLockKeys"/> der Aktion (Re-Review R-H5, z. B. <c>trash</c>, über Schritt
 /// und Commit): <see cref="ICleanupAction.ExecuteStepAsync"/> ab dem gespeicherten <c>Step</c>, dann in einer Transaktion
-/// <c>ICleanupFileRemovals.RecordAsync</c> (gelöschte Dateien und Unmonitor-Pflicht), bei
-/// <see cref="CleanupStepResult.UnmonitorDone"/> Pflicht löschen samt Audit <c>Unmonitored</c> (R-B2),
+/// <c>ICleanupFileRemovals.RecordAsync</c> (gelöschte Dateien und Unmonitor-Pflichten je Instanz), für
+/// <see cref="CleanupStepResult.UnmonitoredInstances"/> deren Pflicht löschen samt Audit <c>Unmonitored</c> (R-B2, D145),
 /// <see cref="CleanupStepResult.TrashEntries"/>, <c>AdvanceAsync</c> bzw. am Ende <c>CompleteAsync</c> (Bytes = Summe aller
 /// <c>FilesDeleted</c>, R-M2) oder <c>FailAsync</c>. Nach dem Commit die Client-Events und der Teil-Scan über
 /// <see cref="CleanupScanRequests"/> mit den Dateien dieses Schritts.
@@ -95,10 +95,11 @@ public sealed class CleanupStepLoop(
         await using (var db = await contexts.CreateDbContextAsync(ct).ConfigureAwait(false))
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-            if (result.Deleted.Count > 0 || result.Unmonitor is not null)
+            if (result.Deleted.Count > 0 || result.Unmonitor.Count > 0)
                 await removals.RecordAsync(db, id, result.Deleted, result.Unmonitor, now, ct).ConfigureAwait(false);
-            if (result.UnmonitorDone)
-                await UnmonitoredAsync(db, execution, now).ConfigureAwait(false);
+            var unmonitored = result.UnmonitoredInstances.Count > 0
+                ? await UnmonitoredAsync(db, execution, result.UnmonitoredInstances, now).ConfigureAwait(false)
+                : [];
             foreach (var entry in result.TrashEntries)
             {
                 entry.CandidateId ??= id;
@@ -106,7 +107,8 @@ public sealed class CleanupStepLoop(
                 db.TrashEntries.Add(entry);
             }
             if (result.FailedCode is { } failed && step == CleanupStep.FilesDeleted && failed == CleanupErrors.ArrUnavailable
-                && (db.ArrUnmonitorPending.Local.Any(a => a.CandidateId == id) || await db.ArrUnmonitorPending.AnyAsync(a => a.CandidateId == id, ct).ConfigureAwait(false)))
+                && (db.ArrUnmonitorPending.Local.Any(a => a.CandidateId == id)
+                    || await db.ArrUnmonitorPending.AnyAsync(a => a.CandidateId == id && !unmonitored.Contains(a.Id), ct).ConfigureAwait(false)))
             {
                 deletedWithDuty = true;
                 change = await candidates.CompleteAsync(db, id, allFiles.Sum(f => f.Size), now, ct).ConfigureAwait(false);
@@ -127,26 +129,37 @@ public sealed class CleanupStepLoop(
     }
 
     /// <summary>
-    /// Unmonitor im Schritt erledigt: Pflicht(en) des Kandidaten weg, je Pflicht ein Audit <c>Unmonitored</c> mit
-    /// <c>arrInstanceId</c> und <c>kind</c> (dieselbe Form wie der Prozessor offener Pflichten). Ohne Zeile (Pflicht nie angelegt)
-    /// trotzdem ein Eintrag mit <c>kind</c> aus dem Scope des Kandidaten.
+    /// Unmonitor of these instances done: their duties of the candidate go, one audit <c>Unmonitored</c> per duty with
+    /// <c>arrInstanceId</c> and <c>kind</c> (dieselbe Form wie der Prozessor offener Pflichten). An instance without a row
+    /// (duty never created) still gets an entry with <c>kind</c> from the candidate's scope. Returns the removed row ids.
     /// </summary>
-    private static async Task UnmonitoredAsync(SnugshelfDbContext db, CleanupExecution execution, DateTimeOffset now)
+    private static async Task<List<Guid>> UnmonitoredAsync(SnugshelfDbContext db, CleanupExecution execution, IReadOnlyList<Guid> instances,
+        DateTimeOffset now)
     {
         var id = execution.CandidateId;
+        var wanted = instances.Distinct().ToList();
         // Im Change Tracker: RecordAsync kann die Pflicht im selben Schritt gerade erst angelegt haben.
-        var duties = db.ArrUnmonitorPending.Local.Where(a => a.CandidateId == id).ToList();
-        duties.AddRange(await db.ArrUnmonitorPending.Where(a => a.CandidateId == id).ToListAsync(CancellationToken.None).ConfigureAwait(false));
+        var duties = db.ArrUnmonitorPending.Local.Where(a => a.CandidateId == id && wanted.Contains(a.ArrInstanceId)).ToList();
+        duties.AddRange(await db.ArrUnmonitorPending.Where(a => a.CandidateId == id && wanted.Contains(a.ArrInstanceId))
+            .ToListAsync(CancellationToken.None).ConfigureAwait(false));
         duties = [.. duties.DistinctBy(a => a.Id)];
         var runId = await db.CleanupCandidates.Where(c => c.Id == id).Select(c => c.RunId).SingleAsync(CancellationToken.None).ConfigureAwait(false);
-        foreach (var duty in duties)
+        foreach (var instance in wanted)
         {
-            CleanupAudit.Add(db, CleanupAuditAction.Unmonitored, execution.ItemId, id, runId, null, now,
-                new JsonObject { ["arrInstanceId"] = duty.ArrInstanceId.ToString("D"), ["kind"] = duty.Kind.ToString() });
-            db.ArrUnmonitorPending.Remove(duty);
+            var mine = duties.Where(d => d.ArrInstanceId == instance).ToList();
+            foreach (var duty in mine)
+            {
+                CleanupAudit.Add(db, CleanupAuditAction.Unmonitored, execution.ItemId, id, runId, null, now,
+                    new JsonObject { ["arrInstanceId"] = duty.ArrInstanceId.ToString("D"), ["kind"] = duty.Kind.ToString() });
+                db.ArrUnmonitorPending.Remove(duty);
+            }
+            if (mine.Count == 0)
+            {
+                CleanupAudit.Add(db, CleanupAuditAction.Unmonitored, execution.ItemId, id, runId, null, now,
+                    new JsonObject { ["arrInstanceId"] = instance.ToString("D"), ["kind"] = execution.Scope.ToString() });
+            }
         }
-        if (duties.Count == 0)
-            CleanupAudit.Add(db, CleanupAuditAction.Unmonitored, execution.ItemId, id, runId, null, now, new JsonObject { ["kind"] = execution.Scope.ToString() });
+        return [.. duties.Select(d => d.Id)];
     }
 
     private sealed class NoLock : IAsyncDisposable

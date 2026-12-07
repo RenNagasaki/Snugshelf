@@ -53,6 +53,7 @@ public sealed partial class CleanupRunner(
         ArgumentNullException.ThrowIfNull(context);
         var parameters = context.ReadParameters<CleanupRunJobParameters>();
         var counters = new Dictionary<string, long>(StringComparer.Ordinal);
+        var cache = new CleanupRunCache();
         try
         {
             if (context.TargetType == JobTargetTypes.CleanupRule && parameters.Trigger == CleanupRunTrigger.Schedule)
@@ -65,9 +66,9 @@ public sealed partial class CleanupRunner(
             counters["cleanup.unmonitored"] = outcome.Done;
             counters["cleanup.unmonitor-open"] = outcome.Remaining;
             if (context.TargetType == JobTargetTypes.CleanupRule && context.TargetId is { } ruleId)
-                await RunRuleAsync(context, ruleId, parameters, held, counters, cancellationToken).ConfigureAwait(false);
+                await RunRuleAsync(context, ruleId, parameters, held, cache, counters, cancellationToken).ConfigureAwait(false);
             else
-                await RunTriggerAsync(context, parameters.Trigger, held, counters, cancellationToken).ConfigureAwait(false);
+                await RunTriggerAsync(context, parameters.Trigger, held, cache, counters, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -76,20 +77,20 @@ public sealed partial class CleanupRunner(
     }
 
     /// <summary><c>UnmonitorOnly</c> endet nach den Unmonitors, <c>Resume</c> setzt alle <c>Executing</c> fort (Startschritt 12).</summary>
-    private async Task RunTriggerAsync(IJobContext context, CleanupRunTrigger trigger, RunLock held, Dictionary<string, long> counters,
+    private async Task RunTriggerAsync(IJobContext context, CleanupRunTrigger trigger, RunLock held, CleanupRunCache cache, Dictionary<string, long> counters,
         CancellationToken cancellationToken)
     {
         var run = await StartRunAsync(context, null, trigger, false, cancellationToken).ConfigureAwait(false);
         await FinishOnErrorAsync(run, async () =>
         {
             if (trigger == CleanupRunTrigger.Resume)
-                await ResumeExecutingAsync(null, run.Id, held, counters, cancellationToken).ConfigureAwait(false);
+                await ResumeExecutingAsync(null, run.Id, held, cache, counters, cancellationToken).ConfigureAwait(false);
         }).ConfigureAwait(false);
         await FinishRunAsync(run.Id, CleanupRunState.Succeeded).ConfigureAwait(false);
     }
 
-    private async Task RunRuleAsync(IJobContext context, Guid ruleId, CleanupRunJobParameters parameters, RunLock held, Dictionary<string, long> counters,
-        CancellationToken cancellationToken)
+    private async Task RunRuleAsync(IJobContext context, Guid ruleId, CleanupRunJobParameters parameters, RunLock held, CleanupRunCache cache,
+        Dictionary<string, long> counters, CancellationToken cancellationToken)
     {
         CleanupRule? rule;
         CleanupRun run;
@@ -128,7 +129,7 @@ public sealed partial class CleanupRunner(
         var parked = false;
         await FinishOnErrorAsync(run, async () =>
         {
-            parked = await RunRuleCoreAsync(context, rule, run, approvedLimits, parameters.Trigger, held, counters, cancellationToken).ConfigureAwait(false);
+            parked = await RunRuleCoreAsync(context, rule, run, approvedLimits, parameters.Trigger, held, cache, counters, cancellationToken).ConfigureAwait(false);
         }).ConfigureAwait(false);
         if (!parked)
             await FinishRunAsync(run.Id, CleanupRunState.Succeeded).ConfigureAwait(false);
@@ -136,7 +137,7 @@ public sealed partial class CleanupRunner(
 
     /// <summary>Auswertung und Ausführung einer Regel. <c>true</c> = der Lauf hat sich angehalten (Limits).</summary>
     private async Task<bool> RunRuleCoreAsync(IJobContext context, CleanupRule rule, CleanupRun run, bool approvedLimits, CleanupRunTrigger trigger,
-        RunLock held, Dictionary<string, long> counters, CancellationToken cancellationToken)
+        RunLock held, CleanupRunCache cache, Dictionary<string, long> counters, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         if (rule.UserSet == CleanupUserSet.Explicit && !rule.DryRun)
@@ -172,7 +173,7 @@ public sealed partial class CleanupRunner(
             return false;
         }
 
-        return await ExecuteDueAsync(context, rule, run, approvedLimits ? run.StartedAt : now, !approvedLimits, trigger, held, counters, cancellationToken)
+        return await ExecuteDueAsync(context, rule, run, approvedLimits ? run.StartedAt : now, !approvedLimits, trigger, held, cache, counters, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -289,10 +290,10 @@ public sealed partial class CleanupRunner(
     /// Lauf, erneute Prüfung, Plan, Limits, Ausführung über <see cref="CleanupStepLoop"/>. <c>true</c> = angehalten.
     /// </summary>
     private async Task<bool> ExecuteDueAsync(IJobContext context, CleanupRule rule, CleanupRun run, DateTimeOffset cutoff, bool applyLimits,
-        CleanupRunTrigger trigger, RunLock held, Dictionary<string, long> counters, CancellationToken cancellationToken)
+        CleanupRunTrigger trigger, RunLock held, CleanupRunCache cache, Dictionary<string, long> counters, CancellationToken cancellationToken)
     {
         await RetryFailedAsync(rule.Id, counters, cancellationToken).ConfigureAwait(false);
-        await ResumeExecutingAsync(rule.Id, run.Id, held, counters, cancellationToken).ConfigureAwait(false);
+        await ResumeExecutingAsync(rule.Id, run.Id, held, cache, counters, cancellationToken).ConfigureAwait(false);
 
         var due = await DueAsync(rule.Id, cutoff, null, cancellationToken).ConfigureAwait(false);
         counters["cleanup.due"] = due.Count;
@@ -321,7 +322,7 @@ public sealed partial class CleanupRunner(
         foreach (var candidate in due)
         {
             var action = actions.For(candidate.Action);
-            var plan = await action.PrepareAsync(Execution(candidate, scopes), cancellationToken).ConfigureAwait(false);
+            var plan = await action.PrepareAsync(Execution(candidate, scopes, cache), cancellationToken).ConfigureAwait(false);
             if (plan.FailedCode is { } code)
             {
                 // R-H2: Plan-Fehler vor den Limits, der Kandidat ist noch Pending.
@@ -345,7 +346,7 @@ public sealed partial class CleanupRunner(
         foreach (var (candidate, action, plan) in planned)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var execution = await BeginAsync(candidate, run.Id, scopes, counters, cancellationToken).ConfigureAwait(false);
+            var execution = await BeginAsync(candidate, run.Id, scopes, cache, counters, cancellationToken).ConfigureAwait(false);
             if (execution is null)
                 continue;
             var result = await ExecuteOneAsync(action, execution, plan, counters, cancellationToken).ConfigureAwait(false);
@@ -394,7 +395,8 @@ public sealed partial class CleanupRunner(
     /// bleibt stehen), Markierung → <c>Kept</c>, keine Regel trifft mehr → <c>Released</c>. Ein halb gelöschter Kandidat läuft ohne
     /// Prüfung zu Ende; der Teil-Scan kann sein Item schon entfernt haben, die Regel träfe dann nicht mehr.
     /// </summary>
-    private async Task ResumeExecutingAsync(Guid? ruleId, Guid runId, RunLock held, Dictionary<string, long> counters, CancellationToken cancellationToken)
+    private async Task ResumeExecutingAsync(Guid? ruleId, Guid runId, RunLock held, CleanupRunCache cache, Dictionary<string, long> counters,
+        CancellationToken cancellationToken)
     {
         List<CleanupCandidate> executing;
         Dictionary<Guid, List<Guid>> rulesOf;
@@ -447,7 +449,7 @@ public sealed partial class CleanupRunner(
                     continue;
                 }
             }
-            var execution = Execution(candidate, scopes);
+            var execution = Execution(candidate, scopes, cache);
             var action = actions.For(candidate.Action);
             var plan = await action.PrepareAsync(execution, cancellationToken).ConfigureAwait(false);
             await ExecuteOneAsync(action, execution, plan, counters, cancellationToken).ConfigureAwait(false);
@@ -606,7 +608,7 @@ public sealed partial class CleanupRunner(
     /// Gleichzeitiges Behalten (Review M-2) → <c>DbUpdateConcurrencyException</c> → überspringen, der nächste Lauf liest neu.
     /// </summary>
     private async Task<CleanupExecution?> BeginAsync(CleanupCandidate candidate, Guid runId, IReadOnlyDictionary<Guid, CleanupScope> scopes,
-        Dictionary<string, long> counters, CancellationToken cancellationToken)
+        CleanupRunCache cache, Dictionary<string, long> counters, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         CandidateChange change;
@@ -642,7 +644,7 @@ public sealed partial class CleanupRunner(
             return null;
         }
         // Schritt und Dateien aus dem frisch gelesenen Stand (ein Retry setzt beim gespeicherten Schritt fort).
-        return Execution(current, scopes);
+        return Execution(current, scopes, cache);
     }
 
     /// <summary>
@@ -760,10 +762,10 @@ public sealed partial class CleanupRunner(
         });
     }
 
-    private static CleanupExecution Execution(CleanupCandidate candidate, IReadOnlyDictionary<Guid, CleanupScope> scopes) =>
+    private static CleanupExecution Execution(CleanupCandidate candidate, IReadOnlyDictionary<Guid, CleanupScope> scopes, CleanupRunCache cache) =>
         new(candidate.Id, candidate.ItemId, candidate.MediaVersionId, candidate.LibraryId,
             candidate.MediaVersionId is not null ? CleanupScope.MediaVersion : scopes.GetValueOrDefault(candidate.ItemId, CleanupScope.Movie),
-            candidate.Step, CleanupFiles.Read(candidate.FilesDeleted));
+            candidate.Step, CleanupFiles.Read(candidate.FilesDeleted), cache);
 
     private async Task<CandidateChange> InTransactionAsync(Func<SnugshelfDbContext, Task<CandidateChange>> transition, CancellationToken cancellationToken)
     {

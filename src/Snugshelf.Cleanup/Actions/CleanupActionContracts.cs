@@ -8,7 +8,10 @@ namespace Snugshelf.Cleanup.Actions;
 /// <summary>Was <see cref="ICleanupAction.CheckArmAsync"/> sieht: die Regel, ihre Bibliotheken und deren Ordner.</summary>
 public sealed record CleanupArmContext(CleanupRule Rule, CleanupConditionNode Conditions, IReadOnlyList<Library> Libraries, IReadOnlyList<LibraryFolder> Folders);
 
-/// <summary>Ein Kandidat in der Ausführung, wie ihn eine Aktion sieht.</summary>
+/// <summary>
+/// Ein Kandidat in der Ausführung, wie ihn eine Aktion sieht. <see cref="Cache"/> is the state the candidates of one run
+/// share (one *arr ownership snapshot per kind, D145); <c>null</c> outside a run, then every call loads its own.
+/// </summary>
 public sealed record CleanupExecution(
     Guid CandidateId,
     Guid ItemId,
@@ -16,10 +19,34 @@ public sealed record CleanupExecution(
     Guid LibraryId,
     CleanupScope Scope,
     CleanupStep Step,
-    IReadOnlyList<CleanupDeletedFile> FilesDeleted);
+    IReadOnlyList<CleanupDeletedFile> FilesDeleted,
+    CleanupRunCache? Cache = null);
 
-/// <summary>Eine Datei, die gelöscht oder verschoben werden soll (bei <c>DeleteViaArr</c> mit der Datei-ID und Größe aus *arr).</summary>
-public sealed record CleanupPlannedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null);
+/// <summary>
+/// Values one cleanup run shares across its candidates, created per run by the runner. Not thread-safe: a run executes
+/// one candidate at a time.
+/// </summary>
+public sealed class CleanupRunCache
+{
+    private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
+
+    public async Task<T> GetOrAddAsync<T>(string key, Func<Task<T>> create)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        if (_values.TryGetValue(key, out var known))
+            return (T)known;
+        var created = await create().ConfigureAwait(false);
+        _values[key] = created;
+        return created;
+    }
+}
+
+/// <summary>
+/// Eine Datei, die gelöscht oder verschoben werden soll (bei <c>DeleteViaArr</c> mit der Datei-ID und Größe aus *arr, dazu
+/// die besitzende Instanz und ihr Eintrag, D145).
+/// </summary>
+public sealed record CleanupPlannedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null, Guid? InstanceId = null, int? ArrEntryId = null);
 
 /// <summary>
 /// Plan vor dem ersten Löschen: Dateien und Bytes für <c>MaxBytesPerRun</c> (bei *arr deren <c>size</c>, D20 Punkt 5).
@@ -39,14 +66,18 @@ public sealed record CleanupPlan(IReadOnlyList<CleanupPlannedFile> Files, long B
 public sealed record CleanupStepResult(CleanupStep NextStep, IReadOnlyList<CleanupDeletedFile> Deleted, string? FailedCode = null, string? Message = null)
 {
     /// <summary>
-    /// Unmonitor-Pflicht einer <c>DeleteViaArr</c>-Löschung (<c>ArrInstanceId</c>, <c>Kind</c>, <c>ArrIds</c>), mit der ersten
-    /// gelöschten Datei zu melden. Die Schleife reicht sie an <c>ICleanupFileRemovals.RecordAsync</c>, das sie nur anlegt,
-    /// wenn der Kandidat noch keine hat; <c>CandidateId</c>, <c>LibraryId</c> und <c>CreatedAt</c> setzt es selbst.
+    /// Unmonitor duties of a <c>DeleteViaArr</c> deletion, one per instance (<c>ArrInstanceId</c>, <c>Kind</c>, <c>ArrIds</c>),
+    /// reported with the deleted files of that instance (D145). The loop hands them to <c>ICleanupFileRemovals.RecordAsync</c>,
+    /// which adds one only when the candidate has none for that instance; it sets <c>CandidateId</c>, <c>LibraryId</c> and
+    /// <c>CreatedAt</c> itself.
     /// </summary>
-    public ArrUnmonitorPending? Unmonitor { get; init; }
+    public IReadOnlyList<ArrUnmonitorPending> Unmonitor { get; init; } = [];
 
-    /// <summary>Unmonitor erledigt: Die Schleife löscht die <c>ArrUnmonitorPending</c>-Zeile des Kandidaten in derselben Transaktion.</summary>
-    public bool UnmonitorDone { get; init; }
+    /// <summary>
+    /// Instances whose unmonitor this step finished: the loop deletes exactly their <c>ArrUnmonitorPending</c> rows of the
+    /// candidate in the same transaction and audits each <c>Unmonitored</c>. Also set on a failed step (one instance failed).
+    /// </summary>
+    public IReadOnlyList<Guid> UnmonitoredInstances { get; init; } = [];
 
     /// <summary>
     /// Papierkorb-Zeilen der in diesem Schritt verschobenen Dateien (<c>MoveToTrash</c>). Die Schleife fügt sie ein,

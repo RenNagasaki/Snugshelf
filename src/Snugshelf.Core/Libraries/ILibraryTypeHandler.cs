@@ -28,6 +28,9 @@ public interface ILibraryTypeHandler
     /// Samples) oder nicht einzuordnen. Reine Funktion ohne Dateizugriff, deshalb über die Parser-Tabelle testbar.
     /// </summary>
     ParsedMediaPath? ParsePath(string relativePath);
+
+    /// <summary>The *arr kind that fills libraries of this type (D145), <c>null</c> when none does. The only such mapping.</summary>
+    ArrKind? ArrKind => null;
 }
 
 /// <summary>
@@ -81,6 +84,19 @@ public enum IdentityImpact
 
     /// <summary>Erst <c>metadata-refresh</c> in der neuen Ordnung, danach <c>ItemIdentityChanged</c> (z. B. <c>EpisodeOrdering</c>).</summary>
     RefreshThenRematch,
+}
+
+/// <summary>The *arr kind per library type from the handlers (D145); the first handler of a type wins.</summary>
+public static class LibraryArrKinds
+{
+    public static IReadOnlyDictionary<string, ArrKind?> Map(IEnumerable<ILibraryTypeHandler> handlers)
+    {
+        ArgumentNullException.ThrowIfNull(handlers);
+        var kinds = new Dictionary<string, ArrKind?>(StringComparer.Ordinal);
+        foreach (var handler in handlers)
+            kinds.TryAdd(handler.LibraryType, handler.ArrKind);
+        return kinds;
+    }
 }
 
 /// <summary>Die Bibliothekstypen. Ein neuer Typ kommt hierher und bringt seinen Handler mit.</summary>

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { formatDate } from '../ui/format';
-import { useLibraries, type LibraryView } from '../ui/libraries';
+import { useArrCoverage, useLibraries, type LibraryView } from '../ui/libraries';
 import { draftTree, usesField } from './conditions';
 import { Modal } from './Dialogs';
 import { cleanupKeys } from './keys';
@@ -133,13 +133,14 @@ export function CreateRuleDialog({
   const [name, setName] = useState(template === null ? '' : t(`admin.cleanup.templates.${template.key}`, { defaultValue: template.key }));
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const [scope, setScope] = useState<CleanupScope>(template?.rule.scope ?? 'movie');
-  const [action, setAction] = useState<CleanupAction>(defaultAction([], disk));
+  const coverage = useArrCoverage();
+  const [action, setAction] = useState<CleanupAction>(() => defaultAction([], undefined, disk));
   const selected = libraries.filter((l) => libraryIds.includes(l.id));
   const changeLibraries = (ids: string[]) => {
     const next = libraries.filter((l) => ids.includes(l.id));
     setLibraryIds(ids);
     setScope((s) => fitScope(s, next));
-    setAction(defaultAction(next, disk));
+    setAction(defaultAction(next, coverage, disk));
   };
   const create = useMutation({
     mutationFn: async () =>
@@ -154,7 +155,7 @@ export function CreateRuleDialog({
     },
   });
   const field = fieldOfCode(errorCode(create.error));
-  const blocked = actionBlocked(action, selected, conditions);
+  const blocked = actionBlocked(action, selected, coverage, conditions);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (name.trim() === '' || libraryIds.length === 0 || blocked !== null) return;
@@ -189,6 +190,7 @@ export function CreateRuleDialog({
         <ActionField
           draft={{ action, conditions }}
           libraries={selected}
+          coverage={coverage}
           blocked={blocked}
           suggested={template?.rule.action ?? null}
           onChange={setAction}

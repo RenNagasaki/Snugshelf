@@ -29,8 +29,6 @@
       "languageHint": "Language of titles and descriptions from TMDB for this library. Takes effect after “Refresh metadata”.",
       "scanSchedule": "Scan schedule (cron, optional)",
       "scanScheduleHint": "Five fields in the server time zone, empty = no scheduled scan. Changes in the folders are picked up anyway.",
-      "arrInstance": "Sonarr/Radarr instance",
-      "arrNone": "None",
       "episodeOrdering": "Episode ordering",
       "orderingDefault": "Default (TMDB, aired order)",
       "orderings": {
@@ -79,7 +77,6 @@
       "url_invalid": "The URL is not valid.",
       "api_key_required": "An API key is required.",
       "path_mapping_invalid": "A path mapping is not valid.",
-      "instance_in_use": "Libraries still use this instance. Unlink the libraries first.",
       "unreachable": "The *arr instance cannot be reached.",
       "unauthorized": "The *arr instance rejects the API key.",
       "bad_response": "The *arr instance sent an unexpected answer.",
@@ -88,7 +85,17 @@
       "webhook_payload_invalid": "The webhook payload is not valid.",
       "webhook_unauthorized": "The webhook secret is wrong.",
       "unmonitor_pending": "Cleanup rules still have to set entries of this instance to unmonitored. Remove it afterwards.",
-      "entry_not_found": "The *arr instance does not know this movie or series."
+      "entry_not_found": "The *arr instance does not know this movie or series.",
+      "target_not_found": "This request target does not exist.",
+      "target_name_invalid": "The name must be 1 to 200 characters long.",
+      "target_name_taken": "This instance already has a request target with this name.",
+      "target_profile_invalid": "The instance does not know this quality profile. Test the connection and choose again.",
+      "target_root_invalid": "The instance does not know this root folder. Test the connection and choose again.",
+      "target_tag_invalid": "The instance does not know a chosen tag. Test the connection and choose again.",
+      "target_field_invalid": "A field does not fit this kind of instance.",
+      "target_conflict": "Another default of the same kind and quality was saved at the same time. Load the page again and retry.",
+      "target_root_outside_libraries": "The root folder lies in no library folder: Snugshelf will not find what lands there.",
+      "instance_busy": "A cleanup run is still deleting files through this instance. Delete it once the run is done."
     },
     "scan": {
       "folder_outside_library": "The folder is not inside a folder of this library.",
@@ -110,7 +117,6 @@
       "rating_country_invalid": "The rating country must be an ISO 3166-1 two-letter country code.",
       "rating_country_unsupported": "No age rating table exists for this country yet.",
       "scan_schedule_invalid": "The scan schedule is not a valid cron expression with five fields.",
-      "arr_instance_not_found": "This *arr instance does not exist.",
       "busy": "A scan, a cleanup run or the trash is busy in this library.",
       "not_deleting": "This library is not being deleted.",
       "settings_invalid": "The settings are too large or not valid."

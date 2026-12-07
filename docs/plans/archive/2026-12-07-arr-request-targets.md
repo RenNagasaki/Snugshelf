@@ -1,9 +1,9 @@
 ---
 title: *arr request targets and per-path instance ownership
-status: active
+status: done
 roadmap: *arr request targets (instance, quality profile, root folder, tags, standard/4K, default per kind) and instance ownership per title through the *arr entry paths instead of one instance per library, every consumer migrated (deletion via *arr, `inArrMonitored`, `dateAdded`, webhook)
 roadmap_reason: 
-claims: [src/Snugshelf.Core/Entities/ArrInstance.cs, src/Snugshelf.Core/Entities/Library.cs, src/Snugshelf.Core/Entities/ServerSettings.cs, src/Snugshelf.Core/Integrations/**, src/Snugshelf.Core/Cleanup/**, src/Snugshelf.Core/Libraries/ILibraryTypeHandler.cs, src/Snugshelf.LibraryTypes.Video/VideoLibrariesModule.cs, src/Snugshelf.Data/Integrations/**, src/Snugshelf.Data/Cleanup/CleanupFileRemovals.cs, src/Snugshelf.Data/Cleanup/CLAUDE.md, src/Snugshelf.Data/Configurations/LibraryConfigurations.cs, src/Snugshelf.Data/Configurations/CleanupConfigurations.cs, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Integrations/**, src/Snugshelf.Cleanup/**, src/Snugshelf.Scanning/LibraryScanner.cs, src/Snugshelf.Scanning/CLAUDE.md, src/Snugshelf.Server/Libraries/**, src/Snugshelf.Server/Api/ArrEndpoints.cs, src/Snugshelf.Server/Api/LibraryEndpoints.cs, src/Snugshelf.Server/Api/CleanupRuleEndpoints.cs, src/Snugshelf.Server/CLAUDE.md, src/CLAUDE.md, tests/Snugshelf.Core.Tests/Integrations/**, tests/Snugshelf.Integrations.Tests/**, tests/Snugshelf.Cleanup.Tests/**, tests/Snugshelf.IntegrationTests/Arr/**, tests/Snugshelf.IntegrationTests/Cleanup/**, tests/Snugshelf.IntegrationTests/Libraries/LibraryTests.cs, tests/Snugshelf.IntegrationTests/Scanning/**, tests/Snugshelf.IntegrationTests/LiveTv/ClipRatingTests.cs, tests/Snugshelf.IntegrationTests/Benchmarks/ArrBulkBenchmark.cs, tests/Snugshelf.ArchitectureTests/WebContract/**, tests/Snugshelf.ArchitectureTests/WebContractTests.cs, tests/fixtures/arr/**, web/src/integrations/**, web/src/pages/integrations*, web/src/pages/libraries*, web/src/ui/libraries*, web/src/cleanup/**, web/src/livetv/clips/ClipTagsPage.test.tsx, web/src/livetv/fillers/FillerPresetsPage.test.tsx, web/src/i18n/locales/*/integrations.json, web/src/i18n/locales/*/libraries.json, web/src/i18n/locales/*/cleanup.json, web/src/routes/CLAUDE.md, web/e2e/**/integrations*, web/e2e/CLAUDE.md, docs/features/DELETION_RULES.md, docs/features/DATA_MODEL.md, docs/release/TESTPLAN.md, docs/DEPLOYMENT.md, src/Snugshelf.Core/CLAUDE.md, src/Snugshelf.Data/CLAUDE.md]
+claims: [src/Snugshelf.Core/Entities/ArrInstance.cs, src/Snugshelf.Core/Entities/Library.cs, src/Snugshelf.Core/Entities/ServerSettings.cs, src/Snugshelf.Core/Integrations/**, src/Snugshelf.Core/Cleanup/**, src/Snugshelf.Core/Libraries/ILibraryTypeHandler.cs, src/Snugshelf.LibraryTypes.Video/VideoLibrariesModule.cs, src/Snugshelf.Data/Integrations/**, src/Snugshelf.Data/Cleanup/CleanupFileRemovals.cs, src/Snugshelf.Data/Cleanup/CLAUDE.md, src/Snugshelf.Data/Configurations/LibraryConfigurations.cs, src/Snugshelf.Data/Configurations/CleanupConfigurations.cs, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Integrations/**, src/Snugshelf.Cleanup/**, src/Snugshelf.Scanning/LibraryScanner.cs, src/Snugshelf.Scanning/CLAUDE.md, src/Snugshelf.Server/Libraries/**, src/Snugshelf.Server/Api/ArrEndpoints.cs, src/Snugshelf.Server/Api/LibraryEndpoints.cs, src/Snugshelf.Server/Api/CleanupRuleEndpoints.cs, src/Snugshelf.Server/CLAUDE.md, src/CLAUDE.md, tests/Snugshelf.Core.Tests/Integrations/**, tests/Snugshelf.Integrations.Tests/**, tests/Snugshelf.Cleanup.Tests/**, tests/Snugshelf.IntegrationTests/Arr/**, tests/Snugshelf.IntegrationTests/Cleanup/**, tests/Snugshelf.IntegrationTests/Libraries/LibraryTests.cs, tests/Snugshelf.IntegrationTests/Scanning/**, tests/Snugshelf.IntegrationTests/LiveTv/ClipRatingTests.cs, tests/Snugshelf.IntegrationTests/Benchmarks/ArrBulkBenchmark.cs, tests/Snugshelf.ArchitectureTests/WebContract/**, tests/Snugshelf.ArchitectureTests/WebContractTests.cs, tests/fixtures/arr/**, web/src/integrations/**, web/src/pages/integrations*, web/src/pages/libraries*, web/src/ui/libraries*, web/src/cleanup/**, web/src/livetv/clips/ClipTagsPage.test.tsx, web/src/livetv/fillers/FillerPresetsPage.test.tsx, web/src/i18n/locales/*/integrations.json, web/src/i18n/locales/*/libraries.json, web/src/i18n/locales/*/cleanup.json, web/src/routes/CLAUDE.md, web/e2e/**/integrations*, web/e2e/CLAUDE.md, docs/features/DELETION_RULES.md, docs/features/DATA_MODEL.md, docs/release/TESTPLAN.md, docs/DEPLOYMENT.md, src/Snugshelf.Core/CLAUDE.md, src/Snugshelf.Data/CLAUDE.md, src/Snugshelf.Core/Entities/ArrRequestTarget.cs, docs/sprache.md]
 shared: [src/Snugshelf.Data/SnugshelfDbContext.cs, src/Snugshelf.Core/Events/DomainEvents.cs, docs/api/openapi.json, web/src/api/schema.gen.ts, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/ROADMAP.md, CLAUDE.md, docs/README.md]
 depends_on: []
 migrations: true
@@ -77,6 +77,8 @@ Work package: [2026-12-07-arr-request-targets](../workpackages/2026-12-07-arr-re
 - `docs/DEPLOYMENT.md`
 - `src/Snugshelf.Core/CLAUDE.md`
 - `src/Snugshelf.Data/CLAUDE.md`
+- `src/Snugshelf.Core/Entities/ArrRequestTarget.cs`
+- `docs/sprache.md`
 
 Shared (bottleneck) files, change sparingly:
 - `src/Snugshelf.Data/SnugshelfDbContext.cs`
@@ -336,7 +338,8 @@ Shared rules for every task:
      - the codes `arr.instance_in_use` and `library.arr_instance_not_found` with their texts and contract entries;
      - the `arrInstanceId: null` line in the web.
   2. Drop T1's migration and generate `ArrRequestTargets`. Add the provider SQL for `FilesDeleted` (Postgres `jsonb`
-     with `WITH ORDINALITY` back to text, SQLite `json_each`/`json_group_array` in order, length guard -> `Failed`).
+     with `WITH ORDINALITY` back to text, SQLite `json_each`/`json_group_array` in order; a row whose result would exceed
+     the column length stays unchanged, per the work package).
   3. Per-provider migration tests in `ArrOwnershipUpgradeTests.cs` (from `AddChannelAudioPins` with seeded
      `Executing`, `Failed` and `Deleted` candidates, one at the length limit; SQLite asserts
      `sqlite_version() >= 3.44`).
@@ -381,8 +384,8 @@ All in the acceptance criteria with concrete values. In addition:
 - `docs/DEPLOYMENT.md`: the B7 rows (one bulk call per instance) and the new `CleanupPreviewBenchmark` value.
 - `docs/release/TESTPLAN.md`:
   - rewrite the arr items that mention the library instance;
-  - add manual items: two instances per kind, a shared title folder, upgrade DryRun with admin notice, rollback via
-    `pre-restore`.
+  - add manual items: two instances per kind, a shared title folder, upgrade DryRun with admin notice, rollback by
+    restoring the backup written before the migration.
 - CLAUDE.md files:
   - `src/Snugshelf.Integrations/CLAUDE.md` (no `instance_in_use`, targets, ownership, language profiles);
   - `src/Snugshelf.Cleanup/CLAUDE.md` (participant instead of `LibraryService`, duties per instance);

@@ -106,7 +106,47 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         public Task<ArrCallResult<bool>> RemoveSeriesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed record Harness(ItemHost Host, QueryCounter Queries, FakeSessions Sessions, FakeArr Arr) : IAsyncDisposable
+    /// <summary>
+    /// Ownership fake (system boundary, D145): files listed in <see cref="Owners"/> are owned, every other file is <c>None</c>,
+    /// or everything is <c>Unknown</c> while <see cref="Unknown"/> is set. Counts the snapshots.
+    /// </summary>
+    private sealed class FakeOwnership : IArrOwnership
+    {
+        public Dictionary<string, ArrOwnership> Owners { get; } = new(StringComparer.Ordinal);
+
+        public bool Unknown { get; set; }
+
+        /// <summary>Monitored flag per (instance, entry) as the snapshot's bulk call reports it.</summary>
+        public Dictionary<(Guid Instance, int Entry), bool> Monitored { get; } = [];
+
+        public int Loads { get; private set; }
+
+        public Task<IArrOwnershipSnapshot> LoadAsync(ArrKind kind, CancellationToken cancellationToken)
+        {
+            Loads++;
+            return Task.FromResult<IArrOwnershipSnapshot>(new Snapshot(this, kind));
+        }
+
+        public Task<IReadOnlyList<ArrLibraryCoverage>> GetLibraryCoverageAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        private sealed class Snapshot(FakeOwnership owner, ArrKind kind) : IArrOwnershipSnapshot
+        {
+            public ArrKind Kind => kind;
+
+            public bool Complete => !owner.Unknown;
+
+            public IReadOnlyList<ArrOwnershipInstanceInfo> Instances =>
+                [.. owner.Owners.Values.Select(o => o.InstanceId).OfType<Guid>().Distinct().Select(i => new ArrOwnershipInstanceInfo(i, "fake", ArrInstanceState.Ok))];
+
+            public bool? IsMonitored(Guid instanceId, int entryId) =>
+                owner.Monitored.TryGetValue((instanceId, entryId), out var monitored) ? monitored : null;
+
+            public Task<IReadOnlyList<ArrOwnership>> ResolveAsync(IReadOnlyList<ArrOwnershipQuery> queries, CancellationToken cancellationToken) =>
+                Task.FromResult<IReadOnlyList<ArrOwnership>>([.. queries.Select(q => owner.Unknown ? ArrOwnership.Unknown : owner.Owners.GetValueOrDefault(q.LocalPath, ArrOwnership.None))]);
+        }
+    }
+
+    private sealed record Harness(ItemHost Host, QueryCounter Queries, FakeSessions Sessions, FakeArr Arr, FakeOwnership Ownership) : IAsyncDisposable
     {
         public ValueTask DisposeAsync() => Host.DisposeAsync();
     }
@@ -116,14 +156,16 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var queries = new QueryCounter();
         var sessions = new FakeSessions();
         var arr = new FakeArr();
+        var ownership = new FakeOwnership();
         var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             s.AddSingleton<IDbContextFactory<SnugshelfDbContext>>(sp => new SnugshelfDbContextFactory(sp.GetRequiredService<IDatabaseProvider>(),
                 sp.GetRequiredService<ILoggerFactory>(), b => b.AddInterceptors(new ForbiddenSqlGuard(), queries)));
             s.AddSingleton<IActiveSessions>(sessions);
             s.AddSingleton<IArrClient>(arr);
+            s.AddSingleton<IArrOwnership>(ownership);
         });
-        return new Harness(host, queries, sessions, arr);
+        return new Harness(host, queries, sessions, arr, ownership);
     }
 
     private static CleanupRule Rule(CleanupScope scope = CleanupScope.Movie, CleanupConditionNode? conditions = null) => new()
@@ -195,19 +237,24 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Arr_monitored_uses_one_list_per_instance_and_one_episode_list_per_series(DatabaseKind kind)
+    public async Task Arr_monitored_asks_the_owner_once_per_series_and_once_per_instance_for_seasons(DatabaseKind kind)
     {
         await using var harness = await StartAsync(kind, postgres);
         var host = harness.Host;
-        var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var instance = await AddArrInstanceAsync(host, shows.Id, ArrKind.Sonarr);
+        var folder = host.Folder("shows");
+        var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
+        var instance = Guid.CreateVersion7();
         var episodes = new List<Item>();
         foreach (var (title, tvdb, arrId) in new[] { ("A", "100", 1), ("B", "200", 2) })
         {
             var show = await host.AddItemAsync(shows.Id, ItemKind.Show, title);
             var season = await host.AddItemAsync(shows.Id, ItemKind.Season, title + " S1", show.Id, index: 1);
             for (var n = 1; n <= 3; n++)
-                episodes.Add(await host.AddItemAsync(shows.Id, ItemKind.Episode, $"{title} E{n}", season.Id, index: n));
+            {
+                var file = Path.Combine(folder, title, $"{title} E{n}.mkv");
+                episodes.Add(await host.AddItemAsync(shows.Id, ItemKind.Episode, $"{title} E{n}", season.Id, file, index: n));
+                harness.Ownership.Owners[file] = ArrOwnership.Owned(instance, arrId);
+            }
             await using var db = await host.ContextAsync();
             db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = tvdb });
             await db.SaveChangesAsync(Ct);
@@ -225,19 +272,23 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
 
         var matches = await host.Matcher().MatchAsync(rule, null, Ct);
         Assert.Equal(episodes.Where(e => !e.Title.EndsWith("E2", StringComparison.Ordinal)).Select(e => e.Id).Order(), matches.Select(m => m.ItemId).Order());
-        Assert.Equal(1, harness.Arr.Calls[nameof(IArrClient.ListEntriesAsync)]);
+        Assert.Equal(1, harness.Ownership.Loads);
         Assert.Equal(2, harness.Arr.Calls[nameof(IArrClient.GetEpisodesAsync)]);
+        Assert.False(harness.Arr.Calls.ContainsKey(nameof(IArrClient.ListEntriesAsync)));
         Assert.False(harness.Arr.Calls.ContainsKey(nameof(IArrClient.FindAsync)));
 
-        // Staffeln: Monitored-Stand über GetMonitoredAsync (Fake: Staffel 1 überwacht → kein Treffer).
+        // Staffeln: Monitored-Stand über GetMonitoredAsync, one call for both series of the instance (Fake: Staffel 1 überwacht → kein Treffer).
         var seasons = await host.Matcher().MatchAsync(new CleanupRule { Id = rule.Id, Name = "s", NameKey = "S", Scope = CleanupScope.Season, Conditions = rule.Conditions }, null, Ct);
         Assert.Empty(seasons);
-        Assert.Equal(2, harness.Arr.Calls[nameof(IArrClient.GetMonitoredAsync)]);
+        Assert.Equal(1, harness.Arr.Calls[nameof(IArrClient.GetMonitoredAsync)]);
 
-        // Instanz nicht erreichbar: unbekannt, kein Treffer.
-        harness.Arr.Down = true;
+        // Owner cannot be told (instance not reachable): unbekannt, kein Treffer.
+        harness.Ownership.Unknown = true;
         Assert.Empty(await host.Matcher().MatchAsync(rule, null, Ct));
-        _ = instance;
+        // No file owned at all: not monitored, every episode matches.
+        harness.Ownership.Unknown = false;
+        harness.Ownership.Owners.Clear();
+        Assert.Equal(episodes.Select(e => e.Id).Order(), (await host.Matcher().MatchAsync(rule, null, Ct)).Select(m => m.ItemId).Order());
     }
 
     [Theory]
@@ -248,7 +299,6 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         await using var harness = await StartAsync(kind, postgres);
         var host = harness.Host;
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        await AddArrInstanceAsync(host, movies.Id, ArrKind.Radarr);
         var films = await host.AddMoviesAsync(movies.Id, Items);
         var users = new List<Guid>();
         for (var n = 0; n < 10; n++)
@@ -262,22 +312,13 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var matches = await host.Matcher().MatchAsync(rule, null, Ct);
         harness.Queries.Counting = false;
 
-        // Gerade Filme: 2.500, davon fehlt bei jedem fünften einer (500): 2.000 Treffer, kein Eintrag in Radarr = nicht überwacht.
+        // Gerade Filme: 2.500, davon fehlt bei jedem fünften einer (500): 2.000 Treffer, no instance owns a file = nicht überwacht.
         Assert.Equal(2_000, matches.Count);
         Assert.All(matches, m => Assert.Empty(m.WaitingFor));
         var batches = (Items + CleanupMatcher.BatchSize - 1) / CleanupMatcher.BatchSize;
         Assert.InRange(harness.Queries.Count, batches, 15 * batches + 30);
-        Assert.Equal(1, harness.Arr.Calls[nameof(IArrClient.ListEntriesAsync)]);
-        Assert.Single(harness.Arr.Calls);
-    }
-
-    private static async Task<Guid> AddArrInstanceAsync(ItemHost host, Guid libraryId, ArrKind kind)
-    {
-        await using var db = await host.ContextAsync();
-        var instance = new ArrInstance { Kind = kind, Name = kind.ToString(), BaseUrl = "http://arr.example.org", ApiKeyEncrypted = "x", CreatedAt = DateTimeOffset.UtcNow };
-        db.ArrInstances.Add(instance);
-        await db.SaveChangesAsync(Ct);
-        await db.Libraries.Where(l => l.Id == libraryId).ExecuteUpdateAsync(u => u.SetProperty(l => l.ArrInstanceId, instance.Id), Ct);
-        return instance.Id;
+        // One snapshot for the whole call, no call per item and no monitored list without an owner.
+        Assert.Equal(1, harness.Ownership.Loads);
+        Assert.Empty(harness.Arr.Calls);
     }
 }

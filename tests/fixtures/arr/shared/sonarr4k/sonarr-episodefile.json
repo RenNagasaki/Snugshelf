@@ -1,0 +1,72 @@
+[
+  {
+    "id": 821,
+    "seriesId": 81,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/One Piece - S02E01 - Rivals [WEBDL-2160p].mkv",
+    "path": "/tv/One Piece/Season 02/One Piece - S02E01 - Rivals [WEBDL-2160p].mkv",
+    "size": 4800000821,
+    "dateAdded": "2024-04-01T19:00:00Z",
+    "releaseGroup": "GRP",
+    "languages": [
+      {
+        "id": 8,
+        "name": "Japanese"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 18,
+        "name": "WEBDL-2160p",
+        "source": "web",
+        "resolution": 2160,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "qualityCutoffNotMet": false
+  },
+  {
+    "id": 822,
+    "seriesId": 81,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/One Piece - S02E02 - Crossing [WEBDL-2160p].mkv",
+    "path": "/tv/One Piece/Season 02/One Piece - S02E02 - Crossing [WEBDL-2160p].mkv",
+    "size": 4800000822,
+    "dateAdded": "2024-04-01T19:05:00Z",
+    "releaseGroup": "GRP",
+    "languages": [
+      {
+        "id": 8,
+        "name": "Japanese"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 18,
+        "name": "WEBDL-2160p",
+        "source": "web",
+        "resolution": 2160,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "qualityCutoffNotMet": false
+  }
+]

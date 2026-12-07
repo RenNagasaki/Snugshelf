@@ -9,8 +9,8 @@ const stored: ArrInstanceView = {
   pathMappings: [{ from: '/movies', to: '/media/movies' }],
   removeEntryAfterDelete: false,
   hasWebhookSecret: true,
-  libraryIds: [],
   createdAt: '2026-12-01T00:00:00Z',
+  targets: [],
 };
 
 describe('normalizeArrPath (like ArrPaths.TrimEnd)', () => {

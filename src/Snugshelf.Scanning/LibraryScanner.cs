@@ -317,11 +317,13 @@ public sealed partial class LibraryScanner(
 
         public async Task<ScanSummary> ApplyAsync(CancellationToken cancellationToken)
         {
-            if (library.ArrInstanceId is { } arrId && (_new.Count > 0 || fullScan) && owner.Services.GetService<IArrDateAdded>() is { } arr)
+            if (handler.ArrKind is { } kind && (_new.Count > 0 || fullScan) && owner.Services.GetService<IArrDateAdded>() is { } arr
+                && await db.ArrInstances.AnyAsync(a => a.Kind == kind, cancellationToken).ConfigureAwait(false))
             {
                 try
                 {
-                    _arrDates = await arr.GetByPathAsync(arrId, cancellationToken).ConfigureAwait(false);
+                    var folders = library.Folders.Select(f => f.Path).ToList();
+                    _arrDates = await arr.GetByPathAsync(kind, folders, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -975,7 +977,7 @@ public sealed partial class LibraryScanner(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Folder {Path} of library {LibraryId} is missing or not mounted, skipped")]
     private static partial void LogFolderUnavailable(ILogger logger, Guid libraryId, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "dateAdded from the *arr instance of library {LibraryId} is unavailable, scanning without it")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "dateAdded from the *arr instances for library {LibraryId} is unavailable, scanning without it")]
     private static partial void LogArrFailed(ILogger logger, Exception exception, Guid libraryId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "File {Path} already belongs to another library, skipped")]

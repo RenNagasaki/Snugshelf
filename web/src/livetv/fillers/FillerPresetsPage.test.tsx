@@ -21,7 +21,7 @@ const library = (id: string, name: string, type: string): LibraryView => ({
   type,
   ratingCountry: 'US',
   scanSchedule: null,
-  arrInstanceId: null,
+  arrKind: null,
   historyBaselineAt: null,
   folders: [],
   deletingAt: null,

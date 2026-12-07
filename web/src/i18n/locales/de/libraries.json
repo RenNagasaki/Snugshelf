@@ -29,8 +29,6 @@
       "languageHint": "Sprache der Titel und Beschreibungen von TMDB für diese Bibliothek. Wirkt nach „Metadaten aktualisieren“.",
       "scanSchedule": "Scan-Zeitplan (Cron, optional)",
       "scanScheduleHint": "Fünf Felder in der Zeitzone des Servers, leer = kein geplanter Scan. Änderungen in den Ordnern werden ohnehin erkannt.",
-      "arrInstance": "Sonarr-/Radarr-Instanz",
-      "arrNone": "Keine",
       "episodeOrdering": "Episodenordnung",
       "orderingDefault": "Standard (TMDB, Ausstrahlung)",
       "orderings": {
@@ -79,7 +77,6 @@
       "url_invalid": "Die URL ist ungültig.",
       "api_key_required": "Ein API-Key ist nötig.",
       "path_mapping_invalid": "Eine Pfadzuordnung ist ungültig.",
-      "instance_in_use": "Bibliotheken nutzen diese Instanz noch. Erst die Bibliotheken lösen.",
       "unreachable": "Die *arr-Instanz ist nicht erreichbar.",
       "unauthorized": "Die *arr-Instanz lehnt den API-Key ab.",
       "bad_response": "Die *arr-Instanz hat unerwartet geantwortet.",
@@ -88,7 +85,17 @@
       "webhook_payload_invalid": "Der Webhook-Inhalt ist ungültig.",
       "webhook_unauthorized": "Das Webhook-Secret ist falsch.",
       "unmonitor_pending": "Die Lösch-Regeln müssen in dieser Instanz noch Einträge auf „nicht überwacht“ setzen. Erst danach lässt sie sich entfernen.",
-      "entry_not_found": "Die *arr-Instanz kennt diesen Film oder diese Serie nicht."
+      "entry_not_found": "Die *arr-Instanz kennt diesen Film oder diese Serie nicht.",
+      "target_not_found": "Dieses Anfrageziel gibt es nicht.",
+      "target_name_invalid": "Der Name muss 1 bis 200 Zeichen lang sein.",
+      "target_name_taken": "Diese Instanz hat schon ein Anfrageziel mit diesem Namen.",
+      "target_profile_invalid": "Die Instanz kennt dieses Qualitätsprofil nicht. Verbindung testen und neu wählen.",
+      "target_root_invalid": "Die Instanz kennt diesen Root-Ordner nicht. Verbindung testen und neu wählen.",
+      "target_tag_invalid": "Die Instanz kennt ein gewähltes Tag nicht. Verbindung testen und neu wählen.",
+      "target_field_invalid": "Ein Feld passt nicht zu dieser Art von Instanz.",
+      "target_conflict": "Gleichzeitig wurde eine andere Vorgabe derselben Art und Qualität gespeichert. Seite neu laden und erneut versuchen.",
+      "target_root_outside_libraries": "Der Root-Ordner liegt in keinem Bibliotheksordner: Was dort landet, findet Snugshelf nicht.",
+      "instance_busy": "Ein Löschlauf löscht gerade noch Dateien über diese Instanz. Lösch sie, wenn der Lauf fertig ist."
     },
     "scan": {
       "folder_outside_library": "Der Ordner liegt in keinem Ordner dieser Bibliothek.",
@@ -110,7 +117,6 @@
       "rating_country_invalid": "Das Land für die Altersfreigabe muss ein Ländercode nach ISO 3166-1 (zwei Buchstaben) sein.",
       "rating_country_unsupported": "Für dieses Land gibt es noch keine Tabelle der Altersfreigaben.",
       "scan_schedule_invalid": "Der Scan-Zeitplan ist kein gültiger Cron-Ausdruck mit fünf Feldern.",
-      "arr_instance_not_found": "Diese *arr-Instanz gibt es nicht.",
       "busy": "In dieser Bibliothek läuft gerade ein Scan, ein Löschlauf oder der Papierkorb.",
       "not_deleting": "Diese Bibliothek wird nicht gelöscht.",
       "settings_invalid": "Die Einstellungen sind zu groß oder ungültig."

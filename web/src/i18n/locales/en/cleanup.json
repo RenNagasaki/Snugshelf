@@ -154,9 +154,10 @@
           "days": "Enter whole days from 0 to 3650."
         },
         "actionNotes": {
-          "arrMissing": "“Delete via Sonarr/Radarr” needs an *arr instance on every chosen library.",
+          "arrMissing": "“Delete via Sonarr/Radarr” needs a Sonarr/Radarr instance whose root folder covers every chosen library.",
           "trashDiskFree": "The trash frees no space, so it cannot follow the free disk space trigger.",
           "arrReload": "Sonarr/Radarr manages a chosen library: it downloads the file again unless you delete via Sonarr/Radarr.",
+          "arrUnknown": "A Sonarr/Radarr instance did not answer, so it is open whether it covers every chosen library. Arming checks it again.",
           "template": "The template suggests: {{action}}."
         },
         "users": {
@@ -371,10 +372,10 @@
         "limits_invalid": "The limits per run must be 1 or greater.",
         "history_baseline_missing": "Watch history conditions need the history imported first, or a confirmation that there is none.",
         "read_only_mount": "A library folder is mounted read-only, the action cannot delete there.",
-        "arr_missing": "“Delete via Sonarr/Radarr” needs an *arr instance on every library of the rule.",
+        "arr_missing": "“Delete via Sonarr/Radarr” needs a Sonarr/Radarr instance whose root folder covers the folders of every library of the rule. Check the instances and path mappings under Integrations.",
         "no_library": "The rule has no library left and only runs as a dry run.",
         "user_set_changed": "The fixed user selection changed, the rule only runs as a dry run.",
-        "arr_changed": "The *arr instance of a library changed, the rule only runs as a dry run.",
+        "arr_changed": "The Sonarr/Radarr setup changed, the rule only runs as a dry run. Check it and arm it again.",
         "changed": "The rule was changed and runs as a dry run again."
       },
       "run_not_found": "This run does not exist.",

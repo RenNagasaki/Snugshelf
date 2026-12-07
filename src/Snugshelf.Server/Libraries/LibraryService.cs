@@ -1,8 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using Snugshelf.Data.Cleanup;
-using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -24,6 +22,7 @@ namespace Snugshelf.Server.Libraries;
 /// <summary>
 /// Eine Bibliothek, wie <c>/libraries</c> sie zeigt. <c>DeletingAt</c> und <c>DeleteJobId</c> sehen nur Admins (GAP-8, D62).
 /// <c>Settings</c>: typspezifische Einstellungen (D48, z. B. <c>EpisodeOrdering</c>, <c>FileNumbering</c>, <c>Language</c>).
+/// <c>ArrKind</c>: the *arr kind that fills libraries of this type (D145), <c>null</c> for clips.
 /// </summary>
 public sealed record LibraryView(
     Guid Id,
@@ -31,12 +30,12 @@ public sealed record LibraryView(
     string Type,
     string RatingCountry,
     string? ScanSchedule,
-    Guid? ArrInstanceId,
     DateTimeOffset? HistoryBaselineAt,
     IReadOnlyList<LibraryFolderView> Folders,
     DateTimeOffset? DeletingAt,
     Guid? DeleteJobId,
-    JsonObject Settings);
+    JsonObject Settings,
+    ArrKind? ArrKind);
 
 public sealed record LibraryFolderView(Guid Id, string Path, DateTimeOffset? InitialScanCompletedAt);
 
@@ -50,7 +49,6 @@ public sealed record LibraryInput(
     IReadOnlyList<string>? Folders,
     string? RatingCountry,
     string? ScanSchedule,
-    Guid? ArrInstanceId,
     JsonObject? Settings = null);
 
 /// <summary>Ergebnis von <see cref="LibraryService.DeleteAsync"/>: <c>202 { jobId }</c> oder ein Fehler.</summary>
@@ -92,7 +90,6 @@ public sealed partial class LibraryService(
     public const string RatingCountryInvalidCode = "library.rating_country_invalid";
     public const string RatingCountryUnsupportedCode = "library.rating_country_unsupported";
     public const string ScanScheduleInvalidCode = "library.scan_schedule_invalid";
-    public const string ArrInstanceNotFoundCode = "library.arr_instance_not_found";
     public const string BusyCode = "library.busy";
     public const string NotDeletingCode = "library.not_deleting";
     public const string SettingsInvalidCode = "library.settings_invalid";
@@ -142,9 +139,9 @@ public sealed partial class LibraryService(
     /// <summary>
     /// Ändert eine Bibliothek. Entfernte Ordner: ihre Dateien bekommen <c>MissingSince</c> = jetzt (ohne Massenverlust-Schutz,
     /// ARCHITECTURE §5), die Teilnehmer laufen mit Anlass <see cref="PurgeReason.FolderRemove"/> in derselben Transaktion.
-    /// Dafür unter <c>scan:{id}</c>, bei entfernten Ordnern oder geänderter *arr-Instanz zusätzlich <c>cleanup-run</c> und
+    /// Dafür unter <c>scan:{id}</c>, bei entfernten Ordnern zusätzlich <c>cleanup-run</c> und
     /// <c>trash</c> (D60, D106 (8)), alle per <c>TryAcquire</c>: belegt → 409 <c>library.busy</c> (kein Warten im Request,
-    /// D62). Eine geänderte *arr-Instanz setzt die <c>DeleteViaArr</c>-Regeln der Bibliothek in den DryRun (Review M-5c).
+    /// D62).
     /// </summary>
     public async Task<LibraryResult> UpdateAsync(Guid id, LibraryInput input, CancellationToken cancellationToken)
     {
@@ -164,17 +161,15 @@ public sealed partial class LibraryService(
         var before = library.Folders.ToList();
         var settingsBefore = ParseSettings(library.Settings);
         var countryBefore = library.RatingCountry;
-        var arrBefore = library.ArrInstanceId;
         if (await ApplyAsync(db, library, input, isNew: false, cancellationToken).ConfigureAwait(false) is { } error)
             return error;
 
         var removed = before.Where(f => !library.Folders.Contains(f)).ToList();
-        var arrChanged = library.ArrInstanceId != arrBefore;
-        await using var cleanupRun = removed.Count > 0 || arrChanged
+        await using var cleanupRun = removed.Count > 0
             ? await locks.TryAcquireAsync(JobLockKeys.CleanupRun, cancellationToken).ConfigureAwait(false) : null;
-        await using var trash = removed.Count > 0 && cleanupRun is not null
+        await using var trash = cleanupRun is not null
             ? await locks.TryAcquireAsync(JobLockKeys.Trash, cancellationToken).ConfigureAwait(false) : null;
-        if ((removed.Count > 0 || arrChanged) && cleanupRun is null || removed.Count > 0 && trash is null)
+        if (removed.Count > 0 && (cleanupRun is null || trash is null))
             return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A cleanup run or trash purge is running.");
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         if (removed.Count > 0)
@@ -190,13 +185,6 @@ public sealed partial class LibraryService(
                     await participant.ApplyAsync(db, batch, cancellationToken).ConfigureAwait(false);
             }
             db.LibraryFolders.RemoveRange(removed);
-        }
-        if (arrChanged)
-        {
-            var rules = await db.CleanupRuleLibraries.Where(l => l.LibraryId == library.Id)
-                .Join(db.CleanupRules.Where(r => r.Action == CleanupAction.DeleteViaArr), l => l.RuleId, r => r.Id, (l, r) => r.Id)
-                .ToListAsync(cancellationToken).ConfigureAwait(false);
-            await CleanupRuleTransitions.ToDryRunAsync(db, rules, CleanupDryRunReasons.ArrChanged, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -349,11 +337,6 @@ public sealed partial class LibraryService(
         if (schedule is not null && !CronPlan.TryParse(schedule, out _, out _))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
 
-        if (input.ArrInstanceId is not null && library.Type == LibraryTypeNames.Clips)
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "A clips library has no Sonarr/Radarr instance.");
-        if (input.ArrInstanceId is { } arrId && !await db.ArrInstances.AnyAsync(a => a.Id == arrId, cancellationToken).ConfigureAwait(false))
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ArrInstanceNotFoundCode, "Unknown *arr instance.");
-
         if (input.Folders is not { Count: > 0 })
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, FoldersRequiredCode, "A library needs at least one folder.");
         var paths = new List<string>();
@@ -392,7 +375,6 @@ public sealed partial class LibraryService(
         library.Name = name;
         library.RatingCountry = country;
         library.ScanSchedule = schedule;
-        library.ArrInstanceId = input.ArrInstanceId;
         foreach (var gone in library.Folders.Where(f => !paths.Contains(f.Path, StringComparer.Ordinal)).ToList())
             library.Folders.Remove(gone);
         foreach (var path in paths.Where(p => library.Folders.All(f => f.Path != p)))
@@ -406,18 +388,18 @@ public sealed partial class LibraryService(
                 && (j.State == JobState.Queued || j.State == JobState.Running))
             .ToDictionaryAsync(j => j.TargetId!.Value, j => j.Id, cancellationToken).ConfigureAwait(false);
 
-    private static LibraryView View(Library library, bool isAdmin, IReadOnlyDictionary<Guid, Guid> deleteJobs) => new(
+    private LibraryView View(Library library, bool isAdmin, IReadOnlyDictionary<Guid, Guid> deleteJobs) => new(
         library.Id,
         library.Name,
         library.Type,
         library.RatingCountry,
         library.ScanSchedule,
-        isAdmin ? library.ArrInstanceId : null,
         library.HistoryBaselineAt,
         [.. library.Folders.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => new LibraryFolderView(f.Id, f.Path, f.InitialScanCompletedAt))],
         isAdmin ? library.DeletingAt : null,
         isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null,
-        ParseSettings(library.Settings) ?? []);
+        ParseSettings(library.Settings) ?? [],
+        typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type)?.ArrKind);
 
     [GeneratedRegex("^[A-Z]{2}$")]
     private static partial Regex CountryPattern();

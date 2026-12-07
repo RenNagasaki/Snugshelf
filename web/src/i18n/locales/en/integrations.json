@@ -36,9 +36,6 @@
       "removeEntryHint": "Only for deletion rules that delete via Sonarr/Radarr: once all files of a movie or series are deleted, the entry is removed from Sonarr/Radarr and put on its import list exclusions. Off: the entry stays, unmonitored.",
       "save": "Save",
       "testSavedOnly": "Save first: the test uses the stored values.",
-      "libraries": "Libraries",
-      "actions": "Actions",
-      "noLibraries": "None",
       "edit": "Edit",
       "editFor": "Edit: {{name}}",
       "test": "Test connection",
@@ -66,7 +63,6 @@
       "delete": "Delete",
       "deleteFor": "Delete: {{name}}",
       "confirmDelete": "Delete {{name}} for good",
-      "inUseBy": "Linked libraries: {{names}}",
       "webhookTitle": "Webhook for {{name}}",
       "secretOnce": "The webhook secret of “{{name}}” is shown only now. Enter it in Sonarr/Radarr right away.",
       "webhookSecret": "Webhook secret",
@@ -78,7 +74,71 @@
       "stepAuth": "Username: anything. Password: the webhook secret.",
       "stepTriggers": "Turn on On Import, On Rename and On Delete, then save.",
       "webhookReachable": "Sonarr/Radarr must reach this URL. If it reaches Snugshelf under another host, replace the host in the URL.",
-      "done": "Done"
+      "done": "Done",
+      "badges": {
+        "standard": "Standard",
+        "standardDefault": "Standard (Default)",
+        "4k": "4K",
+        "4kDefault": "4K (Default)"
+      },
+      "noTargetsBadge": "No request target",
+      "banners": {
+        "noDefault": "{{kind}} has no default request target for standard quality, so requests have nowhere to go yet. Add a target and make it the default.",
+        "no4kDefault": "{{kind}} has 4K request targets, but none is the 4K default. 4K requests have nowhere to go until one is."
+      },
+      "ownership": {
+        "title": "Entries",
+        "entries": "Entries in total",
+        "underLibraries": "Under a library folder",
+        "unmapped": "Outside the libraries or without a fitting path mapping",
+        "unmappedHint": "Snugshelf cannot match these entries to a file. If they belong to a library, add the missing path mapping. While such an entry has the same id as a title, the title's owner stays unknown and rules through *arr do not act on it."
+      },
+      "targets": {
+        "title": "Request targets",
+        "none": "No request target yet.",
+        "afterSave": "Request targets can be added once the instance is saved.",
+        "add": "Add request target",
+        "createTitle": "New request target",
+        "editTitle": "Edit request target {{name}}",
+        "editFor": "Edit request target: {{name}}",
+        "deleteFor": "Delete request target: {{name}}",
+        "confirmDelete": "Delete request target {{name}} for good",
+        "name": "Target name",
+        "quality": "Quality",
+        "qualities": {
+          "standard": "Standard",
+          "4k": "4K"
+        },
+        "isDefault": "Default for this quality",
+        "isDefaultHint": "Requests of this kind and quality go here. Another default of the same kind and quality stops being the default.",
+        "needsTest": "Test the connection to choose quality profile, root folder and tags.",
+        "profile": "Quality profile",
+        "rootFolder": "Root folder",
+        "tags": "Tags",
+        "noTags": "The instance has no tags.",
+        "choose": "Choose …",
+        "missingOption": "{{value}} (not in the last test)",
+        "minimumAvailability": "Minimum availability",
+        "availabilities": {
+          "announced": "Announced",
+          "inCinemas": "In cinemas",
+          "released": "Released"
+        },
+        "seriesType": "Series type",
+        "seriesTypes": {
+          "standard": "Standard",
+          "daily": "Daily",
+          "anime": "Anime"
+        },
+        "seasonFolders": "Season folders",
+        "animeProfile": "Quality profile for anime",
+        "animeRootFolder": "Root folder for anime",
+        "animeTags": "Tags for anime",
+        "sameAsAbove": "Same as above",
+        "searchOnAdd": "Search on add",
+        "oneQuality": "This instance already has a {{other}} target. It keeps only one quality of a title at a time: a request in the other quality for a title it already has changes that title’s quality profile.",
+        "save": "Save request target"
+      }
     }
   }
 }

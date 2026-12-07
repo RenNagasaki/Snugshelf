@@ -30,6 +30,17 @@ public sealed class ArrApi(IHttpClientFactory clients)
     public Task<List<ArrRootFolder>> GetRootFoldersAsync(ArrConnection connection, CancellationToken cancellationToken) =>
         GetAsync<List<ArrRootFolder>>(connection, "api/v3/rootfolder", cancellationToken);
 
+    /// <summary>
+    /// <c>GET /api/v3/qualityprofile</c> and <c>GET /api/v3/tag</c> (request targets, D145), checked 2026-12-07 against
+    /// <c>openapi.json</c>, branch <c>develop</c> (Sonarr a9236f8c82, Radarr 9deb1d9d5e): <c>QualityProfileResource</c>
+    /// <c>id</c>/<c>name</c>, <c>TagResource</c> <c>id</c>/<c>label</c>, the same in both.
+    /// </summary>
+    public Task<List<ArrQualityProfile>> GetQualityProfilesAsync(ArrConnection connection, CancellationToken cancellationToken) =>
+        GetAsync<List<ArrQualityProfile>>(connection, "api/v3/qualityprofile", cancellationToken);
+
+    public Task<List<ArrTag>> GetTagsAsync(ArrConnection connection, CancellationToken cancellationToken) =>
+        GetAsync<List<ArrTag>>(connection, "api/v3/tag", cancellationToken);
+
     public Task<List<ArrSeries>> GetSeriesAsync(ArrConnection connection, CancellationToken cancellationToken) =>
         GetAsync<List<ArrSeries>>(connection, "api/v3/series", cancellationToken);
 
@@ -178,6 +189,10 @@ public sealed class ArrApiException(string code, string message, Exception? inne
 public sealed record ArrSystemStatus(string? AppName, string? InstanceName, string? Version);
 
 public sealed record ArrRootFolder(int Id, string? Path, bool Accessible);
+
+public sealed record ArrQualityProfile(int Id, string? Name);
+
+public sealed record ArrTag(int Id, string? Label);
 
 public sealed record ArrSeries(int Id, string? Title, string? Path, ArrSeriesStatistics? Statistics)
 {

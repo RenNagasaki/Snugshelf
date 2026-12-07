@@ -117,7 +117,7 @@ public sealed class LibraryTests(PostgresFixture postgres)
 
         var after = (await (await running.SendAsync(HttpMethod.Get, "/libraries", userId: user)).Content.ReadFromJsonAsync<List<LibraryView>>(Json, Ct))!;
         Assert.Equal([kids.Id], after.Select(l => l.Id));
-        Assert.Null(after[0].ArrInstanceId);
+        Assert.Null(after[0].DeletingAt);
         Assert.Equal(HttpStatusCode.Forbidden, (await running.SendAsync(HttpMethod.Post, "/libraries", new { name = "x" }, userId: user)).StatusCode);
         Assert.Equal(2, (await (await running.SendAsync(HttpMethod.Get, "/libraries")).Content.ReadFromJsonAsync<List<LibraryView>>(Json, Ct))!.Count);
         Assert.Equal("library.not_found", await CodeAsync(await running.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { Guid.CreateVersion7() } })));
@@ -154,7 +154,40 @@ public sealed class LibraryTests(PostgresFixture postgres)
         Assert.Equal(LibraryService.FolderOverlapCode, await CreateCodeAsync(new { name = "x", type = "shows", folders = new[] { running.Folder("a"), running.Folder("a/b") } }));
         Assert.Equal(LibraryService.RatingCountryInvalidCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { running.Folder("c") }, ratingCountry = "DEU" }));
         Assert.Equal(LibraryService.ScanScheduleInvalidCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { running.Folder("d") }, scanSchedule = "every day" }));
-        Assert.Equal(LibraryService.ArrInstanceNotFoundCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { running.Folder("e") }, arrInstanceId = Guid.CreateVersion7() }));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Arr_kind_follows_the_type_and_a_library_change_needs_no_cleanup_lock(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+
+        async Task<JsonElement> CreateJsonAsync(string type, string folder)
+        {
+            var response = await running.SendAsync(HttpMethod.Post, "/libraries", new { name = type, type, folders = new[] { running.Folder(folder) } });
+            var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement;
+            Assert.True(response.StatusCode == HttpStatusCode.Created, body.ToString());
+            return body;
+        }
+
+        var movies = await CreateJsonAsync(LibraryTypeNames.Movies, "movies");
+        var shows = await CreateJsonAsync(LibraryTypeNames.Shows, "shows");
+        var clips = await CreateJsonAsync(LibraryTypeNames.Clips, "clips");
+        Assert.Equal("radarr", movies.GetProperty("arrKind").GetString());
+        Assert.Equal("sonarr", shows.GetProperty("arrKind").GetString());
+        Assert.Equal(JsonValueKind.Null, clips.GetProperty("arrKind").ValueKind);
+        Assert.False(movies.TryGetProperty("arrInstanceId", out _));
+
+        // Libraries no longer point to an instance (D145), so a change does not wait for a cleanup run.
+        var moviesId = movies.GetProperty("id").GetGuid();
+        await using (await running.Host.Services.GetRequiredService<IJobLock>().AcquireAsync(JobLockKeys.CleanupRun, Ct))
+        {
+            var update = await running.SendAsync(HttpMethod.Put, $"/libraries/{moviesId}",
+                new { name = "Movies", folders = new[] { running.Folder("movies") } });
+            Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+            var view = (await update.Content.ReadFromJsonAsync<LibraryView>(Json, Ct))!;
+            Assert.Equal(("Movies", ArrKind.Radarr), (view.Name, view.ArrKind));
+        }
     }
 
     [Theory]

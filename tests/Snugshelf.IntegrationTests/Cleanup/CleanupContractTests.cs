@@ -298,7 +298,8 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
         var rule = Rule("Arr", 7, CleanupAction.DeleteViaArr);
         await SaveAsync(host, rule);
         var arr = new ArrInstance { Kind = ArrKind.Sonarr, Name = "sonarr", BaseUrl = "http://sonarr:8989", ApiKeyEncrypted = "x", CreatedAt = T0 };
-        await SaveAsync(host, arr);
+        var arr4K = new ArrInstance { Kind = ArrKind.Sonarr, Name = "sonarr4k", BaseUrl = "http://sonarr4k:8989", ApiKeyEncrypted = "x", CreatedAt = T0 };
+        await SaveAsync(host, arr, arr4K);
         var candidates = f.Get<ICleanupCandidates>();
         await InTransactionAsync(host, db => candidates.CreateOrMergeAsync(db, rule, [Match(f, s.Episode)], T0, Ct));
         var removals = f.Get<ICleanupFileRemovals>();
@@ -309,8 +310,12 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
         for (var i = 0; i < 2; i++)
         {
             await using var db = await host.ContextAsync();
+            // One duty per candidate and instance (D145): recording again adds none.
             await removals.RecordAsync(db, candidateId, [file],
-                new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Episode, ArrIds = "{\"episodeIds\":[5]}" }, T0, Ct);
+                [
+                    new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Episode, ArrIds = "{\"episodeIds\":[5]}" },
+                    new ArrUnmonitorPending { ArrInstanceId = arr4K.Id, Kind = ArrUnmonitorKind.Episode, ArrIds = "{\"episodeIds\":[7]}" },
+                ], T0, Ct);
             await db.SaveChangesAsync(Ct);
         }
         await using (var db = await host.ContextAsync())
@@ -318,8 +323,10 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
 
         await using var check = await host.ContextAsync();
         Assert.Single(CleanupFiles.Read((await check.CleanupCandidates.SingleAsync(Ct)).FilesDeleted));
-        var duty = await check.ArrUnmonitorPending.SingleAsync(Ct);
-        Assert.Equal(f.LibraryId, duty.LibraryId);
+        var duties = await check.ArrUnmonitorPending.AsNoTracking().ToListAsync(Ct);
+        Assert.Equal([(arr.Id, "{\"episodeIds\":[5]}"), (arr4K.Id, "{\"episodeIds\":[7]}")],
+            duties.Select(d => (d.ArrInstanceId, d.ArrIds)).OrderBy(d => d.ArrIds, StringComparer.Ordinal));
+        Assert.All(duties, d => Assert.Equal((f.LibraryId, (Guid?)candidateId), (d.LibraryId!.Value, d.CandidateId)));
         Assert.Equal([file.MediaFileId], await removals.ListAsync(check, f.LibraryId, T0.AddDays(-1), Ct));
         Assert.Empty(await removals.ListAsync(check, f.LibraryId, T0.AddDays(1), Ct));
 
@@ -330,15 +337,15 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Library_update_refuses_a_held_run_lock_and_resets_arr_rules_on_a_new_instance(DatabaseKind kind)
+    public async Task Library_update_refuses_a_held_run_lock_for_a_removed_folder_and_leaves_rules_armed(DatabaseKind kind)
     {
+        // The *arr side of this test moved to ArrInstanceChangeTests in this folder: libraries have no instance since D145.
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var second = host.Folder("tv2");
-        var arr = new ArrInstance { Kind = ArrKind.Sonarr, Name = "sonarr", BaseUrl = "http://sonarr:8989", ApiKeyEncrypted = "x", CreatedAt = T0 };
         var viaArr = Rule("Via arr", 7, CleanupAction.DeleteViaArr);
         var notify = Rule("Notify", 7, CleanupAction.NotifyOnly);
-        await SaveAsync(host, arr, viaArr, notify,
+        await SaveAsync(host, viaArr, notify,
             new CleanupRuleLibrary { RuleId = viaArr.Id, LibraryId = f.LibraryId }, new CleanupRuleLibrary { RuleId = notify.Id, LibraryId = f.LibraryId });
         var twoFolders = await host.SendAsync(HttpMethod.Put, $"/libraries/{f.LibraryId}", new { name = "Shows", folders = new[] { f.Folder, second } });
         Assert.Equal(HttpStatusCode.OK, twoFolders.StatusCode);
@@ -352,13 +359,9 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
             Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
         }
 
-        var linked = await host.SendAsync(HttpMethod.Put, $"/libraries/{f.LibraryId}",
-            new { name = "Series", folders = new[] { f.Folder }, arrInstanceId = arr.Id });
-        Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
+        var removed = await host.SendAsync(HttpMethod.Put, $"/libraries/{f.LibraryId}", new { name = "Series", folders = new[] { f.Folder } });
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
         await using var check = await host.ContextAsync();
-        var reset = await check.CleanupRules.SingleAsync(r => r.Id == viaArr.Id, Ct);
-        Assert.True(reset.DryRun);
-        Assert.Equal(CleanupDryRunReasons.ArrChanged, reset.DryRunReason);
-        Assert.False((await check.CleanupRules.SingleAsync(r => r.Id == notify.Id, Ct)).DryRun);
+        Assert.Equal([false, false], await check.CleanupRules.Where(r => r.Id == viaArr.Id || r.Id == notify.Id).Select(r => r.DryRun).ToListAsync(Ct));
     }
 }

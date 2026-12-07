@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newLeaf, specOf, suggestionsFor, validateTree, treeErrorFromPath, fieldsFor, opsFor, draftTree, toConditionNode, type DraftGroup } from './conditions';
 import {
   actionBlocked,
+  arrUnknown,
   arrWarning,
   changesMatching,
   defaultAction,
@@ -14,7 +15,7 @@ import {
   validateDraft,
   type RuleDraft,
 } from './ruleForm';
-import { arrMovies, movies, rule, shows, vocabulary as v } from './testData';
+import { arrMovies, coverageList, coverageOf, library, movies, rule, shows, vocabulary as v } from './testData';
 
 const spec = (field: string) => {
   const found = specOf(v, field);
@@ -90,27 +91,46 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
     expect(validateDraft(v, edit({ userSet: 'explicit', users: [] })).fields).toEqual([{ field: 'users', key: 'errors.cleanup.rule.user_invalid' }]);
   });
 
-  it('Vorbelegung der Aktion: *arr an allen Bibliotheken → deleteViaArr, sonst moveToTrash, mit diskFreePercent deleteFiles', () => {
-    expect(defaultAction([arrMovies], false)).toBe('deleteViaArr');
-    expect(defaultAction([arrMovies, movies], false)).toBe('moveToTrash');
-    expect(defaultAction([movies], false)).toBe('moveToTrash');
-    expect(defaultAction([movies], true)).toBe('deleteFiles');
+  const covered = coverageOf(coverageList);
+  /** Shows does not answer from Sonarr: no instance covers it, but one did not answer. */
+  const showsOpen = coverageOf([...coverageList.filter((c) => c.libraryId !== 'lib-2'), { libraryId: 'lib-2', kind: 'sonarr', instanceIds: [], complete: false }]);
+
+  it('suggested action from the coverage: every library *arr-managed -> deleteViaArr, otherwise moveToTrash, with diskFreePercent deleteFiles', () => {
+    expect(defaultAction([arrMovies], covered, false)).toBe('deleteViaArr');
+    expect(defaultAction([arrMovies, movies], covered, false)).toBe('moveToTrash');
+    expect(defaultAction([movies], covered, false)).toBe('moveToTrash');
+    expect(defaultAction([movies], covered, true)).toBe('deleteFiles');
+    expect(defaultAction([arrMovies], undefined, false)).toBe('moveToTrash');
+    expect(defaultAction([arrMovies, shows], showsOpen, false)).toBe('moveToTrash');
   });
 
-  it('deleteViaArr nur mit *arr an jeder Bibliothek, Warnung bei direktem Löschen auf *arr-Bibliotheken', () => {
+  it('deleteViaArr blocked only by a library no instance covers for sure, the reload warning only for covered libraries', () => {
     const tree = draftTree(null);
-    expect(actionBlocked('deleteViaArr', [arrMovies, movies], tree)).toBe('admin.cleanup.editor.actionNotes.arrMissing');
-    expect(actionBlocked('deleteViaArr', [arrMovies], tree)).toBeNull();
-    expect(arrWarning('deleteFiles', [arrMovies])).toBe(true);
-    expect(arrWarning('deleteViaArr', [arrMovies])).toBe(false);
-    expect(arrWarning('moveToTrash', [movies])).toBe(false);
+    expect(actionBlocked('deleteViaArr', [arrMovies, movies], covered, tree)).toBe('admin.cleanup.editor.actionNotes.arrMissing');
+    expect(actionBlocked('deleteViaArr', [arrMovies], covered, tree)).toBeNull();
+    expect(actionBlocked('deleteViaArr', [], covered, tree)).toBe('admin.cleanup.editor.actionNotes.arrMissing');
+    expect(actionBlocked('deleteViaArr', [arrMovies, shows], showsOpen, tree)).toBeNull();
+    expect(actionBlocked('deleteViaArr', [movies], undefined, tree)).toBeNull();
+    expect(arrWarning('deleteFiles', [arrMovies], covered)).toBe(true);
+    expect(arrWarning('moveToTrash', [movies, arrMovies], covered)).toBe(true);
+    expect(arrWarning('deleteViaArr', [arrMovies], covered)).toBe(false);
+    expect(arrWarning('moveToTrash', [movies], covered)).toBe(false);
+    expect(arrWarning('moveToTrash', [arrMovies], undefined)).toBe(false);
+  });
+
+  it('a library missing from the coverage or behind a silent instance is unknown, noted only for deleteViaArr once loaded', () => {
+    expect(arrUnknown('deleteViaArr', [arrMovies, shows], showsOpen)).toBe(true);
+    expect(arrUnknown('deleteViaArr', [library({ id: 'lib-new' })], covered)).toBe(true);
+    expect(arrUnknown('deleteViaArr', [arrMovies, movies], covered)).toBe(false);
+    expect(arrUnknown('moveToTrash', [shows], showsOpen)).toBe(false);
+    expect(arrUnknown('deleteViaArr', [shows], undefined)).toBe(false);
   });
 
   it('moveToTrash gesperrt, solange der Baum diskFreePercent enthält', () => {
     const tree: DraftGroup = { ...draftTree(null), children: [newLeaf(v, spec('diskFreePercent'), true)] };
-    expect(actionBlocked('moveToTrash', [movies], tree)).toBe('admin.cleanup.editor.actionNotes.trashDiskFree');
+    expect(actionBlocked('moveToTrash', [movies], undefined, tree)).toBe('admin.cleanup.editor.actionNotes.trashDiskFree');
     expect(validateDraft(v, edit({ conditions: tree, action: 'moveToTrash' })).fields).toContainEqual({ field: 'action', key: 'errors.cleanup.rule.action_invalid' });
-    expect(actionBlocked('deleteFiles', [movies], tree)).toBeNull();
+    expect(actionBlocked('deleteFiles', [movies], undefined, tree)).toBeNull();
   });
 
   it('Scope passend zum Bibliothekstyp, eine Vorlage mit movie wird auf Serien zu show', () => {

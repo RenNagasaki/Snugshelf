@@ -22,8 +22,6 @@ public sealed class Library : Entity, IVersioned
     /// <summary>Cron-Ausdruck (fünf Felder, <c>Server:TimeZone</c>) für den Voll-Scan, leer = nur manuell, Watcher und Webhook.</summary>
     public string? ScanSchedule { get; set; }
 
-    public Guid? ArrInstanceId { get; set; }
-
     /// <summary>Bestätigt: keine Vor-Historie (D19). Historien-Regeln greifen erst danach.</summary>
     public DateTimeOffset? HistoryBaselineAt { get; set; }
 

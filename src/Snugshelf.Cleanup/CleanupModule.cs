@@ -7,6 +7,7 @@ using Snugshelf.Cleanup.Runs;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Lifecycle;
 
 namespace Snugshelf.Cleanup;
@@ -35,6 +36,9 @@ public static class CleanupModule
         services.AddSingleton<CleanupQueries>();
         services.AddSingleton<IModuleJobRecovery, CleanupRunRecovery>();
         services.AddSingleton<IStartupStep, CleanupStartupStep>();
+        services.AddSingleton<IStartupStep, ArrOwnershipUpgradeStep>();
+        services.AddSingleton<ArrDependentRules>();
+        services.AddArrInstanceChangeParticipant<ArrInstanceChangeParticipant>();
         services.AddSingleton<IRestoreFollowUpStep, CleanupRestoreFollowUpStep>();
 
         services.AddSnugshelfCleanupRules();

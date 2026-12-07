@@ -7,7 +7,7 @@ import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
-import { isBrowsableLibrary, useLibraries, type LibraryView } from '../ui/libraries';
+import { isBrowsableLibrary, useArrCoverage, useLibraries, type ArrCoverage, type LibraryView } from '../ui/libraries';
 import { treeErrorFromPath, usesField, type TreeError } from './conditions';
 import { ConditionTree } from './ConditionTree';
 import { suggestionsFor, type ConditionVocabulary } from './conditions';
@@ -30,6 +30,7 @@ import {
 } from './model';
 import {
   actionBlocked,
+  arrUnknown,
   arrWarning,
   changesMatching,
   draftFromRule,
@@ -95,6 +96,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
   const client = useQueryClient();
   const ruleState = useRuleState();
   const libraries = useLibraries();
+  const coverage = useArrCoverage();
   const users = useUsers();
   const [base, setBase] = useState(rule);
   const [draft, setDraft] = useState<RuleDraft>(() => draftFromRule(rule));
@@ -164,7 +166,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
   };
   const conflict = serverCode === 'item.conflict';
   const scopes = scopesFor(selected);
-  const blocked = actionBlocked(draft.action, selected, draft.conditions);
+  const blocked = actionBlocked(draft.action, selected, coverage, draft.conditions);
   const shows = draft.scope === 'show' || draft.scope === 'season' || draft.scope === 'episode';
   const historyMissing = selected.some((l) => l.historyBaselineAt == null);
   const libraryNames = selected.map((l) => l.name).join(', ');
@@ -187,7 +189,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
           onChange={(v) => { set('scope', v as CleanupScope); }}
           error={fieldError('scope')}
         />
-        <ActionField draft={draft} libraries={selected} blocked={blocked} onChange={(v) => { set('action', v); }} error={fieldError('action')} />
+        <ActionField draft={draft} libraries={selected} coverage={coverage} blocked={blocked} onChange={(v) => { set('action', v); }} error={fieldError('action')} />
 
         <fieldset>
           <legend>{t('admin.cleanup.tree.title')}</legend>
@@ -389,6 +391,7 @@ export function LibraryChoice({
 export function ActionField({
   draft,
   libraries,
+  coverage,
   blocked,
   onChange,
   error,
@@ -396,6 +399,7 @@ export function ActionField({
 }: {
   readonly draft: Pick<RuleDraft, 'action' | 'conditions'>;
   readonly libraries: readonly LibraryView[];
+  readonly coverage: ArrCoverage | undefined;
   readonly blocked: string | null;
   readonly onChange: (action: RuleDraft['action']) => void;
   readonly error?: ReactNode;
@@ -414,9 +418,14 @@ export function ActionField({
         error={error}
       />
       {blocked !== null && <p className="hint">{t(blocked)}</p>}
-      {arrWarning(draft.action, libraries) && (
+      {arrWarning(draft.action, libraries, coverage) && (
         <p className="hint" role="note">
           {t('admin.cleanup.editor.actionNotes.arrReload')}
+        </p>
+      )}
+      {arrUnknown(draft.action, libraries, coverage) && (
+        <p className="hint" role="note">
+          {t('admin.cleanup.editor.actionNotes.arrUnknown')}
         </p>
       )}
       {suggested != null && suggested !== draft.action && <p className="hint">{t('admin.cleanup.editor.actionNotes.template', { action: t(`admin.cleanup.actions.${suggested}`) })}</p>}

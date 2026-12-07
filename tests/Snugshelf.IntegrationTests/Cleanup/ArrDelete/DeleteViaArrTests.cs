@@ -106,15 +106,16 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
     [InlineData(DatabaseKind.Postgres, "800032")]
     public async Task A_wrong_match_never_deletes(DatabaseKind kind, string tmdb)
     {
-        // 800032 ist ein anderer Film (Distant Bells) mit eigener Datei, 800099 kennt Radarr gar nicht.
+        // 800032 ist ein anderer Film (Distant Bells) mit eigener Datei, 800099 kennt Radarr gar nicht. The files lie in the
+        // folder of movie 31, whose tmdb id contradicts the item's: the owner of 312 is unknown (D145), so nothing is deleted.
         await using var h = await ArrDeleteHost.StartAsync(kind, postgres, movieTmdb: tmdb);
         var candidate = await h.CandidateAsync("movie", CleanupScope.Movie);
 
         var plan = await h.Action.PrepareAsync(await h.ExecutionAsync(candidate, CleanupScope.Movie), Ct);
         var result = await h.RunAsync(candidate, CleanupScope.Movie);
 
-        Assert.Equal(CleanupErrors.ArrMismatch, plan.FailedCode);
-        Assert.Equal(CleanupErrors.ArrMismatch, result.FailedCode);
+        Assert.Equal(CleanupErrors.ArrUnavailable, plan.FailedCode);
+        Assert.Equal(CleanupErrors.ArrUnavailable, result.FailedCode);
         Assert.Empty(h.Writes());
         Assert.Equal(3, h.Scenario.MovieFiles.Count);
         Assert.True(File.Exists(h.Files[311].Path));

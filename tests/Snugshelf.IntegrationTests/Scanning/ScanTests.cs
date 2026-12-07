@@ -218,17 +218,11 @@ public sealed class ScanTests(PostgresFixture postgres)
         var today = ScanHarness.Start.AddHours(-2);
         h.Arr.Dates[withArr] = today;
         var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
-        await using (var db = await h.ContextAsync())
-        {
-            var arr = new ArrInstance { Kind = ArrKind.Radarr, Name = "radarr", BaseUrl = "http://radarr:7878", ApiKeyEncrypted = "x", CreatedAt = ScanHarness.Start };
-            db.ArrInstances.Add(arr);
-            await db.SaveChangesAsync(Ct);
-            await db.Libraries.Where(l => l.Id == library.Id).ExecuteUpdateAsync(s => s.SetProperty(l => l.ArrInstanceId, arr.Id), Ct);
-        }
+        await AddInstancesAsync(h, ArrKind.Radarr);
 
         await h.ScanAsync(library.Id);
 
-        Assert.Equal(1, h.Arr.Calls);
+        Assert.Equal([(ArrKind.Radarr, new[] { root })], h.Arr.Calls.Select(c => (c.Kind, c.Folders)));
         await using (var db = await h.ContextAsync())
         {
             var items = await db.Items.Where(i => i.LibraryId == library.Id).ToDictionaryAsync(i => i.Title, Ct);
@@ -244,6 +238,49 @@ public sealed class ScanTests(PostgresFixture postgres)
             var heat = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Title == "Heat", Ct);
             Assert.Equal((today, AddedAtSource.Arr), (heat.AddedAt, heat.AddedAtSource));
         }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task No_date_added_lookup_without_an_instance_of_the_kind_or_for_clips(DatabaseKind kind)
+    {
+        await using var h = await ScanHarness.StartAsync(kind, postgres);
+        var movies = h.Folder("movies");
+        var clips = h.Folder("clips");
+        var movie = ScanHarness.Write(movies, "Dune (2021)/Dune (2021).mkv");
+        var clip = ScanHarness.Write(clips, "idents/logo.mkv");
+        h.Arr.Dates[movie] = ScanHarness.Start.AddHours(-2);
+        h.Arr.Dates[clip] = ScanHarness.Start.AddHours(-2);
+        var moviesLibrary = await h.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
+        var clipsLibrary = await h.CreateLibraryAsync(LibraryTypeNames.Clips, clips);
+        await AddInstancesAsync(h, ArrKind.Sonarr);
+
+        await h.ScanAsync(moviesLibrary.Id);
+        Assert.Empty(h.Arr.Calls);
+
+        await AddInstancesAsync(h, ArrKind.Radarr);
+        await h.ScanAsync(clipsLibrary.Id);
+
+        Assert.Empty(h.Arr.Calls);
+        await using var db = await h.ContextAsync();
+        var added = await db.Items.Where(i => i.LibraryId == moviesLibrary.Id || i.LibraryId == clipsLibrary.Id)
+            .Select(i => new { i.Title, i.AddedAtSource }).ToListAsync(Ct);
+        Assert.Equal([("Dune", AddedAtSource.MTime), ("logo", AddedAtSource.MTime)],
+            added.Select(i => (i.Title, i.AddedAtSource)).OrderBy(i => i.Title, StringComparer.Ordinal));
+    }
+
+    private static async Task AddInstancesAsync(ScanHarness h, params ArrKind[] kinds)
+    {
+        await using var db = await h.ContextAsync();
+        foreach (var arrKind in kinds)
+        {
+            db.ArrInstances.Add(new ArrInstance
+            {
+                Kind = arrKind, Name = arrKind.ToString().ToLowerInvariant(), BaseUrl = "http://" + arrKind.ToString().ToLowerInvariant() + ":7878",
+                ApiKeyEncrypted = "x", CreatedAt = ScanHarness.Start,
+            });
+        }
+        await db.SaveChangesAsync(Ct);
     }
 
     [Theory]

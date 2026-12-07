@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Paths;
+using Snugshelf.Data;
 
 namespace Snugshelf.Integrations.Arr;
 
@@ -15,12 +17,15 @@ public sealed record ArrWebhookOutcome(string EventType, int Folders, int Ignore
 /// <para>
 /// Ausgewertet werden <c>Download</c>, <c>Rename</c>, <c>EpisodeFileDelete</c>, <c>MovieFileDelete</c>, <c>SeriesDelete</c>,
 /// <c>MovieDelete</c>; alles andere (auch <c>Test</c>) bestätigt der Endpunkt ohne Wirkung. Dateipfade werden auf ihren Ordner
-/// gekürzt (Teil-Scan-Ordner, Review T-1), alle Pfade laufen über <see cref="IPathMapper"/>, nur Ordner unter einem Ordner einer
-/// Bibliothek der Instanz zählen.
+/// gekürzt (Teil-Scan-Ordner, Review T-1), alle Pfade laufen über <see cref="IPathMapper"/>. Since D145 a folder counts when it
+/// lies under a folder of any library of the instance's kind (kind from the library type handler, never clips, never a
+/// library with <c>DeletingAt</c>); there is no library link any more.
 /// </para>
 /// </summary>
 public sealed partial class ArrWebhookReceiver(
-    ArrInstanceService instances,
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    ArrInstanceConnections connections,
+    ArrLibraryFolders libraries,
     IPathMapper mapper,
     ArrScanDebouncer debouncer,
     ILogger<ArrWebhookReceiver> logger)
@@ -40,26 +45,34 @@ public sealed partial class ArrWebhookReceiver(
         if (!Handled.Contains(eventType))
             return new ArrWebhookOutcome(eventType, 0, 0);
 
-        var target = await instances.LoadTargetAsync(instanceId, cancellationToken).ConfigureAwait(false);
-        if (target is null)
-            return new ArrWebhookOutcome(eventType, 0, 0);
+        IReadOnlyList<PathMapping> mappings;
+        List<(Guid LibraryId, string Path)> libraryFolders;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken).ConfigureAwait(false);
+            if (instance is null)
+                return new ArrWebhookOutcome(eventType, 0, 0);
+            mappings = connections.Connect(instance).Mappings;
+            var all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+            libraryFolders = [.. all.Where(l => l.Kind == instance.Kind).SelectMany(l => l.Folders.Select(f => (l.LibraryId, f)))];
+        }
 
         var folders = new HashSet<string>(StringComparer.Ordinal);
         var ignored = 0;
         foreach (var (foreign, isFile) in ForeignPaths(payload, eventType))
         {
-            var local = mapper.ToLocal(foreign, target.Mappings);
+            var local = mapper.ToLocal(foreign, mappings);
             if (local is not null && isFile)
                 local = ArrPaths.Parent(local);
-            var library = local is null ? null : target.LibraryFolders.FirstOrDefault(f => ArrPaths.IsUnder(local, f.Path));
-            if (library is null)
+            var library = local is null ? null : libraryFolders.Where(f => ArrPaths.IsUnder(local, f.Path)).Select(f => (Guid?)f.LibraryId).FirstOrDefault();
+            if (library is not { } libraryId)
             {
                 ignored++;
                 LogIgnored(logger, instanceId, eventType);
                 continue;
             }
             if (folders.Add(local!))
-                debouncer.Add(library.LibraryId, local!);
+                debouncer.Add(libraryId, local!);
         }
         return new ArrWebhookOutcome(eventType, folders.Count, ignored);
     }

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
 import type { ItemDetail } from '../ui/items';
+import { arrCoverageKey } from '../ui/libraries';
 import { CandidatesPage } from './Candidates';
 import { KeepAction } from './CleanupSlots';
 import { draftTree, type DraftGroup, type TreeError } from './conditions';
@@ -14,7 +15,7 @@ import type { CleanupPreview, CleanupScope } from './model';
 import { previewDelayMs, RuleEditor } from './RuleEditor';
 import { CreateRuleDialog, RulesPage } from './RuleList';
 import { RunsPage } from './Runs';
-import { candidate, keep, library, movies, rule, run, shows, trashEntry, vocabulary } from './testData';
+import { arrMovies, candidate, coverageList, keep, library, movies, rule, run, shows, trashEntry, vocabulary } from './testData';
 import { admin, json, problem, route, setup, user, type Handler } from './testHarness';
 import { TrashPage } from './Trash';
 
@@ -94,11 +95,30 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       expect(alert.closest('.field')?.querySelector('input')).toBe(screen.getByLabelText('Name'));
     });
 
+    const coverage: Handler = (request) => (route(request, 'GET', '/api/v1/integrations/arr/libraries') ? json(coverageList) : undefined);
+
     it('Aktion: *arr an allen Bibliotheken schlägt deleteViaArr vor und nennt die abweichende Vorlage', async () => {
-      setup(() => undefined, <CreateRuleDialog template={template} libraries={[{ ...movies, arrInstanceId: 'arr-1' }]} onClose={vi.fn()} />);
-      fireEvent.click(await screen.findByRole('checkbox', { name: 'Movies' }));
+      const { client } = setup(coverage, <CreateRuleDialog template={template} libraries={[arrMovies, movies]} onClose={vi.fn()} />);
+      await waitFor(() => {
+        expect(client.getQueryData(arrCoverageKey)).toEqual(coverageList);
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Radarr movies' }));
       expect(screen.getByLabelText<HTMLSelectElement>('Action').value).toBe('deleteViaArr');
       expect(screen.getByText('The template suggests: Move to trash.')).toBeDefined();
+    });
+
+    it('Aktion: eine Bibliothek ohne abdeckende Instanz sperrt deleteViaArr und nennt den Grund', async () => {
+      const { client } = setup(coverage, <CreateRuleDialog template={template} libraries={[arrMovies, movies]} onClose={vi.fn()} />);
+      await waitFor(() => {
+        expect(client.getQueryData(arrCoverageKey)).toEqual(coverageList);
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Radarr movies' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Movies' }));
+      expect(screen.getByLabelText<HTMLSelectElement>('Action').value).toBe('moveToTrash');
+      expect(screen.getByRole('note').textContent).toBe('Sonarr/Radarr manages a chosen library: it downloads the file again unless you delete via Sonarr/Radarr.');
+      fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'deleteViaArr' } });
+      expect(screen.getByText('\u201cDelete via Sonarr/Radarr\u201d needs a Sonarr/Radarr instance whose root folder covers every chosen library.')).toBeDefined();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create rule' }).disabled).toBe(true);
     });
   });
 

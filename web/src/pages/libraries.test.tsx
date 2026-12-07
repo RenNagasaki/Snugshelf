@@ -18,7 +18,7 @@ function library(over: Partial<LibraryView>): LibraryView {
     type: 'movies',
     ratingCountry: 'US',
     scanSchedule: null,
-    arrInstanceId: null,
+    arrKind: null,
     historyBaselineAt: null,
     folders: [{ id: 'f1', path: '/media/movies', initialScanCompletedAt: '2026-12-01T00:00:00Z' }],
     deletingAt: null,
@@ -44,7 +44,6 @@ function renderPage() {
     const path = new URL(request.url).pathname;
     if (path === '/api/v1/libraries') return Promise.resolve(json(libraries));
     if (path === '/api/v1/libraries/rating-countries') return Promise.resolve(json({ countries: [{ code: 'US' }, { code: 'DE' }] }));
-    if (path === '/api/v1/integrations/arr') return Promise.resolve(json([{ id: 'arr-1', name: 'Radarr', kind: 'radarr' }]));
     if (path === '/api/v1/users') return Promise.resolve(json([]));
     return Promise.resolve(json({}, 501));
   };
@@ -81,7 +80,6 @@ describe('clips libraries in the admin libraries page', () => {
     expect(within(form).queryByLabelText('Episode ordering')).toBeNull();
     expect(within(form).queryByLabelText('Numbering of the files (optional)')).toBeNull();
     expect(within(form).queryByLabelText('Metadata language')).toBeNull();
-    expect(within(form).queryByLabelText('Sonarr/Radarr instance')).toBeNull();
   });
 
   it('editing a movies library shows no age select', async () => {
@@ -90,7 +88,9 @@ describe('clips libraries in the admin libraries page', () => {
     const form = screen.getByRole('form', { name: 'Edit Movies' });
     expect(within(form).queryByLabelText('Default age rating')).toBeNull();
     expect(within(form).getByLabelText('Metadata language')).toBeDefined();
-    expect(within(form).getByLabelText('Sonarr/Radarr instance')).toBeDefined();
+    await within(form).findByLabelText('Age rating country');
+    const selects = within(form).getAllByRole<HTMLSelectElement>('combobox');
+    expect(selects.map((select) => select.labels[0]?.textContent)).toEqual(['Type', 'Age rating country', 'Metadata language']);
   });
 
   it('offers "Build previews" only for the movies library', async () => {
@@ -108,6 +108,5 @@ describe('clips libraries in the admin libraries page', () => {
     expect(optionTexts(type)).toEqual(['Movies', 'Shows', 'Filler']);
     fireEvent.change(type, { target: { value: 'clips' } });
     expect(screen.getByLabelText('Default age rating')).toBeDefined();
-    expect(screen.queryByLabelText('Sonarr/Radarr instance')).toBeNull();
   });
 });

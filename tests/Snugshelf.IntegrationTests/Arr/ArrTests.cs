@@ -30,103 +30,10 @@ public sealed class ArrTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
+    private static readonly JsonSerializerOptions Json = ArrTestHost.Json;
 
-    private sealed class Running(TestDatabase db, TestHost host, FakeArrHandler arr) : IAsyncDisposable
-    {
-        public TestHost Host => host;
-
-        public FakeArrHandler Arr => arr;
-
-        public Guid AdminId { get; } = Guid.CreateVersion7();
-
-        public HttpClient Client { get; } = host.CreateClient();
-
-        /// <summary>Ordner unter dem Test-Root, steht für das, was *arr unter <c>/tv</c> bzw. <c>/movies</c> sieht.</summary>
-        public string Folder(string name)
-        {
-            var path = Path.Combine(db.Root, "media", name);
-            Directory.CreateDirectory(path);
-            return path;
-        }
-
-        public Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null, Guid? userId = null)
-        {
-            var request = new HttpRequestMessage(method, "/api/v1" + url) { Content = body is null ? null : JsonContent.Create(body, options: Json) };
-            request.Headers.Authorization = userId is { } id ? TestAuth.User(id) : TestAuth.Admin(AdminId);
-            return Client.SendAsync(request, Ct);
-        }
-
-        public Task<HttpResponseMessage> HookAsync(Guid instanceId, string? secret, string payload)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/hooks/arr/{instanceId}")
-            {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
-            };
-            if (secret is not null)
-                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes("sonarr:" + secret)));
-            return Client.SendAsync(request, Ct);
-        }
-
-        public async Task<ArrInstanceCreated> CreateInstanceAsync(ArrKind kind, params PathMapping[] mappings)
-        {
-            var url = kind == ArrKind.Sonarr ? "http://sonarr.test/base" : "http://radarr.test";
-            var response = await SendAsync(HttpMethod.Post, "/integrations/arr",
-                new { kind, name = kind.ToString(), baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = mappings });
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<ArrInstanceCreated>(Json, Ct))!;
-        }
-
-        public async Task<LibraryView> CreateLibraryAsync(string type, string folder, Guid arrInstanceId)
-        {
-            var response = await SendAsync(HttpMethod.Post, "/libraries", new { name = type + Guid.NewGuid().ToString("N")[..4], type, folders = new[] { folder }, arrInstanceId });
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<LibraryView>(Json, Ct))!;
-        }
-
-        /// <summary>Der Test-Admin als Zeile, damit das Audit (FK <c>ActorId</c>) auf ihn zeigen kann.</summary>
-        public async Task AddAdminAsync()
-        {
-            await using var context = await host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct);
-            context.Users.Add(new User { Id = AdminId, Name = "admin", NameKey = User.NormalizeName("admin"), Role = UserRole.Admin, CreatedAt = DateTimeOffset.UtcNow });
-            await context.SaveChangesAsync(Ct);
-        }
-
-        public async Task<List<Job>> ScanJobsAsync()
-        {
-            var contexts = host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
-            await using var context = await contexts.CreateDbContextAsync(Ct);
-            return await context.Jobs.AsNoTracking().Where(j => j.Kind == JobKinds.Scan).ToListAsync(Ct);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            Client.Dispose();
-            await host.DisposeAsync();
-            db.Dispose();
-        }
-    }
-
-    private sealed record PathMapping(string From, string To);
-
-    private async Task<Running> StartAsync(DatabaseKind kind, Action<IServiceCollection>? configure = null)
-    {
-        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
-        var arr = new FakeArrHandler();
-        var host = await db.StartHostAsync(services =>
-        {
-            services.AddTestAuth();
-            services.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
-            configure?.Invoke(services);
-        }, Ct);
-        Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
-        var running = new Running(db, host, arr);
-        await running.AddAdminAsync();
-        return running;
-    }
+    private Task<ArrTestHost> StartAsync(DatabaseKind kind, Action<IServiceCollection>? configure = null) =>
+        ArrTestHost.StartAsync(kind, postgres, configure);
 
     private static async Task<string> CodeAsync(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("code").GetString()!;
@@ -136,7 +43,7 @@ public sealed class ArrTests(PostgresFixture postgres)
     public async Task Instances_are_created_changed_and_deleted_without_leaking_secrets(DatabaseKind kind)
     {
         await using var running = await StartAsync(kind);
-        var created = await running.CreateInstanceAsync(ArrKind.Sonarr, new PathMapping("/tv/", "/media/tv/"));
+        var created = await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv/", "/media/tv/"));
         Assert.True(created.WebhookSecret.Length >= 43);
         Assert.Equal("http://sonarr.test/base", created.Instance.BaseUrl);
         Assert.Equal([new Core.Paths.PathMapping("/tv", "/media/tv")], created.Instance.PathMappings);
@@ -163,16 +70,8 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal(ArrErrors.KindInvalid, await CodeAsync(await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{created.Instance.Id}",
             new { kind = ArrKind.Radarr, name = "x", baseUrl = "http://sonarr.test" })));
 
-        var library = await running.CreateLibraryAsync(LibraryTypeNames.Shows, running.Folder("tv"), created.Instance.Id);
-        var inUse = await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{created.Instance.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, inUse.StatusCode);
-        Assert.Equal(ArrErrors.InUse, await CodeAsync(inUse));
-        var listed = (await (await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{created.Instance.Id}")).Content.ReadFromJsonAsync<ArrInstanceView>(Json, Ct))!;
-        Assert.Equal([library.Id], listed.LibraryIds);
-
-        var unlink = await running.SendAsync(HttpMethod.Put, $"/libraries/{library.Id}",
-            new { name = library.Name, folders = library.Folders.Select(f => f.Path).ToArray(), arrInstanceId = (Guid?)null });
-        Assert.Equal(HttpStatusCode.OK, unlink.StatusCode);
+        // A shows library of the same kind no longer blocks the delete (D145): libraries do not point to instances.
+        await running.CreateLibraryAsync(LibraryTypeNames.Shows, running.Folder("tv"));
         Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{created.Instance.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{created.Instance.Id}")).StatusCode);
     }
@@ -190,7 +89,7 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal(ArrErrors.UrlInvalid, await CreateCode(new { kind = ArrKind.Sonarr, name = "x", baseUrl = "http://user:pw@a", apiKey = "k" }));
         Assert.Equal(ArrErrors.PathMappingInvalid, await CreateCode(new
         {
-            kind = ArrKind.Sonarr, name = "x", baseUrl = "http://a", apiKey = "k", pathMappings = new[] { new PathMapping("/tv", "relative") },
+            kind = ArrKind.Sonarr, name = "x", baseUrl = "http://a", apiKey = "k", pathMappings = new[] { new ArrMapping("/tv", "relative") },
         }));
 
         var user = Guid.CreateVersion7();
@@ -203,7 +102,7 @@ public sealed class ArrTests(PostgresFixture postgres)
     {
         await using var running = await StartAsync(DatabaseKind.Sqlite);
         var tv = running.Folder("tv");
-        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new PathMapping("/tv", tv));
+        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv));
 
         var ok = (await (await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{sonarr.Instance.Id}/test")).Content.ReadFromJsonAsync<ArrTestResult>(Json, Ct))!;
         Assert.True(ok.Success);
@@ -213,6 +112,10 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal(tv, root.LocalPath);
         Assert.True(root.LocalExists);
         Assert.False(Assert.Single(ok.RootFolders, r => r.Path == "/anime").LocalExists);
+        Assert.Equal([new ArrTestQualityProfile(4, "HD-1080p"), new ArrTestQualityProfile(8, "Ultra-HD")], ok.QualityProfiles);
+        Assert.Equal([new ArrTestTag(2, "anime"), new ArrTestTag(7, "4k")], ok.Tags);
+        // No shows library yet: none of the three series lies under a library folder of the kind.
+        Assert.Equal(new ArrOwnershipSummary(3, 0, 3), ok.Ownership);
 
         // Radarr-Adresse als Sonarr eingetragen.
         await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{sonarr.Instance.Id}", new { name = "Sonarr", baseUrl = "http://radarr.test" });
@@ -229,16 +132,37 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal(ArrErrors.Unreachable, down.Code);
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Connection_test_counts_entries_under_library_folders_and_unmapped_ones(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+        var movies = running.Folder("movies");
+        var radarr = await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", movies));
+        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
+        // A shows library must not count for Radarr entries.
+        await running.CreateLibraryAsync(LibraryTypeNames.Shows, running.Folder("other"));
+        running.Arr.Requests.Clear();
+
+        var test = await running.ReadAsync<ArrTestResult>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr.Instance.Id}/test"), HttpStatusCode.OK);
+
+        // Movies 21 and 22 lie under /movies (mapped into the library), 23 under /other has no mapping.
+        Assert.True(test.Success, test.Message);
+        Assert.Equal(new ArrOwnershipSummary(3, 2, 1), test.Ownership);
+        Assert.Equal([new ArrTestQualityProfile(6, "HD-1080p"), new ArrTestQualityProfile(9, "Ultra-HD")], test.QualityProfiles);
+        Assert.Equal([new ArrTestTag(3, "family"), new ArrTestTag(5, "4k")], test.Tags);
+        Assert.Equal(1, running.Arr.Requests.Count(r => r == "radarr.test/api/v3/movie"));
+    }
+
     [Fact]
     public async Task DateAdded_for_sonarr_asks_once_per_series_with_files_in_a_library_folder()
     {
         await using var running = await StartAsync(DatabaseKind.Sqlite);
         var tv = running.Folder("tv");
-        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new PathMapping("/tv", tv));
-        await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv, sonarr.Instance.Id);
+        await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv));
         running.Arr.Requests.Clear();
 
-        var dates = await running.Host.Services.GetRequiredService<IArrDateAdded>().GetByPathAsync(sonarr.Instance.Id, Ct);
+        var dates = await running.Host.Services.GetRequiredService<IArrDateAdded>().GetByPathAsync(ArrKind.Sonarr, [tv], Ct);
 
         // Serie 12 hat keine Dateien, Serie 13 liegt unter /anime (kein Mapping, außerhalb der Bibliothek).
         Assert.Equal(["sonarr.test/base/api/v3/series", "sonarr.test/base/api/v3/episodefile?seriesId=11"], running.Arr.Requests);
@@ -252,12 +176,11 @@ public sealed class ArrTests(PostgresFixture postgres)
     {
         await using var running = await StartAsync(DatabaseKind.Sqlite);
         var movies = running.Folder("movies");
-        var radarr = await running.CreateInstanceAsync(ArrKind.Radarr, new PathMapping("/movies", movies));
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies, radarr.Instance.Id);
+        await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", movies));
         running.Arr.Requests.Clear();
         var service = running.Host.Services.GetRequiredService<IArrDateAdded>();
 
-        var dates = await service.GetByPathAsync(radarr.Instance.Id, Ct);
+        var dates = await service.GetByPathAsync(ArrKind.Radarr, [movies], Ct);
 
         Assert.Equal(["radarr.test/api/v3/movie"], running.Arr.Requests);
         var (path, added) = Assert.Single(dates);
@@ -265,8 +188,9 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal(2022, added.Year);
 
         running.Arr.Down = true;
-        Assert.Empty(await service.GetByPathAsync(radarr.Instance.Id, Ct));
-        Assert.Empty(await service.GetByPathAsync(Guid.CreateVersion7(), Ct));
+        Assert.Empty(await service.GetByPathAsync(ArrKind.Radarr, [movies], Ct));
+        running.Arr.Down = false;
+        Assert.Empty(await service.GetByPathAsync(ArrKind.Sonarr, [movies], Ct));
     }
 
     [Fact]
@@ -332,8 +256,8 @@ public sealed class ArrTests(PostgresFixture postgres)
             o.PollInterval = TimeSpan.FromMilliseconds(50);
         }));
         var tv = running.Folder("tv");
-        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new PathMapping("/tv", tv));
-        var library = await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv, sonarr.Instance.Id);
+        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv));
+        var library = await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv);
         var payload = ArrFixtures.Read("sonarr-webhook-download.json");
 
         for (var i = 0; i < 20; i++)
@@ -353,9 +277,9 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal([Path.Combine(tv, "Northern Lights (2019)", "Season 01")], parameters.Folders);
         Assert.Equal(ScanTriggers.Webhook, parameters.Trigger);
 
-        // Radarr meldet einen Film unter /movies, die Bibliothek der Instanz hat dafür keinen Ordner.
+        // Radarr meldet einen Film unter /movies, keine Filmbibliothek hat dafür einen Ordner.
         var radarr = await running.CreateInstanceAsync(ArrKind.Radarr);
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, running.Folder("movies"), radarr.Instance.Id);
+        await running.CreateLibraryAsync(LibraryTypeNames.Movies, running.Folder("movies"));
         var outside = await running.HookAsync(radarr.Instance.Id, radarr.WebhookSecret, ArrFixtures.Read("radarr-webhook-download.json"));
         var outcome = (await outside.Content.ReadFromJsonAsync<ArrWebhookOutcome>(Json, Ct))!;
         Assert.Equal((0, 1), (outcome.Folders, outcome.Ignored));
@@ -368,8 +292,8 @@ public sealed class ArrTests(PostgresFixture postgres)
         await using var running = await StartAsync(DatabaseKind.Sqlite);
         var movies = running.Folder("movies");
         var tv = running.Folder("tv");
-        var radarr = await running.CreateInstanceAsync(ArrKind.Radarr, new PathMapping("/movies", movies));
-        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new PathMapping("/tv", tv));
+        var radarr = await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", movies));
+        var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv));
         var client = running.Host.Services.GetRequiredService<IArrClient>();
         running.Arr.Requests.Clear();
 

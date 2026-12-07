@@ -28,7 +28,7 @@ public static class LibraryEndpoints
         libraries.MapPost("/", CreateAsync)
             .WithName("createLibrary")
             .WithSummary("Create a library with one type and at least one folder.")
-            .WithDescription("400 library.name_invalid, library.type_unknown, library.folders_required, library.folder_invalid, library.folder_not_found, library.rating_country_invalid, library.scan_schedule_invalid, library.arr_instance_not_found. 409 library.folder_overlap.")
+            .WithDescription("400 library.name_invalid, library.type_unknown, library.folders_required, library.folder_invalid, library.folder_not_found, library.rating_country_invalid, library.scan_schedule_invalid. 409 library.folder_overlap.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)

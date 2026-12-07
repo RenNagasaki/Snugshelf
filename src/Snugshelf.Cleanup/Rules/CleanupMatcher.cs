@@ -24,9 +24,9 @@ public sealed record CleanupEvaluated(CleanupUnit Unit, CleanupVerdict Verdict)
 /// entfernte Items, Bibliothek nicht im Löschen, Versionen mit Dateigrößen, Historie der Zählmenge, Ausnahmen über
 /// <see cref="IKeepExceptions"/>) und wertet sie mit <see cref="CleanupEvaluator"/> aus. Liest <c>Item</c> direkt (Zeile in
 /// <c>ItemVisibilityTests</c>), die Sicht je User kommt aus <see cref="IItemVisibilityCache"/>, nie je User eine Abfrage
-/// auf die Items. Abfragen wachsen mit der Zahl der Batches, nicht der Items (Lasttest). *arr: <c>ListEntriesAsync</c>
-/// einmal je Instanz und Aufruf, Episoden über <c>GetEpisodesAsync</c> einmal je Serie, Staffeln über
-/// <c>GetMonitoredAsync</c> einmal je Serie und Batch (Re-Review R-M5).
+/// auf die Items. Abfragen wachsen mit der Zahl der Batches, nicht der Items (Lasttest). *arr (D145): one ownership snapshot
+/// per kind and call (movie and show monitored from its bulk call), Episoden über <c>GetEpisodesAsync</c>
+/// einmal je Serie, Staffeln über <c>GetMonitoredAsync</c> einmal je Instanz und Batch (Re-Review R-M5).
 /// </summary>
 public sealed class CleanupMatcher(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -34,6 +34,8 @@ public sealed class CleanupMatcher(
     IKeepExceptions keeps,
     IActiveSessions sessions,
     IArrClient arr,
+    IArrOwnership ownership,
+    ArrDependentRules arrRules,
     ILibraryVolumes volumes,
     SnugshelfSettings settings,
     TimeProvider time) : ICleanupMatcher
@@ -75,11 +77,11 @@ public sealed class CleanupMatcher(
         if (libraryIds.Count == 0 || (shape.Conditions.Children is { Count: 0 } && shape.Conditions.Field is null))
             return [];
         var libraries = await db.Libraries.AsNoTracking().Where(l => libraryIds.Contains(l.Id) && l.DeletingAt == null)
-            .Select(l => new { l.Id, l.ArrInstanceId }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(l => new { l.Id, l.Type }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var liveLibraries = libraries.Select(l => l.Id).ToList();
         if (liveLibraries.Count == 0)
             return [];
-        var arrByLibrary = libraries.ToDictionary(l => l.Id, l => l.ArrInstanceId);
+        var kindByLibrary = libraries.ToDictionary(l => l.Id, l => arrRules.KindOf(l.Type));
 
         var users = await CountedUsersAsync(db, shape, liveLibraries, now, cancellationToken).ConfigureAwait(false);
         var fields = CleanupConditions.Fields(shape.Conditions).ToHashSet(StringComparer.Ordinal);
@@ -92,7 +94,7 @@ public sealed class CleanupMatcher(
         }
         var context = new CleanupEvaluationContext(rule, shape.Conditions, users, now, free);
         var active = sessions.Snapshot().Where(s => s.State == SessionState.Active).Select(s => s.ItemId).ToHashSet();
-        var arrLookup = fields.Contains(CleanupConditionFields.InArrMonitored) ? new ArrLookup(arr) : null;
+        var arrLookup = fields.Contains(CleanupConditionFields.InArrMonitored) ? new ArrLookup(ownership, arr, kindByLibrary) : null;
 
         var result = new List<CleanupEvaluated>();
         await foreach (var batch in UnitBatchesAsync(db, rule.Scope, liveLibraries, itemIds, cancellationToken).ConfigureAwait(false))
@@ -101,7 +103,7 @@ public sealed class CleanupMatcher(
             var keepExceptions = await keeps.FindAsync(db, [.. loaded.Units.Select(u => u.Item.Id).Distinct()], now, cancellationToken).ConfigureAwait(false);
             var arrStates = arrLookup is null
                 ? null
-                : await arrLookup.ResolveAsync(db, loaded, arrByLibrary, cancellationToken).ConfigureAwait(false);
+                : await arrLookup.ResolveAsync(db, loaded, cancellationToken).ConfigureAwait(false);
             foreach (var unit in loaded.Units)
             {
                 var keepException = keepExceptions.GetValueOrDefault(unit.Item.Id);
@@ -110,7 +112,7 @@ public sealed class CleanupMatcher(
                 var facts = new CleanupUnitFacts(loaded.States,
                     keepException is null ? null : new CleanupKeep(keepException.Locked, keepException.UserIds),
                     playing,
-                    arrStates?.GetValueOrDefault(unit.Item.Id) ?? CleanupArrState.Unknown);
+                    arrStates?.GetValueOrDefault(ArrLookup.Key(unit)) ?? CleanupArrState.Unknown);
                 var verdict = CleanupEvaluator.Evaluate(context, unit, facts);
                 if (keep(verdict))
                     result.Add(new CleanupEvaluated(unit, verdict));
@@ -351,20 +353,22 @@ public sealed class CleanupMatcher(
     }
 
     /// <summary>
-    /// <c>inArrMonitored</c> je Einheit (Re-Review R-M5). Zuordnung Item → Eintrag wie <c>IArrClient.FindAsync</c>: Radarr
-    /// <c>tmdb</c>, dann <c>imdb</c>; Sonarr <c>tvdb</c>, dann <c>tmdb</c>, dann <c>imdb</c>. Kein Eintrag oder keine Instanz an
-    /// der Bibliothek = nicht überwacht, Instanz nicht erreichbar = unbekannt (trifft nicht).
+    /// <c>inArrMonitored</c> per unit by owner (D145): one ownership snapshot per kind and call, queries = the present files of
+    /// the unit with the external ids of its top item. Monitored when any owning entry is monitored at the unit's level:
+    /// movie and show from the snapshot's bulk call (no further request), season via <c>GetMonitoredAsync</c>
+    /// once per instance and batch, episode via <c>GetEpisodesAsync</c> once per series. No file owned (all <c>None</c>, or
+    /// no file) = not monitored; no owner monitored while a file is <c>Unknown</c>/<c>Ambiguous</c> or an owner cannot be
+    /// asked = unknown (trifft nicht).
     /// </summary>
-    private sealed class ArrLookup(IArrClient arr)
+    private sealed class ArrLookup(IArrOwnership ownership, IArrClient arr, IReadOnlyDictionary<Guid, ArrKind?> kindByLibrary)
     {
-        private readonly Dictionary<Guid, IReadOnlyList<ArrEntryIds>?> _entries = [];
+        private readonly Dictionary<ArrKind, IArrOwnershipSnapshot> _snapshots = [];
+        private readonly Dictionary<Guid, IArrOwnershipSnapshot> _snapshotOf = [];
         private readonly Dictionary<(Guid Instance, int Series), Dictionary<(int Season, int Episode), bool>?> _episodes = [];
 
-        public async Task<Dictionary<Guid, CleanupArrState>> ResolveAsync(SnugshelfDbContext db, Batch batch, IReadOnlyDictionary<Guid, Guid?> arrByLibrary,
+        public async Task<Dictionary<(Guid ItemId, Guid? VersionId), CleanupArrState>> ResolveAsync(SnugshelfDbContext db, Batch batch,
             CancellationToken cancellationToken)
         {
-            var result = new Dictionary<Guid, CleanupArrState>();
-            // Oberste Ebene je Einheit: Film oder Serie.
             Guid TopOf(Guid id)
             {
                 var current = batch.Rows[id];
@@ -372,74 +376,110 @@ public sealed class CleanupMatcher(
                     current = row;
                 return current.Id;
             }
-            var units = batch.Units.Select(u => u.Item).DistinctBy(i => i.Id).ToList();
-            var tops = units.Select(u => TopOf(u.Id)).Distinct().ToList();
+            var tops = batch.Units.Select(u => TopOf(u.Item.Id)).Distinct().ToList();
             var external = (await ChunkedAsync(tops, ids => db.ExternalIds.AsNoTracking().Where(e => ids.Contains(e.ItemId)).Select(e => new { e.ItemId, e.Provider, e.Value }),
                 cancellationToken).ConfigureAwait(false)).ToLookup(e => e.ItemId);
-            var seasonsBySeries = new Dictionary<(Guid Instance, int Series), List<(Guid ItemId, int Season)>>();
-            foreach (var unit in units)
+            var versionIds = batch.Units.SelectMany(u => u.Versions).Select(v => v.Id).Distinct().ToList();
+            var paths = (await ChunkedAsync(versionIds, ids => db.MediaFiles.AsNoTracking().Where(f => ids.Contains(f.MediaVersionId) && f.MissingSince == null)
+                .Select(f => new { f.MediaVersionId, f.Path }), cancellationToken).ConfigureAwait(false)).ToLookup(f => f.MediaVersionId, f => f.Path);
+
+            var owners = new Dictionary<(Guid, Guid?), List<(Guid Instance, int Entry)>>();
+            var unclear = new HashSet<(Guid, Guid?)>();
+            foreach (var unit in batch.Units)
+                owners[Key(unit)] = [];
+            foreach (var byKind in batch.Units.GroupBy(u => kindByLibrary.GetValueOrDefault(u.Item.LibraryId)))
             {
-                if (arrByLibrary.GetValueOrDefault(unit.LibraryId) is not { } instance)
-                {
-                    result[unit.Id] = CleanupArrState.Of(false);
+                if (byKind.Key is not { } kind)
                     continue;
-                }
-                var entries = await EntriesAsync(instance, cancellationToken).ConfigureAwait(false);
-                if (entries is null)
+                var queries = new List<ArrOwnershipQuery>();
+                var unitOf = new List<(Guid, Guid?)>();
+                foreach (var unit in byKind)
                 {
-                    result[unit.Id] = CleanupArrState.Unknown;
+                    var ids = external[TopOf(unit.Item.Id)].ToDictionary(e => e.Provider, e => e.Value, StringComparer.Ordinal);
+                    foreach (var path in unit.Versions.SelectMany(v => paths[v.Id]))
+                    {
+                        queries.Add(new ArrOwnershipQuery(path, ids));
+                        unitOf.Add(Key(unit));
+                    }
+                }
+                if (queries.Count == 0)
                     continue;
-                }
-                var ids = external[TopOf(unit.Id)].ToDictionary(e => e.Provider, e => e.Value, StringComparer.Ordinal);
-                if (Find(entries, ids) is not { } entry)
+                if (!_snapshots.TryGetValue(kind, out var snapshot))
                 {
-                    result[unit.Id] = CleanupArrState.Of(false);
-                    continue;
+                    _snapshots[kind] = snapshot = await ownership.LoadAsync(kind, cancellationToken).ConfigureAwait(false);
+                    foreach (var info in snapshot.Instances)
+                        _snapshotOf[info.InstanceId] = snapshot;
                 }
-                var row = batch.Rows[unit.Id];
-                switch (unit.Kind)
+                var resolved = await snapshot.ResolveAsync(queries, cancellationToken).ConfigureAwait(false);
+                for (var i = 0; i < resolved.Count; i++)
                 {
-                    case ItemKind.Movie or ItemKind.Show:
-                        result[unit.Id] = CleanupArrState.Of(entry.Monitored);
-                        break;
-                    case ItemKind.Season when row.IndexNumber is { } season:
-                        if (!seasonsBySeries.TryGetValue((instance, entry.Id), out var list))
-                            seasonsBySeries[(instance, entry.Id)] = list = [];
-                        list.Add((unit.Id, season));
-                        break;
-                    case ItemKind.Episode when row.IndexNumber is { } episode && (row.ParentIndexNumber ?? SeasonOf(batch, row)) is { } season:
-                        var episodes = await EpisodesAsync(instance, entry.Id, cancellationToken).ConfigureAwait(false);
-                        result[unit.Id] = episodes is null ? CleanupArrState.Unknown : CleanupArrState.Of(episodes.GetValueOrDefault((season, episode)));
-                        break;
-                    default:
-                        result[unit.Id] = CleanupArrState.Of(false);
-                        break;
+                    if (resolved[i] is { Status: ArrOwnershipStatus.Owned, InstanceId: { } instance, EntryId: { } entry })
+                        owners[unitOf[i]].Add((instance, entry));
+                    else if (resolved[i].Status is ArrOwnershipStatus.Unknown or ArrOwnershipStatus.Ambiguous)
+                        unclear.Add(unitOf[i]);
                 }
             }
-            foreach (var ((instance, series), seasons) in seasonsBySeries)
+
+            // Seasons first, one GetMonitoredAsync per instance for the whole batch.
+            var seasonRefs = new Dictionary<Guid, HashSet<ArrEntryRef>>();
+            foreach (var unit in batch.Units.Where(u => u.Item.Kind == ItemKind.Season))
             {
-                var refs = seasons.Select(s => s.Season).Distinct().Select(n => new ArrEntryRef(ArrEntryKind.Season, series, n)).ToList();
-                var states = await arr.GetMonitoredAsync(instance, refs, cancellationToken).ConfigureAwait(false);
-                foreach (var (itemId, season) in seasons)
+                if (batch.Rows[unit.Item.Id].IndexNumber is not { } season)
+                    continue;
+                foreach (var (instance, entry) in owners[Key(unit)].Distinct())
                 {
-                    result[itemId] = states.IsOk
-                        ? CleanupArrState.Of(states.Value!.FirstOrDefault(s => s.Entry.SeasonNumber == season)?.Monitored == true)
-                        : states.Status == ArrCallStatus.NotFound ? CleanupArrState.Of(false) : CleanupArrState.Unknown;
+                    if (!seasonRefs.TryGetValue(instance, out var refs))
+                        seasonRefs[instance] = refs = [];
+                    refs.Add(new ArrEntryRef(ArrEntryKind.Season, entry, season));
                 }
+            }
+            var seasonStates = new Dictionary<(Guid Instance, int Series, int Season), bool?>();
+            foreach (var (instance, refs) in seasonRefs)
+            {
+                var answer = await arr.GetMonitoredAsync(instance, [.. refs], cancellationToken).ConfigureAwait(false);
+                foreach (var entry in refs)
+                {
+                    seasonStates[(instance, entry.Id, entry.SeasonNumber!.Value)] = answer.IsOk
+                        ? answer.Value!.FirstOrDefault(s => s.Entry.Id == entry.Id && s.Entry.SeasonNumber == entry.SeasonNumber)?.Monitored == true
+                        : answer.Status == ArrCallStatus.NotFound ? false : null;
+                }
+            }
+
+            var result = new Dictionary<(Guid, Guid?), CleanupArrState>();
+            foreach (var unit in batch.Units)
+            {
+                var states = new List<bool?>();
+                var row = batch.Rows[unit.Item.Id];
+                foreach (var (instance, entry) in owners[Key(unit)].Distinct())
+                {
+                    switch (unit.Item.Kind)
+                    {
+                        case ItemKind.Movie or ItemKind.Show:
+                            states.Add(_snapshotOf.TryGetValue(instance, out var owning) ? owning.IsMonitored(instance, entry) : null);
+                            break;
+                        case ItemKind.Season when row.IndexNumber is { } season:
+                            states.Add(seasonStates.GetValueOrDefault((instance, entry, season)));
+                            break;
+                        case ItemKind.Episode when row.IndexNumber is { } episode && (row.ParentIndexNumber ?? SeasonOf(batch, row)) is { } season:
+                            var episodes = await EpisodesAsync(instance, entry, cancellationToken).ConfigureAwait(false);
+                            states.Add(episodes is null ? null : episodes.GetValueOrDefault((season, episode)));
+                            break;
+                        default:
+                            states.Add(false);
+                            break;
+                    }
+                }
+                result[Key(unit)] = states.Contains(true) ? CleanupArrState.Of(true)
+                    : states.Contains(null) || unclear.Contains(Key(unit)) ? CleanupArrState.Unknown
+                    : CleanupArrState.Of(false);
             }
             return result;
         }
 
+        public static (Guid ItemId, Guid? VersionId) Key(CleanupUnit unit) => (unit.Item.Id, unit.Version?.Id);
+
         private static int? SeasonOf(Batch batch, ItemRow episode) =>
             episode.ParentId is { } parent && batch.Rows.TryGetValue(parent, out var season) && season.Kind == ItemKind.Season ? season.IndexNumber : null;
-
-        private async Task<IReadOnlyList<ArrEntryIds>?> EntriesAsync(Guid instance, CancellationToken cancellationToken)
-        {
-            if (_entries.TryGetValue(instance, out var known))
-                return known;
-            var listed = await arr.ListEntriesAsync(instance, cancellationToken).ConfigureAwait(false);
-            return _entries[instance] = listed.IsOk ? listed.Value : null;
-        }
 
         private async Task<Dictionary<(int Season, int Episode), bool>?> EpisodesAsync(Guid instance, int series, CancellationToken cancellationToken)
         {
@@ -450,18 +490,6 @@ public sealed class CleanupMatcher(
                 ? listed.Value!.GroupBy(e => (e.SeasonNumber, e.EpisodeNumber)).ToDictionary(g => g.Key, g => g.Any(e => e.Monitored))
                 : listed.Status == ArrCallStatus.NotFound ? [] : null;
             return _episodes[(instance, series)] = map;
-        }
-
-        private static ArrEntryIds? Find(IReadOnlyList<ArrEntryIds> entries, IReadOnlyDictionary<string, string> ids)
-        {
-            var tmdb = int.TryParse(ids.GetValueOrDefault("tmdb"), System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : (int?)null;
-            var tvdb = int.TryParse(ids.GetValueOrDefault("tvdb"), System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : (int?)null;
-            var imdb = ids.GetValueOrDefault("imdb");
-            var radarr = entries.Count > 0 && entries[0].Kind == ArrEntryKind.Movie;
-            ArrEntryIds? ByTmdb() => tmdb is null ? null : entries.FirstOrDefault(e => e.TmdbId == tmdb);
-            ArrEntryIds? ByTvdb() => tvdb is null ? null : entries.FirstOrDefault(e => e.TvdbId == tvdb);
-            ArrEntryIds? ByImdb() => imdb is null ? null : entries.FirstOrDefault(e => string.Equals(e.ImdbId, imdb, StringComparison.OrdinalIgnoreCase));
-            return radarr ? ByTmdb() ?? ByImdb() : ByTvdb() ?? ByTmdb() ?? ByImdb();
         }
     }
 }
