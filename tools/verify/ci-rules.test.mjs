@@ -14,7 +14,10 @@ const YAML = createRequire(join(root, 'web', 'package.json'))('yaml');
 const TEST_JOBS = ['test:web', 'license:check', 'test:server:pg18', 'migrations:check', 'openapi:check', 'smoke:image', 'e2e', 'scan:trivy'];
 const GATED_STAGES = new Set(['mirror', 'publish', 'deploy', '.post']);
 const BACKEND_JOBS = ['test:server:pg18', 'migrations:check', 'openapi:check'];
-const INCLUDES = ['private/claude:tools/ci/privacy-gate.gitlab-ci.yml'];
+const INCLUDES = ['private/claude:tools/ci/privacy-gate.gitlab-ci.yml', 'private/claude:tools/ci/github-about.gitlab-ci.yml'];
+// Included jobs are invisible here; the local key of an included gated job may only add needs, and the chain check
+// runs on it with the stage and resource_group of the template.
+const INCLUDED_GATED = { 'github-about': { stage: '.post', resource_group: 'github-mirror' } };
 const SHORT_CIRCUIT = 'if [ "$BACKEND_COVERED" = "covered:$CI_PIPELINE_ID" ]; then';
 const KEYWORDS = new Set(['stages', 'include', 'workflow', 'default', 'variables', 'image', 'services', 'cache', 'before_script', 'after_script']);
 
@@ -48,7 +51,7 @@ export function resolveJobs(config) {
   for (const name of Object.keys(config)) {
     if (name.startsWith('.') || KEYWORDS.has(name)) continue;
     const job = resolve(name);
-    jobs[name] = { stage: 'test', ...job };
+    jobs[name] = { stage: 'test', ...INCLUDED_GATED[name], ...job };
   }
   return jobs;
 }
@@ -105,6 +108,50 @@ upload: { stage: build, resource_group: r, needs: [], script: [x] }
 test('includes are only the allowed ones (an included job is invisible to the chain check)', () => {
   const includes = [config.include ?? []].flat().map((i) => (typeof i === 'string' ? i : `${i.project}:${i.file}`));
   assert.deepEqual(includes, INCLUDES);
+});
+
+test('the local key of an included gated job sets only optional needs, so the chain check sees the real job', () => {
+  for (const name of Object.keys(INCLUDED_GATED)) {
+    const def = config[name];
+    assert.ok(def, `${name} has no local key: the chain check cannot see the included job`);
+    assert.deepEqual(Object.keys(def), ['needs'], `${name} sets more than needs and overrides the template`);
+    for (const need of def.needs) assert.equal(need.optional, true, `${name} needs ${need.job ?? need} without optional: true`);
+  }
+});
+
+const SCHEDULE_NEVER = { if: '$CI_PIPELINE_SOURCE == "schedule"', when: 'never' };
+
+/** Publish and deploy jobs that a schedule pipeline would start without a hand on the button. */
+export function scheduleUnguarded(jobs) {
+  return Object.entries(jobs)
+    .filter(([, job]) => (job.stage === 'publish' || job.stage === 'deploy') && job.when !== 'manual')
+    .filter(([, job]) => !(job.rules?.length && job.rules.every((rule) => rule.when === 'manual')))
+    .filter(([, job]) => !job.rules || JSON.stringify(job.rules[0]) !== JSON.stringify(SCHEDULE_NEVER))
+    .map(([name]) => name);
+}
+
+test('no publish or deploy job runs in the weekly github-about schedule pipeline', () => {
+  assert.deepEqual(scheduleUnguarded(jobs), []);
+});
+
+test('the schedule check reports a deploy job without the guard and skips jobs that only start by hand', () => {
+  const synthetic = resolveJobs(parse(`
+guarded: { stage: publish, rules: [{ if: '$CI_PIPELINE_SOURCE == "schedule"', when: never }, { if: $CI_COMMIT_BRANCH }], script: [x] }
+by-hand: { stage: publish, when: manual, script: [x] }
+by-rule: { stage: publish, rules: [{ if: $CI_COMMIT_BRANCH, when: manual }], script: [x] }
+open: { stage: deploy, rules: [{ if: $CI_COMMIT_BRANCH }], script: [x] }
+bare: { stage: deploy, script: [x] }
+`));
+  assert.deepEqual(scheduleUnguarded(synthetic), ['open', 'bare']);
+});
+
+test('the chain check treats an included gated job as .post', () => {
+  const synthetic = resolveJobs(parse(`
+smoke:image: { stage: verify, script: [x] }
+github-about: { needs: [{ job: smoke:image, optional: true }] }
+`));
+  assert.equal(synthetic['github-about'].stage, '.post');
+  assert.deepEqual(missingChains(synthetic), TEST_JOBS.filter((t) => t !== 'smoke:image').map((t) => `github-about does not need ${t}`));
 });
 
 test('backend:fingerprint hands the record status to the backend jobs as dotenv', () => {

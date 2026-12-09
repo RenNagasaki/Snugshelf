@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "repository": "RenNagasaki/Snugshelf",
+  "description": "Self-hosted media server with a web UI and an API-first design for native apps. Movies and TV shows first, automatic deletion rules with safety nets, Sonarr/Radarr integration, watch-history import. Postgres or SQLite, Docker image for amd64 and arm64.",
+  "topics": [
+    "media-server",
+    "self-hosted",
+    "plex-alternative",
+    "dotnet",
+    "csharp",
+    "docker",
+    "postgresql",
+    "sqlite",
+    "sonarr",
+    "radarr"
+  ]
+}
