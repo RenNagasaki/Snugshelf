@@ -66,34 +66,34 @@ shelf, and the request turns into a duplicate *arr write (search, monitor) or a 
 
 ## Acceptance criteria
 
-- [ ] `ArrLibraryEntry` with migrations for both providers from `tools/add-migration.sh`; migrations check green; deleting an
+- [x] `ArrLibraryEntry` with migrations for both providers from `tools/add-migration.sh`; migrations check green; deleting an
   instance removes its rows (host test, both providers).
-- [ ] Held rule: fixtures give exactly the expected rows: movie monitored without file -> row; unmonitored with file -> row;
+- [x] Held rule: fixtures give exactly the expected rows: movie monitored without file -> row; unmonitored with file -> row;
   neither -> none; series season 1 complete -> held; season 2 monitored -> held; season 3 neither -> not; unmonitored
   season with 1 of 10 files -> not held; series unmonitored with only a monitored season and no files -> no row (unit tests).
-- [ ] The sync calls every instance with a target and no instance without one, keeps rows of a failing instance, skips an
+- [x] The sync calls every instance with a target and no instance without one, keeps rows of a failing instance, skips an
   instance deleted between load and write, deletes rows of instances without targets (host tests, both providers,
   request counts asserted).
-- [ ] An ownership-affecting instance change deletes its rows; rows older than 24 h are ignored on read (tests).
-- [ ] Each of the seven webhook events of a known instance triggers a library sync run (test).
-- [ ] Quality derivation: single standard, single 4K, shared + 4K profile, shared + 4K anime profile, shared + profile of a
+- [x] An ownership-affecting instance change deletes its rows; rows older than 24 h are ignored on read (tests).
+- [x] Each of the seven webhook events of a known instance triggers a library sync run (test).
+- [x] Quality derivation: single standard, single 4K, shared + 4K profile, shared + 4K anime profile, shared + profile of a
   sent 4K request, profile on both targets -> 4K, shared + other profile -> standard (unit tests).
-- [ ] Without any Snugshelf request, a held entry in the queue appears in `IRequestDownloads` with its progress after one
+- [x] Without any Snugshelf request, a held entry in the queue appears in `IRequestDownloads` with its progress after one
   request-sync run and disappears when its row is gone (host test, both providers).
-- [ ] Discover card and detail: held movie -> `requested`; held entry in the queue -> `downloading` with progress; visible
+- [x] Discover card and detail: held movie -> `requested`; held entry in the queue -> `downloading` with progress; visible
   local version -> `available`; complete in *arr without visible version -> `requested`; per season only held seasons;
   detail matches a row without TMDB id by TVDB id (host tests, both providers).
-- [ ] `POST /requests`: movie present locally and held -> 409 `already_available`; held only -> 409 `duplicate` with no
+- [x] `POST /requests`: movie present locally and held -> 409 `already_available`; held only -> 409 `duplicate` with no
   *arr call; show with season 1 held, request [1,2] -> creates [2]; all held -> 409 `duplicate`; standard held does not
   block 4K; shared instance with the title held as 4K -> standard request 409 `already_available` (host tests).
-- [ ] Watchlist with 1,200 wishes on SQLite answers 200 with correct states (id lists chunked at 500).
-- [ ] `A_discover_page_of_30_titles_runs_as_many_queries_as_a_page_of_3` green with held rows for titles without local versions.
-- [ ] `Snugshelf.IntegrationTests` namespaces `Arr`, `Requests` and `DiscoverTests` green on the merged plan tree, both
+- [x] Watchlist with 1,200 wishes on SQLite answers 200 with correct states (id lists chunked at 500).
+- [x] `A_discover_page_of_30_titles_runs_as_many_queries_as_a_page_of_3` green with held rows for titles without local versions.
+- [x] `Snugshelf.IntegrationTests` namespaces `Arr`, `Requests` and `DiscoverTests` green on the merged plan tree, both
   providers (Docker context `docker-host`; otherwise reported as not run and the criterion stays open).
-- [ ] Docs: D148, D146 marked "amended by D148", REQUESTS, DATA_MODEL, `docs/README.md`, ARCHITECTURE section 5 webhook
-  paragraph, TESTPLAN section 15, module CLAUDE.md files, endpoint descriptions, `docs/api/openapi.json` (`npm run
+- [x] Docs: D148, D146 marked "amended by D148", REQUESTS, DATA_MODEL, `docs/README.md`, ARCHITECTURE section 5 webhook
+  paragraph, TESTPLAN section 16, module CLAUDE.md files, endpoint descriptions, `docs/api/openapi.json` (`npm run
   api:check` green); no environment names in public docs.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
 
 ## Post-merge checks
 
