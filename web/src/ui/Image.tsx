@@ -41,6 +41,8 @@ export interface ImageProps {
   readonly className?: string;
   /** Sobald das Bild steht (auch sofort aus dem Cache), z. B. für das Überblenden des Hintergrunds. */
   readonly onReady?: () => void;
+  /** The image failed to load (the backdrop host drops the layer, D151). */
+  readonly onError?: () => void;
   /** Ohne Bild: Titel auf einer Farbfläche (Poster-Kachel der Vorlage), sonst nur die leere Fläche. */
   readonly fallbackTitle?: string;
 }
@@ -67,7 +69,7 @@ export function PosterFallback({ title, className }: { readonly title: string; r
  * Bild eines Items (ROADMAP M2 „0c WebUI“): `srcset` aus den festen Breiten des Servers (ARCHITECTURE §5), darunter
  * der BlurHash als Platzhalter, bis das Bild geladen ist. Keine Inline-Styles (CSP): Größe und Lage über Klassen.
  */
-export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className, onReady, fallbackTitle }: ImageProps) {
+export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ratio = 'poster', className, onReady, onError, fallbackTitle }: ImageProps) {
   const { baseUrl } = useServices();
   const canvas = useRef<HTMLCanvasElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -119,6 +121,7 @@ export function Image({ image, alt, sizes = '(min-width: 60rem) 12rem, 33vw', ra
           loadedImages.add(image.url);
           setLoaded(true);
         }}
+        onError={onError}
       />
     </div>
   );

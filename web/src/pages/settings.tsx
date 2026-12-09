@@ -24,7 +24,7 @@ export const liveTvPlaybackValues = ['clientStitching', 'liveHls'] as const;
 
 /**
  * `/admin/settings` (D120, D125): Sprache der Metadaten (wirkt erst nach „Metadaten aktualisieren“), unscharfer
- * Hintergrund, Titelmelodie mit Lautstärke und automatischem Download, Trailer einbetten (D149), Bibliotheken des
+ * Hintergrund (app-wide part D151), Titelmelodie mit Lautstärke und automatischem Download, Trailer einbetten (D149), Bibliotheken des
  * Karussells (leer = alle).
  */
 export function AdminSettingsPage() {
@@ -53,6 +53,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
   const [form, setForm] = useState({
     metadataLanguage: saved.metadataLanguage,
     backdropEnabled: saved.backdropEnabled,
+    ambientBackdropEnabled: saved.ambientBackdropEnabled,
     themeMusicEnabled: saved.themeMusicEnabled,
     themeVolume: Number(saved.themeVolume),
     themeDownload: saved.themeDownload,
@@ -82,6 +83,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
   const unchanged =
     form.metadataLanguage === saved.metadataLanguage &&
     form.backdropEnabled === saved.backdropEnabled &&
+    form.ambientBackdropEnabled === saved.ambientBackdropEnabled &&
     form.themeMusicEnabled === saved.themeMusicEnabled &&
     form.themeVolume === Number(saved.themeVolume) &&
     form.themeDownload === saved.themeDownload &&
@@ -106,6 +108,13 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
       <fieldset className="field">
         <legend>{t('admin.settings.presentation')}</legend>
         <Switch label={t('admin.settings.backdrop')} checked={form.backdropEnabled} onChange={(backdropEnabled) => { change({ backdropEnabled }); }} />
+        <Switch
+          label={t('admin.settings.ambientBackdrop')}
+          hint={t('admin.settings.ambientBackdropHint')}
+          checked={form.ambientBackdropEnabled}
+          disabled={!form.backdropEnabled}
+          onChange={(ambientBackdropEnabled) => { change({ ambientBackdropEnabled }); }}
+        />
         <Switch label={t('admin.settings.themeMusic')} checked={form.themeMusicEnabled} onChange={(themeMusicEnabled) => { change({ themeMusicEnabled }); }} />
         <label htmlFor={`${id}-volume`}>{t('admin.settings.themeVolume', { volume: form.themeVolume })}</label>
         <input

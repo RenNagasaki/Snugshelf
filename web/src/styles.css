@@ -51,6 +51,11 @@
   --radius-pill: 999px;
   --radius-input: 10px;
   --sidebar-width: 220px;
+  --backdrop-opacity: 1;
+  --backdrop-contrast: 1;
+  --backdrop-brightness: 0.24;
+  --backdrop-scrim: 0%;
+  --sidebar-backdrop: 40%;
   --fs-hero: 44px;
   --fs-page: 32px;
   --fs-section: 20px;
@@ -87,6 +92,9 @@
   --warn: #8a5300;
   --warn-surface: #fff1d9;
   --live: #8a5300;
+  --backdrop-contrast: 0.07;
+  --backdrop-brightness: 1.9;
+  --sidebar-backdrop: 40%;
 }
 
 :where(:root, .theme-scope)[data-accent='mint'] { --accent: #7fe0a8; --accent-text: #7fe0a8; }
@@ -232,6 +240,17 @@ a:hover {
   box-sizing: border-box;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
+}
+
+/* While the backdrop paints (`data-backdrop`, D151) it shows through the column; shares checked by backdropContrast.test.ts. */
+:root[data-backdrop] .app-shell::before {
+  background: color-mix(in srgb, var(--sidebar) var(--sidebar-backdrop), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell::before {
+    transition: background-color 0.8s ease-out;
+  }
 }
 
 .app-sidebar {

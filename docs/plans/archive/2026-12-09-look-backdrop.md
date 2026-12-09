@@ -1,9 +1,9 @@
 ---
 title: "Look E: app-wide backdrop following the home carousel"
-status: active
+status: done
 roadmap: "Look E, backdrop: the whole app background follows the home carousel like the detail page does, switchable off per user and per server; other pages keep the last home backdrop; less blur on the detail page backdrop (2026-12-09)"
 roadmap_reason: 
-claims: [src/Snugshelf.Core/Entities/User.cs, src/Snugshelf.Core/Entities/ServerSettings.cs, src/Snugshelf.Server/Settings/**, src/Snugshelf.Server/Users/**, src/Snugshelf.Server/Api/UserEndpoints.cs, src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs, src/Snugshelf.Server/CLAUDE.md, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, tests/Snugshelf.IntegrationTests/Appearance/**, tests/Snugshelf.IntegrationTests/Users/**, docs/api/openapi.json, web/src/api/schema.gen.ts, web/src/ui/**, web/src/browse/**, web/src/item/detail/ItemDetailView.tsx, web/src/discover/DiscoverDetailPage.tsx, web/src/pages/settings.tsx, web/src/pages/settings.test.tsx, web/src/pages/account.tsx, web/src/pages/account.test.tsx, web/src/pages/browse.tsx, web/src/routes/root.tsx, web/src/routes/root.test.tsx, web/src/styles.css, web/src/i18n/locales/**, web/e2e/backdrop.spec.ts, web/e2e/browse.spec.ts, web/e2e/helpers.ts, web/e2e/CLAUDE.md, web/e2e/fixtures/**, web/playwright.config.ts, web/CLAUDE.md, web/src/routes/CLAUDE.md, docs/OPEN_QUESTIONS.md, docs/features/DATA_MODEL.md, docs/sprache.md, docs/release/TESTPLAN.md, web/src/appearance/CLAUDE.md, docs/ROADMAP.md]
+claims: [src/Snugshelf.Core/Entities/User.cs, src/Snugshelf.Core/Entities/ServerSettings.cs, src/Snugshelf.Server/Settings/**, src/Snugshelf.Server/Users/**, src/Snugshelf.Server/Api/UserEndpoints.cs, src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs, src/Snugshelf.Server/CLAUDE.md, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, tests/Snugshelf.IntegrationTests/Appearance/**, tests/Snugshelf.IntegrationTests/Users/**, docs/api/openapi.json, web/src/api/schema.gen.ts, web/src/ui/**, web/src/browse/**, web/src/item/detail/ItemDetailView.tsx, web/src/discover/DiscoverDetailPage.tsx, web/src/pages/settings.tsx, web/src/pages/settings.test.tsx, web/src/pages/account.tsx, web/src/pages/account.test.tsx, web/src/pages/browse.tsx, web/src/routes/root.tsx, web/src/routes/root.test.tsx, web/src/styles.css, web/src/i18n/locales/**, web/e2e/backdrop.spec.ts, web/e2e/browse.spec.ts, web/e2e/helpers.ts, web/e2e/CLAUDE.md, web/e2e/fixtures/**, web/playwright.config.ts, web/CLAUDE.md, web/src/routes/CLAUDE.md, docs/OPEN_QUESTIONS.md, docs/features/DATA_MODEL.md, docs/sprache.md, docs/release/TESTPLAN.md, web/src/appearance/CLAUDE.md, docs/ROADMAP.md, docs/workpackages/2026-12-09-look-backdrop.md, docs/plans/2026-12-09-look-backdrop.md]
 shared: []
 depends_on: []
 migrations: true
@@ -62,6 +62,8 @@ Work package: [2026-12-09-look-backdrop](../workpackages/2026-12-09-look-backdro
 - `docs/release/TESTPLAN.md`
 - `web/src/appearance/CLAUDE.md`
 - `docs/ROADMAP.md`
+- `docs/workpackages/2026-12-09-look-backdrop.md`
+- `docs/plans/2026-12-09-look-backdrop.md`
 
 Changes migrations: only one claimed plan with migrations at a time.
 
@@ -188,6 +190,17 @@ Field contract (T2 checks it against the regenerated `schema.gen.ts`):
   `web/CLAUDE.md` about `ui/PageBackdrop` querying `backdropEnabled` only with an image (replace, no growth),
   pointer in `web/src/routes/CLAUDE.md` App shell at the translucent column. Limit
   vitest/playwright workers to 80 % of the cores.
+
+### Deviations during execution
+
+- Contrast (developer decision 2026-12-09 after the first screenshots): the image is limited per mode with a CSS
+  filter instead of a heavy `--bg` scrim (scrim 0 %, sidebar share 40 %); the work package was amended.
+- E2E: a restricted user via a new `createUser` helper instead of `createAdmin` (an admin saw newer titles of the
+  parallel browse chain and the fixture fell out of the carousel); `createAdmin` now calls `createUser`.
+- The contrast test reads the CSS files from disk (`?raw` imports are empty under Vitest, `vite.config.ts` not
+  claimed).
+- Leaving a detail page hands back to the home image after `backdropLingerMs`, so a detail-to-detail change does not
+  flash the home image.
 
 ## Waves
 

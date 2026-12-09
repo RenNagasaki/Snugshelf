@@ -118,9 +118,14 @@ export async function addScannedLibrary(api: APIRequestContext, authorization: s
  * 429 das Fenster ab (Einlösen teilt das Limit `auth`).
  */
 export async function createAdmin(api: APIRequestContext, authorization: string, name: string, password: string) {
+  await createUser(api, authorization, name, password, 'admin', null);
+}
+
+/** Like `createAdmin` for any role; `libraryIds` limits the access (`null` = all libraries). */
+export async function createUser(api: APIRequestContext, authorization: string, name: string, password: string, role: 'admin' | 'user', libraryIds: readonly string[] | null) {
   let code = '';
   await expect(async () => {
-    const invite = await api.post('api/v1/users/invite', { headers: { authorization }, data: { role: 'admin', isGuest: false, maxAge: null, libraryIds: null } });
+    const invite = await api.post('api/v1/users/invite', { headers: { authorization }, data: { role, isGuest: false, maxAge: null, libraryIds } });
     expect(invite.status(), await invite.text()).toBe(201);
     code = ((await invite.json()) as { code: string }).code;
   }).toPass({ intervals: [5_000, 10_000, 15_000], timeout: 90_000 });
@@ -162,4 +167,41 @@ export async function openAdmin(page: Page, link: string) {
   // In der Verwaltung ersetzt ihre Leiste die übrige Navigation, der Knopf „Admin“ fehlt dort (D129).
   await showNavigation(adminNav, page.getByRole('banner').getByRole('link', { name: 'Admin', exact: true }));
   await adminNav.getByRole('link', { name: link, exact: true }).click();
+}
+
+/** Layout-Verschiebungen ohne vorherige Eingabe seit dem Laden des Dokuments (Chromium, `layout-shift`), mit Quellen. */
+async function layoutShift(page: Page): Promise<{ sum: number; shifts: string[] }> {
+  return page.evaluate(
+    () =>
+      new Promise<{ sum: number; shifts: string[] }>((resolve) => {
+        let sum = 0;
+        const shifts: string[] = [];
+        const describe = (node: Node | null) => {
+          if (!(node instanceof Element)) return node?.nodeName ?? 'null';
+          const classes = typeof node.className === 'string' && node.className ? `.${node.className.trim().split(/\s+/).join('.')}` : '';
+          return `${node.tagName.toLowerCase()}${classes}`;
+        };
+        const rect = (r: DOMRectReadOnly) => [r.x, r.y, r.width, r.height].map((v) => String(Math.round(v))).join(',');
+        type Source = { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly };
+        type Shift = { value: number; hadRecentInput: boolean; startTime: number; sources: Source[] };
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as Shift[]) {
+            if (entry.hadRecentInput) continue;
+            sum += entry.value;
+            const sources = entry.sources.map((s) => `${describe(s.node)} ${rect(s.previousRect)} -> ${rect(s.currentRect)}`);
+            shifts.push(`${entry.value.toFixed(3)} @${String(Math.round(entry.startTime))}ms: ${sources.join('; ')}`);
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => {
+          resolve({ sum, shifts });
+        }, 500);
+      }),
+  );
+}
+
+/** CLS < 0.1 since the document loaded; on red names every shift with its sources (`E2E_LOG_SHIFTS=1` also on green). */
+export async function expectStable(page: Page) {
+  const { sum, shifts } = await layoutShift(page);
+  if (process.env.E2E_LOG_SHIFTS) console.log(`CLS ${sum.toFixed(3)} ${page.url()}\n  ${shifts.join('\n  ')}`);
+  expect(sum, shifts.join('\n')).toBeLessThan(0.1);
 }

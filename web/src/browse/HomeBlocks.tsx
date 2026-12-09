@@ -21,7 +21,7 @@ function imageOfKinds(detail: ItemDetail | undefined, first: ItemImage['kind'], 
   return imageOf(detail?.images, first) ?? imageOf(detail?.images, second);
 }
 
-/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten und Details. Setzt auch den Seitenhintergrund. */
+/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten und Details. Setzt auch den Seitenhintergrund (`home`, D151). */
 function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: string }) {
   const { t } = useTranslation();
   const detail = useItemDetail(card.id).data;
@@ -34,7 +34,7 @@ function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: 
   ].filter((x): x is string => x !== null && x !== '');
   return (
     <div className="stage-slide" role="group" aria-roledescription={t('home.slide')} aria-label={label}>
-      <PageBackdrop image={backdrop} />
+      <PageBackdrop image={backdrop} kind="home" />
       <ItemThemeMusic url={detail?.themeUrl} />
       {backdrop !== null && <Image image={backdrop} alt="" ratio="backdrop" sizes="100vw" className="stage-image" />}
       <div className="stage-body">

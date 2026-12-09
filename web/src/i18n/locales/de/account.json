@@ -50,6 +50,12 @@
       "title": "Titelmelodie",
       "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
     },
+    "backdrop": {
+      "title": "Hintergrundbild",
+      "label": "Hintergrundbild in der ganzen App",
+      "hint": "Das Bild aus „Neu auf deinem Regal“ bleibt hinter allen Seiten stehen.",
+      "serverOff": "Gerade für alle ausgeschaltet."
+    },
     "lead": "Gilt für dein Konto, auf allen deinen Geräten.",
     "profile": "Profil",
     "sections": {

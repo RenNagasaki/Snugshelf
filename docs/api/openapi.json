@@ -140,7 +140,7 @@
           "Server settings"
         ],
         "summary": "Settings of the server that admins change at runtime.",
-        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.",
+        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.",
         "operationId": "getServerSettings",
         "responses": {
           "200": {
@@ -241,8 +241,8 @@
         "tags": [
           "Playback"
         ],
-        "summary": "Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled.",
-        "description": "The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).",
+        "summary": "Server settings for detail pages and the app-wide backdrop every signed-in user needs (D125, D151): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled, ambientBackdropEnabled.",
+        "description": "The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. The client paints the app-wide backdrop only if backdropEnabled and ambientBackdropEnabled are true and the own preference ambientBackdrop (GET /users/me) is not false. trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).",
         "operationId": "getPresentationSettings",
         "responses": {
           "200": {
@@ -3410,7 +3410,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, left out = unchanged.",
+        "summary": "Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, ambientBackdrop (default true) shows the app-wide backdrop following the home carousel; each left out = unchanged.",
         "description": "400 request.invalid: unknown language, subtitle mode or quality.",
         "operationId": "updateOwnUser",
         "requestBody": {
@@ -21794,6 +21794,12 @@
               "null",
               "boolean"
             ]
+          },
+          "ambientBackdrop": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -22171,6 +22177,10 @@
             "format": "int32"
           },
           "trailerEmbedEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "ambientBackdropEnabled": {
             "type": "boolean",
             "default": true
           }
@@ -23463,6 +23473,12 @@
               "null",
               "boolean"
             ]
+          },
+          "ambientBackdropEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -23477,7 +23493,8 @@
           "featuredLibraryIds",
           "liveTvCreators",
           "liveTvDefaultPlayback",
-          "trailerEmbedEnabled"
+          "trailerEmbedEnabled",
+          "ambientBackdropEnabled"
         ],
         "type": "object",
         "properties": {
@@ -23522,6 +23539,9 @@
             "type": "string"
           },
           "trailerEmbedEnabled": {
+            "type": "boolean"
+          },
+          "ambientBackdropEnabled": {
             "type": "boolean"
           }
         }
@@ -24868,6 +24888,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "ambientBackdrop": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

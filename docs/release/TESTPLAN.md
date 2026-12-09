@@ -378,3 +378,17 @@ WebUI ignores the new field and the unknown event; native apps that do not know 
 - [ ] By hand on `:edge`: on a narrow window the panel opens, the reorder mode works and Escape only leaves the reorder mode
 - [ ] By hand on `:edge`: Devices and My requests open from Settings; Live TV opens the guide, "Channel list" and "Manage channels" work
 - [ ] By hand on `:edge`: after the migration every existing user still signs in and sees the default order
+
+## 20. App-wide backdrop following the home carousel (plan `look-backdrop`, D151)
+
+What goes live on `:edge`: the migration `AddAmbientBackdrop` (columns `ServerSettings.AmbientBackdropEnabled` and
+`User.AmbientBackdropOff`; after going live reversible only through a restore of a backup taken before),
+`ambientBackdropEnabled` in `GET/PUT /server-settings` and `GET /playback/presentation`, `ambientBackdrop` in
+`GET/PUT /users/me`, and the WebUI: the home backdrop behind every page, a translucent sidebar, blur 20 px, both
+switches. Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI ignores the new
+fields; native apps that do not know the fields ignore them, an old client's `PUT` without them keeps the stored values.
+
+- [ ] `AmbientBackdropTests`, `AppearanceTests`, `ThemeTests` green on both providers (CI `test:server:pg18`)
+- [ ] `e2e` green with `backdrop.spec.ts`, `browse.spec.ts` and `a11y.spec.ts`
+- [ ] By hand on `:edge`: after the migration both switches are on, the home backdrop follows the carousel and every existing user still signs in
+- [ ] By hand on `:edge`: with a real library with bright artwork, in dark and in light mode: sidebar entries and the page title stay readable over the backdrop on home, a library page and a detail page; the player pages show no backdrop; switching "Hintergrundbild in der ganzen App" off for the own account and, separately, on the server leaves the backdrop only on home and detail pages

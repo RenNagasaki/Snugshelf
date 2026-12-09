@@ -11,6 +11,8 @@
       "saved": "Gespeichert. Vorhandene Metadaten ändern sich nach „Metadaten aktualisieren“ auf der Seite Bibliotheken.",
       "presentation": "Darstellung",
       "backdrop": "Unscharfes Hintergrundbild auf Detail- und Startseite",
+      "ambientBackdrop": "Hintergrundbild in der ganzen App",
+      "ambientBackdropHint": "Das Bild aus „Neu auf deinem Regal“ bleibt hinter allen Seiten und der Seitenleiste stehen. Wirkt nur zusammen mit dem Hintergrundbild auf Detail- und Startseite, Benutzer können es in ihren Einstellungen abschalten.",
       "themeMusic": "Titelmelodie auf Film- und Serienseiten abspielen",
       "themeVolume": "Lautstärke der Titelmelodie: {{volume}} %",
       "themeDownload": "Titelmelodien für Serien automatisch laden",

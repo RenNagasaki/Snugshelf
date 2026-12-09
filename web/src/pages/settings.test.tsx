@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 const savedView = {
-  metadataLanguage: 'en-US', updatedAt: null, backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+  metadataLanguage: 'en-US', updatedAt: null, backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
   liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
 };
 
@@ -70,7 +70,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     fireEvent.click(save);
 
     await waitFor(() => {
-      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true }]);
+      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true }]);
     });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved. Existing metadata changes after “Refresh metadata” on the libraries page.');
     expect(screen.getByLabelText<HTMLSelectElement>('Metadata language').value).toBe('de-DE');
@@ -89,7 +89,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     await waitFor(() => {
       expect(puts).toEqual([
         {
-          metadataLanguage: 'en-US', backdropEnabled: false, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'],
+          metadataLanguage: 'en-US', backdropEnabled: false, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'],
           liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
         },
       ]);
@@ -119,7 +119,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     await waitFor(() => {
       expect(puts).toEqual([
         {
-          metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+          metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
           liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: false,
         },
       ]);
@@ -132,6 +132,38 @@ describe('Server-Einstellungen (D120, D125)', () => {
     renderWith(AdminSettingsPage, settingsApi([], { ...savedView, trailerEmbedEnabled: false }));
     expect((await screen.findByLabelText<HTMLInputElement>('Embed trailers')).checked).toBe(false);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
+  it('saves the app-wide backdrop switch with the other fields', async () => {
+    const puts: unknown[] = [];
+    renderWith(AdminSettingsPage, settingsApi(puts));
+
+    const ambient = await screen.findByLabelText<HTMLInputElement>('Background image across the whole app');
+    expect(ambient.checked).toBe(true);
+    expect(ambient.disabled).toBe(false);
+    fireEvent.click(ambient);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(puts).toEqual([
+        {
+          metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: false, themeMusicEnabled: true, themeVolume: 50, themeDownload: false,
+          featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
+        },
+      ]);
+    });
+    expect(screen.getByLabelText<HTMLInputElement>('Background image across the whole app').checked).toBe(false);
+  });
+
+  it('disables the app-wide backdrop switch while the background image is off in the form', async () => {
+    renderWith(AdminSettingsPage, settingsApi([], { ...savedView, ambientBackdropEnabled: false }));
+    const ambient = await screen.findByLabelText<HTMLInputElement>('Background image across the whole app');
+    expect(ambient.checked).toBe(false);
+    expect(ambient.disabled).toBe(false);
+    fireEvent.click(screen.getByLabelText('Blurred background image on item pages and the home page'));
+    expect(ambient.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Blurred background image on item pages and the home page'));
+    expect(ambient.disabled).toBe(false);
   });
 
   it('disables the volume while theme music is off', async () => {
@@ -174,7 +206,7 @@ describe('Live TV server settings (M6)', () => {
     await waitFor(() => {
       expect(puts).toEqual([
         {
-          metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+          metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
           liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true,
         },
       ]);
@@ -193,7 +225,7 @@ describe('Live TV server settings (M6)', () => {
     await waitFor(() => {
       expect(puts).toEqual([
         {
-          metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+          metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
           liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true,
         },
       ]);

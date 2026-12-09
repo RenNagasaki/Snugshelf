@@ -11,6 +11,8 @@
       "saved": "Saved. Existing metadata changes after “Refresh metadata” on the libraries page.",
       "presentation": "Presentation",
       "backdrop": "Blurred background image on item pages and the home page",
+      "ambientBackdrop": "Background image across the whole app",
+      "ambientBackdropHint": "The image from “New on your shelf” stays behind every page and the sidebar. Works only together with the background image on item pages and the home page; users can switch it off in their settings.",
       "themeMusic": "Play theme music on movie and show pages",
       "themeVolume": "Theme music volume: {{volume}} %",
       "themeDownload": "Download theme music for shows automatically",

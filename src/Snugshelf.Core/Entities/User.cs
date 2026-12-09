@@ -63,6 +63,12 @@ public sealed class User : Entity, IVersioned
     public bool ThemeMusicMuted { get; set; }
 
     /// <summary>
+    /// App-wide backdrop off for this user (D151, API <c>ambientBackdrop</c> = not <see cref="AmbientBackdropOff"/>). Stored
+    /// inverted like <see cref="ThemeMusicMuted"/>, so existing and new rows need no DB default <c>true</c>.
+    /// </summary>
+    public bool AmbientBackdropOff { get; set; }
+
+    /// <summary>
     /// Own sidebar order as a JSON array of client-defined keys (D150), <c>null</c> = the client's default order.
     /// </summary>
     public string? SidebarOrder { get; set; }

@@ -47,9 +47,9 @@ public sealed record UserPatchRequest(
 
 /// <summary>
 /// <c>PUT /users/me</c>: eigene Präferenzen der Wiedergabe (D81), fehlend = Standard. <c>themeMusic</c> (D125) schaltet die
-/// Titelmusik für sich aus, fehlend = unverändert.
+/// Titelmusik für sich aus, fehlend = unverändert. <c>ambientBackdrop</c> (D151) likewise switches the app-wide backdrop.
 /// </summary>
-public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs, bool? ThemeMusic = null);
+public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs, bool? ThemeMusic = null, bool? AmbientBackdrop = null);
 
 /// <summary>Body of <c>PUT /users/me/sidebar-order</c> (D150).</summary>
 public sealed record SidebarOrderInput(IReadOnlyList<string?>? Order);
@@ -77,7 +77,7 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapPut("", UpdateMeAsync)
             .WithName("updateOwnUser")
-            .WithSummary("Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, left out = unchanged.")
+            .WithSummary("Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, ambientBackdrop (default true) shows the app-wide backdrop following the home carousel; each left out = unchanged.")
             .WithDescription("400 request.invalid: unknown language, subtitle mode or quality.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -167,7 +167,7 @@ public static class UserEndpoints
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
-        var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, request.ThemeMusic, cancellationToken);
+        var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, request.ThemeMusic, request.AmbientBackdrop, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
 

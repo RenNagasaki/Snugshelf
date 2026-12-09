@@ -15,6 +15,11 @@ public sealed class ServerSettings : Entity, IVersioned
     /// <summary>Hintergrundbild auf Detailseiten (D125), Standard an.</summary>
     public bool BackdropEnabled { get; set; } = true;
 
+    /// <summary>
+    /// App-wide backdrop following the home carousel (D151), default on. Only effective with <see cref="BackdropEnabled"/>.
+    /// </summary>
+    public bool AmbientBackdropEnabled { get; set; } = true;
+
     /// <summary>Titelmusik auf Detailseiten (D125), Standard an. Aus = <c>themeUrl</c> immer leer.</summary>
     public bool ThemeMusicEnabled { get; set; } = true;
 

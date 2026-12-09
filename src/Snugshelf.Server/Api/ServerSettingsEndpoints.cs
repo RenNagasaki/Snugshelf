@@ -20,6 +20,7 @@ public static class ServerSettingsEndpoints
             .WithSummary("Settings of the server that admins change at runtime.")
             .WithDescription("metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. "
                 + "backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, "
+                + "ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, "
                 + "themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id "
                 + "once, featuredLibraryIds limits the featured hub to these libraries (empty = all). "
                 + "liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels "
@@ -41,8 +42,9 @@ public static class ServerSettingsEndpoints
         api.MapGet("/playback/presentation", PresentationAsync)
             .WithTags("Playback")
             .WithName("getPresentationSettings")
-            .WithSummary("Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled.")
+            .WithSummary("Server settings for detail pages and the app-wide backdrop every signed-in user needs (D125, D151): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled, ambientBackdropEnabled.")
             .WithDescription("The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. "
+                + "The client paints the app-wide backdrop only if backdropEnabled and ambientBackdropEnabled are true and the own preference ambientBackdrop (GET /users/me) is not false. "
                 + "trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

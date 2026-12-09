@@ -23,6 +23,7 @@ internal sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Ser
             Id = ServerSettings.SingletonId,
             MetadataLanguage = MetadataLanguages.Default,
             BackdropEnabled = true,
+            AmbientBackdropEnabled = true,
             ThemeMusicEnabled = true,
             ThemeVolume = 50,
             ThemeDownload = false,

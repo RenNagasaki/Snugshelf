@@ -2938,6 +2938,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AmbientBackdropEnabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("ArrOwnershipCheckedAt")
                         .HasColumnType("INTEGER");
 
@@ -2991,6 +2994,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-000000000002"),
+                            AmbientBackdropEnabled = true,
                             BackdropEnabled = true,
                             FeaturedLibraryIds = "",
                             LiveTvCreators = "Admins",
@@ -3113,6 +3117,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("AmbientBackdropOff")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("AutoApprove")
                         .HasColumnType("INTEGER");
@@ -3242,6 +3249,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            AmbientBackdropOff = false,
                             AutoApprove = false,
                             AutoApprove4K = false,
                             CanCreateChannels = false,

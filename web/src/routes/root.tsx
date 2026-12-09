@@ -36,6 +36,9 @@ export type NavEntry =
       readonly paths?: readonly string[];
     };
 
+/** The player stage does not cover the window in page mode, so these routes paint no backdrop (D151). */
+const noBackdropRoutes: readonly string[] = ['/play/$id', '/livetv/$id'];
+
 type LinkEntry = Extract<NavEntry, { readonly Link: ComponentType }>;
 type MainEntry = Extract<NavEntry, { readonly group: 'main' }>;
 
@@ -165,6 +168,7 @@ function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Verwaltung trägt ihre eigene Seitenleiste, alle anderen Seiten bleiben frei von Verwaltungslinks.
   const inAdmin = admin && matchRoute({ to: '/admin', fuzzy: true }) !== false;
+  const onPlayer = useRouterState({ select: (s) => s.matches.some((m) => noBackdropRoutes.includes(m.routeId)) });
   // Einstellungen ebenso (Vorlage „Benutzer-Einstellungen“): eigene Leiste mit Rückweg, auf den Pfaden ihrer Einträge.
   const settingsEntries = group('settings');
   const inSettings = signedIn && settingsEntries.some((e) => e.paths?.includes(pathname) === true);
@@ -221,7 +225,7 @@ function RootLayout() {
             ))}
             {signedIn && <ProfileMenu onLogout={logout} />}
           </div>
-          <PageBackdropHost />
+          <PageBackdropHost auth={auth} suppressed={onPlayer || auth.status === 'signedOut'} />
           <ThemeMusicHost />
           <main id="main" tabIndex={-1}>
             {/* D36: ohne Secure Context (z. B. http://<LAN-IP>) fehlen Web Locks, Zwischenablage und PWA. */}

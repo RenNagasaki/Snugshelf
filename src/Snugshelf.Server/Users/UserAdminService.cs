@@ -24,6 +24,7 @@ namespace Snugshelf.Server.Users;
 /// (D125) nur bei <c>/users/me</c> (D81). <see cref="CanCreateChannels"/>: may create Live TV channels while
 /// <c>liveTvCreators</c> is <c>adminsAndAllowed</c>. Request rights and quotas (D146): <c>null</c> quota = unlimited.
 /// <see cref="SidebarOrder"/> (D150) like <see cref="PlaybackPrefs"/> only for <c>/users/me</c>, empty = default order.
+/// <see cref="AmbientBackdrop"/> (D151) like <see cref="ThemeMusic"/> only for <c>/users/me</c>.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -51,7 +52,8 @@ public sealed record UserView(
     bool AutoApprove4K = false,
     RequestQuota? MovieQuota = null,
     RequestQuota? ShowQuota = null,
-    IReadOnlyList<string>? SidebarOrder = null)
+    IReadOnlyList<string>? SidebarOrder = null,
+    bool? AmbientBackdrop = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false)
     {
@@ -63,7 +65,8 @@ public sealed record UserView(
             withPlaybackPrefs ? !user.ThemeMusicMuted : null, user.CanCreateChannels,
             user.CanRequest, user.CanRequest4K, user.CanRequestAdvanced, user.AutoApprove, user.AutoApprove4K,
             RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays), RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays),
-            withPlaybackPrefs ? SidebarOrderRules.Read(user.SidebarOrder) : null);
+            withPlaybackPrefs ? SidebarOrderRules.Read(user.SidebarOrder) : null,
+            withPlaybackPrefs ? !user.AmbientBackdropOff : null);
     }
 }
 
@@ -355,8 +358,10 @@ public sealed class UserAdminService(
     /// <summary>
     /// <c>PUT /users/me</c> (D81, Review M-4): Präferenzen der Wiedergabe ersetzen. Sprachen werden auf ISO 639-2/B
     /// normalisiert, ein unbekannter Wert → 400 <c>request.invalid</c>. <paramref name="themeMusic"/> (D125) <c>null</c> = unverändert.
+    /// <paramref name="ambientBackdrop"/> (D151): <c>null</c> = unchanged.
     /// </summary>
-    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, PlaybackPrefs? prefs, bool? themeMusic, CancellationToken cancellationToken)
+    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, PlaybackPrefs? prefs, bool? themeMusic, bool? ambientBackdrop,
+        CancellationToken cancellationToken)
     {
         var (normalized, error) = (prefs ?? PlaybackPrefs.Empty).Normalize();
         if (normalized is null)
@@ -368,6 +373,8 @@ public sealed class UserAdminService(
         user.PlaybackPrefs = PlaybackJson.Serialize(normalized);
         if (themeMusic is { } on)
             user.ThemeMusicMuted = !on;
+        if (ambientBackdrop is { } ambient)
+            user.AmbientBackdropOff = !ambient;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return UserResult<UserView>.Ok(UserView.From(user, withPlaybackPrefs: true));
     }

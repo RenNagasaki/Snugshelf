@@ -14,6 +14,7 @@ import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
 import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import { useMe } from '../ui/me';
+import { forgetHomeBackdrop } from '../ui/PageBackdrop';
 import '../browse/browse.css';
 
 /**
@@ -41,6 +42,10 @@ export function BrowseHomePage() {
   useEffect(() => {
     if (loaded) rememberHomeShape(homeShape(hubs, homeHero));
   }, [loaded, hubs, homeHero]);
+  const noCarousel = loaded && featured.length === 0;
+  useEffect(() => {
+    if (noCarousel) forgetHomeBackdrop();
+  }, [noCarousel]);
   return (
     <div className="home">
       <h2 className="home-welcome">{t('home.welcome', { name: me.data?.name ?? '' })}</h2>

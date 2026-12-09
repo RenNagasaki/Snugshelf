@@ -2965,6 +2965,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AmbientBackdropEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("ArrOwnershipCheckedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3018,6 +3021,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-000000000002"),
+                            AmbientBackdropEnabled = true,
                             BackdropEnabled = true,
                             FeaturedLibraryIds = "",
                             LiveTvCreators = "Admins",
@@ -3140,6 +3144,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("AmbientBackdropOff")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("AutoApprove")
                         .HasColumnType("boolean");
@@ -3269,6 +3276,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            AmbientBackdropOff = false,
                             AutoApprove = false,
                             AutoApprove4K = false,
                             CanCreateChannels = false,

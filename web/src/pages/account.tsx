@@ -9,6 +9,7 @@ import { LanguageSelect } from '../player/languages';
 import { maxQualities } from '../player/quality';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useMe } from '../ui/me';
+import { usePresentation } from '../ui/presentation';
 import { PasswordFields } from './auth';
 import './account.css';
 import { Card, PageHeader, Switch } from '../ui/blocks';
@@ -44,6 +45,42 @@ function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly pr
                 setError(err);
               }
             })();
+        }}
+      />
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+/**
+ * App-wide backdrop for the own user (D151), sent with the current `playbackPrefs` like theme music. Disabled while the
+ * server has `backdropEnabled` or `ambientBackdropEnabled` off.
+ */
+function AmbientBackdropPreference({ on, prefs }: { readonly on: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
+  const { t } = useTranslation();
+  const { api } = useServices();
+  const queryClient = useQueryClient();
+  const presentation = usePresentation().data;
+  const serverOff = presentation !== undefined && (!presentation.backdropEnabled || !presentation.ambientBackdropEnabled);
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <div className="card">
+      <h3>{t('account.backdrop.title')}</h3>
+      <Switch
+        label={t('account.backdrop.label')}
+        hint={t(serverOff ? 'account.backdrop.serverOff' : 'account.backdrop.hint')}
+        checked={on}
+        disabled={serverOff}
+        onChange={(ambientBackdrop) => {
+          setError(null);
+          void (async () => {
+            try {
+              const me = unwrap(await api.PUT('/api/v1/users/me', { body: { playbackPrefs: prefs ?? null, ambientBackdrop } }));
+              queryClient.setQueryData(['users', 'me'], me);
+            } catch (err: unknown) {
+              setError(err);
+            }
+          })();
         }}
       />
       <ErrorText error={error} />
@@ -279,6 +316,7 @@ export function AccountPage() {
         </h3>
         {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
         {me.data && <ThemeMusicPreference on={me.data.themeMusic !== false} prefs={me.data.playbackPrefs} />}
+        {me.data && <AmbientBackdropPreference on={me.data.ambientBackdrop !== false} prefs={me.data.playbackPrefs} />}
       </section>
       <section id="data" className="settings-section" aria-labelledby="account-data">
         <h3 id="account-data" className="sr-only">

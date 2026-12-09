@@ -1,21 +1,33 @@
-import { useQuery } from '@tanstack/react-query';
-import { unwrap } from '../api/client';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import { unwrap, type ApiClient } from '../api/client';
 import { useServices } from '../app/context';
 import { useMe } from './me';
 
-/** Darstellung für alle angemeldeten User (`GET /playback/presentation`, D125). */
-export function usePresentation() {
-  const { api } = useServices();
-  return useQuery({
+export function presentationQuery(api: ApiClient) {
+  return queryOptions({
     queryKey: ['playback', 'presentation'],
     queryFn: async () => unwrap(await api.GET('/api/v1/playback/presentation')),
     staleTime: 60_000,
   });
 }
 
-/** Unscharfer Hintergrund an, solange der Server nichts anderes sagt. */
-export function useBackdropEnabled(): boolean {
-  return usePresentation().data?.backdropEnabled !== false;
+/** Darstellung für alle angemeldeten User (`GET /playback/presentation`, D125). */
+export function usePresentation() {
+  const { api } = useServices();
+  return useQuery(presentationQuery(api));
+}
+
+/**
+ * App-wide backdrop (D151): on only if the server has `backdropEnabled` and `ambientBackdropEnabled` on and the own
+ * preference `ambientBackdrop` is not false; `undefined` while one of them is not loaded for this user.
+ */
+export function ambientBackdropFor(
+  presentation: { readonly backdropEnabled: boolean; readonly ambientBackdropEnabled: boolean } | undefined,
+  me: { readonly id: string; readonly ambientBackdrop?: boolean | null } | undefined,
+  userId: string | null,
+): boolean | undefined {
+  if (presentation === undefined || me === undefined || userId === null || me.id !== userId) return undefined;
+  return presentation.backdropEnabled && presentation.ambientBackdropEnabled && me.ambientBackdrop !== false;
 }
 
 /**

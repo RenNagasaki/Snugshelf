@@ -70,8 +70,11 @@ is remembered in the browser for cold starts; one blur value of 20 px for every 
     attribute, CSP) and the sidebar column (`.app-shell::before`) becomes translucent with `color-mix`, its share
     allowed to differ per mode (light mode may end near-opaque); below 50rem the header row and the overlay panel stay
     opaque.
-  - Contrast (project rule >= 4.5:1 for text, >= 3:1 for non-text): the main area gets a scrim (the `::after` gradient
-    starts from a partly opaque `--bg` instead of `transparent`, values chosen by computation) so every text token
+  - Contrast (project rule >= 4.5:1 for text, >= 3:1 for non-text): the image itself is limited per mode with a CSS
+    filter (`contrast()`/`brightness()`: dark mode caps the brightest pixel, light mode lifts the darkest), so it stays
+    colourful and clearly visible; a scrim (the `::after` gradient starting from a partly opaque `--bg`) only as far as
+    the limited image still needs it (developer decision 2026-12-09 after the first screenshots: a 76/90 % scrim made the
+    backdrop nearly invisible, also on detail pages). Values chosen by computation so every text token
     (`--text`, `--text-2`, `--muted`, `--accent-text` of every accent) keeps >= 4.5:1 and the focus ring, sidebar
     icon buttons and drag handles >= 3:1 against the worst-case pixel (white in dark mode, black in light mode), with
     two stacked layers during a cross-fade, in the sidebar and in the main area, in both modes. A unit test computes
@@ -104,15 +107,15 @@ is remembered in the browser for cold starts; one blur value of 20 px for every 
 
 ## Acceptance criteria
 
-- [ ] `GET /server-settings` and `GET /playback/presentation` return `ambientBackdropEnabled` (true on a fresh
+- [x] `GET /server-settings` and `GET /playback/presentation` return `ambientBackdropEnabled` (true on a fresh
       database and after the migration on an existing one); `PUT /server-settings` with `false` stores it, a `PUT`
       without the field keeps it; a non-admin `PUT` is still 403 (integration tests on SQLite and Postgres).
-- [ ] `GET /users/me` returns `ambientBackdrop: true` by default; `PUT /users/me` with `false` stores it for this
+- [x] `GET /users/me` returns `ambientBackdrop: true` by default; `PUT /users/me` with `false` stores it for this
       user only (another user still reads `true`), a `PUT` without the field keeps it; `GET /users` and
       `GET /users/{id}` do not carry it (integration tests on both providers).
-- [ ] Migration `AddAmbientBackdrop` exists for both providers, the migrations check of `verify.js` is green.
-- [ ] `docs/api/openapi.json` and `web/src/api/schema.gen.ts` contain both fields; `npm run api:check` green.
-- [ ] Unit tests (`ui/backdrop.test.tsx`, root test): with the app-wide backdrop on, the home image stays after the
+- [x] Migration `AddAmbientBackdrop` exists for both providers, the migrations check of `verify.js` is green.
+- [x] `docs/api/openapi.json` and `web/src/api/schema.gen.ts` contain both fields; `npm run api:check` green.
+- [x] Unit tests (`ui/backdrop.test.tsx`, root test): with the app-wide backdrop on, the home image stays after the
       home registration is gone (no clearing after `backdropLingerMs`); a `page` registration wins and on its
       removal the home image comes back; `kind` defaults to `page`; with any of the three switches off the image
       clears after `backdropLingerMs` as before and nothing is stored; on a cold start the stored entry of the same
@@ -122,37 +125,37 @@ is remembered in the browser for cold starts; one blur value of 20 px for every 
       loading keeps it; a slide without image keeps the previous one; master off: no `data-backdrop` on a detail page;
       suppressed (player routes) paints nothing at once; `data-backdrop` is set exactly while a layer is painted;
       no storage available -> no throw, memory still works.
-- [ ] Contrast unit test (`web/src/ui/backdropContrast.test.ts`, reads `styles.css` and `media.css` raw and parses
+- [x] Contrast unit test (`web/src/ui/backdropContrast.test.ts`, reads `styles.css` and `media.css` raw and parses
       the custom properties per mode and accent, the `color-mix` shares, the scrim and the layer opacity; a missing
       value fails): computes the WCAG ratios of every sidebar and main-area text token (>= 4.5) and of focus
       ring, sidebar icon buttons and drag handle (>= 3) against the worst-case composite (two stacked layers, white
-      pixel in dark, black in light mode) from the values used in the CSS, for both modes and every accent.
-- [ ] Unit tests for both switches: the admin settings page sends `ambientBackdropEnabled` and disables it while
+      pixel in dark, black in light mode, after the per-mode image filter) from the values used in the CSS, for both modes and every accent.
+- [x] Unit tests for both switches: the admin settings page sends `ambientBackdropEnabled` and disables it while
       `backdropEnabled` is off; the account page sends `ambientBackdrop` and disables it with the hint while the server
       has it off.
-- [ ] E2E (`web/e2e/backdrop.spec.ts`, own user via `createAdmin`, settings reset at the end): after the home page,
+- [x] E2E (`web/e2e/backdrop.spec.ts`, own restricted user via `createUser` with access to the spec's library only, settings reset at the end): after the home page,
       a library page and the search page show the home backdrop image (same image id as the visible slide);
       `data-backdrop` is set and, in dark mode, the computed `::before` background of the sidebar column has alpha < 1; after a
       reload on the library page the remembered image shows again; the player page shows none; after switching the
       user setting off the library page shows no backdrop after the linger time; CLS on the library page < 0.1
       (`expectStable` moved from `browse.spec.ts` to `e2e/helpers.ts` and used by both).
-- [ ] `browse.spec.ts` "Skelette (D128)" stays green: CLS < 0.1 on home and detail page.
-- [ ] a11y E2E (`a11y.spec.ts`), `age.spec.ts` and `browse.spec.ts` green with the new fixture (regression guard;
+- [x] `browse.spec.ts` "Skelette (D128)" stays green: CLS < 0.1 on home and detail page.
+- [x] a11y E2E (`a11y.spec.ts`), `age.spec.ts` and `browse.spec.ts` green with the new fixture (regression guard;
       axe reports text over images only as incomplete, the contrast test above is the real check); the computed
       values are recorded in `web/src/appearance/CLAUDE.md`.
-- [ ] Blur is 20 px for every backdrop (`media.css`), no inline style attribute anywhere (CSP), cross-fade only
+- [x] Blur is 20 px for every backdrop (`media.css`), no inline style attribute anywhere (CSP), cross-fade only
       without reduced motion.
-- [ ] Strings de and en for every new key, wording per `docs/sprache.md`.
-- [ ] Docs updated: D151 in `docs/OPEN_QUESTIONS.md`, `docs/features/DATA_MODEL.md` rows, `web/src/ui/CLAUDE.md`
+- [x] Strings de and en for every new key, wording per `docs/sprache.md`.
+- [x] Docs updated: D151 in `docs/OPEN_QUESTIONS.md`, `docs/features/DATA_MODEL.md` rows, `web/src/ui/CLAUDE.md`
       (stage 4 paragraph), `web/CLAUDE.md` (the one line saying `ui/PageBackdrop` queries `backdropEnabled` only
       with an image, replaced without growth), `web/src/routes/CLAUDE.md` (pointer at the translucent column),
       `src/Snugshelf.Server/CLAUDE.md` (server settings line), OpenAPI description of `/server-settings`, release
       test plan items for the migration and a manual check (real library with bright artwork, dark and light mode,
       sidebar and page title readable, player pages without backdrop, switch off per user and per server).
-- [ ] Design canvas updated for home, a library page, detail page, account and admin settings; `design-cli synced`.
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the final plan tree; integration tests of the new tests
+- [x] Design canvas updated for home, a library page, detail page, account and admin settings; `design-cli synced`.
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the final plan tree; integration tests of the new tests
       green against a manual `postgres:18` on the Docker host (`SNUGSHELF_TEST_PG`).
-- [ ] Roadmap task "Look E, backdrop" ticked in M7.
+- [x] Roadmap task "Look E, backdrop" ticked in M7.
 
 ## Post-merge checks
 

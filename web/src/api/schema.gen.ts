@@ -74,7 +74,7 @@ export interface paths {
         };
         /**
          * Settings of the server that admins change at runtime.
-         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
+         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
          */
         get: operations["getServerSettings"];
         /**
@@ -97,8 +97,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled.
-         * @description The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).
+         * Server settings for detail pages and the app-wide backdrop every signed-in user needs (D125, D151): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled, ambientBackdropEnabled.
+         * @description The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. The client paints the app-wide backdrop only if backdropEnabled and ambientBackdropEnabled are true and the own preference ambientBackdrop (GET /users/me) is not false. trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).
          */
         get: operations["getPresentationSettings"];
         put?: never;
@@ -1018,7 +1018,7 @@ export interface paths {
         /** The signed-in user. */
         get: operations["getOwnUser"];
         /**
-         * Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, left out = unchanged.
+         * Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, ambientBackdrop (default true) shows the app-wide backdrop following the home carousel; each left out = unchanged.
          * @description 400 request.invalid: unknown language, subtitle mode or quality.
          */
         put: operations["updateOwnUser"];
@@ -5000,6 +5000,7 @@ export interface components {
         OwnUserUpdateRequest: {
             playbackPrefs: null | components["schemas"]["PlaybackPrefs"];
             themeMusic?: null | boolean;
+            ambientBackdrop?: null | boolean;
         };
         PathMapping: {
             from: string;
@@ -5091,6 +5092,8 @@ export interface components {
             themeVolume: number | string;
             /** @default true */
             trailerEmbedEnabled: boolean;
+            /** @default true */
+            ambientBackdropEnabled: boolean;
         };
         PreviewsView: {
             urls: string[];
@@ -5365,6 +5368,7 @@ export interface components {
             liveTvCreators?: null | string;
             liveTvDefaultPlayback?: null | string;
             trailerEmbedEnabled?: null | boolean;
+            ambientBackdropEnabled?: null | boolean;
         };
         ServerSettingsView: {
             metadataLanguage: string;
@@ -5379,6 +5383,7 @@ export interface components {
             liveTvCreators: string;
             liveTvDefaultPlayback: string;
             trailerEmbedEnabled: boolean;
+            ambientBackdropEnabled: boolean;
         };
         /** @enum {unknown} */
         SessionEndReason: "stopped" | "timeout" | "replaced" | "revoked" | "advanced" | null;
@@ -5680,6 +5685,7 @@ export interface components {
             movieQuota?: null | components["schemas"]["RequestQuota"];
             showQuota?: null | components["schemas"]["RequestQuota"];
             sidebarOrder?: null | string[];
+            ambientBackdrop?: null | boolean;
         };
         VideoCodecProfile: {
             codec: string;

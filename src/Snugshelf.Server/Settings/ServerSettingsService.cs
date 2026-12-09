@@ -11,6 +11,7 @@ namespace Snugshelf.Server.Settings;
 /// Serverweite Einstellungen aus der DB (D120, D125). <see cref="FeaturedLibraryIds"/> leer = alle Bibliotheken, gelöschte
 /// Bibliotheken fallen beim Lesen heraus. <see cref="LiveTvCreators"/> (<c>admins</c>, <c>adminsAndAllowed</c>) and
 /// <see cref="LiveTvDefaultPlayback"/> (<c>clientStitching</c>, <c>liveHls</c>) are camelCase texts like the other enum texts.
+/// <see cref="AmbientBackdropEnabled"/> (D151) is only effective with <see cref="BackdropEnabled"/>.
 /// </summary>
 public sealed record ServerSettingsView(
     string MetadataLanguage,
@@ -22,7 +23,8 @@ public sealed record ServerSettingsView(
     IReadOnlyList<Guid> FeaturedLibraryIds,
     string LiveTvCreators,
     string LiveTvDefaultPlayback,
-    bool TrailerEmbedEnabled);
+    bool TrailerEmbedEnabled,
+    bool AmbientBackdropEnabled);
 
 /// <summary>
 /// Ersetzt die Einstellungen. <c>metadataLanguage</c> ist ein Tag wie <c>de</c> oder <c>de-DE</c>. Die Felder aus D125 dürfen
@@ -37,10 +39,15 @@ public sealed record ServerSettingsUpdate(
     IReadOnlyList<Guid>? FeaturedLibraryIds = null,
     string? LiveTvCreators = null,
     string? LiveTvDefaultPlayback = null,
-    bool? TrailerEmbedEnabled = null);
+    bool? TrailerEmbedEnabled = null,
+    bool? AmbientBackdropEnabled = null);
 
-/// <summary>Was jeder angemeldete Client für Detailseiten braucht (D125, <c>GET /playback/presentation</c>).</summary>
-public sealed record PresentationSettings(bool BackdropEnabled, bool ThemeMusicEnabled, int ThemeVolume, bool TrailerEmbedEnabled = true);
+/// <summary>
+/// What every signed-in client needs for detail pages (D125, <c>GET /playback/presentation</c>) and for the app-wide
+/// backdrop (D151).
+/// </summary>
+public sealed record PresentationSettings(bool BackdropEnabled, bool ThemeMusicEnabled, int ThemeVolume, bool TrailerEmbedEnabled = true,
+    bool AmbientBackdropEnabled = true);
 
 public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> contexts, ServerSettingsSnapshot snapshot, TimeProvider time)
 {
@@ -57,7 +64,7 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         return await db.ServerSettings.AsNoTracking().Where(s => s.Id == Entity.SingletonId)
-            .Select(s => new PresentationSettings(s.BackdropEnabled, s.ThemeMusicEnabled, s.ThemeVolume, s.TrailerEmbedEnabled)).SingleAsync(cancellationToken).ConfigureAwait(false);
+            .Select(s => new PresentationSettings(s.BackdropEnabled, s.ThemeMusicEnabled, s.ThemeVolume, s.TrailerEmbedEnabled, s.AmbientBackdropEnabled)).SingleAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -93,6 +100,7 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
             var row = await db.ServerSettings.SingleAsync(s => s.Id == Entity.SingletonId, cancellationToken).ConfigureAwait(false);
             row.MetadataLanguage = update.MetadataLanguage;
             row.BackdropEnabled = update.BackdropEnabled ?? row.BackdropEnabled;
+            row.AmbientBackdropEnabled = update.AmbientBackdropEnabled ?? row.AmbientBackdropEnabled;
             row.ThemeMusicEnabled = update.ThemeMusicEnabled ?? row.ThemeMusicEnabled;
             row.ThemeVolume = update.ThemeVolume ?? row.ThemeVolume;
             row.ThemeDownload = update.ThemeDownload ?? row.ThemeDownload;
@@ -122,7 +130,7 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
             : await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new ServerSettingsView(row.MetadataLanguage, row.UpdatedAt, row.BackdropEnabled, row.ThemeMusicEnabled, row.ThemeVolume, row.ThemeDownload,
             [.. ids.Where(existing.Contains)], Name(row.LiveTvCreators), Name(row.LiveTvDefaultPlayback),
-            row.TrailerEmbedEnabled);
+            row.TrailerEmbedEnabled, row.AmbientBackdropEnabled);
     }
 
     private static string Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());

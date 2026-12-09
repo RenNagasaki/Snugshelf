@@ -8,9 +8,12 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { noSlots } from '../item/slots';
+import { PageBackdrop, resetPageBackdropForTests } from '../ui/PageBackdrop';
 import { rootRoute, type NavEntry } from './root';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+const presentation = { backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: false, themeVolume: 0, trailerEmbedEnabled: false };
 
 function services(role: 'admin' | 'user' | 'signedOut'): AppServices & { signIn(): void } {
   let state: AuthState = role === 'signedOut' ? { status: 'signedOut', revoked: false } : { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
@@ -19,7 +22,11 @@ function services(role: 'admin' | 'user' | 'signedOut'): AppServices & { signIn(
     subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)),
     getState: () => state,
   } as unknown as AuthSession;
-  const fetch = (request: Request) => Promise.resolve(json(new URL(request.url).pathname === '/api/v1/users/me' ? { name: 'Ada Admin' } : {}));
+  const bodies: Record<string, unknown> = {
+    '/api/v1/users/me': { name: 'Ada Admin' },
+    '/api/v1/playback/presentation': presentation,
+  };
+  const fetch = (request: Request) => Promise.resolve(json(bodies[new URL(request.url).pathname] ?? {}));
   return {
     baseUrl: '',
     session,
@@ -51,7 +58,7 @@ const nav: readonly NavEntry[] = [
   { order: 30, group: 'settings', visible: 'signedIn', paths: ['/requests'], Link: () => <Link to="/requests">My requests</Link> },
 ];
 
-function renderAt(path: string, role: 'admin' | 'user' | 'signedOut') {
+function renderAt(path: string, role: 'admin' | 'user' | 'signedOut', known: { presentation?: boolean } = {}) {
   const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h2>home page</h2> });
   const dashboard = createRoute({ getParentRoute: () => rootRoute, path: '/admin', component: () => <h2>dashboard page</h2> });
   const users = createRoute({ getParentRoute: () => rootRoute, path: '/admin/users', component: () => <h2>users page</h2> });
@@ -59,10 +66,20 @@ function renderAt(path: string, role: 'admin' | 'user' | 'signedOut') {
   const devices = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <h2>devices page</h2> });
   const requests = createRoute({ getParentRoute: () => rootRoute, path: '/requests', component: () => <h2>requests page</h2> });
   const linkPage = createRoute({ getParentRoute: () => rootRoute, path: '/link', component: () => <h2>link page</h2> });
+  const withBackdrop = (name: string) => () => (
+    <>
+      <PageBackdrop image={{ id: `img-${name}`, kind: 'backdrop', url: `/api/v1/images/${name}`, blurHash: null }} />
+      <h2>{name} page</h2>
+    </>
+  );
+  const item = createRoute({ getParentRoute: () => rootRoute, path: '/item/$id', component: withBackdrop('item') });
+  const player = createRoute({ getParentRoute: () => rootRoute, path: '/play/$id', component: withBackdrop('player') });
+  const live = createRoute({ getParentRoute: () => rootRoute, path: '/livetv/$id', component: withBackdrop('live') });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (known.presentation === true) queryClient.setQueryData(['playback', 'presentation'], presentation);
   const appServices = services(role);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, dashboard, users, account, devices, requests, linkPage]),
+    routeTree: rootRoute.addChildren([home, dashboard, users, account, devices, requests, linkPage, item, player, live]),
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { nav, slots: noSlots, queryClient, services: appServices },
   });
@@ -82,6 +99,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+  resetPageBackdropForTests();
 });
 
 describe('Admin-Bereich (D118)', () => {
@@ -220,5 +238,26 @@ describe('Seitenleiste (D129)', () => {
     fireEvent.keyDown(screen.getByRole('link', { name: 'Home' }), { key: 'Escape' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(toggle);
+  });
+});
+
+describe('backdrop on player routes (D151)', () => {
+  it('a detail page paints its backdrop and marks the document', async () => {
+    renderAt('/item/i1', 'user');
+    await screen.findByRole('heading', { name: 'item page' });
+    await waitFor(() => {
+      expect(document.querySelector('.page-backdrop img')?.getAttribute('src')).toContain('/api/v1/images/item');
+    });
+    expect(document.documentElement.hasAttribute('data-backdrop')).toBe(true);
+  });
+
+  it.each([
+    ['/play/i1', 'player page'],
+    ['/livetv/c1', 'live page'],
+  ])('%s paints none, even with a registration', async (path, heading) => {
+    renderAt(path, 'user', { presentation: true });
+    await screen.findByRole('heading', { name: heading });
+    expect(document.querySelector('.page-backdrop')).toBeNull();
+    expect(document.documentElement.hasAttribute('data-backdrop')).toBe(false);
   });
 });

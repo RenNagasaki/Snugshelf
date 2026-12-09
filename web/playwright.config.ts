@@ -17,6 +17,7 @@ import { e2eFfmpeg, livetvMediaFolder } from './e2e/livetv';
  * `<lauf>-import` und `<lauf>-cleanup` (M4, Lösch-Regeln).
  * Devices (M5): `<run>-devices` after `<run>-admin`, next to `<run>-items` (own user).
  * Integrations (arr-web): <run>-integrations after <run>-admin, next to <run>-items.
+ * Backdrop (Look E, D151): <run>-backdrop after <run>-items, next to the browse chain (own user and library).
  * Live TV (M6 wave 0d): `<run>-livetv-setup`, `<run>-livetv` and `<run>-livetv-webkit` after `<run>-cleanup`.
  * Lokal läuft vom Lauf `lan` nur die Ersteinrichtung (D36 als Rauchtest, die Kette dahinter prüft nichts Eigenes zum
  * Secure Context und verdoppelte die Dauer). Die CI und `E2E_LAN_FULL=1` fahren beide Ketten ganz.
@@ -91,7 +92,9 @@ const livetvSpec = /(^|\/)livetv-[^/]*\.spec\.ts$/;
 const devicesSpec = /(^|\/)devices\.spec\.ts$/;
 // Integrations (`arr-web`): only its own *arr instance, removed in `afterAll`, so it needs nothing but the admin.
 const integrationsSpec = /(^|\/)integrations\.spec\.ts$/;
-const otherSpecs = [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec, integrationsSpec];
+// App-wide backdrop (Look E, D151): own restricted user and library, after the item specs so appearance and age specs are done.
+const backdropSpec = /(^|\/)backdrop\.spec\.ts$/;
+const otherSpecs = [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec, integrationsSpec, backdropSpec];
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 // The media spec again in WebKit (plan player-playback-fixes, Safari stalls): after `<lauf>-media` on the same server, and
@@ -120,6 +123,8 @@ export default defineConfig({
     { name: 'lan-devices', testMatch: devicesSpec, dependencies: ['lan-admin'], use: lanUse },
     { name: 'prefix-integrations', testMatch: integrationsSpec, dependencies: ['prefix-admin'], use: prefixUse },
     { name: 'lan-integrations', testMatch: integrationsSpec, dependencies: ['lan-admin'], use: lanUse },
+    { name: 'prefix-backdrop', testMatch: backdropSpec, dependencies: ['prefix-items'], use: prefixUse },
+    { name: 'lan-backdrop', testMatch: backdropSpec, dependencies: ['lan-items'], use: lanUse },
     { name: 'prefix-browse', testMatch: browseSpec, dependencies: ['prefix-items'], use: prefixUse },
     { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-items'], use: lanUse },
     { name: 'prefix-playback', testMatch: playbackSpec, dependencies: ['prefix-browse'], use: prefixUse },
