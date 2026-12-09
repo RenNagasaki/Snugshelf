@@ -765,8 +765,9 @@ button.toggle[aria-pressed='true']:hover:not(:disabled) {
 }
 
 /* Knopf nur mit Symbol (Detailseite): rund, der Name steht in aria-label, der sichtbare Tooltip kommt aus data-tip. */
-button.icon-button {
+.icon-button:is(button, a) {
   position: relative;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -776,12 +777,12 @@ button.icon-button {
   border-radius: 50%;
 }
 
-button.icon-button.is-on {
+.icon-button:is(button, a).is-on {
   background: var(--text);
   color: var(--bg);
 }
 
-button.icon-button::after {
+.icon-button:is(button, a)::after {
   content: attr(data-tip);
   position: absolute;
   z-index: 30;
@@ -801,14 +802,25 @@ button.icon-button::after {
   transition: opacity 0.12s;
 }
 
-button.icon-button:hover::after,
-button.icon-button:focus-visible::after {
+.icon-button:is(button, a):hover::after,
+.icon-button:is(button, a):focus-visible::after {
   opacity: 1;
   transition-delay: 0.25s;
 }
 
-button.icon-button:focus-visible::after {
+.icon-button:is(button, a):focus-visible::after {
   transition-delay: 0s;
+}
+
+/* A link shown as an icon button (guide "Manage channels"): the surface of `a.button`. */
+a.icon-button {
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+a.icon-button:hover {
+  background: var(--surface-3);
 }
 
 button[type='submit'],

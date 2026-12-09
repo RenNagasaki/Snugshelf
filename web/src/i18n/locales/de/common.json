@@ -15,11 +15,22 @@
     "adminButton": "Verwaltung",
     "menu": "Menü",
     "backToApp": "Zurück zur App",
-    "shelves": "Regale",
-    "mine": "Meine Medien",
     "settingsGroup": "Mein Konto",
     "accountSettings": "Einstellungen",
-    "adminGroup": "Server"
+    "adminGroup": "Server",
+    "sidebar": {
+      "customize": "Seitenleiste anpassen",
+      "listLabel": "Reihenfolge der Seitenleiste",
+      "hint": "Ziehen oder mit den Pfeiltasten verschieben, Pos1 und Ende springen an den Anfang oder das Ende.",
+      "move": "{{label}} verschieben",
+      "moveUp": "{{label}} nach oben",
+      "moveDown": "{{label}} nach unten",
+      "position": "{{label}}, Platz {{position}} von {{count}}",
+      "done": "Fertig",
+      "reset": "Reihenfolge zurücksetzen",
+      "resetDone": "Reihenfolge zurückgesetzt",
+      "saveError": "Die Reihenfolge wurde nicht gespeichert."
+    }
   },
   "banner": {
     "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."

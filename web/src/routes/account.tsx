@@ -37,6 +37,7 @@ export const nav: readonly NavEntry[] = [
     order: 10,
     group: 'settings',
     visible: 'signedIn',
+    paths: ['/account', '/keeps'],
     Link: function SettingsLinks() {
       const { t } = useTranslation();
       return (

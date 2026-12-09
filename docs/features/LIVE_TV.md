@@ -1577,8 +1577,9 @@ and the shared controls of the normal player (`web/src/player/PlayerControls.tsx
 - **WebUI area `livetv` (`m6-web`, module notes `web/src/livetv/CLAUDE.md`):**
   - Routes `/livetv` (channel list), `/livetv/guide`, `/livetv/channels`, `/livetv/channels/new`,
     `/livetv/channels/$id`, `/livetv/channels/$id/schedule`, `/livetv/fillers`, `/livetv/clips` (static segments win
-    over the player's `/livetv/$id`). Navigation group `main`: 8 "Live TV" (active only on `/livetv` itself) and 9
-    "Guide"; `livetv-player` still has no navigation entry. Texts: `livetv.json` and `livetv-filler.json`
+    over the player's `/livetv/$id`). Navigation (D150): one entry `livetv` (8) in the sortable sidebar list, it
+    opens `/livetv/guide` and is current on every Live TV page but the player; the guide links the channel list
+    (`/livetv`) and shows "Manage channels" as an icon link to whoever may manage; `livetv-player` has no entry. Texts: `livetv.json` and `livetv-filler.json`
     (`livetvFiller.*`, filler preset and clip tag body texts, no `errors.*`).
   - Wave 0e routes in the editors: `GET /livetv/options` gives the effective create right (`canCreateChannels`: "New
     channel", "New preset", clip tag link; never derived from the role), the profile choices and the default time zone

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
@@ -49,6 +51,12 @@ public sealed record UserPatchRequest(
 /// </summary>
 public sealed record OwnUserUpdateRequest(PlaybackPrefs? PlaybackPrefs, bool? ThemeMusic = null);
 
+/// <summary>Body of <c>PUT /users/me/sidebar-order</c> (D150).</summary>
+public sealed record SidebarOrderInput(IReadOnlyList<string?>? Order);
+
+/// <summary>The stored sidebar order, empty = default order.</summary>
+public sealed record SidebarOrderView(IReadOnlyList<string> Order);
+
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
 /// <summary>
@@ -71,6 +79,13 @@ public static class UserEndpoints
             .WithName("updateOwnUser")
             .WithSummary("Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, left out = unchanged.")
             .WithDescription("400 request.invalid: unknown language, subtitle mode or quality.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapPut("/sidebar-order", SetSidebarOrderAsync)
+            .WithName("setOwnSidebarOrder")
+            .WithSummary("Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.")
+            .WithDescription("400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -154,6 +169,16 @@ public static class UserEndpoints
             return ApiProblem.NotSignedIn();
         var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, request.ThemeMusic, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
+    }
+
+    private static async Task<Results<Ok<SidebarOrderView>, ProblemHttpResult>> SetSidebarOrderAsync(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SidebarOrderInput? request, ClaimsPrincipal user,
+        UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        var result = await users.SetOwnSidebarOrderAsync(userId, request?.Order, cancellationToken);
+        return result.Value is { } order ? TypedResults.Ok(new SidebarOrderView(order)) : Problem(result);
     }
 
     private static async Task<Ok<IReadOnlyList<UserView>>> ListAsync(UserAdminService users, CancellationToken cancellationToken) =>

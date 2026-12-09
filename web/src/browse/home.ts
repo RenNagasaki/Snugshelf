@@ -1,5 +1,6 @@
 import { ticksPerSecond } from '../ui/format';
 import type { HomeView, ItemCard } from '../ui/items';
+import { browserStorage } from '../ui/storage';
 
 type Hub = HomeView['hubs'][number];
 
@@ -88,8 +89,4 @@ export function rememberHomeShape(shape: HomeShape, storage: Pick<Storage, 'setI
   } catch {
     // Privater Modus oder voller Speicher: dann mit der Annahme.
   }
-}
-
-export function browserStorage(): Storage | null {
-  return typeof localStorage === 'undefined' ? null : localStorage;
 }

@@ -14,6 +14,7 @@ import { initI18n } from './i18n';
 import { createAppRouter } from './router';
 import { applyAppearance, readCachedAppearance } from './ui/appearance';
 import { bindItemEvents } from './ui/items';
+import { bindSidebarEvents } from './ui/sidebar/api';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/space-grotesk/wght.css';
 import './styles.css';
@@ -43,6 +44,7 @@ events.subscribe((event) => {
 
 // item, item-merged, item-state, library-changed → Cache der Item-Abfragen (ui/items.ts).
 bindItemEvents(events, queryClient);
+bindSidebarEvents(events, queryClient);
 
 // Abgemeldet: nichts aus dem Cache eines anderen Users zeigen.
 session.subscribe(() => {

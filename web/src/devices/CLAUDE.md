@@ -3,7 +3,7 @@
 Area detail of `devices` (M5, plan `m5-devices`, D138 decisions 6, 7 and 9), moved out of `web/CLAUDE.md` (size budget). Cross-cutting rules there.
 
 ## Routes and texts
-- `routes/devices.tsx`: `/devices` (own devices and API keys, nav mine 12), `/link?code=` (approve or deny a device code, no nav entry: the device shows the link), `/admin/devices` (all devices with user filter and revoke, nav admin 25). Pages in `pages/devices.tsx` (+ `devices.css`, test `devices.test.tsx`).
+- `routes/devices.tsx`: `/devices` (own devices and API keys, settings sidebar 20, D150), `/link?code=` (approve or deny a device code, no nav entry: the device shows the link), `/admin/devices` (all devices with user filter and revoke, nav admin 25). Pages in `pages/devices.tsx` (+ `devices.css`, test `devices.test.tsx`).
 - Texts `locales/<lang>/devices.json` with `errors.apikey.*` and `errors.device.*`; the `errors.auth.*` of the device codes are in `auth.json`. Terms per `docs/sprache.md` (`API-Schlüssel` / API key, `Gerät verbinden` / Link device, `widerrufen` / revoke).
 
 ## Building blocks (`src/devices/`)

@@ -9,7 +9,7 @@ import { DiscoverPage } from '../pages/discover';
 import { rootRoute, type NavEntry } from './root';
 
 /**
- * Bereich `discover` (D127): `/discover?category=&list=&kind=`, Seitenleiste „Meine Medien“ order 6, Bausteine in `src/discover/`
+ * Bereich `discover` (D127): `/discover?category=&list=&kind=`, Seitenleiste (Liste) order 6, Bausteine in `src/discover/`
  * (auch der Abschnitt „Noch nicht im Regal“ der Merkliste), Texte `locales/<sprache>/discover.json`. Detailseite
  * `/discover/$kind/$tmdbId` (D149).
  */
@@ -56,11 +56,12 @@ export const routes = [discoverRoute, discoverDetailRoute] as const;
 export const nav: readonly NavEntry[] = [
   {
     order: 6,
-    group: 'mine',
+    group: 'main',
     visible: 'signedIn',
-    Link: function DiscoverLink() {
+    useLinks: function useDiscoverLinks() {
       const { t } = useTranslation();
-      return <Link to="/discover">{t('nav.discover')}</Link>;
+      const label = t('nav.discover');
+      return [{ key: 'discover', label, link: <Link to="/discover">{label}</Link> }];
     },
   },
 ];

@@ -96,7 +96,7 @@ test.afterAll(async () => {
 });
 
 test('User mit MaxAge 12: Hub, Raster und Suche zeigen nichts über 12, Bild und Detail des R-Films nicht', async () => {
-  await userPage.getByRole('link', { name: 'Home' }).click();
+  await userPage.getByRole('link', { name: 'For you' }).click();
   const recent = userPage.getByRole('region', { name: hub });
   await expect(recent.getByRole('article', { name: 'Kids Age' })).toBeVisible();
   await expect(recent.getByRole('article', { name: 'Teen Age' })).toBeVisible();

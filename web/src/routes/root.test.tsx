@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRoute, createRouter, Link, RouterProvider } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
@@ -12,32 +12,57 @@ import { rootRoute, type NavEntry } from './root';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-function services(role: 'admin' | 'user'): AppServices {
-  const state: AuthState = { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
-  const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
+function services(role: 'admin' | 'user' | 'signedOut'): AppServices & { signIn(): void } {
+  let state: AuthState = role === 'signedOut' ? { status: 'signedOut', revoked: false } : { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
+  const listeners = new Set<() => void>();
+  const session = {
+    subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)),
+    getState: () => state,
+  } as unknown as AuthSession;
   const fetch = (request: Request) => Promise.resolve(json(new URL(request.url).pathname === '/api/v1/users/me' ? { name: 'Ada Admin' } : {}));
-  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  return {
+    baseUrl: '',
+    session,
+    api: createApiClient({ baseUrl: 'http://test', fetch }),
+    events: {} as unknown as EventHub,
+    signIn: () => {
+      state = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
+      for (const listener of listeners) listener();
+    },
+  };
 }
 
+const mainLink = (order: number, key: string, label: string): NavEntry => ({
+  order,
+  group: 'main',
+  visible: 'signedIn',
+  useLinks: () => [{ key, label, link: <Link to="/">{label}</Link> }],
+});
+
 const nav: readonly NavEntry[] = [
-  { order: 5, group: 'main', visible: 'signedIn', Link: () => <Link to="/">Home</Link> },
-  { order: 7, group: 'library', visible: 'signedIn', Link: () => <Link to="/">Movies</Link> },
-  { order: 9, group: 'mine', visible: 'signedIn', Link: () => <Link to="/">Playlists</Link> },
+  mainLink(5, 'home', 'Home'),
+  mainLink(10, 'library:m', 'Movies'),
+  mainLink(22, 'playlists', 'Playlists'),
   { order: 10, group: 'account', visible: 'signedIn', Link: () => <Link to="/">Account</Link> },
   { order: 10, group: 'admin', visible: 'admin', Link: () => <Link to="/admin">Dashboard</Link> },
   { order: 20, group: 'admin', visible: 'admin', Link: () => <Link to="/admin/users">Users</Link> },
-  { order: 10, group: 'settings', visible: 'signedIn', Link: () => <Link to="/account">Profile and security</Link> },
+  { order: 10, group: 'settings', visible: 'signedIn', paths: ['/account'], Link: () => <Link to="/account">Profile and security</Link> },
+  { order: 20, group: 'settings', visible: 'signedIn', paths: ['/devices'], Link: () => <Link to="/devices">Devices</Link> },
+  { order: 30, group: 'settings', visible: 'signedIn', paths: ['/requests'], Link: () => <Link to="/requests">My requests</Link> },
 ];
 
-function renderAt(path: string, role: 'admin' | 'user') {
+function renderAt(path: string, role: 'admin' | 'user' | 'signedOut') {
   const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h2>home page</h2> });
   const dashboard = createRoute({ getParentRoute: () => rootRoute, path: '/admin', component: () => <h2>dashboard page</h2> });
   const users = createRoute({ getParentRoute: () => rootRoute, path: '/admin/users', component: () => <h2>users page</h2> });
   const account = createRoute({ getParentRoute: () => rootRoute, path: '/account', component: () => <h2>account page</h2> });
+  const devices = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <h2>devices page</h2> });
+  const requests = createRoute({ getParentRoute: () => rootRoute, path: '/requests', component: () => <h2>requests page</h2> });
+  const linkPage = createRoute({ getParentRoute: () => rootRoute, path: '/link', component: () => <h2>link page</h2> });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const appServices = services(role);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, dashboard, users, account]),
+    routeTree: rootRoute.addChildren([home, dashboard, users, account, devices, requests, linkPage]),
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { nav, slots: noSlots, queryClient, services: appServices },
   });
@@ -48,6 +73,7 @@ function renderAt(path: string, role: 'admin' | 'user') {
       </QueryClientProvider>
     </ServicesProvider>,
   );
+  return appServices;
 }
 
 beforeAll(async () => {
@@ -95,14 +121,16 @@ describe('Admin-Bereich (D118)', () => {
 });
 
 describe('Seitenleiste (D129)', () => {
-  it('groups the main navigation under labels, account links and Admin sit at the bottom', async () => {
+  it('shows one flat list without group labels, account links and Admin sit at the bottom', async () => {
     renderAt('/', 'admin');
     await screen.findByRole('heading', { name: 'home page' });
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Movies', 'Playlists']);
-    expect(within(nav).getByText('Shelves').parentElement?.textContent).toBe('ShelvesMovies');
-    expect(within(nav).getByText('My media').parentElement?.textContent).toBe('My mediaPlaylists');
+    expect(within(nav).queryByText('Shelves')).toBeNull();
+    expect(within(nav).queryByText('My media')).toBeNull();
+    expect(within(nav).queryByText('Devices')).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Customize sidebar' })).toBeDefined();
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Account' })).toBeDefined();
     expect(within(nav).queryByRole('link', { name: 'Account' })).toBeNull();
@@ -126,6 +154,43 @@ describe('Seitenleiste (D129)', () => {
     expect(within(settings).getByText('My account')).toBeDefined();
     expect(within(settings).getByRole('link', { name: 'Profile and security' }).getAttribute('href')).toBe('/account');
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to app' }).getAttribute('href')).toBe('/');
+  });
+
+  it.each([
+    ['/devices', 'devices page'],
+    ['/requests', 'requests page'],
+  ])('%s shows the settings sidebar with Devices and My requests', async (path, heading) => {
+    renderAt(path, 'user');
+    await screen.findByRole('heading', { name: heading });
+
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    const settings = screen.getByRole('navigation', { name: 'Settings' });
+    expect(within(settings).getAllByRole('link').map((a) => a.textContent)).toEqual(['Profile and security', 'Devices', 'My requests']);
+  });
+
+  it('a page without a declared path, such as /link, keeps the main navigation', async () => {
+    renderAt('/link', 'user');
+    await screen.findByRole('heading', { name: 'link page' });
+
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeDefined();
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull();
+  });
+
+  it('signing in fills the empty navigation without a React error', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const appServices = renderAt('/', 'signedOut');
+    await screen.findByRole('heading', { name: 'home page' });
+    expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).queryAllByRole('link')).toEqual([]);
+
+    act(() => {
+      appServices.signIn();
+    });
+
+    await waitFor(() => {
+      expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Movies', 'Playlists']);
+    });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it('other pages keep the main navigation and show no settings group', async () => {

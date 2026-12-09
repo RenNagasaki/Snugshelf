@@ -68,7 +68,7 @@ test.afterAll(async () => {
 });
 
 test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter her', async () => {
-  await page.getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'For you' }).click();
   // „Frisch eingeräumt“ je Bibliothek mit ihrem Namen (D121).
   const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
@@ -224,7 +224,7 @@ async function expectStable(page: Page) {
 }
 
 test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', async () => {
-  const home = (await page.getByRole('link', { name: 'Home' }).getAttribute('href')) ?? '/';
+  const home = (await page.getByRole('link', { name: 'For you' }).getAttribute('href')) ?? '/';
   await page.goto(home);
   const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();
@@ -241,7 +241,7 @@ test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', as
 });
 
 test('Serie → Episode → Staffel über Brotkrumen', async () => {
-  await page.getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'For you' }).click();
   await openLibrary(page, shows);
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();

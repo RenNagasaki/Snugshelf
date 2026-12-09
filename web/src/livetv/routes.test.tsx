@@ -80,36 +80,39 @@ describe('Live TV routes', () => {
 });
 
 describe('Live TV navigation', () => {
-  it('adds "Live TV" (8) and "Guide" (9) to the group main for signed-in users', () => {
-    expect(liveTv.nav.map((entry) => [entry.order, entry.group, entry.visible])).toEqual([
-      [8, 'main', 'signedIn'],
-      [9, 'main', 'signedIn'],
-    ]);
+  it('adds one "Live TV" entry (8) to the sidebar list for signed-in users', () => {
+    expect(liveTv.nav.map((entry) => [entry.order, entry.group, entry.visible])).toEqual([[8, 'main', 'signedIn']]);
   });
 
-  it('marks only "Guide" as current on /livetv/guide and "Live TV" only on /livetv itself', async () => {
-    renderAt('/livetv/guide');
-    await marker('livetv-guide');
+  it.each([
+    ['/livetv/guide', 'livetv-guide'],
+    ['/livetv', 'livetv-list'],
+    ['/livetv/channels', 'livetv-manage'],
+  ])('on %s the one entry opens the guide and is marked as current', async (path, name) => {
+    renderAt(path);
+    await marker(name);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(within(nav).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
-      ['Live TV', '/livetv', null],
-      ['Guide', '/livetv/guide', 'page'],
-    ]);
-    cleanup();
-
-    renderAt('/livetv');
-    await marker('livetv-list');
-    const list = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(within(list).getByRole('link', { name: 'Live TV' }).getAttribute('aria-current')).toBe('page');
-    expect(within(list).getByRole('link', { name: 'Guide' }).getAttribute('aria-current')).toBeNull();
+    await waitFor(() => {
+      expect(within(nav).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
+        ['Live TV', '/livetv/guide', 'page'],
+      ]);
+    });
   });
 
-  it('shows neither entry to signed-out visitors', async () => {
+  it('the entry is not current in the player', async () => {
+    renderAt(`/livetv/${channelId}`);
+    await waitFor(() => {
+      expect(document.querySelector('.livetv-player')).not.toBeNull();
+    });
+    const link = await screen.findByRole('link', { name: 'Live TV' });
+    expect(link.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('shows no entry to signed-out visitors', async () => {
     renderAt('/livetv', { status: 'signedOut', revoked: false });
     await waitFor(() => {
       expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeDefined();
     });
     expect(screen.queryByRole('link', { name: 'Live TV' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Guide' })).toBeNull();
   });
 });

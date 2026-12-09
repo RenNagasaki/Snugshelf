@@ -4,7 +4,7 @@ import { useAuth } from '../app/context';
 import { RequireAuth } from '../app/guards';
 import { parseGridSearch } from '../browse/gridState';
 import { HomeRouteSkeleton } from '../browse/HomeSkeleton';
-import { LibraryNav } from '../browse/LibraryNav';
+import { useLibraryLinks } from '../browse/LibraryNav';
 import { preloadGrid, preloadHome } from '../browse/queries';
 import { preload } from '../app/preload';
 import type { ItemSlots } from '../item/slots';
@@ -56,35 +56,43 @@ const sectionsRoute = createRoute({
 
 export const routes = [homeRoute, libraryRoute, sectionsRoute] as const;
 
-/** Seitenleiste: „Start“ (5) und „Fächer“ (6) in der Gruppe `main`, je sichtbarer Bibliothek ein Link in der Gruppe `library` („Regale“). */
+/** Sidebar list (D150): "For you" `home` (5), "Sections" `sections` (7), one `library:<id>` link per visible library (10). */
 export const nav: readonly NavEntry[] = [
   {
     order: 5,
     group: 'main',
     visible: 'signedIn',
-    Link: function HomeLink() {
+    useLinks: function useHomeLinks() {
       const { t } = useTranslation();
-      return (
-        <Link to="/" activeOptions={{ exact: true }}>
-          {t('nav.home')}
-        </Link>
-      );
-    },
-  },
-  {
-    order: 6,
-    group: 'main',
-    visible: 'signedIn',
-    Link: function SectionsLink() {
-      const { t } = useTranslation();
-      return <Link to="/sections">{t('nav.sections')}</Link>;
+      const label = t('nav.home');
+      return [
+        {
+          key: 'home',
+          label,
+          link: (
+            <Link to="/" activeOptions={{ exact: true }}>
+              {label}
+            </Link>
+          ),
+        },
+      ];
     },
   },
   {
     order: 7,
-    group: 'library',
+    group: 'main',
     visible: 'signedIn',
-    Link: LibraryNav,
+    useLinks: function useSectionsLinks() {
+      const { t } = useTranslation();
+      const label = t('nav.sections');
+      return [{ key: 'sections', label, link: <Link to="/sections">{label}</Link> }];
+    },
+  },
+  {
+    order: 10,
+    group: 'main',
+    visible: 'signedIn',
+    useLinks: useLibraryLinks,
   },
 ];
 

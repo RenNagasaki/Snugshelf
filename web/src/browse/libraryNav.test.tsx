@@ -7,7 +7,12 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
-import { LibraryNav, readLibraryCount, rememberLibraryCount } from './LibraryNav';
+import { Fragment } from 'react';
+import { readLibraryIds, rememberLibraryIds, useLibraryLinks } from './LibraryNav';
+
+function LibraryNav() {
+  return useLibraryLinks().map((l) => <Fragment key={l.key}>{l.link}</Fragment>);
+}
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
@@ -51,6 +56,29 @@ afterEach(() => {
 });
 
 describe('Bibliotheken in der Hauptnavigation', () => {
+  it('keys every link as library:<id> and labels it with the name', async () => {
+    function Probe() {
+      return (
+        <ul aria-label="probe">
+          {useLibraryLinks().map((l) => (
+            <li key={l.key}>{`${l.key}|${l.label}|${String(l.placeholder === true)}`}</li>
+          ))}
+        </ul>
+      );
+    }
+    const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: () => Promise.resolve(json(libraries)) }), events: {} as unknown as EventHub };
+    render(
+      <ServicesProvider services={services}>
+        <QueryClientProvider client={new QueryClient()}>
+          <Probe />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['library:a|Anime|false', 'library:m|Movies|false']);
+    });
+  });
+
   it('every visible library is its own link, deleting ones are left out', async () => {
     renderNav();
     expect(await screen.findByRole('link', { name: 'Anime' })).toBeDefined();
@@ -76,7 +104,7 @@ describe('Bibliotheken in der Hauptnavigation', () => {
 
 describe('Platz der Regale beim Laden (D128, CLS)', () => {
   it('while loading, reserves one slot per library remembered from the last load', async () => {
-    rememberLibraryCount(3);
+    rememberLibraryIds(['a', 'b', 'c']);
     const { container } = renderNav('/', () => new Promise<Response>(() => undefined));
     await screen.findByRole('navigation', { name: 'Main' });
     expect(container.querySelectorAll('.sidebar-slot[aria-hidden="true"]')).toHaveLength(3);
@@ -84,30 +112,32 @@ describe('Platz der Regale beim Laden (D128, CLS)', () => {
   });
 
   it('after loading, remembers the visible libraries only and drops the slots', async () => {
-    rememberLibraryCount(5);
+    rememberLibraryIds(['a', 'b', 'c', 'd', 'e']);
     const { container } = renderNav();
     await screen.findByRole('link', { name: 'Anime' });
     expect(container.querySelectorAll('.sidebar-slot')).toHaveLength(0);
-    expect(readLibraryCount()).toBe(2);
+    await waitFor(() => {
+      expect(readLibraryIds()).toEqual(['a', 'm']);
+    });
   });
 
   it('on an error, keeps no empty slots', async () => {
-    rememberLibraryCount(2);
+    rememberLibraryIds(['a', 'm']);
     const { container } = renderNav('/', () => Promise.resolve(new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } })));
     await waitFor(() => {
       expect(container.querySelectorAll('.sidebar-slot')).toHaveLength(0);
     });
-    expect(readLibraryCount()).toBe(2);
+    expect(readLibraryIds()).toEqual(['a', 'm']);
   });
 
-  it('reads nothing usable as no reservation', () => {
+  it('reads nothing usable as no reservation and at most 50 libraries', () => {
     const storage = (value: string | null) => ({ getItem: () => value });
-    expect(readLibraryCount(storage(null))).toBe(0);
-    expect(readLibraryCount(storage('abc'))).toBe(0);
-    expect(readLibraryCount(storage('-2'))).toBe(0);
-    expect(readLibraryCount(storage('1.5'))).toBe(0);
-    expect(readLibraryCount(storage('999'))).toBe(50);
-    expect(readLibraryCount({ getItem: () => { throw new Error('denied'); } })).toBe(0);
-    expect(readLibraryCount(null)).toBe(0);
+    expect(readLibraryIds(storage(null))).toEqual([]);
+    expect(readLibraryIds(storage('abc'))).toEqual([]);
+    expect(readLibraryIds(storage('{"a":1}'))).toEqual([]);
+    expect(readLibraryIds(storage('["a", 2, "", "b"]'))).toEqual(['a', 'b']);
+    expect(readLibraryIds(storage(JSON.stringify(Array.from({ length: 60 }, (_, i) => `l${String(i)}`))))).toHaveLength(50);
+    expect(readLibraryIds({ getItem: () => { throw new Error('denied'); } })).toEqual([]);
+    expect(readLibraryIds(null)).toEqual([]);
   });
 });

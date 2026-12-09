@@ -228,6 +228,7 @@ The client reports progress every ~10 s via `POST /api/v1/sessions/{id}/progress
   | Item changed/added (`item`), merged (`item-merged`, D74) | users with access to the library and a matching age rating (on merge for the target) |
   | Library changed (`library-changed`, throttle D74) | users with access to the library |
   | User state (`item-state`) | only the user themselves (not even an admin) |
+  | Sidebar order (`sidebar-order`, D150) | only the user themselves (not even an admin) |
   | Deletion candidate (new, kept, released) | like item events |
   | Deletion run, scan progress, jobs, import progress (`import-progress`, run and re-match), `notice` | admins only |
   | `server-updated`, `resync` | all signed-in users |

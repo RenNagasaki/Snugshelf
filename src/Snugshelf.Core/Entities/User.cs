@@ -62,6 +62,11 @@ public sealed class User : Entity, IVersioned
     /// </summary>
     public bool ThemeMusicMuted { get; set; }
 
+    /// <summary>
+    /// Own sidebar order as a JSON array of client-defined keys (D150), <c>null</c> = the client's default order.
+    /// </summary>
+    public string? SidebarOrder { get; set; }
+
     /// <summary>May create Live TV channels when <c>ServerSettings.LiveTvCreators</c> is <c>AdminsAndAllowed</c>.</summary>
     public bool CanCreateChannels { get; set; }
 

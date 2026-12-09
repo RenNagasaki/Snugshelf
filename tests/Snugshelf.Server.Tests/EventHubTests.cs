@@ -222,6 +222,7 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.CleanupRun, true, false)]
     [InlineData(ClientEventTypes.Channel, true, false)]
     [InlineData(ClientEventTypes.RequestChanged, true, false)]
+    [InlineData(ClientEventTypes.SidebarOrder, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -338,6 +339,14 @@ public sealed class ItemEventVisibilityTests
         // Fremder Status: auch Admins sehen ihn nicht.
         Assert.False(_visibility.CanSee(Admin, new ItemStateChangedEvent(User.UserId, [Guid.CreateVersion7()])));
         Assert.False(_visibility.CanSee(User, new ItemStateChangedEvent(Guid.CreateVersion7(), [Guid.CreateVersion7()])));
+    }
+
+    [Fact]
+    public void The_sidebar_order_goes_only_to_its_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new SidebarOrderChangedEvent(User.UserId, ["home"])));
+        Assert.False(_visibility.CanSee(Admin, new SidebarOrderChangedEvent(User.UserId, ["home"])));
+        Assert.False(_visibility.CanSee(User, new SidebarOrderChangedEvent(Guid.CreateVersion7(), ["home"])));
     }
 }
 

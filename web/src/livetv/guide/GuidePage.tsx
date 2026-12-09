@@ -2,11 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../ui/blocks';
+import { Icon, iconLabel, iconPaths } from '../../ui/icons';
 import { useDisclosure } from '../../ui/disclosure';
 import { ErrorText } from '../../ui/forms';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import { useGuide } from '../api';
 import { useChannelEvents } from '../events';
+import { useCanManage } from './canManage';
 import { ChannelLogo, useLogoRetry } from '../list/ChannelList';
 import { ProgramText, useProgramTitle, WatchLink } from '../list/parts';
 import { byNumber, toInt, type GuideChannel, type ProgramView } from '../model';
@@ -200,6 +202,7 @@ function useGuideClock(channels: readonly GuideChannel[] | undefined, refetch: (
 export function GuidePage({ timeZone }: { readonly timeZone?: string }) {
   const { t, i18n } = useTranslation();
   useChannelEvents();
+  const canManage = useCanManage();
   const [from, setFrom] = useState(() => halfHourFloor(Date.now(), timeZone).getTime());
   const range = windowOf(from, guideHours);
   const guide = useGuide(new Date(range.from).toISOString(), new Date(range.to).toISOString());
@@ -215,23 +218,33 @@ export function GuidePage({ timeZone }: { readonly timeZone?: string }) {
         title={t('livetv.pages.guide')}
         lead={t('livetv.times', { start: formatDayTime(range.from, i18n.language, timeZone), end: formatDayTime(range.to, i18n.language, timeZone) })}
         actions={
-          <div className="livetv-guide-paging" role="group" aria-label={t('livetv.guide.paging')}>
-            <button type="button" onClick={() => { page(-guidePageHours); }}>
-              {t('livetv.guide.earlier')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const at = Date.now();
-                setNow(at);
-                setFrom(halfHourFloor(at, timeZone).getTime());
-              }}
-            >
-              {t('livetv.guide.now')}
-            </button>
-            <button type="button" onClick={() => { page(guidePageHours); }}>
-              {t('livetv.guide.later')}
-            </button>
+          <div className="livetv-guide-actions">
+            <div className="livetv-guide-paging" role="group" aria-label={t('livetv.guide.paging')}>
+              <button type="button" onClick={() => { page(-guidePageHours); }}>
+                {t('livetv.guide.earlier')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const at = Date.now();
+                  setNow(at);
+                  setFrom(halfHourFloor(at, timeZone).getTime());
+                }}
+              >
+                {t('livetv.guide.now')}
+              </button>
+              <button type="button" onClick={() => { page(guidePageHours); }}>
+                {t('livetv.guide.later')}
+              </button>
+            </div>
+            <Link to="/livetv" className="button">
+              {t('livetv.guide.channelList')}
+            </Link>
+            {canManage && (
+              <Link to="/livetv/channels" className="icon-button" {...iconLabel(t('livetv.list.manage'))}>
+                <Icon d={iconPaths.sliders} />
+              </Link>
+            )}
           </div>
         }
       />

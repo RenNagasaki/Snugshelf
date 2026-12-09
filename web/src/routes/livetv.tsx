@@ -1,4 +1,4 @@
-import { createRoute, Link } from '@tanstack/react-router';
+import { createRoute, Link, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import type { ItemSlots } from '../item/slots';
@@ -106,28 +106,31 @@ const clipsRoute = createRoute({
 
 export const routes = [listRoute, guideRoute, manageRoute, newChannelRoute, channelRoute, scheduleRoute, fillersRoute, clipsRoute] as const;
 
-/** Sidebar group `main`: "Live TV" (8, active only on `/livetv` itself) and "Guide" (9). */
+/** The player of area `livetv-player`; every other `/livetv` page counts as "Live TV". */
+const playerRouteId = '/livetv/$id';
+
+/** Sidebar list (D150): one entry `livetv` (8) that opens the guide and is current on every Live TV page but the player. */
 export const nav: readonly NavEntry[] = [
   {
     order: 8,
     group: 'main',
     visible: 'signedIn',
-    Link: function LiveTvLink() {
+    useLinks: function useLiveTvLinks() {
       const { t } = useTranslation();
-      return (
-        <Link to="/livetv" activeOptions={{ exact: true }}>
-          {t('nav.livetv')}
-        </Link>
-      );
-    },
-  },
-  {
-    order: 9,
-    group: 'main',
-    visible: 'signedIn',
-    Link: function GuideLink() {
-      const { t } = useTranslation();
-      return <Link to="/livetv/guide">{t('nav.guide')}</Link>;
+      const leaf = useRouterState({ select: (s) => s.matches.at(-1)?.routeId });
+      const current = leaf !== undefined && leaf.startsWith('/livetv') && leaf !== playerRouteId;
+      const label = t('nav.livetv');
+      return [
+        {
+          key: 'livetv',
+          label,
+          link: (
+            <Link to="/livetv/guide" aria-current={current ? 'page' : undefined} className={current ? 'active' : undefined}>
+              {label}
+            </Link>
+          ),
+        },
+      ];
     },
   },
 ];

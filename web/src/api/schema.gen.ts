@@ -151,6 +151,7 @@ export interface paths {
          *     - `cleanup-run`: cleanup rule run started, paused or finished. Admins only.
          *     - `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.
          *     - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
+         *     - `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.
          */
         get: operations["getEvents"];
         put?: never;
@@ -1021,6 +1022,26 @@ export interface paths {
          * @description 400 request.invalid: unknown language, subtitle mode or quality.
          */
         put: operations["updateOwnUser"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/sidebar-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.
+         * @description 400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.
+         */
+        put: operations["setOwnSidebarOrder"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5387,6 +5408,12 @@ export interface components {
             subtitleMode?: null | components["schemas"]["SubtitleMode"];
             subtitleLang?: null | string;
         };
+        SidebarOrderInput: {
+            order: null | string[];
+        };
+        SidebarOrderView: {
+            order: string[];
+        };
         SignedImage: {
             /** Format: uuid */
             id: string;
@@ -5652,6 +5679,7 @@ export interface components {
             autoApprove4K: boolean;
             movieQuota?: null | components["schemas"]["RequestQuota"];
             showQuota?: null | components["schemas"]["RequestQuota"];
+            sidebarOrder?: null | string[];
         };
         VideoCodecProfile: {
             codec: string;
@@ -8342,6 +8370,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnSidebarOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SidebarOrderInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SidebarOrderView"];
                 };
             };
             /** @description Bad Request */

@@ -73,4 +73,7 @@ public static class ClientEventTypes
 
     /// <summary>A media request was created, changed status or was cancelled (D146). The owner and admins.</summary>
     public const string RequestChanged = "request-changed";
+
+    /// <summary>The own sidebar order changed (D150), other tabs and devices follow. Only the own user.</summary>
+    public const string SidebarOrder = "sidebar-order";
 }

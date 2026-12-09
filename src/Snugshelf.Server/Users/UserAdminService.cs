@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
@@ -22,6 +23,7 @@ namespace Snugshelf.Server.Users;
 /// Limits der Wiedergabe (D30, D39): leer oder 0 = unbegrenzt. <see cref="PlaybackPrefs"/> und <see cref="ThemeMusic"/>
 /// (D125) nur bei <c>/users/me</c> (D81). <see cref="CanCreateChannels"/>: may create Live TV channels while
 /// <c>liveTvCreators</c> is <c>adminsAndAllowed</c>. Request rights and quotas (D146): <c>null</c> quota = unlimited.
+/// <see cref="SidebarOrder"/> (D150) like <see cref="PlaybackPrefs"/> only for <c>/users/me</c>, empty = default order.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -48,7 +50,8 @@ public sealed record UserView(
     bool AutoApprove = false,
     bool AutoApprove4K = false,
     RequestQuota? MovieQuota = null,
-    RequestQuota? ShowQuota = null)
+    RequestQuota? ShowQuota = null,
+    IReadOnlyList<string>? SidebarOrder = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false)
     {
@@ -59,7 +62,8 @@ public sealed record UserView(
             withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null, user.MaxKeepMarks,
             withPlaybackPrefs ? !user.ThemeMusicMuted : null, user.CanCreateChannels,
             user.CanRequest, user.CanRequest4K, user.CanRequestAdvanced, user.AutoApprove, user.AutoApprove4K,
-            RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays), RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays));
+            RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays), RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays),
+            withPlaybackPrefs ? SidebarOrderRules.Read(user.SidebarOrder) : null);
     }
 }
 
@@ -130,6 +134,7 @@ public sealed class UserAdminService(
     IJobLock locks,
     IItemVisibilityCache visibility,
     ISessionRegistry sessions,
+    IEventBus events,
     TimeProvider time)
 {
     private static readonly string[] NoLibraries = [];
@@ -365,6 +370,25 @@ public sealed class UserAdminService(
             user.ThemeMusicMuted = !on;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return UserResult<UserView>.Ok(UserView.From(user, withPlaybackPrefs: true));
+    }
+
+    /// <summary>
+    /// <c>PUT /users/me/sidebar-order</c> (D150): replace the own sidebar order, <c>[]</c> = default order. Invalid keys
+    /// -> 400 <c>request.invalid</c>. After the commit the event <c>sidebar-order</c> carries the stored order.
+    /// </summary>
+    public async Task<UserResult<IReadOnlyList<string>>> SetOwnSidebarOrderAsync(Guid userId, IReadOnlyList<string?>? order, CancellationToken cancellationToken)
+    {
+        if (SidebarOrderRules.Validate(order) is { } error)
+            return UserResult<IReadOnlyList<string>>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error);
+        IReadOnlyList<string> keys = [.. order!.Select(k => k!)];
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<IReadOnlyList<string>>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+        user.SidebarOrder = SidebarOrderRules.Serialize(keys);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        events.Publish(new SidebarOrderChangedEvent(userId, keys));
+        return UserResult<IReadOnlyList<string>>.Ok(keys);
     }
 
     /// <summary>Wie in der API (camelCase).</summary>

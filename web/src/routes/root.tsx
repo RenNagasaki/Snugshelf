@@ -1,4 +1,4 @@
-import { createRootRouteWithContext, Link, Outlet, useMatchRoute, useNavigate } from '@tanstack/react-router';
+import { createRootRouteWithContext, Link, Outlet, useMatchRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../app/context';
@@ -10,21 +10,34 @@ import { graphemes } from '../ui/format';
 import { useDisclosure } from '../ui/disclosure';
 import { useMe } from '../ui/me';
 import { PageBackdropHost } from '../ui/PageBackdrop';
+import type { SidebarLink } from '../ui/sidebar/order';
+import { SidebarList, useSidebarLinks } from '../ui/sidebar/SidebarList';
 import { ThemeMusicHost } from '../ui/ThemeMusic';
 
 /**
- * Eintrag der Navigation, den ein Bereich beiträgt (`routes/<bereich>.tsx` › `nav`). `order` legt die Reihenfolge
- * fest (Lücken lassen), `visible` die Sichtbarkeit, `group` den Ort in der Seitenleiste (D129): `main` oben,
- * `library` unter „Regale“, `mine` unter „Meine Medien“, `account` unten (Einstellungen, Über), `admin` die
- * Seitenleiste der Verwaltung (nur unter `/admin`, statt der übrigen Gruppen). `Link` rendert den Link samt
- * übersetztem Text (auch mehrere, z. B. je Bibliothek).
+ * Navigation entry of an area (`routes/<area>.tsx` > `nav`). `order` sets the default order (leave gaps), `visible`
+ * the visibility, `group` the place (D129, D150): `main` = the one flat list every user orders (`useLinks`, links with
+ * stable keys), `account` at the bottom (Settings, About), `settings` the sidebar of the settings pages (shown on its
+ * `paths`), `admin` the sidebar of the administration (only under `/admin`). `Link` renders the link with its text.
  */
-export interface NavEntry {
-  readonly order: number;
-  readonly group: 'main' | 'library' | 'mine' | 'admin' | 'account' | 'settings';
-  readonly visible: 'always' | 'signedIn' | 'admin';
-  readonly Link: ComponentType;
-}
+export type NavEntry =
+  | {
+      readonly order: number;
+      readonly group: 'main';
+      readonly visible: 'always' | 'signedIn' | 'admin';
+      readonly useLinks: () => readonly SidebarLink[];
+    }
+  | {
+      readonly order: number;
+      readonly group: 'admin' | 'account' | 'settings';
+      readonly visible: 'always' | 'signedIn' | 'admin';
+      readonly Link: ComponentType;
+      /** Group `settings`: paths (exact) that show the settings sidebar. */
+      readonly paths?: readonly string[];
+    };
+
+type LinkEntry = Extract<NavEntry, { readonly Link: ComponentType }>;
+type MainEntry = Extract<NavEntry, { readonly group: 'main' }>;
 
 export interface RouterContext extends LoaderContext {
   readonly nav: readonly NavEntry[];
@@ -61,7 +74,7 @@ function MenuIcon() {
 }
 
 /** Gruppe der Seitenleiste mit Label (Großbuchstaben); leer = gar nicht. */
-function NavGroup({ label, entries }: { readonly label?: string | undefined; readonly entries: readonly NavEntry[] }) {
+function NavGroup({ label, entries }: { readonly label?: string | undefined; readonly entries: readonly LinkEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <div className="sidebar-group">
@@ -73,8 +86,30 @@ function NavGroup({ label, entries }: { readonly label?: string | undefined; rea
   );
 }
 
+/** The flat main list once signed in; signed out an empty navigation (the shell renders before the auth check). */
+function MainNav({ entries, isShown, userId, label }: {
+  readonly entries: readonly MainEntry[];
+  readonly isShown: (entry: NavEntry) => boolean;
+  readonly userId: string | undefined;
+  readonly label: string;
+}) {
+  if (userId === undefined) return <nav aria-label={label} className="sidebar-nav" />;
+  return <SignedInNav key={userId} entries={entries} isShown={isShown} userId={userId} label={label} />;
+}
+
+function SignedInNav({ entries, isShown, userId, label }: {
+  readonly entries: readonly MainEntry[];
+  readonly isShown: (entry: NavEntry) => boolean;
+  readonly userId: string;
+  readonly label: string;
+}) {
+  const perEntry = useSidebarLinks(entries);
+  const links = entries.flatMap((entry, i) => (isShown(entry) ? (perEntry[i] ?? []) : []));
+  return <SidebarList links={links} userId={userId} label={label} />;
+}
+
 /** Eigene Leiste eines Bereichs (Verwaltung, Einstellungen): Rückweg zur App, darunter nur seine Einträge. */
-function SectionNav({ label, groupLabel, entries }: { readonly label: string; readonly groupLabel?: string; readonly entries: readonly NavEntry[] }) {
+function SectionNav({ label, groupLabel, entries }: { readonly label: string; readonly groupLabel?: string; readonly entries: readonly LinkEntry[] }) {
   const { t } = useTranslation();
   return (
     <>
@@ -123,16 +158,18 @@ function RootLayout() {
   const logout = () => {
     void session.logout().then(() => navigate({ to: '/login' }));
   };
-  const shown = nav.filter((e) => e.visible === 'always' || (e.visible === 'signedIn' && signedIn) || (e.visible === 'admin' && admin));
-  const group = (name: NavEntry['group']) => shown.filter((e) => e.group === name);
+  const isShown = (e: NavEntry) => e.visible === 'always' || (e.visible === 'signedIn' && signedIn) || (e.visible === 'admin' && admin);
+  const group = (name: LinkEntry['group']) => nav.filter((e): e is LinkEntry => e.group === name && isShown(e));
   const adminEntries = group('admin');
   const matchRoute = useMatchRoute();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Verwaltung trägt ihre eigene Seitenleiste, alle anderen Seiten bleiben frei von Verwaltungslinks.
   const inAdmin = admin && matchRoute({ to: '/admin', fuzzy: true }) !== false;
-  // Einstellungen ebenso (Vorlage „Benutzer-Einstellungen“): eigene Leiste mit Rückweg.
+  // Einstellungen ebenso (Vorlage „Benutzer-Einstellungen“): eigene Leiste mit Rückweg, auf den Pfaden ihrer Einträge.
   const settingsEntries = group('settings');
-  const inSettings = signedIn && settingsEntries.length > 0 && (matchRoute({ to: '/account' }) !== false || matchRoute({ to: '/keeps' }) !== false);
+  const inSettings = signedIn && settingsEntries.some((e) => e.paths?.includes(pathname) === true);
   const brand = appearance.data?.serverName?.trim() ?? '';
+  const mainEntries = nav.filter((e): e is MainEntry => e.group === 'main');
   const { open: menuOpen, menuId, boxRef, toggleRef, onKeyDown, onToggle, onMenuClick } = useDisclosure();
   return (
     <ItemSlotsContext.Provider value={slots}>
@@ -166,11 +203,7 @@ function RootLayout() {
               ) : inSettings ? (
                 <SectionNav label={t('nav.accountSettings')} groupLabel={t('nav.settingsGroup')} entries={settingsEntries} />
               ) : (
-                <nav aria-label={t('nav.label')} className="sidebar-nav">
-                  <NavGroup entries={group('main')} />
-                  <NavGroup label={t('nav.shelves')} entries={group('library')} />
-                  <NavGroup label={t('nav.mine')} entries={group('mine')} />
-                </nav>
+                <MainNav entries={mainEntries} isShown={isShown} userId={auth.status === 'signedIn' ? auth.userId : undefined} label={t('nav.label')} />
               )}
               <div className="sidebar-foot">
                 {group('account').map((entry) => (

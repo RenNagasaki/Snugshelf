@@ -9,7 +9,7 @@ import { preload } from '../app/preload';
 import { rootRoute, type NavEntry } from './root';
 
 /**
- * Bereich `playlists` (D123): `/playlists` und `/playlists/$id`, Seitenleiste „Meine Medien“ order 9, Knopf „Zur Playlist“ im Slot
+ * Bereich `playlists` (D123): `/playlists` und `/playlists/$id`, Seitenleiste (Liste) order 22, Knopf „Zur Playlist“ im Slot
  * `actions` (order 15) und `cardActions` (order 20), Bausteine in `src/playlists/`, Texte `locales/<sprache>/playlists.json`.
  */
 const listRoute = createRoute({
@@ -40,12 +40,13 @@ export const routes = [listRoute, detailRoute] as const;
 
 export const nav: readonly NavEntry[] = [
   {
-    order: 9,
-    group: 'mine',
+    order: 22,
+    group: 'main',
     visible: 'signedIn',
-    Link: function PlaylistsLink() {
+    useLinks: function usePlaylistsLinks() {
       const { t } = useTranslation();
-      return <Link to="/playlists">{t('nav.playlists')}</Link>;
+      const label = t('nav.playlists');
+      return [{ key: 'playlists', label, link: <Link to="/playlists">{label}</Link> }];
     },
   },
 ];

@@ -3240,6 +3240,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int?>("ShowQuotaLimit")
                         .HasColumnType("integer");
 
+                    b.Property<string>("SidebarOrder")
+                        .HasColumnType("text");
+
                     b.Property<bool>("ThemeMusicMuted")
                         .HasColumnType("boolean");
 

@@ -1,7 +1,6 @@
 {
   "nav": {
-    "livetv": "Live TV",
-    "guide": "Guide"
+    "livetv": "Live TV"
   },
   "livetv": {
     "pages": {
@@ -35,7 +34,8 @@
       "paging": "Time window",
       "onNow": "on now",
       "notPlanned": "Not planned yet",
-      "gone": "No longer in the guide"
+      "gone": "No longer in the guide",
+      "channelList": "Channel list"
     },
     "manage": {
       "newChannel": "New channel",

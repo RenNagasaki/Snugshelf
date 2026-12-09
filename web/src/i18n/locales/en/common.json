@@ -15,11 +15,22 @@
     "adminButton": "Admin",
     "menu": "Menu",
     "backToApp": "Back to app",
-    "shelves": "Shelves",
-    "mine": "My media",
     "settingsGroup": "My account",
     "accountSettings": "Settings",
-    "adminGroup": "Server"
+    "adminGroup": "Server",
+    "sidebar": {
+      "customize": "Customize sidebar",
+      "listLabel": "Sidebar order",
+      "hint": "Drag, or use the arrow keys; Home and End move to the start or the end.",
+      "move": "Move {{label}}",
+      "moveUp": "Move {{label}} up",
+      "moveDown": "Move {{label}} down",
+      "position": "{{label}}, position {{position}} of {{count}}",
+      "done": "Done",
+      "reset": "Reset order",
+      "resetDone": "Order reset",
+      "saveError": "The order was not saved."
+    }
   },
   "banner": {
     "insecure": "This connection is not a secure context (no HTTPS). Snugshelf works, but without PWA and copy buttons, and every tab keeps its own event connection. For regular use, set up HTTPS through a reverse proxy."

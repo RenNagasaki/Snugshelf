@@ -61,14 +61,12 @@ afterEach(() => {
 });
 
 describe('Merkliste und Favoriten (D127)', () => {
-  it('sidebar lists watchlist and favorites under "My media", the open list marked as current', async () => {
+  it('sidebar lists watchlist and favorites, the open list marked as current', async () => {
     renderAt('/watchlist', 'admin');
     const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
-    const group = within(nav).getByText('My media').parentElement;
-    if (group === null) throw new Error('group missing');
-    expect(within(group).getAllByRole('link').map((a) => a.textContent)).toEqual(['To-watch shelf', 'Top shelf']);
-    expect(within(group).getByRole('link', { name: 'To-watch shelf' }).getAttribute('aria-current')).toBe('page');
-    expect(within(group).getByRole('link', { name: 'Top shelf' }).getAttribute('href')).toBe('/favorites');
+    const watchlist = await within(nav).findByRole('link', { name: 'To-watch shelf' });
+    expect(watchlist.getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Top shelf' }).getAttribute('href')).toBe('/favorites');
   });
 
   it('watchlist page asks for the own watchlist newest first and hides cards no longer marked', async () => {

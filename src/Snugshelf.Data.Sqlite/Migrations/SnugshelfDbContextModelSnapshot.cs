@@ -3213,6 +3213,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int?>("ShowQuotaLimit")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("SidebarOrder")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ThemeMusicMuted")
                         .HasColumnType("INTEGER");
 

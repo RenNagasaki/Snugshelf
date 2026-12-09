@@ -9,7 +9,7 @@ import { useMe } from '../ui/me';
 import { rootRoute, type NavEntry } from './root';
 
 /**
- * Area `requests` (D146): own requests `/requests` (nav mine 10), the admin queue `/admin/requests` (nav admin 35 with
+ * Area `requests` (D146): own requests `/requests` (settings sidebar 30), the admin queue `/admin/requests` (nav admin 35 with
  * the pending count), item slot `actions` 25 (request in 4K, request missing seasons). Texts `requests.json`.
  */
 const myRequestsRoute = createRoute({
@@ -63,7 +63,7 @@ export function AdminRequestsLink() {
 }
 
 export const nav: readonly NavEntry[] = [
-  { order: 10, group: 'mine', visible: 'signedIn', Link: MyRequestsLink },
+  { order: 30, group: 'settings', visible: 'signedIn', paths: ['/requests'], Link: MyRequestsLink },
   { order: 35, group: 'admin', visible: 'admin', Link: AdminRequestsLink },
 ];
 

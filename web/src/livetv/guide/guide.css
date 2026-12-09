@@ -4,8 +4,11 @@
   --channel-column: 13rem;
 }
 
+.livetv-guide-actions,
 .livetv-guide-paging {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 

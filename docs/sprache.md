@@ -33,6 +33,8 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Bibliothek | the same in administration (create, folders, scan) | Regal (in administration) |
 | Fach | a building block of the home page | Modul, Widget, Kachel |
 | `Fächer / Regal umräumen` | page and button for showing and hiding the sections | Startseite anpassen, Module |
+| Für dich | the home page `/` in the sidebar | Start, Startseite (as a link name) |
+| Seitenleiste anpassen | pencil button of the sidebar, opens the reorder mode (D150) | Navigation bearbeiten, Menü sortieren |
 | Merkregal | own watchlist | Merkliste, Watchlist |
 | Lieblingsregal | own favorites | Favoriten, Favorit |
 | Ins Merkregal / Steht im Merkregal | toggle on detail page and card | Merken, Auf die Merkliste |
@@ -60,6 +62,8 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Sender | a Live TV channel | Kanal |
 | Sendung | one program of a channel's timeline | Programm, Beitrag |
 | Programmübersicht | the guide of all channels over time | EPG, Fernsehprogramm, Guide |
+| Senderliste | the channel list `/livetv`, linked from the guide | Kanalliste, Senderübersicht |
+| Sender verwalten | the management of own channels, icon link in the guide | Kanäle bearbeiten |
 | Sendeplan | the editable schedule of a channel (blocks and entries) | Zeitplan, Programmplan |
 | Sendungen | the list button of the live player: the channel's programs around now | Sendeplan, Programm |
 | Liste | the list behind the list button of a player (playlist, season, programs), region `Liste: <name>` | Warteschlange, Queue |
@@ -128,6 +132,10 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Sender | channel | station |
 | Sendung | program | show (a series is a show) |
 | Programmübersicht | Guide | EPG, TV listings |
+| Senderliste | Channel list | Channels overview |
+| Sender verwalten | Manage channels | |
+| Für dich | For you | Home, Start |
+| Seitenleiste anpassen | Customize sidebar | Edit menu |
 | Sendeplan | schedule | |
 | Sendungen (live player list) | Programs | Schedule |
 | Liste (player) | List | Queue |

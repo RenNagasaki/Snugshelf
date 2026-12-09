@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { HomeView } from '../ui/items';
-import { browserStorage, continueWatchingKey, featuredKey, recentlyAddedKey } from './home';
+import { browserStorage } from '../ui/storage';
+import { continueWatchingKey, featuredKey, recentlyAddedKey } from './home';
 
 type Hub = HomeView['hubs'][number];
 

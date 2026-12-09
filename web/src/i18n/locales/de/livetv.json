@@ -1,7 +1,6 @@
 {
   "nav": {
-    "livetv": "Live-TV",
-    "guide": "Programmübersicht"
+    "livetv": "Live-TV"
   },
   "livetv": {
     "pages": {
@@ -35,7 +34,8 @@
       "paging": "Zeitraum",
       "onNow": "läuft gerade",
       "notPlanned": "Noch nicht geplant",
-      "gone": "Nicht mehr in der Programmübersicht"
+      "gone": "Nicht mehr in der Programmübersicht",
+      "channelList": "Senderliste"
     },
     "manage": {
       "newChannel": "Neuer Sender",

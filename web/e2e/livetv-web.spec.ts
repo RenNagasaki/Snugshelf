@@ -70,15 +70,22 @@ async function signedInRun(browser: Browser, project: string, libraryId: string)
   };
 }
 
-async function openLiveTv(page: Page) {
+/** The sidebar entry "Live TV" opens the guide (D150). */
+async function openGuide(page: Page) {
   await page.goto('');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Live TV', exact: true }).click();
+  await expect(page.locator('[data-page="livetv-guide"]')).toBeVisible();
+}
+
+async function openLiveTv(page: Page) {
+  await openGuide(page);
+  await page.getByRole('link', { name: 'Channel list', exact: true }).click();
   await expect(page.locator('[data-page="livetv-list"]')).toBeVisible();
 }
 
 async function openManagement(page: Page) {
-  await openLiveTv(page);
-  await page.getByRole('link', { name: 'Manage channels', exact: true }).click();
+  await openGuide(page);
+  await page.locator('[data-page="livetv-guide"]').getByRole('link', { name: 'Manage channels', exact: true }).click();
   await expect(page.locator('[data-page="livetv-manage"]')).toBeVisible();
 }
 
@@ -253,15 +260,19 @@ test('guide: the channel shows programs and its cell opens the player', async ()
   test.setTimeout(150_000);
   const state = current();
   const { page } = state;
-  await page.goto('');
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Guide', exact: true }).click();
-  await expect(page.locator('[data-page="livetv-guide"]')).toBeVisible();
+  await openGuide(page);
   const watch = page.getByRole('link', { name: `Watch ${state.channelName}`, exact: true });
   const row = page.locator('.livetv-guide-row').filter({ has: watch });
   await expect.poll(async () => row.locator('.livetv-program').count(), { message: `programs of ${state.channelName}`, timeout: 120_000 }).toBeGreaterThan(0);
   await watch.click();
   await expect(page).toHaveURL(new RegExp(`/livetv/${state.channelId ?? ''}$`));
   await expect(page.locator('.livetv-player')).toBeVisible();
+});
+
+test('channel list: reached from the guide by "Channel list", it lists the channel', async () => {
+  const state = current();
+  await openLiveTv(state.page);
+  await expect(state.page.getByRole('link', { name: `Watch ${state.channelName}`, exact: true })).toBeVisible();
 });
 
 test('audio tracks: the admin pins the second track of Two Audio Probe and sees it after a reload', async () => {

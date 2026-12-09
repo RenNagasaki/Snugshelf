@@ -11,6 +11,10 @@ export const iconPaths = {
   next: 'M9 5l7 7-7 7',
   play: 'M8 4.5v15l12-7.5z',
   playlist: 'M3.5 5h13M3.5 10h13M3.5 15h8M17 12.5v7M13.5 16h7',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  sliders: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
 } as const;
 
 export function Icon({ d, size = 22, filled = false }: { readonly d: string; readonly size?: number; readonly filled?: boolean }) {

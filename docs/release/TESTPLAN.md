@@ -361,3 +361,20 @@ know the new fields ignore them.
 - [ ] By hand on `:edge`: with "Trailer einbetten" off and the tab reloaded, the trailers are links to YouTube and the CSP has no `frame-src`
 - [ ] By hand on `:edge`: a cast photo opens the person page with "Noch nicht im Regal"; a director's shelf titles show in the shelf section
 - [ ] By hand on `:edge`: after the migration the setting is on and every existing person page still opens
+
+## 19. Sortable sidebar per user (plan `navigation-sidebar`, D150)
+
+What goes live on `:edge`: the migration `AddUserSidebarOrder` (column `User.SidebarOrder`; after going live reversible
+only through a restore of a backup taken before), `PUT /users/me/sidebar-order`, `sidebarOrder` in `GET /users/me`, the
+client event `sidebar-order` and the WebUI: one flat sortable list, "For you", Devices and My requests in the settings
+sidebar, Live TV opening the guide. Mixed states: the WebUI comes with the same image as the API; a tab still on the old
+WebUI ignores the new field and the unknown event; native apps that do not know the field ignore it.
+
+- [ ] `SidebarOrderTests` green on both providers (CI `test:server:pg18`), `EventHubTests`, `EventFormatTests` green
+- [ ] `e2e` green with `sidebar.spec.ts`, the renamed "For you" in `age`/`browse` and the guide entry in `livetv-web`
+- [ ] By hand on `:edge`: reorder with the mouse, with the keyboard (handle, arrows, Home/End) and with the move buttons; the order survives a reload
+- [ ] By hand on `:edge`: a second device (or browser) follows the new order without a reload; reset brings back the default
+- [ ] By hand on `:edge`: on a phone, dragging the handle with a finger moves the row and does not scroll the page
+- [ ] By hand on `:edge`: on a narrow window the panel opens, the reorder mode works and Escape only leaves the reorder mode
+- [ ] By hand on `:edge`: Devices and My requests open from Settings; Live TV opens the guide, "Channel list" and "Manage channels" work
+- [ ] By hand on `:edge`: after the migration every existing user still signs in and sees the default order

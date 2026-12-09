@@ -60,6 +60,37 @@ function renderGuide(answer: (call: Call) => Response = () => json(channels), at
 }
 
 describe('Guide /livetv/guide', () => {
+  it.each([
+    ['a create right', { canCreateChannels: true }, [], true],
+    ['an editable channel', { canCreateChannels: false }, [{ id: 'c1', name: 'One', canEdit: true }], true],
+    ['neither', { canCreateChannels: false }, [{ id: 'c1', name: 'One', canEdit: false }], false],
+  ])('links the channel list and, with %s, offers "Manage channels" as an icon link', async (_, options, list, manage) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-06-01T10:07:00Z'));
+    const asked = new Set<string>();
+    renderLiveTv(<GuidePage timeZone="UTC" />, {
+      handler: (call) => {
+        asked.add(call.path);
+        if (route(call, 'GET', '/api/v1/guide')) return json(channels);
+        if (route(call, 'GET', '/api/v1/livetv/options')) return json({ profiles: [], defaultTimeZone: 'UTC', ...options });
+        if (route(call, 'GET', '/api/v1/channels')) return json(list);
+        return route(call, 'GET', '/api/v1/filler-presets') ? json([]) : undefined;
+      },
+    });
+    expect((await screen.findByRole('link', { name: 'Channel list' })).getAttribute('href')).toBe('/livetv');
+    if (manage) {
+      const link = await screen.findByRole('link', { name: 'Manage channels' });
+      expect(link.getAttribute('href')).toBe('/livetv/channels');
+      expect(link.classList.contains('icon-button')).toBe(true);
+    } else {
+      await waitFor(() => {
+        expect(asked.size).toBe(4);
+      });
+      await screen.findByText('Empty');
+      expect(screen.queryByRole('link', { name: 'Manage channels' })).toBeNull();
+    }
+  });
+
   it('asks for six hours from the local half hour and pages by exactly three hours', async () => {
     const { calls } = renderGuide();
     await screen.findByRole('link', { name: name('News', '10:05', '10:30') });

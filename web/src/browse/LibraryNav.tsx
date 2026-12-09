@@ -1,45 +1,58 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import type { SidebarLink } from '../ui/sidebar/order';
 import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
-import { browserStorage } from './home';
+import { browserStorage } from '../ui/storage';
 
-const countKey = 'snugshelf-library-count';
+const idsKey = 'snugshelf-library-ids';
 const maxRememberedLibraries = 50;
 
-/** Zahl der Regale beim letzten Laden, damit die Seitenleiste ihren Platz reserviert (D128, CLS). */
-export function readLibraryCount(storage: Pick<Storage, 'getItem'> | null = browserStorage()): number {
+/**
+ * Libraries shown at the last load, so the sidebar reserves their places while loading (D128, CLS) at the place the
+ * saved sidebar order gives them (D150).
+ */
+export function readLibraryIds(storage: Pick<Storage, 'getItem'> | null = browserStorage()): string[] {
   try {
-    const value = Number(storage?.getItem(countKey) ?? 0);
-    return Number.isInteger(value) && value > 0 ? Math.min(value, maxRememberedLibraries) : 0;
+    const value: unknown = JSON.parse(storage?.getItem(idsKey) ?? '[]');
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, maxRememberedLibraries) : [];
   } catch {
-    return 0;
+    return [];
   }
 }
 
-export function rememberLibraryCount(count: number, storage: Pick<Storage, 'setItem'> | null = browserStorage()): void {
+export function rememberLibraryIds(ids: readonly string[], storage: Pick<Storage, 'setItem'> | null = browserStorage()): void {
   try {
-    storage?.setItem(countKey, String(count));
+    storage?.setItem(idsKey, JSON.stringify(ids.slice(0, maxRememberedLibraries)));
   } catch {
-    // Privater Modus oder voller Speicher: dann ohne Reservierung.
+    // Private mode or full storage: then without a reservation.
   }
 }
 
-/** Je sichtbarer Bibliothek ein Link in der Gruppe „Regale“ der Seitenleiste, Bibliotheken im Löschen nicht. */
-export function LibraryNav() {
+export const libraryKey = (id: string) => `library:${id}`;
+
+/** One sidebar link per visible library, libraries being deleted and clips libraries not; placeholders while loading. */
+export function useLibraryLinks(): SidebarLink[] {
   const libraries = useLibraries();
   const visible = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
-  const count = visible?.length;
+  const ids = visible?.map((l) => l.id).join('\n');
   useEffect(() => {
-    if (count !== undefined) rememberLibraryCount(count);
-  }, [count]);
+    if (ids !== undefined) rememberLibraryIds(ids === '' ? [] : ids.split('\n'));
+  }, [ids]);
   if (visible === undefined) {
-    return Array.from({ length: libraries.isPending ? readLibraryCount() : 0 }, (_, i) => (
-      <span key={i} className="sidebar-slot" aria-hidden="true" />
-    ));
+    return (libraries.isPending ? readLibraryIds() : []).map((id) => ({
+      key: libraryKey(id),
+      label: '',
+      placeholder: true,
+      link: <span className="sidebar-slot" aria-hidden="true" />,
+    }));
   }
-  return visible.map((l) => (
-    <Link key={l.id} to="/library/$id" params={{ id: l.id }} search={{}}>
-      {l.name}
-    </Link>
-  ));
+  return visible.map((l) => ({
+    key: libraryKey(l.id),
+    label: l.name,
+    link: (
+      <Link to="/library/$id" params={{ id: l.id }} search={{}}>
+        {l.name}
+      </Link>
+    ),
+  }));
 }

@@ -8,7 +8,7 @@ import { AdminDevicesPage, DevicesPage, LinkDevicePage } from '../pages/devices'
 import { rootRoute, type NavEntry } from './root';
 
 /**
- * Area `devices` (D138): own devices and API keys `/devices` (nav mine 12), approving a device code `/link?code=` (no
+ * Area `devices` (D138): own devices and API keys `/devices` (settings sidebar 20), approving a device code `/link?code=` (no
  * nav entry, the device shows the link) and all devices `/admin/devices` (nav admin 25). Texts `locales/<lang>/devices.json`.
  */
 const devicesRoute = createRoute({
@@ -60,9 +60,10 @@ export const routes = [devicesRoute, linkRoute, adminDevicesRoute] as const;
 
 export const nav: readonly NavEntry[] = [
   {
-    order: 12,
-    group: 'mine',
+    order: 20,
+    group: 'settings',
     visible: 'signedIn',
+    paths: ['/devices'],
     Link: function DevicesLink() {
       const { t } = useTranslation();
       return <Link to="/devices">{t('nav.devices')}</Link>;

@@ -34,6 +34,7 @@ public static class EventStreamEndpoints
         - `cleanup-run`: cleanup rule run started, paused or finished. Admins only.
         - `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.
         - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
+        - `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.
         """;
 
     public static RouteGroupBuilder MapEventStreamEndpoints(this RouteGroupBuilder api)

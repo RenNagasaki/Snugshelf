@@ -35,24 +35,26 @@ const favoritesRoute = createRoute({
 
 export const routes = [watchlistRoute, favoritesRoute] as const;
 
-/** Seitenleiste, Gruppe „Meine Medien“: nach „Stöbern“ (6), vor „Playlists“ (9). */
+/** Sidebar list (D150): `watchlist` (20) and `favorites` (21), before `playlists` (22). */
 export const nav: readonly NavEntry[] = [
   {
-    order: 7,
-    group: 'mine',
+    order: 20,
+    group: 'main',
     visible: 'signedIn',
-    Link: function WatchlistLink() {
+    useLinks: function useWatchlistLinks() {
       const { t } = useTranslation();
-      return <Link to="/watchlist">{t('itemState.lists.watchlist.title')}</Link>;
+      const label = t('itemState.lists.watchlist.title');
+      return [{ key: 'watchlist', label, link: <Link to="/watchlist">{label}</Link> }];
     },
   },
   {
-    order: 8,
-    group: 'mine',
+    order: 21,
+    group: 'main',
     visible: 'signedIn',
-    Link: function FavoritesLink() {
+    useLinks: function useFavoritesLinks() {
       const { t } = useTranslation();
-      return <Link to="/favorites">{t('itemState.lists.favorites.title')}</Link>;
+      const label = t('itemState.lists.favorites.title');
+      return [{ key: 'favorites', label, link: <Link to="/favorites">{label}</Link> }];
     },
   },
 ];

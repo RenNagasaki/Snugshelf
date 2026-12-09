@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
+import { browserStorage } from './storage';
 
 export type AppearanceView = components['schemas']['AppearanceView'];
 export type AppearanceInput = Omit<AppearanceView, 'updatedAt'>;
@@ -59,8 +60,6 @@ export function applyAppearance(view: AppearanceInput, root: HTMLElement = docum
 }
 
 /** Letzter bekannter Stand, damit die Seite beim Laden nicht erst im Standard aufblitzt. */
-const browserStorage = (): Storage | null => (typeof localStorage === 'undefined' ? null : localStorage);
-
 export function readCachedAppearance(storage: Pick<Storage, 'getItem'> | null = browserStorage()): AppearanceInput {
   try {
     const raw = storage?.getItem(storageKey) ?? null;

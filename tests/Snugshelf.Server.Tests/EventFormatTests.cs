@@ -81,6 +81,9 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.RequestChanged] = (
             new RequestChangedClientEvent(A, B, RequestChangedClientEvent.Cancelled),
             """{"requestId":"0193a1b2-0000-7000-8000-00000000000b","userId":"0193a1b2-0000-7000-8000-00000000000a","status":"cancelled"}"""),
+        [ClientEventTypes.SidebarOrder] = (
+            new SidebarOrderChangedEvent(A, ["playlists", "library:0193a1b2-0000-7000-8000-00000000000b", "home"]),
+            """{"order":["playlists","library:0193a1b2-0000-7000-8000-00000000000b","home"]}"""),
     };
 
     public static TheoryData<string> Types => [.. Cases.Keys];
