@@ -27,7 +27,7 @@
       "available": "on your shelf",
       "partial": "partly on your shelf",
       "requested": "requested",
-      "downloading": "downloading"
+      "downloading": "being added"
     },
     "advanced": "More choices",
     "optionsLoading": "Loading request targets …",
@@ -41,7 +41,7 @@
     "quotaMovies_other": "Your quota allows {{count}} more movies.",
     "quotaSeasons_one": "Your quota allows {{count}} more season.",
     "quotaSeasons_other": "Your quota allows {{count}} more seasons.",
-    "autoApprove": "It goes straight to the download.",
+    "autoApprove": "It gets added right away.",
     "needsApproval": "An admin approves it first.",
     "submit": "Request",
     "sending": "Sending …",
@@ -59,15 +59,15 @@
         "available": "On your shelf",
         "partial": "Partly on your shelf",
         "requested": "Requested",
-        "downloading": "Downloading",
-        "downloadingPercent": "Downloading {{percent}} %"
+        "downloading": "Being added",
+        "downloadingPercent": "Being added {{percent}} %"
       },
       "uhd": {
         "available": "On your shelf in 4K",
         "partial": "Partly on your shelf in 4K",
         "requested": "Requested in 4K",
-        "downloading": "Downloading in 4K",
-        "downloadingPercent": "Downloading in 4K {{percent}} %"
+        "downloading": "Being added in 4K",
+        "downloadingPercent": "Being added in 4K {{percent}} %"
       }
     },
     "itemActions": {
@@ -82,7 +82,7 @@
       "pending": "Waiting for approval",
       "approved": "Approved",
       "sent": "Sent",
-      "downloading": "Downloading",
+      "downloading": "Being added",
       "available": "Available",
       "declined": "Declined",
       "failed": "Failed"
@@ -94,7 +94,7 @@
       "deletedUser": "a deleted user",
       "created": "Requested on {{date}}",
       "percent": "{{percent}} %",
-      "progress": "Download progress of {{title}}",
+      "progress": "Progress of {{title}}",
       "target": "Request target: {{name}}",
       "declineReason": "Reason: {{reason}}",
       "notVisible": "It is on a shelf you cannot see.",

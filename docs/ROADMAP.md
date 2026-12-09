@@ -403,7 +403,7 @@ Request titles from Discover into Sonarr/Radarr the way Seerr does, with a stand
 **Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).
 
 ## Afterwards (own planning rounds)
-- Apps: iOS/macOS (SwiftUI, AVPlayer), Android/Android TV (Kotlin, Media3/ExoPlayer). Alternatively a shared Flutter codebase (see Q7).
+- Apps: iOS/macOS (SwiftUI, AVPlayer), Android/Android TV (Kotlin, Media3/ExoPlayer). Alternatively a shared Flutter codebase (see Q7). Apple apps show requests without download state and never name Sonarr/Radarr (D147).
 - New library types in this order: audiobooks (feature scope of audiobookshelf, including import) -> podcasts -> music -> comics/manga -> e-books.
 - More import sources: Jellyfin/Emby, Tautulli, Trakt, file (format of the data export).
 - Intro and credits detection without chapters (audio fingerprint, D131), downloads/offline, Chromecast/AirPlay (after the spike from D132), SyncPlay as the watch party of the player template, OIDC, e-mail/push notifications.

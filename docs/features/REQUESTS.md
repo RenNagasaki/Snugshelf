@@ -163,6 +163,27 @@ Discover cards, the detail `GET /discover/{kind}/{tmdbId}` and the movie/series 
 - The user export (D101) carries the part `requests` (scope full).
 - Deleting a user deletes their requests; requests they decided stay without the decider.
 
+## Native apps in an app store
+
+Decision D147. Apps in Apple's App Store (iOS, iPadOS, tvOS, macOS) let users request titles but never show how a title
+arrives (App Store review, guideline 5.2.3):
+
+- No download progress, percentages, estimated completion or the word "download".
+- No word of Sonarr, Radarr or "*arr": no request targets, quality profiles, root folders, tags, instance names, and no
+  failure code or text that points to them.
+
+| API value | Apple app shows |
+|---|---|
+| quality state `requested`, `downloading` | requested |
+| quality state `available`, `partial` | available (`partial` with the available seasons) |
+| request status `Pending`, `Approved`, `Sent` | requested |
+| request status `Available` | available |
+| request status `Declined` | declined |
+| request status `Failed` | failed, with a generic text instead of `failureCode` |
+
+The API is unchanged: it keeps `downloading`, the progress and the *arr details; the app maps the values itself. The
+WebUI shows `downloading` as "being added" ("Wird hinzugefügt"), never as "downloading".
+
 ## Release consequence
 
 The migration `AddMediaRequests` goes live with the next green `main` on `:edge`. It adds the table and the user

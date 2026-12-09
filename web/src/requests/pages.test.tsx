@@ -45,9 +45,9 @@ describe('My requests', () => {
 
     const busy = await rowOf('Busy Show');
     expect(within(busy).getByText('1999 · Show · 4K · Seasons 1, 3')).toBeDefined();
-    expect(within(busy).getByText('Downloading')).toBeDefined();
+    expect(within(busy).getByText('Being added')).toBeDefined();
     expect(within(busy).getByText('42 %')).toBeDefined();
-    expect(within(busy).getByRole('progressbar', { name: 'Download progress of Busy Show' }).getAttribute('value')).toBe('42');
+    expect(within(busy).getByRole('progressbar', { name: 'Progress of Busy Show' }).getAttribute('value')).toBe('42');
     expect(within(await rowOf('Pending Movie')).getByText('Waiting for approval')).toBeDefined();
     expect(within(await rowOf('Hidden Movie')).getByText('It is on a shelf you cannot see.')).toBeDefined();
     expect(within(await rowOf('Declined Movie')).getByText('Reason: Not on this server')).toBeDefined();

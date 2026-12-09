@@ -27,7 +27,7 @@
       "available": "steht in deinem Regal",
       "partial": "teilweise im Regal",
       "requested": "angefragt",
-      "downloading": "lädt herunter"
+      "downloading": "wird hinzugefügt"
     },
     "advanced": "Weitere Auswahl",
     "optionsLoading": "Anfrageziele werden geladen …",
@@ -41,7 +41,7 @@
     "quotaMovies_other": "Dein Kontingent reicht noch für {{count}} Filme.",
     "quotaSeasons_one": "Dein Kontingent reicht noch für {{count}} Staffel.",
     "quotaSeasons_other": "Dein Kontingent reicht noch für {{count}} Staffeln.",
-    "autoApprove": "Das geht direkt in den Download.",
+    "autoApprove": "Das wird direkt hinzugefügt.",
     "needsApproval": "Ein Admin gibt das erst frei.",
     "submit": "Anfragen",
     "sending": "Wird gesendet …",
@@ -59,15 +59,15 @@
         "available": "Steht in deinem Regal",
         "partial": "Teilweise im Regal",
         "requested": "Angefragt",
-        "downloading": "Lädt herunter",
-        "downloadingPercent": "Lädt herunter ({{percent}} %)"
+        "downloading": "Wird hinzugefügt",
+        "downloadingPercent": "Wird hinzugefügt ({{percent}} %)"
       },
       "uhd": {
         "available": "In 4K im Regal",
         "partial": "Teilweise in 4K im Regal",
         "requested": "In 4K angefragt",
-        "downloading": "Lädt in 4K herunter",
-        "downloadingPercent": "Lädt in 4K herunter ({{percent}} %)"
+        "downloading": "Wird in 4K hinzugefügt",
+        "downloadingPercent": "Wird in 4K hinzugefügt ({{percent}} %)"
       }
     },
     "itemActions": {
@@ -82,7 +82,7 @@
       "pending": "Wartet auf Freigabe",
       "approved": "Freigegeben",
       "sent": "Gesendet",
-      "downloading": "Lädt herunter",
+      "downloading": "Wird hinzugefügt",
       "available": "Verfügbar",
       "declined": "Abgelehnt",
       "failed": "Fehlgeschlagen"
@@ -94,7 +94,7 @@
       "deletedUser": "einem gelöschten Benutzer",
       "created": "Angefragt am {{date}}",
       "percent": "{{percent}} %",
-      "progress": "Download-Fortschritt von {{title}}",
+      "progress": "Fortschritt von {{title}}",
       "target": "Anfrageziel: {{name}}",
       "declineReason": "Grund: {{reason}}",
       "notVisible": "Es steht in einem Regal, das du nicht siehst.",

@@ -72,7 +72,7 @@ describe('request dialog', () => {
     expect(standard.disabled).toBe(true);
     expect(standard.closest('label')?.textContent).toBe('Standardalready on the shelf');
     expect(within(form).getByRole<HTMLInputElement>('radio', { name: '4K' }).checked).toBe(true);
-    expect(within(form).getByText('It goes straight to the download.')).toBeDefined();
+    expect(within(form).getByText('It gets added right away.')).toBeDefined();
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
     expect((await within(form).findByRole('status')).textContent).toContain('Requested. It is on its way.');
@@ -229,7 +229,7 @@ describe('Discover card button and badges', () => {
 
     renderWith(card(availability), { routes: { '/api/v1/users/me': me({ canRequest4K: true }) } });
     expect(await screen.findByText('On your shelf')).toBeDefined();
-    expect(screen.getByText('Downloading in 4K 42 %')).toBeDefined();
+    expect(screen.getByText('Being added in 4K 42 %')).toBeDefined();
   });
 
   it('has no button without a right or when the allowed quality is already there', async () => {
