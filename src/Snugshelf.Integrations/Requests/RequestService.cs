@@ -9,6 +9,7 @@ using Snugshelf.Core.Notices;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Data.Requests;
 
 namespace Snugshelf.Integrations.Requests;
 
@@ -117,9 +118,8 @@ public sealed partial class RequestService(
         if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.TmdbId, target.ArrInstanceId, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<Created>();
 
-        var open = await db.MediaRequests.AsNoTracking()
-            .Where(r => r.Kind == title.Kind && r.TmdbId == title.TmdbId && r.Is4K == input.Is4K
-                && (r.Status == MediaRequestStatus.Pending || r.Status == MediaRequestStatus.Approved || r.Status == MediaRequestStatus.Sent))
+        var open = await db.MediaRequests.AsNoTracking().WhereOpen()
+            .Where(r => r.Kind == title.Kind && r.TmdbId == title.TmdbId && r.Is4K == input.Is4K)
             .Select(r => r.Seasons).ToListAsync(cancellationToken).ConfigureAwait(false);
         List<int>? seasons = null;
         Dictionary<int, List<int>>? aired = null;
@@ -273,9 +273,8 @@ public sealed partial class RequestService(
         var now = Now();
         if (seasons is not null && !seasons.SequenceEqual(request.Seasons ?? []))
         {
-            var others = await db.MediaRequests.AsNoTracking()
-                .Where(r => r.Id != request.Id && r.Kind == request.Kind && r.TmdbId == request.TmdbId && r.Is4K == request.Is4K
-                    && (r.Status == MediaRequestStatus.Pending || r.Status == MediaRequestStatus.Approved || r.Status == MediaRequestStatus.Sent))
+            var others = await db.MediaRequests.AsNoTracking().WhereOpen()
+                .Where(r => r.Id != request.Id && r.Kind == request.Kind && r.TmdbId == request.TmdbId && r.Is4K == request.Is4K)
                 .Select(r => r.Seasons).ToListAsync(cancellationToken).ConfigureAwait(false);
             if (others.SelectMany(s => s ?? []).Intersect(seasons).Any())
                 return Fail<long?>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "Another open request already holds one of these seasons in this quality.");

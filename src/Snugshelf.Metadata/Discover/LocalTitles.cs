@@ -4,6 +4,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Requests;
 
 namespace Snugshelf.Metadata.Discover;
 
@@ -135,9 +136,8 @@ public static class LocalTitles
         var ids = keys.Select(k => k.TmdbId).Distinct().ToList();
         if (ids.Count == 0)
             return [];
-        var rows = await db.MediaRequests.AsNoTracking()
-            .Where(r => ids.Contains(r.TmdbId)
-                && (r.Status == MediaRequestStatus.Pending || r.Status == MediaRequestStatus.Approved || r.Status == MediaRequestStatus.Sent))
+        var rows = await db.MediaRequests.AsNoTracking().WhereOpen()
+            .Where(r => ids.Contains(r.TmdbId))
             .Select(r => new { r.Kind, r.TmdbId, r.Is4K, r.Status, r.ArrInstanceId, r.ArrEntryId, r.CreatedAt, r.Seasons })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return rows.GroupBy(r => (r.Kind, r.TmdbId)).ToDictionary(
