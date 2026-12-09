@@ -256,10 +256,11 @@ test:server:pg18:
   services:
     # Jede Test-DB hat einen eigenen Npgsql-Pool (wie Testcontainers lokal, ROADMAP › „Prüfkommando parallel“).
     # Ohne Dauerhaftigkeit wie Testcontainers lokal (fsync=off usw.). Mit fsync: Median ~10 s je Integrationstest (Lauf vom 2026-11-28).
+    # mmap: the service's /dev/shm in the job pod is only 64 MB; full, it refused every connection (main, 2026-12-09).
     - name: postgres:18
       alias: postgres
       command: &test-pg-command
-        ["-c", "max_connections=500", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+        ["-c", "max_connections=500", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "dynamic_shared_memory_type=mmap"]
 
 # D25. Spike c: PG 19.0 ist seit dem 19.11.2026 GA, auf Docker Hub gibt es am 2026-11-20 aber nur `postgres:19rc2`.
 # Sobald `postgres:19` erscheint, umstellen und allow_failure streichen (WORKLOG).
