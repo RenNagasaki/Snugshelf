@@ -1,0 +1,164 @@
+{
+  "requests": {
+    "request": "Anfragen",
+    "requestTitle": "{{title}} anfragen",
+    "dialogTitle": "{{title}} anfragen",
+    "loading": "Wird geladen …",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "quality": "Qualität",
+    "qualities": {
+      "standard": "Standard",
+      "uhd": "4K"
+    },
+    "qualityBlocked": {
+      "noTarget": "noch nicht eingerichtet",
+      "available": "steht schon im Regal",
+      "requested": "schon angefragt"
+    },
+    "nothingLeft": "Hier gibt es nichts mehr anzufragen.",
+    "seasons": "Staffeln",
+    "allSeasons": "Alle Staffeln",
+    "specials": "Specials",
+    "seasonLabel": "Staffel {{n}}",
+    "episodeCount_one": "{{count}} Folge",
+    "episodeCount_other": "{{count}} Folgen",
+    "seasonStates": {
+      "available": "steht in deinem Regal",
+      "partial": "teilweise im Regal",
+      "requested": "angefragt",
+      "downloading": "lädt herunter"
+    },
+    "advanced": "Weitere Auswahl",
+    "optionsLoading": "Anfrageziele werden geladen …",
+    "target": "Anfrageziel",
+    "chooseTarget": "Anfrageziel wählen",
+    "defaultTarget": "{{name}} (Vorgabe)",
+    "profile": "Qualitätsprofil",
+    "rootFolder": "Stammordner",
+    "tags": "Tags",
+    "quotaMovies_one": "Dein Kontingent reicht noch für {{count}} Film.",
+    "quotaMovies_other": "Dein Kontingent reicht noch für {{count}} Filme.",
+    "quotaSeasons_one": "Dein Kontingent reicht noch für {{count}} Staffel.",
+    "quotaSeasons_other": "Dein Kontingent reicht noch für {{count}} Staffeln.",
+    "autoApprove": "Das geht direkt in den Download.",
+    "needsApproval": "Ein Admin gibt das erst frei.",
+    "submit": "Anfragen",
+    "sending": "Wird gesendet …",
+    "result": {
+      "pending": "Angefragt. Das wartet jetzt auf Freigabe.",
+      "approved": "Angefragt. Das ist unterwegs.",
+      "sent": "Angefragt. Das ist unterwegs.",
+      "available": "Angefragt. Das steht schon im Regal.",
+      "declined": "Die Anfrage wurde abgelehnt.",
+      "failed": "Angefragt, aber das Senden ist fehlgeschlagen. Ein Admin sieht sich das an.",
+      "seasons": "Angefragte Staffeln: {{list}}"
+    },
+    "badges": {
+      "standard": {
+        "available": "Steht in deinem Regal",
+        "partial": "Teilweise im Regal",
+        "requested": "Angefragt",
+        "downloading": "Lädt herunter",
+        "downloadingPercent": "Lädt herunter ({{percent}} %)"
+      },
+      "uhd": {
+        "available": "In 4K im Regal",
+        "partial": "Teilweise in 4K im Regal",
+        "requested": "In 4K angefragt",
+        "downloading": "Lädt in 4K herunter",
+        "downloadingPercent": "Lädt in 4K herunter ({{percent}} %)"
+      }
+    },
+    "itemActions": {
+      "requestUhd": "In 4K anfragen",
+      "requestSeasons": "Fehlende Staffeln anfragen"
+    },
+    "kinds": {
+      "movie": "Film",
+      "show": "Serie"
+    },
+    "status": {
+      "pending": "Wartet auf Freigabe",
+      "approved": "Freigegeben",
+      "sent": "Gesendet",
+      "downloading": "Lädt herunter",
+      "available": "Verfügbar",
+      "declined": "Abgelehnt",
+      "failed": "Fehlgeschlagen"
+    },
+    "list": {
+      "label": "Anfragen",
+      "seasons": "Staffeln {{list}}",
+      "requestedBy": "Angefragt von {{name}}",
+      "deletedUser": "einem gelöschten Benutzer",
+      "created": "Angefragt am {{date}}",
+      "percent": "{{percent}} %",
+      "progress": "Download-Fortschritt von {{title}}",
+      "target": "Anfrageziel: {{name}}",
+      "declineReason": "Grund: {{reason}}",
+      "notVisible": "Es steht in einem Regal, das du nicht siehst.",
+      "pages": "Seiten",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{pages}}"
+    },
+    "mine": {
+      "title": "Meine Anfragen",
+      "lead": "Was du angefragt hast und wie weit es ist.",
+      "empty": "Du hast noch nichts angefragt.",
+      "cancel": "Zurückziehen",
+      "cancelFor": "Anfrage für {{title}} zurückziehen",
+      "confirmCancel": "Anfrage zurückziehen"
+    },
+    "admin": {
+      "title": "Anfragen",
+      "lead": "Anfragen für Sonarr und Radarr freigeben, ablehnen oder erneut senden.",
+      "filter": "Status",
+      "all": "Alle",
+      "empty": "Keine Anfragen mit diesem Status.",
+      "approve": "Freigeben",
+      "approveFor": "Anfrage für {{title}} freigeben",
+      "approveTitle": "{{title}} freigeben",
+      "approveSubmit": "Freigeben und senden",
+      "seasonsToSend": "Zu sendende Staffeln",
+      "decline": "Ablehnen",
+      "declineFor": "Anfrage für {{title}} ablehnen",
+      "reason": "Grund (optional)",
+      "confirmDecline": "Anfrage ablehnen",
+      "retry": "Erneut senden",
+      "retryFor": "Anfrage für {{title}} erneut senden",
+      "delete": "Löschen",
+      "deleteFor": "Anfrage für {{title}} löschen",
+      "confirmDelete": "Anfrage löschen",
+      "fallback": "Das gewählte Anfrageziel wurde gelöscht. Es gilt die Vorgabe der Qualität, ohne die geänderten Werte."
+    }
+  },
+  "nav": {
+    "requests": "Meine Anfragen",
+    "adminRequests": "Anfragen",
+    "adminRequestsPending_one": "Anfragen, {{count}} wartet",
+    "adminRequestsPending_other": "Anfragen, {{count}} warten"
+  },
+  "errors": {
+    "media_request": {
+      "not_found": "Diese Anfrage gibt es nicht.",
+      "forbidden": "Das darfst du nicht anfragen.",
+      "advanced_forbidden": "Anfrageziel, Profil, Stammordner und Tags darfst du nicht wählen.",
+      "quota_exceeded": "Dein Kontingent reicht dafür nicht. Warte, bis ältere Anfragen aus dem Zeitraum fallen.",
+      "season_invalid": "Wähle mindestens eine Staffel, die es gibt.",
+      "no_tvdb": "Diese Serie hat keine TVDB-ID, Sonarr findet sie so nicht.",
+      "no_target": "Für diese Qualität ist noch kein Anfrageziel eingerichtet.",
+      "target_invalid": "Dieses Anfrageziel passt nicht zu Art und Qualität.",
+      "duplicate": "Das ist schon angefragt.",
+      "already_available": "Das steht in dieser Qualität schon im Regal.",
+      "invalid_state": "Das geht im aktuellen Status der Anfrage nicht.",
+      "arr_unreachable": "Sonarr oder Radarr ist nicht erreichbar.",
+      "arr_refused": "Sonarr oder Radarr hat die Anfrage abgelehnt.",
+      "season_unknown": "Sonarr kennt eine angefragte Staffel nicht. TVDB nummeriert sie vielleicht anders.",
+      "arr_entry_gone": "Der Eintrag wurde in Sonarr oder Radarr gelöscht.",
+      "arr_instance_gone": "Die *arr-Instanz dieser Anfrage wurde gelöscht.",
+      "send_failed": "Eine Anfrage ließ sich nicht senden. Sieh unter Anfragen nach."
+    }
+  }
+}

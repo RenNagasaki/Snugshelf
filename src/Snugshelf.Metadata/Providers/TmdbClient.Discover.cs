@@ -13,6 +13,17 @@ public sealed record TmdbDiscoverItem(DiscoverKind Kind, string TmdbId, string T
 
 public sealed record TmdbDiscoverPage(IReadOnlyList<TmdbDiscoverItem> Items, int Page, int TotalPages);
 
+/// <summary>A season of a TMDB show as the request dialog lists it (D146).</summary>
+public sealed record TmdbSeason(int Number, string? Name, int EpisodeCount, DateOnly? AirDate);
+
+/// <summary>
+/// A TMDB title for requests (D146): <see cref="TvdbId"/> from <c>external_ids</c> (shows), <see cref="IsAnime"/> by the
+/// Discover anime rule (genre 16 with Japanese original language), seasons ascending (shows).
+/// </summary>
+public sealed record TmdbTitle(
+    DiscoverKind Kind, string TmdbId, string Title, int? Year, string? Overview, string? PosterPath, string? TvdbId, bool IsAnime,
+    IReadOnlyList<TmdbSeason> Seasons);
+
 /// <summary>Bereiche von Discover (D127).</summary>
 public enum DiscoverCategory
 {
@@ -102,6 +113,61 @@ public sealed partial class TmdbClient
         return new TmdbDiscoverItem(kind, tmdbId, title, DateYear(Str(json, isShow ? "first_air_date" : "release_date")), Str(json, "overview"),
             Str(json, "poster_path") is { } poster && IsImagePath(poster) ? poster : null, Rating(json));
     }
+
+    /// <summary>
+    /// A movie or show with genres, original language and, for shows, <c>external_ids</c> and the season list. <c>null</c>
+    /// on 404. The title stays as TMDB delivers it without a translation.
+    /// </summary>
+    public async Task<TmdbTitle?> GetTitleAsync(DiscoverKind kind, string tmdbId, string language, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tmdbId);
+        var isShow = kind == DiscoverKind.Show;
+        var path = $"{(isShow ? "tv" : "movie")}/{Uri.EscapeDataString(tmdbId)}?language={language}" + (isShow ? "&append_to_response=external_ids" : "");
+        var json = await GetAsync(path, cancellationToken).ConfigureAwait(false);
+        if (json is null || Str(json, isShow ? "name" : "title") is not { } title)
+            return null;
+        var isAnime = Str(json, "original_language") == "ja"
+            && (json["genres"] as JsonArray ?? []).OfType<JsonObject>().Any(g => g["id"] is JsonValue id && id.GetValueKind() == System.Text.Json.JsonValueKind.Number && id.GetValue<int>() == AnimationGenre);
+        string? tvdbId = null;
+        var seasons = new List<TmdbSeason>();
+        if (isShow)
+        {
+            if (json["external_ids"]?["tvdb_id"] is JsonValue tvdb && tvdb.GetValueKind() == System.Text.Json.JsonValueKind.Number && tvdb.GetValue<long>() > 0)
+                tvdbId = tvdb.GetValue<long>().ToString(CultureInfo.InvariantCulture);
+            foreach (var season in (json["seasons"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (IntOf(season["season_number"]) is not { } number || number < 0)
+                    continue;
+                seasons.Add(new TmdbSeason(number, Str(season, "name"), Math.Max(0, IntOf(season["episode_count"]) ?? 0), DateOf(Str(season, "air_date"))));
+            }
+        }
+        return new TmdbTitle(kind, tmdbId, title, DateYear(Str(json, isShow ? "first_air_date" : "release_date")), Str(json, "overview"),
+            Str(json, "poster_path") is { } poster && IsImagePath(poster) ? poster : null, tvdbId, isAnime,
+            [.. seasons.DistinctBy(s => s.Number).OrderBy(s => s.Number)]);
+    }
+
+    /// <summary>
+    /// Episode numbers of a season whose air date is on or before <paramref name="today"/>, ascending. An episode without an
+    /// air date has not aired. <c>null</c> on 404.
+    /// </summary>
+    public async Task<IReadOnlyList<int>?> GetAiredEpisodesAsync(string tmdbId, int season, DateOnly today, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tmdbId);
+        var json = await GetAsync($"tv/{Uri.EscapeDataString(tmdbId)}/season/{season.ToString(CultureInfo.InvariantCulture)}", cancellationToken).ConfigureAwait(false);
+        if (json is null)
+            return null;
+        return [.. (json["episodes"] as JsonArray ?? []).OfType<JsonObject>()
+            .Where(e => DateOf(Str(e, "air_date")) is { } aired && aired <= today)
+            .Select(e => IntOf(e["episode_number"]))
+            .OfType<int>()
+            .Distinct()
+            .Order()];
+    }
+
+    private const int AnimationGenre = 16;
+
+    private static int? IntOf(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.Number && value.TryGetValue<int>(out var number) ? number : null;
 
     internal static string? DiscoverPath(DiscoverCategory category, DiscoverList list, DiscoverKind kind, string region, DateOnly today)
     {

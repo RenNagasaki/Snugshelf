@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -113,6 +114,61 @@ public sealed class ArrApi(IHttpClientFactory clients)
         SendOnlyAsync(connection, HttpMethod.Delete, FormattableString.Invariant($"api/v3/series/{seriesId}?deleteFiles=false&addImportListExclusion=true"),
             null, cancellationToken);
 
+    // Requests (D146), checked 2026-12-07 against openapi.json and the controllers, branch develop (Radarr 68dd818a7a,
+    // Sonarr 5c6c271fda); routes, fields and behaviour in src/Snugshelf.Integrations/Requests/CLAUDE.md "Spec state".
+
+    /// <summary>Radarr <c>GET /api/v3/movie/lookup/tmdb?tmdbId=</c>: one <c>MovieResource</c>.</summary>
+    public Task<JsonObject> LookupMovieAsync(ArrConnection connection, int tmdbId, CancellationToken cancellationToken) =>
+        GetAsync<JsonObject>(connection, FormattableString.Invariant($"api/v3/movie/lookup/tmdb?tmdbId={tmdbId}"), cancellationToken);
+
+    /// <summary>Sonarr <c>GET /api/v3/series/lookup?term=tvdb:{id}</c>: a list of <c>SeriesResource</c>.</summary>
+    public Task<List<JsonObject>> LookupSeriesAsync(ArrConnection connection, int tvdbId, CancellationToken cancellationToken) =>
+        GetAsync<List<JsonObject>>(connection, FormattableString.Invariant($"api/v3/series/lookup?term=tvdb:{tvdbId}"), cancellationToken);
+
+    /// <summary>Radarr <c>POST /api/v3/movie</c> (201 with the resource).</summary>
+    public Task<JsonObject> AddMovieAsync(ArrConnection connection, JsonObject movie, CancellationToken cancellationToken) =>
+        SendJsonAsync(connection, HttpMethod.Post, "api/v3/movie", movie, cancellationToken);
+
+    /// <summary>Sonarr <c>POST /api/v3/series</c> (201 with the resource).</summary>
+    public Task<JsonObject> AddSeriesAsync(ArrConnection connection, JsonObject series, CancellationToken cancellationToken) =>
+        SendJsonAsync(connection, HttpMethod.Post, "api/v3/series", series, cancellationToken);
+
+    /// <summary>Radarr <c>PUT /api/v3/movie/editor</c> (<c>MovieEditorResource</c>): only the fields present are applied.</summary>
+    public Task EditMoviesAsync(ArrConnection connection, JsonObject editor, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Put, "api/v3/movie/editor", editor, cancellationToken);
+
+    /// <summary>Sonarr <c>PUT /api/v3/series/editor</c> (<c>SeriesEditorResource</c>): only the fields present are applied.</summary>
+    public Task EditSeriesAsync(ArrConnection connection, JsonObject editor, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Put, "api/v3/series/editor", editor, cancellationToken);
+
+    /// <summary>Sonarr <c>POST /api/v3/seasonpass</c> (<c>SeasonPassResource</c>); without <c>monitoringOptions</c> no episode changes.</summary>
+    public Task SeasonPassAsync(ArrConnection connection, JsonObject pass, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Post, "api/v3/seasonpass", pass, cancellationToken);
+
+    /// <summary><c>POST /api/v3/command</c> (<c>MoviesSearch</c> with <c>movieIds</c>, <c>SeasonSearch</c> with <c>seriesId</c>/<c>seasonNumber</c>).</summary>
+    public Task CommandAsync(ArrConnection connection, JsonObject command, CancellationToken cancellationToken) =>
+        SendOnlyAsync(connection, HttpMethod.Post, "api/v3/command", command, cancellationToken);
+
+    /// <summary><c>POST /api/v3/tag</c> with <c>TagResource.label</c>.</summary>
+    public Task<JsonObject> AddTagAsync(ArrConnection connection, string label, CancellationToken cancellationToken) =>
+        SendJsonAsync(connection, HttpMethod.Post, "api/v3/tag", new JsonObject { ["label"] = label }, cancellationToken);
+
+    /// <summary>
+    /// One page of <c>GET /api/v3/queue</c> (<c>QueueResourcePagingResource</c>). <paramref name="entryIds"/> become the
+    /// repeated <c>movieIds</c> (Radarr) or <c>seriesIds</c> (Sonarr) filter; empty = no filter.
+    /// </summary>
+    public Task<ArrQueuePage> GetQueuePageAsync(
+        ArrConnection connection, int page, int pageSize, IReadOnlyCollection<int> entryIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(entryIds);
+        var filter = connection.Kind == ArrKind.Radarr ? "movieIds" : "seriesIds";
+        var query = new StringBuilder(FormattableString.Invariant($"api/v3/queue?page={page}&pageSize={pageSize}"));
+        foreach (var id in entryIds.Order())
+            query.Append(CultureInfo.InvariantCulture, $"&{filter}={id}");
+        return GetAsync<ArrQueuePage>(connection, query.ToString(), cancellationToken);
+    }
+
     private async Task<T> GetAsync<T>(ArrConnection connection, string relative, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(connection, HttpMethod.Get, relative, null, cancellationToken).ConfigureAwait(false);
@@ -130,6 +186,38 @@ public sealed class ArrApi(IHttpClientFactory clients)
     private async Task SendOnlyAsync(ArrConnection connection, HttpMethod method, string relative, JsonNode? body, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(connection, method, relative, body, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<JsonObject> SendJsonAsync(ArrConnection connection, HttpMethod method, string relative, JsonNode body, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(connection, method, relative, body, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<JsonObject>(Json, cancellationToken).ConfigureAwait(false)
+                ?? throw new ArrApiException(ArrErrors.BadResponse, "The instance sent an empty answer.");
+        }
+        catch (JsonException e)
+        {
+            throw new ArrApiException(ArrErrors.BadResponse, "The instance sent an answer that is not *arr API v3 JSON.", e);
+        }
+    }
+
+    /// <summary>The validation message of a 400 (FluentValidation errors as a list of <c>errorMessage</c>), shortened.</summary>
+    private static async Task<string?> ReadDetailAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var messages = JsonNode.Parse(text) is JsonArray errors
+                ? errors.Select(e => (e as JsonObject)?["errorMessage"]?.GetValue<string>()).OfType<string>().ToList()
+                : [];
+            var detail = messages.Count > 0 ? string.Join("; ", messages) : text;
+            return string.IsNullOrWhiteSpace(detail) ? null : " " + (detail.Length > 300 ? detail[..300] : detail);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or HttpRequestException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Eine Anfrage samt Fehlerabbildung; die Antwort ist 2xx, der Aufrufer entsorgt sie.</summary>
@@ -163,7 +251,8 @@ public sealed class ArrApi(IHttpClientFactory clients)
         {
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 throw new ArrApiException(ArrErrors.Unauthorized, "The instance rejected the API key.");
-            throw new ArrApiException(ArrErrors.BadResponse, $"The instance answered {(int)response.StatusCode} for {method} {relative.Split('?')[0]}.")
+            var detail = response.StatusCode == HttpStatusCode.BadRequest ? await ReadDetailAsync(response, cancellationToken).ConfigureAwait(false) : null;
+            throw new ArrApiException(ArrErrors.BadResponse, $"The instance answered {(int)response.StatusCode} for {method} {relative.Split('?')[0]}.{detail}")
             {
                 HttpStatus = (int)response.StatusCode,
             };
@@ -205,10 +294,37 @@ public sealed record ArrSeries(int Id, string? Title, string? Path, ArrSeriesSta
     public bool Monitored { get; init; }
 
     public List<ArrSeason>? Seasons { get; init; }
+
+    public int QualityProfileId { get; init; }
 }
 
 /// <summary><c>SeasonResource</c> (Sonarr).</summary>
-public sealed record ArrSeason(int SeasonNumber, bool Monitored);
+public sealed record ArrSeason(int SeasonNumber, bool Monitored)
+{
+    public ArrSeasonStatistics? Statistics { get; init; }
+}
+
+/// <summary>
+/// <c>SeasonStatisticsResource</c> (Sonarr): <c>episodeCount</c> counts episodes that are monitored and aired, or have a
+/// file; <c>episodeFileCount</c> those with a file (<c>SeriesStatisticsRepository</c>, develop 5c6c271fda).
+/// </summary>
+public sealed record ArrSeasonStatistics(int EpisodeCount, int EpisodeFileCount);
+
+/// <summary><c>QueueResourcePagingResource</c>.</summary>
+public sealed record ArrQueuePage(int Page, int PageSize, int TotalRecords, List<ArrQueueRecord>? Records);
+
+/// <summary>
+/// <c>QueueResource</c>, only the read fields: Radarr <c>movieId</c>, Sonarr <c>seriesId</c>/<c>seasonNumber</c>, <c>size</c>
+/// and <c>sizeleft</c> in bytes, <c>estimatedCompletionTime</c>.
+/// </summary>
+public sealed record ArrQueueRecord(double Size, double Sizeleft, DateTimeOffset? EstimatedCompletionTime)
+{
+    public int? MovieId { get; init; }
+
+    public int? SeriesId { get; init; }
+
+    public int? SeasonNumber { get; init; }
+}
 
 /// <summary><c>EpisodeResource</c> (Sonarr), nur die gelesenen Felder.</summary>
 public sealed record ArrEpisode(int Id, int SeriesId, int SeasonNumber, int EpisodeNumber, bool Monitored, int EpisodeFileId);
@@ -235,4 +351,6 @@ public sealed record ArrMovie(int Id, string? Title, string? Path, bool HasFile,
     public string? ImdbId { get; init; }
 
     public bool Monitored { get; init; }
+
+    public int QualityProfileId { get; init; }
 }

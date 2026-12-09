@@ -137,7 +137,9 @@
         "sameAsAbove": "Same as above",
         "searchOnAdd": "Search on add",
         "oneQuality": "This instance already has a {{other}} target. It keeps only one quality of a title at a time: a request in the other quality for a title it already has changes that title’s quality profile.",
-        "save": "Save request target"
+        "save": "Save request target",
+        "tagRequestsWithUser": "Tag requests with the user",
+        "tagRequestsWithUserHint": "Sonarr/Radarr entries of requests sent through this request target get the tag snugshelf-<name>-<id> of the requesting user."
       }
     }
   }

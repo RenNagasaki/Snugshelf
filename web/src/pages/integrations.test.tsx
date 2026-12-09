@@ -420,6 +420,7 @@ function target(over: Partial<ArrRequestTargetView> = {}): ArrRequestTargetView 
     animeRootFolderPath: null,
     animeTags: [],
     searchOnAdd: true,
+    tagRequestsWithUser: false,
     version: 7,
     warnings: [],
     createdAt: '2026-12-07T00:00:00Z',
@@ -546,6 +547,7 @@ describe('request target editor', () => {
           animeRootFolderPath: null,
           animeTags: null,
           searchOnAdd: true,
+          tagRequestsWithUser: false,
           version: null,
         },
       },
@@ -617,6 +619,8 @@ describe('request target editor', () => {
     type('Target name', 'Anime', editor);
     fireEvent.change(within(editor).getByLabelText('Series type'), { target: { value: 'anime' } });
     fireEvent.click(within(editor).getByRole('checkbox', { name: 'Season folders' }));
+    expect(within(editor).getByRole<HTMLInputElement>('checkbox', { name: 'Tag requests with the user' }).checked).toBe(false);
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'Tag requests with the user' }));
     fireEvent.click(within(editor).getByRole('button', { name: 'Save request target' }));
 
     const alert = await within(editor).findByRole('alert');
@@ -640,6 +644,7 @@ describe('request target editor', () => {
           animeRootFolderPath: null,
           animeTags: [],
           searchOnAdd: true,
+          tagRequestsWithUser: true,
           version: 12,
         },
       },

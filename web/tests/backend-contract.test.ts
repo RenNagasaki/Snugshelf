@@ -10,6 +10,8 @@ interface Contract {
   cleanup: { errors: string[]; metadataErrors: string[]; librariesErrors: string[] };
   liveTv: { errors: string[] };
   playback: { errors: string[]; notices: string[]; reasons: string[] };
+  requests: { errors: string[]; notices: string[] };
+  users: { errors: string[] };
   cleanupVocabulary: { fields: { field: string; valueKind: string }[] };
 }
 
@@ -106,6 +108,16 @@ describe.each(languages)('locale %s against the backend contract', (language) =>
     const codes = [...contract.playback.errors, ...contract.playback.notices].map(stripPlayback);
     expect(exactKeys(child(child(player, 'errors'), 'playback'), codes)).toEqual([]);
     expect(exactKeys(child(child(player, 'playback'), 'reasons'), contract.playback.reasons)).toEqual([]);
+  });
+
+  it('requests.json holds exactly the media_request codes and the send notice', () => {
+    const codes = [...contract.requests.errors, ...contract.requests.notices];
+    expect(codes.every((code) => code.startsWith('media_request.'))).toBe(true);
+    expect(exactCodes(child(locale(language, 'requests.json'), 'errors'), codes)).toEqual([]);
+  });
+
+  it('users.json has the user codes of the request rights', () => {
+    expect(hasCodes(child(locale(language, 'users.json'), 'errors'), contract.users.errors)).toEqual([]);
   });
 });
 

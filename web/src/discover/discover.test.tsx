@@ -21,6 +21,8 @@ function entry(over: Partial<DiscoverEntry>): DiscoverEntry {
 
 type Call = { method: string; path: string; search: string; body: unknown };
 
+const lastList = (calls: readonly Call[]) => calls.filter((c) => c.path === '/api/v1/discover').at(-1);
+
 function renderAt(path: string, routes: Record<string, unknown>, calls: Call[]) {
   const fetch = async (request: Request) => {
     const url = new URL(request.url);
@@ -33,7 +35,7 @@ function renderAt(path: string, routes: Record<string, unknown>, calls: Call[]) 
   };
   const state: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
   const discover = createRoute({
     getParentRoute: () => rootRoute,
     path: '/discover',
@@ -92,7 +94,7 @@ describe('Discover (D127)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await waitFor(() => {
-      expect(calls.at(-1)?.search).toContain('page=2');
+      expect(lastList(calls)?.search).toContain('page=2');
     });
 
     fireEvent.click(within(screen.getByRole('group', { name: 'Category' })).getByRole('button', { name: 'Anime' }));
@@ -102,9 +104,9 @@ describe('Discover (D127)', () => {
     expect(within(screen.getByRole('group', { name: 'List' })).getByRole('button', { name: 'On the air' })).toBeDefined();
     fireEvent.click(within(screen.getByRole('group', { name: 'Kind' })).getByRole('button', { name: 'Films' }));
     await waitFor(() => {
-      expect(calls.at(-1)?.search).toContain('category=anime');
+      expect(lastList(calls)?.search).toContain('category=anime');
     });
-    expect(new URLSearchParams(calls.at(-1)?.search).get('kind')).toBe('movie');
+    expect(new URLSearchParams(lastList(calls)?.search).get('kind')).toBe('movie');
   });
 
   it('marks a title outside the shelf as a wish and a title on the shelf at its item', async () => {

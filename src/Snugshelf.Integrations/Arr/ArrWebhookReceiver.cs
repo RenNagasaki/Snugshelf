@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 
 namespace Snugshelf.Integrations.Arr;
@@ -21,6 +22,10 @@ public sealed record ArrWebhookOutcome(string EventType, int Folders, int Ignore
 /// lies under a folder of any library of the instance's kind (kind from the library type handler, never clips, never a
 /// library with <c>DeletingAt</c>); there is no library link any more.
 /// </para>
+/// <para>
+/// <c>Grab</c> and <c>Download</c> of a known instance trigger the request sync (<see cref="IRequestSync.Trigger"/>, D146);
+/// <c>Grab</c> scans nothing.
+/// </para>
 /// </summary>
 public sealed partial class ArrWebhookReceiver(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -28,12 +33,16 @@ public sealed partial class ArrWebhookReceiver(
     ArrLibraryFolders libraries,
     IPathMapper mapper,
     ArrScanDebouncer debouncer,
+    IRequestSync requestSync,
     ILogger<ArrWebhookReceiver> logger)
 {
     private static readonly HashSet<string> Handled = new(StringComparer.OrdinalIgnoreCase)
     {
         "Download", "Rename", "EpisodeFileDelete", "MovieFileDelete", "SeriesDelete", "MovieDelete",
     };
+
+    /// <summary>Events that start the request sync early (D146): a grab starts a download, a download import ends one.</summary>
+    private static readonly HashSet<string> RequestEvents = new(StringComparer.OrdinalIgnoreCase) { "Grab", "Download" };
 
     private static readonly HashSet<string> WholeFolder = new(StringComparer.OrdinalIgnoreCase) { "SeriesDelete", "MovieDelete" };
 
@@ -42,7 +51,7 @@ public sealed partial class ArrWebhookReceiver(
         var eventType = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("eventType", out var type) && type.ValueKind == JsonValueKind.String
             ? type.GetString() ?? string.Empty
             : string.Empty;
-        if (!Handled.Contains(eventType))
+        if (!Handled.Contains(eventType) && !RequestEvents.Contains(eventType))
             return new ArrWebhookOutcome(eventType, 0, 0);
 
         IReadOnlyList<PathMapping> mappings;
@@ -51,6 +60,10 @@ public sealed partial class ArrWebhookReceiver(
         {
             var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken).ConfigureAwait(false);
             if (instance is null)
+                return new ArrWebhookOutcome(eventType, 0, 0);
+            if (RequestEvents.Contains(eventType))
+                requestSync.Trigger();
+            if (!Handled.Contains(eventType))
                 return new ArrWebhookOutcome(eventType, 0, 0);
             mappings = connections.Connect(instance).Mappings;
             var all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);

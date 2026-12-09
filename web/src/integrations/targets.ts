@@ -76,12 +76,13 @@ export interface TargetDraft {
   readonly animeRootFolderPath: string;
   readonly animeTags: readonly number[];
   readonly searchOnAdd: boolean;
+  readonly tagRequestsWithUser: boolean;
 }
 
 const idText = (id: number | string | null | undefined) => (id === null || id === undefined ? '' : String(id));
 const ids = (list: readonly (number | string)[]) => list.map(Number);
 
-/** A new target starts with the server defaults (`released`, `standard`, season folders and search on add on). */
+/** A new target starts with the server defaults (`released`, `standard`, season folders and search on add on, user tag off). */
 export function targetDraftFrom(target: ArrRequestTargetView | undefined): TargetDraft {
   return {
     name: target?.name ?? '',
@@ -97,6 +98,7 @@ export function targetDraftFrom(target: ArrRequestTargetView | undefined): Targe
     animeRootFolderPath: target?.animeRootFolderPath ?? '',
     animeTags: ids(target?.animeTags ?? []),
     searchOnAdd: target?.searchOnAdd ?? true,
+    tagRequestsWithUser: target?.tagRequestsWithUser ?? false,
   };
 }
 
@@ -162,6 +164,7 @@ export function toTargetInput(draft: TargetDraft, kind: ArrKind, version: number
     animeRootFolderPath: sonarr && draft.animeRootFolderPath.trim() !== '' ? draft.animeRootFolderPath.trim() : null,
     animeTags: sonarr ? [...draft.animeTags] : null,
     searchOnAdd: draft.searchOnAdd,
+    tagRequestsWithUser: draft.tagRequestsWithUser,
     version,
   };
 }

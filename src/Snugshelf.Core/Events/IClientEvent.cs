@@ -70,4 +70,7 @@ public static class ClientEventTypes
 
     /// <summary>Channel or its programs changed, or channel removed (M6). Whoever may see it (<c>ChannelAccess</c>); <c>removed</c> to who saw it before.</summary>
     public const string Channel = "channel";
+
+    /// <summary>A media request was created, changed status or was cancelled (D146). The owner and admins.</summary>
+    public const string RequestChanged = "request-changed";
 }

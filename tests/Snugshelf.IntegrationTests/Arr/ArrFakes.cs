@@ -88,6 +88,8 @@ internal sealed class FakeArrHandler : HttpMessageHandler
             throw new HttpRequestException("Connection refused");
         if (!request.Headers.TryGetValues("X-Api-Key", out var keys) || keys.Single() != ApiKey)
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        if (path == "/api/v3/tag" && string.IsNullOrEmpty(uri.Query))
+            return TagsOf(uri.Host, app).Handle(logged);
         var hostScenario = Scenarios.TryGetValue(uri.Host, out var own) ? own : Scenario;
         if (hostScenario is { } scenario && !SharedResources.Contains(path))
             return scenario.Intercept?.Invoke(logged) ?? scenario.Handle(logged);
@@ -117,6 +119,11 @@ internal sealed class FakeArrHandler : HttpMessageHandler
             Content = new StringContent(ArrFixtures.Read(fixture), Encoding.UTF8, "application/json"),
         };
     }
+
+    private readonly ConcurrentDictionary<string, FakeArrTags> _tags = new(StringComparer.Ordinal);
+
+    /// <summary>Tags per host, starting from <c>{app}-tag.json</c>; <c>POST tag</c> adds to them (D146 user tags).</summary>
+    public FakeArrTags TagsOf(string host, string app) => _tags.GetOrAdd(host, _ => new FakeArrTags(ArrFixtures.Read($"{app}-tag.json")));
 
     /// <summary>Answered from the top-level fixtures even when a scenario serves the host.</summary>
     private static readonly HashSet<string> SharedResources =
@@ -225,6 +232,8 @@ internal sealed class FakeArrScenario
             var resource = segments[2];
             int? id = segments.Length > 3 && int.TryParse(segments[3], out var n) ? n : null;
             var query = System.Web.HttpUtility.ParseQueryString(request.Query);
+            if (RequestRoute(request, segments, query) is { } answer)
+                return answer;
             return (request.App, resource, request.Method.Method, id) switch
             {
                 ("radarr", "movie", "GET", null) => Ok(WithMovieFile(Filter(Movies, "tmdbId", query["tmdbId"]))),
@@ -245,6 +254,168 @@ internal sealed class FakeArrScenario
                 _ => Status(HttpStatusCode.NotFound),
             };
         }
+    }
+
+    /// <summary>Lookup results for titles not in the instance (D146); a missing one is made up from the id.</summary>
+    public JsonArray Lookups { get; } = [];
+
+    /// <summary>Records of <c>GET queue</c> (Radarr <c>movieId</c>, Sonarr <c>seriesId</c>, <c>size</c>, <c>sizeleft</c>).</summary>
+    public JsonArray Queue { get; } = [];
+
+    /// <summary>Bodies of <c>POST command</c>.</summary>
+    public JsonArray Commands { get; } = [];
+
+    /// <summary><c>POST movie</c>/<c>POST series</c> answers 400 with a validation error and adds nothing.</summary>
+    public bool RefuseCreate { get; set; }
+
+    /// <summary><c>POST movie</c>/<c>POST series</c> adds the entry, then the call times out (the sender must find it again).</summary>
+    public bool TimeoutAfterCreate { get; set; }
+
+    private int _nextId = 9000;
+
+    private HttpResponseMessage? RequestRoute(ArrRequest request, string[] segments, System.Collections.Specialized.NameValueCollection query) =>
+        (request.App, request.Method.Method, segments[2..]) switch
+        {
+            ("radarr", "GET", ["movie", "lookup", "tmdb"]) when query["tmdbId"] is { } tmdb => Ok(LookupMovie(tmdb)),
+            ("sonarr", "GET", ["series", "lookup"]) when query["term"] is { } term && term.StartsWith("tvdb:", StringComparison.Ordinal) =>
+                Ok(LookupSeries(term["tvdb:".Length..])),
+            ("radarr", "POST", ["movie"]) => Create(Movies, request.Body, movie: true),
+            ("sonarr", "POST", ["series"]) => Create(Series, request.Body, movie: false),
+            ("radarr", "PUT", ["movie", "editor"]) => Editor(Movies, request.Body, "movieIds"),
+            ("sonarr", "PUT", ["series", "editor"]) => Editor(Series, request.Body, "seriesIds"),
+            ("sonarr", "POST", ["seasonpass"]) => SeasonPass(request.Body),
+            (_, "POST", ["command"]) => Command(request.Body),
+            ("radarr", "GET", ["queue"]) => QueuePage(query, "movieId", "movieIds"),
+            ("sonarr", "GET", ["queue"]) => QueuePage(query, "seriesId", "seriesIds"),
+            _ => null,
+        };
+
+    /// <summary>Radarr <c>movie/lookup/tmdb</c>: one resource, with the id when the instance has the movie.</summary>
+    private JsonNode LookupMovie(string tmdbId)
+    {
+        if (Movies.FirstOrDefault(m => m!["tmdbId"]?.ToString() == tmdbId) is { } existing)
+            return existing.DeepClone();
+        return Lookups.FirstOrDefault(m => m!["tmdbId"]?.ToString() == tmdbId)?.DeepClone()
+            ?? new JsonObject { ["title"] = $"Movie {tmdbId}", ["tmdbId"] = int.Parse(tmdbId, System.Globalization.CultureInfo.InvariantCulture), ["year"] = 2020, ["titleSlug"] = tmdbId, ["images"] = new JsonArray() };
+    }
+
+    /// <summary>Sonarr <c>series/lookup?term=tvdb:</c>: a list, the existing series with its id first.</summary>
+    private JsonArray LookupSeries(string tvdbId)
+    {
+        if (Series.FirstOrDefault(s => s!["tvdbId"]?.ToString() == tvdbId) is { } existing)
+            return [existing.DeepClone()];
+        if (Lookups.FirstOrDefault(s => s!["tvdbId"]?.ToString() == tvdbId) is { } known)
+            return [known.DeepClone()];
+        return [new JsonObject
+        {
+            ["title"] = $"Series {tvdbId}", ["tvdbId"] = int.Parse(tvdbId, System.Globalization.CultureInfo.InvariantCulture), ["year"] = 2020,
+            ["titleSlug"] = tvdbId, ["images"] = new JsonArray(),
+            ["seasons"] = new JsonArray(Enumerable.Range(0, 3).Select(n => (JsonNode)new JsonObject { ["seasonNumber"] = n, ["monitored"] = false }).ToArray()),
+        }];
+    }
+
+    private HttpResponseMessage Create(JsonArray list, string? body, bool movie)
+    {
+        if (RefuseCreate)
+        {
+            var error = new JsonArray(new JsonObject { ["propertyName"] = "RootFolderPath", ["errorMessage"] = "Invalid Path" });
+            return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(error.ToJsonString(), Encoding.UTF8, "application/json") };
+        }
+        var entry = JsonNode.Parse(body ?? "{}")!.AsObject();
+        entry["id"] = ++_nextId;
+        if (movie)
+        {
+            entry["hasFile"] = false;
+            entry["movieFileId"] = 0;
+        }
+        list.Add(entry);
+        if (TimeoutAfterCreate)
+            throw new TaskCanceledException("Timeout after create", new TimeoutException());
+        return Ok(entry.DeepClone(), HttpStatusCode.Created);
+    }
+
+    /// <summary><c>PUT movie/editor</c>, <c>PUT series/editor</c>: only the fields in the body, tags per <c>applyTags</c>.</summary>
+    private HttpResponseMessage Editor(JsonArray list, string? body, string idsField)
+    {
+        var edit = JsonNode.Parse(body ?? "{}")!.AsObject();
+        var ids = edit[idsField]!.AsArray().Select(i => (int)i!).ToHashSet();
+        var changed = new JsonArray();
+        foreach (var entry in list.Where(e => ids.Contains((int)e!["id"]!)))
+        {
+            foreach (var (key, value) in edit)
+            {
+                if (key is "tags" or "applyTags" || key == idsField || value is null)
+                    continue;
+                entry![key] = value.DeepClone();
+            }
+            if (edit["tags"] is JsonArray tags)
+                entry!["tags"] = ApplyTags(entry["tags"] as JsonArray, tags, (string?)edit["applyTags"] ?? "add");
+            changed.Add(entry!.DeepClone());
+        }
+        return Ok(changed, HttpStatusCode.Accepted);
+    }
+
+    private static JsonArray ApplyTags(JsonArray? current, JsonArray tags, string mode)
+    {
+        var now = (current ?? []).Select(t => (int)t!).ToList();
+        var given = tags.Select(t => (int)t!).ToList();
+        var result = mode switch
+        {
+            "replace" => given,
+            "remove" => now.Except(given).ToList(),
+            _ => now.Union(given).ToList(),
+        };
+        return new JsonArray(result.Select(t => (JsonNode)t).ToArray());
+    }
+
+    /// <summary><c>POST seasonpass</c>: series monitored flag and the listed seasons' flags.</summary>
+    private HttpResponseMessage SeasonPass(string? body)
+    {
+        var pass = JsonNode.Parse(body ?? "{}")!;
+        foreach (var item in pass["series"]!.AsArray())
+        {
+            var series = Series.FirstOrDefault(s => (int)s!["id"]! == (int)item!["id"]!);
+            if (series is null)
+                return Status(HttpStatusCode.NotFound);
+            if (item!["monitored"] is { } monitored)
+                series["monitored"] = monitored.DeepClone();
+            foreach (var season in item["seasons"]?.AsArray() ?? [])
+            {
+                var number = (int)season!["seasonNumber"]!;
+                var seasons = series["seasons"] as JsonArray ?? [];
+                var own = seasons.FirstOrDefault(s => (int)s!["seasonNumber"]! == number);
+                if (own is null)
+                    seasons.Add(new JsonObject { ["seasonNumber"] = number, ["monitored"] = (bool)season["monitored"]! });
+                else
+                    own["monitored"] = (bool)season["monitored"]!;
+                series["seasons"] = seasons;
+            }
+        }
+        return Status(HttpStatusCode.Accepted);
+    }
+
+    private HttpResponseMessage Command(string? body)
+    {
+        var command = JsonNode.Parse(body ?? "{}")!.AsObject();
+        Commands.Add(command.DeepClone());
+        return Ok(new JsonObject { ["id"] = ++_nextId, ["name"] = command["name"]?.DeepClone(), ["status"] = "queued" }, HttpStatusCode.Created);
+    }
+
+    /// <summary>Paged <c>GET queue</c> as in the spec: <c>page</c>, <c>pageSize</c>, an id filter, <c>totalRecords</c> and <c>records</c>.</summary>
+    private HttpResponseMessage QueuePage(System.Collections.Specialized.NameValueCollection query, string idField, string filterParameter)
+    {
+        var page = int.TryParse(query["page"], out var p) && p > 0 ? p : 1;
+        var size = int.TryParse(query["pageSize"], out var s) && s > 0 ? s : 10;
+        var filter = query.GetValues(filterParameter)?.SelectMany(v => v.Split(',')).Select(v => int.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToHashSet();
+        var records = Queue.Where(r => filter is null || filter.Contains((int)r![idField]!)).ToList();
+        var answer = new JsonObject
+        {
+            ["page"] = page,
+            ["pageSize"] = size,
+            ["totalRecords"] = records.Count,
+            ["records"] = new JsonArray(records.Skip((page - 1) * size).Take(size).Select(r => r!.DeepClone()).ToArray()),
+        };
+        return Ok(answer);
     }
 
     /// <summary>Ersetzt die Sonarr-Datei <paramref name="oldId"/> durch <paramref name="replacement"/> (Upgrade): Zustand, Episoden und Platte.</summary>
@@ -337,4 +508,49 @@ internal sealed class FakeArrScenario
         new(status) { Content = new StringContent(node.ToJsonString(), Encoding.UTF8, "application/json") };
 
     private static HttpResponseMessage Status(HttpStatusCode status) => new(status);
+}
+
+/// <summary>
+/// Tags of one fake instance. <c>POST tag</c> refuses a label outside <c>^[a-z0-9-]+$</c> with 400 (Sonarr/Radarr
+/// <c>TagController</c> validator) and returns the existing tag for a known label.
+/// </summary>
+internal sealed partial class FakeArrTags(string initial)
+{
+    private readonly Lock _gate = new();
+    private readonly JsonArray _tags = JsonNode.Parse(initial)!.AsArray();
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9-]+$")]
+    private static partial System.Text.RegularExpressions.Regex Label();
+
+    public IReadOnlyList<string> Labels
+    {
+        get
+        {
+            lock (_gate)
+                return [.. _tags.Select(t => (string)t!["label"]!)];
+        }
+    }
+
+    public HttpResponseMessage Handle(ArrRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        lock (_gate)
+        {
+            if (request.Method == HttpMethod.Get)
+                return Json(_tags.DeepClone(), HttpStatusCode.OK);
+            if (request.Method != HttpMethod.Post)
+                return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
+            var label = (string?)JsonNode.Parse(request.Body ?? "{}")?["label"];
+            if (label is null || !Label().IsMatch(label))
+                return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            if (_tags.FirstOrDefault(t => (string)t!["label"]! == label) is { } existing)
+                return Json(existing.DeepClone(), HttpStatusCode.Created);
+            var tag = new JsonObject { ["id"] = _tags.Select(t => (int)t!["id"]!).DefaultIfEmpty(0).Max() + 1, ["label"] = label };
+            _tags.Add(tag);
+            return Json(tag.DeepClone(), HttpStatusCode.Created);
+        }
+    }
+
+    private static HttpResponseMessage Json(JsonNode node, HttpStatusCode status) =>
+        new(status) { Content = new StringContent(node.ToJsonString(), Encoding.UTF8, "application/json") };
 }

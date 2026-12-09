@@ -129,7 +129,7 @@ function TargetForm({
   const queries = useQueryClient();
   const [draft, setDraft] = useState<TargetDraft>(() => targetDraftFrom(target));
   const [submitted, setSubmitted] = useState(false);
-  const ids = { name: useId(), quality: useId(), isDefault: useId(), isDefaultHint: useId(), needsTest: useId(), seasonFolders: useId(), searchOnAdd: useId() };
+  const ids = { name: useId(), quality: useId(), isDefault: useId(), isDefaultHint: useId(), needsTest: useId(), seasonFolders: useId(), searchOnAdd: useId(), tagUser: useId(), tagUserHint: useId() };
   const kind = instanceKind(instance);
   const sonarr = kind === 'sonarr';
   const ready = tested !== undefined;
@@ -293,6 +293,17 @@ function TargetForm({
       <div className="field arr-switch">
         <input id={ids.searchOnAdd} type="checkbox" checked={draft.searchOnAdd} onChange={(e) => { set({ searchOnAdd: e.target.checked }); }} />
         <label htmlFor={ids.searchOnAdd}>{t('admin.integrations.targets.searchOnAdd')}</label>
+      </div>
+      <div className="field arr-switch">
+        <input
+          id={ids.tagUser}
+          type="checkbox"
+          checked={draft.tagRequestsWithUser}
+          aria-describedby={ids.tagUserHint}
+          onChange={(e) => { set({ tagRequestsWithUser: e.target.checked }); }}
+        />
+        <label htmlFor={ids.tagUser}>{t('admin.integrations.targets.tagRequestsWithUser')}</label>
+        <p id={ids.tagUserHint} className="hint">{t('admin.integrations.targets.tagRequestsWithUserHint')}</p>
       </div>
       {serverField === null && <ErrorText error={save.error} />}
       <div className="actions">

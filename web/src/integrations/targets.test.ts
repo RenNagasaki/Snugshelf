@@ -34,6 +34,7 @@ function target(over: Partial<ArrRequestTargetView> = {}): ArrRequestTargetView 
     animeRootFolderPath: null,
     animeTags: [],
     searchOnAdd: true,
+    tagRequestsWithUser: false,
     version: 2,
     warnings: [],
     createdAt: '2026-12-07T00:00:00Z',
@@ -149,6 +150,7 @@ describe('toTargetInput', () => {
       animeRootFolderPath: null,
       animeTags: null,
       searchOnAdd: true,
+      tagRequestsWithUser: false,
       version: null,
     });
   });
@@ -171,7 +173,7 @@ describe('toTargetInput', () => {
   });
 
   it('a stored target round-trips into the same values', () => {
-    const stored = target({ kind: 'sonarr', minimumAvailability: null, seriesType: 'daily', seasonFolders: false, animeQualityProfileId: 6, animeRootFolderPath: '/anime', animeTags: [2], tags: [1] });
+    const stored = target({ kind: 'sonarr', minimumAvailability: null, seriesType: 'daily', seasonFolders: false, animeQualityProfileId: 6, animeRootFolderPath: '/anime', animeTags: [2], tags: [1], tagRequestsWithUser: true });
     expect(toTargetInput(targetDraftFrom(stored), 'sonarr', stored.version)).toEqual({
       name: 'Movies HD',
       is4K: false,
@@ -186,6 +188,7 @@ describe('toTargetInput', () => {
       animeRootFolderPath: '/anime',
       animeTags: [2],
       searchOnAdd: true,
+      tagRequestsWithUser: true,
       version: 2,
     });
   });

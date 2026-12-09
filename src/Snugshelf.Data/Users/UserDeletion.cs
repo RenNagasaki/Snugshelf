@@ -49,6 +49,7 @@ public static class CoreUserDeletionSteps
         new Import.ImportUserDeletionStep(),
         new Playlists.PlaylistUserDeletionStep(),
         new Playlists.WatchlistWishUserDeletionStep(),
+        new Requests.RequestUserDeletionStep(),
     ];
 
     /// <summary>

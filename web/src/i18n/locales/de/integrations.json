@@ -137,7 +137,9 @@
         "sameAsAbove": "Wie oben",
         "searchOnAdd": "Beim Hinzufügen suchen",
         "oneQuality": "Diese Instanz hat schon ein Ziel in {{other}}. Sie hält von einem Titel immer nur eine Qualität: Eine Anfrage in der anderen Qualität für einen Titel, den sie schon hat, ändert dessen Qualitätsprofil.",
-        "save": "Anfrageziel speichern"
+        "save": "Anfrageziel speichern",
+        "tagRequestsWithUser": "Anfragen mit dem Benutzer taggen",
+        "tagRequestsWithUserHint": "Einträge in Sonarr/Radarr, die über dieses Anfrageziel angefragt werden, bekommen das Tag snugshelf-<name>-<id> des anfragenden Benutzers."
       }
     }
   }

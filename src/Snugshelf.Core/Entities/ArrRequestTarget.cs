@@ -47,6 +47,9 @@ public sealed class ArrRequestTarget : Entity, IVersioned
 
     public bool SearchOnAdd { get; set; } = true;
 
+    /// <summary>Adds the requesting user's tag to the *arr entry (D146, <c>RequestTagLabel</c>).</summary>
+    public bool TagRequestsWithUser { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public long Version { get; set; }

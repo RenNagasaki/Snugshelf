@@ -30,6 +30,14 @@ Read before working here: ARCHITECTURE section 5 "Implementation (M1 wave 1)", D
 ## Watchlist, playlists, cast, theme music (D122 to D125)
 - Before working on `WatchlistHub`, `ItemService.PlayTarget.cs` or `Playlists/` read `Playlists/CLAUDE.md` there, for credits, `People/` or `Themes/` read `People/CLAUDE.md` there.
 
+## Requests: titles, availability, auto watchlist (M7, plan `m7-requests` T4, D146)
+- `Discover/DiscoverTitles` (`IDiscoverTitles`): `TmdbClient.GetTitleAsync` (detail with `seasons`, `external_ids` tvdb for shows, genres and original language for the anime rule) and `GetAiredEpisodesAsync` (season detail, episodes with air date <= today; a season with air date in the future, none or 0 episodes needs no call). Server language, both cached 30 min in memory like the Discover lists. Bad id 400 `discover.id_invalid`, 404 `discover.not_found`, TMDB down 503 `metadata.provider_unavailable`.
+- `Discover/LocalTitles.ReadAsync`: presence of many titles with a fixed query set (top items by tmdb id, movie versions, episodes, episode versions; episodes and their versions join the `VisibleItemsFor` query instead of id lists), duplicates in several libraries merged per (season, episode); `OpenRequestsAsync` reads open requests of any user. `LocalTitle.Presence`: movie by any version, show with aired episodes per listed season (exact rule, title full only when every listed season is), without them the card rule. 4K = `VideoQuality.Is4K`, a version without dimensions is standard.
+- `Discover/DiscoverStates` (pure): card state, and for `GET /discover/{kind}/{tmdbId}` the title over seasons > 0 with aired episodes plus each season with only the requests that list it. Shared instance rule and precedence come from Core `RequestAvailability.Of`.
+- `DiscoverService`: `DiscoverEntry.Availability` on list pages and wishes (test `A_discover_page_of_30_titles_runs_as_many_queries_as_a_page_of_3`), `TitleAsync` (detail with `RequestRightsView`: rights from `RequestRights` with the effective role, quota remaining from the user's requests, default request target per quality), and `IWatchlistWriter.AddAsync` on the D127 paths (item mark or wish, an existing one stays).
+- `Discover/RequestAvailabilityCheck` (`IRequestAvailabilityCheck`): a `null` viewer is the system view `VisibleItemsFor(ItemViewer.Admin(Guid.Empty))` (every library not being deleted), so it needs no row in `ItemVisibilityTests`.
+- Registered in `MetadataModule` together with `IDiscoverPosterUrls` (`Discover/DiscoverPosterUrls`, poster URL signing for the request views of Integrations), `IRequestDownloads` comes from Integrations. Tests `Metadata.Tests/DiscoverStatesTests`, `DiscoverTitleTmdbTests`, `IntegrationTests/Metadata/DiscoverTests` (both providers).
+
 ## Reactivation and merging versions
 - Moved to `Refresh/CLAUDE.md` (D67, D75, D79): read it there before working on `MetadataRefresher.Reactivation.cs`, `MetadataRefresher.Versions.cs` or `MergeAsync`.
 

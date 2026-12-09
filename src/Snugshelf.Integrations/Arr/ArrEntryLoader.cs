@@ -49,6 +49,20 @@ public sealed class ArrEntryLoader(ArrApi api, IPathMapper mapper)
         }
     }
 
+    /// <summary>
+    /// The same bulk call as resources (request sync, D146): Radarr movies with <c>hasFile</c>, Sonarr series with season
+    /// statistics. Throws <see cref="ArrApiException"/>, also for an unreadable key.
+    /// </summary>
+    public async Task<ArrBulkEntries> LoadResourcesAsync(ArrInstanceConnection instance, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+        if (instance.Connection is not { } connection)
+            throw new ArrApiException(ArrErrors.ApiKeyUnreadable, "The stored API key cannot be decrypted.");
+        return instance.Instance.Kind == ArrKind.Radarr
+            ? new ArrBulkEntries(await api.GetMoviesAsync(connection, cancellationToken).ConfigureAwait(false), [])
+            : new ArrBulkEntries([], await api.GetSeriesAsync(connection, cancellationToken).ConfigureAwait(false));
+    }
+
     /// <summary>Sonarr episode files of one series, placed like the entries. Throws <see cref="ArrApiException"/>.</summary>
     public async Task<IReadOnlyList<ArrFile>> LoadEpisodeFilesAsync(
         ArrInstanceConnection instance, int seriesId, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
@@ -89,6 +103,9 @@ public sealed class ArrEntryLoader(ArrApi api, IPathMapper mapper)
     private ArrFile ToFile(ArrMediaFile file, int ownerId, ArrInstanceConnection instance, IReadOnlyList<string> libraryFolders) =>
         new(file.Id, ownerId, file.Path, Place(file.Path, instance, libraryFolders), file.Size, file.SeasonNumber);
 }
+
+/// <summary>One bulk call of an instance as resources: movies of Radarr or series of Sonarr.</summary>
+public sealed record ArrBulkEntries(IReadOnlyList<ArrMovie> Movies, IReadOnlyList<ArrSeries> Series);
 
 /// <summary>*arr resources as <see cref="ArrEntryIds"/>: external ids 0 or empty become <c>null</c>.</summary>
 internal static class ArrEntries

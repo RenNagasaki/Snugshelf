@@ -5,6 +5,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Events;
 
@@ -220,6 +221,7 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.CleanupCandidate, true, false)]
     [InlineData(ClientEventTypes.CleanupRun, true, false)]
     [InlineData(ClientEventTypes.Channel, true, false)]
+    [InlineData(ClientEventTypes.RequestChanged, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -266,6 +268,16 @@ public sealed class PlaybackEventVisibilityTests
         Assert.True(_visibility.CanSee(Owner, session));
         Assert.True(_visibility.CanSee(Admin, session));
         Assert.False(_visibility.CanSee(Other, session));
+    }
+
+    [Fact]
+    public void Request_events_go_to_the_owner_and_admins()
+    {
+        var request = new RequestChangedClientEvent(Owner.UserId, Guid.CreateVersion7(), "sent");
+
+        Assert.True(_visibility.CanSee(Owner, request));
+        Assert.True(_visibility.CanSee(Admin, request));
+        Assert.False(_visibility.CanSee(Other, request));
     }
 
     [Fact]

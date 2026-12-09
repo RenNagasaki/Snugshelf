@@ -279,6 +279,23 @@ rule that depends on *arr into DryRun once.
 - [ ] By hand on the first `:edge` with this migration: every armed rule with `DeleteViaArr` or `inArrMonitored` is in DryRun with reason `cleanup.rule.arr_changed` and one admin notice per rule; a restart does not reset rules armed again afterwards
 - [ ] Rollback known, not exercised: `Down` cannot restore the library links; going back = pin the old digest + `db restore` of the backup the start wrote before the migration (a `pre-restore` archive of the current state is written by the restore)
 
+## 15. Requests from Discover into Sonarr/Radarr (plan `m7-requests`, D146)
+
+What goes live on `:edge`: requests from Discover cards and from the movie/series page (standard and 4K, seasons),
+the approval queue `/admin/requests`, "Meine Anfragen" `/requests`, request rights and quotas on the users page, the
+user tag switch per request target, the status per quality on Discover and the item page, and the timer
+`request-sync`, which writes to Sonarr/Radarr only for approved requests. Migration `AddMediaRequests` adds the table
+and the user columns and gives every non-guest `canRequest` (after going live only reversible by a restore).
+
+- [ ] Automated tests green in a pipeline of the merged commit: `RequestFlowTests`, `RequestRightsTests`, `RequestConcurrencyTests`, `RequestSyncTests`, `ArrRequestSenderTests`, `MediaRequestMigrationTests`, `RequestExportTests`, `UserRequestRightsTests`, `UserDeletionTableTests`, `DiscoverTests` (all both providers), Core `RequestRightsTests`, `RequestSeasonsTests`, `RequestAvailabilityTests`, `RequestTagLabelTests`, `RequestLockKeysTests`, `VideoQualityTests`, `RequestSyncRulesTests`, `DiscoverStatesTests`, `DiscoverTitleTmdbTests`, `EventHubTests`, `EventFormatTests`, `WebContractTests`, web `requests` (`model`, `dialog`, `pages`), `discover.test.tsx`, `users.test.tsx`, `integrations.test.tsx`, `targets.test.ts`
+- [ ] By hand on the first `:edge` with this migration: existing users (not guests) have "Anfragen" on, guests off; no admin notice and no *arr call without a request
+- [ ] By hand on `:edge` against Radarr v5: a movie request with auto-approve lands in Radarr with the default request target's profile, root folder and tags; without auto-approve it waits in the queue and is sent on approval
+- [ ] By hand on `:edge`: a 4K request on a separate 4K instance goes only there
+- [ ] By hand on `:edge` against Sonarr v4: a series request for seasons 1 and 3; Sonarr shows exactly those seasons monitored and the episodes of season 2 unmonitored
+- [ ] By hand on `:edge`: a running download shows "downloading" with progress on Discover and in "Meine Anfragen", and the request turns available after the scan
+- [ ] By hand on `:edge`: with "tag requests with the user" the entry carries `snugshelf-<name>-<8 hex>` in *arr
+- [ ] Rollback known, not exercised: going back = pin the old digest + `db restore` of the backup the start wrote before the migration; entries already sent stay in *arr
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.
@@ -288,7 +305,7 @@ Who reads and writes what from the rollout on. There is no Snugshelf "old" (empt
 | Snugshelf -> media | all library folders (scan, ffprobe, playback) | nothing: mounts read-only, file actions cannot be armed there | `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions` | First scan and ffprobe read from the same disks as Plex: start the first scan outside peak hours |
 | Snugshelf -> Plex | libraries, history, `/status/sessions`, accounts via plex.tv, only `GET` | nothing | `PlexReadOnlyTests` (section 5, not yet run on the state) | The Plex token has full rights, Snugshelf stores it. Before creating the source the test must be green in the pipeline of the candidate |
 | Plex -> media | as before | as before | - | `.snugshelf-trash` appears only with `MoveToTrash`, never in DryRun |
-| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored`, one bulk list per instance for ownership (D145), profiles, root folders and tags for request targets | only `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaArr`) through the owning instance, never in DryRun | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`, `DeleteViaArrOwnershipTests.A_version_in_a_shared_folder_is_deleted_and_unmonitored_only_through_its_owner` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
+| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored`, one bulk list per instance for ownership (D145), profiles, root folders and tags for request targets, lookup and the download queue for requests (D146) | `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaArr`) through the owning instance, never in DryRun; for approved requests only: add, field-level monitor/profile edits (`movie/editor`, `series/editor`, `seasonpass`, `episode/monitor`), searches and tags (`ArrRequestSender`) | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `ArrRequestSenderTests` and `RequestConcurrencyTests` (exact request logs per send), `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`, `DeleteViaArrOwnershipTests.A_version_in_a_shared_folder_is_deleted_and_unmonitored_only_through_its_owner` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
 | Sonarr/Radarr -> Snugshelf | - | webhook (in addition to the Plex connector) | `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored` | If Snugshelf is not reachable, *arr reports the connector as faulty. This does not touch the Plex connector (check by hand when creating it) |
 | existing deletion tool -> media | - | keeps deleting | Scan: `CleanupScanTests.Self_deleted_files_are_removed_at_once_without_mass_loss`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change` | Snugshelf sees deletions as `MissingSince`. A large wave of deletions can trigger the mass-loss protection (scan aborts without change, admin notice) |
 | GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |

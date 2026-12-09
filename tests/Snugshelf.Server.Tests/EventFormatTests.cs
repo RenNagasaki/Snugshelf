@@ -8,6 +8,7 @@ using Snugshelf.Core.Import;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
 using Snugshelf.Server.Events;
 using Snugshelf.Server.Jobs;
 
@@ -77,6 +78,9 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
             new ChannelClientEvent(A, ChannelChange.Removed, null,
                 new ChannelAudience(B, ChannelVisibility.Selected, new HashSet<Guid> { C }, 12, true, false, new HashSet<Guid> { D })),
             """{"type":"channel","channelId":"0193a1b2-0000-7000-8000-00000000000a","change":"removed"}"""),
+        [ClientEventTypes.RequestChanged] = (
+            new RequestChangedClientEvent(A, B, RequestChangedClientEvent.Cancelled),
+            """{"requestId":"0193a1b2-0000-7000-8000-00000000000b","userId":"0193a1b2-0000-7000-8000-00000000000a","status":"cancelled"}"""),
     };
 
     public static TheoryData<string> Types => [.. Cases.Keys];

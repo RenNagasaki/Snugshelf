@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Users;
@@ -18,6 +19,8 @@ public sealed record InviteRequest(string? Role, bool IsGuest, int? MaxAge, IRea
 /// Limits der Wiedergabe (D30, D39): <c>maxStreams</c>, <c>maxTranscodes</c>, <c>maxRemoteBitrate</c> (bit/s), 0 = unbegrenzt,
 /// negativ → 400 (D81 M-7). <c>maxKeepMarks</c>: Kontingent der Behalten-Markierungen (M4, 0 = unbegrenzt).
 /// <c>canCreateChannels</c>: may create Live TV channels while <c>liveTvCreators</c> is <c>adminsAndAllowed</c>.
+/// Request rights (D146): <c>canRequest</c>, <c>canRequest4K</c>, <c>canRequestAdvanced</c>, <c>autoApprove</c>, <c>autoApprove4K</c>;
+/// quotas <c>movieQuota</c>/<c>showQuota</c> as <c>{ limit, days }</c>, <c>clearMovieQuota</c>/<c>clearShowQuota</c> remove one.
 /// Jede Änderung von Freigabe oder Limits schreibt <c>UserRestrictionsChanged</c>.
 /// </summary>
 public sealed record UserPatchRequest(
@@ -29,7 +32,16 @@ public sealed record UserPatchRequest(
     int? MaxTranscodes = null,
     long? MaxRemoteBitrate = null,
     int? MaxKeepMarks = null,
-    bool? CanCreateChannels = null);
+    bool? CanCreateChannels = null,
+    bool? CanRequest = null,
+    bool? CanRequest4K = null,
+    bool? CanRequestAdvanced = null,
+    bool? AutoApprove = null,
+    bool? AutoApprove4K = null,
+    RequestQuota? MovieQuota = null,
+    bool? ClearMovieQuota = null,
+    RequestQuota? ShowQuota = null,
+    bool? ClearShowQuota = null);
 
 /// <summary>
 /// <c>PUT /users/me</c>: eigene Präferenzen der Wiedergabe (D81), fehlend = Standard. <c>themeMusic</c> (D125) schaltet die
@@ -102,11 +114,11 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         users.MapPatch("/{id:guid}", PatchAsync)
             .WithName("updateUser")
-            .WithSummary("Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
+            .WithSummary("Change role, age limit, playback limits and request rights. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.")
             .WithDescription("maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about "
                 + "items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and "
                 + "maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. "
-                + "canCreateChannels lets the user create Live TV channels while the server setting liveTvCreators is adminsAndAllowed. 400 request.invalid: maxAge together with clearMaxAge, "
+                + "canCreateChannels lets the user create Live TV channels while the server setting liveTvCreators is adminsAndAllowed. Request rights (canRequest, canRequest4K, canRequestAdvanced, autoApprove, autoApprove4K) and quotas (movieQuota, showQuota as { limit 1..1000, days 1..365 }, clearMovieQuota, clearShowQuota; 400 user.quota_invalid, 400 user.guest_no_requests for a right on a guest). 400 request.invalid: maxAge together with clearMaxAge, "
                 + "an invalid value or a negative limit. 409 user.last_admin (D38).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -187,7 +199,7 @@ public static class UserEndpoints
     {
         if (request.Role is null && request.MaxAge is null && request.ClearMaxAge is not true && request.UnratedPolicy is null
             && request.MaxStreams is null && request.MaxTranscodes is null && request.MaxRemoteBitrate is null && request.MaxKeepMarks is null
-            && request.CanCreateChannels is null)
+            && request.CanCreateChannels is null && RequestRights(request) is null)
         {
             // Nichts zu ändern: den aktuellen Stand zurückgeben.
             return await users.GetAsync(id, cancellationToken) is { } view
@@ -201,9 +213,17 @@ public static class UserEndpoints
         if (request.UnratedPolicy is not null && (unrated = ParsePolicy(request.UnratedPolicy)) is null)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "unratedPolicy must be 'show' or 'hide'.");
         var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated, request.MaxStreams, request.MaxTranscodes, request.MaxRemoteBitrate,
-            request.MaxKeepMarks, request.CanCreateChannels);
+            request.MaxKeepMarks, request.CanCreateChannels, RequestRights(request));
         return await RunAsync(user, actorId => users.UpdateAsync(actorId, id, update, Ip(context), cancellationToken));
     }
+
+    private static RequestRightsUpdate? RequestRights(UserPatchRequest request) =>
+        request.CanRequest is null && request.CanRequest4K is null && request.CanRequestAdvanced is null && request.AutoApprove is null
+            && request.AutoApprove4K is null && request.MovieQuota is null && request.ClearMovieQuota is not true && request.ShowQuota is null
+            && request.ClearShowQuota is not true
+            ? null
+            : new RequestRightsUpdate(request.CanRequest, request.CanRequest4K, request.CanRequestAdvanced, request.AutoApprove, request.AutoApprove4K,
+                request.MovieQuota, request.ClearMovieQuota is true, request.ShowQuota, request.ClearShowQuota is true);
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
         Guid id, ClaimsPrincipal user, HttpContext context, UserAdminService users, CancellationToken cancellationToken, bool purgeHistory = false)

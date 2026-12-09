@@ -58,6 +58,27 @@
         "mayCreate": "Darf Sender anlegen",
         "adminAlways": "Sender anlegen: immer (Admin)",
         "adminsOnly": "Wirkt erst, wenn in den Server-Einstellungen Admins und freigegebene Benutzer Sender anlegen dürfen."
+      },
+      "requests": {
+        "title": "Anfragen",
+        "adminAlways": "Anfragen: alle Rechte, kein Kontingent (Admin)",
+        "guestNever": "Gäste können nichts anfragen",
+        "rights": {
+          "canRequest": "Darf anfragen",
+          "canRequest4K": "Darf in 4K anfragen",
+          "canRequestAdvanced": "Darf Anfrageziel, Profil und Stammordner wählen",
+          "autoApprove": "Anfragen automatisch freigeben",
+          "autoApprove4K": "4K-Anfragen automatisch freigeben"
+        },
+        "quotaHint": "Kontingent: höchstens so viele Filme oder Staffeln in so vielen Tagen. Leer = unbegrenzt.",
+        "movieQuotaFor": "Film-Kontingent für {{name}}",
+        "movieLimitFor": "Max. Filme für {{name}}",
+        "movieDaysFor": "Tage des Film-Kontingents für {{name}}",
+        "movieSaveFor": "Film-Kontingent für {{name}} speichern",
+        "showQuotaFor": "Staffel-Kontingent für {{name}}",
+        "showLimitFor": "Max. Staffeln für {{name}}",
+        "showDaysFor": "Tage des Staffel-Kontingents für {{name}}",
+        "showSaveFor": "Staffel-Kontingent für {{name}} speichern"
       }
     }
   },
@@ -70,7 +91,9 @@
       "name_taken": "Dieser Name ist schon vergeben.",
       "not_found": "Diesen Benutzer gibt es nicht.",
       "last_admin": "Der letzte aktive Admin lässt sich nicht sperren, löschen oder herabstufen.",
-      "self_lockout": "Du kannst dich nicht selbst sperren oder löschen."
+      "self_lockout": "Du kannst dich nicht selbst sperren oder löschen.",
+      "quota_invalid": "Ein Kontingent braucht beide Werte: 1 bis 1000 Filme oder Staffeln in 1 bis 365 Tagen.",
+      "guest_no_requests": "Gäste bekommen keine Rechte für Anfragen."
     }
   }
 }

@@ -1,6 +1,7 @@
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Requests;
 
 namespace Snugshelf.Server.Events;
 
@@ -41,6 +42,7 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
             ClientEventTypes.Channel => clientEvent is ChannelClientEvent channel
                 ? subscriber.IsAdmin ? channel.Change != ChannelChange.Removed || channel.Audience is null : CanSeeChannel(subscriber, channel)
                 : subscriber.IsAdmin,
+            ClientEventTypes.RequestChanged => subscriber.IsAdmin || (clientEvent is RequestChangedClientEvent request && request.UserId == subscriber.UserId),
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,
         };

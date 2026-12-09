@@ -10,6 +10,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Notices;
+using Snugshelf.Data.Requests;
 using Snugshelf.Import;
 using Snugshelf.Integrations;
 using Snugshelf.LibraryTypes.Video;
@@ -101,6 +102,7 @@ public static class SnugshelfHost
         services.AddSnugshelfDevices();
         services.AddSnugshelfDeviceCodes();
         services.AddSingleton<Data.Export.IUserExportPart, Data.Export.ApiKeyExportPart>();
+        services.AddSnugshelfRequestData();
         // Wiedergabe im Host (M3 Welle 0b): Fortschrittspuffer (Timer und Shutdown-Schritt 20), Timer session-timeout, Medien-Filter.
         services.AddSingleton<PlaybackWriteBuffer>();
         services.AddSingleton<IPlaybackWriteBuffer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());
@@ -185,6 +187,7 @@ public static class SnugshelfHost
         api.MapSearchEndpoints();
         api.MapPersonEndpoints();
         api.MapDiscoverEndpoints();
+        api.MapRequestEndpoints();
         api.MapPlaylistEndpoints();
         // Andockstellen der M3-Pläne (Welle 0b, D81), jede in eigener Datei.
         api.MapPlaybackEndpoints();

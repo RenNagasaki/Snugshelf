@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Requests;
+using Snugshelf.Integrations.Sync;
 
 namespace Snugshelf.Integrations;
 
@@ -28,6 +31,25 @@ public static class IntegrationsModule
         services.AddSingleton<ArrScanDebouncer>();
         services.AddHostedService(sp => sp.GetRequiredService<ArrScanDebouncer>());
         services.AddSingleton<ArrWebhookReceiver>();
+        services.AddSnugshelfRequestSending();
+        return services;
+    }
+
+    /// <summary>
+    /// Requests (D146): the request service, sender, queue downloads and the timer <c>request-sync</c>.
+    /// </summary>
+    private static IServiceCollection AddSnugshelfRequestSending(this IServiceCollection services)
+    {
+        services.AddSingleton<RequestViews>();
+        services.AddSingleton<IRequestService, RequestService>();
+        services.AddOptions<RequestSyncOptions>();
+        services.AddSingleton<IArrRequestSender, ArrRequestSender>();
+        services.AddSingleton<RequestDownloadStore>();
+        services.AddSingleton<IRequestDownloads>(sp => sp.GetRequiredService<RequestDownloadStore>());
+        services.AddSingleton<RequestSync>();
+        services.AddSingleton<RequestSyncService>();
+        services.AddSingleton<IRequestSync>(sp => sp.GetRequiredService<RequestSyncService>());
+        services.AddHostedService(sp => sp.GetRequiredService<RequestSyncService>());
         return services;
     }
 }

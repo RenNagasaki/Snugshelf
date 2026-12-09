@@ -150,6 +150,7 @@ export interface paths {
          *     - `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.
          *     - `cleanup-run`: cleanup rule run started, paused or finished. Admins only.
          *     - `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.
+         *     - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
          */
         get: operations["getEvents"];
         put?: never;
@@ -1062,8 +1063,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change role, age limit and playback limits. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
-         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. canCreateChannels lets the user create Live TV channels while the server setting liveTvCreators is adminsAndAllowed. 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
+         * Change role, age limit, playback limits and request rights. Demoting an admin ends their sign-ins (D43), promoting takes effect with the next refresh.
+         * @description maxAge (0, 6, 12, 16, 18) sets the age limit, clearMaxAge: true removes it, unratedPolicy (show, hide) decides about items without age rating while a limit is set. Both are stored for admins but have no effect. maxStreams, maxTranscodes and maxRemoteBitrate (bit/s) limit playback, maxKeepMarks the number of own keep marks, 0 means unlimited. canCreateChannels lets the user create Live TV channels while the server setting liveTvCreators is adminsAndAllowed. Request rights (canRequest, canRequest4K, canRequestAdvanced, autoApprove, autoApprove4K) and quotas (movieQuota, showQuota as { limit 1..1000, days 1..365 }, clearMovieQuota, clearShowQuota; 400 user.quota_invalid, 400 user.guest_no_requests for a right on a guest). 400 request.invalid: maxAge together with clearMaxAge, an invalid value or a negative limit. 409 user.last_admin (D38).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -1792,7 +1793,7 @@ export interface paths {
         put?: never;
         /**
          * Add a request target (quality profile, root folder, tags, standard or 4K) to an instance (D145).
-         * @description The profile, root folder and tags (the anime ones too) are checked live against the instance. Omitted values: minimumAvailability released, seriesType standard, seasonFolders and searchOnAdd true. A new default replaces the previous default of the same kind and quality. 400 arr.target_name_invalid, arr.target_name_taken, arr.target_profile_invalid, arr.target_root_invalid, arr.target_tag_invalid, arr.target_field_invalid (a field of the other kind); 404 arr.not_found; 409 arr.target_conflict; 502 arr.unreachable, arr.unauthorized, arr.bad_response, arr.api_key_unreadable. A root folder outside all library folders of the kind is accepted with the warning arr.target_root_outside_libraries.
+         * @description The profile, root folder and tags (the anime ones too) are checked live against the instance. Omitted values: minimumAvailability released, seriesType standard, seasonFolders and searchOnAdd true, tagRequestsWithUser false (true: requests sent through this target get the tag snugshelf-<user>-<id> of the requesting user, D146). A new default replaces the previous default of the same kind and quality. 400 arr.target_name_invalid, arr.target_name_taken, arr.target_profile_invalid, arr.target_root_invalid, arr.target_tag_invalid, arr.target_field_invalid (a field of the other kind); 404 arr.not_found; 409 arr.target_conflict; 502 arr.unreachable, arr.unauthorized, arr.bad_response, arr.api_key_unreadable. A root folder outside all library folders of the kind is accepted with the warning arr.target_root_outside_libraries.
          */
         post: operations["createArrRequestTarget"];
         delete?: never;
@@ -1834,9 +1835,29 @@ export interface paths {
         };
         /**
          * A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated, kind = show|movie (anime only, default show), page 1 to 500.
-         * @description Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).
+         * @description Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user, downloading with progress from the *arr queue. Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).
          */
         get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/{kind}/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One TMDB title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.
+         * @description kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user and the *arr queue, on an instance shared by both qualities only for the requested one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.
+         */
+        get: operations["discoverTitle"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1878,6 +1899,134 @@ export interface paths {
         post?: never;
         /** Remove an own wish (kind = movie|show). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state. */
         delete: operations["removeWish"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests, newest first, 50 per page: scope = mine|all (all only for admins), status = pending|approved|sent|available|declined|failed.
+         * @description 400 request.invalid (unknown scope or status, page below 1), 403 media_request.forbidden (scope all without the admin role).
+         */
+        get: operations["listRequests"];
+        put?: never;
+        /**
+         * Request a TMDB title in standard or 4K. Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.
+         * @description Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present or already requested in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see. A standard request for a title with a sent or available 4K request on the same instance is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found; 409 media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target, media_request.target_invalid; 503 metadata.provider_unavailable.
+         */
+        post: operations["createRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The request targets of a kind and quality with the live quality profiles, root folders and tags of their instances (advanced right). Never a base URL or API key.
+         * @description An instance that does not answer sets error (arr.unreachable and the other arr.* codes) on its targets. 400 request.invalid, 403 media_request.advanced_forbidden.
+         */
+        get: operations["requestOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One request. A foreign request answers 404 for users that are not admins.
+         * @description progress (0..1) while the *arr queue downloads a sent request; visibleToYou: the title is on the shelf in a library the requester can see; targetFallback: the chosen request target was deleted, sending uses the default of the quality without the overrides. 404 media_request.not_found.
+         */
+        get: operations["getRequest"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a request: the owner while pending or failed, an admin in any status. Never changes Sonarr/Radarr.
+         * @description Waits for a send of the same title in flight. A request of another user answers 404 for users that are not admins. 404 media_request.not_found, 409 media_request.invalid_state, item.conflict.
+         */
+        delete: operations["cancelRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending or failed request, optionally with another request target, profile, root folder, tags or seasons, and send it. version is required.
+         * @description A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid; 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode and raises the admin notice media_request.send_failed.
+         */
+        post: operations["approveRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a pending or failed request with an optional reason (at most 500 characters). version is required.
+         * @description 400 request.invalid, 404 media_request.not_found, 409 item.conflict, media_request.invalid_state.
+         */
+        post: operations["declineRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a failed request again.
+         * @description Sends exactly once more; the lookup finds an entry a timed-out send created. 404 media_request.not_found, discover.not_found; 409 item.conflict, media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed.
+         */
+        post: operations["retryRequest"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3310,6 +3459,11 @@ export interface components {
         };
         /** @enum {unknown} */
         ArrMinimumAvailability: "announced" | "inCinemas" | "released" | null;
+        ArrOption: {
+            /** Format: int32 */
+            id: number | string;
+            name: string;
+        };
         ArrOwnershipSummary: {
             /** Format: int32 */
             entries: number | string;
@@ -3336,6 +3490,7 @@ export interface components {
             searchOnAdd: null | boolean;
             /** Format: int64 */
             version: null | number | string;
+            tagRequestsWithUser?: null | boolean;
         };
         ArrRequestTargetView: {
             /** Format: uuid */
@@ -3363,6 +3518,8 @@ export interface components {
             warnings: string[];
             /** Format: date-time */
             createdAt: string;
+            /** @default false */
+            tagRequestsWithUser: boolean;
         };
         /** @enum {unknown} */
         ArrSeriesType: "standard" | "daily" | "anime" | null;
@@ -3420,6 +3577,10 @@ export interface components {
             /** Format: uuid */
             deviceId: string;
             role: string;
+        };
+        Availability: {
+            standard: components["schemas"]["QualityAvailability"];
+            uhd: components["schemas"]["QualityAvailability"];
         };
         BundledProgram: {
             name: string;
@@ -3977,9 +4138,36 @@ export interface components {
             watchlist: boolean;
             /** Format: date-time */
             addedAt?: null | string;
+            availability?: null | components["schemas"]["Availability"];
         };
         /** @enum {unknown} */
         DiscoverKind: "movie" | "show";
+        DiscoverSeasonView: {
+            /** Format: int32 */
+            number: number | string;
+            name: null | string;
+            /** Format: int32 */
+            episodeCount: number | string;
+            /** Format: date */
+            airDate: null | string;
+            standard: components["schemas"]["QualityState"];
+            uhd: components["schemas"]["QualityState"];
+        };
+        DiscoverTitleView: {
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            overview: null | string;
+            posterUrl: null | string;
+            /** Format: uuid */
+            itemId: null | string;
+            watchlist: boolean;
+            availability: components["schemas"]["Availability"];
+            seasons: components["schemas"]["DiscoverSeasonView"][];
+            rights: components["schemas"]["RequestRightsView"];
+        };
         DiscoverView: {
             items: components["schemas"]["DiscoverEntry"][];
             /** Format: int32 */
@@ -4673,6 +4861,8 @@ export interface components {
             overview: null | string;
             posterUrl?: null | string;
         };
+        /** @enum {unknown} */
+        MediaRequestStatus: "pending" | "approved" | "sent" | "available" | "declined" | "failed";
         MediaVersionView: {
             /** Format: uuid */
             id: string;
@@ -4820,6 +5010,13 @@ export interface components {
             positionTicks: number | string;
             paused: boolean;
         };
+        QualityAvailability: {
+            state: components["schemas"]["QualityState"];
+            /** Format: double */
+            progress?: null | number | string;
+        };
+        /** @enum {unknown} */
+        QualityState: "none" | "partial" | "requested" | "downloading" | "available";
         RatingCountriesView: {
             countries: components["schemas"]["RatingCountryView"][];
         };
@@ -4828,6 +5025,118 @@ export interface components {
         };
         RefreshRequest: {
             refreshToken: null | string;
+        };
+        RequestCreate: {
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
+            is4K: boolean;
+            seasons?: null | (number | string)[];
+            /** Format: uuid */
+            targetId?: null | string;
+            /** Format: int32 */
+            qualityProfileId?: null | number | string;
+            rootFolderPath?: null | string;
+            tags?: null | (number | string)[];
+        };
+        RequestDecision: {
+            /** Format: int64 */
+            version: number | string;
+            /** Format: uuid */
+            targetId?: null | string;
+            /** Format: int32 */
+            qualityProfileId?: null | number | string;
+            rootFolderPath?: null | string;
+            tags?: null | (number | string)[];
+            seasons?: null | (number | string)[];
+        };
+        RequestDecline: {
+            /** Format: int64 */
+            version: number | string;
+            reason?: null | string;
+        };
+        RequestOptions: {
+            targets: components["schemas"]["RequestTargetOptions"][];
+        };
+        RequestPage: {
+            items: components["schemas"]["RequestView"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            total: number | string;
+        };
+        RequestQuota: {
+            /** Format: int32 */
+            limit: number | string;
+            /** Format: int32 */
+            days: number | string;
+        };
+        RequestRightsView: {
+            canRequest: boolean;
+            canRequest4K: boolean;
+            canRequestAdvanced: boolean;
+            autoApprove: boolean;
+            autoApprove4K: boolean;
+            /** Format: int32 */
+            movieQuotaRemaining: null | number | string;
+            /** Format: int32 */
+            showQuotaRemaining: null | number | string;
+            hasDefaultTarget: boolean;
+            hasDefault4KTarget: boolean;
+        };
+        RequestTargetOptions: {
+            /** Format: uuid */
+            targetId: string;
+            name: string;
+            isDefault: boolean;
+            /** Format: int32 */
+            qualityProfileId: number | string;
+            rootFolderPath: string;
+            tags: (number | string)[];
+            qualityProfiles: components["schemas"]["ArrOption"][];
+            rootFolders: string[];
+            availableTags: components["schemas"]["ArrOption"][];
+            error: null | string;
+        };
+        RequestView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            userName: null | string;
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            posterUrl: null | string;
+            is4K: boolean;
+            seasons: null | (number | string)[];
+            status: components["schemas"]["MediaRequestStatus"];
+            /** Format: uuid */
+            targetId: null | string;
+            targetName: null | string;
+            targetFallback: boolean;
+            /** Format: int32 */
+            qualityProfileId: null | number | string;
+            rootFolderPath: null | string;
+            tags: null | (number | string)[];
+            failureCode: null | string;
+            /** Format: uuid */
+            decidedByUserId: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
+            declineReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: null | string;
+            /** Format: date-time */
+            availableAt: null | string;
+            /** Format: double */
+            progress: null | number | string;
+            visibleToYou: boolean;
+            /** Format: int64 */
+            version: number | string;
         };
         ResetCodeCreated: {
             /** Format: uuid */
@@ -5176,6 +5485,15 @@ export interface components {
             /** Format: int32 */
             maxKeepMarks?: null | number | string;
             canCreateChannels?: null | boolean;
+            canRequest?: null | boolean;
+            canRequest4K?: null | boolean;
+            canRequestAdvanced?: null | boolean;
+            autoApprove?: null | boolean;
+            autoApprove4K?: null | boolean;
+            movieQuota?: null | components["schemas"]["RequestQuota"];
+            clearMovieQuota?: null | boolean;
+            showQuota?: null | components["schemas"]["RequestQuota"];
+            clearShowQuota?: null | boolean;
         };
         UserStateView: {
             watched: boolean;
@@ -5223,6 +5541,18 @@ export interface components {
             themeMusic?: null | boolean;
             /** @default false */
             canCreateChannels: boolean;
+            /** @default false */
+            canRequest: boolean;
+            /** @default false */
+            canRequest4K: boolean;
+            /** @default false */
+            canRequestAdvanced: boolean;
+            /** @default false */
+            autoApprove: boolean;
+            /** @default false */
+            autoApprove4K: boolean;
+            movieQuota?: null | components["schemas"]["RequestQuota"];
+            showQuota?: null | components["schemas"]["RequestQuota"];
         };
         VideoCodecProfile: {
             codec: string;
@@ -10926,6 +11256,65 @@ export interface operations {
             };
         };
     };
+    discoverTitle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                tmdbId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverTitleView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     listWishes: {
         parameters: {
             query?: never;
@@ -11045,6 +11434,472 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listRequests: {
+        parameters: {
+            query?: {
+                scope?: string;
+                status?: string;
+                page?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    requestOptions: {
+        parameters: {
+            query?: {
+                kind?: string;
+                is4K?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOptions"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    approveRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    declineRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestDecline"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    retryRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

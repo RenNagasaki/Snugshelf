@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Integrations.Arr;
 
@@ -61,6 +62,12 @@ public sealed class WebContractTests
             Notices = Sorted(PlaybackNotices.All),
             Reasons = Sorted(PlaybackReasons.All),
         },
+        Requests = new
+        {
+            Errors = Sorted(RequestErrors.All),
+            Notices = Sorted([RequestErrors.SendFailedNotice]),
+        },
+        Users = new { Errors = Sorted([RequestErrors.QuotaInvalid, RequestErrors.GuestNoRequests]) },
         CleanupVocabulary = CleanupConditions.Vocabulary,
     };
 

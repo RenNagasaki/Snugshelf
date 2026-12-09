@@ -220,6 +220,118 @@ function KeepQuota({ user, onSave }: { readonly user: UserView; readonly onSave:
   );
 }
 
+export type QuotaKind = 'movie' | 'show';
+
+/** Like `RequestQuota` in Core: limit 1..1000, days 1..365. */
+export const quotaBounds = { limit: { min: 1, max: 1000 }, days: { min: 1, max: 365 } } as const;
+
+/** Field value of a request quota part, `''` without a quota. */
+export function quotaValue(quota: UserView['movieQuota'], part: 'limit' | 'days'): string {
+  return quota === null || quota === undefined ? '' : String(quota[part]);
+}
+
+/**
+ * Body for `PATCH /users/{id}` from the quota fields of one kind: both empty clears the quota (`clearMovieQuota`), both
+ * set within the bounds sets it, anything else is `null` (shown as `user.quota_invalid`).
+ */
+export function quotaPatch(kind: QuotaKind, limit: string, days: string): UserPatch | null {
+  const l = limit.trim();
+  const d = days.trim();
+  if (l === '' && d === '') return kind === 'movie' ? { clearMovieQuota: true } : { clearShowQuota: true };
+  const within = (text: string, bounds: { min: number; max: number }) => {
+    const n = Number(text);
+    return Number.isInteger(n) && n >= bounds.min && n <= bounds.max ? n : null;
+  };
+  const limitValue = within(l, quotaBounds.limit);
+  const daysValue = within(d, quotaBounds.days);
+  if (limitValue === null || daysValue === null) return null;
+  const quota = { limit: limitValue, days: daysValue };
+  return kind === 'movie' ? { movieQuota: quota } : { showQuota: quota };
+}
+
+/** Request quota of one kind: requests (movies) or seasons (shows) within a number of days; empty = unlimited. */
+function RequestQuotaForm({ user, kind, onSave }: { readonly user: UserView; readonly kind: QuotaKind; readonly onSave: (body: UserPatch) => void }) {
+  const { t } = useTranslation();
+  const quota = kind === 'movie' ? user.movieQuota : user.showQuota;
+  const [limit, setLimit] = useState(quotaValue(quota, 'limit'));
+  const [days, setDays] = useState(quotaValue(quota, 'days'));
+  const [invalid, setInvalid] = useState(false);
+  const save = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const body = quotaPatch(kind, limit, days);
+    setInvalid(body === null);
+    if (body !== null) onSave(body);
+  };
+  const input = (label: string, value: string, set: (v: string) => void, bounds: { min: number; max: number }) => (
+    <input
+      type="number"
+      min={bounds.min}
+      max={bounds.max}
+      step="1"
+      inputMode="numeric"
+      aria-label={t(label, { name: user.name })}
+      placeholder={t('admin.users.limits.unlimited')}
+      value={value}
+      onChange={(e) => {
+        set(e.target.value);
+      }}
+    />
+  );
+  return (
+    <form className="limits" noValidate aria-label={t(`admin.users.requests.${kind}QuotaFor`, { name: user.name })} onSubmit={save}>
+      {input(`admin.users.requests.${kind}LimitFor`, limit, setLimit, quotaBounds.limit)}
+      {input(`admin.users.requests.${kind}DaysFor`, days, setDays, quotaBounds.days)}
+      <button type="submit" aria-label={t(`admin.users.requests.${kind}SaveFor`, { name: user.name })}>
+        {t('admin.users.limits.save')}
+      </button>
+      {invalid && (
+        <p className="error" role="alert">
+          {t('errors.user.quota_invalid')}
+        </p>
+      )}
+    </form>
+  );
+}
+
+const requestRights = ['canRequest', 'canRequest4K', 'canRequestAdvanced', 'autoApprove', 'autoApprove4K'] as const;
+
+/**
+ * Request rights and quotas of a user (D146). Admins have every right and no quota, guests none and cannot get any:
+ * both show a line instead of the controls.
+ */
+function UserRequestRights({ user, onChange }: { readonly user: UserView; readonly onChange: (body: UserPatch) => void }) {
+  const { t } = useTranslation();
+  if (user.role === 'admin') return <span className="hint">{t('admin.users.requests.adminAlways')}</span>;
+  if (user.isGuest) return <span className="hint">{t('admin.users.requests.guestNever')}</span>;
+  return (
+    <div className="restrictions">
+      {requestRights.map((right) => (
+        <Switch
+          key={right}
+          label={t(`admin.users.requests.rights.${right}`)}
+          checked={user[right]}
+          onChange={(value) => {
+            onChange({ [right]: value });
+          }}
+        />
+      ))}
+      <p className="hint">{t('admin.users.requests.quotaHint')}</p>
+      <RequestQuotaForm
+        key={`movie-${quotaValue(user.movieQuota, 'limit')}-${quotaValue(user.movieQuota, 'days')}`}
+        user={user}
+        kind="movie"
+        onSave={onChange}
+      />
+      <RequestQuotaForm
+        key={`show-${quotaValue(user.showQuota, 'limit')}-${quotaValue(user.showQuota, 'days')}`}
+        user={user}
+        kind="show"
+        onSave={onChange}
+      />
+    </div>
+  );
+}
+
 function useCodeLink(kind: 'invite' | 'reset', code: string): string {
   const { baseUrl } = useServices();
   return codeLink(window.location.origin, baseUrl, kind, code);
@@ -365,6 +477,7 @@ export function AdminUsersPage() {
             <th scope="col">{t('admin.users.lastLogin')}</th>
             <th scope="col">{t('admin.users.maxAge')}</th>
             <th scope="col">{t('admin.users.limits.title')}</th>
+            <th scope="col">{t('admin.users.requests.title')}</th>
             <th scope="col">{t('admin.users.actions')}</th>
           </tr>
         </thead>
@@ -388,6 +501,9 @@ export function AdminUsersPage() {
                   onSave={(body) => { restrict(user, body); }}
                 />
                 <KeepQuota key={String(user.maxKeepMarks)} user={user} onSave={(body) => { restrict(user, body); }} />
+              </td>
+              <td>
+                <UserRequestRights user={user} onChange={(body) => { restrict(user, body); }} />
               </td>
               <td className="actions">
                 <button type="button" onClick={() => { resetCode(user); }} aria-label={t('admin.users.resetCodeFor', { name: user.name })}>

@@ -5,6 +5,9 @@ import { Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { PosterFallback } from '../ui/Image';
 import { imageUrl } from '../ui/items';
+import { AvailabilityBadges } from '../requests/AvailabilityBadges';
+import { availabilityBadges } from '../requests/model';
+import { CardRequestButton } from '../requests/RequestButton';
 import { useToggleWatchlist, type DiscoverEntry } from './discover';
 import './discover.css';
 
@@ -51,7 +54,12 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
       </div>
       <h3 className="discover-title">{entry.title}</h3>
       {meta !== '' && <p className="discover-meta">{meta}</p>}
-      {entry.itemId !== null && <Tag tone="ok">{t('discover.onShelf')}</Tag>}
+      {availabilityBadges(entry.availability).length > 0 ? (
+        <AvailabilityBadges availability={entry.availability} />
+      ) : (
+        entry.itemId !== null && <Tag tone="ok">{t('discover.onShelf')}</Tag>
+      )}
+      <CardRequestButton kind={entry.kind} tmdbId={entry.tmdbId} title={entry.title} availability={entry.availability} />
       {entry.overview !== null && <p className="discover-overview">{entry.overview}</p>}
       <ErrorText error={toggle.error} />
     </article>

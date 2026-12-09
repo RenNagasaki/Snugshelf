@@ -85,6 +85,11 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Webhook-Secret | password of the *arr webhook connection, shown once after creating or renewing | Webhook-Passwort, Token |
 | Anfrageziel | what a request sends to an *arr instance: quality profile, root folder, tags, standard or 4K (D145) | Ziel (alone), Profil, Zielordner |
 | Vorgabe (`Standard (Vorgabe)`, `4K (Vorgabe)`) | the request target a kind uses by default for one quality | Standard (that is the quality), Default |
+| Anfrage / anfragen | a user's wish that Sonarr/Radarr fetches a title (D146); button `Anfragen`, pages `Meine Anfragen` and `Anfragen` (administration) | Request, Wunsch (that is the Merkregal), Bestellung |
+| Freigabe (Anfrage) / freigeben | an admin approves a request (`Wartet auf Freigabe`, `Freigeben und senden`, `Anfragen automatisch freigeben`) | Genehmigung; never `Altersfreigabe` |
+| Altersfreigabe | the age rating of a title or the age limit of a user; never shortened to `Freigabe` | Freigabe (that is the approval of a request), FSK |
+| Kontingent | how many movies or seasons a user may request within a number of days (`Film-Kontingent`, `Staffel-Kontingent`), also the keep mark quota; `Limit` stays for playback limits | Quote, Limit (for requests) |
+| Zurückziehen | the owner cancels an own pending or failed request; an admin `löscht` it | Stornieren, Abbrechen |
 
 ## English
 
@@ -140,3 +145,8 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Webhook-Secret | webhook secret | webhook password |
 | Anfrageziel | request target | target (alone), profile |
 | Vorgabe | default (`Standard (Default)`, `4K (Default)`) | preset (that is the filler preset) |
+| Anfrage / anfragen | request (`Request`, `My requests`, `Requests`) | order, wish |
+| Freigabe (Anfrage) / freigeben | approval / approve (`Waiting for approval`, `Approve and send`) | grant, accept |
+| Altersfreigabe | age rating | approval |
+| Kontingent | quota (`Movie quota`, `Season quota`) | limit (for requests), allowance |
+| Zurückziehen | withdraw (`Withdraw request`); admins `Delete` | cancel (alone), revoke |

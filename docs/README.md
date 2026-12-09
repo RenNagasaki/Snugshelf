@@ -1,6 +1,6 @@
 # Snugshelf - documentation
 
-As of: 2026-11-30
+As of: 2026-12-09
 
 Documentation lives in the repo, derived from the code: every statement points to a file, and a change to the
 code updates its document in the same commit. The AI index is [../CLAUDE.md](../CLAUDE.md). German versions
@@ -18,6 +18,7 @@ code updates its document in the same commit. The AI index is [../CLAUDE.md](../
 | [features/DELETION_RULES.md](features/DELETION_RULES.md) | Automatic deletion, exceptions, safety nets | [features/DELETION_RULES_DE.md](features/DELETION_RULES_DE.md) |
 | [features/IMPORT.md](features/IMPORT.md) | Import of the watch history (Plex first) | [features/IMPORT_DE.md](features/IMPORT_DE.md) |
 | [features/LIVE_TV.md](features/LIVE_TV.md) | Live TV channels: spikes M6, sessions, contracts for wave 0 | - |
+| [features/REQUESTS.md](features/REQUESTS.md) | Requests from Discover into Sonarr/Radarr: rights, quotas, sending, sync, status per quality | - |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Dockerfile, GitLab pipeline, operation | [DEPLOYMENT_DE.md](DEPLOYMENT_DE.md) |
 | [ROADMAP.md](ROADMAP.md) | Milestones M0 to M5 (plus M3.5 "Migration" before deletion), Backlog; read "Parallel work (waves)" with its rules and bottleneck files before every plan | [ROADMAP_DE.md](ROADMAP_DE.md) |
 | [release/TESTPLAN.md](release/TESTPLAN.md) | Release test plan, status, mixed states (read before a rollout) | [release/TESTPLAN_DE.md](release/TESTPLAN_DE.md) |
@@ -56,7 +57,7 @@ flowchart LR
 - **Metadata** (`src/Snugshelf.Metadata/`): TMDB, NFO and local images, items API, hard deletion, age rating, home hubs.
 - **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
-- **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, webhook, path mapping.
+- **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timer `request-sync`).
 - **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
@@ -93,6 +94,10 @@ flowchart LR
 | Playback decision, sessions, transcode, progress | `src/Snugshelf.Streaming/` |
 | Deletion rules, candidates, actions | `src/Snugshelf.Cleanup/` |
 | Sonarr/Radarr | `src/Snugshelf.Integrations/Arr/` |
+| Requests: service, sending, sync | `src/Snugshelf.Integrations/Requests/`, `src/Snugshelf.Integrations/Arr/ArrRequestSender.cs`, `src/Snugshelf.Integrations/Sync/` |
+| Request rules and contracts | `src/Snugshelf.Core/Requests/` |
+| Discover detail, availability per quality, request titles | `src/Snugshelf.Metadata/Discover/` |
+| Request endpoints | `src/Snugshelf.Server/Api/RequestEndpoints.cs` |
 | Watch history import, Plex source | `src/Snugshelf.Import/`, `src/Snugshelf.Import/Plex/` |
 | Live TV contracts, DTOs, access rule, job parameters | `src/Snugshelf.Core/LiveTv/`, `src/Snugshelf.Core/Entities/LiveTv.cs` |
 | Job kind `channel-schedule` (Live TV schedule; handler from `m6-schedule`, enqueued through `IChannelScheduleRequests`) | `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Data/LiveTv/ChannelScheduleRequests.cs` |
@@ -100,6 +105,7 @@ flowchart LR
 | Live TV endpoints (skeletons until waves 1 and 2) | `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `src/Snugshelf.Server/Api/ChannelPlayEndpoints.cs`, `src/Snugshelf.Server/Api/GuideEndpoints.cs`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Api/FillerPresetEndpoints.cs`, `src/Snugshelf.Server/Api/ClipEndpoints.cs` |
 | Live TV WebUI | `web/src/livetv/`, `web/src/livetv-player/` |
 | Devices WebUI (`/devices`, `/link`, `/admin/devices`) | `web/src/devices/`, `web/src/pages/devices.tsx` |
+| Requests WebUI (dialog, `/requests`, `/admin/requests`) | `web/src/requests/`, `web/src/routes/requests.tsx` |
 | WebUI routes, pages, shared UI | `web/src/routes/`, `web/src/pages/`, `web/src/ui/` |
 | WebUI API client (generated) | `web/src/api/` |
 | UI texts | `web/src/i18n/locales/` |

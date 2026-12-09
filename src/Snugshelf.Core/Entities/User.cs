@@ -65,6 +65,31 @@ public sealed class User : Entity, IVersioned
     /// <summary>May create Live TV channels when <c>ServerSettings.LiveTvCreators</c> is <c>AdminsAndAllowed</c>.</summary>
     public bool CanCreateChannels { get; set; }
 
+    /// <summary>
+    /// May request titles in standard quality (D146). The column default is <c>false</c>: EF omits a <c>false</c> bool
+    /// on insert when the DB default is <c>true</c>, so invite redemption sets it for non-guests instead.
+    /// </summary>
+    public bool CanRequest { get; set; }
+
+    public bool CanRequest4K { get; set; }
+
+    /// <summary>May choose the request target, profile, root folder and tags.</summary>
+    public bool CanRequestAdvanced { get; set; }
+
+    public bool AutoApprove { get; set; }
+
+    public bool AutoApprove4K { get; set; }
+
+    /// <summary>Movie requests per <see cref="MovieQuotaDays"/>; both or neither set, <c>null</c> = unlimited.</summary>
+    public int? MovieQuotaLimit { get; set; }
+
+    public int? MovieQuotaDays { get; set; }
+
+    /// <summary>Requested seasons per <see cref="ShowQuotaDays"/>; both or neither set, <c>null</c> = unlimited.</summary>
+    public int? ShowQuotaLimit { get; set; }
+
+    public int? ShowQuotaDays { get; set; }
+
     /// <summary>Systemuser wie <c>deleted</c> (D37): nie anmeldbar, nie in <c>/users</c>.</summary>
     public bool IsSystem { get; set; }
 

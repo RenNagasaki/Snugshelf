@@ -108,6 +108,7 @@ public sealed partial class AccountCodeService(
             PasswordHash = hasher.Hash(password!),
             Role = invitation.Role,
             IsGuest = invitation.IsGuest,
+            CanRequest = !invitation.IsGuest,
             MaxAge = invitation.MaxAge,
             MaxKeepMarks = invitation.IsGuest ? UserDefaults.GuestMaxKeepMarks : null,
             CreatedAt = now,

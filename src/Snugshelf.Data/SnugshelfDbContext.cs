@@ -137,6 +137,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<WatchlistWish> WatchlistWishes => Set<WatchlistWish>();
 
+    public DbSet<MediaRequest> MediaRequests => Set<MediaRequest>();
+
     public DbSet<PlaylistEntry> PlaylistEntries => Set<PlaylistEntry>();
 
     public DbSet<Channel> Channels => Set<Channel>();

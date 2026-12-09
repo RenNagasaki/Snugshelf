@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { animeKinds, discoverCategories, discoverListQuery, discoverLists, discoverSelection, type DiscoverSearch } from '../discover/discover';
 import { DiscoverCard } from '../discover/DiscoverCard';
+import { useRequestEvents } from '../requests/api';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { keepScroll } from '../ui/scroll';
@@ -19,6 +20,7 @@ export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
     void navigate({ to: '/discover', search: next, ...keepScroll });
   };
   const pages = useInfiniteQuery(discoverListQuery(api, category, list, kind));
+  useRequestEvents();
   const entries = pages.data?.pages.flatMap((p) => p.items) ?? [];
   const seen = new Set<string>();
   const unique = entries.filter((e) => {

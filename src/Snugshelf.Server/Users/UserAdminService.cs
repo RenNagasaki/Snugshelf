@@ -6,6 +6,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -20,7 +21,7 @@ namespace Snugshelf.Server.Users;
 /// <see cref="UnratedPolicy"/> (<c>hide</c>, <c>show</c>) wirkt nur mit <see cref="MaxAge"/>, beides ohne Wirkung bei Admins (D66 Punkt 5).
 /// Limits der Wiedergabe (D30, D39): leer oder 0 = unbegrenzt. <see cref="PlaybackPrefs"/> und <see cref="ThemeMusic"/>
 /// (D125) nur bei <c>/users/me</c> (D81). <see cref="CanCreateChannels"/>: may create Live TV channels while
-/// <c>liveTvCreators</c> is <c>adminsAndAllowed</c>.
+/// <c>liveTvCreators</c> is <c>adminsAndAllowed</c>. Request rights and quotas (D146): <c>null</c> quota = unlimited.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -40,7 +41,14 @@ public sealed record UserView(
     PlaybackPrefs? PlaybackPrefs = null,
     int? MaxKeepMarks = null,
     bool? ThemeMusic = null,
-    bool CanCreateChannels = false)
+    bool CanCreateChannels = false,
+    bool CanRequest = false,
+    bool CanRequest4K = false,
+    bool CanRequestAdvanced = false,
+    bool AutoApprove = false,
+    bool AutoApprove4K = false,
+    RequestQuota? MovieQuota = null,
+    RequestQuota? ShowQuota = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false)
     {
@@ -49,7 +57,9 @@ public sealed record UserView(
             user.CreatedAt, user.LastLoginAt, user.LastActivityAt, user.MaxAge, UserAdminService.PolicyName(user.UnratedPolicy),
             user.MaxStreams, user.MaxTranscodes, user.MaxRemoteBitrate,
             withPlaybackPrefs ? PlaybackJson.ReadPrefs(user.PlaybackPrefs) : null, user.MaxKeepMarks,
-            withPlaybackPrefs ? !user.ThemeMusicMuted : null, user.CanCreateChannels);
+            withPlaybackPrefs ? !user.ThemeMusicMuted : null, user.CanCreateChannels,
+            user.CanRequest, user.CanRequest4K, user.CanRequestAdvanced, user.AutoApprove, user.AutoApprove4K,
+            RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays), RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays));
     }
 }
 
@@ -66,7 +76,31 @@ public sealed record UserUpdate(
     int? MaxTranscodes = null,
     long? MaxRemoteBitrate = null,
     int? MaxKeepMarks = null,
-    bool? CanCreateChannels = null);
+    bool? CanCreateChannels = null,
+    RequestRightsUpdate? Requests = null);
+
+/// <summary>
+/// Request rights and quotas of a <c>PATCH</c> (D146), <c>null</c> = unchanged. A quota object replaces the quota, the
+/// clear flag removes it; both together, a limit outside 1..1000 or days outside 1..365 answer <c>user.quota_invalid</c>.
+/// </summary>
+public sealed record RequestRightsUpdate(
+    bool? CanRequest = null,
+    bool? CanRequest4K = null,
+    bool? CanRequestAdvanced = null,
+    bool? AutoApprove = null,
+    bool? AutoApprove4K = null,
+    RequestQuota? MovieQuota = null,
+    bool ClearMovieQuota = false,
+    RequestQuota? ShowQuota = null,
+    bool ClearShowQuota = false)
+{
+    public bool GrantsAnyRight => CanRequest is true || CanRequest4K is true || CanRequestAdvanced is true || AutoApprove is true || AutoApprove4K is true;
+
+    public bool QuotasValid => Valid(MovieQuota, ClearMovieQuota) && Valid(ShowQuota, ClearShowQuota);
+
+    private static bool Valid(RequestQuota? quota, bool clear) =>
+        quota is null || (!clear && RequestQuota.IsValid(quota.Limit, quota.Days));
+}
 
 /// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
 public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
@@ -193,6 +227,9 @@ public sealed class UserAdminService(
         if (update.MaxStreams is < 0 || update.MaxTranscodes is < 0 || update.MaxRemoteBitrate is < 0 || update.MaxKeepMarks is < 0)
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
                 "maxStreams, maxTranscodes, maxRemoteBitrate and maxKeepMarks must be 0 (unlimited) or greater."));
+        if (update.Requests is { QuotasValid: false })
+            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, RequestErrors.QuotaInvalid,
+                "A quota needs limit 1..1000 and days 1..365, and not together with its clear flag."));
         return ChangeAdminSetAsync(actorId, userId, removesAdmin: update.Role is { } target && target != UserRole.Admin, selfForbidden: false, async (db, user) =>
         {
             Action? committed = null;
@@ -212,7 +249,9 @@ public sealed class UserAdminService(
                 };
             }
             return committed;
-        }, cancellationToken);
+        }, cancellationToken, user => user.IsGuest && update.Requests is { GrantsAnyRight: true }
+            ? UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, RequestErrors.GuestNoRequests, "A guest cannot be given request rights.")
+            : null);
     }
 
     private bool ApplyRestrictions(SnugshelfDbContext db, User user, UserUpdate update, Guid actorId, string? ip)
@@ -241,6 +280,7 @@ public sealed class UserAdminService(
             detail["maxKeepMarks"] = new JsonObject { ["from"] = user.MaxKeepMarks, ["to"] = keeps };
         if (channels != user.CanCreateChannels)
             detail["canCreateChannels"] = new JsonObject { ["from"] = user.CanCreateChannels, ["to"] = channels };
+        var applyRequests = RequestRightsChanges(user, update.Requests, detail);
         if (detail.Count == 0)
             return false;
         user.MaxAge = maxAge;
@@ -250,9 +290,54 @@ public sealed class UserAdminService(
         user.MaxRemoteBitrate = bitrate;
         user.MaxKeepMarks = keeps;
         user.CanCreateChannels = channels;
+        applyRequests();
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.UserRestrictionsChanged, detail, user.Id, actorId, ip), time.GetUtcNow());
         return true;
     }
+
+    /// <summary>Adds the changed request rights and quotas to <paramref name="detail"/>; the returned action writes them.</summary>
+    private static Action RequestRightsChanges(User user, RequestRightsUpdate? update, JsonObject detail)
+    {
+        if (update is null)
+            return () => { };
+        var canRequest = update.CanRequest ?? user.CanRequest;
+        var canRequest4K = update.CanRequest4K ?? user.CanRequest4K;
+        var advanced = update.CanRequestAdvanced ?? user.CanRequestAdvanced;
+        var autoApprove = update.AutoApprove ?? user.AutoApprove;
+        var autoApprove4K = update.AutoApprove4K ?? user.AutoApprove4K;
+        var oldMovie = RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays);
+        var oldShow = RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays);
+        var movie = update.ClearMovieQuota ? null : update.MovieQuota ?? oldMovie;
+        var show = update.ClearShowQuota ? null : update.ShowQuota ?? oldShow;
+        Flag("canRequest", user.CanRequest, canRequest);
+        Flag("canRequest4K", user.CanRequest4K, canRequest4K);
+        Flag("canRequestAdvanced", user.CanRequestAdvanced, advanced);
+        Flag("autoApprove", user.AutoApprove, autoApprove);
+        Flag("autoApprove4K", user.AutoApprove4K, autoApprove4K);
+        if (movie != oldMovie)
+            detail["movieQuota"] = new JsonObject { ["from"] = QuotaJson(oldMovie), ["to"] = QuotaJson(movie) };
+        if (show != oldShow)
+            detail["showQuota"] = new JsonObject { ["from"] = QuotaJson(oldShow), ["to"] = QuotaJson(show) };
+        return () =>
+        {
+            user.CanRequest = canRequest;
+            user.CanRequest4K = canRequest4K;
+            user.CanRequestAdvanced = advanced;
+            user.AutoApprove = autoApprove;
+            user.AutoApprove4K = autoApprove4K;
+            (user.MovieQuotaLimit, user.MovieQuotaDays) = (movie?.Limit, movie?.Days);
+            (user.ShowQuotaLimit, user.ShowQuotaDays) = (show?.Limit, show?.Days);
+        };
+
+        void Flag(string name, bool from, bool to)
+        {
+            if (from != to)
+                detail[name] = new JsonObject { ["from"] = from, ["to"] = to };
+        }
+    }
+
+    private static JsonObject? QuotaJson(RequestQuota? quota) =>
+        quota is null ? null : new JsonObject { ["limit"] = quota.Limit, ["days"] = quota.Days };
 
     /// <summary><c>GET /users/me</c>: der eigene User samt <see cref="UserView.PlaybackPrefs"/>.</summary>
     public async Task<UserView?> GetOwnAsync(Guid userId, CancellationToken cancellationToken)
@@ -323,7 +408,7 @@ public sealed class UserAdminService(
     /// gibt <c>null</c> zurück, wenn nichts zu tun ist.
     /// </summary>
     private async Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,
-        Func<SnugshelfDbContext, User, Task<Action?>> apply, CancellationToken cancellationToken)
+        Func<SnugshelfDbContext, User, Task<Action?>> apply, CancellationToken cancellationToken, Func<User, UserResult<UserView>?>? validate = null)
     {
         await using var adminSet = await locks.AcquireAsync(SetupService.AdminSetLock, cancellationToken).ConfigureAwait(false);
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
@@ -339,6 +424,8 @@ public sealed class UserAdminService(
         if (removesAdmin && IsActiveAdmin(user)
             && await db.Users.CountAsync(u => u.Role == UserRole.Admin && !u.Disabled && !u.IsSystem, cancellationToken).ConfigureAwait(false) <= 1)
             return UserResult<UserView>.Fail(StatusCodes.Status409Conflict, ProblemCodes.LastAdmin, "This is the last active admin.");
+        if (validate?.Invoke(user) is { } refused)
+            return refused;
 
         // Eine Transaktion: Schritte (Löschtabelle, IGenerationRaisedStep) schreiben teils per ExecuteUpdate vor SaveChanges.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);

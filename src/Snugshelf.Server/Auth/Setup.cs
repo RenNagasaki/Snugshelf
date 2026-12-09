@@ -230,6 +230,7 @@ public sealed class SetupService(
             NameKey = nameKey,
             PasswordHash = hasher.Hash(password!),
             Role = UserRole.Admin,
+            CanRequest = true,
             CreatedAt = now,
         };
         db.Users.Add(user);

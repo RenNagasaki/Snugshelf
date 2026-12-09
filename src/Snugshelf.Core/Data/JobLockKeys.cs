@@ -1,3 +1,5 @@
+using Snugshelf.Core.Entities;
+
 namespace Snugshelf.Core.Data;
 
 /// <summary>
@@ -41,6 +43,16 @@ public static class JobLockKeys
     /// <summary>Rang 50: eine Import-Quelle (Lauf, Neuabgleich, <c>IHistorySync</c>, <c>import-purge</c>).</summary>
     public static string ImportSource(Guid importSourceId) => ImportSourcePrefix + importSourceId.ToString("D");
 
+    private const string MediaRequestUserPrefix = "media-request-user:";
+    private const string ArrRequestPrefix = "arr-request:";
+
+    /// <summary>Rank 32: quota check and insert of one user's requests (D146).</summary>
+    public static string MediaRequestUser(Guid userId) => MediaRequestUserPrefix + userId.ToString("D");
+
+    /// <summary>Rank 34: one requested title (duplicate check, insert, sending, cancel; D146). Kind is <c>movie</c> or <c>show</c>.</summary>
+    public static string ArrRequest(DiscoverKind kind, string tmdbId) =>
+        ArrRequestPrefix + (kind == DiscoverKind.Movie ? "movie" : "show") + ":" + tmdbId;
+
     /// <summary>Rang eines Schlüssels. Unbekannte Schlüssel sind ein Programmierfehler.</summary>
     public static int Rank(string key)
     {
@@ -55,6 +67,8 @@ public static class JobLockKeys
             AdminSet => 80,
             _ when key.StartsWith(ScanPrefix, StringComparison.Ordinal) => 20,
             _ when key.StartsWith(ChannelPrefix, StringComparison.Ordinal) => 25,
+            _ when key.StartsWith(MediaRequestUserPrefix, StringComparison.Ordinal) => 32,
+            _ when key.StartsWith(ArrRequestPrefix, StringComparison.Ordinal) => 34,
             _ when key.StartsWith(ImportSourcePrefix, StringComparison.Ordinal) => 50,
             _ => throw new ArgumentException($"Lock key '{key}' is not in the lock catalog (JobLockKeys).", nameof(key)),
         };

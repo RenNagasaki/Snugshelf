@@ -58,6 +58,27 @@
         "mayCreate": "May create channels",
         "adminAlways": "Create channels: always (admin)",
         "adminsOnly": "Takes effect only when the server settings let admins and allowed users create channels."
+      },
+      "requests": {
+        "title": "Requests",
+        "adminAlways": "Requests: every right, no quota (admin)",
+        "guestNever": "Guests cannot request",
+        "rights": {
+          "canRequest": "May request",
+          "canRequest4K": "May request in 4K",
+          "canRequestAdvanced": "May choose request target, profile and root folder",
+          "autoApprove": "Approve requests automatically",
+          "autoApprove4K": "Approve 4K requests automatically"
+        },
+        "quotaHint": "Quota: at most this many movies or seasons within this many days. Empty = unlimited.",
+        "movieQuotaFor": "Movie quota for {{name}}",
+        "movieLimitFor": "Max. movies for {{name}}",
+        "movieDaysFor": "Days of the movie quota for {{name}}",
+        "movieSaveFor": "Save movie quota for {{name}}",
+        "showQuotaFor": "Season quota for {{name}}",
+        "showLimitFor": "Max. seasons for {{name}}",
+        "showDaysFor": "Days of the season quota for {{name}}",
+        "showSaveFor": "Save season quota for {{name}}"
       }
     }
   },
@@ -70,7 +91,9 @@
       "name_taken": "This name is taken.",
       "not_found": "This user does not exist.",
       "last_admin": "The last active admin cannot be disabled, deleted or demoted.",
-      "self_lockout": "You cannot disable or delete yourself."
+      "self_lockout": "You cannot disable or delete yourself.",
+      "quota_invalid": "A quota needs both values: 1 to 1000 movies or seasons within 1 to 365 days.",
+      "guest_no_requests": "Guests cannot get request rights."
     }
   }
 }

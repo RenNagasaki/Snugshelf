@@ -49,7 +49,8 @@ public sealed record ArrRequestTargetView(
     bool SearchOnAdd,
     long Version,
     IReadOnlyList<string> Warnings,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool TagRequestsWithUser = false);
 
 /// <summary>
 /// Input for creating and changing a request target. Omitted Radarr/Sonarr fields take their defaults (<c>released</c>,
@@ -69,7 +70,8 @@ public sealed record ArrRequestTargetInput(
     string? AnimeRootFolderPath,
     IReadOnlyList<int>? AnimeTags,
     bool? SearchOnAdd,
-    long? Version);
+    long? Version,
+    bool? TagRequestsWithUser = null);
 
 /// <summary>Per library with a handler kind: the instances that cover it (D145, <c>GET /integrations/arr/libraries</c>).</summary>
 public sealed record ArrLibraryCoverageView(Guid LibraryId, ArrKind? Kind, IReadOnlyList<Guid> InstanceIds, bool Complete);
@@ -611,6 +613,7 @@ public sealed class ArrInstanceService(
         target.RootFolderPath = root;
         target.Tags = [.. (input.Tags ?? []).Distinct().Order()];
         target.SearchOnAdd = input.SearchOnAdd ?? true;
+        target.TagRequestsWithUser = input.TagRequestsWithUser ?? false;
         target.MinimumAvailability = radarr ? input.MinimumAvailability ?? ArrMinimumAvailability.Released : null;
         target.SeriesType = radarr ? null : input.SeriesType ?? ArrSeriesType.Standard;
         target.SeasonFolders = radarr ? null : input.SeasonFolders ?? true;
@@ -729,7 +732,8 @@ public sealed class ArrInstanceService(
         target.SearchOnAdd,
         target.Version,
         warnings,
-        target.CreatedAt);
+        target.CreatedAt,
+        target.TagRequestsWithUser);
 
     private static ArrInstanceView View(ArrInstance instance, IReadOnlyDictionary<Guid, List<ArrRequestTargetView>> targets) => new(
         instance.Id,

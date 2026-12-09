@@ -286,6 +286,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<bool>("TagRequestsWithUser")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Tags")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -2167,6 +2170,126 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("MediaFile", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.MediaRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AiredEpisodes")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<DateTimeOffset?>("AiredEpisodesAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ArrEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ArrInstanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeclineReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Is4K")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PosterPath")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("QualityProfileId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RootFolderPath")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("Seasons")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Tags")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("TmdbId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TvdbId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrInstanceId");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TargetId");
+
+                    b.HasIndex("Kind", "TmdbId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("MediaRequest", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.MediaStream", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2965,7 +3088,22 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AutoApprove")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AutoApprove4K")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("CanCreateChannels")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanRequest")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanRequest4K")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanRequestAdvanced")
                         .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -3013,6 +3151,12 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int?>("MaxTranscodes")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("MovieQuotaDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MovieQuotaLimit")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -3036,6 +3180,12 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("ShowQuotaDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ShowQuotaLimit")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("ThemeMusicMuted")
                         .HasColumnType("boolean");
@@ -3063,7 +3213,12 @@ namespace Snugshelf.Data.Postgres.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            AutoApprove = false,
+                            AutoApprove4K = false,
                             CanCreateChannels = false,
+                            CanRequest = false,
+                            CanRequest4K = false,
+                            CanRequestAdvanced = false,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 19, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Disabled = false,
                             IsGuest = false,
@@ -3733,6 +3888,30 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasOne("Snugshelf.Core.Entities.MediaVersion", null)
                         .WithMany("Files")
                         .HasForeignKey("MediaVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.MediaRequest", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
+                        .WithMany()
+                        .HasForeignKey("ArrInstanceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.ArrRequestTarget", null)
+                        .WithMany()
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

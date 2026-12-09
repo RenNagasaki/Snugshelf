@@ -30,6 +30,9 @@ Moved from the root `CLAUDE.md` (M3.5 wave 0, character budget). Rules: `src/CLA
 - Rebuild collector `db.ChannelRebuilds` (`LiveTv/ChannelRebuilds.cs`, like `SessionEndings`): participants record `(channelId, at)`, `ItemPurger` drains it after every commit into `IChannelScheduleRequests` (`LiveTv/ChannelScheduleRequests.cs`: lazy `IJobScheduler`, enqueues `channel-schedule` only when `CanRun`), never throws. Tests `IntegrationTests/LiveTv/` (both providers).
 - **Audio pins (D143, migration `AddChannelAudioPins`):** table `ChannelAudioPin` (unique `(ChannelId, ItemId)`, both FKs cascade, at most `ChannelAudioPin.MaxPerChannel` = 1000 per channel). Purge deletes the pins of purged items; merge first deletes source pins whose channel already pins the target, then repoints (counter `livetv.audioPins`). `LiveTvRows.ChannelsPinningAsync`/`ChannelsPinningLibraryAsync` feed only `LockKeysAsync` of merge and purge; `ChannelsOfItemsAsync` leaves pins out, so a pin never triggers a rebuild. `ChannelAudioPin` is in `LiveTvUserDeletionStep.Tables` (goes by cascade with the user's channels). Read helper for the playback modes: `LiveTv/ChannelAudioPinRows.ForItemsAsync(db, channelId, itemIds, ct)` (chunked at 500, item id -> `AudioPinRef`).
 
+## Requests (D146)
+- Table `MediaRequest` (`Configurations/RequestConfigurations.cs`, migration `AddMediaRequests`, data step: `CanRequest` for non-guest, non-system users). `Requests/RequestDataServices.AddSnugshelfRequestData` (called by the host): `RequestUserDeletionStep` (in `CoreUserDeletionSteps.All`: own rows deleted, `DecidedByUserId` nulled) and the export part `requests` (scope `Full`). No item participant: a request references a TMDB title, not an item.
+
 ## DB layer and extension points
 
 Moved verbatim from the root `CLAUDE.md` (2026-11-30, baseline rollout).

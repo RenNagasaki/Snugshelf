@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Requests;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
@@ -21,8 +22,15 @@ public static class DiscoverEndpoints
         discover.MapGet("/", ListAsync)
             .WithName("discover")
             .WithSummary("A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated, kind = show|movie (anime only, default show), page 1 to 500.")
-            .WithDescription("Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).")
+            .WithDescription("Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user, downloading with progress from the *arr queue. Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        discover.MapGet("/{kind}/{tmdbId}", TitleAsync)
+            .WithName("discoverTitle")
+            .WithSummary("One TMDB title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.")
+            .WithDescription("kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user and the *arr queue, on an instance shared by both qualities only for the requested one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         discover.MapGet("/watchlist", WishesAsync)
             .WithName("listWishes")
@@ -52,6 +60,17 @@ public static class DiscoverEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await discover.ListAsync(viewer, c, l, k, page, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Ok<DiscoverTitleView>, ProblemHttpResult>> TitleAsync(
+        string kind, string tmdbId, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
+    {
+        if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k) || !DiscoverService.IsTmdbId(tmdbId))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await discover.TitleAsync(viewer, SnugshelfClaims.IsAdmin(user), k, tmdbId, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 

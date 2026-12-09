@@ -4,6 +4,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Items;
@@ -50,6 +51,10 @@ public static class MetadataModule
         services.AddSingleton<Playlists.PlaylistService>();
         services.AddSingleton<People.PersonService>();
         services.AddSingleton<Discover.DiscoverService>();
+        services.AddSingleton<IDiscoverTitles, Discover.DiscoverTitles>();
+        services.AddSingleton<IRequestAvailabilityCheck, Discover.RequestAvailabilityCheck>();
+        services.AddSingleton<IWatchlistWriter>(sp => sp.GetRequiredService<Discover.DiscoverService>());
+        services.AddSingleton<IDiscoverPosterUrls, Discover.DiscoverPosterUrls>();
         services.AddHostedService<Discover.WatchlistWishSubscriber>();
         services.AddSingleton<Themes.ThemeFiles>();
         services.AddSingleton<Themes.ThemeService>();
