@@ -1,4 +1,5 @@
 using Snugshelf.Server.Configuration;
+using Snugshelf.Server.Settings;
 
 namespace Snugshelf.Server.Http;
 
@@ -22,6 +23,12 @@ public static class SnugshelfSecurity
         + "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
         + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
+    /// <summary>
+    /// <see cref="ContentSecurityPolicy"/> plus the YouTube player without cookies for Discover trailers, only while
+    /// <c>ServerSettings.TrailerEmbedEnabled</c> is on (<see cref="ServerSettingsSnapshot"/>).
+    /// </summary>
+    public const string ContentSecurityPolicyWithTrailers = ContentSecurityPolicy + "; frame-src https://www.youtube-nocookie.com";
+
     public static IServiceCollection AddSnugshelfSecurity(this IServiceCollection services)
     {
         // HSTS (laut MDN für alle Ports des Hosts) nur, wo die Antwort per HTTPS geht: eigenes TLS oder
@@ -34,6 +41,7 @@ public static class SnugshelfSecurity
             o.Preload = false;
         });
         services.AddCors();
+        services.AddSingleton<ServerSettingsSnapshot>();
         services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>, ConfigureCors>();
         return services;
     }
@@ -41,15 +49,17 @@ public static class SnugshelfSecurity
     public static IApplicationBuilder UseSnugshelfSecurityHeaders(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.Use(static (context, next) =>
+        app.Use(static async (context, next) =>
         {
+            var trailers = await context.RequestServices.GetRequiredService<ServerSettingsSnapshot>()
+                .TrailerEmbedEnabledAsync(context.RequestAborted).ConfigureAwait(false);
             var headers = context.Response.Headers;
-            headers.ContentSecurityPolicy = ContentSecurityPolicy;
+            headers.ContentSecurityPolicy = trailers ? ContentSecurityPolicyWithTrailers : ContentSecurityPolicy;
             headers.XContentTypeOptions = "nosniff";
             headers.XFrameOptions = "DENY";
             headers["Referrer-Policy"] = "no-referrer";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            return next(context);
+            await next(context).ConfigureAwait(false);
         });
         app.UseHsts();
         return app;

@@ -36,7 +36,9 @@ test('Seiten des Admins', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await signIn(page, admin.name, admin.password);
-    for (const path of ['', 'account', 'about', 'search', 'watchlist', 'favorites', 'discover', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings', 'admin/integrations']) {
+    // discover/movie/603: the E2E server reaches no TMDB, so this checks the error state with its page heading.
+    // The person id exists nowhere: the 404 state of the person page with its heading.
+    for (const path of ['', 'account', 'about', 'search', 'watchlist', 'favorites', 'discover', 'discover/movie/603', 'person/00000000-0000-7000-8000-0000000000ff', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings', 'admin/integrations']) {
       await expectPage(page, path);
     }
   } finally {

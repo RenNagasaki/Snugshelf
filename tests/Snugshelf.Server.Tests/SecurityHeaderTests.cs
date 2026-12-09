@@ -1,13 +1,19 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Server.Http;
+using Snugshelf.Server.Settings;
 
 namespace Snugshelf.Server.Tests;
 
-/// <summary>Security-Header, CSP ohne <c>unsafe-inline</c> und <c>unsafe-eval</c> (WebAssembly only, D134) und CORS nur für <c>Http:CorsOrigins</c> (§11).</summary>
+/// <summary>
+/// Security-Header, CSP ohne <c>unsafe-inline</c> und <c>unsafe-eval</c> (WebAssembly only, D134), <c>frame-src</c> only for the
+/// YouTube player while trailers are embedded (<see cref="ServerSettingsSnapshot"/>) und CORS nur für <c>Http:CorsOrigins</c> (§11).
+/// </summary>
 public sealed class SecurityHeaderTests
 {
     private const string Info = "/api/v1/system/info";
     private const string AllowedOrigin = "https://app.example.org";
+    private const string YouTube = "https://www.youtube-nocookie.com";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -37,32 +43,90 @@ public sealed class SecurityHeaderTests
     [InlineData("/assets/index-B1a2C3d4.js")]
     public async Task Webui_page_and_hashed_assets_carry_the_csp(string path)
     {
-        var webRoot = Path.Combine(Path.GetTempPath(), "snugshelf-tests", "wwwroot-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
-        try
+        using var webRoot = new WebRoot();
+        using var factory = new PublicAccessFactory(webRoot: webRoot.Path);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(path, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertCsp(response);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData(Info)]
+    public async Task Trailer_embedding_off_removes_the_youtube_frame_source(string path)
+    {
+        using var webRoot = new WebRoot();
+        using var factory = new PublicAccessFactory(webRoot: webRoot.Path);
+        factory.Services.GetRequiredService<ServerSettingsSnapshot>().Set(false);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(path, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertCsp(response, trailers: false);
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy, response.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData(Info)]
+    public async Task Trailer_embedding_back_on_restores_the_youtube_frame_source(string path)
+    {
+        using var webRoot = new WebRoot();
+        using var factory = new PublicAccessFactory(webRoot: webRoot.Path);
+        var snapshot = factory.Services.GetRequiredService<ServerSettingsSnapshot>();
+        snapshot.Set(false);
+        snapshot.Set(true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(path, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicyWithTrailers, response.Headers.GetValues("Content-Security-Policy").Single());
+    }
+
+    /// <summary>The settings read fails (database not migrated yet): the response still has every header and the default CSP.</summary>
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData(Info)]
+    public async Task A_failing_settings_read_keeps_the_headers_and_the_status(string path)
+    {
+        using var factory = new PublicAccessFactory(services: s => s.AddSingleton(new ServerSettingsSnapshot(new FailingServices())));
+        using var client = factory.CreateClient();
+
+        using var first = await client.GetAsync(path, Ct);
+        using var second = await client.GetAsync(path, Ct);
+
+        foreach (var response in new[] { first, second })
         {
-            await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"),
-                """<!doctype html><html><head><script type="module" src="./assets/index-B1a2C3d4.js"></script></head><body></body></html>""", Ct);
-            await File.WriteAllTextAsync(Path.Combine(webRoot, "assets", "index-B1a2C3d4.js"), "console.log('app');", Ct);
-            using var factory = new PublicAccessFactory(webRoot: webRoot);
-            using var client = factory.CreateClient();
-
-            using var response = await client.GetAsync(path, Ct);
-
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             AssertCsp(response);
+            Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+            Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+            Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         }
-        finally
-        {
-            Directory.Delete(webRoot, recursive: true);
-        }
+    }
+
+    [Fact]
+    public async Task Without_a_database_trailers_count_as_embedded()
+    {
+        await using var empty = new ServiceCollection().BuildServiceProvider();
+        var snapshot = new ServerSettingsSnapshot(empty);
+
+        Assert.True(await snapshot.TrailerEmbedEnabledAsync(Ct));
+        snapshot.Set(false);
+        Assert.False(await snapshot.TrailerEmbedEnabledAsync(Ct));
     }
 
     /// <summary>
     /// <c>script-src</c> is exactly <c>'self' 'wasm-unsafe-eval'</c> (WebAssembly only), no directive has the token
     /// <c>'unsafe-eval'</c> and nothing allows <c>unsafe-inline</c>.
     /// </summary>
-    private static void AssertCsp(HttpResponseMessage response)
+    private static void AssertCsp(HttpResponseMessage response, bool trailers = true)
     {
         var csp = response.Headers.GetValues("Content-Security-Policy").Single();
         var directives = csp.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -72,6 +136,10 @@ public sealed class SecurityHeaderTests
         Assert.All(directives.Values, tokens => Assert.DoesNotContain("'unsafe-eval'", tokens));
         Assert.DoesNotContain("unsafe-inline", csp, StringComparison.Ordinal);
         Assert.Equal(["'none'"], directives["frame-ancestors"]);
+        if (trailers)
+            Assert.Equal([YouTube], directives["frame-src"]);
+        else
+            Assert.False(directives.ContainsKey("frame-src"));
     }
 
     [Fact]
@@ -109,6 +177,7 @@ public sealed class SecurityHeaderTests
         Assert.Contains("media-src 'self' blob:", SnugshelfSecurity.ContentSecurityPolicy, StringComparison.Ordinal);
         Assert.Contains("worker-src 'self' blob:", SnugshelfSecurity.ContentSecurityPolicy, StringComparison.Ordinal);
         Assert.Contains("base-uri 'self'", SnugshelfSecurity.ContentSecurityPolicy, StringComparison.Ordinal);
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy + "; frame-src " + YouTube, SnugshelfSecurity.ContentSecurityPolicyWithTrailers);
     }
 
     private static async Task<HttpResponseMessage> PreflightAsync(HttpClient client, string origin)
@@ -118,5 +187,25 @@ public sealed class SecurityHeaderTests
         request.Headers.Add("Access-Control-Request-Method", "GET");
         request.Headers.Add("Access-Control-Request-Headers", "authorization");
         return await client.SendAsync(request, Ct);
+    }
+
+    private sealed class FailingServices : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => throw new InvalidOperationException("database not migrated");
+    }
+
+    private sealed class WebRoot : IDisposable
+    {
+        public WebRoot()
+        {
+            Directory.CreateDirectory(System.IO.Path.Combine(Path, "assets"));
+            File.WriteAllText(System.IO.Path.Combine(Path, "index.html"),
+                """<!doctype html><html><head><script type="module" src="./assets/index-B1a2C3d4.js"></script></head><body></body></html>""");
+            File.WriteAllText(System.IO.Path.Combine(Path, "assets", "index-B1a2C3d4.js"), "console.log('app');");
+        }
+
+        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "snugshelf-tests", "wwwroot-" + Guid.NewGuid().ToString("N"));
+
+        public void Dispose() => Directory.Delete(Path, recursive: true);
     }
 }

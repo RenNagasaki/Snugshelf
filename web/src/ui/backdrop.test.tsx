@@ -8,7 +8,7 @@ import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { Image } from './Image';
 import type { ItemImage } from './items';
-import { backdropCrossfadeMs, backdropLingerMs, PageBackdrop, PageBackdropHost } from './PageBackdrop';
+import { backdropCrossfadeMs, backdropKey, backdropLingerMs, PageBackdrop, PageBackdropHost } from './PageBackdrop';
 
 function services(): AppServices {
   const fetch = () =>
@@ -142,6 +142,57 @@ describe('PageBackdrop (D128 Stufe 4)', () => {
     expect(layers()).toHaveLength(1);
     expect(layers()[0]).toBe(before);
     expect(layers()[0]?.classList.contains('page-backdrop-fade')).toBe(false);
+  });
+
+  it('a plain URL is drawn as it is, without srcset or a width', async () => {
+    render(
+      <Shell>
+        <PageBackdrop image="api/v1/images/tmdb/w1280/back.jpg?st=one" />
+      </Shell>,
+    );
+    await settle();
+    const img = layers()[0]?.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('/base/api/v1/images/tmdb/w1280/back.jpg?st=one');
+    expect(img?.hasAttribute('srcset')).toBe(false);
+  });
+
+  it('the same URL with a new st token stays without animation, another URL cross-fades', async () => {
+    const { rerender } = render(
+      <Shell>
+        <PageBackdrop key="1" image="api/v1/images/tmdb/w1280/back.jpg?st=one" />
+      </Shell>,
+    );
+    await settle();
+    const before = layers()[0];
+    rerender(
+      <Shell>
+        <PageBackdrop key="2" image="api/v1/images/tmdb/w1280/back.jpg?st=two" />
+      </Shell>,
+    );
+    await settle();
+    expect(layers()).toHaveLength(1);
+    expect(layers()[0]).toBe(before);
+    expect(layers()[0]?.querySelector('img')?.getAttribute('src')).toBe('/base/api/v1/images/tmdb/w1280/back.jpg?st=two');
+
+    rerender(
+      <Shell>
+        <PageBackdrop key="3" image="api/v1/images/tmdb/w1280/other.jpg?st=three" />
+      </Shell>,
+    );
+    await settle();
+    expect(layers()).toHaveLength(2);
+    const top = layers()[1];
+    expect(top?.classList.contains('page-backdrop-fade')).toBe(true);
+    if (top !== undefined) load(top);
+    await settle(backdropCrossfadeMs + 10);
+    expect(layers()).toHaveLength(1);
+    expect(layers()[0]?.querySelector('img')?.getAttribute('src')).toBe('/base/api/v1/images/tmdb/w1280/other.jpg?st=three');
+  });
+
+  it('backdropKey drops only the st signature of a URL', () => {
+    expect(backdropKey('api/v1/images/tmdb/w1280/a.jpg?st=x&w=2')).toBe('url:/api/v1/images/tmdb/w1280/a.jpg?w=2');
+    expect(backdropKey('api/v1/images/tmdb/w1280/a.jpg?st=y&w=2')).toBe(backdropKey('api/v1/images/tmdb/w1280/a.jpg?st=x&w=2'));
+    expect(backdropKey(image('a'))).toBe('a');
   });
 
   it('ohne Anmeldung bleibt das Bild kurz stehen und verschwindet dann', async () => {

@@ -45,7 +45,35 @@
     "onShelf": "Steht in deinem Regal",
     "wishes": "Noch nicht im Regal",
     "source": "Listen, Titel und Poster von TMDB.",
-    "lead": "Was es gerade gibt, auch außerhalb deines Regals."
+    "lead": "Was es gerade gibt, auch außerhalb deines Regals.",
+    "detail": {
+      "notFound": "Titel nicht gefunden",
+      "unavailable": "Dieser Titel lässt sich gerade nicht laden",
+      "watchlist": "Merkregal",
+      "onShelf": "Im Regal ansehen",
+      "tmdbRating": "TMDB-Bewertung",
+      "ratingValue_one": "{{value}} ({{votes}} Stimme)",
+      "ratingValue_other": "{{value}} ({{votes}} Stimmen)",
+      "ageValue": "ab {{age}}",
+      "trailers": "Trailer",
+      "trailer": "Trailer",
+      "videoTypes": {
+        "Trailer": "Trailer",
+        "Teaser": "Teaser"
+      },
+      "playTrailer": "{{name}} ({{type}}) abspielen",
+      "watchOnYouTube": "{{name}} ({{type}}) auf YouTube ansehen",
+      "trailerFrame": "Trailer: {{name}}",
+      "gallery": "Bilder",
+      "galleryOf": "Bilder zu {{title}}",
+      "openImage": "Bild {{n}} von {{total}} öffnen",
+      "imageOf": "Bild {{n}} von {{total}} zu {{title}}",
+      "imageCount": "Bild {{n}} von {{total}}",
+      "previousImage": "Vorheriges Bild",
+      "nextImage": "Nächstes Bild",
+      "close": "Schließen",
+      "source": "Titel, Bilder und Besetzung von TMDB, Trailer von YouTube."
+    }
   },
   "errors": {
     "discover": {

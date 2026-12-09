@@ -89,6 +89,9 @@ public sealed class Person : Entity
     public DateTimeOffset? DetailsFetchedAt { get; set; }
 
     public string? DetailsLanguage { get; set; }
+
+    /// <summary>Last time a Discover details page listed this person, at most one write a day; <c>null</c> = never.</summary>
+    public DateTimeOffset? DiscoverSeenAt { get; set; }
 }
 
 /// <summary>Mitwirkung einer Person an einem Item. Je Item sortiert nach <see cref="Order"/>.</summary>

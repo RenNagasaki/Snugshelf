@@ -140,8 +140,8 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         images.MapGet("/tmdb/{name}", CandidatePosterAsync)
             .WithName("getCandidatePoster")
-            .WithSummary("Poster of a fix-match candidate (admins only) or photo of a person (D124, any signed-in user with a photoUrl), w185, passed through from TMDB. Use posterUrl or photoUrl, needs st, no header.")
-            .WithDescription("400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.")
+            .WithSummary("Image passed through from TMDB: poster of a fix-match candidate (admins only), photo of a person (D124) or a Discover image (D127, D149), any signed-in user with such a URL. Use posterUrl, photoUrl or the image URLs of Discover as given, needs st, no header.")
+            .WithDescription("size = w185 (default), w300, w780 or w1280; the size is part of the signed URL, so a URL serves only the size it was signed for (Discover backdrops w300/w780/w1280, posters w185/w780, everything else w185). 400 image.path_invalid (file name or size). 401 media.token_invalid (also a token signed for another size), media.token_expired. 502 metadata.provider_unavailable.")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Media)
             .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
@@ -312,9 +312,9 @@ public static class ItemEndpoints
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CandidatePosterAsync(
-        string name, string? st, HttpContext context, CandidatePosters posters, CancellationToken cancellationToken)
+        string name, string? st, string? size, HttpContext context, CandidatePosters posters, CancellationToken cancellationToken)
     {
-        var result = await posters.GetAsync(name, st, cancellationToken);
+        var result = await posters.GetAsync(name, size, st, cancellationToken);
         if (result.Poster is not { } poster)
             return ApiProblem.Create(result.Status, result.Code!, result.Message!);
         context.Response.Headers.CacheControl = "private, max-age=600";

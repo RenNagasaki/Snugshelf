@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -7,6 +8,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Search;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
@@ -18,7 +20,7 @@ namespace Snugshelf.Metadata.People;
 public sealed record PersonHit(Guid Id, string Name, string? PhotoUrl, int ItemCount);
 
 /// <summary>
-/// Seite einer Person (D124): sichtbare Filme und Serien mit einer Rolle, neueste zuerst. Biografie und Lebensdaten von TMDB
+/// Seite einer Person (D124, D149): sichtbare Filme und Serien mit einem Credit als Darsteller, Regie oder Buch, neueste zuerst. Biografie und Lebensdaten von TMDB
 /// (D127), leer ohne TMDB-ID oder ohne Angaben dort. <see cref="KnownFor"/> roh von TMDB (<c>Acting</c>, <c>Directing</c>, …).
 /// </summary>
 public sealed record PersonView(
@@ -26,13 +28,14 @@ public sealed record PersonView(
     string? Biography = null, DateOnly? BirthDate = null, DateOnly? DeathDate = null, string? BirthPlace = null, string? KnownFor = null);
 
 /// <summary>
-/// Personen in Suche und Personenseite (D124). Gezählt werden nur Rollen (<see cref="CreditKind.Actor"/>) an Items, die der
-/// Aufrufer über <c>VisibleItemsFor</c> sieht; eine Gastrolle in einer Episode zählt für ihre Serie, wenn er die Serie sieht.
+/// Personen in Suche und Personenseite (D124, D149). Die Suche zählt nur Rollen (<see cref="CreditKind.Actor"/>), die Seite
+/// auch Regie und Buch, jeweils an Items, die der Aufrufer über <c>VisibleItemsFor</c> sieht; ein Credit in einer Episode zählt
+/// für ihre Serie, wenn er die Serie sieht. Personen, die Discover gesehen hat (<c>DiscoverSeenAt</c>), haben eine Seite auch ohne Item.
 /// Namen passen, wenn jedes Suchwort (<see cref="SearchTerms.Split"/>) ein Wort des Namens beginnt (<c>Person.SearchKey</c>).
 /// </summary>
 public sealed partial class PersonService(
-    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, ITmdbClientProvider tmdb, TimeProvider time,
-    ILogger<PersonService> logger)
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, ITmdbClientProvider tmdb, DiscoverService discover,
+    TimeProvider time, ILogger<PersonService> logger)
 {
     /// <summary>So lange gelten Biografie und Lebensdaten, danach fragt die nächste Personenseite TMDB erneut (D127).</summary>
     public static readonly TimeSpan DetailsFor = TimeSpan.FromDays(30);
@@ -42,7 +45,18 @@ public sealed partial class PersonService(
 
     public const string NotFoundCode = "person.not_found";
 
+    /// <summary>TMDB titles of a person stay this long in memory, for at most <see cref="MaxTitlesCached"/> people.</summary>
+    public static readonly TimeSpan TitlesFor = TimeSpan.FromMinutes(30);
+
+    private const int MaxTitlesCached = 300;
+
     private const int IdChunk = 500;
+
+    private static readonly CreditKind[] SearchKinds = [CreditKind.Actor];
+
+    private static readonly CreditKind[] PageKinds = [CreditKind.Actor, CreditKind.Director, CreditKind.Writer];
+
+    private readonly ConcurrentDictionary<(string TmdbId, string Language), (IReadOnlyList<TmdbDiscoverItem> Titles, DateTimeOffset ExpiresAt)> _titles = new();
 
     public async Task<IReadOnlyList<PersonHit>> SearchAsync(ItemViewer viewer, string query, int limit, CancellationToken cancellationToken)
     {
@@ -57,7 +71,7 @@ public sealed partial class PersonService(
             var pattern = " " + term;
             people = people.Where(p => p.SearchKey.Contains(pattern));
         }
-        var acting = await ActingAsync(db, viewer, people.Select(p => p.Id), cancellationToken).ConfigureAwait(false);
+        var acting = await CreditedAsync(db, viewer, people.Select(p => p.Id), SearchKinds, cancellationToken).ConfigureAwait(false);
         var counts = acting.GroupBy(a => a.PersonId).ToDictionary(g => g.Key, g => g.Count());
         if (counts.Count == 0)
             return [];
@@ -74,43 +88,106 @@ public sealed partial class PersonService(
     {
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (await FindAsync(db, viewer, personId, cancellationToken).ConfigureAwait(false) is not { } found)
+            return NotFound<PersonView>();
+        var (person, sorted) = found;
+        var cards = await items.CardsAsync(viewer, sorted, cancellationToken).ConfigureAwait(false);
+        if (cards.Count == 0 && !IsDiscoverPerson(person))
+            return NotFound<PersonView>();
+        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        person = await WithDetailsAsync(db, person, cancellationToken).ConfigureAwait(false);
+        return new ItemResult<PersonView>(
+            new PersonView(person.Id, person.Name, posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath), cards,
+                person.Biography, person.BirthDate, person.DeathDate, person.BirthPlace, person.KnownFor), StatusCodes.Status200OK);
+    }
+
+    /// <summary>
+    /// <c>GET /people/{id}/titles</c> (D149): the TMDB titles of the person as Discover entries, cached for <see cref="TitlesFor"/>
+    /// per TMDB id and language. Empty without a TMDB id, not found by the rule of <see cref="GetAsync"/>.
+    /// </summary>
+    public async Task<ItemResult<IReadOnlyList<DiscoverEntry>>> TitlesAsync(ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        Person person;
+        string language;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (await FindAsync(db, viewer, personId, cancellationToken).ConfigureAwait(false) is not { } found)
+                return NotFound<IReadOnlyList<DiscoverEntry>>();
+            person = found.Person;
+            language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
+        }
+        if (person.TmdbId is not { } tmdbId)
+            return new ItemResult<IReadOnlyList<DiscoverEntry>>([], StatusCodes.Status200OK);
+        if (tmdb.Client is not { } client)
+            return Unavailable();
+        var key = (tmdbId, language);
+        var now = time.GetUtcNow();
+        IReadOnlyList<TmdbDiscoverItem> titles;
+        if (_titles.TryGetValue(key, out var cached) && cached.ExpiresAt > now)
+        {
+            titles = cached.Titles;
+        }
+        else
+        {
+            try
+            {
+                titles = await client.GetPersonTitlesAsync(tmdbId, language, cancellationToken).ConfigureAwait(false) ?? [];
+            }
+            catch (TmdbUnavailableException)
+            {
+                return Unavailable();
+            }
+            if (_titles.Count >= MaxTitlesCached)
+                _titles.Clear();
+            _titles[key] = (titles, now + TitlesFor);
+        }
+        var entries = await discover.AnnotateAsync(viewer, titles, cancellationToken).ConfigureAwait(false);
+        return new ItemResult<IReadOnlyList<DiscoverEntry>>(entries, StatusCodes.Status200OK);
+
+        static ItemResult<IReadOnlyList<DiscoverEntry>> Unavailable() => ItemResult<IReadOnlyList<DiscoverEntry>>.Fail(
+            StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice, "TMDB is not configured or not reachable.");
+    }
+
+    /// <summary>
+    /// The person with the visible movies and shows of their acting, directing and writing credits, newest year first (no year
+    /// last), then sort title; <c>null</c> when unknown or without such an item, unless Discover has seen the TMDB person (D149).
+    /// </summary>
+    private static async Task<(Person Person, List<Guid> ItemIds)?> FindAsync(
+        SnugshelfDbContext db, ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
+    {
         var person = await db.People.AsNoTracking().SingleOrDefaultAsync(p => p.Id == personId, cancellationToken).ConfigureAwait(false);
         if (person is null)
-            return NotFound();
-        var topIds = (await ActingAsync(db, viewer, db.People.Where(p => p.Id == personId).Select(p => p.Id), cancellationToken).ConfigureAwait(false))
+            return null;
+        var topIds = (await CreditedAsync(db, viewer, db.People.Where(p => p.Id == personId).Select(p => p.Id), PageKinds, cancellationToken)
+                .ConfigureAwait(false))
             .Select(a => a.TopId).Distinct().ToList();
-        if (topIds.Count == 0)
-            return NotFound();
         var order = new List<(Guid Id, int? Year, string SortKey)>();
         foreach (var chunk in topIds.Chunk(IdChunk))
         {
             order.AddRange((await db.VisibleItemsFor(viewer).Where(i => chunk.Contains(i.Id)).Select(i => new { i.Id, i.Year, i.SortKey })
                 .ToListAsync(cancellationToken).ConfigureAwait(false)).Select(i => (i.Id, i.Year, i.SortKey)));
         }
-        var sorted = order.OrderBy(i => i.Year is null).ThenByDescending(i => i.Year).ThenBy(i => i.SortKey, StringComparer.Ordinal).ThenBy(i => i.Id)
-            .Select(i => i.Id).ToList();
-        var cards = await items.CardsAsync(viewer, sorted, cancellationToken).ConfigureAwait(false);
-        if (cards.Count == 0)
-            return NotFound();
-        var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
-        person = await WithDetailsAsync(db, person, cancellationToken).ConfigureAwait(false);
-        return new ItemResult<PersonView>(
-            new PersonView(person.Id, person.Name, posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath), cards,
-                person.Biography, person.BirthDate, person.DeathDate, person.BirthPlace, person.KnownFor), StatusCodes.Status200OK);
-
-        static ItemResult<PersonView> NotFound() => ItemResult<PersonView>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Person not found.");
+        if (order.Count == 0 && !IsDiscoverPerson(person))
+            return null;
+        return (person, order.OrderBy(i => i.Year is null).ThenByDescending(i => i.Year).ThenBy(i => i.SortKey, StringComparer.Ordinal).ThenBy(i => i.Id)
+            .Select(i => i.Id).ToList());
     }
 
+    private static bool IsDiscoverPerson(Person person) => person.TmdbId is not null && person.DiscoverSeenAt is not null;
+
+    private static ItemResult<T> NotFound<T>() => ItemResult<T>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Person not found.");
+
     /// <summary>
-    /// Je Person die sichtbaren Filme und Serien, in denen sie spielt (ohne Doppel). Rollen an Episoden zählen für die Serie
-    /// über die Staffel, beide müssen sichtbar sein.
+    /// Je Person die sichtbaren Filme und Serien mit einem Credit einer der <paramref name="kinds"/> (ohne Doppel). Credits an
+    /// Episoden zählen für die Serie über die Staffel, beide müssen sichtbar sein.
     /// </summary>
-    private static async Task<List<(Guid PersonId, Guid TopId)>> ActingAsync(
-        SnugshelfDbContext db, ItemViewer viewer, IQueryable<Guid> personIds, CancellationToken cancellationToken)
+    private static async Task<List<(Guid PersonId, Guid TopId)>> CreditedAsync(
+        SnugshelfDbContext db, ItemViewer viewer, IQueryable<Guid> personIds, CreditKind[] kinds, CancellationToken cancellationToken)
     {
         var visible = db.VisibleItemsFor(viewer);
         var rows = await (from c in db.Credits
-                          where c.Kind == CreditKind.Actor && personIds.Contains(c.PersonId)
+                          where kinds.Contains(c.Kind) && personIds.Contains(c.PersonId)
                           join i in visible on c.ItemId equals i.Id
                           where i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show || i.Kind == ItemKind.Episode
                           select new { c.PersonId, i.Id, i.Kind, i.ParentId })

@@ -1,36 +1,44 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient } from '../api/client';
-import { ServicesProvider, type AppServices } from '../app/context';
-import type { AuthSession } from '../auth/session';
-import type { EventHub } from '../events/eventHub';
+import type { DiscoverEntry } from '../discover/discover';
 import { initI18n } from '../i18n';
-import { ItemSlotsContext, collectSlots } from '../item/slots';
+import { titlesPageSize } from '../people/PersonTitles';
+import { me, problem, renderWith, type Handler } from '../requests/testHarness';
 import { bioPreviewLength, PersonPage } from './people';
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const personPath = '/api/v1/people/p';
+const titlesPath = '/api/v1/people/p/titles';
 
-function renderPerson(person: Record<string, unknown>) {
-  const fetch = () => Promise.resolve(json({ id: 'p', name: 'Keanu Reeves', photoUrl: null, items: [], ...person }));
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
-  const root = createRootRoute({
-    component: () => (
-      <ItemSlotsContext.Provider value={collectSlots([])}>
-        <PersonPage id="p" />
-      </ItemSlotsContext.Provider>
-    ),
-  });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
-  render(
-    <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </ServicesProvider>,
+function entry(n: number, over: Partial<DiscoverEntry> = {}): DiscoverEntry {
+  return {
+    kind: 'movie', tmdbId: String(n), title: `Title ${String(n)}`, year: 2000, overview: null, posterUrl: null, rating: null, itemId: null,
+    watchlist: false, availability: { standard: { state: 'none' }, uhd: { state: 'none' } }, ...over,
+  };
+}
+
+const shelfCard = {
+  id: 'i1', libraryId: 'l1', kind: 'movie', title: 'Shelf Movie', year: 1999, indexNumber: null, parentIndexNumber: null, showId: null, showTitle: null,
+  poster: null, userState: { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null },
+};
+
+function renderPerson(person: Record<string, unknown>, options: { readonly titles?: DiscoverEntry[]; readonly handler?: Handler } = {}) {
+  return renderWith(
+    function Page() {
+      return <PersonPage id="p" />;
+    },
+    {
+      ...(options.handler === undefined ? {} : { handler: options.handler }),
+      routes: {
+        [personPath]: { id: 'p', name: 'Keanu Reeves', photoUrl: null, items: [], ...person },
+        [titlesPath]: options.titles ?? [],
+        '/api/v1/users/me': me(),
+      },
+    },
   );
 }
+
+const titlesList = () => screen.findByRole('list', { name: 'Not on the shelf yet' });
+const titleNames = (list: HTMLElement) => within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -65,5 +73,63 @@ describe('Personenseite (D127)', () => {
     renderPerson({});
     expect(await screen.findByRole('heading', { name: 'Keanu Reeves' })).toBeDefined();
     expect(screen.queryByText(/Born|Died|TMDB/)).toBeNull();
+  });
+
+  it('keeps the page heading in the error state', async () => {
+    renderPerson({}, { handler: (call) => (call.path === personPath ? problem(404, 'person.not_found') : undefined) });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Person not found' })).toBeDefined();
+    expect(screen.getByText('This person does not appear in anything you can see.')).toBeDefined();
+  });
+
+  it('names a failed load other than 404 as unavailable', async () => {
+    renderPerson({}, { handler: (call) => (call.path === personPath ? problem(500, 'server.error') : undefined) });
+    expect(await screen.findByRole('heading', { level: 2, name: 'This person cannot be loaded right now' })).toBeDefined();
+  });
+});
+
+describe('Not on the shelf yet (D149)', () => {
+  it('lists only the titles without an item, as links to the Discover detail page', async () => {
+    renderPerson({ items: [shelfCard] }, { titles: [entry(1), entry(2, { itemId: 'i1', title: 'Shelf Movie' }), entry(3, { kind: 'show' })] });
+    const list = await titlesList();
+    expect(titleNames(list)).toEqual(['Title 1', 'Title 3']);
+    expect(within(list).getByRole('link', { name: 'Title 3' }).getAttribute('href')).toBe('/discover/show/3');
+    expect(screen.getByRole('list', { name: 'On the shelf' })).toBeDefined();
+  });
+
+  it('hides the section when every title is already on the shelf', async () => {
+    renderPerson({ items: [shelfCard] }, { titles: [entry(2, { itemId: 'i1' })] });
+    expect(await screen.findByRole('list', { name: 'On the shelf' })).toBeDefined();
+    await waitFor(() => {
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    });
+    expect(screen.queryByRole('heading', { name: 'Not on the shelf yet' })).toBeNull();
+  });
+
+  it('shows a hint on 503 and keeps the rest of the page', async () => {
+    renderPerson({ biography: 'Bio text.', items: [shelfCard] }, { handler: (call) => (call.path === titlesPath ? problem(503, 'metadata.provider_unavailable') : undefined) });
+    expect(await screen.findByText('TMDB cannot be reached right now, so the titles not on the shelf yet are missing here.')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: 'Keanu Reeves' })).toBeDefined();
+    expect(screen.getByText('Bio text.')).toBeDefined();
+    expect(screen.getByRole('list', { name: 'On the shelf' })).toBeDefined();
+  });
+
+  it('shows the first page of cards and the rest on request', async () => {
+    const titles = Array.from({ length: titlesPageSize * 2 + 1 }, (_, i) => entry(i + 1));
+    renderPerson({}, { titles });
+    const list = await titlesList();
+    expect(within(list).getAllByRole('listitem')).toHaveLength(titlesPageSize);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(titlesPageSize * 2);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(titleNames(list).at(-1)).toBe(`Title ${String(titlesPageSize * 2 + 1)}`);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('shows a Discover-only person with biography and titles, without the shelf list', async () => {
+    renderPerson({ biography: 'Only known to TMDB.', items: [] }, { titles: [entry(7, { title: 'Far Away' })] });
+    const list = await titlesList();
+    expect(titleNames(list)).toEqual(['Far Away']);
+    expect(screen.getByText('Only known to TMDB.')).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'On the shelf' })).toBeNull();
   });
 });

@@ -163,22 +163,32 @@ function RequestButton({
   );
 }
 
-/** Request button of a Discover card: the qualities the user may request that are not there or requested yet. */
+/**
+ * Request button of a Discover title: the qualities the user may request that are not there or requested yet. `detail`
+ * is the Discover detail page, sized like the item page buttons.
+ */
 export function CardRequestButton({
   kind,
   tmdbId,
   title,
   availability,
+  variant = 'card',
 }: {
   readonly kind: RequestKind;
   readonly tmdbId: string;
   readonly title: string;
   readonly availability: Availability | null | undefined;
+  readonly variant?: 'card' | 'detail';
 }) {
   const me = useMe();
   const rights = userRequestRights(me.data);
   if (!rights.canRequest && !rights.canRequest4K) return null;
-  return <RequestButton kind={kind} tmdbId={tmdbId} title={title} offered={cardOffer(rights, availability)} className="request-card-button" />;
+  const offered = cardOffer(rights, availability);
+  return variant === 'card' ? (
+    <RequestButton kind={kind} tmdbId={tmdbId} title={title} offered={offered} className="request-card-button" />
+  ) : (
+    <RequestButton kind={kind} tmdbId={tmdbId} title={title} offered={offered} />
+  );
 }
 
 /** Item slot `actions` of a movie or show with a TMDB id: the same button, offering what the shelf lacks. */

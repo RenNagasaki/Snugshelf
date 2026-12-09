@@ -24,7 +24,8 @@ export const liveTvPlaybackValues = ['clientStitching', 'liveHls'] as const;
 
 /**
  * `/admin/settings` (D120, D125): Sprache der Metadaten (wirkt erst nach „Metadaten aktualisieren“), unscharfer
- * Hintergrund, Titelmelodie mit Lautstärke und automatischem Download, Bibliotheken des Karussells (leer = alle).
+ * Hintergrund, Titelmelodie mit Lautstärke und automatischem Download, Trailer einbetten (D149), Bibliotheken des
+ * Karussells (leer = alle).
  */
 export function AdminSettingsPage() {
   const { t } = useTranslation();
@@ -58,6 +59,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     featuredLibraryIds: saved.featuredLibraryIds,
     liveTvCreators: saved.liveTvCreators,
     liveTvDefaultPlayback: saved.liveTvDefaultPlayback,
+    trailerEmbedEnabled: saved.trailerEmbedEnabled,
   });
   const [done, setDone] = useState<'language' | 'plain' | null>(null);
   const change = (patch: Partial<typeof form>) => {
@@ -85,7 +87,8 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     form.themeDownload === saved.themeDownload &&
     sameIds(form.featuredLibraryIds, saved.featuredLibraryIds) &&
     form.liveTvCreators === saved.liveTvCreators &&
-    form.liveTvDefaultPlayback === saved.liveTvDefaultPlayback;
+    form.liveTvDefaultPlayback === saved.liveTvDefaultPlayback &&
+    form.trailerEmbedEnabled === saved.trailerEmbedEnabled;
   const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
   return (
     <form onSubmit={submit} aria-label={t('admin.settings.title')}>
@@ -117,6 +120,12 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
         />
         <Switch label={t('admin.settings.themeDownload')} checked={form.themeDownload} onChange={(themeDownload) => { change({ themeDownload }); }} />
         <p className="hint">{t('admin.settings.themeHint')}</p>
+        <Switch
+          label={t('admin.settings.trailerEmbed')}
+          hint={t('admin.settings.trailerEmbedHint')}
+          checked={form.trailerEmbedEnabled}
+          onChange={(trailerEmbedEnabled) => { change({ trailerEmbedEnabled }); }}
+        />
       </fieldset>
       <fieldset className="field">
         <legend>{t('admin.settings.featured')}</legend>

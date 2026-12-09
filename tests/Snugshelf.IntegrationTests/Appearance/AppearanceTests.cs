@@ -6,12 +6,17 @@ using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Appearance;
+using Snugshelf.Server.Http;
+using Snugshelf.Server.Settings;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Appearance;
 
-/// <summary>Erscheinungsbild des Servers (D116) auf beiden Providern: Standard aus der Migration, Ersetzen, Prüfung, Rechte.</summary>
+/// <summary>
+/// Erscheinungsbild des Servers (D116) auf beiden Providern: Standard aus der Migration, Ersetzen, Prüfung, Rechte. Dazu
+/// the CSP that follows the trailer setting (<c>frame-src</c> for the YouTube player).
+/// </summary>
 public sealed class AppearanceTests(PostgresFixture postgres)
 {
     private const string Path = "/api/v1/appearance";
@@ -23,9 +28,14 @@ public sealed class AppearanceTests(PostgresFixture postgres)
     {
         public HttpClient Client { get; } = host.CreateClient();
 
-        public async Task<HttpResponseMessage> SendAsync(HttpMethod method, AuthenticationHeaderValue? auth, object? body = null)
+        public IServiceProvider Services => host.Services;
+
+        public Task<HttpResponseMessage> SendAsync(HttpMethod method, AuthenticationHeaderValue? auth, object? body = null) =>
+            SendToAsync(method, Path, auth, body);
+
+        public async Task<HttpResponseMessage> SendToAsync(HttpMethod method, string path, AuthenticationHeaderValue? auth, object? body = null)
         {
-            using var request = new HttpRequestMessage(method, Path);
+            using var request = new HttpRequestMessage(method, path);
             request.Headers.Authorization = auth;
             if (body is not null)
                 request.Content = JsonContent.Create(body, options: Json);
@@ -152,5 +162,69 @@ public sealed class AppearanceTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Forbidden, user.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal("lilac", (await running.ReadAsync()).Accent);
+    }
+
+    private const string WebUi = "/";
+    private const string Presentation = "/api/v1/playback/presentation";
+
+    private static async Task<string> CspAsync(Running running, string path, AuthenticationHeaderValue? auth = null)
+    {
+        using var response = await running.SendToAsync(HttpMethod.Get, path, auth);
+        return response.Headers.GetValues("Content-Security-Policy").Single();
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Trailer_setting_decides_the_youtube_frame_source_of_every_response(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+        var user = TestAuth.User(Guid.CreateVersion7());
+
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicyWithTrailers, await CspAsync(running, WebUi));
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicyWithTrailers, await CspAsync(running, Path));
+        Assert.True((await ReadPresentationAsync(running, user)).TrailerEmbedEnabled);
+
+        using var off = await running.SendToAsync(HttpMethod.Put, "/api/v1/server-settings", Admin, new { metadataLanguage = "en-US", trailerEmbedEnabled = false });
+
+        Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        Assert.False((await off.Content.ReadFromJsonAsync<ServerSettingsView>(Json, Ct))!.TrailerEmbedEnabled);
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy, await CspAsync(running, WebUi));
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy, await CspAsync(running, Path));
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy, await CspAsync(running, Presentation, user));
+        Assert.Equal(new PresentationSettings(true, true, 50, false), await ReadPresentationAsync(running, user));
+
+        using var on = await running.SendToAsync(HttpMethod.Put, "/api/v1/server-settings", Admin, new { metadataLanguage = "en-US", trailerEmbedEnabled = true });
+
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicyWithTrailers, await CspAsync(running, WebUi));
+    }
+
+    /// <summary>A failed read (database not migrated yet) answers the default without caching it, the next read sees the stored value.</summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Snapshot_reads_the_stored_value_again_after_a_failed_read(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+        using var off = await running.SendToAsync(HttpMethod.Put, "/api/v1/server-settings", Admin, new { metadataLanguage = "en-US", trailerEmbedEnabled = false });
+        Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        var snapshot = new ServerSettingsSnapshot(new FailingOnce(running.Services));
+
+        Assert.True(await snapshot.TrailerEmbedEnabledAsync(Ct));
+        Assert.False(await snapshot.TrailerEmbedEnabledAsync(Ct));
+    }
+
+    private static async Task<PresentationSettings> ReadPresentationAsync(Running running, AuthenticationHeaderValue user)
+    {
+        using var response = await running.SendToAsync(HttpMethod.Get, Presentation, user);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<PresentationSettings>(Json, Ct))!;
+    }
+
+    private sealed class FailingOnce(IServiceProvider inner) : IServiceProvider
+    {
+        private int _calls;
+
+        public object? GetService(Type serviceType) =>
+            Interlocked.Increment(ref _calls) == 1 ? throw new InvalidOperationException("database not migrated") : inner.GetService(serviceType);
     }
 }

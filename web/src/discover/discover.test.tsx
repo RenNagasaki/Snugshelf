@@ -109,6 +109,18 @@ describe('Discover (D127)', () => {
     expect(new URLSearchParams(lastList(calls)?.search).get('kind')).toBe('movie');
   });
 
+  it('links poster and title of a card without an item to the detail page, a card on the shelf to its item', async () => {
+    const page = { items: [entry({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones' }), entry({ tmdbId: '603', title: 'The Matrix', itemId: 'i1' })], page: 1, totalPages: 1 };
+    renderAt('/discover', { '/api/v1/discover': page }, []);
+    const grid = await screen.findByRole('list', { name: 'Titles' });
+    const [wish, shelved] = within(grid).getAllByRole('article');
+    if (wish === undefined || shelved === undefined) throw new Error('two cards expected');
+    expect([...wish.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/discover/show/1399', '/discover/show/1399']);
+    expect(within(wish).getByRole('link', { name: 'Game of Thrones' }).closest('h3')?.className).toBe('discover-title');
+    expect([...shelved.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/item/i1']);
+    expect(within(shelved).getByRole('heading', { level: 3 }).textContent).toBe('The Matrix');
+  });
+
   it('marks a title outside the shelf as a wish and a title on the shelf at its item', async () => {
     const calls: Call[] = [];
     const page = { items: [entry({ tmdbId: '550', title: 'Fight Club' }), entry({ tmdbId: '603', title: 'The Matrix', itemId: 'i1', watchlist: true })], page: 1, totalPages: 1 };

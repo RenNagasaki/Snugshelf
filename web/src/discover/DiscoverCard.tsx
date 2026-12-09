@@ -20,7 +20,10 @@ function Poster({ entry }: { readonly entry: DiscoverEntry }) {
   );
 }
 
-/** Ein Titel aus Discover (D127): Poster, Titel, Jahr, Bewertung; im Regal mit Link aufs Item; Merken als Knopf. */
+/**
+ * Ein Titel aus Discover (D127): Poster, Titel, Jahr, Bewertung; im Regal mit Link aufs Item, sonst Poster und Titel
+ * mit Link auf die Discover-Detailseite (D149); Merken als Knopf.
+ */
 export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
   const { t } = useTranslation();
   const toggle = useToggleWatchlist();
@@ -32,7 +35,9 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
     <article className="discover-card">
       <div className="discover-media">
         {entry.itemId === null ? (
-          <Poster entry={entry} />
+          <Link to="/discover/$kind/$tmdbId" params={{ kind: entry.kind, tmdbId: entry.tmdbId }} tabIndex={-1} aria-hidden="true">
+            <Poster entry={entry} />
+          </Link>
         ) : (
           <Link to="/item/$id" params={{ id: entry.itemId }} aria-label={t('discover.open', { title: entry.title })}>
             <Poster entry={entry} />
@@ -52,7 +57,15 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
           <span aria-hidden="true">{entry.watchlist ? '✓' : '+'}</span>
         </button>
       </div>
-      <h3 className="discover-title">{entry.title}</h3>
+      <h3 className="discover-title">
+        {entry.itemId === null ? (
+          <Link to="/discover/$kind/$tmdbId" params={{ kind: entry.kind, tmdbId: entry.tmdbId }}>
+            {entry.title}
+          </Link>
+        ) : (
+          entry.title
+        )}
+      </h3>
       {meta !== '' && <p className="discover-meta">{meta}</p>}
       {availabilityBadges(entry.availability).length > 0 ? (
         <AvailabilityBadges availability={entry.availability} />

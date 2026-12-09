@@ -45,7 +45,35 @@
     "onShelf": "On your shelf",
     "wishes": "Not on the shelf yet",
     "source": "Lists, titles and posters from TMDB.",
-    "lead": "What is out right now, also beyond your shelf."
+    "lead": "What is out right now, also beyond your shelf.",
+    "detail": {
+      "notFound": "Title not found",
+      "unavailable": "This title cannot be loaded right now",
+      "watchlist": "To-watch shelf",
+      "onShelf": "View on the shelf",
+      "tmdbRating": "TMDB rating",
+      "ratingValue_one": "{{value}} ({{votes}} vote)",
+      "ratingValue_other": "{{value}} ({{votes}} votes)",
+      "ageValue": "{{age}}+",
+      "trailers": "Trailers",
+      "trailer": "Trailer",
+      "videoTypes": {
+        "Trailer": "Trailer",
+        "Teaser": "Teaser"
+      },
+      "playTrailer": "Play {{name}} ({{type}})",
+      "watchOnYouTube": "Watch {{name}} ({{type}}) on YouTube",
+      "trailerFrame": "Trailer: {{name}}",
+      "gallery": "Images",
+      "galleryOf": "Images of {{title}}",
+      "openImage": "Open image {{n}} of {{total}}",
+      "imageOf": "Image {{n}} of {{total}} of {{title}}",
+      "imageCount": "Image {{n}} of {{total}}",
+      "previousImage": "Previous image",
+      "nextImage": "Next image",
+      "close": "Close",
+      "source": "Titles, images and cast from TMDB, trailers from YouTube."
+    }
   },
   "errors": {
     "discover": {

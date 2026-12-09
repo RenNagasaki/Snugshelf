@@ -29,6 +29,9 @@ public sealed class ServerSettings : Entity, IVersioned
     /// <summary>Bibliotheken des Hubs <c>featured</c> (D125), leer = alle sichtbaren.</summary>
     public List<Guid> FeaturedLibraryIds { get; set; } = [];
 
+    /// <summary>Embedded YouTube trailers on Discover detail pages, default on. Off = no <c>frame-src</c> in the CSP.</summary>
+    public bool TrailerEmbedEnabled { get; set; } = true;
+
     /// <summary>Who may create Live TV channels besides admins (LIVE_TV "Settings").</summary>
     public LiveTvCreators LiveTvCreators { get; set; } = LiveTvCreators.Admins;
 

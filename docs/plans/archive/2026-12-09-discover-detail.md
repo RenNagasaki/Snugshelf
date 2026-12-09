@@ -1,9 +1,9 @@
 ---
 title: "Discover C: detail page, trailers, images, cast and person titles"
-status: active
+status: done
 roadmap: "Discover C, detail page: a Discover entry opens its own page like a library item, with trailers (embedded, switchable off per server), several images, ratings, age rating, cast and the request button; the cast opens local person pages, which also list the person's titles that are not on the shelf (2026-12-09)"
 roadmap_reason: 
-claims: [src/Snugshelf.Core/Entities/ServerSettings.cs, src/Snugshelf.Core/Entities/Metadata.cs, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data/Configurations/MetadataConfigurations.cs, src/Snugshelf.Data/Housekeeping/RetentionSteps.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Metadata/Discover/**, src/Snugshelf.Metadata/Providers/TmdbClient*.cs, src/Snugshelf.Metadata/Images/**, src/Snugshelf.Metadata/People/**, src/Snugshelf.Metadata/Housekeeping/OrphanMetadataStep.cs, src/Snugshelf.Metadata/MetadataModule.cs, src/Snugshelf.Metadata/CLAUDE.md, src/Snugshelf.Server/Api/DiscoverEndpoints.cs, src/Snugshelf.Server/Api/PersonEndpoints.cs, src/Snugshelf.Server/Api/ItemEndpoints.cs, src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs, src/Snugshelf.Server/Settings/**, src/Snugshelf.Server/Http/SecurityHeaders.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.IntegrationTests/Metadata/**, tests/Snugshelf.IntegrationTests/Housekeeping/**, tests/Snugshelf.IntegrationTests/Appearance/**, tests/Snugshelf.IntegrationTests/Http/**, tests/Snugshelf.Metadata.Tests/**, tests/Snugshelf.Server.Tests/**, tests/CLAUDE.md, docs/api/**, web/src/api/schema.gen.ts, web/src/discover/**, web/src/requests/**, web/src/people/**, web/src/routes/discover.tsx, web/src/routes/people.tsx, web/src/pages/discover.tsx, web/src/pages/people.tsx, web/src/pages/people.test.tsx, web/src/pages/settings.tsx, web/src/pages/settings.test.tsx, web/src/ui/PersonCard.tsx, web/src/ui/PageBackdrop.tsx, web/src/ui/backdrop.test.tsx, web/src/ui/presentation.ts, web/src/i18n/locales/*/discover.json, web/src/i18n/locales/*/people.json, web/src/i18n/locales/*/settings.json, web/e2e/**, web/CLAUDE.md, web/src/item/CLAUDE.md, docs/OPEN_QUESTIONS.md, docs/ARCHITECTURE.md, docs/features/DATA_MODEL.md, docs/features/REQUESTS.md, docs/release/TESTPLAN.md, docs/sprache.md, docs/ROADMAP.md]
+claims: [src/Snugshelf.Core/Entities/ServerSettings.cs, src/Snugshelf.Core/Entities/Metadata.cs, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data/Configurations/MetadataConfigurations.cs, src/Snugshelf.Data/Housekeeping/RetentionSteps.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Metadata/Discover/**, src/Snugshelf.Metadata/Providers/TmdbClient*.cs, src/Snugshelf.Metadata/Images/**, src/Snugshelf.Metadata/People/**, src/Snugshelf.Metadata/Housekeeping/OrphanMetadataStep.cs, src/Snugshelf.Metadata/MetadataModule.cs, src/Snugshelf.Metadata/CLAUDE.md, src/Snugshelf.Server/Api/DiscoverEndpoints.cs, src/Snugshelf.Server/Api/PersonEndpoints.cs, src/Snugshelf.Server/Api/ItemEndpoints.cs, src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs, src/Snugshelf.Server/Settings/**, src/Snugshelf.Server/Http/SecurityHeaders.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.IntegrationTests/Metadata/**, tests/Snugshelf.IntegrationTests/Housekeeping/**, tests/Snugshelf.IntegrationTests/Appearance/**, tests/Snugshelf.IntegrationTests/Http/**, tests/Snugshelf.Metadata.Tests/**, tests/Snugshelf.Server.Tests/**, tests/CLAUDE.md, docs/api/**, web/src/api/schema.gen.ts, web/src/discover/**, web/src/requests/**, web/src/people/**, web/src/routes/discover.tsx, web/src/routes/people.tsx, web/src/pages/discover.tsx, web/src/pages/people.tsx, web/src/pages/people.test.tsx, web/src/pages/settings.tsx, web/src/pages/settings.test.tsx, web/src/ui/PersonCard.tsx, web/src/ui/PageBackdrop.tsx, web/src/ui/backdrop.test.tsx, web/src/ui/presentation.ts, web/src/i18n/locales/*/discover.json, web/src/i18n/locales/*/people.json, web/src/i18n/locales/*/settings.json, web/e2e/**, web/CLAUDE.md, web/src/item/CLAUDE.md, docs/OPEN_QUESTIONS.md, docs/ARCHITECTURE.md, docs/features/DATA_MODEL.md, docs/features/REQUESTS.md, docs/release/TESTPLAN.md, docs/sprache.md, docs/ROADMAP.md, web/src/ui/CLAUDE.md]
 shared: []
 depends_on: []
 migrations: true
@@ -78,6 +78,7 @@ Work package: [2026-12-09-discover-detail](../workpackages/2026-12-09-discover-d
 - `docs/release/TESTPLAN.md`
 - `docs/sprache.md`
 - `docs/ROADMAP.md`
+- `web/src/ui/CLAUDE.md`
 
 Changes migrations: only one claimed plan with migrations at a time.
 
@@ -155,7 +156,7 @@ report changed files and both results. Parallelism: cap test workers at floor(0.
   route parameter, summary and description in `ItemEndpoints.cs`; candidate and profile references stay `w185`.
   Byte-bounded cache: 32 MiB total, counted with `Interlocked`, entries above 4 MiB not cached, on overflow drop expired
   entries, then clear; same 10-minute expiry. Tests: FakeWeb serves different bytes per size path, each size returns its
-  bytes also after a cache hit, old token = w185, a token for another size 401 `image.token_invalid`, a size outside
+  bytes also after a cache hit, old token = w185, a token for another size 401 `media.token_invalid`, a size outside
   the list 400 `image.path_invalid`, bound held. Update the `CandidatePosters` class comment: profile URLs are also
   signed for Discover people (D149).
   (d) People (in `Metadata/Discover`, after the TMDB call, no transaction around TMDB): read local ids by `TmdbId`

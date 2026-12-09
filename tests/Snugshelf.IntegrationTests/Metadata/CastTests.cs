@@ -130,7 +130,11 @@ public sealed class CastTests(PostgresFixture postgres)
         var admin = await host.ReadAsync<PersonView>(await host.SendAsync(HttpMethod.Get, $"/people/{seed.Reeves}"));
         Assert.Equal(["Keanus World", "John Wick", "Speed"], admin.Items.Select(i => i.Title));
 
-        foreach (var (id, user) in new[] { (seed.Hidden, (Guid?)seed.User), (Guid.CreateVersion7(), null), (seed.Director, null) })
+        // D149: directing and writing count for the page (not for the search), one entry per item, an episode for its show.
+        var director = await host.ReadAsync<PersonView>(await host.SendAsync(HttpMethod.Get, $"/people/{seed.Director}", userId: seed.User));
+        Assert.Equal(["Keanus World", "Speed"], director.Items.Select(i => i.Title));
+
+        foreach (var (id, user) in new[] { (seed.Hidden, (Guid?)seed.User), (Guid.CreateVersion7(), null) })
         {
             var missing = await host.SendAsync(HttpMethod.Get, $"/people/{id}", userId: user);
             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
@@ -162,7 +166,7 @@ public sealed class CastTests(PostgresFixture postgres)
     /// <summary>
     /// Filme „Keanu“, „Speed“ (1994) und eine Serie „Keanus World“ (2021) mit Episode „Keanu Returns“ sichtbar, „John Wick“
     /// (2014) in einer Bibliothek ohne Zugriff. Keanu Reeves spielt in Speed, in der Episode und in John Wick, Keanu Hidden nur
-    /// in John Wick, Keanu Director führt nur Regie bei Speed.
+    /// in John Wick, Keanu Director führt Regie und schreibt bei Speed und schreibt die Episode, ohne Rolle.
     /// </summary>
     private static async Task<Seed> SeedAsync(ItemHost host)
     {
@@ -187,7 +191,9 @@ public sealed class CastTests(PostgresFixture postgres)
                 new Credit { ItemId = episode.Id, PersonId = reeves.Id, Kind = CreditKind.Actor, Order = 0 },
                 new Credit { ItemId = wick.Id, PersonId = reeves.Id, Kind = CreditKind.Actor, Order = 0 },
                 new Credit { ItemId = wick.Id, PersonId = hiddenPerson.Id, Kind = CreditKind.Actor, Order = 1 },
-                new Credit { ItemId = visibleMovies[1].Id, PersonId = director.Id, Kind = CreditKind.Director, Order = 1 });
+                new Credit { ItemId = visibleMovies[1].Id, PersonId = director.Id, Kind = CreditKind.Director, Order = 1 },
+                new Credit { ItemId = visibleMovies[1].Id, PersonId = director.Id, Kind = CreditKind.Writer, Order = 2 },
+                new Credit { ItemId = episode.Id, PersonId = director.Id, Kind = CreditKind.Writer, Order = 1 });
             await db.SaveChangesAsync(Ct);
         }
         return new Seed(user, reeves.Id, hiddenPerson.Id, director.Id);

@@ -2496,6 +2496,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("DiscoverSeenAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("KnownFor")
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
@@ -2970,6 +2973,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int>("ThemeVolume")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("TrailerEmbedEnabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
@@ -2993,6 +2999,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                             ThemeDownload = false,
                             ThemeMusicEnabled = true,
                             ThemeVolume = 50,
+                            TrailerEmbedEnabled = true,
                             Version = 0L
                         });
                 });

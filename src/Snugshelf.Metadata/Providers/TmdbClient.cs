@@ -184,16 +184,12 @@ public sealed partial class TmdbClient
 
         var nameField = isShow ? "name" : "title";
         var original = Str(json, isShow ? "original_name" : "original_title");
-        var (target, fallback) = english ? (null, null) : Translations(json, language);
-        // In der Originalsprache ist die Antwort selbst schon „übersetzt“, auch ohne Eintrag in translations.
-        var inOriginal = !english && Str(json, "original_language") == MetadataLanguages.Base(language);
+        var text = LocalizedText.Of(json, language);
         var record = new MetadataRecord
         {
-            Title = english ? Str(json, nameField)
-                : Str(target, nameField) ?? (inOriginal ? original : null) ?? Str(fallback, nameField) ?? Str(json, nameField),
+            Title = text.Get(nameField, original),
             OriginalTitle = original,
-            Summary = english ? Str(json, "overview")
-                : Str(target, "overview") ?? (inOriginal ? Str(json, "overview") : null) ?? Str(fallback, "overview") ?? Str(json, "overview"),
+            Summary = text.Get("overview", Str(json, "overview")),
             ReleaseDate = DateOf(Str(json, isShow ? "first_air_date" : "release_date")),
             Rating = Rating(json),
         };
@@ -225,6 +221,27 @@ public sealed partial class TmdbClient
         AddImage(record, ImageKind.Poster, english ? Str(json, "poster_path") : PosterFor(json, language) ?? Str(json, "poster_path"));
         AddImage(record, ImageKind.Backdrop, Str(json, "backdrop_path"));
         return record;
+    }
+
+    /// <summary>
+    /// Text fields of a details response in the target language with the English fallback (D120): the translation of the target
+    /// language, in the original language the response itself, then the English translation, then the response as delivered.
+    /// </summary>
+    private sealed record LocalizedText(JsonObject Json, bool English, JsonObject? Target, JsonObject? Fallback, bool InOriginal)
+    {
+        public static LocalizedText Of(JsonObject json, string language)
+        {
+            if (MetadataLanguages.IsEnglish(language))
+                return new LocalizedText(json, true, null, null, false);
+            var (target, fallback) = Translations(json, language);
+            // In der Originalsprache ist die Antwort selbst schon „übersetzt“, auch ohne Eintrag in translations.
+            return new LocalizedText(json, false, target, fallback, Str(json, "original_language") == MetadataLanguages.Base(language));
+        }
+
+        /// <summary><paramref name="original"/> is the value that counts when the target language is the original language.</summary>
+        public string? Get(string field, string? original) => English
+            ? Str(Json, field)
+            : Str(Target, field) ?? (InOriginal ? original : null) ?? Str(Fallback, field) ?? Str(Json, field);
     }
 
     /// <summary>

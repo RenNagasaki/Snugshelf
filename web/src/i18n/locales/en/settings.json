@@ -15,6 +15,8 @@
       "themeVolume": "Theme music volume: {{volume}} %",
       "themeDownload": "Download theme music for shows automatically",
       "themeHint": "A theme.mp3 in the movie or show folder always wins. The download fetches show themes by TVDB ID from a third-party service once per show; users can switch theme music off in their account.",
+      "trailerEmbed": "Embed trailers",
+      "trailerEmbedHint": "Trailers on Browse pages play after a click in a player loaded from YouTube (youtube-nocookie.com). Off: trailers link to YouTube.",
       "featured": "Libraries in “New on your shelf”",
       "featuredHint": "None selected = all libraries.",
       "savedPlain": "Saved.",

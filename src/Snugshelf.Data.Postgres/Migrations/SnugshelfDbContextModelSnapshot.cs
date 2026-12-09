@@ -2523,6 +2523,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateTimeOffset?>("DiscoverSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("KnownFor")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -2997,6 +3000,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int>("ThemeVolume")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("TrailerEmbedEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3020,6 +3026,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                             ThemeDownload = false,
                             ThemeMusicEnabled = true,
                             ThemeVolume = 50,
+                            TrailerEmbedEnabled = true,
                             Version = 0L
                         });
                 });

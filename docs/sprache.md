@@ -91,6 +91,11 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Kontingent | how many movies or seasons a user may request within a number of days (`Film-Kontingent`, `Staffel-Kontingent`), also the keep mark quota; `Limit` stays for playback limits | Quote, Limit (for requests) |
 | Zurückziehen | the owner cancels an own pending or failed request; an admin `löscht` it | Stornieren, Abbrechen |
 | Eigene (Anfrage) | the entry of the request menu that opens the request dialog (quality, seasons, more choices); `Standard` and `4K` request at once | Benutzerdefiniert, Erweitert, Individuell |
+| Trailer einbetten | the server setting that plays Discover trailers in an embedded player; off = links to YouTube | YouTube-Einbettung, Video-Einbindung |
+| Bilder | the image row of a Discover detail page and its large view | Galerie, Fotos |
+| Im Regal ansehen | link from a Discover page to the item of a title on the shelf | Zum Item, Öffnen |
+| TMDB-Bewertung, Stimmen | the TMDB average and the number of votes on a Discover page; `Bewertung` alone is the user's own stars | Rating, Score, Votes |
+| Noch nicht im Regal | section of a person page with the person's titles that are not on the shelf | Weitere Titel, Filmografie |
 
 ## English
 
@@ -152,3 +157,8 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Kontingent | quota (`Movie quota`, `Season quota`) | limit (for requests), allowance |
 | Zurückziehen | withdraw (`Withdraw request`); admins `Delete` | cancel (alone), revoke |
 | Eigene (Anfrage) | custom (menu entry `Custom`) | advanced, individual |
+| Trailer einbetten | embed trailers | YouTube embedding |
+| Bilder | images | gallery, photos |
+| Im Regal ansehen | view on the shelf | open item |
+| TMDB-Bewertung, Stimmen | TMDB rating, votes | score |
+| Noch nicht im Regal | not on the shelf yet | more titles, filmography |

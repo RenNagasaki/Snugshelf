@@ -9,6 +9,7 @@ using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Requests;
+using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
@@ -36,9 +37,10 @@ public sealed record WishRequest(DiscoverKind Kind, string TmdbId);
 /// <c>UserItemState.WatchlistAddedAt</c> am Item (mit dem alten Zeitpunkt): sofort beim Match (<see cref="WatchlistWishSubscriber"/>)
 /// und sonst beim Lesen der Merkliste (neuer Zugriff oder neue Altersfreigabe).
 /// </summary>
-public sealed class DiscoverService(
+public sealed partial class DiscoverService(
     IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, CandidatePosters posters, IUserItemStateService states,
-    IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IDiscoverTitles titles, IRequestDownloads downloads) : IWatchlistWriter
+    IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IDiscoverTitles titles, IRequestDownloads downloads, AgeRatingTables ages)
+    : IWatchlistWriter
 {
     private const int IdChunk = 500;
 
@@ -61,8 +63,7 @@ public sealed class DiscoverService(
         if (tmdb.Client is not { } client)
             return Unavailable();
         page = Math.Clamp(page, 1, TmdbClient.MaxDiscoverPage);
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
+        var language = await ServerLanguageAsync(cancellationToken).ConfigureAwait(false);
         var kind = category switch { DiscoverCategory.Movies => DiscoverKind.Movie, DiscoverCategory.Shows => DiscoverKind.Show, _ => animeKind };
         var key = new CacheKey(category, list, kind, page, language);
         var now = time.GetUtcNow();
@@ -85,8 +86,28 @@ public sealed class DiscoverService(
                 _cache.Clear();
             _cache[key] = new Cached(result, now + CacheFor);
         }
-        var entries = await EntriesAsync(db, viewer, result.Items.Select(i => (i, (DateTimeOffset?)null)).ToList(), true, cancellationToken).ConfigureAwait(false);
+        var entries = await AnnotateAsync(viewer, result.Items, cancellationToken).ConfigureAwait(false);
         return new ItemResult<DiscoverView>(new DiscoverView(entries, result.Page, result.TotalPages), StatusCodes.Status200OK);
+    }
+
+    /// <summary>
+    /// TMDB titles as the viewer sees them in Discover (lists, details, person titles): <c>itemId</c>, <c>watchlist</c>, the
+    /// signed <c>w185</c> poster and <c>availability</c>, in the order given, with a fixed number of queries per 500 ids.
+    /// </summary>
+    public async Task<IReadOnlyList<DiscoverEntry>> AnnotateAsync(ItemViewer viewer, IReadOnlyList<TmdbDiscoverItem> items, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count == 0)
+            return [];
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await EntriesAsync(db, viewer, [.. items.Select(i => (i, (DateTimeOffset?)null))], true, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string> ServerLanguageAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Merklisten-Einträge ohne sichtbares Item, zuletzt gemerkte zuerst. Inzwischen vorhandene werden zum Item-Merker.</summary>
@@ -379,14 +400,19 @@ public sealed class DiscoverService(
         var keys = found.Select(f => (f.Item.Kind, f.Item.TmdbId)).ToList();
         var availability = withAvailability ? await AvailabilityAsync(db, viewer, keys, cancellationToken).ConfigureAwait(false) : null;
         var items = await ItemsAsync(db, viewer, keys, cancellationToken).ConfigureAwait(false);
-        var itemIds = items.Values.ToList();
-        var watchlisted = itemIds.Count == 0
-            ? []
-            : (await db.UserItemStates.AsNoTracking().Where(s => s.UserId == viewer.UserId && itemIds.Contains(s.ItemId) && s.WatchlistAddedAt != null)
-                .Select(s => s.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
-        var tmdbIds = keys.Select(k => k.TmdbId).Distinct().ToList();
-        var wished = (await db.WatchlistWishes.AsNoTracking().Where(w => w.UserId == viewer.UserId && tmdbIds.Contains(w.TmdbId))
-            .Select(w => new { w.Kind, w.TmdbId }).ToListAsync(cancellationToken).ConfigureAwait(false)).Select(w => (w.Kind, w.TmdbId)).ToHashSet();
+        var watchlisted = new HashSet<Guid>();
+        foreach (var chunk in items.Values.Distinct().Chunk(IdChunk))
+        {
+            watchlisted.UnionWith(await db.UserItemStates.AsNoTracking()
+                .Where(s => s.UserId == viewer.UserId && chunk.Contains(s.ItemId) && s.WatchlistAddedAt != null)
+                .Select(s => s.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
+        var wished = new HashSet<(DiscoverKind, string)>();
+        foreach (var chunk in keys.Select(k => k.TmdbId).Distinct().Chunk(IdChunk))
+        {
+            wished.UnionWith((await db.WatchlistWishes.AsNoTracking().Where(w => w.UserId == viewer.UserId && chunk.Contains(w.TmdbId))
+                .Select(w => new { w.Kind, w.TmdbId }).ToListAsync(cancellationToken).ConfigureAwait(false)).Select(w => (w.Kind, w.TmdbId)));
+        }
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return [.. found.Select(f =>
         {
@@ -404,16 +430,17 @@ public sealed class DiscoverService(
         SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, string TmdbId)> keys, CancellationToken cancellationToken)
     {
         var result = new Dictionary<(DiscoverKind, string), Guid>();
-        var ids = keys.Select(k => k.TmdbId).Distinct().ToList();
-        if (ids.Count == 0)
-            return result;
-        var rows = await (from e in db.ExternalIds
-                          where e.Provider == "tmdb" && ids.Contains(e.Value)
-                          join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
-                          where i.RemovedAt == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show)
-                          orderby i.CreatedAt, i.Id
-                          select new { e.Value, i.Kind, i.Id }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var row in rows)
+        var rows = new List<(string Value, ItemKind Kind, Guid Id, DateTimeOffset CreatedAt)>();
+        foreach (var ids in keys.Select(k => k.TmdbId).Distinct().Chunk(IdChunk))
+        {
+            rows.AddRange((await (from e in db.ExternalIds
+                                  where e.Provider == "tmdb" && ids.Contains(e.Value)
+                                  join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
+                                  where i.RemovedAt == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show)
+                                  select new { e.Value, i.Kind, i.Id, i.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Select(r => (r.Value, r.Kind, r.Id, r.CreatedAt)));
+        }
+        foreach (var row in rows.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))
             result.TryAdd((row.Kind == ItemKind.Show ? DiscoverKind.Show : DiscoverKind.Movie, row.Value), row.Id);
         return result;
     }

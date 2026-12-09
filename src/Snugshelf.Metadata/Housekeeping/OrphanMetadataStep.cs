@@ -11,6 +11,7 @@ namespace Snugshelf.Metadata.Housekeeping;
 /// <c>scan:{lib}</c> aller Bibliotheken mit kurzer Wartezeit und löscht unter dem Lock per <c>ExecuteDeleteAsync</c>
 /// (der Lock endet vor dem Commit des Hosts). Ein Refresh im Fenster bis zum Commit scheitert dann am FK und wiederholt
 /// (<c>MetadataRefreshJobHandler</c>), statt still eine Zuordnung über die Kaskade zu verlieren. Belegt → setzt aus.
+/// A person seen by Discover stays <see cref="HousekeepingPeriods.DiscoverPeople"/> after its <c>DiscoverSeenAt</c> (D149).
 /// </summary>
 public sealed class OrphanMetadataStep(IJobLock locks, HousekeepingOptions options) : IHousekeepingStep
 {
@@ -21,6 +22,8 @@ public sealed class OrphanMetadataStep(IJobLock locks, HousekeepingOptions optio
     public async Task<HousekeepingStepResult> RunAsync(SnugshelfDbContext db, HousekeepingContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(context);
+        var discoverCutoff = context.Now - HousekeepingPeriods.DiscoverPeople;
         await using var held = await HousekeepingLocks.AcquireAllScansAsync(db, locks, options.LockWait, cancellationToken).ConfigureAwait(false);
         var batch = options.BatchSize;
         var itemGenres = db.ItemGenres;
@@ -29,7 +32,7 @@ public sealed class OrphanMetadataStep(IJobLock locks, HousekeepingOptions optio
         var itemCollections = db.ItemCollections;
         var genres = await HousekeepingDelete.BatchAsync(db.Genres, g => !itemGenres.Any(x => x.GenreId == g.Id), batch, cancellationToken).ConfigureAwait(false);
         var tags = await HousekeepingDelete.BatchAsync(db.Tags, t => !itemTags.Any(x => x.TagId == t.Id), batch, cancellationToken).ConfigureAwait(false);
-        var people = await HousekeepingDelete.BatchAsync(db.People, p => !credits.Any(c => c.PersonId == p.Id), batch, cancellationToken).ConfigureAwait(false);
+        var people = await HousekeepingDelete.BatchAsync(db.People, p => !credits.Any(c => c.PersonId == p.Id) && (p.DiscoverSeenAt == null || p.DiscoverSeenAt < discoverCutoff), batch, cancellationToken).ConfigureAwait(false);
         var collections = await HousekeepingDelete.BatchAsync(db.Collections, c => !itemCollections.Any(x => x.CollectionId == c.Id), batch, cancellationToken)
             .ConfigureAwait(false);
         return HousekeepingDelete.Combine(genres, tags, people, collections);

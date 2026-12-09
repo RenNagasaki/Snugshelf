@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
@@ -17,49 +16,88 @@ public sealed record CandidatePosterResult(CandidatePoster? Poster, int Status, 
     public static CandidatePosterResult Fail(int status, string code, string message) => new(null, status, code, message);
 }
 
+/// <summary>Kind of a TMDB image Snugshelf passes through; it decides the sizes a URL may be signed for.</summary>
+public enum TmdbImageKind
+{
+    Poster,
+    Backdrop,
+    Profile,
+}
+
+/// <summary>TMDB image sizes the pass-through serves (<c>image.tmdb.org/t/p/{size}</c>) and which fit which kind.</summary>
+public static class TmdbImageSizes
+{
+    public const string W185 = "w185";
+    public const string W300 = "w300";
+    public const string W780 = "w780";
+    public const string W1280 = "w1280";
+
+    public static bool IsKnown(string? size) => size is W185 or W300 or W780 or W1280;
+
+    public static bool Fits(TmdbImageKind kind, string size) => kind switch
+    {
+        TmdbImageKind.Backdrop => size is W300 or W780 or W1280,
+        TmdbImageKind.Poster => size is W185 or W780,
+        _ => size is W185,
+    };
+}
+
 /// <summary>
 /// Poster der Fix-Match-Kandidaten (D120, löst D64 hier ab): Snugshelf lädt <c>w185</c> von TMDB und reicht es durch, der
 /// Browser spricht nie mit TMDB (CSP <c>img-src 'self'</c>). URL mit Bild-Token wie <c>/images/{id}</c>, signiert über den
 /// TMDB-Pfad, nur für Admins (nur sie sehen Kandidaten). Pfad streng nach <see cref="TmdbClient.IsImagePath"/> (SSRF).
 /// Bytes kurz im Speicher, damit Blättern im Dialog TMDB nicht erneut fragt. Fotos von Personen (D124) laufen über dieselbe
 /// Route, signiert über eine eigene Referenz (<see cref="ProfileUrlFor"/>), und gelten für jeden aktiven User: Die URL
-/// bekommt nur, wer ein Item mit dieser Person sieht.
+/// bekommt nur, wer ein Item mit dieser Person sieht oder die Person auf einer Discover-Detailseite (D149).
+/// Discover images (D127, D149) come in sizes per kind (<see cref="TmdbImageSizes"/>): the size is part of the signed
+/// reference <c>tmdb-discover:{size}:{path}</c>, of the URL (<c>size=</c>) and of the cache key; <c>tmdb-discover:{path}</c> is w185.
 /// </summary>
 public sealed class CandidatePosters(
     IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, SafeDownloader downloader, TimeProvider time)
 {
     public const string PathInvalidCode = "image.path_invalid";
 
-    public static readonly Uri BaseUri = new("https://image.tmdb.org/t/p/w185");
+    public static readonly Uri BaseUri = new("https://image.tmdb.org/t/p/");
 
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(10);
-    private const int MaxCached = 200;
 
-    private readonly ConcurrentDictionary<string, CandidatePoster> _cache = new(StringComparer.Ordinal);
+    private readonly TmdbImageCache _cache = new();
+
+    internal TmdbImageCache Cache => _cache;
 
     /// <summary>Relative URL (zu <c>Http:BaseUrl</c>) für <paramref name="posterPath"/> (<c>/abc.jpg</c>), sonst <c>null</c>.</summary>
     public string? UrlFor(Guid userId, long tokenGeneration, string? posterPath) =>
-        TmdbClient.IsImagePath(posterPath)
-            ? $"api/v1/images/tmdb{posterPath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, Reference(posterPath!)))}"
-            : null;
+        TmdbClient.IsImagePath(posterPath) ? Url(posterPath!, signer.SignProviderImage(userId, tokenGeneration, Reference(posterPath!)), null) : null;
 
     /// <summary>Relative URL für das Foto einer Person (<c>Person.ProfilePath</c>), sonst <c>null</c>.</summary>
     public string? ProfileUrlFor(Guid userId, long tokenGeneration, string? profilePath) =>
-        TmdbClient.IsImagePath(profilePath)
-            ? $"api/v1/images/tmdb{profilePath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, ProfileReference(profilePath!)))}"
-            : null;
+        TmdbClient.IsImagePath(profilePath) ? Url(profilePath!, signer.SignProviderImage(userId, tokenGeneration, ProfileReference(profilePath!)), null) : null;
 
-    /// <summary>Relative URL für ein Poster aus Discover (D127), für jeden aktiven User wie <see cref="ProfileUrlFor"/>.</summary>
+    /// <summary>Relative URL für ein Poster aus Discover (D127) in <c>w185</c>, für jeden aktiven User wie <see cref="ProfileUrlFor"/>.</summary>
     public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string? posterPath) =>
-        TmdbClient.IsImagePath(posterPath)
-            ? $"api/v1/images/tmdb{posterPath}?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, DiscoverReference(posterPath!)))}"
-            : null;
+        DiscoverUrlFor(userId, tokenGeneration, posterPath, TmdbImageKind.Poster, TmdbImageSizes.W185);
 
-    public async Task<CandidatePosterResult> GetAsync(string name, string? token, CancellationToken cancellationToken)
+    /// <summary>Relative URL for a Discover image of <paramref name="kind"/> in <paramref name="size"/>, which must fit the kind.</summary>
+    public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string? path, TmdbImageKind kind, string size)
+    {
+        ArgumentNullException.ThrowIfNull(size);
+        if (!TmdbImageSizes.Fits(kind, size))
+            throw new ArgumentOutOfRangeException(nameof(size), size, $"{size} is no size for a {kind} image.");
+        return TmdbClient.IsImagePath(path) ? Url(path!, signer.SignProviderImage(userId, tokenGeneration, DiscoverReference(size, path!)), size) : null;
+    }
+
+    private static string Url(string path, string token, string? size) =>
+        $"api/v1/images/tmdb{path}?st={Uri.EscapeDataString(token)}" + (size is null ? "" : $"&size={size}");
+
+    /// <summary><paramref name="size"/> <c>null</c> is <c>w185</c>.</summary>
+    public async Task<CandidatePosterResult> GetAsync(string name, string? size, string? token, CancellationToken cancellationToken)
     {
         var path = "/" + name;
+        size ??= TmdbImageSizes.W185;
         if (!TmdbClient.IsImagePath(path))
             return CandidatePosterResult.Fail(StatusCodes.Status400BadRequest, PathInvalidCode, "The poster name is a TMDB file name like abc.jpg.");
+        if (!TmdbImageSizes.IsKnown(size))
+            return CandidatePosterResult.Fail(StatusCodes.Status400BadRequest, PathInvalidCode, "size is w185, w300, w780 or w1280.");
         if (signer.ReadImageToken(token) is not { } info)
             return Invalid();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -68,11 +106,16 @@ public sealed class CandidatePosters(
                 .Select(u => new { u.TokenGeneration, u.Disabled, u.Role }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (user is null || user.Disabled)
                 return Invalid();
-            var status = user.Role == UserRole.Admin ? signer.VerifyProviderImage(token, Reference(path), user.TokenGeneration) : MediaTokenStatus.Invalid;
-            if (status == MediaTokenStatus.Invalid)
-                status = signer.VerifyProviderImage(token, ProfileReference(path), user.TokenGeneration);
-            if (status == MediaTokenStatus.Invalid)
-                status = signer.VerifyProviderImage(token, DiscoverReference(path), user.TokenGeneration);
+            var status = signer.VerifyProviderImage(token, DiscoverReference(size, path), user.TokenGeneration);
+            if (size == TmdbImageSizes.W185)
+            {
+                if (status == MediaTokenStatus.Invalid && user.Role == UserRole.Admin)
+                    status = signer.VerifyProviderImage(token, Reference(path), user.TokenGeneration);
+                if (status == MediaTokenStatus.Invalid)
+                    status = signer.VerifyProviderImage(token, ProfileReference(path), user.TokenGeneration);
+                if (status == MediaTokenStatus.Invalid)
+                    status = signer.VerifyProviderImage(token, LegacyDiscoverReference(path), user.TokenGeneration);
+            }
             switch (status)
             {
                 case MediaTokenStatus.Valid:
@@ -85,26 +128,20 @@ public sealed class CandidatePosters(
         }
 
         var now = time.GetUtcNow();
-        if (_cache.TryGetValue(path, out var cached) && cached.ExpiresAt > now)
+        var key = size + path;
+        if (_cache.Get(key, now) is { } cached)
             return new CandidatePosterResult(cached, StatusCodes.Status200OK);
         byte[] bytes;
         try
         {
-            bytes = await downloader.DownloadAsync(new Uri(BaseUri + path), cancellationToken).ConfigureAwait(false);
+            bytes = await downloader.DownloadAsync(new Uri(BaseUri, size + path), cancellationToken).ConfigureAwait(false);
         }
         catch (DownloadRejectedException)
         {
             return CandidatePosterResult.Fail(StatusCodes.Status502BadGateway, Refresh.MetadataRefreshJobHandler.ProviderUnavailableNotice, "TMDB did not deliver the poster.");
         }
         var poster = new CandidatePoster(bytes, path.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg", now + CacheFor);
-        if (_cache.Count >= MaxCached)
-        {
-            foreach (var old in _cache.Where(c => c.Value.ExpiresAt <= now).Select(c => c.Key).ToList())
-                _cache.TryRemove(old, out _);
-            if (_cache.Count >= MaxCached)
-                _cache.Clear();
-        }
-        _cache[path] = poster;
+        _cache.Add(key, poster, now);
         return new CandidatePosterResult(poster, StatusCodes.Status200OK);
 
         static CandidatePosterResult Invalid() =>
@@ -115,5 +152,7 @@ public sealed class CandidatePosters(
 
     private static string ProfileReference(string path) => "tmdb-profile:" + path;
 
-    private static string DiscoverReference(string path) => "tmdb-discover:" + path;
+    private static string DiscoverReference(string size, string path) => $"tmdb-discover:{size}:{path}";
+
+    private static string LegacyDiscoverReference(string path) => "tmdb-discover:" + path;
 }

@@ -15,6 +15,8 @@
       "themeVolume": "Lautstärke der Titelmelodie: {{volume}} %",
       "themeDownload": "Titelmelodien für Serien automatisch laden",
       "themeHint": "Eine theme.mp3 im Film- oder Serienordner hat immer Vorrang. Der Download holt Serienmelodien einmal je Serie nach TVDB-ID von einem Fremddienst; Benutzer können die Titelmelodie im Konto abschalten.",
+      "trailerEmbed": "Trailer einbetten",
+      "trailerEmbedHint": "Trailer auf den Stöbern-Seiten spielen nach einem Klick in einem Player, der von YouTube (youtube-nocookie.com) lädt. Aus: Trailer verlinken auf YouTube.",
       "featured": "Bibliotheken in „Neu auf deinem Regal“",
       "featuredHint": "Keine gewählt = alle Bibliotheken.",
       "savedPlain": "Gespeichert.",

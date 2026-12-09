@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
+import { ApiError } from '../api/problem';
 import { personQuery } from '../people/person';
+import { PersonTitles } from '../people/PersonTitles';
+import { PageHeader } from '../ui/blocks';
 import { formatCalendarDay, yearsBetween } from '../ui/format';
 import { ErrorText } from '../ui/forms';
 import { imageUrl } from '../ui/items';
@@ -66,7 +69,10 @@ function Biography({ text }: { readonly text: string }) {
   );
 }
 
-/** `/person/$id` (D124, D127): Foto, Name, Lebensdaten und Biografie von TMDB, dazu die sichtbaren Filme und Serien. */
+/**
+ * `/person/$id` (D124, D127, D149): Foto, Name, Lebensdaten und Biografie von TMDB, dazu die sichtbaren Filme und Serien
+ * und die TMDB-Titel, die noch nicht im Regal stehen.
+ */
 export function PersonPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const { api, baseUrl } = useServices();
@@ -78,7 +84,15 @@ export function PersonPage({ id }: { readonly id: string }) {
         <PosterRowBones />
       </Skeleton>
     );
-  if (person.isError) return <ErrorText error={person.error} />;
+  if (person.isError) {
+    const notFound = person.error instanceof ApiError && person.error.problem.status === 404;
+    return (
+      <section className="person-page">
+        <PageHeader title={t(notFound ? 'people.notFound' : 'people.unavailable')} />
+        <ErrorText error={person.error} />
+      </section>
+    );
+  }
   const view = person.data;
   const knownFor = view.knownFor ?? null;
   return (
@@ -92,14 +106,19 @@ export function PersonPage({ id }: { readonly id: string }) {
         </div>
       </div>
       {view.biography != null && <Biography text={view.biography} />}
-      <h3 id="person-items">{t('people.appearsIn')}</h3>
-      <ul className="person-items" aria-labelledby="person-items">
-        {view.items.map((card) => (
-          <li key={card.id}>
-            <PosterCard card={card} />
-          </li>
-        ))}
-      </ul>
+      {view.items.length > 0 && (
+        <>
+          <h3 id="person-items">{t('people.appearsIn')}</h3>
+          <ul className="person-items" aria-labelledby="person-items">
+            {view.items.map((card) => (
+              <li key={card.id}>
+                <PosterCard card={card} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <PersonTitles id={id} />
     </section>
   );
 }

@@ -57,7 +57,7 @@ YouTube's privacy-enhanced domain; an admin can switch embedding off per server,
    reference, of the URL and of the cache key, the download URL uses it, an existing `tmdb-discover:<path>` token stays
    valid as `w185`; the fit of a size to its kind is enforced when signing; at request time a size outside
    {`w185`, `w300`, `w780`, `w1280`} is 400 `image.path_invalid` and a token signed for another size is 401
-   `image.token_invalid`. The cache is bounded by bytes (32 MiB, thread-safe count, no entry above 4 MiB, on overflow
+   `media.token_invalid`. The cache is bounded by bytes (32 MiB, thread-safe count, no entry above 4 MiB, on overflow
    expired entries first, then clear) instead of a count. Two simultaneous misses may download twice (accepted).
 4. **Discover people**: the details call reads the local ids of the listed people by `TmdbId` (chunked), inserts only
    missing people through the context (name clipped to `Person.MaxNameLength`, name key through the `MetadataLinks` key helper the refresh uses, search key by the context, photo path when valid and within its length), never
@@ -111,34 +111,34 @@ YouTube's privacy-enhanced domain; an admin can switch embedding off per server,
 Integration tests count only when they ran: the main session runs the named classes with
 `dotnet test --project tests/Snugshelf.IntegrationTests -- --filter-class <class>` on the final tree before ticking.
 
-- [ ] `DiscoverDetailsTests` (both providers): a movie and a show from a fake TMDB give the fields of scope 2, including
+- [x] `DiscoverDetailsTests` (both providers): a movie and a show from a fake TMDB give the fields of scope 2, including
   the age for `de-DE` (DE), `en-US` (US) and `fr-FR` (raw value), the English fallback, the trailer filter and order, the
   image and crew limits, creators as `writer`/`Creator`, local person ids; adult -> 404; 400/404/503.
-- [ ] Two parallel first views of a title with the same new cast create each person exactly once and both answer 200; a
+- [x] Two parallel first views of a title with the same new cast create each person exactly once and both answer 200; a
   repeat view within a day writes nothing (both providers).
-- [ ] Housekeeping deletes a credit-less person whose `DiscoverSeenAt` is older than 30 days and keeps one seen within
+- [x] Housekeeping deletes a credit-less person whose `DiscoverSeenAt` is older than 30 days and keeps one seen within
   30 days and one with a credit.
-- [ ] `PersonTitlesTests` and the person page cases (both providers): `GET /people/{id}` 200 for a Discover-only
+- [x] `PersonTitlesTests` and the person page cases (both providers): `GET /people/{id}` 200 for a Discover-only
   person, 404 for a person without TMDB id and without visible items, a director's visible movie in the item list (this intentionally changes the existing `CastTests` expectation that a director-only person is 404);
   `GET /people/{id}/titles` deduplicated, filtered, sorted, capped, with `itemId` for a title on the shelf, empty without
   TMDB id, 503 when TMDB is down.
-- [ ] The image pass-through serves each allowed size with the bytes of that size (also after a cache hit), keeps old
+- [x] The image pass-through serves each allowed size with the bytes of that size (also after a cache hit), keeps old
   `tmdb-discover:` tokens as `w185`, answers 400 for a size outside the list and 401 for a token signed for another size, and stays under the
   byte bound.
-- [ ] With `trailerEmbedEnabled` on, `/` and an API response carry `frame-src https://www.youtube-nocookie.com`; after
+- [x] With `trailerEmbedEnabled` on, `/` and an API response carry `frame-src https://www.youtube-nocookie.com`; after
   `PUT /server-settings` with it off, the next responses carry none and `GET /playback/presentation` says
   `trailerEmbedEnabled: false` (`SecurityHeaderTests` and the Appearance integration test).
-- [ ] WebUI (Vitest): the Discover detail page renders facts, gallery (opens, steps, Escape), trailers (player only after
+- [x] WebUI (Vitest): the Discover detail page renders facts, gallery (opens, steps, Escape), trailers (player only after
   the click; link when embedding is off or blocked), cast links to `/person/$id` and the request button; a Discover card
   without an item links to the page; the person page shows the "not on the shelf" section without titles that have an
   `itemId`; the settings toggle saves.
-- [ ] `web/e2e/a11y.spec.ts` lists `discover/movie/603` and a person path; both render their heading in the error state.
-- [ ] Every new string exists in `de` and `en`; new terms in `docs/sprache.md`.
-- [ ] One migration `AddDiscoverDetails` created with `tools/add-migration.sh` for both providers; `npm run api:check`
+- [x] `web/e2e/a11y.spec.ts` lists `discover/movie/603` and a person path; both render their heading in the error state.
+- [x] Every new string exists in `de` and `en`; new terms in `docs/sprache.md`.
+- [x] One migration `AddDiscoverDetails` created with `tools/add-migration.sh` for both providers; `npm run api:check`
   green on the final tree.
-- [ ] Design canvas has the Discover detail artboard, the person page section and the settings toggle.
-- [ ] D149, DATA_MODEL, ARCHITECTURE, TESTPLAN and the CLAUDE.md files of the touched units updated; roadmap task ticked.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final tree.
+- [x] Design canvas has the Discover detail artboard, the person page section and the settings toggle.
+- [x] D149, DATA_MODEL, ARCHITECTURE, TESTPLAN and the CLAUDE.md files of the touched units updated; roadmap task ticked.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final tree.
 
 ## Post-merge checks
 

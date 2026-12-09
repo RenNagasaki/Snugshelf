@@ -14,6 +14,18 @@ internal sealed class FakeWeb : HttpMessageHandler
 
     public int Calls { get; private set; }
 
+    private readonly List<string> _requests = [];
+
+    /// <summary>Path and query of every request, in order.</summary>
+    public IReadOnlyList<string> Requests
+    {
+        get
+        {
+            lock (_routes)
+                return [.. _requests];
+        }
+    }
+
     /// <summary>Alle Antworten 503 (TMDB nicht erreichbar).</summary>
     public bool Down { get; set; }
 
@@ -52,6 +64,7 @@ internal sealed class FakeWeb : HttpMessageHandler
         lock (_routes)
         {
             Calls++;
+            _requests.Add(request.RequestUri!.PathAndQuery);
             if (Down)
                 return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
             var uri = request.RequestUri!;

@@ -24,7 +24,9 @@ public static class ServerSettingsEndpoints
                 + "once, featuredLibraryIds limits the featured hub to these libraries (empty = all). "
                 + "liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels "
                 + "(adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) "
-                + "is the playback of channels with playback default.")
+                + "is the playback of channels with playback default. "
+                + "trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the "
+                + "Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapPut("", ReplaceAsync)
@@ -39,8 +41,9 @@ public static class ServerSettingsEndpoints
         api.MapGet("/playback/presentation", PresentationAsync)
             .WithTags("Playback")
             .WithName("getPresentationSettings")
-            .WithSummary("Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100).")
-            .WithDescription("The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false.")
+            .WithSummary("Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled.")
+            .WithDescription("The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. "
+                + "trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;

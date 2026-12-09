@@ -92,3 +92,219 @@
 .discover-wishes {
   margin-top: 2rem;
 }
+
+.discover-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.discover-title a:hover {
+  text-decoration: underline;
+}
+
+/* Detail page (D149): head, facts and credits come from item/detail/detail.css; here only what the item page lacks. */
+.discover-detail-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-tile);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+
+.discover-detail-poster.media-fallback {
+  overflow: hidden;
+}
+
+.discover-tagline {
+  margin: 0;
+  font-style: italic;
+  color: var(--on-hero-2);
+}
+
+.discover-detail .discover-source {
+  margin-top: 2rem;
+}
+
+.discover-detail-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Trailers and gallery scroll by CSS alone, without paging buttons. */
+.trailer-row,
+.gallery-row {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.trailer-row {
+  grid-auto-columns: minmax(16rem, 22rem);
+}
+
+.trailer-row > li,
+.gallery-row > li {
+  scroll-snap-align: start;
+}
+
+.trailer-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.trailer-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+}
+
+.trailer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.trailer-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgb(14 15 19 / 35%);
+}
+
+.trailer-tile:hover .trailer-play,
+.trailer-tile:focus-visible .trailer-play {
+  background: rgb(14 15 19 / 15%);
+}
+
+.trailer-tile:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+  border-radius: var(--radius-tile);
+}
+
+.trailer-name {
+  font-weight: 600;
+}
+
+.trailer-type {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.trailer-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.trailer-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--radius-tile);
+}
+
+.gallery-row {
+  grid-auto-columns: max-content;
+  align-items: start;
+}
+
+.gallery-thumb {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-tile);
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: zoom-in;
+}
+
+.gallery-thumb img {
+  display: block;
+  height: 9rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.gallery-thumb-poster img {
+  aspect-ratio: 2 / 3;
+}
+
+.gallery-thumb:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.discover-lightbox {
+  width: min(72rem, 94vw);
+  max-height: 94vh;
+  padding: 1rem;
+  border: 0;
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.discover-lightbox::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+
+.lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.discover-lightbox .lightbox-head h3 {
+  margin: 0;
+  font-size: var(--fs-section);
+}
+
+.lightbox-image {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  border-radius: var(--radius-tile);
+  background: #000;
+}
+
+.lightbox-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.lightbox-count {
+  margin: 0;
+  min-width: 8rem;
+  text-align: center;
+}

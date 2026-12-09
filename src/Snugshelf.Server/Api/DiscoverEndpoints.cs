@@ -32,6 +32,13 @@ public static class DiscoverEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        discover.MapGet("/{kind}/{tmdbId}/details", DetailsAsync)
+            .WithName("discoverTitleDetails")
+            .WithSummary("The Discover detail page of a TMDB title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.")
+            .WithDescription("kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers, official first, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         discover.MapGet("/watchlist", WishesAsync)
             .WithName("listWishes")
             .WithSummary("Own watchlist entries for titles that are in no visible library, newest first. A title that arrived in a library becomes the watchlist mark of its item (keeping the time) and leaves this list.");
@@ -71,6 +78,17 @@ public static class DiscoverEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await discover.TitleAsync(viewer, SnugshelfClaims.IsAdmin(user), k, tmdbId, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Ok<DiscoverDetailsView>, ProblemHttpResult>> DetailsAsync(
+        string kind, string tmdbId, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
+    {
+        if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k) || !DiscoverService.IsTmdbId(tmdbId))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await discover.DetailsAsync(viewer, k, tmdbId, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 

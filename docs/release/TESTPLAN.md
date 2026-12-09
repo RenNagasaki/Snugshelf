@@ -343,3 +343,21 @@ whose only open season is 0 (specials) answers `season_invalid` on a quick reque
 - [ ] By hand on `:edge`: a title held in Sonarr/Radarr but not shown as requested yet (sync not run) answers "Already requested" with a check, not an error
 - [ ] By hand on `:edge`: with the instance of the default request target stopped and auto-approve on, the button shows the red cross and "Sonarr or Radarr cannot be reached." below it
 - [ ] By hand on `:edge`: "Custom" opens the dialog, its submit closes it and the button shows the outcome; the movie page of a title in 1080p offers only "4K" and "Custom"
+
+## 18. Discover detail page, trailers and person titles (plan `discover-detail`, D149)
+
+What goes live on `:edge`: the migration `AddDiscoverDetails` (columns `Person.DiscoverSeenAt` and
+`ServerSettings.TrailerEmbedEnabled`; after going live reversible only through a restore of a backup taken before),
+`GET /discover/{kind}/{tmdbId}/details`, `GET /people/{id}/titles`, image sizes in the pass-through, the CSP
+`frame-src` for the YouTube player while the setting is on, and the WebUI detail page. Mixed states: the WebUI comes with
+the same image as the API; an old Discover poster URL without `size` stays valid as `w185`; native apps that do not
+know the new fields ignore them.
+
+- [ ] `DiscoverDetailsTests`, `PersonTitlesTests`, `CastTests`, `HousekeepingTests`, `AppearanceTests` green on both providers (CI `test:server:pg18`)
+- [ ] `e2e` green with the a11y paths `discover/movie/603` and `person/00000000-0000-7000-8000-0000000000ff`
+- [ ] By hand on `:edge`: a Discover card without an item opens its detail page; facts, gallery, cast and the request button show; a card of a title on the shelf still opens the item
+- [ ] By hand on `:edge`: a trailer plays embedded after the click in Chromium, Firefox and Safari; nothing loads from YouTube before the click (network tab)
+- [ ] By hand on `:edge`: a trailer plays embedded under a plain-HTTP LAN address (Referer of a private address)
+- [ ] By hand on `:edge`: with "Trailer einbetten" off and the tab reloaded, the trailers are links to YouTube and the CSP has no `frame-src`
+- [ ] By hand on `:edge`: a cast photo opens the person page with "Noch nicht im Regal"; a director's shelf titles show in the shelf section
+- [ ] By hand on `:edge`: after the migration the setting is on and every existing person page still opens

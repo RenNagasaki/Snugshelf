@@ -74,7 +74,7 @@ export interface paths {
         };
         /**
          * Settings of the server that admins change at runtime.
-         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default.
+         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
          */
         get: operations["getServerSettings"];
         /**
@@ -97,8 +97,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100).
-         * @description The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false.
+         * Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled.
+         * @description The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).
          */
         get: operations["getPresentationSettings"];
         put?: never;
@@ -340,10 +340,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A person with signed photoUrl and the visible movies and shows they act in (an episode role counts for its show), newest year first, then by sort title. ETag over the content.
-         * @description 404 person.not_found: unknown person or no visible movie or show.
+         * A person with signed photoUrl and the visible movies and shows they act in, direct or write (one entry per item, an episode credit counts for its show), newest year first, then by sort title. ETag over the content.
+         * @description 404 person.not_found: unknown person, or no visible movie or show unless Discover has seen the person (TMDB id and discoverSeenAt set, then items is empty).
          */
         get: operations["getPerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/{id}/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The person's TMDB movies and shows (cast plus crew in Directing or Writing) as Discover entries with itemId, watchlist and availability: without adult titles and talk or news shows, one entry per kind and TMDB id, newest year first (no year last), then title, at most 200. Empty for a person without a TMDB id. ETag over the content.
+         * @description 404 person.not_found by the rule of getPerson. 503 metadata.provider_unavailable: TMDB not configured or not reachable.
+         */
+        get: operations["getPersonTitles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1651,8 +1671,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Poster of a fix-match candidate (admins only) or photo of a person (D124, any signed-in user with a photoUrl), w185, passed through from TMDB. Use posterUrl or photoUrl, needs st, no header.
-         * @description 400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.
+         * Image passed through from TMDB: poster of a fix-match candidate (admins only), photo of a person (D124) or a Discover image (D127, D149), any signed-in user with such a URL. Use posterUrl, photoUrl or the image URLs of Discover as given, needs st, no header.
+         * @description size = w185 (default), w300, w780 or w1280; the size is part of the signed URL, so a URL serves only the size it was signed for (Discover backdrops w300/w780/w1280, posters w185/w780, everything else w185). 400 image.path_invalid (file name or size). 401 media.token_invalid (also a token signed for another size), media.token_expired. 502 metadata.provider_unavailable.
          */
         get: operations["getCandidatePoster"];
         put?: never;
@@ -1858,6 +1878,26 @@ export interface paths {
          * @description kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.
          */
         get: operations["discoverTitle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/{kind}/{tmdbId}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Discover detail page of a TMDB title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.
+         * @description kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers, official first, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.
+         */
+        get: operations["discoverTitleDetails"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4123,6 +4163,44 @@ export interface components {
             /** Format: uuid */
             apiKeyId: null | string;
         };
+        DiscoverCreditView: {
+            /** Format: uuid */
+            personId: string;
+            name: string;
+            kind: components["schemas"]["CreditKind"];
+            role: null | string;
+            photoUrl: null | string;
+        };
+        DiscoverDetailsView: {
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
+            title: string;
+            originalTitle: null | string;
+            /** Format: int32 */
+            year: null | number | string;
+            tagline: null | string;
+            overview: null | string;
+            genres: string[];
+            /** Format: int32 */
+            runtimeMinutes: null | number | string;
+            contentRating: null | string;
+            /** Format: int32 */
+            ageRating: null | number | string;
+            /** Format: int32 */
+            rating: null | number | string;
+            /** Format: int32 */
+            voteCount: number | string;
+            posterUrl: null | string;
+            backdropUrl: null | string;
+            gallery: components["schemas"]["DiscoverImageView"][];
+            trailers: components["schemas"]["DiscoverVideoView"][];
+            cast: components["schemas"]["DiscoverCreditView"][];
+            crew: components["schemas"]["DiscoverCreditView"][];
+            /** Format: uuid */
+            itemId: null | string;
+            watchlist: boolean;
+            availability: components["schemas"]["Availability"];
+        };
         DiscoverEntry: {
             kind: components["schemas"]["DiscoverKind"];
             tmdbId: string;
@@ -4139,6 +4217,15 @@ export interface components {
             /** Format: date-time */
             addedAt?: null | string;
             availability?: null | components["schemas"]["Availability"];
+        };
+        DiscoverImageView: {
+            kind: components["schemas"]["TmdbImageKind"];
+            thumbUrl: string;
+            url: string;
+            /** Format: int32 */
+            width: null | number | string;
+            /** Format: int32 */
+            height: null | number | string;
         };
         /** @enum {unknown} */
         DiscoverKind: "movie" | "show";
@@ -4167,6 +4254,12 @@ export interface components {
             availability: components["schemas"]["Availability"];
             seasons: components["schemas"]["DiscoverSeasonView"][];
             rights: components["schemas"]["RequestRightsView"];
+        };
+        DiscoverVideoView: {
+            key: string;
+            name: null | string;
+            type: string;
+            language: null | string;
         };
         DiscoverView: {
             items: components["schemas"]["DiscoverEntry"][];
@@ -4975,6 +5068,8 @@ export interface components {
             themeMusicEnabled: boolean;
             /** Format: int32 */
             themeVolume: number | string;
+            /** @default true */
+            trailerEmbedEnabled: boolean;
         };
         PreviewsView: {
             urls: string[];
@@ -5248,6 +5343,7 @@ export interface components {
             featuredLibraryIds?: null | string[];
             liveTvCreators?: null | string;
             liveTvDefaultPlayback?: null | string;
+            trailerEmbedEnabled?: null | boolean;
         };
         ServerSettingsView: {
             metadataLanguage: string;
@@ -5261,6 +5357,7 @@ export interface components {
             featuredLibraryIds: string[];
             liveTvCreators: string;
             liveTvDefaultPlayback: string;
+            trailerEmbedEnabled: boolean;
         };
         /** @enum {unknown} */
         SessionEndReason: "stopped" | "timeout" | "replaced" | "revoked" | "advanced" | null;
@@ -5364,6 +5461,8 @@ export interface components {
             notices: null | string;
             programs: components["schemas"]["BundledProgram"][];
         };
+        /** @enum {unknown} */
+        TmdbImageKind: "poster" | "backdrop" | "profile";
         TrackOption: {
             /** Format: uuid */
             streamId: string;
@@ -6423,6 +6522,62 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getPersonTitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverEntry"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10518,6 +10673,7 @@ export interface operations {
         parameters: {
             query?: {
                 st?: string;
+                size?: string;
             };
             header?: never;
             path: {
@@ -11275,6 +11431,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscoverTitleView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    discoverTitleDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                tmdbId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverDetailsView"];
                 };
             };
             /** @description Bad Request */

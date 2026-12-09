@@ -2,7 +2,7 @@ import { createRoute } from '@tanstack/react-router';
 import { RequireAuth } from '../app/guards';
 import type { ItemSlots } from '../item/slots';
 import { PersonPage } from '../pages/people';
-import { personQuery } from '../people/person';
+import { personQuery, personTitlesQuery } from '../people/person';
 import { preload } from '../app/preload';
 import { rootRoute, type NavEntry } from './root';
 
@@ -10,7 +10,13 @@ import { rootRoute, type NavEntry } from './root';
 const personRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/person/$id',
-  loader: ({ context, cause, params }) => preload(context, cause, (client, api) => client.query({ ...personQuery(api, params.id), staleTime: 'static' })),
+  loader: ({ context, cause, params }) =>
+    preload(context, cause, (client, api) =>
+      Promise.all([
+        client.query({ ...personQuery(api, params.id), staleTime: 'static' }),
+        client.query({ ...personTitlesQuery(api, params.id), staleTime: 'static' }),
+      ]),
+    ),
   component: function PersonRoute() {
     const { id } = personRoute.useParams();
     return (

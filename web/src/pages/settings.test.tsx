@@ -39,7 +39,7 @@ afterEach(() => {
 
 const savedView = {
   metadataLanguage: 'en-US', updatedAt: null, backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-  liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching',
+  liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
 };
 
 function settingsApi(puts: unknown[], stored: typeof savedView = savedView) {
@@ -70,7 +70,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     fireEvent.click(save);
 
     await waitFor(() => {
-      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching' }]);
+      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true }]);
     });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved. Existing metadata changes after “Refresh metadata” on the libraries page.');
     expect(screen.getByLabelText<HTMLSelectElement>('Metadata language').value).toBe('de-DE');
@@ -90,7 +90,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: false, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching',
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
         },
       ]);
     });
@@ -105,6 +105,33 @@ describe('Server-Einstellungen (D120, D125)', () => {
     );
     expect(await screen.findByLabelText('Movies')).toBeDefined();
     expect(screen.queryByLabelText('Filler')).toBeNull();
+  });
+
+  it('saves the trailer toggle with the other fields', async () => {
+    const puts: unknown[] = [];
+    renderWith(AdminSettingsPage, settingsApi(puts));
+
+    const toggle = await screen.findByLabelText<HTMLInputElement>('Embed trailers');
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(puts).toEqual([
+        {
+          metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: false,
+        },
+      ]);
+    });
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved.');
+    expect(screen.getByLabelText<HTMLInputElement>('Embed trailers').checked).toBe(false);
+  });
+
+  it('shows a stored trailer setting that is off', async () => {
+    renderWith(AdminSettingsPage, settingsApi([], { ...savedView, trailerEmbedEnabled: false }));
+    expect((await screen.findByLabelText<HTMLInputElement>('Embed trailers')).checked).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
   });
 
   it('disables the volume while theme music is off', async () => {
@@ -148,7 +175,7 @@ describe('Live TV server settings (M6)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls',
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true,
         },
       ]);
     });
@@ -167,7 +194,7 @@ describe('Live TV server settings (M6)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls',
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true,
         },
       ]);
     });

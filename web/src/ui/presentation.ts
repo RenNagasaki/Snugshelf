@@ -19,6 +19,14 @@ export function useBackdropEnabled(): boolean {
 }
 
 /**
+ * YouTube trailers embedded only once the server said so: while it is unknown or off the CSP may block the frame, the
+ * page links to YouTube instead (D149).
+ */
+export function useTrailerEmbedEnabled(): boolean {
+  return usePresentation().data?.trailerEmbedEnabled === true;
+}
+
+/**
  * Lautstärke der Titelmelodie (0 bis 100), `null` = aus: der Server hat sie abgeschaltet, der User im Konto, oder eines
  * von beiden ist noch nicht geladen (lieber still als ungefragt laut).
  */

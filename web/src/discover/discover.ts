@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
@@ -7,6 +7,16 @@ import { itemKeys } from '../ui/items';
 export type DiscoverEntry = components['schemas']['DiscoverEntry'];
 export type DiscoverKind = components['schemas']['DiscoverKind'];
 export type DiscoverView = components['schemas']['DiscoverView'];
+export type DiscoverDetails = components['schemas']['DiscoverDetailsView'];
+export type DiscoverImage = components['schemas']['DiscoverImageView'];
+export type DiscoverVideo = components['schemas']['DiscoverVideoView'];
+export type DiscoverCredit = components['schemas']['DiscoverCreditView'];
+
+export const discoverKinds = ['movie', 'show'] as const satisfies readonly DiscoverKind[];
+
+export function isDiscoverKind(value: string): value is DiscoverKind {
+  return discoverKinds.some((k) => k === value);
+}
 
 /** Werte von `GET /discover` (D127, `DiscoverCategory`/`DiscoverList` im Server). Die API hat keine Liste dazu. */
 export const discoverCategories = ['movies', 'shows', 'anime'] as const;
@@ -38,6 +48,7 @@ export const discoverKeys = {
   all: ['discover'] as const,
   list: (category: DiscoverCategory, list: DiscoverList, kind: DiscoverKind) => ['discover', 'list', category, list, kind] as const,
   wishes: () => ['discover', 'wishes'] as const,
+  details: (kind: DiscoverKind, tmdbId: string) => ['discover', 'details', kind, tmdbId] as const,
 };
 
 /** Werte einer Discover-Ansicht aus den Suchparametern (Standard: Filme, Trends). */
@@ -58,6 +69,31 @@ export function discoverListQuery(api: ApiClient, category: DiscoverCategory, li
     getNextPageParam: (last) => (Number(last.page) < Number(last.totalPages) ? Number(last.page) + 1 : undefined),
     retry: false,
   });
+}
+
+/** `GET /discover/{kind}/{tmdbId}/details` (D149), for the detail page and its loader (D128). */
+export function discoverDetailsQuery(api: ApiClient, kind: DiscoverKind, tmdbId: string) {
+  return queryOptions({
+    queryKey: discoverKeys.details(kind, tmdbId),
+    queryFn: async () => unwrap(await api.GET('/api/v1/discover/{kind}/{tmdbId}/details', { params: { path: { kind, tmdbId } } })),
+    retry: false,
+  });
+}
+
+/** The detail page as a Discover entry, for the watchlist toggle and the request button. */
+export function entryOfDetails(details: DiscoverDetails): DiscoverEntry {
+  return {
+    kind: details.kind,
+    tmdbId: details.tmdbId,
+    title: details.title,
+    year: details.year,
+    overview: details.overview,
+    posterUrl: details.posterUrl,
+    rating: details.rating,
+    itemId: details.itemId,
+    watchlist: details.watchlist,
+    availability: details.availability,
+  };
 }
 
 /** Eigene Einträge ohne Item (`GET /discover/watchlist`). */
@@ -83,6 +119,7 @@ export function applyWatchlist(queries: QueryClient, target: DiscoverEntry, on: 
       : { ...old, pages: old.pages.map((p) => ({ ...p, items: p.items.map((e) => (same(e, target) ? { ...e, watchlist: on } : e)) })) },
   );
   if (!on) queries.setQueryData<DiscoverEntry[]>(discoverKeys.wishes(), (old) => old?.filter((e) => !same(e, target)));
+  queries.setQueryData<DiscoverDetails>(discoverKeys.details(target.kind, target.tmdbId), (old) => (old === undefined ? old : { ...old, watchlist: on }));
 }
 
 /**

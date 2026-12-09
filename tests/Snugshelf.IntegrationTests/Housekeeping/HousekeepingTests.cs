@@ -267,6 +267,34 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task People_seen_by_Discover_stay_30_days_without_credits(DatabaseKind kind)
+    {
+        await using var h = await HousekeepingHost.StartAsync(kind, postgres);
+        var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
+        var item = new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
+        var cutoff = h.Now - HousekeepingPeriods.DiscoverPeople;
+        var stale = new Person { Name = "Stale", NameKey = "stale", TmdbId = "1", DiscoverSeenAt = cutoff - Minute };
+        var recent = new Person { Name = "Recent", NameKey = "recent", TmdbId = "2", DiscoverSeenAt = cutoff + Minute };
+        var credited = new Person { Name = "Credited", NameKey = "credited", TmdbId = "3", DiscoverSeenAt = cutoff - TimeSpan.FromDays(100) };
+        var never = new Person { Name = "Never", NameKey = "never", TmdbId = "4" };
+        await h.SeedAsync(db =>
+        {
+            db.Libraries.Add(library);
+            db.Add(item);
+            db.People.AddRange(stale, recent, credited, never);
+            db.Credits.Add(new Credit { ItemId = item.Id, PersonId = credited.Id, Kind = CreditKind.Actor, Order = 0 });
+        });
+
+        var job = await h.RunAsync(JobKinds.Housekeeping);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        Assert.Equal(2, HousekeepingHost.Result(job)["metadata-orphans"]);
+        await using var check = await h.ContextAsync();
+        Assert.Equal(["Credited", "Recent"], await check.People.OrderBy(p => p.Name).Select(p => p.Name).ToListAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_refresh_linking_a_genre_while_the_orphan_step_waits_keeps_the_link(DatabaseKind kind)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres, lockWait: TimeSpan.FromSeconds(20));

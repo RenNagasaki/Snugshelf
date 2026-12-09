@@ -140,7 +140,7 @@
           "Server settings"
         ],
         "summary": "Settings of the server that admins change at runtime.",
-        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default.",
+        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.",
         "operationId": "getServerSettings",
         "responses": {
           "200": {
@@ -241,8 +241,8 @@
         "tags": [
           "Playback"
         ],
-        "summary": "Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100).",
-        "description": "The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false.",
+        "summary": "Server settings for detail pages every signed-in user needs (D125): backdropEnabled, themeMusicEnabled, themeVolume (0 to 100), trailerEmbedEnabled.",
+        "description": "The client plays theme music only if themeMusicEnabled is true and the own preference themeMusic (GET /users/me) is not false. trailerEmbedEnabled false: the client links trailers to YouTube instead of embedding them (the CSP blocks the frame).",
         "operationId": "getPresentationSettings",
         "responses": {
           "200": {
@@ -1012,8 +1012,8 @@
         "tags": [
           "People"
         ],
-        "summary": "A person with signed photoUrl and the visible movies and shows they act in (an episode role counts for its show), newest year first, then by sort title. ETag over the content.",
-        "description": "404 person.not_found: unknown person or no visible movie or show.",
+        "summary": "A person with signed photoUrl and the visible movies and shows they act in, direct or write (one entry per item, an episode credit counts for its show), newest year first, then by sort title. ETag over the content.",
+        "description": "404 person.not_found: unknown person, or no visible movie or show unless Discover has seen the person (TMDB id and discoverSeenAt set, then items is empty).",
         "operationId": "getPerson",
         "parameters": [
           {
@@ -1052,6 +1052,75 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/people/{id}/titles": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "The person's TMDB movies and shows (cast plus crew in Directing or Writing) as Discover entries with itemId, watchlist and availability: without adult titles and talk or news shows, one entry per kind and TMDB id, newest year first (no year last), then title, at most 200. Empty for a person without a TMDB id. ETag over the content.",
+        "description": "404 person.not_found by the rule of getPerson. 503 metadata.provider_unavailable: TMDB not configured or not reachable.",
+        "operationId": "getPersonTitles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoverEntry"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6494,8 +6563,8 @@
         "tags": [
           "Images"
         ],
-        "summary": "Poster of a fix-match candidate (admins only) or photo of a person (D124, any signed-in user with a photoUrl), w185, passed through from TMDB. Use posterUrl or photoUrl, needs st, no header.",
-        "description": "400 image.path_invalid. 401 media.token_invalid, media.token_expired. 502 metadata.provider_unavailable.",
+        "summary": "Image passed through from TMDB: poster of a fix-match candidate (admins only), photo of a person (D124) or a Discover image (D127, D149), any signed-in user with such a URL. Use posterUrl, photoUrl or the image URLs of Discover as given, needs st, no header.",
+        "description": "size = w185 (default), w300, w780 or w1280; the size is part of the signed URL, so a URL serves only the size it was signed for (Discover backdrops w300/w780/w1280, posters w185/w780, everything else w185). 400 image.path_invalid (file name or size). 401 media.token_invalid (also a token signed for another size), media.token_expired. 502 metadata.provider_unavailable.",
         "operationId": "getCandidatePoster",
         "parameters": [
           {
@@ -6508,6 +6577,13 @@
           },
           {
             "name": "st",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
             "in": "query",
             "schema": {
               "type": "string"
@@ -7476,6 +7552,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DiscoverTitleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discover/{kind}/{tmdbId}/details": {
+      "get": {
+        "tags": [
+          "Discover"
+        ],
+        "summary": "The Discover detail page of a TMDB title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.",
+        "description": "kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers, official first, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.",
+        "operationId": "discoverTitleDetails",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tmdbId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverDetailsView"
                 }
               }
             }
@@ -17980,6 +18136,201 @@
           }
         }
       },
+      "DiscoverCreditView": {
+        "required": [
+          "personId",
+          "name",
+          "kind",
+          "role",
+          "photoUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CreditKind"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscoverDetailsView": {
+        "required": [
+          "kind",
+          "tmdbId",
+          "title",
+          "originalTitle",
+          "year",
+          "tagline",
+          "overview",
+          "genres",
+          "runtimeMinutes",
+          "contentRating",
+          "ageRating",
+          "rating",
+          "voteCount",
+          "posterUrl",
+          "backdropUrl",
+          "gallery",
+          "trailers",
+          "cast",
+          "crew",
+          "itemId",
+          "watchlist",
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DiscoverKind"
+          },
+          "tmdbId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "originalTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tagline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "overview": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runtimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "contentRating": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ageRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "voteCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "posterUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backdropUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverImageView"
+            }
+          },
+          "trailers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverVideoView"
+            }
+          },
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverCreditView"
+            }
+          },
+          "crew": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverCreditView"
+            }
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "watchlist": {
+            "type": "boolean"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          }
+        }
+      },
       "DiscoverEntry": {
         "required": [
           "kind",
@@ -18059,6 +18410,45 @@
                 "$ref": "#/components/schemas/Availability"
               }
             ]
+          }
+        }
+      },
+      "DiscoverImageView": {
+        "required": [
+          "kind",
+          "thumbUrl",
+          "url",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TmdbImageKind"
+          },
+          "thumbUrl": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -18183,6 +18573,35 @@
           },
           "rights": {
             "$ref": "#/components/schemas/RequestRightsView"
+          }
+        }
+      },
+      "DiscoverVideoView": {
+        "required": [
+          "key",
+          "name",
+          "type",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -21692,6 +22111,10 @@
               "string"
             ],
             "format": "int32"
+          },
+          "trailerEmbedEnabled": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -22976,6 +23399,12 @@
               "null",
               "string"
             ]
+          },
+          "trailerEmbedEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -22989,7 +23418,8 @@
           "themeDownload",
           "featuredLibraryIds",
           "liveTvCreators",
-          "liveTvDefaultPlayback"
+          "liveTvDefaultPlayback",
+          "trailerEmbedEnabled"
         ],
         "type": "object",
         "properties": {
@@ -23032,6 +23462,9 @@
           },
           "liveTvDefaultPlayback": {
             "type": "string"
+          },
+          "trailerEmbedEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -23459,6 +23892,13 @@
             }
           }
         }
+      },
+      "TmdbImageKind": {
+        "enum": [
+          "poster",
+          "backdrop",
+          "profile"
+        ]
       },
       "TrackOption": {
         "required": [

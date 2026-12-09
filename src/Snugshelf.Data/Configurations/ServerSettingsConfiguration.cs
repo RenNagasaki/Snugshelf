@@ -29,6 +29,7 @@ internal sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Ser
             FeaturedLibraryIds = [],
             LiveTvCreators = LiveTvCreators.Admins,
             LiveTvDefaultPlayback = LiveTvPlayback.ClientStitching,
+            TrailerEmbedEnabled = true,
             Version = 0,
         });
     }
