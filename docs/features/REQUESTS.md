@@ -4,8 +4,8 @@
 > targets and instance ownership in D145, the library sync in D148. Modules `Snugshelf.Integrations` (service, sender, sync) and
 > `Snugshelf.Metadata` (titles, availability, watchlist).
 
-Users request movies and series from Discover, or from the page of a title already on the shelf (request in 4K,
-request missing seasons). A request goes to the default request target of its kind and quality, or waits in the
+Users request movies and series from Discover, or from the page of a title already on the shelf (the same request
+button, offering the quality or seasons the shelf lacks). A request goes to the default request target of its kind and quality, or waits in the
 approval queue when the user lacks the auto-approve right. Every title shows its state per quality.
 
 ## Rights and quotas
@@ -37,7 +37,7 @@ approval queue when the user lacks the auto-approve right. Every title shows its
 2. The TMDB title (title, year, poster, tvdb id, seasons with aired episodes, anime flag). TMDB down: 503
    `metadata.provider_unavailable`.
 3. Shows: `seasons` lists season numbers TMDB knows (400 `media_request.season_invalid`). Season 0 counts only when
-   listed; "all" in the dialog means every TMDB season above 0 at request time, future seasons need a new request. A
+   listed; "all" in the dialog and the quick request mean every TMDB season above 0 at request time, future seasons need a new request. A
    show without tvdb id: 409 `media_request.no_tvdb`.
 4. Request target: the chosen one (advanced right) or the default of kind and quality. None: 409
    `media_request.no_target`, a chosen one of another kind or quality: 409 `media_request.target_invalid`.
@@ -62,6 +62,30 @@ locks `media-request-user:{userId}` and `arr-request:{kind}:{tmdbId}` (ARCHITECT
 
 Quality: a version is 4K when its width is at least 3200 or its height at least 2000 (`VideoQuality.Is4K`). A
 version without dimensions is standard.
+
+### Quick request (WebUI)
+
+The request button opens a small menu: "Standard", "4K" and "Custom". Standard and 4K request at once; Custom opens
+the request dialog (seasons, advanced choices, quota), and its submit sends the same way.
+
+- Entries: Standard with the request right, 4K with the 4K right, Custom always. Once the title detail
+  (`GET /discover/{kind}/{tmdbId}`) is loaded, 4K disappears without a 4K default request target, and a quality with
+  nothing left (present or already requested) is disabled with the reason.
+- A quick request reads the title detail, then sends `POST /requests` `{ kind, tmdbId, is4K }` to the default request
+  target; a show also sends every open season above 0 of that quality. The client checks the draft first (rights,
+  presence, duplicates, quota) and sends nothing when the check refuses. The API is unchanged: a native app composes
+  the same two calls.
+- The button shows the outcome: a spinner beside its text while sending, a check with "Waiting for approval" for a
+  `Pending` request and with "Requested" for every other created status, a check with "Already requested" for 409
+  `media_request.duplicate` and with "Already on your shelf" for 409 `media_request.already_available` (these mean
+  the title is already there or on its way, not an error), and a cross with the error text below the button for
+  every other error, including a created `Failed` request. The state is part of the button's accessible name.
+- The button keeps its outcome while the page is open, also when the title no longer offers a request; its menu then
+  lists what is left. With nothing left it stays inert.
+- The page of a movie or show on the shelf uses the same button: a movie offers a quality without a local version of
+  it, a show both qualities (missing seasons).
+- A show whose only open season is 0 (specials) answers `media_request.season_invalid` on a quick request; Custom
+  covers it.
 
 ### Actions
 

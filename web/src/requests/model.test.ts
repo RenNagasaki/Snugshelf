@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { UserView } from '../api/client';
+import { ApiError } from '../api/problem';
 import {
   advancedOverrides,
   allChecked,
   allSeasons,
   availabilityBadges,
-  canOfferRequest,
+  cardOffer,
   displayStatus,
   initialQuality,
+  itemOffer,
+  menuChoices,
+  outcomeKey,
+  outcomeOfCreated,
+  outcomeOfError,
+  outcomeOfLocal,
+  quickDraft,
   isUhdVersion,
   progressPercent,
   qualityChoices,
@@ -112,14 +120,26 @@ describe('rights of a user', () => {
     expect(userRequestRights(undefined)).toEqual({ canRequest: false, canRequest4K: false });
   });
 
-  it('offers the card button only while a quality the user may request is not available or requested', () => {
+  it('offers a quality on a card only with its right while it is not available or requested', () => {
     const standardOnly = { canRequest: true, canRequest4K: false };
-    expect(canOfferRequest(standardOnly, undefined)).toBe(true);
-    expect(canOfferRequest(standardOnly, { standard: { state: 'partial' }, uhd: none })).toBe(true);
-    expect(canOfferRequest(standardOnly, { standard: { state: 'available' }, uhd: none })).toBe(false);
-    expect(canOfferRequest(standardOnly, { standard: { state: 'requested' }, uhd: none })).toBe(false);
-    expect(canOfferRequest({ canRequest: true, canRequest4K: true }, { standard: { state: 'available' }, uhd: none })).toBe(true);
-    expect(canOfferRequest({ canRequest: false, canRequest4K: false }, undefined)).toBe(false);
+    expect(cardOffer(standardOnly, undefined)).toEqual(['standard']);
+    expect(cardOffer(standardOnly, { standard: { state: 'partial' }, uhd: none })).toEqual(['standard']);
+    expect(cardOffer(standardOnly, { standard: { state: 'available' }, uhd: none })).toEqual([]);
+    expect(cardOffer(standardOnly, { standard: { state: 'requested' }, uhd: none })).toEqual([]);
+    expect(cardOffer({ canRequest: true, canRequest4K: true }, { standard: { state: 'available' }, uhd: none })).toEqual(['uhd']);
+    expect(cardOffer({ canRequest: false, canRequest4K: false }, undefined)).toEqual([]);
+  });
+
+  it('offers a movie on its item page in each quality it lacks locally, a show in both', () => {
+    const both = { canRequest: true, canRequest4K: true };
+    const hd = [{ width: 1920, height: 1080 }];
+    const uhd = [{ width: 3840, height: 1600 }];
+    expect(itemOffer(both, 'movie', hd)).toEqual(['uhd']);
+    expect(itemOffer(both, 'movie', uhd)).toEqual(['standard']);
+    expect(itemOffer(both, 'movie', [...hd, ...uhd])).toEqual([]);
+    expect(itemOffer({ canRequest: false, canRequest4K: true }, 'movie', uhd)).toEqual([]);
+    expect(itemOffer(both, 'show', [])).toEqual(['standard', 'uhd']);
+    expect(itemOffer({ canRequest: true, canRequest4K: false }, 'show', [])).toEqual(['standard']);
   });
 });
 
@@ -336,5 +356,76 @@ describe('approval', () => {
       version: 3,
       qualityProfileId: 5,
     });
+  });
+});
+
+describe('quick request', () => {
+  const apiError = (code: string, status = 409) => new ApiError({ status, code });
+
+  it('maps a created request to its state', () => {
+    expect(outcomeOfCreated({ status: 'pending', failureCode: null }, 'standard')).toEqual({ quality: 'standard', state: 'pending' });
+    expect(outcomeOfCreated({ status: 'approved', failureCode: null }, 'uhd')).toEqual({ quality: 'uhd', state: 'requested' });
+    expect(outcomeOfCreated({ status: 'sent', failureCode: null }, 'standard')).toEqual({ quality: 'standard', state: 'requested' });
+    expect(outcomeOfCreated({ status: 'failed', failureCode: 'media_request.arr_unreachable' }, 'standard')).toEqual({
+      quality: 'standard',
+      state: 'error',
+      reason: { kind: 'failed', code: 'media_request.arr_unreachable' },
+    });
+    expect(outcomeOfCreated({ status: 'failed', failureCode: null }, 'standard')).toEqual({ quality: 'standard', state: 'error', reason: { kind: 'failed', code: null } });
+  });
+
+  it('shows "already requested" and "already there" as states and keeps every other error', () => {
+    expect(outcomeOfError(apiError('media_request.duplicate'), 'uhd')).toEqual({ quality: 'uhd', state: 'duplicate' });
+    expect(outcomeOfError(apiError('media_request.already_available'), 'standard')).toEqual({ quality: 'standard', state: 'alreadyAvailable' });
+    const quota = apiError('media_request.quota_exceeded');
+    expect(outcomeOfError(quota, 'standard')).toEqual({ quality: 'standard', state: 'error', reason: { kind: 'error', error: quota } });
+    const network = new TypeError('Failed to fetch');
+    expect(outcomeOfError(network, 'standard')).toEqual({ quality: 'standard', state: 'error', reason: { kind: 'error', error: network } });
+  });
+
+  it('turns the first code of the local check into the outcome', () => {
+    expect(outcomeOfLocal([], 'standard')).toBeNull();
+    expect(outcomeOfLocal(['media_request.duplicate'], 'standard')).toEqual({ quality: 'standard', state: 'duplicate' });
+    expect(outcomeOfLocal(['media_request.already_available'], 'uhd')).toEqual({ quality: 'uhd', state: 'alreadyAvailable' });
+    expect(outcomeOfLocal(['media_request.quota_exceeded', 'media_request.duplicate'], 'standard')).toEqual({
+      quality: 'standard',
+      state: 'error',
+      reason: { kind: 'local', code: 'media_request.quota_exceeded' },
+    });
+  });
+
+  it('names the text of each done state per quality', () => {
+    const keys = (['standard', 'uhd'] as const).flatMap((quality) =>
+      (['pending', 'requested', 'duplicate', 'alreadyAvailable'] as const).map((state) => outcomeKey({ quality, state })),
+    );
+    expect(keys).toEqual([
+      'requests.quick.standard.pending',
+      'requests.quick.standard.requested',
+      'requests.quick.standard.duplicate',
+      'requests.quick.standard.alreadyAvailable',
+      'requests.quick.uhd.pending',
+      'requests.quick.uhd.requested',
+      'requests.quick.uhd.duplicate',
+      'requests.quick.uhd.alreadyAvailable',
+    ]);
+  });
+
+  it('drafts a movie without seasons and a show with its open seasons above 0', () => {
+    expect(quickDraft(view({}), 'uhd')).toEqual({ kind: 'movie', tmdbId: '603', quality: 'uhd', seasons: [], advanced: null });
+    const show = view({ kind: 'show', tmdbId: '1399', seasons: [season(0, 'none'), season(1, 'available'), season(2, 'requested'), season(3, 'none')] });
+    expect(quickDraft(show, 'standard')).toEqual({ kind: 'show', tmdbId: '1399', quality: 'standard', seasons: [3], advanced: null });
+  });
+
+  it('lists the offered qualities and refines them by the title detail', () => {
+    expect(menuChoices(['uhd', 'standard'], undefined)).toEqual([
+      { quality: 'standard', blocked: null },
+      { quality: 'uhd', blocked: null },
+    ]);
+    expect(menuChoices(['standard', 'uhd'], view({ rights: rights({ hasDefault4KTarget: false }) }))).toEqual([{ quality: 'standard', blocked: null }]);
+    expect(menuChoices(['standard', 'uhd'], view({ availability: { standard: { state: 'requested' }, uhd: none } }))).toEqual([
+      { quality: 'standard', blocked: 'requested' },
+      { quality: 'uhd', blocked: null },
+    ]);
+    expect(menuChoices(['uhd'], view({ availability: { standard: { state: 'requested' }, uhd: none } }))).toEqual([{ quality: 'uhd', blocked: null }]);
   });
 });

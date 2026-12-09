@@ -4,7 +4,7 @@ import { Modal } from '../cleanup/Dialogs';
 import { Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { AdvancedFields, effectiveAdvanced } from './AdvancedFields';
-import { useCreateRequest, useDiscoverTitle, useRequestOptions } from './api';
+import { useDiscoverTitle, useRequestOptions } from './api';
 import {
   allChecked,
   allSeasons,
@@ -13,15 +13,14 @@ import {
   qualityChoices,
   quotaRemaining,
   seasonChoices,
-  seasonList,
   toggleSeason,
   toRequestCreate,
   validateRequestDraft,
   type AdvancedDraft,
   type DiscoverTitleView,
   type Quality,
+  type RequestCreate,
   type RequestKind,
-  type RequestView,
   type SeasonChoice,
 } from './model';
 import './requests.css';
@@ -30,16 +29,18 @@ export interface RequestDialogProps {
   readonly kind: RequestKind;
   readonly tmdbId: string;
   readonly title: string;
-  /** Quality to start with when it can be requested (item page: "Request in 4K"). */
+  /** Quality to start with when it can be requested (the request button passes its first open quality). */
   readonly preferred?: Quality;
+  /** A valid submit hands the body over and closes; the caller sends it and shows the outcome. */
+  readonly onSubmit: (body: RequestCreate, quality: Quality) => void;
   readonly onClose: () => void;
 }
 
 /**
- * Request dialog (D146): quality, seasons of a show, advanced choices with the right, the remaining quota and the
- * result (sent or waiting for approval). Used by the Discover card and the item page.
+ * Request dialog (D146): quality, seasons of a show, advanced choices with the right and the remaining quota. "Custom"
+ * of the request button opens it; the button sends the submitted body.
  */
-export function RequestDialog({ kind, tmdbId, title, preferred, onClose }: RequestDialogProps) {
+export function RequestDialog({ kind, tmdbId, title, preferred, onSubmit, onClose }: RequestDialogProps) {
   const { t } = useTranslation();
   const detail = useDiscoverTitle(kind, tmdbId);
   return (
@@ -47,7 +48,7 @@ export function RequestDialog({ kind, tmdbId, title, preferred, onClose }: Reque
       <div className="request-dialog">
         {detail.isPending && <p>{t('requests.loading')}</p>}
         <ErrorText error={detail.error} />
-        {detail.data !== undefined && <RequestForm view={detail.data} preferred={preferred} onClose={onClose} />}
+        {detail.data !== undefined && <RequestForm view={detail.data} preferred={preferred} onSubmit={onSubmit} onClose={onClose} />}
         {detail.data === undefined && (
           <div className="actions">
             <button type="button" onClick={onClose}>
@@ -104,24 +105,17 @@ function SeasonPicker({
   );
 }
 
-function RequestResult({ request, onClose }: { readonly request: RequestView; readonly onClose: () => void }) {
-  const { t } = useTranslation();
-  const seasons = seasonList(request.seasons);
-  return (
-    <div className="request-result" role="status">
-      <p>{t(`requests.result.${request.status}`)}</p>
-      {seasons !== null && <p>{t('requests.result.seasons', { list: seasons })}</p>}
-      {request.failureCode !== null && <p className="error">{t(`errors.${request.failureCode}`)}</p>}
-      <div className="actions">
-        <button type="button" onClick={onClose}>
-          {t('requests.close')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function RequestForm({ view, preferred, onClose }: { readonly view: DiscoverTitleView; readonly preferred: Quality | undefined; readonly onClose: () => void }) {
+function RequestForm({
+  view,
+  preferred,
+  onSubmit,
+  onClose,
+}: {
+  readonly view: DiscoverTitleView;
+  readonly preferred: Quality | undefined;
+  readonly onSubmit: RequestDialogProps['onSubmit'];
+  readonly onClose: () => void;
+}) {
   const { t } = useTranslation();
   const qualityName = useId();
   const choices = qualityChoices(view);
@@ -130,9 +124,7 @@ function RequestForm({ view, preferred, onClose }: { readonly view: DiscoverTitl
   const [seasons, setSeasons] = useState<number[]>(() => allSeasons(seasonsOf(quality)));
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advanced, setAdvanced] = useState<AdvancedDraft | null>(null);
-  const create = useCreateRequest();
   const options = useRequestOptions(view.kind, quality === 'uhd', advancedOpen && quality !== null);
-  if (create.data !== undefined) return <RequestResult request={create.data} onClose={onClose} />;
 
   const kind = view.kind;
   const effective = advancedOpen ? effectiveAdvanced(advanced, options.data?.targets) : null;
@@ -144,7 +136,8 @@ function RequestForm({ view, preferred, onClose }: { readonly view: DiscoverTitl
     event.preventDefault();
     if (quality === null || problems.length > 0) return;
     const target = options.data?.targets.find((x) => x.targetId === effective?.targetId);
-    create.mutate(toRequestCreate(draft, target));
+    onSubmit(toRequestCreate(draft, target), quality);
+    onClose();
   };
   const pickQuality = (next: Quality) => {
     setQuality(next);
@@ -197,11 +190,10 @@ function RequestForm({ view, preferred, onClose }: { readonly view: DiscoverTitl
           {t(`errors.${code}`)}
         </p>
       ))}
-      <ErrorText error={create.error} />
       <div className="actions">
         {quality !== null && (
-          <button type="submit" disabled={problems.length > 0 || create.isPending}>
-            {create.isPending ? t('requests.sending') : t('requests.submit')}
+          <button type="submit" disabled={problems.length > 0}>
+            {t('requests.submit')}
           </button>
         )}
         <button type="button" onClick={onClose}>

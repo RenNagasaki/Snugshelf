@@ -109,9 +109,92 @@
   gap: 1rem;
 }
 
-.request-card-button {
+.request-button-box {
+  position: relative;
   align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.request-card-button {
   margin-top: 0.25rem;
+}
+
+.request-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.request-button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.request-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 11rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+
+.request-menu[hidden] {
+  display: none;
+}
+
+.request-menu button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.request-spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: request-spin 0.8s linear infinite;
+}
+
+@keyframes request-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request-spinner {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.6;
+  }
+}
+
+.request-state-ok {
+  display: inline-flex;
+  color: var(--ok);
+}
+
+.request-state-error {
+  display: inline-flex;
+  color: var(--danger);
+}
+
+.request-error {
+  margin: 0;
+  max-width: 16rem;
+  color: var(--danger);
+  font-size: 0.85rem;
 }
 
 .nav-count {

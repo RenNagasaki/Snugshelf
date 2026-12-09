@@ -24,7 +24,10 @@ export const json = (body: unknown, status = 200) =>
 export const problem = (status: number, code: string) =>
   new Response(JSON.stringify({ status, code, title: code }), { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-export type Handler = (call: Call) => Response | undefined;
+/** Path of the title detail `GET /discover/{kind}/{tmdbId}`. */
+export const titlePath = (kind: string, id: string) => `/api/v1/discover/${kind}/${id}`;
+
+export type Handler = (call: Call) => Response | Promise<Response> | undefined;
 
 export interface Harness {
   readonly calls: Call[];
@@ -115,3 +118,12 @@ export function renderWith(
 }
 
 export const writes = (calls: readonly Call[]) => calls.filter((c) => c.method !== 'GET').map(({ method, path, body }) => ({ method, path, body }));
+
+/** A response the test releases later, to look at the state while a call is pending. */
+export function held(): { readonly response: Promise<Response>; readonly release: (response: Response) => void } {
+  let release: (response: Response) => void = () => undefined;
+  const response = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { response, release };
+}

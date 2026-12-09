@@ -45,14 +45,25 @@
     "needsApproval": "An admin approves it first.",
     "submit": "Request",
     "sending": "Sending …",
-    "result": {
-      "pending": "Requested. It waits for approval.",
-      "approved": "Requested. It is on its way.",
-      "sent": "Requested. It is on its way.",
-      "available": "Requested. It is already on the shelf.",
-      "declined": "The request was declined.",
-      "failed": "Requested, but sending failed. An admin takes a look.",
-      "seasons": "Requested seasons: {{list}}"
+    "menu": {
+      "standard": "Standard",
+      "uhd": "4K",
+      "custom": "Custom"
+    },
+    "quick": {
+      "failed": "Sending failed. An admin takes a look.",
+      "standard": {
+        "pending": "Waiting for approval",
+        "requested": "Requested",
+        "duplicate": "Already requested",
+        "alreadyAvailable": "Already on your shelf"
+      },
+      "uhd": {
+        "pending": "4K waits for approval",
+        "requested": "Requested in 4K",
+        "duplicate": "Already requested in 4K",
+        "alreadyAvailable": "Already on your shelf in 4K"
+      }
     },
     "badges": {
       "standard": {
@@ -69,10 +80,6 @@
         "downloading": "Being added in 4K",
         "downloadingPercent": "Being added in 4K {{percent}} %"
       }
-    },
-    "itemActions": {
-      "requestUhd": "Request in 4K",
-      "requestSeasons": "Request missing seasons"
     },
     "kinds": {
       "movie": "Movie",

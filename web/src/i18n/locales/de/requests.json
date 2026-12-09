@@ -45,14 +45,25 @@
     "needsApproval": "Ein Admin gibt das erst frei.",
     "submit": "Anfragen",
     "sending": "Wird gesendet …",
-    "result": {
-      "pending": "Angefragt. Das wartet jetzt auf Freigabe.",
-      "approved": "Angefragt. Das ist unterwegs.",
-      "sent": "Angefragt. Das ist unterwegs.",
-      "available": "Angefragt. Das steht schon im Regal.",
-      "declined": "Die Anfrage wurde abgelehnt.",
-      "failed": "Angefragt, aber das Senden ist fehlgeschlagen. Ein Admin sieht sich das an.",
-      "seasons": "Angefragte Staffeln: {{list}}"
+    "menu": {
+      "standard": "Standard",
+      "uhd": "4K",
+      "custom": "Eigene"
+    },
+    "quick": {
+      "failed": "Senden hat nicht geklappt. Ein Admin schaut es sich an.",
+      "standard": {
+        "pending": "Wartet auf Freigabe",
+        "requested": "Angefragt",
+        "duplicate": "Schon angefragt",
+        "alreadyAvailable": "Steht schon in deinem Regal"
+      },
+      "uhd": {
+        "pending": "4K wartet auf Freigabe",
+        "requested": "In 4K angefragt",
+        "duplicate": "In 4K schon angefragt",
+        "alreadyAvailable": "Steht schon in 4K in deinem Regal"
+      }
     },
     "badges": {
       "standard": {
@@ -69,10 +80,6 @@
         "downloading": "Wird in 4K hinzugefügt",
         "downloadingPercent": "Wird in 4K hinzugefügt ({{percent}} %)"
       }
-    },
-    "itemActions": {
-      "requestUhd": "In 4K anfragen",
-      "requestSeasons": "Fehlende Staffeln anfragen"
     },
     "kinds": {
       "movie": "Film",

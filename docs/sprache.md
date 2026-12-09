@@ -90,6 +90,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Altersfreigabe | the age rating of a title or the age limit of a user; never shortened to `Freigabe` | Freigabe (that is the approval of a request), FSK |
 | Kontingent | how many movies or seasons a user may request within a number of days (`Film-Kontingent`, `Staffel-Kontingent`), also the keep mark quota; `Limit` stays for playback limits | Quote, Limit (for requests) |
 | Zurückziehen | the owner cancels an own pending or failed request; an admin `löscht` it | Stornieren, Abbrechen |
+| Eigene (Anfrage) | the entry of the request menu that opens the request dialog (quality, seasons, more choices); `Standard` and `4K` request at once | Benutzerdefiniert, Erweitert, Individuell |
 
 ## English
 
@@ -150,3 +151,4 @@ link or button name as a substring (otherwise the test searches with `exact: tru
 | Altersfreigabe | age rating | approval |
 | Kontingent | quota (`Movie quota`, `Season quota`) | limit (for requests), allowance |
 | Zurückziehen | withdraw (`Withdraw request`); admins `Delete` | cancel (alone), revoke |
+| Eigene (Anfrage) | custom (menu entry `Custom`) | advanced, individual |

@@ -1,4 +1,5 @@
 import type { UserView } from '../api/client';
+import { ApiError } from '../api/problem';
 import type { components } from '../api/schema.gen';
 
 export type RequestView = components['schemas']['RequestView'];
@@ -69,15 +70,6 @@ export function userRequestRights(user: UserView | undefined): UserRequestRights
   if (user === undefined || user.isGuest || user.disabled) return { canRequest: false, canRequest4K: false };
   if (user.role === 'admin') return { canRequest: true, canRequest4K: true };
   return { canRequest: user.canRequest, canRequest4K: user.canRequest4K };
-}
-
-/** Whether a card offers the request button: some quality the user may request is not fully available. */
-export function canOfferRequest(rights: UserRequestRights, availability: Availability | null | undefined): boolean {
-  const open = (quality: Quality) => {
-    const state = availability?.[quality].state ?? 'none';
-    return state === 'none' || state === 'partial';
-  };
-  return (rights.canRequest && open('standard')) || (rights.canRequest4K && open('uhd'));
 }
 
 export interface QualityChoice {
@@ -328,4 +320,99 @@ export function toDecision(
   const before = request.seasons === null ? null : request.seasons.map(Number).sort((a, b) => a - b);
   const changedSeasons = seasons !== null && before !== null && (seasons.length !== before.length || seasons.some((n, i) => n !== before[i]));
   return { version: request.version, ...advancedOverrides(advanced, target), ...(changedSeasons ? { seasons: [...seasons] } : {}) };
+}
+
+/** Why a quick request ended in an error: the failed send of a created request, the local check, or the call. */
+export type QuickErrorReason =
+  | { readonly kind: 'failed'; readonly code: string | null }
+  | { readonly kind: 'local'; readonly code: string }
+  | { readonly kind: 'error'; readonly error: unknown };
+
+/** What the request button shows after a send (quick request or the dialog's submit). */
+export type QuickOutcome =
+  | { readonly quality: Quality; readonly state: 'pending' | 'requested' | 'duplicate' | 'alreadyAvailable' }
+  | { readonly quality: Quality; readonly state: 'error'; readonly reason: QuickErrorReason };
+
+export const isDone = (outcome: QuickOutcome | null): boolean => outcome !== null && outcome.state !== 'error';
+
+/** A created request: pending waits for approval, failed did not reach *arr, every other status is on its way. */
+export function outcomeOfCreated(request: Pick<RequestView, 'status' | 'failureCode'>, quality: Quality): QuickOutcome {
+  if (request.status === 'pending') return { quality, state: 'pending' };
+  if (request.status === 'failed') return { quality, state: 'error', reason: { kind: 'failed', code: request.failureCode } };
+  return { quality, state: 'requested' };
+}
+
+const duplicateCode = 'media_request.duplicate';
+const alreadyAvailableCode = 'media_request.already_available';
+
+function checkStateOf(code: string): 'duplicate' | 'alreadyAvailable' | null {
+  return code === duplicateCode ? 'duplicate' : code === alreadyAvailableCode ? 'alreadyAvailable' : null;
+}
+
+/** A failed call: "already requested" and "already there" are states, everything else is an error. */
+export function outcomeOfError(error: unknown, quality: Quality): QuickOutcome {
+  const state = error instanceof ApiError ? checkStateOf(error.problem.code) : null;
+  return state === null ? { quality, state: 'error', reason: { kind: 'error', error } } : { quality, state };
+}
+
+/** Codes of the local check (`validateRequestDraft`); the first one decides. */
+export function outcomeOfLocal(codes: readonly string[], quality: Quality): QuickOutcome | null {
+  const code = codes[0];
+  if (code === undefined) return null;
+  const state = checkStateOf(code);
+  return state === null ? { quality, state: 'error', reason: { kind: 'local', code } } : { quality, state };
+}
+
+/** Text key of a done outcome, e.g. `requests.quick.uhd.requested`. */
+export function outcomeKey(outcome: QuickOutcome & { readonly state: Exclude<QuickOutcome['state'], 'error'> }): string {
+  return `requests.quick.${outcome.quality}.${outcome.state}`;
+}
+
+/** Draft of a quick request: the default request target, for shows every open season above 0 of the quality. */
+export function quickDraft(view: Pick<DiscoverTitleView, 'kind' | 'tmdbId' | 'seasons'>, quality: Quality): RequestDraft {
+  return {
+    kind: view.kind,
+    tmdbId: view.tmdbId,
+    quality,
+    seasons: view.kind === 'show' ? allSeasons(seasonChoices(view.seasons, quality)) : [],
+    advanced: null,
+  };
+}
+
+export interface MenuChoice {
+  readonly quality: Quality;
+  /** null = can be sent; otherwise the `qualityBlocked` key. */
+  readonly blocked: QualityChoice['blocked'];
+}
+
+/**
+ * Quick entries of the request menu: the qualities the caller offers; once the title detail is there, a quality the
+ * dialog would not list is hidden and a blocked one carries its reason.
+ */
+export function menuChoices(offered: readonly Quality[], view: Pick<DiscoverTitleView, 'availability' | 'rights' | 'kind' | 'seasons'> | undefined): MenuChoice[] {
+  const ordered = qualities.filter((q) => offered.includes(q));
+  if (view === undefined) return ordered.map((quality) => ({ quality, blocked: null }));
+  const choices = qualityChoices(view);
+  return ordered.flatMap((quality) => {
+    const choice = choices.find((c) => c.quality === quality);
+    return choice === undefined ? [] : [{ quality, blocked: choice.blocked }];
+  });
+}
+
+/** Qualities a Discover card offers: with the right, while the quality is not fully there or requested. */
+export function cardOffer(rights: UserRequestRights, availability: Availability | null | undefined): Quality[] {
+  const open = (quality: Quality) => {
+    const state = availability?.[quality].state ?? 'none';
+    return state === 'none' || state === 'partial';
+  };
+  return qualities.filter((q) => (q === 'uhd' ? rights.canRequest4K : rights.canRequest) && open(q));
+}
+
+/**
+ * Qualities the item page offers: movies a quality without a local version of it, shows both (seasons may be missing;
+ * the title detail refines the menu).
+ */
+export function itemOffer(rights: UserRequestRights, kind: RequestKind, versions: readonly { readonly width: number | string | null; readonly height: number | string | null }[]): Quality[] {
+  const has = (uhd: boolean) => kind === 'movie' && versions.some((v) => isUhdVersion(v.width, v.height) === uhd);
+  return qualities.filter((q) => (q === 'uhd' ? rights.canRequest4K && !has(true) : rights.canRequest && !has(false)));
 }

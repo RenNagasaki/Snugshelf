@@ -1,50 +1,169 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMe } from '../ui/me';
 import type { ItemSlotProps } from '../item/slots';
-import { canOfferRequest, isUhdVersion, userRequestRights, type Availability, type Quality, type RequestKind } from './model';
+import { useDisclosure } from '../ui/disclosure';
+import { useErrorText } from '../ui/forms';
+import { Icon, iconPaths } from '../ui/icons';
+import { useMe } from '../ui/me';
+import { useDiscoverTitle, useSendRequest } from './api';
+import {
+  cardOffer,
+  isDone,
+  itemOffer,
+  menuChoices,
+  outcomeKey,
+  qualities,
+  userRequestRights,
+  type Availability,
+  type Quality,
+  type QuickErrorReason,
+  type QuickOutcome,
+  type RequestKind,
+} from './model';
 import { RequestDialog } from './RequestDialog';
+import './requests.css';
 
-/** Button plus dialog; the dialog mounts only while open, so the title detail (TMDB) loads on demand. */
-function DialogButton({
+function useErrorMessage() {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  return (reason: QuickErrorReason): string => {
+    switch (reason.kind) {
+      case 'failed':
+        return reason.code === null ? t('requests.quick.failed') : t(`errors.${reason.code}`, { defaultValue: t('requests.quick.failed') });
+      case 'local':
+        return t(`errors.${reason.code}`);
+      case 'error':
+        return errorText(reason.error);
+    }
+  };
+}
+
+function StateIcon({ outcome }: { readonly outcome: QuickOutcome | null }) {
+  if (outcome === null) return null;
+  return outcome.state === 'error' ? (
+    <span className="request-state-error">
+      <Icon d={iconPaths.cross} size={16} />
+    </span>
+  ) : (
+    <span className="request-state-ok">
+      <Icon d={iconPaths.check} size={16} />
+    </span>
+  );
+}
+
+/**
+ * Request button with the menu "Standard", "4K", "Custom": the first two request at once, "Custom" opens the dialog.
+ * The button shows the send state and keeps the outcome while it is mounted, also after the offer has closed.
+ */
+function RequestButton({
   kind,
   tmdbId,
   title,
-  preferred,
-  text,
-  label,
+  offered,
   className,
 }: {
   readonly kind: RequestKind;
   readonly tmdbId: string;
   readonly title: string;
-  readonly preferred?: Quality;
-  readonly text: string;
-  readonly label?: string;
+  readonly offered: readonly Quality[];
   readonly className?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const { open, menuId, boxRef, toggleRef, onKeyDown, onToggle } = useDisclosure();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const { quick, submit, outcome, sending } = useSendRequest(kind, tmdbId);
+  const detail = useDiscoverTitle(kind, tmdbId, open || outcome !== null);
+  if (offered.length === 0 && outcome === null) return null;
+
+  const shown = qualities.filter((q) => offered.includes(q) || outcome?.quality === q);
+  const choices = menuChoices(shown, detail.data);
+  const done = isDone(outcome);
+  const exhausted = done && detail.data !== undefined && choices.every((c) => c.blocked !== null);
+  const inert = sending || exhausted;
+  const firstOpen = choices.find((c) => c.blocked === null)?.quality;
+  const stateText = outcome !== null && outcome.state !== 'error' ? t(outcomeKey(outcome)) : null;
+  const closeMenu = () => {
+    onToggle();
+    toggleRef.current?.focus();
+  };
   return (
-    <>
-      <button type="button" className={className} aria-label={label} onClick={() => { setOpen(true); }}>
-        {text}
+    <div className="request-button-box" ref={boxRef} onKeyDown={onKeyDown}>
+      <button
+        ref={toggleRef}
+        type="button"
+        className={className === undefined ? 'request-button' : `request-button ${className}`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-busy={sending}
+        aria-disabled={inert ? true : undefined}
+        onClick={() => {
+          if (!inert) onToggle();
+        }}
+      >
+        {sending ? <span className="request-spinner" aria-hidden="true" /> : <StateIcon outcome={outcome} />}
+        {stateText ?? t('requests.request')}{' '}
+        <span className="sr-only">{title}</span>
       </button>
-      {open && (
+      <span className="sr-only" role="status">
+        {sending ? t('requests.sending') : (stateText ?? '')}
+      </span>
+      <div id={menuId} className="request-menu" hidden={!open}>
+        {choices.map((choice) => (
+          <button
+            key={choice.quality}
+            type="button"
+            disabled={choice.blocked !== null}
+            onClick={() => {
+              closeMenu();
+              void quick(choice.quality);
+            }}
+          >
+            {t(`requests.menu.${choice.quality}`)}
+            {choice.blocked !== null && (
+              <>
+                {' '}
+                <span className="hint">{t(`requests.qualityBlocked.${choice.blocked}`)}</span>
+              </>
+            )}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            closeMenu();
+            setDialogOpen(true);
+          }}
+        >
+          {t('requests.menu.custom')}
+        </button>
+      </div>
+      {outcome?.state === 'error' && (
+        <p className="request-error" role="alert">
+          {errorMessage(outcome.reason)}
+        </p>
+      )}
+      {dialogOpen && (
         <RequestDialog
           kind={kind}
           tmdbId={tmdbId}
           title={title}
-          {...(preferred === undefined ? {} : { preferred })}
+          {...(firstOpen === undefined ? {} : { preferred: firstOpen })}
+          onSubmit={(body, quality) => {
+            void submit(body, quality);
+          }}
           onClose={() => {
-            setOpen(false);
+            setDialogOpen(false);
+            toggleRef.current?.focus();
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 
-/** "Request" on a Discover card, only while some quality the user may request is still open. */
+/** Request button of a Discover card: the qualities the user may request that are not there or requested yet. */
 export function CardRequestButton({
   kind,
   tmdbId,
@@ -56,39 +175,18 @@ export function CardRequestButton({
   readonly title: string;
   readonly availability: Availability | null | undefined;
 }) {
-  const { t } = useTranslation();
   const me = useMe();
-  if (!canOfferRequest(userRequestRights(me.data), availability)) return null;
-  return (
-    <DialogButton
-      kind={kind}
-      tmdbId={tmdbId}
-      title={title}
-      className="request-card-button"
-      text={t('requests.request')}
-      label={t('requests.requestTitle', { title })}
-    />
-  );
+  const rights = userRequestRights(me.data);
+  if (!rights.canRequest && !rights.canRequest4K) return null;
+  return <RequestButton kind={kind} tmdbId={tmdbId} title={title} offered={cardOffer(rights, availability)} className="request-card-button" />;
 }
 
-/**
- * Item slot `actions` of a movie or show with a TMDB id: "Request in 4K" (movies without a local 4K version) and
- * "Request missing seasons" (shows), each only with the matching right.
- */
+/** Item slot `actions` of a movie or show with a TMDB id: the same button, offering what the shelf lacks. */
 export function ItemRequestAction({ item }: ItemSlotProps) {
-  const { t } = useTranslation();
   const me = useMe();
   const tmdbId = item.externalIds.tmdb;
   if (tmdbId === undefined || tmdbId === '' || (item.kind !== 'movie' && item.kind !== 'show')) return null;
   const rights = userRequestRights(me.data);
-  const kind: RequestKind = item.kind;
-  const offerUhd = rights.canRequest4K && (kind === 'show' || !item.versions.some((v) => isUhdVersion(v.width, v.height)));
-  const offerSeasons = kind === 'show' && rights.canRequest;
-  if (!offerUhd && !offerSeasons) return null;
-  return (
-    <>
-      {offerSeasons && <DialogButton kind={kind} tmdbId={tmdbId} title={item.title} preferred="standard" text={t('requests.itemActions.requestSeasons')} />}
-      {offerUhd && <DialogButton kind={kind} tmdbId={tmdbId} title={item.title} preferred="uhd" text={t('requests.itemActions.requestUhd')} />}
-    </>
-  );
+  if (!rights.canRequest && !rights.canRequest4K) return null;
+  return <RequestButton kind={item.kind} tmdbId={tmdbId} title={item.title} offered={itemOffer(rights, item.kind, item.versions)} />;
 }

@@ -1,6 +1,7 @@
 /** Pfade der Symbole (24er Raster, Strich) für Knöpfe ohne Text. */
 export const iconPaths = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  cross: 'M6 6l12 12M18 6L6 18',
   heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z',
   bookmark: 'M6.5 4h11v16L12 16.2 6.5 20z',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',

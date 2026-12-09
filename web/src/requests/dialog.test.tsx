@@ -1,12 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
-import type { ItemDetail } from '../ui/items';
 import type { DiscoverSeasonView, QualityState, RequestTargetOptions } from './model';
-import { CardRequestButton, ItemRequestAction } from './RequestButton';
-import { AvailabilityBadges } from './AvailabilityBadges';
 import { RequestDialog } from './RequestDialog';
-import { json, me, problem, renderWith, requestView, rights, titleView, writes, type Call } from './testHarness';
+import { problem, renderWith, rights, titlePath, titleView, writes } from './testHarness';
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -16,13 +13,17 @@ afterEach(() => {
   cleanup();
 });
 
-const titlePath = (kind: string, id: string) => `/api/v1/discover/${kind}/${id}`;
 
 function season(number: number, standard: QualityState, uhd: QualityState = 'none'): DiscoverSeasonView {
   return { number, name: null, episodeCount: number === 0 ? 1 : 8, airDate: null, standard, uhd };
 }
 
-function dialog(props: { kind?: 'movie' | 'show'; tmdbId?: string; preferred?: 'standard' | 'uhd' } = {}) {
+interface Submitted {
+  readonly body: unknown;
+  readonly quality: string;
+}
+
+function dialog(props: { kind?: 'movie' | 'show'; tmdbId?: string; preferred?: 'standard' | 'uhd'; submitted?: Submitted[]; closed?: { count: number } } = {}) {
   return function Page() {
     return (
       <RequestDialog
@@ -30,7 +31,12 @@ function dialog(props: { kind?: 'movie' | 'show'; tmdbId?: string; preferred?: '
         tmdbId={props.tmdbId ?? '603'}
         title={props.kind === 'show' ? 'Game of Thrones' : 'The Matrix'}
         {...(props.preferred === undefined ? {} : { preferred: props.preferred })}
-        onClose={() => undefined}
+        onSubmit={(body, quality) => {
+          props.submitted?.push({ body, quality });
+        }}
+        onClose={() => {
+          if (props.closed !== undefined) props.closed.count += 1;
+        }}
       />
     );
   };
@@ -43,30 +49,26 @@ async function loaded(name: string): Promise<HTMLElement> {
   return form;
 }
 
-const created = (body: unknown) => (call: Call) => (call.method === 'POST' && call.path === '/api/v1/requests' ? json(body) : undefined);
-
 describe('request dialog', () => {
-  it('requests a movie in standard and says it waits for approval', async () => {
-    const { calls } = renderWith(dialog(), {
-      routes: { [titlePath('movie', '603')]: titleView() },
-      handler: created(requestView({ status: 'pending' })),
-    });
+  it('hands a standard movie request to the button and closes', async () => {
+    const submitted: Submitted[] = [];
+    const closed = { count: 0 };
+    const { calls } = renderWith(dialog({ submitted, closed }), { routes: { [titlePath('movie', '603')]: titleView() } });
     const form = await loaded('Request The Matrix');
     expect(within(form).getByRole<HTMLInputElement>('radio', { name: 'Standard' }).checked).toBe(true);
     expect(within(form).queryByRole('radio', { name: '4K' })).toBeNull();
     expect(within(form).getByText('An admin approves it first.')).toBeDefined();
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    expect((await within(form).findByRole('status')).textContent).toContain('Requested. It waits for approval.');
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'movie', tmdbId: '603', is4K: false } }]);
+    expect(submitted).toEqual([{ body: { kind: 'movie', tmdbId: '603', is4K: false }, quality: 'standard' }]);
+    expect(closed.count).toBe(1);
+    expect(writes(calls)).toEqual([]);
   });
 
   it('offers 4K only with the right and a 4K default, starts at the preferred quality and tells auto-approval', async () => {
     const view = titleView({ availability: { standard: { state: 'available' }, uhd: { state: 'none' } }, rights: rights({ canRequest4K: true, hasDefault4KTarget: true, autoApprove4K: true }) });
-    const { calls } = renderWith(dialog({ preferred: 'uhd' }), {
-      routes: { [titlePath('movie', '603')]: view },
-      handler: created(requestView({ status: 'sent', is4K: true })),
-    });
+    const submitted: Submitted[] = [];
+    renderWith(dialog({ preferred: 'uhd', submitted }), { routes: { [titlePath('movie', '603')]: view } });
     const form = await loaded('Request The Matrix');
     const standard = within(form).getByRole<HTMLInputElement>('radio', { name: /^Standard/ });
     expect(standard.disabled).toBe(true);
@@ -75,8 +77,7 @@ describe('request dialog', () => {
     expect(within(form).getByText('It gets added right away.')).toBeDefined();
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    expect((await within(form).findByRole('status')).textContent).toContain('Requested. It is on its way.');
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'movie', tmdbId: '603', is4K: true } }]);
+    expect(submitted).toEqual([{ body: { kind: 'movie', tmdbId: '603', is4K: true }, quality: 'uhd' }]);
   });
 
   it('hides 4K without a 4K default request target', async () => {
@@ -92,10 +93,8 @@ describe('request dialog', () => {
       title: 'Game of Thrones',
       seasons: [season(0, 'none'), season(1, 'available'), season(2, 'requested'), season(3, 'none'), season(4, 'partial')],
     });
-    const { calls } = renderWith(dialog({ kind: 'show', tmdbId: '1399' }), {
-      routes: { [titlePath('show', '1399')]: view },
-      handler: created(requestView({ kind: 'show', title: 'Game of Thrones', status: 'sent', seasons: [3] })),
-    });
+    const submitted: Submitted[] = [];
+    renderWith(dialog({ kind: 'show', tmdbId: '1399', submitted }), { routes: { [titlePath('show', '1399')]: view } });
     const form = await loaded('Request Game of Thrones');
     const box = (name: RegExp) => within(form).getByRole<HTMLInputElement>('checkbox', { name });
     expect([box(/^Season 1/).disabled, box(/^Season 2/).disabled, box(/^Season 3/).disabled, box(/^Season 4/).disabled]).toEqual([true, true, false, false]);
@@ -108,15 +107,13 @@ describe('request dialog', () => {
     fireEvent.click(box(/^Specials/));
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    const status = await within(form).findByRole('status');
-    expect(status.textContent).toContain('Requested. It is on its way.');
-    expect(status.textContent).toContain('Requested seasons: 3');
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'show', tmdbId: '1399', is4K: false, seasons: [0, 3] } }]);
+    expect(submitted).toEqual([{ body: { kind: 'show', tmdbId: '1399', is4K: false, seasons: [0, 3] }, quality: 'standard' }]);
   });
 
   it('"All seasons" unticks every open season, and no season blocks sending with season_invalid', async () => {
     const view = titleView({ kind: 'show', tmdbId: '1399', seasons: [season(1, 'none'), season(2, 'none')] });
-    const { calls } = renderWith(dialog({ kind: 'show', tmdbId: '1399' }), { routes: { [titlePath('show', '1399')]: view } });
+    const submitted: Submitted[] = [];
+    const { calls } = renderWith(dialog({ kind: 'show', tmdbId: '1399', submitted }), { routes: { [titlePath('show', '1399')]: view } });
     const form = await loaded('Request Game of Thrones');
     fireEvent.click(within(form).getByRole('checkbox', { name: 'All seasons' }));
     expect(within(form).getAllByRole<HTMLInputElement>('checkbox').map((c) => c.checked)).toEqual([false, false, false]);
@@ -124,6 +121,7 @@ describe('request dialog', () => {
     expect(within(form).getByRole<HTMLButtonElement>('button', { name: 'Request' }).disabled).toBe(true);
     fireEvent.click(within(form).getByRole('checkbox', { name: 'All seasons' }));
     expect(within(form).getAllByRole<HTMLInputElement>('checkbox').map((c) => c.checked)).toEqual([true, true, true]);
+    expect(submitted).toEqual([]);
     expect(writes(calls)).toEqual([]);
   });
 
@@ -146,17 +144,6 @@ describe('request dialog', () => {
     expect(within(form).queryByRole('button', { name: 'Request' })).toBeNull();
   });
 
-  it('shows the server error of a refused request and stays open', async () => {
-    renderWith(dialog(), {
-      routes: { [titlePath('movie', '603')]: titleView() },
-      handler: (call) => (call.method === 'POST' ? problem(409, 'media_request.duplicate') : undefined),
-    });
-    const form = await loaded('Request The Matrix');
-    fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
-    expect((await within(form).findByRole('alert')).textContent).toBe('This is already requested.');
-    expect(within(form).getByRole('button', { name: 'Request' })).toBeDefined();
-  });
-
   it('shows why the title cannot be loaded', async () => {
     renderWith(dialog(), { handler: (call) => (call.path === titlePath('movie', '603') ? problem(503, 'metadata.provider_unavailable') : undefined) });
     const form = await screen.findByRole('dialog', { name: 'Request The Matrix' });
@@ -173,9 +160,9 @@ describe('advanced choices', () => {
 
   it('sends only the request target and the values the user changed', async () => {
     const options = { targets: [target({}), target({ targetId: 't2', name: 'Kids', isDefault: false, rootFolderPath: '/kids', tags: [2] })] };
-    const { calls } = renderWith(dialog(), {
+    const submitted: Submitted[] = [];
+    const { calls } = renderWith(dialog({ submitted }), {
       routes: { [titlePath('movie', '603')]: titleView({ rights: rights({ canRequestAdvanced: true }) }), '/api/v1/requests/options': options },
-      handler: created(requestView()),
     });
     const form = await loaded('Request The Matrix');
     fireEvent.click(within(form).getByText('More choices'));
@@ -187,9 +174,8 @@ describe('advanced choices', () => {
     fireEvent.change(within(form).getByLabelText('Quality profile'), { target: { value: '7' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    await within(form).findByRole('status');
     expect(calls.find((c) => c.path === '/api/v1/requests/options')?.search).toBe('?kind=movie&is4K=false');
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'movie', tmdbId: '603', is4K: false, targetId: 't2', qualityProfileId: 7 } }]);
+    expect(submitted).toEqual([{ body: { kind: 'movie', tmdbId: '603', is4K: false, targetId: 't2', qualityProfileId: 7 }, quality: 'standard' }]);
   });
 
   it('shows the arr error of a request target whose instance does not answer', async () => {
@@ -206,89 +192,3 @@ describe('advanced choices', () => {
   });
 });
 
-describe('Discover card button and badges', () => {
-  function card(availability: Parameters<typeof AvailabilityBadges>[0]['availability']) {
-    return function Page() {
-      return (
-        <>
-          <AvailabilityBadges availability={availability} />
-          <CardRequestButton kind="movie" tmdbId="603" title="The Matrix" availability={availability} />
-        </>
-      );
-    };
-  }
-
-  it('shows the state per quality and opens the dialog from the request button', async () => {
-    const availability = { standard: { state: 'available' as const }, uhd: { state: 'downloading' as const, progress: 0.42 } };
-    renderWith(card({ standard: { state: 'none' }, uhd: { state: 'none' } }), {
-      routes: { '/api/v1/users/me': me(), [titlePath('movie', '603')]: titleView() },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Request The Matrix' }));
-    expect(await screen.findByRole('dialog', { name: 'Request The Matrix' })).toBeDefined();
-    cleanup();
-
-    renderWith(card(availability), { routes: { '/api/v1/users/me': me({ canRequest4K: true }) } });
-    expect(await screen.findByText('On your shelf')).toBeDefined();
-    expect(screen.getByText('Being added in 4K 42 %')).toBeDefined();
-  });
-
-  it('has no button without a right or when the allowed quality is already there', async () => {
-    renderWith(card(undefined), { routes: { '/api/v1/users/me': me({ canRequest: false }) } });
-    await screen.findByRole('navigation', { name: 'Main navigation' }).catch(() => undefined);
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Request The Matrix' })).toBeNull();
-    });
-    cleanup();
-    const { calls } = renderWith(card({ standard: { state: 'available' }, uhd: { state: 'none' } }), { routes: { '/api/v1/users/me': me() } });
-    await waitFor(() => {
-      expect(calls.some((c) => c.path === '/api/v1/users/me')).toBe(true);
-    });
-    expect(screen.queryByRole('button', { name: 'Request The Matrix' })).toBeNull();
-  });
-});
-
-describe('item page slot', () => {
-  const item = (over: Partial<ItemDetail>): ItemDetail => ({
-    id: 'i1', libraryId: 'l1', parentId: null, kind: 'movie', title: 'The Matrix', sortTitle: 'Matrix', originalTitle: null, year: 1999,
-    indexNumber: null, parentIndexNumber: null, addedAt: '2026-12-01T00:00:00Z', addedAtSource: null, updatedAt: '2026-12-01T00:00:00Z',
-    releaseDate: null, summary: null, rating: null, contentRating: null, ageRating: null, effectiveAgeRating: null, runtimeSeconds: null,
-    removedAt: null, reactivatedAt: null, externalIds: { tmdb: '603' }, genres: [], tags: [], collections: [], credits: [], images: [],
-    versions: [{ id: 'v1', name: null, width: 1920, height: 1080, videoRange: null }],
-    userState: { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null, watchlist: false },
-    lockedFields: null, episodeOrdering: null, version: 1, ...over,
-  });
-  const slot = (detail: ItemDetail) =>
-    function Page() {
-      return <ItemRequestAction item={detail} />;
-    };
-
-  it('offers "Request in 4K" for a movie without a 4K version and opens the dialog at 4K', async () => {
-    const view = titleView({ availability: { standard: { state: 'available' }, uhd: { state: 'none' } }, rights: rights({ canRequest4K: true, hasDefault4KTarget: true }) });
-    renderWith(slot(item({})), { routes: { '/api/v1/users/me': me({ canRequest4K: true }), [titlePath('movie', '603')]: view } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Request in 4K' }));
-    const form = await loaded('Request The Matrix');
-    expect(within(form).getByRole<HTMLInputElement>('radio', { name: '4K' }).checked).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Request missing seasons' })).toBeNull();
-  });
-
-  it('offers both buttons for a show and nothing for a 4K movie, without the right or without a TMDB id', async () => {
-    renderWith(slot(item({ kind: 'show', title: 'Game of Thrones', versions: [] })), { routes: { '/api/v1/users/me': me({ canRequest4K: true }) } });
-    expect(await screen.findByRole('button', { name: 'Request missing seasons' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Request in 4K' })).toBeDefined();
-    cleanup();
-
-    for (const [detail, user] of [
-      [item({ versions: [{ id: 'v2', name: null, width: 3840, height: 1600, videoRange: null }] }), me({ canRequest4K: true })],
-      [item({}), me({ canRequest4K: false })],
-      [item({ externalIds: {} }), me({ canRequest4K: true })],
-      [item({ kind: 'show' }), me({ isGuest: true, canRequest: true, canRequest4K: true })],
-    ] as const) {
-      const { calls } = renderWith(slot(detail), { routes: { '/api/v1/users/me': user } });
-      await waitFor(() => {
-        expect(calls.some((c) => c.path === '/api/v1/users/me') || detail.externalIds.tmdb === undefined).toBe(true);
-      });
-      expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
-      cleanup();
-    }
-  });
-});

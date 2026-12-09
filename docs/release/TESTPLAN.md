@@ -326,3 +326,20 @@ Who reads and writes what from the rollout on. There is no Snugshelf "old" (empt
 | GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |
 | Snugshelf new -> newer (`:edge`) | DB schema | migration at start, backup beforehand | `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` | Every green `main` state goes live unchecked, a migration can afterwards be reversed only by restore. An older image against a newer schema aborts (`StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`, section 1, not yet run on the state). Rolling back = pin the old digest + `db restore` of the backup from before the migration |
 | Snugshelf <-> own clients | - | - | - | Only the WebUI from the same image, no mixed state between client and server version |
+
+## 17. Quick request (plan `requests-quick-menu`)
+
+What goes live on `:edge`: the request button on Discover cards and on the movie/series page opens a menu "Standard",
+"4K", "Custom" ("Eigene"); Standard and 4K request at once with the default request target (shows: every open season
+above 0), Custom opens the dialog, and the button shows sending, done ("Requested", "Waiting for approval", "Already
+requested", "Already on your shelf") or an error line. WebUI only: the API and the server are unchanged, so there is
+no mixed state between old and new clients (the WebUI is served by the same image as the API). Known limit: a show
+whose only open season is 0 (specials) answers `season_invalid` on a quick request; Custom covers it.
+
+- [ ] Automated tests green in a pipeline of the merged commit: web `requests` (`model.test.ts`, `dialog.test.tsx`, `button.test.tsx`), `i18n.test.ts`, `backend-contract.test.ts`
+- [ ] By hand on `:edge`: "Standard" on a movie with auto-approve shows the spinner, then "Requested", and the movie lands at the default request target in Radarr
+- [ ] By hand on `:edge`: "4K" on a series requests exactly the open seasons above 0 in the 4K request target
+- [ ] By hand on `:edge`: without auto-approve the button shows "Waiting for approval" and the request appears in `/admin/requests`
+- [ ] By hand on `:edge`: a title held in Sonarr/Radarr but not shown as requested yet (sync not run) answers "Already requested" with a check, not an error
+- [ ] By hand on `:edge`: with the instance of the default request target stopped and auto-approve on, the button shows the red cross and "Sonarr or Radarr cannot be reached." below it
+- [ ] By hand on `:edge`: "Custom" opens the dialog, its submit closes it and the button shows the outcome; the movie page of a title in 1080p offers only "4K" and "Custom"

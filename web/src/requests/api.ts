@@ -1,9 +1,23 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
-import { unwrap } from '../api/client';
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef, useState } from 'react';
+import { unwrap, type ApiClient } from '../api/client';
 import { useServerEvent, useServices } from '../app/context';
-import type { RequestCreate, RequestDecision, RequestKind, RequestStatus, RequestView } from './model';
-import { requestChangedEvent } from './model';
+import {
+  outcomeOfCreated,
+  outcomeOfError,
+  outcomeOfLocal,
+  quickDraft,
+  requestChangedEvent,
+  toRequestCreate,
+  validateRequestDraft,
+  type Quality,
+  type QuickOutcome,
+  type RequestCreate,
+  type RequestDecision,
+  type RequestKind,
+  type RequestStatus,
+  type RequestView,
+} from './model';
 
 export type RequestScope = 'mine' | 'all';
 
@@ -39,13 +53,17 @@ export function usePendingCount(enabled: boolean) {
   });
 }
 
-export function useDiscoverTitle(kind: RequestKind, tmdbId: string) {
-  const { api } = useServices();
-  return useQuery({
+export function titleQuery(api: ApiClient, kind: RequestKind, tmdbId: string) {
+  return queryOptions({
     queryKey: titleKey(kind, tmdbId),
     queryFn: async () => unwrap(await api.GET('/api/v1/discover/{kind}/{tmdbId}', { params: { path: { kind, tmdbId } } })),
     staleTime: 0,
   });
+}
+
+export function useDiscoverTitle(kind: RequestKind, tmdbId: string, enabled = true) {
+  const { api } = useServices();
+  return useQuery({ ...titleQuery(api, kind, tmdbId), enabled });
 }
 
 export function useRequestOptions(kind: RequestKind, is4K: boolean, enabled: boolean) {
@@ -70,8 +88,57 @@ export function useCreateRequest() {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: async (body: RequestCreate) => unwrap(await api.POST('/api/v1/requests', { body })),
-    onSuccess: () => refreshAfterChange(queries),
+    onSettled: () => refreshAfterChange(queries),
   });
+}
+
+/** A title detail loaded for the menu within this window is reused by the quick request; an invalidated one is read again. */
+const quickDetailFreshMs = 30_000;
+
+/**
+ * Send state of one request button: a quick request (title detail, local check, POST with the default request target)
+ * or the dialog's body. One send at a time; the last outcome stays until the next send.
+ */
+export function useSendRequest(kind: RequestKind, tmdbId: string) {
+  const { api } = useServices();
+  const queries = useQueryClient();
+  const { mutateAsync } = useCreateRequest();
+  const busy = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [outcome, setOutcome] = useState<QuickOutcome | null>(null);
+
+  const run = useCallback(async (quality: Quality, body: () => Promise<RequestCreate | QuickOutcome>) => {
+    if (busy.current) return;
+    busy.current = true;
+    setSending(true);
+    try {
+      const next = await body();
+      if ('state' in next) {
+        setOutcome(next);
+        return;
+      }
+      setOutcome(outcomeOfCreated(await mutateAsync(next), quality));
+    } catch (error) {
+      setOutcome(outcomeOfError(error, quality));
+    } finally {
+      busy.current = false;
+      setSending(false);
+    }
+  }, [mutateAsync]);
+
+  const quick = useCallback(
+    (quality: Quality) =>
+      run(quality, async () => {
+        const view = await queries.query({ ...titleQuery(api, kind, tmdbId), staleTime: quickDetailFreshMs });
+        const draft = quickDraft(view, quality);
+        return outcomeOfLocal(validateRequestDraft(draft, view), quality) ?? toRequestCreate(draft, undefined);
+      }),
+    [run, queries, api, kind, tmdbId],
+  );
+
+  const submit = useCallback((body: RequestCreate, quality: Quality) => run(quality, () => Promise.resolve(body)), [run]);
+
+  return { quick, submit, outcome, sending };
 }
 
 export type RequestCommand =
