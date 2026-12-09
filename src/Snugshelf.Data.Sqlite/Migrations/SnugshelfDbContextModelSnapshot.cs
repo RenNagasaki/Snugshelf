@@ -217,6 +217,52 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.ToTable("ArrInstance", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ArrLibraryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ArrInstanceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EntryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HeldSeasons")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("QualityProfileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("SyncedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TmdbId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TvdbId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrInstanceId", "EntryId")
+                        .IsUnique();
+
+                    b.HasIndex("Kind", "TmdbId");
+
+                    b.HasIndex("Kind", "TvdbId");
+
+                    b.ToTable("ArrLibraryEntry", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ArrRequestTarget", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3352,6 +3398,15 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ArrLibraryEntry", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
+                        .WithMany()
+                        .HasForeignKey("ArrInstanceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

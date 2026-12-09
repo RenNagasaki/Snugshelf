@@ -24,7 +24,9 @@ public sealed record ArrWebhookOutcome(string EventType, int Folders, int Ignore
 /// </para>
 /// <para>
 /// <c>Grab</c> and <c>Download</c> of a known instance trigger the request sync (<see cref="IRequestSync.Trigger"/>, D146);
-/// <c>Grab</c> scans nothing.
+/// <c>Grab</c> scans nothing. <c>MovieAdded</c>, <c>SeriesAdd</c>, <c>Download</c>, <c>MovieDelete</c>, <c>SeriesDelete</c>,
+/// <c>MovieFileDelete</c> and <c>EpisodeFileDelete</c> of a known instance trigger the library sync
+/// (<see cref="IArrLibrarySync.Trigger"/>, D148; <c>WebhookEventType</c> of both, develop Radarr 68dd818a7a, Sonarr 5c6c271fda).
 /// </para>
 /// </summary>
 public sealed partial class ArrWebhookReceiver(
@@ -34,6 +36,7 @@ public sealed partial class ArrWebhookReceiver(
     IPathMapper mapper,
     ArrScanDebouncer debouncer,
     IRequestSync requestSync,
+    IArrLibrarySync librarySync,
     ILogger<ArrWebhookReceiver> logger)
 {
     private static readonly HashSet<string> Handled = new(StringComparer.OrdinalIgnoreCase)
@@ -44,6 +47,12 @@ public sealed partial class ArrWebhookReceiver(
     /// <summary>Events that start the request sync early (D146): a grab starts a download, a download import ends one.</summary>
     private static readonly HashSet<string> RequestEvents = new(StringComparer.OrdinalIgnoreCase) { "Grab", "Download" };
 
+    /// <summary>Events that change what an instance holds (D148): added, imported, deleted.</summary>
+    private static readonly HashSet<string> LibraryEvents = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "MovieAdded", "SeriesAdd", "Download", "MovieDelete", "SeriesDelete", "MovieFileDelete", "EpisodeFileDelete",
+    };
+
     private static readonly HashSet<string> WholeFolder = new(StringComparer.OrdinalIgnoreCase) { "SeriesDelete", "MovieDelete" };
 
     public async Task<ArrWebhookOutcome> HandleAsync(Guid instanceId, JsonElement payload, CancellationToken cancellationToken)
@@ -51,7 +60,7 @@ public sealed partial class ArrWebhookReceiver(
         var eventType = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("eventType", out var type) && type.ValueKind == JsonValueKind.String
             ? type.GetString() ?? string.Empty
             : string.Empty;
-        if (!Handled.Contains(eventType) && !RequestEvents.Contains(eventType))
+        if (!Handled.Contains(eventType) && !RequestEvents.Contains(eventType) && !LibraryEvents.Contains(eventType))
             return new ArrWebhookOutcome(eventType, 0, 0);
 
         IReadOnlyList<PathMapping> mappings;
@@ -63,6 +72,8 @@ public sealed partial class ArrWebhookReceiver(
                 return new ArrWebhookOutcome(eventType, 0, 0);
             if (RequestEvents.Contains(eventType))
                 requestSync.Trigger();
+            if (LibraryEvents.Contains(eventType))
+                librarySync.Trigger();
             if (!Handled.Contains(eventType))
                 return new ArrWebhookOutcome(eventType, 0, 0);
             mappings = connections.Connect(instance).Mappings;

@@ -1,0 +1,11 @@
+[
+  {
+    "id": 1021,
+    "movieId": 102,
+    "relativePath": "Copper Fields (2019) [Bluray-1080p].mkv",
+    "path": "/movies/Copper Fields (2019)/Copper Fields (2019) [Bluray-1080p].mkv",
+    "size": 8100000102,
+    "dateAdded": "2024-02-12T03:00:00Z",
+    "quality": { "quality": { "id": 7, "name": "Bluray-1080p", "source": "bluray", "resolution": 1080 }, "revision": { "version": 1, "real": 0, "isRepack": false } }
+  }
+]

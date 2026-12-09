@@ -1,0 +1,81 @@
+[
+  {
+    "id": 201,
+    "title": "Northern Relay",
+    "sortTitle": "northern relay",
+    "status": "continuing",
+    "ended": false,
+    "year": 2022,
+    "path": "/tv/Northern Relay",
+    "qualityProfileId": 4,
+    "seasonFolder": true,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "tvdbId": 370201,
+    "tmdbId": 920201,
+    "imdbId": "tt9202010",
+    "seriesType": "standard",
+    "titleSlug": "northern-relay",
+    "rootFolderPath": "/tv/",
+    "tags": [],
+    "added": "2024-05-01T18:00:00Z",
+    "seasons": [
+      { "seasonNumber": 0, "monitored": false, "statistics": { "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 3, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 } },
+      { "seasonNumber": 1, "monitored": false, "statistics": { "episodeFileCount": 10, "episodeCount": 10, "totalEpisodeCount": 10, "sizeOnDisk": 15000000201, "releaseGroups": ["GRP"], "percentOfEpisodes": 100.0 } },
+      { "seasonNumber": 2, "monitored": true, "statistics": { "episodeFileCount": 0, "episodeCount": 8, "totalEpisodeCount": 8, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 } },
+      { "seasonNumber": 3, "monitored": false, "statistics": { "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 6, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 } },
+      { "seasonNumber": 4, "monitored": false, "statistics": { "episodeFileCount": 1, "episodeCount": 1, "totalEpisodeCount": 10, "sizeOnDisk": 1500000204, "releaseGroups": ["GRP"], "percentOfEpisodes": 100.0 } },
+      { "seasonNumber": 5, "monitored": false, "statistics": { "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 0, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 } }
+    ],
+    "statistics": { "seasonCount": 5, "episodeFileCount": 11, "episodeCount": 19, "totalEpisodeCount": 37, "sizeOnDisk": 16500000405, "releaseGroups": ["GRP"], "percentOfEpisodes": 57.9 }
+  },
+  {
+    "id": 202,
+    "title": "Quiet Quarry",
+    "sortTitle": "quiet quarry",
+    "status": "ended",
+    "ended": true,
+    "year": 2017,
+    "path": "/tv/Quiet Quarry",
+    "qualityProfileId": 4,
+    "seasonFolder": true,
+    "monitored": false,
+    "monitorNewItems": "none",
+    "tvdbId": 370202,
+    "tmdbId": 920202,
+    "imdbId": "tt9202020",
+    "seriesType": "standard",
+    "titleSlug": "quiet-quarry",
+    "rootFolderPath": "/tv/",
+    "tags": [],
+    "added": "2024-06-01T18:00:00Z",
+    "seasons": [
+      { "seasonNumber": 1, "monitored": true, "statistics": { "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 5, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 } }
+    ],
+    "statistics": { "seasonCount": 1, "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 5, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 }
+  },
+  {
+    "id": 203,
+    "title": "Kestrel Point",
+    "sortTitle": "kestrel point",
+    "status": "upcoming",
+    "ended": false,
+    "year": 2027,
+    "path": "/tv/Kestrel Point",
+    "qualityProfileId": 5,
+    "seasonFolder": true,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "tvdbId": 370203,
+    "tmdbId": 0,
+    "seriesType": "anime",
+    "titleSlug": "kestrel-point",
+    "rootFolderPath": "/tv/",
+    "tags": [],
+    "added": "2026-12-01T18:00:00Z",
+    "seasons": [
+      { "seasonNumber": 1, "monitored": true, "statistics": { "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 12, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 } }
+    ],
+    "statistics": { "seasonCount": 1, "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 12, "sizeOnDisk": 0, "releaseGroups": [], "percentOfEpisodes": 0.0 }
+  }
+]

@@ -1,7 +1,7 @@
 # Requests from Discover into Sonarr/Radarr
 
 > Part of [../ARCHITECTURE.md](../ARCHITECTURE.md). Decision D146 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md), request
-> targets and instance ownership in D145. Modules `Snugshelf.Integrations` (service, sender, sync) and
+> targets and instance ownership in D145, the library sync in D148. Modules `Snugshelf.Integrations` (service, sender, sync) and
 > `Snugshelf.Metadata` (titles, availability, watchlist).
 
 Users request movies and series from Discover, or from the page of a title already on the shelf (request in 4K,
@@ -44,10 +44,11 @@ approval queue when the user lacks the auto-approve right. Every title shows its
 5. Duplicates and presence per quality, over every library (a title in a library the requester cannot see is not
    downloaded again):
    - movies: an open request (`Pending`, `Approved`, `Sent`) of the same quality: 409 `media_request.duplicate`; a
-     local version in that quality: 409 `media_request.already_available`;
-   - shows: present seasons and seasons of open requests in that quality are dropped. Nothing left: `duplicate`
-     when an open request caused a drop, otherwise `already_available`. The answer lists the seasons actually
-     requested;
+     local version in that quality: 409 `media_request.already_available`; held in Sonarr/Radarr in that quality
+     ("Library sync"): 409 `media_request.duplicate`;
+   - shows: present seasons, then seasons of open requests and seasons held in Sonarr/Radarr in that quality are
+     dropped. Nothing left: `duplicate` when an open request or a held season caused a drop, otherwise
+     `already_available`. The answer lists the seasons actually requested;
    - a season is present in a quality when every aired episode (TMDB air date up to today) has a local version in
      that quality. A season without aired episodes is never present.
 6. Quota, on the seasons actually requested.
@@ -110,7 +111,7 @@ Every route and field was checked against the `openapi.json` and the controllers
   numbering differs from TMDB) fails with `media_request.season_unknown` before any write.
 - Shared instance (one instance with a standard and a 4K request target, D145): a 4K request for an entry on the
   standard profile raises the profile to the 4K one (`moveFiles=false`, the root folder never moves). The change goes
-  only upward; a standard request for a title with a sent or available 4K request on the same instance answers `media_request.already_available` (judged from the requests, not from the entry's profile in *arr).
+  only upward; a standard request for a title with a sent or available 4K request on the same instance answers `media_request.already_available` (judged from the requests, not from the entry's profile in *arr). A title the library sync holds as 4K on that instance answers the same (D148).
 - Errors: unreachable or 5xx `media_request.arr_unreachable`, refused (4xx) `media_request.arr_refused`. A failed
   request raises the admin notice `media_request.send_failed` until an admin dismisses it.
 
@@ -126,10 +127,11 @@ should go.
 
 ## Sync and status per quality
 
-- The sync runs every 2 minutes while `Approved` or `Sent` requests exist, and shortly after the webhook events
-  `Grab` and `Download` of a known instance.
+- The sync runs every 2 minutes while `Approved` or `Sent` requests or held entries ("Library sync") exist, and shortly
+  after the webhook events `Grab` and `Download` of a known instance.
 - `Approved` requests left over (for example after a restart) are sent again, with the lookup first.
-- Per instance with `Sent` requests: one bulk entry list and the paged download queue. The download progress
+- Per instance with `Sent` requests: one bulk entry list. Per instance with `Sent` requests or held entries: the paged
+  download queue. The download progress
   (`size`/`sizeleft`, estimated completion) lives in memory only; after a restart the next run rebuilds it. A failed
   instance keeps its last snapshot for up to 10 minutes and changes no status.
 - `Sent` becomes `Available` when *arr reports the content complete (movie has a file; every requested season has
@@ -146,8 +148,37 @@ Discover cards, the detail `GET /discover/{kind}/{tmdbId}` and the movie/series 
 - `available`/`partial` come from local versions in the libraries the viewer can see. Cards of shows use a simpler
   rule without TMDB episode data (every local episode has a version in that quality); the detail, the request flow
   and the sync use the aired-episode rule.
-- `requested`/`downloading` come from open requests of any user. On a shared instance they are reported only for the
-  requested quality.
+- `requested`/`downloading` come from open requests of any user and from titles held in Sonarr/Radarr ("Library
+  sync"). On a shared instance they are reported only for the requested or derived quality.
+
+## Library sync
+
+Decision D148. Titles that Sonarr or Radarr already hold are not offered for request, also when another request tool or
+an operator added them directly in *arr.
+
+- **Held:** a movie that is monitored or has a file. A season when series and season are monitored, or when it is
+  complete (`totalEpisodeCount > 0` and `episodeFileCount >= totalEpisodeCount`). A show when at least one season is
+  held. Unheld entries are not stored.
+- **Timer `arr-library-sync`:** the first run right after the start, then every 15 minutes, and shortly after webhook
+  bursts (15 s quiet, at most 1 min) of `MovieAdded`, `SeriesAdd`, `Download`, `MovieDelete`, `SeriesDelete`,
+  `MovieFileDelete` and `EpisodeFileDelete`, and after a request target was created, changed or deleted. Only instances
+  with at least one request target are read: one bulk entry list each (Radarr `GET /movie`, Sonarr `GET /series`).
+- **Storage:** table `ArrLibraryEntry`, rows diffed per instance in one transaction. An instance that does not answer
+  keeps its rows; rows older than 24 hours are ignored. A change of base URL or path mappings deletes the instance's
+  rows, an instance without request targets loses them, deleting an instance deletes them.
+- **Quality:** derived when read, from the request targets of the instance. An instance with targets of one quality
+  gives that quality. On an instance with standard and 4K targets an entry is 4K when its quality profile is the
+  profile or anime profile of a 4K target there, or the profile of a sent or available 4K request on it; a profile
+  used by both qualities counts as 4K; otherwise standard.
+- **State:** a held title counts like an open request of its quality: `requested` (per season only the held seasons),
+  `downloading` with progress while the *arr queue holds its entry. `available` and `partial` stay bound to local
+  versions the viewer can see; a title complete in *arr but not visible locally stays `requested`.
+- **Matching:** Discover cards match by TMDB id, the detail and `POST /requests` also by TVDB id.
+- **Webhook setup:** for the triggers above the *arr webhook needs On Grab, On Import, On Rename, On Delete (with the file
+  deletes) and On Movie Added / On Series Add. Without them changes show up with the next timer run.
+- **Known limits:** season numbers are Sonarr's (TVDB numbering), where TMDB numbers differently the per-season state can
+  be off, like `media_request.season_unknown`. A 4K profile that neither a target nor a request names counts as standard
+  on a shared instance. Changing only the monitored flag in *arr sends no webhook, the change shows with the next run.
 
 ## Errors
 

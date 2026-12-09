@@ -161,6 +161,14 @@ ArrRequestTarget (Id, ArrInstanceId, Kind=Sonarr|Radarr, Name, Is4K, IsDefault, 
              `Kind` is a copy of the instance kind, unique `(ArrInstanceId, Name)`, partial unique `(Kind, Is4K)` where
              `IsDefault` = at most one default per kind and quality. Radarr fields are null on Sonarr targets and the other
              way round. References neither item nor user: no purge, merge or user-deletion participant
+ArrLibraryEntry (Id, ArrInstanceId, EntryId, Kind=Movie|Show, TmdbId?, TvdbId?, QualityProfileId, HeldSeasons JSON?, SyncedAt)
+             An entry an instance with request targets holds (D148, migration `AddArrLibraryEntries`): a movie monitored
+             or with a file, a show with at least one held season (`HeldSeasons` ascending, Sonarr numbering, `null` for
+             movies). Written only by the library sync `arr-library-sync` (diff per instance); rows older than 24 h are
+             ignored on read, the quality is derived on read from the instance's request targets. FK `ArrInstanceId`
+             `CASCADE`, unique `(ArrInstanceId, EntryId)`, indexes `(Kind, TmdbId)`, `(Kind, TvdbId)`. References neither
+             item nor user: no purge, merge, user-deletion participant or export part; after a restore the first run
+             rebuilds it
 ```
 
 `PathMappings` are JSON because they are never filtered on. Everything that is filtered on is an own table (model rule in [DATABASE.md](DATABASE.md)).

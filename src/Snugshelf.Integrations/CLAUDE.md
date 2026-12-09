@@ -27,7 +27,7 @@ Sonarr/Radarr integration (D20, several instances per kind with request targets 
 - **Sonarr language profiles:** `/api/v3/languageprofile` (GET, POST, `{id}`, `schema`) is marked `deprecated` and `SeriesResource.languageProfileId` is `readOnly` and `deprecated` (Sonarr v4 moved languages into quality profiles and custom formats). A target therefore holds no language profile, and plan 2 must not send one.
 
 ## Requests (D146)
-- Sending (`Arr/ArrRequestSender`), sync (`Sync/`) and the request service (`Requests/`): read `Requests/CLAUDE.md` before working there.
+- Sending (`Arr/ArrRequestSender`), sync and library sync (`Sync/`, D148) and the request service (`Requests/`): read `Requests/CLAUDE.md` before working there.
 
 ## m4-arr-delete (writing, D20, D34)
 - **Spec state:** checked 2026-11-25 against `openapi.json`, branch `develop` (Radarr `131bf15254`, Sonarr `03f822c782`). Radarr `DELETE /api/v3/moviefile/{id}` (200/404), `PUT /api/v3/movie/{id}` (query `moveFiles`, default `false`, 202), `DELETE /api/v3/movie/{id}?deleteFiles=&addImportExclusion=`. Sonarr `DELETE /api/v3/episodefile/{id}` (spec names only 200, we map 404 anyway), `PUT /api/v3/episode/monitor` (`EpisodesMonitoredResource`: `episodeIds`, `monitored`; 200 without body), `PUT /api/v3/series/{id}` (`moveFiles`, body `SeriesResource` with `seasons`), `DELETE /api/v3/series/{id}?deleteFiles=&addImportListExclusion=`.

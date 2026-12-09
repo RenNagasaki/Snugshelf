@@ -399,7 +399,7 @@ Request titles from Discover into Sonarr/Radarr the way Seerr does, with a stand
 
 - [x] *arr request targets (instance, quality profile, root folder, tags, standard/4K, default per kind) and instance ownership per title through the *arr entry paths instead of one instance per library, every consumer migrated (deletion via *arr, `inArrMonitored`, `dateAdded`, webhook)
 - [x] Requests from Discover: approval queue, per-user rights (request, request in 4K, advanced, auto-approve standard/4K), season dialog for series, status per quality (available, available in 4K, requested, downloading)
-- [ ] Requests A, *arr library sync: a recurring job reads per instance (Sonarr, Radarr, standard and 4K) which titles are already monitored or present and folds that into the request state, so Discover no longer offers a title that is "on your shelf" or already in *arr; also needed beside another request tool (for example Seerr). Builds on the bulk entry list per instance of D145 (developer after the M7 `:edge` test, 2026-12-09)
+- [x] Requests A, *arr library sync: a recurring job reads per instance (Sonarr, Radarr, standard and 4K) which titles are already monitored or present and folds that into the request state, so Discover no longer offers a title that is "on your shelf" or already in *arr; also needed beside another request tool (for example Seerr). Builds on the bulk entry list per instance of D145 (developer after the M7 `:edge` test, 2026-12-09)
 
 **Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).
 

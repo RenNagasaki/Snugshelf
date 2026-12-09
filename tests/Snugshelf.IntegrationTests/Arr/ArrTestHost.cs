@@ -10,6 +10,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Libraries;
@@ -49,7 +50,12 @@ internal sealed class ArrTestHost : IAsyncDisposable
 
     public HttpClient Client { get; }
 
-    public static async Task<ArrTestHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? configure = null)
+    /// <summary>
+    /// The library sync loop stays frozen unless <paramref name="librarySync"/> is set, so its first run never rewrites
+    /// seeded <c>ArrLibraryEntry</c> rows or adds calls to <see cref="FakeArrHandler"/> (D148).
+    /// </summary>
+    public static async Task<ArrTestHost> StartAsync(
+        DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? configure = null, bool librarySync = false)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var arr = new FakeArrHandler();
@@ -57,6 +63,8 @@ internal sealed class ArrTestHost : IAsyncDisposable
         {
             services.AddTestAuth();
             services.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
+            if (!librarySync)
+                services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
             configure?.Invoke(services);
         }, Ct);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);

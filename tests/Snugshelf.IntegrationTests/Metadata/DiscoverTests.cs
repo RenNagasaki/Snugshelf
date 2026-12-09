@@ -9,6 +9,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
+using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -280,6 +281,35 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         return instance.Id;
     }
 
+    /// <summary>Hosts with request targets keep the library sync frozen, so seeded held rows stay as they are (D148).</summary>
+    private static void FreezeLibrarySync(IServiceCollection services) =>
+        services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
+
+    private static async Task TargetAsync(ItemHost host, Guid instance, ArrKind kind, bool is4K = false, int profile = 1)
+    {
+        await using var db = await host.ContextAsync();
+        db.ArrRequestTargets.Add(new ArrRequestTarget
+        {
+            ArrInstanceId = instance, Kind = kind, Name = is4K ? "UHD" : "HD", Is4K = is4K, QualityProfileId = profile, RootFolderPath = "/media",
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private static ArrLibraryEntry Held(Guid instance, int entryId, DiscoverKind kind, string? tmdbId, string? tvdbId = null, List<int>? seasons = null, int profile = 1) =>
+        new()
+        {
+            ArrInstanceId = instance, EntryId = entryId, Kind = kind, TmdbId = tmdbId, TvdbId = tvdbId, QualityProfileId = profile,
+            HeldSeasons = kind == DiscoverKind.Show ? seasons ?? [1] : null, SyncedAt = DateTimeOffset.UtcNow,
+        };
+
+    private static async Task HoldAsync(ItemHost host, params ArrLibraryEntry[] rows)
+    {
+        await using var db = await host.ContextAsync();
+        db.ArrLibraryEntries.AddRange(rows);
+        await db.SaveChangesAsync(Ct);
+    }
+
     private static MediaRequest RequestRow(Guid userId, DiscoverKind kind, string tmdbId, bool is4K, MediaRequestStatus status, DateTimeOffset createdAt,
         Guid? instance = null, int? entry = null, List<int>? seasons = null) =>
         new()
@@ -354,6 +384,117 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Assert.Equal((QualityState.Available, QualityState.Available), States(adminPage.Items[3].Availability));
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Titles_an_instance_holds_are_requested_on_cards_and_downloading_with_their_queue_record(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Json("/3/movie/popular", """
+            {"page": 1, "total_pages": 1, "results": [
+              {"id": 31, "title": "Held"}, {"id": 32, "title": "Queued"}, {"id": 33, "title": "Local"}, {"id": 34, "title": "Elsewhere"}, {"id": 35, "title": "Free"}]}
+            """).Json("/3/movie/31", """{"id": 31, "title": "Held", "release_date": "2001-01-01", "original_language": "en", "genres": []}""");
+        var radarr = Guid.Empty;
+        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            FakeProviders.Use(s, web);
+            FreezeLibrarySync(s);
+            s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(radarr, 302, 0.42, null), new RequestDownload(radarr, 999, 0.9, null)]));
+        });
+        radarr = await InstanceAsync(host, ArrKind.Radarr);
+        await TargetAsync(host, radarr, ArrKind.Radarr);
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
+        await MovieAsync(host, movies.Id, "33", Hd);
+        await MovieAsync(host, hidden.Id, "34", Hd);
+        var user = await BrowseSeed.UserAsync(host, movies.Id);
+        await HoldAsync(host,
+            Held(radarr, 301, DiscoverKind.Movie, "31"), Held(radarr, 302, DiscoverKind.Movie, "32"), Held(radarr, 303, DiscoverKind.Movie, "33"),
+            Held(radarr, 304, DiscoverKind.Movie, "34"), Held(radarr, 305, DiscoverKind.Show, "35"));
+
+        var page = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?category=movies&list=popular", userId: user));
+
+        Assert.Equal(
+            [
+                (QualityState.Requested, QualityState.None),
+                (QualityState.Downloading, QualityState.None),
+                (QualityState.Available, QualityState.None),
+                (QualityState.Requested, QualityState.None),
+                (QualityState.None, QualityState.None),
+            ],
+            page.Items.Select(i => States(i.Availability)));
+        Assert.Equal(0.42, page.Items[1].Availability!.Standard.Progress);
+        Assert.Null(page.Items[1].Availability!.Uhd.Progress);
+        var detail = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/31", userId: user));
+        Assert.Equal((QualityState.Requested, QualityState.None), States(detail.Availability));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_detail_finds_a_held_show_by_tvdb_id_and_marks_only_its_held_seasons(DatabaseKind kind)
+    {
+        var web = ShowWeb().Json("/3/tv/popular", """{"page": 1, "total_pages": 1, "results": [{"id": 1399, "name": "Game of Thrones"}]}""");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            FakeProviders.Use(s, web);
+            FreezeLibrarySync(s);
+        });
+        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
+        await TargetAsync(host, sonarr, ArrKind.Sonarr, is4K: true, profile: 8);
+        var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
+        await ShowAsync(host, shows.Id, "1399", (1, 1, [Uhd]), (1, 2, [Uhd]), (2, 1, [Hd]));
+        var user = await BrowseSeed.UserAsync(host, shows.Id);
+        await HoldAsync(host, Held(sonarr, 41, DiscoverKind.Show, null, tvdbId: "121361", seasons: [1, 2], profile: 8));
+
+        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/1399", userId: user));
+
+        // Season 1 is present in 4K, so held changes only season 2 in 4K; season 3 is not held.
+        Assert.Equal(
+            [
+                (0, QualityState.None, QualityState.None),
+                (1, QualityState.None, QualityState.Available),
+                (2, QualityState.Available, QualityState.Requested),
+                (3, QualityState.None, QualityState.None),
+            ],
+            view.Seasons.Select(s => (s.Number, s.Standard, s.Uhd)));
+        Assert.Equal((QualityState.Partial, QualityState.Requested), States(view.Availability));
+        // Cards match by TMDB id only.
+        var card = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?category=shows&list=popular", userId: user));
+        Assert.Equal((QualityState.Partial, QualityState.Partial), States(card.Items.Single().Availability));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_watchlist_of_1200_wishes_answers_with_the_state_of_each(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            FakeProviders.Use(s, new FakeWeb());
+            FreezeLibrarySync(s);
+        });
+        var radarr = await InstanceAsync(host, ArrKind.Radarr);
+        await TargetAsync(host, radarr, ArrKind.Radarr);
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var user = await BrowseSeed.UserAsync(host, movies.Id);
+        var ids = Enumerable.Range(1, 1200).Select(i => (100000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var start = DateTimeOffset.UtcNow.AddDays(-1);
+        await using (var db = await host.ContextAsync())
+        {
+            db.WatchlistWishes.AddRange(ids.Select((id, i) => new WatchlistWish { UserId = user, Kind = DiscoverKind.Movie, TmdbId = id, Title = "T" + id, AddedAt = start.AddSeconds(i) }));
+            db.MediaRequests.Add(RequestRow(user, DiscoverKind.Movie, ids[0], true, MediaRequestStatus.Pending, start));
+            await db.SaveChangesAsync(Ct);
+        }
+        await HoldAsync(host, [.. ids.Where((_, i) => i % 2 == 1).Select((id, i) => Held(radarr, i + 1, DiscoverKind.Movie, id))]);
+
+        var wishes = await host.ReadAsync<List<DiscoverEntry>>(await host.SendAsync(HttpMethod.Get, "/discover/watchlist", userId: user));
+
+        Assert.Equal(1200, wishes.Count);
+        var states = wishes.ToDictionary(w => w.TmdbId, w => States(w.Availability));
+        Assert.Equal((QualityState.None, QualityState.Requested), states[ids[0]]);
+        Assert.Equal((QualityState.Requested, QualityState.None), states[ids[1]]);
+        Assert.Equal((QualityState.None, QualityState.None), states[ids[1198]]);
+        Assert.Equal((QualityState.Requested, QualityState.None), states[ids[1199]]);
+        Assert.Equal(600, states.Values.Count(s => s == (QualityState.Requested, QualityState.None)));
+    }
+
     private sealed class QueryCounter : DbCommandInterceptor
     {
         private static readonly AsyncLocal<bool> Active = new();
@@ -406,22 +547,34 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             FakeProviders.Use(s, web);
+            FreezeLibrarySync(s);
             s.AddSingleton<IDbContextFactory<SnugshelfDbContext>>(sp => new SnugshelfDbContextFactory(
                 sp.GetRequiredService<IDatabaseProvider>(), sp.GetRequiredService<ILoggerFactory>(), b => b.AddInterceptors(new ForbiddenSqlGuard(), counter)));
         });
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var user = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
-        foreach (var id in small.Concat(large))
+        var heldOnly = new HashSet<int> { 102, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229 };
+        foreach (var id in small.Concat(large).Where(id => !heldOnly.Contains(id)))
         {
             await MovieAsync(host, movies.Id, id.ToString(System.Globalization.CultureInfo.InvariantCulture), Hd, Uhd);
             await ShowAsync(host, shows.Id, id.ToString(System.Globalization.CultureInfo.InvariantCulture), (1, 1, [Hd]), (1, 2, [Uhd]), (2, 1, [Hd]));
         }
+        var radarr = await InstanceAsync(host, ArrKind.Radarr);
+        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
+        await TargetAsync(host, radarr, ArrKind.Radarr);
+        await TargetAsync(host, sonarr, ArrKind.Sonarr);
+        await HoldAsync(host, [.. heldOnly.SelectMany(id => new[]
+        {
+            Held(radarr, id, DiscoverKind.Movie, id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            Held(sonarr, id, DiscoverKind.Show, id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        })]);
         await using (var db = await host.ContextAsync())
         {
             db.MediaRequests.AddRange(small.Concat(large).Select(id => RequestRow(user, DiscoverKind.Movie, id.ToString(System.Globalization.CultureInfo.InvariantCulture), true, MediaRequestStatus.Pending, DateTimeOffset.UtcNow)));
             await db.SaveChangesAsync(Ct);
         }
+        bool IsHeld(DiscoverEntry entry) => heldOnly.Contains(int.Parse(entry.TmdbId, System.Globalization.CultureInfo.InvariantCulture));
         var discover = host.Host.Services.GetRequiredService<DiscoverService>();
         var viewer = (await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct))!;
 
@@ -432,11 +585,14 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var smallMovies = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Movies, DiscoverList.Popular, DiscoverKind.Show, 1, Ct)).Value);
         var largeMovies = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Movies, DiscoverList.TopRated, DiscoverKind.Show, 1, Ct)).Value);
         Assert.Equal(30, view!.Items.Count);
-        Assert.All(view.Items, i => Assert.Equal((QualityState.Available, QualityState.Available), States(i.Availability)));
+        Assert.Equal(10, view.Items.Count(IsHeld));
+        Assert.All(view.Items, i => Assert.Equal(
+            IsHeld(i) ? (QualityState.Requested, QualityState.Requested) : (QualityState.Available, QualityState.Available), States(i.Availability)));
         var smallShows = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Shows, DiscoverList.Popular, DiscoverKind.Show, 1, Ct)).Value);
         var largeShows = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Shows, DiscoverList.TopRated, DiscoverKind.Show, 1, Ct)).Value);
         Assert.Equal(30, view!.Items.Count);
-        Assert.All(view.Items, i => Assert.Equal((QualityState.Partial, QualityState.Partial), States(i.Availability)));
+        Assert.All(view.Items, i => Assert.Equal(
+            IsHeld(i) ? (QualityState.Requested, QualityState.None) : (QualityState.Partial, QualityState.Partial), States(i.Availability)));
 
         Assert.True(smallMovies > 0);
         Assert.Equal(smallMovies, largeMovies);
@@ -464,7 +620,11 @@ public sealed class DiscoverTests(PostgresFixture postgres)
     public async Task The_detail_lists_seasons_with_their_state_per_quality_and_the_viewers_rights(DatabaseKind kind)
     {
         var web = ShowWeb();
-        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            FakeProviders.Use(s, web);
+            FreezeLibrarySync(s);
+        });
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var showId = await ShowAsync(host, shows.Id, "1399", (1, 1, [Hd, Uhd]), (1, 2, [Hd]), (2, 1, [NoSize]), (3, 1, [Hd]));
         var user = await BrowseSeed.UserAsync(host, shows.Id);

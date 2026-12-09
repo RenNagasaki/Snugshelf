@@ -8,6 +8,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Requests;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
@@ -306,7 +307,8 @@ public sealed class DiscoverService(
         var key = (title.Kind, title.TmdbId);
         var local = (await LocalTitles.ReadAsync(db, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
         var requests = (await LocalTitles.OpenRequestsAsync(db, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key) ?? [];
-        var (availability, seasons) = DiscoverStates.Title(local, title.Seasons, requests, [.. downloads.Current]);
+        var held = await ArrLibraryQueries.HeldForTitleAsync(db, title.Kind, title.TmdbId, title.TvdbId, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var (availability, seasons) = DiscoverStates.Title(local, title.Seasons, requests, [.. downloads.Current], held);
         var entry = (await EntriesAsync(db, viewer, [(new TmdbDiscoverItem(kind, title.TmdbId, title.Title, title.Year, title.Overview, title.PosterPath, null), null)],
             false, cancellationToken).ConfigureAwait(false))[0];
         var rights = await RightsAsync(db, viewer.UserId, isAdmin, kind, cancellationToken).ConfigureAwait(false);
@@ -345,10 +347,14 @@ public sealed class DiscoverService(
     {
         var local = await LocalTitles.ReadAsync(db, viewer, keys, cancellationToken).ConfigureAwait(false);
         var requests = await LocalTitles.OpenRequestsAsync(db, keys, cancellationToken).ConfigureAwait(false);
+        var held = await ArrLibraryQueries.HeldAsync(db, keys, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var current = downloads.Current;
         var result = new Dictionary<(DiscoverKind, string), Availability>();
         foreach (var key in keys.Distinct())
-            result[key] = DiscoverStates.Card(local.GetValueOrDefault(key, LocalTitle.None(key.Kind)), requests.GetValueOrDefault(key) ?? [], current);
+        {
+            result[key] = DiscoverStates.Card(
+                local.GetValueOrDefault(key, LocalTitle.None(key.Kind)), requests.GetValueOrDefault(key) ?? [], current, held.GetValueOrDefault(key) ?? []);
+        }
         return result;
     }
 

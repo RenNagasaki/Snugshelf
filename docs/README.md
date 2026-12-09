@@ -57,7 +57,7 @@ flowchart LR
 - **Metadata** (`src/Snugshelf.Metadata/`): TMDB, NFO and local images, items API, hard deletion, age rating, home hubs.
 - **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
-- **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timer `request-sync`).
+- **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timers `request-sync` and `arr-library-sync`, D148).
 - **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.

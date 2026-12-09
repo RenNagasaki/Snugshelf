@@ -306,9 +306,13 @@ public sealed record ArrSeason(int SeasonNumber, bool Monitored)
 
 /// <summary>
 /// <c>SeasonStatisticsResource</c> (Sonarr): <c>episodeCount</c> counts episodes that are monitored and aired, or have a
-/// file; <c>episodeFileCount</c> those with a file (<c>SeriesStatisticsRepository</c>, develop 5c6c271fda).
+/// file; <c>episodeFileCount</c> those with a file; <c>totalEpisodeCount</c> every episode of the season
+/// (<c>SeriesStatisticsRepository</c>, develop 5c6c271fda).
 /// </summary>
-public sealed record ArrSeasonStatistics(int EpisodeCount, int EpisodeFileCount);
+public sealed record ArrSeasonStatistics(int EpisodeCount, int EpisodeFileCount)
+{
+    public int TotalEpisodeCount { get; init; }
+}
 
 /// <summary><c>QueueResourcePagingResource</c>.</summary>
 public sealed record ArrQueuePage(int Page, int PageSize, int TotalRecords, List<ArrQueueRecord>? Records);

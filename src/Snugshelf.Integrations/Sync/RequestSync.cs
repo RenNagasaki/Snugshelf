@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Entities;
@@ -20,10 +18,11 @@ public sealed record RequestSyncResult(int Resent, int Available, int Failed, in
 
 /// <summary>
 /// One run of the request sync (timer <c>request-sync</c>, D146, REQUESTS "Sync"). Without <c>Approved</c> or <c>Sent</c>
-/// requests it makes no call. <c>Approved</c> requests go back through <see cref="IRequestService.ResendAsync"/>. Each
-/// instance holding <c>Sent</c> requests gets one bulk entry call (<see cref="ArrEntryLoader"/>) and the queue pages;
-/// a failed instance keeps its last queue snapshot (<see cref="RequestDownloadStore"/>) and changes no status. Status
-/// writes are conditional updates on <c>Version</c>, each followed by <c>request-changed</c>.
+/// requests and without held entries (D148) it makes no call. <c>Approved</c> requests go back through
+/// <see cref="IRequestService.ResendAsync"/>. Each instance holding <c>Sent</c> requests gets one bulk entry call
+/// (<see cref="ArrEntryLoader"/>) and the queue pages, an instance with held entries only the queue pages; a failed
+/// instance keeps its last queue snapshot (<see cref="RequestDownloadStore"/>) and changes no status. Status writes are
+/// conditional updates on <c>Version</c>, each followed by <c>request-changed</c>.
 /// </summary>
 public sealed partial class RequestSync(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -60,13 +59,15 @@ public sealed partial class RequestSync(
     private async Task<RequestSyncResult> RunOnceAsync(CancellationToken cancellationToken)
     {
         List<MediaRequest> open;
+        Dictionary<Guid, HashSet<int>> held;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             open = await db.MediaRequests.AsNoTracking()
                 .Where(r => r.Status == MediaRequestStatus.Approved || r.Status == MediaRequestStatus.Sent)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
+            held = await HeldEntriesAsync(db, cancellationToken).ConfigureAwait(false);
         }
-        if (open.Count == 0)
+        if (open.Count == 0 && held.Count == 0)
         {
             downloads.Retain(new HashSet<Guid>());
             return RequestSyncResult.Idle;
@@ -84,35 +85,59 @@ public sealed partial class RequestSync(
         foreach (var orphan in sent.Where(r => r.ArrInstanceId is null))
             await FailAsync(orphan, RequestErrors.ArrInstanceGone, "The *arr instance of the request was deleted.", counts, cancellationToken).ConfigureAwait(false);
 
-        var byInstance = sent.Where(r => r.ArrInstanceId is not null).GroupBy(r => r.ArrInstanceId!.Value).ToList();
-        var instances = byInstance.Count == 0
+        var byInstance = sent.Where(r => r.ArrInstanceId is not null).GroupBy(r => r.ArrInstanceId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        var queued = byInstance.Keys.Union(held.Keys).Order().ToList();
+        var instances = queued.Count == 0
             ? []
             : (await connections.LoadAsync(null, cancellationToken).ConfigureAwait(false)).ToDictionary(i => i.Instance.Id);
         var failedInstances = new List<Guid>();
-        foreach (var group in byInstance)
+        foreach (var instanceId in queued)
         {
-            if (!instances.TryGetValue(group.Key, out var instance))
+            var requestsOf = byInstance.GetValueOrDefault(instanceId) ?? [];
+            if (!instances.TryGetValue(instanceId, out var instance))
             {
-                foreach (var request in group)
+                foreach (var request in requestsOf)
                     await FailAsync(request, RequestErrors.ArrInstanceGone, "The *arr instance of the request was deleted.", counts, cancellationToken).ConfigureAwait(false);
                 continue;
             }
-            if (!await SyncInstanceAsync(instance, [.. group], counts, cancellationToken).ConfigureAwait(false))
-                failedInstances.Add(group.Key);
+            if (!await SyncInstanceAsync(instance, requestsOf, held.GetValueOrDefault(instanceId) ?? [], counts, cancellationToken).ConfigureAwait(false))
+                failedInstances.Add(instanceId);
         }
-        downloads.Retain(byInstance.Select(g => g.Key).ToHashSet());
+        downloads.Retain(queued.ToHashSet());
         return new RequestSyncResult(resent, counts.Available, counts.Failed, counts.Checked, failedInstances);
     }
 
-    /// <summary>One instance: bulk entries, queue, then each request. <c>false</c> when the instance did not answer.</summary>
-    private async Task<bool> SyncInstanceAsync(ArrInstanceConnection instance, List<MediaRequest> sent, Counts counts, CancellationToken cancellationToken)
+    /// <summary>
+    /// Held entry ids per instance (D148): fresh <see cref="ArrLibraryEntry"/> rows of instances with a request target, the
+    /// rows Discover reads, so a held title shows its download without any request.
+    /// </summary>
+    private async Task<Dictionary<Guid, HashSet<int>>> HeldEntriesAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
     {
-        ArrBulkEntries bulk;
+        var cutoff = Now() - ArrLibraryEntry.MaxAge;
+        var rows = await db.ArrLibraryEntries.AsNoTracking()
+            .Where(e => e.SyncedAt >= cutoff && db.ArrRequestTargets.Any(t => t.ArrInstanceId == e.ArrInstanceId))
+            .Select(e => new { e.ArrInstanceId, e.EntryId })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(r => r.ArrInstanceId).ToDictionary(g => g.Key, g => g.Select(r => r.EntryId).ToHashSet());
+    }
+
+    /// <summary>
+    /// One instance: bulk entries (only with sent requests), the queue of sent and held entries, then each request.
+    /// <c>false</c> when the instance did not answer.
+    /// </summary>
+    private async Task<bool> SyncInstanceAsync(
+        ArrInstanceConnection instance, List<MediaRequest> sent, IReadOnlySet<int> held, Counts counts, CancellationToken cancellationToken)
+    {
+        ArrBulkEntries? bulk = null;
         try
         {
-            bulk = await entries.LoadResourcesAsync(instance, cancellationToken).ConfigureAwait(false);
-            var entryIds = sent.Where(r => r.ArrEntryId is not null).Select(r => r.ArrEntryId!.Value).ToHashSet();
-            var records = await QueueAsync(instance.Connection!, entryIds, cancellationToken).ConfigureAwait(false);
+            if (sent.Count > 0)
+                bulk = await entries.LoadResourcesAsync(instance, cancellationToken).ConfigureAwait(false);
+            var connection = instance.Connection
+                ?? throw new ArrApiException(ArrErrors.ApiKeyUnreadable, "The stored API key cannot be decrypted.");
+            var entryIds = sent.Where(r => r.ArrEntryId is not null).Select(r => r.ArrEntryId!.Value).Union(held).ToHashSet();
+            var records = await QueueAsync(connection, entryIds, cancellationToken).ConfigureAwait(false);
             downloads.Set(instance.Instance.Id, RequestSyncRules.Downloads(instance.Instance.Id, instance.Instance.Kind, records, entryIds));
         }
         catch (ArrApiException e)
@@ -120,6 +145,8 @@ public sealed partial class RequestSync(
             LogInstanceFailed(logger, e, instance.Instance.Id, e.Code);
             return false;
         }
+        if (bulk is null)
+            return true;
 
         var movies = bulk.Movies.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
         var series = bulk.Series.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
@@ -144,7 +171,7 @@ public sealed partial class RequestSync(
     private async Task<List<ArrQueueRecord>> QueueAsync(ArrConnection connection, IReadOnlySet<int> entryIds, CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        var filter = entryIds.Count <= settings.QueueFilterLimit ? entryIds.ToList() : [];
+        var filter = entryIds.Count <= settings.QueueFilterLimit ? entryIds.Order().ToList() : [];
         var records = new List<ArrQueueRecord>();
         for (var page = 1; page <= MaxQueuePages; page++)
         {
@@ -248,64 +275,19 @@ public sealed partial class RequestSync(
 }
 
 /// <summary>
-/// The timer <c>request-sync</c> and <see cref="IRequestSync"/>: a hosted service of the module, because modules do not know
-/// the host's <c>IScheduledTimer</c> (Layering, like <c>ScanTriggerService</c>). <see cref="Trigger"/> (webhook <c>Grab</c>
-/// and <c>Download</c>) asks for a debounced run before the interval ends.
+/// The timer <c>request-sync</c> and <see cref="IRequestSync"/>. <see cref="SyncLoopService{TSync, TResult}.Trigger"/>
+/// (webhook <c>Grab</c> and <c>Download</c>) asks for a debounced run before the interval ends.
 /// </summary>
-public sealed partial class RequestSyncService(
+public sealed class RequestSyncService(
     IServiceProvider services,
     TimeProvider time,
     IOptions<RequestSyncOptions> options,
-    ILogger<RequestSyncService> logger) : BackgroundService, IRequestSync
+    ILogger<RequestSyncService> logger)
+    : SyncLoopService<RequestSync, RequestSyncResult>(services, time,
+        new RequestSyncSchedule(time, options.Value.Interval, options.Value.Debounce, options.Value.MaxDelay), options.Value.PollInterval, logger),
+    IRequestSync
 {
-    private readonly RequestSyncSchedule _schedule = new(time, options.Value);
+    protected override string Timer => "request-sync";
 
-    /// <summary>Raised after every run of the loop (tests).</summary>
-    public event Action<RequestSyncResult>? RunCompleted;
-
-    public bool TriggerPending => _schedule.Triggered;
-
-    public void Trigger() => _schedule.Trigger();
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        RequestSync sync;
-        try
-        {
-            sync = services.GetRequiredService<RequestSync>();
-        }
-#pragma warning disable CA1031 // OpenAPI export at build time: without valid settings there is no database to sync.
-        catch (Exception)
-#pragma warning restore CA1031
-        {
-            return;
-        }
-        try
-        {
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                await Task.Delay(options.Value.PollInterval, time, stoppingToken).ConfigureAwait(false);
-                if (!_schedule.IsDue())
-                    continue;
-                _schedule.Started();
-                try
-                {
-                    var result = await sync.RunAsync(stoppingToken).ConfigureAwait(false);
-                    RunCompleted?.Invoke(result);
-                }
-#pragma warning disable CA1031 // A failed run is logged; the timer keeps running like IScheduledTimer.
-                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-#pragma warning restore CA1031
-                {
-                    LogRunFailed(logger, e);
-                }
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Request sync run failed")]
-    private static partial void LogRunFailed(ILogger logger, Exception exception);
+    protected override Task<RequestSyncResult> RunAsync(RequestSync sync, CancellationToken cancellationToken) => sync.RunAsync(cancellationToken);
 }

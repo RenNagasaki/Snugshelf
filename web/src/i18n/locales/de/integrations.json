@@ -72,7 +72,7 @@
       "stepOpen": "In Sonarr/Radarr Settings › Connect › + › Webhook öffnen.",
       "stepUrl": "Webhook-URL eintragen und die Methode POST wählen.",
       "stepAuth": "Username: beliebig. Password: das Webhook-Secret.",
-      "stepTriggers": "On Import, On Rename und On Delete einschalten, dann speichern.",
+      "stepTriggers": "On Grab, On Import, On Rename, On Delete, On Movie/Series Add und die Lösch-Ereignisse einschalten, dann speichern.",
       "webhookReachable": "Sonarr/Radarr muss diese URL erreichen. Erreicht es Snugshelf unter einem anderen Host, ersetz den Host in der URL.",
       "done": "Fertig",
       "badges": {

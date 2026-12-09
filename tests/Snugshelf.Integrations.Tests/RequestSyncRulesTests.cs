@@ -118,8 +118,7 @@ public sealed class RequestSyncRulesTests
     public void Schedule_runs_at_once_then_every_interval_and_early_after_a_quiet_trigger()
     {
         var time = new FakeTimeProvider(Start);
-        var options = new RequestSyncOptions { Interval = TimeSpan.FromMinutes(2), Debounce = TimeSpan.FromSeconds(15), MaxDelay = TimeSpan.FromMinutes(1) };
-        var schedule = new RequestSyncSchedule(time, options);
+        var schedule = new RequestSyncSchedule(time, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(1));
         Assert.True(schedule.IsDue());
         schedule.Started();
         Assert.False(schedule.IsDue());

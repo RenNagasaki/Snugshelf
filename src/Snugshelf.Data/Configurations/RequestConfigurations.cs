@@ -43,6 +43,10 @@ internal sealed class MediaRequestConfiguration : IEntityTypeConfiguration<Media
         builder.HasIndex(r => new { r.Kind, r.TmdbId });
     }
 
+    internal static ValueComparer<List<int>?> IntLists => IntListComparer;
+
+    internal static ValueConverter<List<int>?, string> IntListConverter() => IntListToJson();
+
     // EF never passes null to a converter, so null columns stay null without a null-aware converter.
     private static ValueConverter<List<int>?, string> IntListToJson() => new(
         list => JsonSerializer.Serialize(list!, (JsonSerializerOptions?)null),
@@ -54,4 +58,21 @@ internal sealed class MediaRequestConfiguration : IEntityTypeConfiguration<Media
 
     private static string Serialize(Dictionary<int, List<int>>? map) =>
         map == null ? string.Empty : JsonSerializer.Serialize(new SortedDictionary<int, List<int>>(map), (JsonSerializerOptions?)null);
+}
+
+internal sealed class ArrLibraryEntryConfiguration : IEntityTypeConfiguration<ArrLibraryEntry>
+{
+    public void Configure(EntityTypeBuilder<ArrLibraryEntry> builder)
+    {
+        builder.ToTable("ArrLibraryEntry");
+        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(10);
+        builder.Property(e => e.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(e => e.TvdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(e => e.HeldSeasons).HasMaxLength(4000)
+            .HasConversion(MediaRequestConfiguration.IntListConverter(), MediaRequestConfiguration.IntLists);
+        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(e => e.ArrInstanceId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(e => new { e.ArrInstanceId, e.EntryId }).IsUnique();
+        builder.HasIndex(e => new { e.Kind, e.TmdbId });
+        builder.HasIndex(e => new { e.Kind, e.TvdbId });
+    }
 }

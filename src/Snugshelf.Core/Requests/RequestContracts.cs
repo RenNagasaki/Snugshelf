@@ -146,7 +146,7 @@ public interface IArrRequestSender
     Task<RequestSendResult> SendAsync(RequestSendInput input, CancellationToken cancellationToken);
 }
 
-/// <summary>Queue records of the entries of sent requests, in memory (D146).</summary>
+/// <summary>Queue records of the entries of sent requests and of held entries, in memory (D146, D148).</summary>
 public interface IRequestDownloads
 {
     IReadOnlyCollection<RequestDownload> Current { get; }
@@ -154,6 +154,12 @@ public interface IRequestDownloads
 
 /// <summary>The request sync (timer <c>request-sync</c>); <see cref="Trigger"/> asks for a run soon (webhook).</summary>
 public interface IRequestSync
+{
+    void Trigger();
+}
+
+/// <summary>The library sync (timer <c>arr-library-sync</c>, D148); <see cref="Trigger"/> asks for a run soon.</summary>
+public interface IArrLibrarySync
 {
     void Trigger();
 }

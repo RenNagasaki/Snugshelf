@@ -31,7 +31,7 @@ public sealed class RequestDownloadStore(TimeProvider time, IOptions<RequestSync
             _snapshots[instanceId] = new Snapshot(now, downloads);
     }
 
-    /// <summary>Drops the snapshots of instances without sent requests and the stale ones.</summary>
+    /// <summary>Drops the snapshots of instances without sent requests or held entries, and the stale ones.</summary>
     public void Retain(IReadOnlySet<Guid> instances)
     {
         var now = time.GetUtcNow();

@@ -96,21 +96,26 @@ public static class RequestAvailability
         total == 0 || matching == 0 ? LocalPresence.None : matching == total ? LocalPresence.Full : LocalPresence.Partial;
 
     /// <summary>
-    /// The state per quality. Present beats everything; then a download, then an open request, then partial presence.
-    /// A download belongs to the newest sent request on its entry, so a shared instance (D145) never reports it for both
-    /// qualities.
+    /// The state per quality. Present beats everything; then a download, then an open request or a held title (D148),
+    /// then partial presence. A download belongs to the newest sent request on its entry, without one to the held title on
+    /// it, so a shared instance (D145) never reports it for both qualities.
     /// </summary>
-    public static Availability Of(LocalPresence standard, LocalPresence uhd, IReadOnlyCollection<OpenRequest> requests, IEnumerable<RequestDownload> downloads)
+    public static Availability Of(
+        LocalPresence standard, LocalPresence uhd, IReadOnlyCollection<OpenRequest> requests, IEnumerable<RequestDownload> downloads,
+        IReadOnlyCollection<HeldTitle>? held = null)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(downloads);
+        held ??= [];
         var progress = new Dictionary<bool, double>();
         foreach (var download in downloads)
         {
             var owner = requests.Where(r => r.Status == MediaRequestStatus.Sent && r.InstanceId == download.InstanceId && r.EntryId == download.EntryId)
                 .MaxBy(r => r.CreatedAt);
-            if (owner is not null)
-                progress[owner.Is4K] = Math.Max(progress.GetValueOrDefault(owner.Is4K), download.Progress);
+            bool? quality = owner?.Is4K
+                ?? held.FirstOrDefault(h => h.InstanceId == download.InstanceId && h.EntryId == download.EntryId)?.Is4K;
+            if (quality is { } is4K)
+                progress[is4K] = Math.Max(progress.GetValueOrDefault(is4K), download.Progress);
         }
         return new Availability(State(standard, false), State(uhd, true));
 
@@ -120,7 +125,7 @@ public static class RequestAvailability
                 return new QualityAvailability(QualityState.Available);
             if (progress.TryGetValue(is4K, out var p))
                 return new QualityAvailability(QualityState.Downloading, Math.Round(Math.Clamp(p, 0, 1), 3));
-            if (requests.Any(r => r.Is4K == is4K && IsOpen(r.Status)))
+            if (requests.Any(r => r.Is4K == is4K && IsOpen(r.Status)) || held.Any(h => h.Is4K == is4K))
                 return new QualityAvailability(QualityState.Requested);
             return presence == LocalPresence.Partial ? new QualityAvailability(QualityState.Partial) : QualityAvailability.None;
         }

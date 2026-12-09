@@ -296,6 +296,21 @@ and the user columns and gives every non-guest `canRequest` (after going live on
 - [x] By hand on `:edge`: with "tag requests with the user" the entry carries `snugshelf-<name>-<8 hex>` in *arr (developer, 2026-12-09)
 - [ ] Rollback known, not exercised: going back = pin the old digest + `db restore` of the backup the start wrote before the migration; entries already sent stay in *arr
 
+## 16. *arr library sync (plan `arr-library-sync`, D148)
+
+What goes live on `:edge`: the timer `arr-library-sync`, which only reads Sonarr/Radarr (one bulk list per instance with
+request targets every 15 minutes and after webhooks); titles held there show "requested" on Discover and cannot be
+requested again; the webhook setup text names the needed triggers. Migration `AddArrLibraryEntries` adds the table
+`ArrLibraryEntry` (after going live only reversible by a restore; the table holds nothing that is not rebuilt by the
+next run).
+
+- [ ] Automated tests green in a pipeline of the merged commit: `ArrLibraryRulesTests`, `ArrLibraryQueriesTests`, the library sync and webhook tests in `IntegrationTests/Arr`, `RequestSyncTests`, `HeldRequestTests`, `ArrLibraryRowsTests`, `DiscoverStatesTests`, `DiscoverTests` (both providers)
+- [ ] By hand on the first `:edge` with this migration: the start applies `AddArrLibraryEntries`; within a minute the table holds the held entries of every instance with a request target, no *arr write call appears in the *arr logs
+- [ ] By hand on `:edge`: the webhook of an instance set up with the listed triggers; a movie added in Radarr by another tool shows "requested" on Discover within about a minute, and requesting it answers "already requested"
+- [ ] By hand on `:edge`: a series with season 1 on disk and season 2 monitored in Sonarr: the request dialog offers only the other seasons
+- [ ] By hand on `:edge`: a movie of a library the user cannot see but present in Radarr shows "requested", never "available"
+- [ ] Rollback known, not exercised: going back = pin the old digest + `db restore` of the backup the start wrote before the migration
+
 ## Mixed states in parallel operation
 
 Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.

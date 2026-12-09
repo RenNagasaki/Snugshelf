@@ -30,11 +30,11 @@ public sealed class RequestSyncOptions
 }
 
 /// <summary>
-/// When the next run is due: every <see cref="RequestSyncOptions.Interval"/>, and after a webhook trigger once
-/// <see cref="RequestSyncOptions.Debounce"/> passed without another or <see cref="RequestSyncOptions.MaxDelay"/> since the first.
-/// The first run is due at once (requests left <c>Approved</c> by a restart). Thread-safe.
+/// When the next run of a sync timer is due: every <paramref name="interval"/>, and after a trigger once
+/// <paramref name="debounce"/> passed without another or <paramref name="maxDelay"/> since the first. The first run is due
+/// at once. Shared by <c>request-sync</c> and <c>arr-library-sync</c>. Thread-safe.
 /// </summary>
-public sealed class RequestSyncSchedule(TimeProvider time, RequestSyncOptions options)
+public sealed class RequestSyncSchedule(TimeProvider time, TimeSpan interval, TimeSpan debounce, TimeSpan maxDelay)
 {
     private readonly Lock _gate = new();
     private DateTimeOffset? _lastRun;
@@ -65,10 +65,10 @@ public sealed class RequestSyncSchedule(TimeProvider time, RequestSyncOptions op
         var now = time.GetUtcNow();
         lock (_gate)
         {
-            if (_lastRun is not { } last || now - last >= options.Interval)
+            if (_lastRun is not { } last || now - last >= interval)
                 return true;
             return _firstTrigger is { } first && _lastTrigger is { } latest
-                && (now - latest >= options.Debounce || now - first >= options.MaxDelay);
+                && (now - latest >= debounce || now - first >= maxDelay);
         }
     }
 

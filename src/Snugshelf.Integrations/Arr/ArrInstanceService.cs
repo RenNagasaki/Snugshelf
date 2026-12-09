@@ -7,6 +7,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
@@ -134,6 +135,7 @@ public sealed record ArrResult<T>(T? Value, int Status, string? Code = null, str
 /// <see cref="IArrInstanceChangeParticipant"/>s on create, update and delete. Their lock keys are taken in
 /// <see cref="JobLockKeys"/> order with <see cref="IJobLock.TryAcquireAsync"/> before the transaction (taken: 409
 /// <see cref="CleanupErrors.RunInProgress"/>) and held until after the commit, like <c>ItemPurger</c>.
+/// A committed target create, update or delete asks for a library sync run (<see cref="IArrLibrarySync"/>, D148).
 /// </para>
 /// </summary>
 public sealed class ArrInstanceService(
@@ -147,7 +149,8 @@ public sealed class ArrInstanceService(
     ArrEntryLoader loader,
     IArrOwnership ownership,
     IEnumerable<IArrInstanceChangeParticipant> participants,
-    IJobLock locks)
+    IJobLock locks,
+    IArrLibrarySync librarySync)
 {
     public const int MaxPathMappings = 50;
 
@@ -237,6 +240,8 @@ public sealed class ArrInstanceService(
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
+        if (change.AffectsOwnership)
+            librarySync.Trigger();
         var view = View(instance, await TargetsAsync(db, [instance], cancellationToken).ConfigureAwait(false));
         return new ArrResult<ArrInstanceView>(view, StatusCodes.Status200OK);
     }
@@ -512,6 +517,7 @@ public sealed class ArrInstanceService(
         db.ArrRequestTargets.Add(target);
         if (await SaveTargetAsync(db, target, cancellationToken).ConfigureAwait(false) is { } failed)
             return failed;
+        librarySync.Trigger();
         return new ArrResult<ArrRequestTargetView>(await TargetViewAsync(db, instance, target, cancellationToken).ConfigureAwait(false),
             StatusCodes.Status201Created);
     }
@@ -533,6 +539,7 @@ public sealed class ArrInstanceService(
             return refused;
         if (await SaveTargetAsync(db, target, cancellationToken).ConfigureAwait(false) is { } failed)
             return failed;
+        librarySync.Trigger();
         return new ArrResult<ArrRequestTargetView>(await TargetViewAsync(db, instance, target, cancellationToken).ConfigureAwait(false),
             StatusCodes.Status200OK);
     }
@@ -548,6 +555,7 @@ public sealed class ArrInstanceService(
         db.ArrRequestTargets.Remove(target);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        librarySync.Trigger();
         return new ArrResult<ArrRequestTargetView>(view, StatusCodes.Status200OK);
     }
 

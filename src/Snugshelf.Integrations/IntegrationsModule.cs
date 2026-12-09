@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
 using Snugshelf.Core.Requests;
+using Snugshelf.Data.Integrations;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Requests;
 using Snugshelf.Integrations.Sync;
@@ -32,6 +33,7 @@ public static class IntegrationsModule
         services.AddHostedService(sp => sp.GetRequiredService<ArrScanDebouncer>());
         services.AddSingleton<ArrWebhookReceiver>();
         services.AddSnugshelfRequestSending();
+        services.AddSnugshelfLibrarySync();
         return services;
     }
 
@@ -50,6 +52,18 @@ public static class IntegrationsModule
         services.AddSingleton<RequestSyncService>();
         services.AddSingleton<IRequestSync>(sp => sp.GetRequiredService<RequestSyncService>());
         services.AddHostedService(sp => sp.GetRequiredService<RequestSyncService>());
+        return services;
+    }
+
+    /// <summary>The library sync (D148): the timer <c>arr-library-sync</c> and the participant for instance changes.</summary>
+    private static IServiceCollection AddSnugshelfLibrarySync(this IServiceCollection services)
+    {
+        services.AddOptions<ArrLibrarySyncOptions>();
+        services.AddSingleton<ArrLibrarySync>();
+        services.AddSingleton<ArrLibrarySyncService>();
+        services.AddSingleton<IArrLibrarySync>(sp => sp.GetRequiredService<ArrLibrarySyncService>());
+        services.AddHostedService(sp => sp.GetRequiredService<ArrLibrarySyncService>());
+        services.AddArrInstanceChangeParticipant<ArrLibraryInstanceChangeParticipant>();
         return services;
     }
 }

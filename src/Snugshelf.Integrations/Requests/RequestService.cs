@@ -115,8 +115,10 @@ public sealed partial class RequestService(
             if (target is null)
                 return NoTarget<Created>(input.Is4K);
         }
-        if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.TmdbId, target.ArrInstanceId, cancellationToken).ConfigureAwait(false))
+        var held = await HeldAsync(db, title.Kind, title.TmdbId, title.TvdbId, cancellationToken).ConfigureAwait(false);
+        if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.TmdbId, target.ArrInstanceId, held, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<Created>();
+        var heldInQuality = held.Where(h => h.Is4K == input.Is4K).ToList();
 
         var open = await db.MediaRequests.AsNoTracking().WhereOpen()
             .Where(r => r.Kind == title.Kind && r.TmdbId == title.TmdbId && r.Is4K == input.Is4K)
@@ -126,10 +128,12 @@ public sealed partial class RequestService(
         if (title.Kind == DiscoverKind.Movie)
         {
             if (open.Count > 0)
-                return Fail<Created>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "This title is already requested in this quality.");
+                return Duplicate<Created>();
             var presence = await availability.PresenceAsync(null, DiscoverKind.Movie, title.TmdbId, input.Is4K, null, cancellationToken).ConfigureAwait(false);
             if (presence.Title == LocalPresence.Full)
                 return AlreadyAvailable<Created>();
+            if (heldInQuality.Count > 0)
+                return Duplicate<Created>();
         }
         else
         {
@@ -137,7 +141,7 @@ public sealed partial class RequestService(
             var presence = await availability.PresenceAsync(null, DiscoverKind.Show, title.TmdbId, input.Is4K,
                 airedAsked.ToDictionary(e => e.Key, e => (IReadOnlyCollection<int>)e.Value), cancellationToken).ConfigureAwait(false);
             var present = presence.Seasons.Where(s => s.Value == LocalPresence.Full).Select(s => s.Key).ToHashSet();
-            var requested = open.SelectMany(s => s ?? []).ToHashSet();
+            var requested = open.SelectMany(s => s ?? []).Concat(heldInQuality.SelectMany(h => h.Seasons ?? [])).ToHashSet();
             var selection = RequestSeasons.Select(asked!, present, requested);
             if (selection.RefusalCode is { } code)
             {
@@ -267,7 +271,7 @@ public sealed partial class RequestService(
             return NoTarget<long?>(request.Is4K);
         if (request.TargetId is null && adminOverrides)
             request.TargetId = resolved.Id;
-        if (!request.Is4K && await HeldIn4KAsync(db, request.Kind, request.TmdbId, resolved.ArrInstanceId, cancellationToken).ConfigureAwait(false))
+        if (!request.Is4K && await HeldIn4KAsync(db, request, resolved.ArrInstanceId, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<long?>();
 
         var now = Now();
@@ -331,7 +335,7 @@ public sealed partial class RequestService(
                 var resolved = await ResolveTargetAsync(db, request, cancellationToken).ConfigureAwait(false);
                 if (resolved is null)
                     return NoTarget<RequestView>(request.Is4K);
-                if (!request.Is4K && await HeldIn4KAsync(db, request.Kind, request.TmdbId, resolved.ArrInstanceId, cancellationToken).ConfigureAwait(false))
+                if (!request.Is4K && await HeldIn4KAsync(db, request, resolved.ArrInstanceId, cancellationToken).ConfigureAwait(false))
                     return AlreadyAvailable<RequestView>();
                 request.Status = MediaRequestStatus.Approved;
                 request.FailureCode = null;
@@ -624,12 +628,24 @@ public sealed partial class RequestService(
     }
 
     /// <summary>
-    /// A shared instance (D145) that holds the title in 4K through a sent or available 4K request: a standard request there
-    /// would only monitor the 4K entry again, so it counts as available (D146).
+    /// A shared instance (D145) that holds the title in 4K through a sent or available 4K request, or as a held 4K entry
+    /// (D148): a standard request there would only monitor the 4K entry again, so it counts as available (D146).
     /// </summary>
-    private static Task<bool> HeldIn4KAsync(SnugshelfDbContext db, DiscoverKind kind, string tmdbId, Guid instanceId, CancellationToken cancellationToken) =>
-        db.MediaRequests.AnyAsync(r => r.Kind == kind && r.TmdbId == tmdbId && r.Is4K && r.ArrInstanceId == instanceId
-            && (r.Status == MediaRequestStatus.Sent || r.Status == MediaRequestStatus.Available), cancellationToken);
+    private static async Task<bool> HeldIn4KAsync(
+        SnugshelfDbContext db, DiscoverKind kind, string tmdbId, Guid instanceId, IReadOnlyCollection<HeldTitle> held, CancellationToken cancellationToken) =>
+        held.Any(h => h.Is4K && h.InstanceId == instanceId)
+        || await db.MediaRequests.AnyAsync(r => r.Kind == kind && r.TmdbId == tmdbId && r.Is4K && r.ArrInstanceId == instanceId
+            && (r.Status == MediaRequestStatus.Sent || r.Status == MediaRequestStatus.Available), cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> HeldIn4KAsync(SnugshelfDbContext db, MediaRequest request, Guid instanceId, CancellationToken cancellationToken)
+    {
+        var held = await HeldAsync(db, request.Kind, request.TmdbId, request.TvdbId, cancellationToken).ConfigureAwait(false);
+        return await HeldIn4KAsync(db, request.Kind, request.TmdbId, instanceId, held, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The held titles (D148) of one title, by TMDB id or TVDB id.</summary>
+    private Task<List<HeldTitle>> HeldAsync(SnugshelfDbContext db, DiscoverKind kind, string tmdbId, string? tvdbId, CancellationToken cancellationToken) =>
+        ArrLibraryQueries.HeldForTitleAsync(db, kind, tmdbId, string.IsNullOrWhiteSpace(tvdbId) ? null : tvdbId.Trim(), time.GetUtcNow(), cancellationToken);
 
     private static Dictionary<int, List<int>> AiredOf(DiscoverTitle title, IEnumerable<int> seasons) =>
         seasons.ToDictionary(s => s, s => title.Seasons.FirstOrDefault(t => t.Number == s)?.AiredEpisodes?.Distinct().Order().ToList() ?? []);
@@ -661,6 +677,9 @@ public sealed partial class RequestService(
         Fail<T>(StatusCodes.Status409Conflict, ArrErrors.VersionConflict, "The request changed meanwhile. Reload it and try again.");
 
     private static RequestResult<T> InvalidState<T>(string message) => Fail<T>(StatusCodes.Status409Conflict, RequestErrors.InvalidState, message);
+
+    private static RequestResult<T> Duplicate<T>() =>
+        Fail<T>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "This title is already requested in this quality.");
 
     private static RequestResult<T> AlreadyAvailable<T>() =>
         Fail<T>(StatusCodes.Status409Conflict, RequestErrors.AlreadyAvailable, "This title is already available in this quality.");

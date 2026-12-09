@@ -756,8 +756,8 @@
         "tags": [
           "Integrations"
         ],
-        "summary": "Webhook of the Sonarr/Radarr webhook connection (On Import, On Rename, On Delete). HTTP Basic: any user name, the webhook secret as password.",
-        "description": "Queues a partial scan of the affected folders, debounced per folder (30 s). Paths outside the folders of every library of the instance's kind are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.",
+        "summary": "Webhook of the Sonarr/Radarr webhook connection (On Grab, On Import, On Rename, On Delete incl. file deletes, On Movie Added / On Series Add). HTTP Basic: any user name, the webhook secret as password.",
+        "description": "Queues a partial scan of the affected folders, debounced per folder (30 s). Grab and Download events also trigger the request sync; add, download and delete events trigger the library sync (D148). Paths outside the folders of every library of the instance's kind are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.",
         "operationId": "arrWebhook",
         "parameters": [
           {
@@ -7351,7 +7351,7 @@
           "Discover"
         ],
         "summary": "A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated, kind = show|movie (anime only, default show), page 1 to 500.",
-        "description": "Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user, downloading with progress from the *arr queue. Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).",
+        "description": "Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user and from titles a Sonarr/Radarr instance with a request target already holds (monitored or complete, matched by TMDB id), downloading with progress from the *arr queue of a request or a held title. Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).",
         "operationId": "discover",
         "parameters": [
           {
@@ -7439,7 +7439,7 @@
           "Discover"
         ],
         "summary": "One TMDB title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.",
-        "description": "kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user and the *arr queue, on an instance shared by both qualities only for the requested one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.",
+        "description": "kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.",
         "operationId": "discoverTitle",
         "parameters": [
           {
@@ -7754,7 +7754,7 @@
           "Requests"
         ],
         "summary": "Request a TMDB title in standard or 4K. Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.",
-        "description": "Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present or already requested in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see. A standard request for a title with a sent or available 4K request on the same instance is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found; 409 media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target, media_request.target_invalid; 503 metadata.provider_unavailable.",
+        "description": "Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found; 409 media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target, media_request.target_invalid; 503 metadata.provider_unavailable.",
         "operationId": "createRequest",
         "requestBody": {
           "content": {
