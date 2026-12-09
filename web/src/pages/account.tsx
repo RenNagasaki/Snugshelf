@@ -24,11 +24,27 @@ const subtitleModes: readonly SubtitleMode[] = ['forced', 'off', 'always', 'fore
  * Titelmelodie für den eigenen User an oder aus (D125). `PUT /users/me` setzt fehlende `playbackPrefs` auf den Standard,
  * deshalb gehen die vorhandenen mit.
  */
-function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
-  const { t } = useTranslation();
+function useSaveOwnSwitch(prefs: PlaybackPrefs | null | undefined) {
   const { api } = useServices();
   const queryClient = useQueryClient();
   const [error, setError] = useState<unknown>(null);
+  const save = (change: { readonly themeMusic?: boolean; readonly ambientBackdrop?: boolean }) => {
+    setError(null);
+    void (async () => {
+      try {
+        const me = unwrap(await api.PUT('/api/v1/users/me', { body: { playbackPrefs: prefs ?? null, ...change } }));
+        queryClient.setQueryData(['users', 'me'], me);
+      } catch (err: unknown) {
+        setError(err);
+      }
+    })();
+  };
+  return { save, error };
+}
+
+function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
+  const { t } = useTranslation();
+  const { save, error } = useSaveOwnSwitch(prefs);
   return (
     <div className="card">
       <h3>{t('account.theme.title')}</h3>
@@ -36,15 +52,7 @@ function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly pr
         label={t('account.theme.label')}
         checked={on}
         onChange={(themeMusic) => {
-            setError(null);
-            void (async () => {
-              try {
-                const me = unwrap(await api.PUT('/api/v1/users/me', { body: { playbackPrefs: prefs ?? null, themeMusic } }));
-                queryClient.setQueryData(['users', 'me'], me);
-              } catch (err: unknown) {
-                setError(err);
-              }
-            })();
+          save({ themeMusic });
         }}
       />
       <ErrorText error={error} />
@@ -58,11 +66,9 @@ function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly pr
  */
 function AmbientBackdropPreference({ on, prefs }: { readonly on: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
   const { t } = useTranslation();
-  const { api } = useServices();
-  const queryClient = useQueryClient();
+  const { save, error } = useSaveOwnSwitch(prefs);
   const presentation = usePresentation().data;
   const serverOff = presentation !== undefined && (!presentation.backdropEnabled || !presentation.ambientBackdropEnabled);
-  const [error, setError] = useState<unknown>(null);
   return (
     <div className="card">
       <h3>{t('account.backdrop.title')}</h3>
@@ -72,15 +78,7 @@ function AmbientBackdropPreference({ on, prefs }: { readonly on: boolean; readon
         checked={on}
         disabled={serverOff}
         onChange={(ambientBackdrop) => {
-          setError(null);
-          void (async () => {
-            try {
-              const me = unwrap(await api.PUT('/api/v1/users/me', { body: { playbackPrefs: prefs ?? null, ambientBackdrop } }));
-              queryClient.setQueryData(['users', 'me'], me);
-            } catch (err: unknown) {
-              setError(err);
-            }
-          })();
+          save({ ambientBackdrop });
         }}
       />
       <ErrorText error={error} />
