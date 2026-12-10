@@ -23,6 +23,13 @@ export function featuredCards(hubs: readonly Hub[]): ItemCard[] {
   return hubs.find((h) => h.key === featuredKey)?.items ?? [];
 }
 
+export type CarouselMode = 'newest' | 'random';
+
+/** How the server picked the carousel (D152, `mode` of the hub `featured`); a server without it picks the newest. */
+export function featuredMode(hubs: readonly Hub[]): CarouselMode {
+  return hubs.find((h) => h.key === featuredKey)?.mode === 'random' ? 'random' : 'newest';
+}
+
 /** Nächster Platz im Karussell, rundherum. */
 export function carouselStep(index: number, delta: number, count: number): number {
   if (count <= 0) return 0;

@@ -2,11 +2,15 @@ using Snugshelf.Core.Items;
 
 namespace Snugshelf.Data.Home;
 
-/// <summary>Angaben für alle Hubs eines Aufrufs von <c>GET /home</c>.</summary>
-public sealed record HomeContext(DateTimeOffset Now, int Limit);
+/// <summary>
+/// Angaben für alle Hubs eines Aufrufs von <c>GET /home</c>. <see cref="Seed"/> drives seeded random hubs (D152): the
+/// same seed gives the same selection as long as the candidates do not change.
+/// </summary>
+public sealed record HomeContext(DateTimeOffset Now, int Limit, int Seed = 0);
 
 /// <summary>Ein Hub: Schlüssel (Titel übersetzt der Client über <c>browse.hubs.&lt;key&gt;</c>), optional die Bibliothek, Items in Reihenfolge.</summary>
-public sealed record HomeHubResult(string Key, Guid? LibraryId, IReadOnlyList<Guid> ItemIds);
+/// <remarks><see cref="Mode"/> only for the carousel hub <c>featured</c> (<c>newest</c> or <c>random</c>, D152), so every client labels it from the same response.</remarks>
+public sealed record HomeHubResult(string Key, Guid? LibraryId, IReadOnlyList<Guid> ItemIds, string? Mode = null);
 
 /// <summary>
 /// Ein Hub der Startseite (M2 Welle 0b, Review Restplan H-4, Review <c>2026-11-21-m2-plans</c> B-3): je Modul registriert

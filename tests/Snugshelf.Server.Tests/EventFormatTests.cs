@@ -84,6 +84,9 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.SidebarOrder] = (
             new SidebarOrderChangedEvent(A, ["playlists", "library:0193a1b2-0000-7000-8000-00000000000b", "home"]),
             """{"order":["playlists","library:0193a1b2-0000-7000-8000-00000000000b","home"]}"""),
+        [ClientEventTypes.HomeCarousel] = (
+            new HomeCarouselChangedEvent(A, "random", [B, A]),
+            """{"mode":"random","libraryIds":["0193a1b2-0000-7000-8000-00000000000b","0193a1b2-0000-7000-8000-00000000000a"]}"""),
     };
 
     public static TheoryData<string> Types => [.. Cases.Keys];

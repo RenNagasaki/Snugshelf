@@ -12,6 +12,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
 using Snugshelf.Data.Users;
+using Snugshelf.Metadata.Home;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -25,6 +26,7 @@ namespace Snugshelf.Server.Users;
 /// <c>liveTvCreators</c> is <c>adminsAndAllowed</c>. Request rights and quotas (D146): <c>null</c> quota = unlimited.
 /// <see cref="SidebarOrder"/> (D150) like <see cref="PlaybackPrefs"/> only for <c>/users/me</c>, empty = default order.
 /// <see cref="AmbientBackdrop"/> (D151) like <see cref="ThemeMusic"/> only for <c>/users/me</c>.
+/// <see cref="HomeCarousel"/> (D152) only for <c>/users/me</c>, with the libraries the user sees right now.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -53,9 +55,10 @@ public sealed record UserView(
     RequestQuota? MovieQuota = null,
     RequestQuota? ShowQuota = null,
     IReadOnlyList<string>? SidebarOrder = null,
-    bool? AmbientBackdrop = null)
+    bool? AmbientBackdrop = null,
+    HomeCarouselChoice? HomeCarousel = null)
 {
-    public static UserView From(User user, bool withPlaybackPrefs = false)
+    public static UserView From(User user, bool withPlaybackPrefs = false, HomeCarouselChoice? homeCarousel = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         return new(user.Id, user.Name, AccessTokenService.RoleName(user.Role), user.IsGuest, user.Disabled, user.DisabledAt,
@@ -66,7 +69,23 @@ public sealed record UserView(
             user.CanRequest, user.CanRequest4K, user.CanRequestAdvanced, user.AutoApprove, user.AutoApprove4K,
             RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays), RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays),
             withPlaybackPrefs ? SidebarOrderRules.Read(user.SidebarOrder) : null,
-            withPlaybackPrefs ? !user.AmbientBackdropOff : null);
+            withPlaybackPrefs ? !user.AmbientBackdropOff : null,
+            homeCarousel);
+    }
+}
+
+/// <summary>
+/// The own home carousel choice (D152): <see cref="Mode"/> <c>newest</c> or <c>random</c>, <see cref="LibraryIds"/> the
+/// libraries the random selection draws from, empty = the server default set.
+/// </summary>
+public sealed record HomeCarouselChoice(string Mode, IReadOnlyList<Guid> LibraryIds)
+{
+    /// <summary>The stored choice of <paramref name="user"/> without ids outside <paramref name="selectable"/>.</summary>
+    public static HomeCarouselChoice Of(User user, IReadOnlyCollection<Guid> selectable)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(selectable);
+        return new(user.HomeCarouselRandom ? HomeCarouselModes.Random : HomeCarouselModes.Newest, [.. user.HomeCarouselLibraryIds.Where(selectable.Contains)]);
     }
 }
 
@@ -347,12 +366,21 @@ public sealed class UserAdminService(
     private static JsonObject? QuotaJson(RequestQuota? quota) =>
         quota is null ? null : new JsonObject { ["limit"] = quota.Limit, ["days"] = quota.Days };
 
-    /// <summary><c>GET /users/me</c>: der eigene User samt <see cref="UserView.PlaybackPrefs"/>.</summary>
-    public async Task<UserView?> GetOwnAsync(Guid userId, CancellationToken cancellationToken)
+    /// <summary>
+    /// <c>GET /users/me</c>: der eigene User samt <see cref="UserView.PlaybackPrefs"/>. <paramref name="viewer"/> (built like
+    /// <c>GET /home</c>) limits <see cref="UserView.HomeCarousel"/> to the libraries visible right now.
+    /// </summary>
+    public async Task<UserView?> GetOwnAsync(Guid userId, ItemViewer viewer, CancellationToken cancellationToken)
     {
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem, cancellationToken).ConfigureAwait(false);
-        return user is null ? null : UserView.From(user, withPlaybackPrefs: true);
+        return user is null ? null : await OwnViewAsync(db, user, viewer, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<UserView> OwnViewAsync(SnugshelfDbContext db, User user, ItemViewer viewer, CancellationToken cancellationToken)
+    {
+        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
+        return UserView.From(user, withPlaybackPrefs: true, HomeCarouselChoice.Of(user, selectable));
     }
 
     /// <summary>
@@ -360,7 +388,7 @@ public sealed class UserAdminService(
     /// normalisiert, ein unbekannter Wert → 400 <c>request.invalid</c>. <paramref name="themeMusic"/> (D125) <c>null</c> = unverändert.
     /// <paramref name="ambientBackdrop"/> (D151): <c>null</c> = unchanged.
     /// </summary>
-    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, PlaybackPrefs? prefs, bool? themeMusic, bool? ambientBackdrop,
+    public async Task<UserResult<UserView>> UpdateOwnPrefsAsync(Guid userId, ItemViewer viewer, PlaybackPrefs? prefs, bool? themeMusic, bool? ambientBackdrop,
         CancellationToken cancellationToken)
     {
         var (normalized, error) = (prefs ?? PlaybackPrefs.Empty).Normalize();
@@ -376,7 +404,7 @@ public sealed class UserAdminService(
         if (ambientBackdrop is { } ambient)
             user.AmbientBackdropOff = !ambient;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return UserResult<UserView>.Ok(UserView.From(user, withPlaybackPrefs: true));
+        return UserResult<UserView>.Ok(await OwnViewAsync(db, user, viewer, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -396,6 +424,38 @@ public sealed class UserAdminService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         events.Publish(new SidebarOrderChangedEvent(userId, keys));
         return UserResult<IReadOnlyList<string>>.Ok(keys);
+    }
+
+    /// <summary>
+    /// <c>PUT /users/me/home-carousel</c> (D152): replace the own carousel choice. <paramref name="mode"/> must be
+    /// <c>newest</c> or <c>random</c>, <paramref name="libraryIds"/> <c>null</c> = <c>[]</c>, duplicates count once, at most
+    /// <see cref="User.MaxHomeCarouselLibraries"/>, each a library <paramref name="viewer"/> may pick
+    /// (<see cref="RecentlyAddedHub.VisibleLibrariesAsync"/>); otherwise 400 <c>request.invalid</c>. After the commit the
+    /// event <c>home-carousel</c> carries the stored choice.
+    /// </summary>
+    public async Task<UserResult<HomeCarouselChoice>> SetOwnHomeCarouselAsync(Guid userId, ItemViewer viewer, string? mode, IReadOnlyList<Guid>? libraryIds,
+        CancellationToken cancellationToken)
+    {
+        if (!HomeCarouselModes.IsValid(mode))
+            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
+                $"mode must be '{HomeCarouselModes.Newest}' or '{HomeCarouselModes.Random}'.");
+        List<Guid> ids = [.. (libraryIds ?? []).Distinct()];
+        if (ids.Count > User.MaxHomeCarouselLibraries)
+            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
+                $"libraryIds holds at most {User.MaxHomeCarouselLibraries} libraries.");
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
+        if (ids.FindIndex(id => !selectable.Contains(id)) is var unknown and >= 0)
+            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"Unknown library {ids[unknown]}.");
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+        user.HomeCarouselRandom = mode == HomeCarouselModes.Random;
+        user.HomeCarouselLibraryIds = ids;
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var choice = new HomeCarouselChoice(mode!, ids);
+        events.Publish(new HomeCarouselChangedEvent(userId, choice.Mode, choice.LibraryIds));
+        return UserResult<HomeCarouselChoice>.Ok(choice);
     }
 
     /// <summary>Wie in der API (camelCase).</summary>

@@ -12,9 +12,14 @@ import { AccountPage } from './account';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const prefs = { audioLang: 'ger', subtitleLang: null, subtitleMode: 'forced', maxQuality: null };
-const me = { id: 'u1', name: 'anna', role: 'user', playbackPrefs: prefs, themeMusic: true, ambientBackdrop: true };
+const choice = { mode: 'random', libraryIds: ['lib-a'] };
+const me = { id: 'u1', name: 'anna', role: 'user', playbackPrefs: prefs, themeMusic: true, ambientBackdrop: true, homeCarousel: choice };
 
-function renderAccount(presentation: { backdropEnabled: boolean; ambientBackdropEnabled: boolean }, puts: unknown[] = []) {
+function renderAccount(
+  presentation: { backdropEnabled: boolean; ambientBackdropEnabled: boolean },
+  puts: unknown[] = [],
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const fetch = async (request: Request) => {
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && path === '/api/v1/users/me') return json(me);
@@ -34,7 +39,7 @@ function renderAccount(presentation: { backdropEnabled: boolean; ambientBackdrop
   const router = createRouter({ routeTree: createRootRoute({ component: AccountPage }), history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ServicesProvider>,
@@ -84,5 +89,24 @@ describe('app-wide backdrop on the account page (D151)', () => {
     });
     expect(hintOf(toggle)).toBe('Switched off for everyone right now.');
     expect(toggle.checked).toBe(true);
+  });
+});
+
+describe('carousel choice on the account page (D152)', () => {
+  it('keeps the stored carousel choice in the me cache after saving a switch', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderAccount({ backdropEnabled: true, ambientBackdropEnabled: true }, [], client);
+
+    const toggle = await screen.findByLabelText<HTMLInputElement>(label);
+    await waitFor(() => {
+      expect(toggle.disabled).toBe(false);
+    });
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>(label).checked).toBe(false);
+    });
+    const cached = client.getQueriesData<{ homeCarousel?: unknown }>({}).find(([, data]) => data !== undefined && typeof data === 'object' && 'homeCarousel' in data);
+    expect(cached?.[1]?.homeCarousel).toEqual(choice);
   });
 });

@@ -76,4 +76,7 @@ public static class ClientEventTypes
 
     /// <summary>The own sidebar order changed (D150), other tabs and devices follow. Only the own user.</summary>
     public const string SidebarOrder = "sidebar-order";
+
+    /// <summary>The own home carousel choice changed (D152), other tabs and devices follow. Only the own user.</summary>
+    public const string HomeCarousel = "home-carousel";
 }

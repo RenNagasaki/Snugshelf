@@ -120,7 +120,7 @@ sidebar order of D150), not browser-local; random means one mixed set from all p
 
 ## Acceptance criteria
 
-- [ ] `GET /users/me` returns `homeCarousel: { mode: "newest", libraryIds: [] }` for a new user (also a guest);
+- [x] `GET /users/me` returns `homeCarousel: { mode: "newest", libraryIds: [] }` for a new user (also a guest);
   `PUT /users/me/home-carousel` with `{ mode: "random", libraryIds: [A, A] }` stores and returns
   `{ mode: "random", libraryIds: [A] }` for that user only (a second user still gets the default); `PUT /users/me`
   (playback prefs) keeps the choice; mode `"shuffle"`, 51 distinct ids or the id of a library the caller cannot see
@@ -128,51 +128,54 @@ sidebar order of D150), not browser-local; random means one mixed set from all p
   `GET`; a clip library id -> 400; an empty body -> 400 `request.invalid`; the response of `PUT /users/me` carries the
   stored `homeCarousel`; `homeCarousel` is `null` in `GET /users` and `GET /users/{id}` (integration tests, both
   providers).
-- [ ] The event `home-carousel` reaches the user's own subscription with the stored choice and no other user's, not even
+- [x] The event `home-carousel` reaches the user's own subscription with the stored choice and no other user's, not even
   an admin's (integration or server unit test like `sidebar-order`).
-- [ ] Migration `AddHomeCarouselChoice` exists for both providers, the migrations check of `verify.js` is green.
-- [ ] `GET /home` in random mode with libraries [A] returns a `featured` hub with `mode: "random"` whose items all lie in
+- [x] Migration `AddHomeCarouselChoice` exists for both providers, the migrations check of `verify.js` is green.
+- [x] `GET /home` in random mode with libraries [A] returns a `featured` hub with `mode: "random"` whose items all lie in
   A and are visible to the user (an age-restricted item, an item of an invisible library and a series without a
   visible episode are never picked), at most 5, no duplicates; `?seed=42` twice gives the same ids in the same order,
   equal to `RandomPick.Take` on the known candidates; two fixed seeds give the asserted, different lists
   (`!SequenceEqual` checked); `?seed=-7` works, `?seed=abc` -> 400; without `seed` the injected `IHomeSeedSource`
   decides (replaced in the test, result equals `?seed=<that value>`); newest mode returns `mode: "newest"`, ignores
   `seed` and `HomeTests` stays green (integration tests, both providers).
-- [ ] Random mode with an empty list uses the server `featuredLibraryIds` set; a non-empty user list overrides it; a user
+- [x] Random mode with an empty list uses the server `featuredLibraryIds` set; a non-empty user list overrides it; a user
   list whose libraries all became invisible falls back to the default set (integration tests).
-- [ ] Unit tests of `RandomPick` (`tests/Snugshelf.Metadata.Tests/Home/RandomPickTests.cs`): golden vector (12 fixed
+- [x] Unit tests of `RandomPick` (`tests/Snugshelf.Metadata.Tests/Home/RandomPickTests.cs`): golden vector (12 fixed
   GUIDs, seed 42 -> literal expected list), count `min(limit, n)`, no duplicates, only candidates, input order does
   not matter, empty input -> empty, `seed` and `-seed` differ; with literal lists: adding one candidate changes the
   selected set by at most one id and keeps the others' relative order, removing a selected candidate replaces exactly
   it by the next-ranked one.
-- [ ] `BrowseBenchmark` measures the random mode (movies and a series library with episodes) on both providers;
-  p95 < 100 ms, value recorded in `Metadata/Items/CLAUDE.md`.
-- [ ] `docs/api/openapi.json` and `web/src/api/schema.gen.ts` contain `homeCarousel`, `PUT /users/me/home-carousel`, the
+- [x] `BrowseBenchmark` measures the random mode (movies and a series library with episodes) on both providers;
+  hub p95 < 70 ms on both (developer decision 2026-12-10 after the first run, 98/77 ms: optimize first, leaving room
+  for the slower reference environment), split into movie query, series query and pick; values recorded in
+  `Metadata/Items/CLAUDE.md`. Series candidates via an `EXISTS` (visible season with a visible episode) instead of the
+  episode join, top-5 selection instead of a full sort (same result, golden vector unchanged).
+- [x] `docs/api/openapi.json` and `web/src/api/schema.gen.ts` contain `homeCarousel`, `PUT /users/me/home-carousel`, the
   hub `mode`, the `seed` parameter and the event; `npm run api:check` green.
-- [ ] WebUI unit tests: the seed is drawn once per module load and sent with every `GET /home` (also after an
+- [x] WebUI unit tests: the seed is drawn once per module load and sent with every `GET /home` (also after an
   invalidation); `/sections` shows the mode choice (rendered disabled while `me` loads), shows checkboxes only in
   random mode with the exact hint text, two quick clicks end in one stored state containing both (serialized save),
   a 400 refetches `me` and libraries and shows the error, the event `home-carousel` updates `me` and is ignored while an
   own save is in flight, saving playback prefs on `/account` keeps the choice in the `me` cache; the carousel label and
   region name follow `hub.mode`; WebUI code tolerates a `me` without `homeCarousel`.
-- [ ] E2E `web/e2e/home-random.spec.ts` (own user with access to two own libraries A and B from
+- [x] E2E `web/e2e/home-random.spec.ts` (own user with access to two own libraries A and B from
   `web/e2e/fixtures/media/home-random/{a,b}`, at least 2 titles each, setting reset at the end): random mode with only A
   ticked shows the random label and only titles of A, never of B; a reload still shows only titles of A; switching back
   to newest shows the newest label; axe clean on `/sections`; user and libraries A and B removed in `afterAll`; `expectStable` (CLS < 0.1) on home in random mode. Its own
   Playwright project after `<run>-items`, regex added to `otherSpecs`.
-- [ ] `browse.spec.ts` "Skelette (D128)", `backdrop.spec.ts` and `appearance.spec.ts` stay green.
-- [ ] Strings de (real umlauts) and en for every new key, wording per `docs/sprache.md`; no inline style attribute (CSP).
-- [ ] Docs updated: D152 in `docs/OPEN_QUESTIONS.md`, rows in `docs/features/DATA_MODEL.md`, `src/Snugshelf.Server/CLAUDE.md`
+- [x] `browse.spec.ts` "Skelette (D128)", `backdrop.spec.ts` and `appearance.spec.ts` stay green.
+- [x] Strings de (real umlauts) and en for every new key, wording per `docs/sprache.md`; no inline style attribute (CSP).
+- [x] Docs updated: D152 in `docs/OPEN_QUESTIONS.md`, rows in `docs/features/DATA_MODEL.md`, `src/Snugshelf.Server/CLAUDE.md`
   (user prefs and the `featuredLibraryIds` line: default set of the carousel in both modes, a user choice overrides
   it), `src/Snugshelf.Metadata/Items/CLAUDE.md` (home: random mode, `RandomPick`, seed, library set, benchmark value),
   `web/e2e/CLAUDE.md` (section for the new project and fixtures), `web/src/browse/CLAUDE.md` (D121 line: newest or random per D152, `homeSeed.ts`, sections choice, label by
   `hub.mode`), `docs/ARCHITECTURE.md` home row (`featured` with `?seed`), `docs/release/TESTPLAN.md` (migration item;
   manual check; mixed state: an old WebUI tab sends no seed and reshuffles on refetch until reload, accepted; old
   clients never send `homeCarousel`, so nothing is reset), code doc comments of `FeaturedHub` and `HomeCarousel`.
-- [ ] Design canvas updated (`/sections` screen and home stage label); `design-cli synced`.
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the final plan tree; the new integration tests green on
+- [x] Design canvas updated (`/sections` screen and home stage label); `design-cli synced`.
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the final plan tree; the new integration tests green on
   SQLite and on a manual `postgres:18` on the Docker host.
-- [ ] Roadmap task "Home F, random carousel" ticked in M7.
+- [x] Roadmap task "Home F, random carousel" ticked in M7.
 
 ## Post-merge checks
 

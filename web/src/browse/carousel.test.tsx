@@ -8,6 +8,7 @@ import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import type { ItemCard } from '../ui/items';
+import type { CarouselMode } from './home';
 import { carouselIntervalMs, HomeCarousel } from './HomeBlocks';
 
 const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
@@ -23,8 +24,8 @@ function services(): AppServices {
   return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
 }
 
-async function renderCarousel(cards: ItemCard[]) {
-  const root = createRootRoute({ component: () => <HomeCarousel cards={cards} /> });
+async function renderCarousel(cards: ItemCard[], mode: CarouselMode = 'newest') {
+  const root = createRootRoute({ component: () => <HomeCarousel cards={cards} mode={mode} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services()}>
@@ -105,5 +106,17 @@ describe('HomeCarousel', () => {
     cleanup();
     await renderCarousel([]);
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('names eyebrow and region after the mode the server picked with (D152)', async () => {
+    await renderCarousel([card('a')], 'random');
+    expect(screen.getByRole('region', { name: 'Picked from your shelf' })).toBeDefined();
+    expect(screen.getByText('Picked from your shelf').className).toBe('stage-eyebrow');
+    expect(screen.queryByText('New on your shelf')).toBeNull();
+    cleanup();
+    await renderCarousel([card('a')], 'newest');
+    expect(screen.getByRole('region', { name: 'New on your shelf' })).toBeDefined();
+    expect(screen.getByText('New on your shelf').className).toBe('stage-eyebrow');
+    expect(screen.queryByText('Picked from your shelf')).toBeNull();
   });
 });

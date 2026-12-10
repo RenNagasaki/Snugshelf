@@ -61,6 +61,7 @@ public static class MetadataModule
         services.AddSingleton<IHomeHub, RecentlyAddedHub>();
         services.AddSingleton<IHomeHub, FeaturedHub>();
         services.AddSingleton<IHomeHub, WatchlistHub>();
+        services.AddSingleton<IHomeSeedSource, RandomHomeSeedSource>();
 
         // Signierte Bild-URLs (D17, T13). Sessions gibt es erst mit M3, bis dahin ist jede Session unbekannt.
         services.TryAddSingleton<IMediaUrlSigner>(sp => new MediaUrlSigner(

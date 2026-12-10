@@ -74,7 +74,7 @@ export interface paths {
         };
         /**
          * Settings of the server that admins change at runtime.
-         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all). liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
+         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all); it is the default set of both carousel modes, a user's own homeCarousel.libraryIds (D152) overrides it for that user. liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
          */
         get: operations["getServerSettings"];
         /**
@@ -152,6 +152,7 @@ export interface paths {
          *     - `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.
          *     - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
          *     - `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.
+         *     - `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.
          */
         get: operations["getEvents"];
         put?: never;
@@ -283,7 +284,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Start page hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content. */
+        /**
+         * Start page hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.
+         * @description The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code.
+         */
         get: operations["getHome"];
         put?: never;
         post?: never;
@@ -1042,6 +1046,26 @@ export interface paths {
          * @description 400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.
          */
         put: operations["setOwnSidebarOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/home-carousel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the own home carousel choice (D152): mode newest or random, libraryIds the libraries the random selection draws from (duplicates count once, at most 50, each a library the caller sees, not deleting, no clips library; empty or missing = the server default set). Returns the stored choice; the event home-carousel carries it to the user's other clients; GET /users/me returns it as homeCarousel.
+         * @description 400 request.invalid: missing body or mode, a mode other than newest or random, more than 50 distinct libraries or a library the caller cannot pick. A malformed library id gets the framework's 400 without code.
+         */
+        put: operations["setOwnHomeCarousel"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4386,11 +4410,20 @@ export interface components {
             items: components["schemas"]["HistoryEntry"][];
             nextCursor: null | string;
         };
+        HomeCarouselChoice: {
+            mode: string;
+            libraryIds: string[];
+        };
+        HomeCarouselUpdate: {
+            mode?: null | string;
+            libraryIds?: null | string[];
+        };
         HomeHubView: {
             key: string;
             /** Format: uuid */
             libraryId: null | string;
             items: components["schemas"]["ItemCard"][];
+            mode?: null | string;
         };
         HomeView: {
             hubs: components["schemas"]["HomeHubView"][];
@@ -5686,6 +5719,7 @@ export interface components {
             showQuota?: null | components["schemas"]["RequestQuota"];
             sidebarOrder?: null | string[];
             ambientBackdrop?: null | boolean;
+            homeCarousel?: null | components["schemas"]["HomeCarouselChoice"];
         };
         VideoCodecProfile: {
             codec: string;
@@ -6374,7 +6408,9 @@ export interface operations {
     };
     getHome: {
         parameters: {
-            query?: never;
+            query?: {
+                seed?: number | string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8418,6 +8454,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SidebarOrderView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnHomeCarousel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["HomeCarouselUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeCarouselChoice"];
                 };
             };
             /** @description Bad Request */

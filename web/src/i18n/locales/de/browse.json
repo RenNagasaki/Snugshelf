@@ -7,6 +7,7 @@
     "welcome": "Willkommen, {{name}}",
     "empty": "Noch keine Bibliotheken eingerichtet.",
     "stageEyebrow": "Neu auf deinem Regal",
+    "stageEyebrowRandom": "Zufällig aus deinem Regal",
     "details": "Details",
     "remaining_one": "noch {{count}} Min.",
     "remaining_other": "noch {{count}} Min.",
@@ -76,10 +77,19 @@
     "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf deiner Startseite stehen soll.",
     "rearrange": "Regal umräumen",
     "heroOff": "In der Verwaltung für alle ausgeschaltet.",
+    "carousel": {
+      "mode": "Auswahl",
+      "newest": "Neueste",
+      "random": "Zufällig",
+      "shelves": "Aus diesen Regalen",
+      "shelvesHint": "Ist keins angehakt, kommen die Titel aus den Regalen, die der Server für alle vorgibt.",
+      "noShelves": "Noch kein Regal zum Auswählen.",
+      "hiddenHere": "Dieses Fach ist hier ausgeblendet. Deine Auswahl bleibt gespeichert."
+    },
     "items": {
       "featured": {
         "label": "Neu auf deinem Regal",
-        "hint": "Die neuesten Filme und Serien, groß im Wechsel"
+        "hint": "Filme und Serien, groß im Wechsel"
       },
       "continue-watching": {
         "label": "Griffbereit",

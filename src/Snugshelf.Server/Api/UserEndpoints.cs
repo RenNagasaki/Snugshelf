@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
+using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Users;
@@ -57,6 +59,9 @@ public sealed record SidebarOrderInput(IReadOnlyList<string?>? Order);
 /// <summary>The stored sidebar order, empty = default order.</summary>
 public sealed record SidebarOrderView(IReadOnlyList<string> Order);
 
+/// <summary>Body of <c>PUT /users/me/home-carousel</c> (D152): <c>mode</c> required, missing <c>libraryIds</c> = <c>[]</c>.</summary>
+public sealed record HomeCarouselUpdate(string? Mode = null, IReadOnlyList<Guid>? LibraryIds = null);
+
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
 /// <summary>
@@ -86,6 +91,16 @@ public static class UserEndpoints
             .WithName("setOwnSidebarOrder")
             .WithSummary("Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.")
             .WithDescription("400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapPut("/home-carousel", SetHomeCarouselAsync)
+            .WithName("setOwnHomeCarousel")
+            .WithSummary("Replace the own home carousel choice (D152): mode newest or random, libraryIds the libraries the random selection draws from "
+                + "(duplicates count once, at most 50, each a library the caller sees, not deleting, no clips library; empty or missing = the server default "
+                + "set). Returns the stored choice; the event home-carousel carries it to the user's other clients; GET /users/me returns it as homeCarousel.")
+            .WithDescription("400 request.invalid: missing body or mode, a mode other than newest or random, more than 50 distinct libraries or a library "
+                + "the caller cannot pick. A malformed library id gets the framework's 400 without code.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -157,19 +172,34 @@ public static class UserEndpoints
         return AuthEndpoints.ToResult(context, result);
     }
 
-    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetMeAsync(ClaimsPrincipal user, UserAdminService users, CancellationToken cancellationToken) =>
-        SnugshelfClaims.UserId(user) is { } userId && await users.GetOwnAsync(userId, cancellationToken) is { } view
+    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetMeAsync(ClaimsPrincipal user, UserAdminService users, ItemService items,
+        CancellationToken cancellationToken) =>
+        await OwnViewerAsync(user, items, cancellationToken) is { } viewer && await users.GetOwnAsync(viewer.UserId, viewer, cancellationToken) is { } view
             ? TypedResults.Ok(view)
             : ApiProblem.NotSignedIn();
 
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> UpdateMeAsync(OwnUserUpdateRequest request, ClaimsPrincipal user,
-        UserAdminService users, CancellationToken cancellationToken)
+        UserAdminService users, ItemService items, CancellationToken cancellationToken)
     {
-        if (SnugshelfClaims.UserId(user) is not { } userId)
+        if (await OwnViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var result = await users.UpdateOwnPrefsAsync(userId, request.PlaybackPrefs, request.ThemeMusic, request.AmbientBackdrop, cancellationToken);
+        var result = await users.UpdateOwnPrefsAsync(viewer.UserId, viewer, request.PlaybackPrefs, request.ThemeMusic, request.AmbientBackdrop, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
+
+    private static async Task<Results<Ok<HomeCarouselChoice>, ProblemHttpResult>> SetHomeCarouselAsync(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] HomeCarouselUpdate? request, ClaimsPrincipal user,
+        UserAdminService users, ItemService items, CancellationToken cancellationToken)
+    {
+        if (await OwnViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await users.SetOwnHomeCarouselAsync(viewer.UserId, viewer, request?.Mode, request?.LibraryIds, cancellationToken);
+        return result.Value is { } choice ? TypedResults.Ok(choice) : Problem(result);
+    }
+
+    /// <summary>The caller's item view exactly like <c>GET /home</c>: an API key without admin rights sees what <c>/home</c> shows it.</summary>
+    private static async Task<ItemViewer?> OwnViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
 
     private static async Task<Results<Ok<SidebarOrderView>, ProblemHttpResult>> SetSidebarOrderAsync(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SidebarOrderInput? request, ClaimsPrincipal user,

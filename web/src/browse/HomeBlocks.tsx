@@ -11,7 +11,7 @@ import { ItemThemeMusic } from '../ui/ThemeMusic';
 import { isPlayable } from '../player/PlayButton';
 import { formatRuntime, imageOf } from '../item/detail/format';
 import { cardSubtitle } from '../ui/PosterCard';
-import { carouselStep, remainingMinutes } from './home';
+import { carouselStep, remainingMinutes, type CarouselMode } from './home';
 import { HubRow } from './HomeHubs';
 import './browse.css';
 
@@ -22,7 +22,7 @@ function imageOfKinds(detail: ItemDetail | undefined, first: ItemImage['kind'], 
 }
 
 /** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten und Details. Setzt auch den Seitenhintergrund (`home`, D151). */
-function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: string }) {
+function StageSlide({ card, label, eyebrow }: { readonly card: ItemCard; readonly label: string; readonly eyebrow: string }) {
   const { t } = useTranslation();
   const detail = useItemDetail(card.id).data;
   const backdrop = imageOfKinds(detail, 'backdrop', 'thumb');
@@ -38,7 +38,7 @@ function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: 
       <ItemThemeMusic url={detail?.themeUrl} />
       {backdrop !== null && <Image image={backdrop} alt="" ratio="backdrop" sizes="100vw" className="stage-image" />}
       <div className="stage-body">
-        <p className="stage-eyebrow">{t('home.stageEyebrow')}</p>
+        <p className="stage-eyebrow">{eyebrow}</p>
         <h2 id="stage-title" className="stage-title">
           {card.title}
         </h2>
@@ -58,12 +58,13 @@ function StageSlide({ card, label }: { readonly card: ItemCard; readonly label: 
 export const carouselIntervalMs = 30_000;
 
 /**
- * Karussell „Neu auf deinem Regal“ (D121, WAI-ARIA Carousel): die neuesten Filme und Serien, alle 30 s weiter, von Hand
- * per Pfeilen und Punkten. Steht still, solange Maus oder Fokus darauf liegen oder „Anhalten“ gedrückt ist (WCAG 2.2.2).
- * Der Seitenhintergrund folgt der sichtbaren Folie.
+ * Karussell (D121, WAI-ARIA Carousel): die neuesten oder, nach der Wahl der Person auf `/sections`, zufällige Filme und
+ * Serien (D152; Eyebrow und Regionsname folgen `mode`), alle 30 s weiter, von Hand per Pfeilen und Punkten. Steht still,
+ * solange Maus oder Fokus darauf liegen oder „Anhalten“ gedrückt ist (WCAG 2.2.2). Der Seitenhintergrund folgt der Folie.
  */
-export function HomeCarousel({ cards }: { readonly cards: readonly ItemCard[] }) {
+export function HomeCarousel({ cards, mode = 'newest' }: { readonly cards: readonly ItemCard[]; readonly mode?: CarouselMode }) {
   const { t } = useTranslation();
+  const eyebrow = mode === 'random' ? t('home.stageEyebrowRandom') : t('home.stageEyebrow');
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -87,7 +88,7 @@ export function HomeCarousel({ cards }: { readonly cards: readonly ItemCard[] })
     <section
       className="stage"
       aria-roledescription={t('home.carousel')}
-      aria-label={t('home.stageEyebrow')}
+      aria-label={eyebrow}
       onMouseEnter={() => {
         setHovered(true);
       }}
@@ -102,7 +103,7 @@ export function HomeCarousel({ cards }: { readonly cards: readonly ItemCard[] })
       }}
     >
       <div className="stage-live" aria-live={rotating ? 'off' : 'polite'}>
-        <StageSlide key={card.id} card={card} label={label} />
+        <StageSlide key={card.id} card={card} label={label} eyebrow={eyebrow} />
       </div>
       {count > 1 && (
         <div className="stage-controls">

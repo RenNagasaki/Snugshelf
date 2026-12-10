@@ -73,6 +73,17 @@ public sealed class User : Entity, IVersioned
     /// </summary>
     public string? SidebarOrder { get; set; }
 
+    /// <summary>Home carousel shows a seeded random selection instead of the newest titles (D152, API <c>homeCarousel.mode</c>).</summary>
+    public bool HomeCarouselRandom { get; set; }
+
+    /// <summary>
+    /// Libraries the random home carousel draws from (D152), at most <see cref="MaxHomeCarouselLibraries"/>, empty = the
+    /// server default set. Ids of libraries the user no longer sees stay stored and are hidden on reading.
+    /// </summary>
+    public List<Guid> HomeCarouselLibraryIds { get; set; } = [];
+
+    public const int MaxHomeCarouselLibraries = 50;
+
     /// <summary>May create Live TV channels when <c>ServerSettings.LiveTvCreators</c> is <c>AdminsAndAllowed</c>.</summary>
     public bool CanCreateChannels { get; set; }
 

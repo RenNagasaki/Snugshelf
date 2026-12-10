@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
+import { shelfLibraries } from '../browse/carouselChoice';
 import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks';
-import { continueCards, featuredCards, featuredKey, freshHubs, homeShape, namedHubs, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
+import { continueCards, featuredCards, featuredKey, featuredMode, freshHubs, homeShape, namedHubs, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
 import { HomeSkeleton } from '../browse/HomeSkeleton';
 import { HomeHubs } from '../browse/HomeHubs';
 import { homeQuery } from '../browse/queries';
@@ -12,7 +13,7 @@ import type { GridSearch } from '../browse/gridState';
 import { shelfHubs, isShelfOn, useShelves } from '../browse/shelves';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
-import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
+import { useLibraries } from '../ui/libraries';
 import { useMe } from '../ui/me';
 import { forgetHomeBackdrop } from '../ui/PageBackdrop';
 import '../browse/browse.css';
@@ -29,7 +30,7 @@ export function BrowseHomePage() {
   const libraries = useLibraries();
   const appearance = useAppearance();
   const home = useQuery(homeQuery(api));
-  const visible = useMemo(() => (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l)), [libraries.data]);
+  const visible = useMemo(() => shelfLibraries(libraries.data ?? []), [libraries.data]);
   const names = useMemo(() => new Map(visible.map((l) => [l.id, l.name])), [visible]);
   const shelves = useShelves(me.data?.id);
   const loaded = home.data !== undefined && libraries.data !== undefined;
@@ -53,7 +54,7 @@ export function BrowseHomePage() {
       {home.isError && <ErrorText error={home.error} />}
       {libraries.isError && <ErrorText error={libraries.error} />}
       {(home.isPending || libraries.isPending) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
-      <HomeCarousel cards={featured} />
+      <HomeCarousel cards={featured} mode={featuredMode(hubs)} />
       <ContinueWatching cards={continueCards(hubs)} />
       <FreshShelf hubs={freshHubs(hubs)} libraries={names} />
       <HomeHubs hubs={otherHubs(hubs)} libraries={names} />

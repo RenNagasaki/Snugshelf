@@ -104,3 +104,21 @@ describe('home page while the libraries are still loading', () => {
     expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies']);
   });
 });
+
+describe('home carousel label (D152)', () => {
+  const library = { id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null };
+
+  it('follows the mode of the featured hub, with a me that has no homeCarousel', async () => {
+    renderHome([library], [{ key: 'featured', libraryId: null, items: [movie('m1', 'lib-m')], mode: 'random' }]);
+    expect(await screen.findByRole('region', { name: 'Picked from your shelf' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'New on your shelf' })).toBeNull();
+  });
+
+  it('keeps the newest label when the hub carries newest or no mode', async () => {
+    renderHome([library], [{ key: 'featured', libraryId: null, items: [movie('m1', 'lib-m')], mode: 'newest' }]);
+    expect(await screen.findByRole('region', { name: 'New on your shelf' })).toBeDefined();
+    cleanup();
+    renderHome([library], [{ key: 'featured', libraryId: null, items: [movie('m1', 'lib-m')] }]);
+    expect(await screen.findByRole('region', { name: 'New on your shelf' })).toBeDefined();
+  });
+});

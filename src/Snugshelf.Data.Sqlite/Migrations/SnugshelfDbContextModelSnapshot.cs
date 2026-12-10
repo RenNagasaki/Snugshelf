@@ -3152,6 +3152,14 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("HomeCarouselLibraryIds")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("HomeCarouselRandom")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsGuest")
                         .HasColumnType("INTEGER");
 
@@ -3258,6 +3266,8 @@ namespace Snugshelf.Data.Sqlite.Migrations
                             CanRequestAdvanced = false,
                             CreatedAt = 639306432000000000L,
                             Disabled = false,
+                            HomeCarouselLibraryIds = "",
+                            HomeCarouselRandom = false,
                             IsGuest = false,
                             IsSystem = true,
                             Locale = "en",

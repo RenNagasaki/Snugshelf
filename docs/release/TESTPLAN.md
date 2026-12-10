@@ -392,3 +392,21 @@ fields; native apps that do not know the fields ignore them, an old client's `PU
 - [ ] `e2e` green with `backdrop.spec.ts`, `browse.spec.ts` and `a11y.spec.ts`
 - [ ] By hand on `:edge`: after the migration both switches are on, the home backdrop follows the carousel and every existing user still signs in
 - [ ] By hand on `:edge`: with a real library with bright artwork, in dark and in light mode: sidebar entries and the page title stay readable over the backdrop on home, a library page and a detail page; the player pages show no backdrop; switching "Hintergrundbild in der ganzen App" off for the own account and, separately, on the server leaves the backdrop only on home and detail pages
+
+## 21. Random selection in the home carousel (plan `home-random-carousel`, D152)
+
+What goes live on `:edge`: the migration `AddHomeCarouselChoice` (columns `User.HomeCarouselRandom` and
+`User.HomeCarouselLibraryIds`, existing rows `newest` and `""`; after going live reversible only through a restore of a
+backup taken before), `homeCarousel` in `GET /users/me` (and the answer of `PUT /users/me`), `PUT /users/me/home-carousel`,
+`mode` on the `featured` hub and `?seed` on `GET /home`, the client event `home-carousel`, and the WebUI choice on
+`/sections`. Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI sends no seed, so
+in random mode its carousel reshuffles on every refetch until it reloads (accepted); old clients never send
+`homeCarousel`, so nothing is reset; a client that does not know `mode` keeps its newest label; native apps ignore the
+unknown event.
+
+- [ ] `HomeCarouselChoiceTests`, `HomeTests` green on both providers (CI `test:server:pg18`), `RandomPickTests`, `EventHubTests`, `EventFormatTests` green
+- [ ] `BrowseBenchmark` random carousel hub p95 < 70 ms on both providers in the reference environment (`tools/bench.sh`)
+- [ ] `e2e` green with `home-random.spec.ts`, `browse.spec.ts`, `backdrop.spec.ts` and `appearance.spec.ts`
+- [ ] By hand on `:edge`: after the migration every existing user still signs in and the carousel still shows the newest titles
+- [ ] By hand on `:edge`: switch to random with one library ticked: the carousel shows only its titles, a reload draws a new selection, a scan that adds titles changes at most one slot without a reload
+- [ ] By hand on `:edge`: a second device follows the new choice without a reload; with no library ticked the carousel draws from the libraries the server shows in it

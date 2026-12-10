@@ -4,10 +4,17 @@ import { itemKeys } from '../ui/items';
 import { libraryQuery, librariesQuery } from '../ui/libraries';
 import { meQuery } from '../ui/me';
 import { facetQuery, pageSize, topKind, type GridSearch } from './gridState';
+import { homeSeed } from './homeSeed';
 
-/** Abfragen der Startseite und des Rasters für Hook und Loader (D128), Schlüssel aus `itemKeys`. */
+/**
+ * Abfragen der Startseite und des Rasters für Hook und Loader (D128), Schlüssel aus `itemKeys`. The home seed (D152)
+ * stays out of the key, so the item events still invalidate it.
+ */
 export function homeQuery(api: ApiClient) {
-  return queryOptions({ queryKey: itemKeys.home(), queryFn: async () => unwrap(await api.GET('/api/v1/home')) });
+  return queryOptions({
+    queryKey: itemKeys.home(),
+    queryFn: async () => unwrap(await api.GET('/api/v1/home', { params: { query: { seed: homeSeed() } } })),
+  });
 }
 
 type GridKind = ReturnType<typeof topKind> | undefined;

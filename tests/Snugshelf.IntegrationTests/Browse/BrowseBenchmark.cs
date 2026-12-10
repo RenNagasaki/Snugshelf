@@ -1,14 +1,19 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Data;
+using Snugshelf.Data.Home;
 using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Browse;
 
@@ -20,6 +25,14 @@ namespace Snugshelf.IntegrationTests.Browse;
 public sealed class BrowseBenchmark(PostgresFixture postgres)
 {
     private const int Movies = 50_000;
+
+    private const int Shows = 1_000;
+
+    private const int SeasonsPerShow = 2;
+
+    private const int EpisodesPerSeason = 10;
+
+    private const int Rounds = 50;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -101,5 +114,91 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
                 + $"page 5 {Bench.Ms(later.Elapsed.TotalMilliseconds)}, facets {Bench.Ms(facets.Elapsed.TotalMilliseconds)} ({counts.Total} hits)");
         }
         await Bench.ReportAsync($"Browse {kind}: {Movies} movies seeded in {Bench.S(seed.Elapsed)}; " + string.Join("; ", lines));
+        await RandomCarouselAsync(host, kind, library.Id, user);
+    }
+
+    /// <summary>
+    /// Random home carousel (D152) over the 50,000 movies plus a series library (shows, seasons, episodes, the series
+    /// EXISTS of the candidate query): the hub, its parts and the whole <c>GET /home</c>, a new seed per round. Target hub
+    /// p95 &lt; 70 ms on both providers.
+    /// </summary>
+    private static async Task RandomCarouselAsync(ItemHost host, DatabaseKind kind, Guid movies, Guid user)
+    {
+        var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
+        var added = BrowseSeed.Base;
+        for (var batch = 0; batch < Shows; batch += 500)
+        {
+            await using var db = await host.ContextAsync();
+            db.ChangeTracker.AutoDetectChangesEnabled = false;
+            for (var n = batch; n < batch + 500; n++)
+            {
+                var title = $"Show {n.ToString(CultureInfo.InvariantCulture)}";
+                var show = new Item { LibraryId = shows.Id, Kind = ItemKind.Show, Title = title, SortTitle = title, AddedAt = added, CreatedAt = added, UpdatedAt = added };
+                db.Items.Add(show);
+                for (var s = 1; s <= SeasonsPerShow; s++)
+                {
+                    var season = new Item { LibraryId = shows.Id, Kind = ItemKind.Season, ParentId = show.Id, IndexNumber = s, Title = $"S{s}", SortTitle = $"S{s}", AddedAt = added, CreatedAt = added, UpdatedAt = added };
+                    db.Items.Add(season);
+                    for (var e = 1; e <= EpisodesPerSeason; e++)
+                        db.Items.Add(new Item { LibraryId = shows.Id, Kind = ItemKind.Episode, ParentId = season.Id, IndexNumber = e, Title = $"E{e}", SortTitle = $"E{e}", AddedAt = added, CreatedAt = added, UpdatedAt = added });
+                }
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+        await host.Host.Services.GetRequiredService<IDatabaseProvider>().CreateMaintenance().RunAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { movies, shows.Id } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/users/me/home-carousel", new { mode = "random", libraryIds = new[] { movies, shows.Id } }, user)).StatusCode);
+        var viewer = (await host.Host.Services.GetRequiredService<IItemVisibilityCache>().GetViewerAsync(user, Ct))!;
+        var hub = new FeaturedHub();
+
+        var hubTimes = new List<double>();
+        var homeTimes = new List<double>();
+        var movieTimes = new List<double>();
+        var showTimes = new List<double>();
+        var pickTimes = new List<double>();
+        for (var round = -3; round < Rounds; round++)
+        {
+            await using (var db = await host.ContextAsync())
+            {
+                var part = Stopwatch.StartNew();
+                var movieIds = await FeaturedHub.MovieCandidatesAsync(db, viewer, [movies, shows.Id], Ct);
+                var movieMs = part.Elapsed.TotalMilliseconds;
+                part.Restart();
+                var showIds = await FeaturedHub.ShowCandidatesAsync(db, viewer, [movies, shows.Id], Ct);
+                var showMs = part.Elapsed.TotalMilliseconds;
+                part.Restart();
+                RandomPick.Take([.. movieIds, .. showIds], FeaturedHub.Limit, round);
+                var pickMs = part.Elapsed.TotalMilliseconds;
+                if (round >= 0)
+                {
+                    movieTimes.Add(movieMs);
+                    showTimes.Add(showMs);
+                    pickTimes.Add(pickMs);
+                }
+            }
+            await using (var db = await host.ContextAsync())
+            {
+                var watch = Stopwatch.StartNew();
+                var result = await hub.GetAsync(db, viewer, new HomeContext(DateTimeOffset.UtcNow, HomeEndpoints.HubLimit, round), Ct);
+                watch.Stop();
+                Assert.Equal(FeaturedHub.Limit, Assert.Single(result).ItemIds.Count);
+                if (round >= 0)
+                    hubTimes.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            var home = Stopwatch.StartNew();
+            await host.ReadAsync<HomeView>(await host.SendAsync(HttpMethod.Get, $"/home?seed={round}", userId: user));
+            home.Stop();
+            if (round >= 0)
+                homeTimes.Add(home.Elapsed.TotalMilliseconds);
+        }
+        int candidates;
+        await using (var db = await host.ContextAsync())
+            candidates = (await FeaturedHub.CandidatesAsync(db, viewer, [movies, shows.Id], Ct)).Count;
+        Assert.Equal(Movies + Shows, candidates);
+        await Bench.ReportAsync($"Random carousel {kind}: {candidates} candidates ({Movies} movies, {Shows} shows with {Shows * SeasonsPerShow * EpisodesPerSeason} episodes), "
+            + $"{Rounds} seeds: hub p50 {Bench.Ms(Bench.Percentile(hubTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(hubTimes, 95))}; "
+            + $"GET /home p50 {Bench.Ms(Bench.Percentile(homeTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(homeTimes, 95))}; "
+            + $"parts p95: movies {Bench.Ms(Bench.Percentile(movieTimes, 95))}, series {Bench.Ms(Bench.Percentile(showTimes, 95))}, "
+            + $"pick {Bench.Ms(Bench.Percentile(pickTimes, 95))}");
     }
 }

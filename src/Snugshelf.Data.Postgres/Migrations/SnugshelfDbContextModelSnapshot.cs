@@ -3179,6 +3179,14 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
 
+                    b.Property<string>("HomeCarouselLibraryIds")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("HomeCarouselRandom")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsGuest")
                         .HasColumnType("boolean");
 
@@ -3285,6 +3293,8 @@ namespace Snugshelf.Data.Postgres.Migrations
                             CanRequestAdvanced = false,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 19, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Disabled = false,
+                            HomeCarouselLibraryIds = "",
+                            HomeCarouselRandom = false,
                             IsGuest = false,
                             IsSystem = true,
                             Locale = "en",

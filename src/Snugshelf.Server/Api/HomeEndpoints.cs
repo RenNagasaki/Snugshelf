@@ -9,8 +9,11 @@ using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Api;
 
-/// <summary>Ein Hub der Startseite: Titel übersetzt der Client über <c>browse.hubs.&lt;key&gt;</c> (mit Bibliotheksname).</summary>
-public sealed record HomeHubView(string Key, Guid? LibraryId, IReadOnlyList<ItemCard> Items);
+/// <summary>
+/// Ein Hub der Startseite: Titel übersetzt der Client über <c>browse.hubs.&lt;key&gt;</c> (mit Bibliotheksname).
+/// <see cref="Mode"/> only on <c>featured</c>: <c>newest</c> or <c>random</c> (D152).
+/// </summary>
+public sealed record HomeHubView(string Key, Guid? LibraryId, IReadOnlyList<ItemCard> Items, string? Mode = null);
 
 public sealed record HomeView(IReadOnlyList<HomeHubView> Hubs);
 
@@ -31,6 +34,9 @@ public static class HomeEndpoints
             .WithTags("Home")
             .WithName("getHome")
             .WithSummary("Start page hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.")
+            .WithDescription("The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the "
+                + "random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws "
+                + "one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code.")
             .RequireAuthorization()
             .Produces<HomeView>()
             .Produces(StatusCodes.Status304NotModified)
@@ -40,12 +46,12 @@ public static class HomeEndpoints
 
     private static async Task<Results<Ok<HomeView>, StatusCodeHttpResult, ProblemHttpResult>> Home(
         HttpContext context, ClaimsPrincipal user, ItemService service, IEnumerable<IHomeHub> hubs, IDbContextFactory<SnugshelfDbContext> contexts,
-        TimeProvider time, CancellationToken cancellationToken)
+        TimeProvider time, IHomeSeedSource seeds, CancellationToken cancellationToken, int? seed = null)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await service.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var home = new HomeContext(time.GetUtcNow(), HubLimit);
+        var home = new HomeContext(time.GetUtcNow(), HubLimit, seed ?? seeds.Next());
         var results = new List<HomeHubResult>();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {
@@ -54,7 +60,7 @@ public static class HomeEndpoints
         }
         var cards = (await service.CardsAsync(viewer, [.. results.SelectMany(r => r.ItemIds)], cancellationToken)).ToDictionary(c => c.Id);
         var view = new HomeView([.. results
-            .Select(r => new HomeHubView(r.Key, r.LibraryId, [.. r.ItemIds.Distinct().Where(cards.ContainsKey).Select(id => cards[id])]))
+            .Select(r => new HomeHubView(r.Key, r.LibraryId, [.. r.ItemIds.Distinct().Where(cards.ContainsKey).Select(id => cards[id])], r.Mode))
             .Where(h => h.Items.Count > 0)]);
         return ImageEtag.OkOrNotModified(context, view).Result switch
         {

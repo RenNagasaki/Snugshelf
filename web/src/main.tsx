@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { createApiClient } from './api/client';
+import { bindHomeCarouselEvents } from './browse/carouselChoice';
 import { ServicesProvider, type AppServices } from './app/context';
 import { bindServerUpdate } from './app/serverUpdate';
 import { takeCodeFromLocation } from './auth/fragment';
@@ -45,6 +46,7 @@ events.subscribe((event) => {
 // item, item-merged, item-state, library-changed → Cache der Item-Abfragen (ui/items.ts).
 bindItemEvents(events, queryClient);
 bindSidebarEvents(events, queryClient);
+bindHomeCarouselEvents(events, queryClient);
 
 // Abgemeldet: nichts aus dem Cache eines anderen Users zeigen.
 session.subscribe(() => {

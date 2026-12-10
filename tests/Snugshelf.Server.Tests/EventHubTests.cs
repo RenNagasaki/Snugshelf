@@ -223,6 +223,7 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.Channel, true, false)]
     [InlineData(ClientEventTypes.RequestChanged, true, false)]
     [InlineData(ClientEventTypes.SidebarOrder, true, false)]
+    [InlineData(ClientEventTypes.HomeCarousel, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -347,6 +348,14 @@ public sealed class ItemEventVisibilityTests
         Assert.True(_visibility.CanSee(User, new SidebarOrderChangedEvent(User.UserId, ["home"])));
         Assert.False(_visibility.CanSee(Admin, new SidebarOrderChangedEvent(User.UserId, ["home"])));
         Assert.False(_visibility.CanSee(User, new SidebarOrderChangedEvent(Guid.CreateVersion7(), ["home"])));
+    }
+
+    [Fact]
+    public void The_home_carousel_choice_goes_only_to_its_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new HomeCarouselChangedEvent(User.UserId, "random", [])));
+        Assert.False(_visibility.CanSee(Admin, new HomeCarouselChangedEvent(User.UserId, "random", [])));
+        Assert.False(_visibility.CanSee(User, new HomeCarouselChangedEvent(Guid.CreateVersion7(), "newest", [])));
     }
 }
 

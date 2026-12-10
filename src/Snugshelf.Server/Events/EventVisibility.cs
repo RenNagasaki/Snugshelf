@@ -43,6 +43,7 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
                 ? subscriber.IsAdmin ? channel.Change != ChannelChange.Removed || channel.Audience is null : CanSeeChannel(subscriber, channel)
                 : subscriber.IsAdmin,
             ClientEventTypes.SidebarOrder => clientEvent is SidebarOrderChangedEvent order ? order.UserId == subscriber.UserId : subscriber.IsAdmin,
+            ClientEventTypes.HomeCarousel => clientEvent is HomeCarouselChangedEvent carousel ? carousel.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.RequestChanged => subscriber.IsAdmin || (clientEvent is RequestChangedClientEvent request && request.UserId == subscriber.UserId),
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => false,

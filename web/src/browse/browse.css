@@ -30,6 +30,27 @@
   padding: var(--space-3) var(--space-5);
 }
 
+/* Carousel selection (D152) below the switch of its section. */
+.carousel-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.carousel-choice fieldset {
+  margin: 0;
+  min-width: 0;
+}
+
+.carousel-choice legend {
+  font-weight: 600;
+}
+
+.carousel-choice p {
+  margin: 0;
+}
+
 .home-welcome {
   margin: 0;
   font-size: 1.125rem;

@@ -7,6 +7,7 @@
     "welcome": "Welcome, {{name}}",
     "empty": "No libraries set up yet.",
     "stageEyebrow": "New on your shelf",
+    "stageEyebrowRandom": "Picked from your shelf",
     "details": "Details",
     "remaining_one": "{{count}} min left",
     "remaining_other": "{{count}} min left",
@@ -76,10 +77,19 @@
     "lead": "Each section is its own block. Pick what goes on your home page.",
     "rearrange": "Rearrange shelf",
     "heroOff": "Turned off for everyone in the admin settings.",
+    "carousel": {
+      "mode": "Selection",
+      "newest": "Newest",
+      "random": "Random",
+      "shelves": "From these shelves",
+      "shelvesHint": "With none ticked, the titles come from the shelves the server sets for everyone.",
+      "noShelves": "No shelves to pick from yet.",
+      "hiddenHere": "This section is hidden here. Your selection stays saved."
+    },
     "items": {
       "featured": {
         "label": "New on your shelf",
-        "hint": "The newest movies and shows, large and rotating"
+        "hint": "Movies and shows, large and rotating"
       },
       "continue-watching": {
         "label": "Within reach",

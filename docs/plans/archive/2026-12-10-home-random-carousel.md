@@ -1,9 +1,9 @@
 ---
 title: "Home F: random selection in the home carousel"
-status: active
+status: done
 roadmap: "Home F, random carousel: instead of the newest titles (\"Neu auf deinem Regal\") the home carousel can show a random selection (new on every reload) from libraries the user picks; stored per user on the server, synced across devices (developer decision 2026-12-10) (2026-12-09)"
 roadmap_reason: 
-claims: [src/Snugshelf.Core/Entities/User.cs, src/Snugshelf.Core/Events/UserEvents.cs, src/Snugshelf.Core/Events/IClientEvent.cs, src/Snugshelf.Data/Configurations/AuthConfigurations.cs, src/Snugshelf.Data/Home/**, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Metadata/Home/**, src/Snugshelf.Metadata/MetadataModule.cs, src/Snugshelf.Metadata/Items/CLAUDE.md, src/Snugshelf.Server/Users/**, src/Snugshelf.Server/Api/UserEndpoints.cs, src/Snugshelf.Server/Api/HomeEndpoints.cs, src/Snugshelf.Server/Events/EventStreamEndpoints.cs, src/Snugshelf.Server/Events/EventVisibility.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.IntegrationTests/Home/**, tests/Snugshelf.IntegrationTests/Browse/BrowseBenchmark.cs, tests/Snugshelf.Metadata.Tests/Home/**, tests/Snugshelf.Server.Tests/EventHubTests.cs, tests/Snugshelf.Server.Tests/EventFormatTests.cs, docs/api/openapi.json, web/src/api/schema.gen.ts, docs/features/DATA_MODEL.md, docs/OPEN_QUESTIONS.md, docs/ARCHITECTURE.md, docs/release/TESTPLAN.md, docs/ROADMAP.md, web/src/browse/**, web/src/pages/sections.tsx, web/src/pages/sections.test.tsx, web/src/pages/browse.tsx, web/src/pages/browse.test.tsx, web/src/i18n/locales/**, web/e2e/home-random.spec.ts, web/e2e/fixtures/media/home-random/**, web/playwright.config.ts, web/e2e/CLAUDE.md, web/src/main.tsx, docs/sprache.md]
+claims: [src/Snugshelf.Core/Entities/User.cs, src/Snugshelf.Core/Events/UserEvents.cs, src/Snugshelf.Core/Events/IClientEvent.cs, src/Snugshelf.Data/Configurations/AuthConfigurations.cs, src/Snugshelf.Data/Home/**, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Metadata/Home/**, src/Snugshelf.Metadata/MetadataModule.cs, src/Snugshelf.Metadata/Items/CLAUDE.md, src/Snugshelf.Server/Users/**, src/Snugshelf.Server/Api/UserEndpoints.cs, src/Snugshelf.Server/Api/HomeEndpoints.cs, src/Snugshelf.Server/Events/EventStreamEndpoints.cs, src/Snugshelf.Server/Events/EventVisibility.cs, src/Snugshelf.Server/CLAUDE.md, tests/Snugshelf.IntegrationTests/Home/**, tests/Snugshelf.IntegrationTests/Browse/BrowseBenchmark.cs, tests/Snugshelf.Metadata.Tests/Home/**, tests/Snugshelf.Server.Tests/EventHubTests.cs, tests/Snugshelf.Server.Tests/EventFormatTests.cs, docs/api/openapi.json, web/src/api/schema.gen.ts, docs/features/DATA_MODEL.md, docs/OPEN_QUESTIONS.md, docs/ARCHITECTURE.md, docs/release/TESTPLAN.md, docs/ROADMAP.md, web/src/browse/**, web/src/pages/sections.tsx, web/src/pages/sections.test.tsx, web/src/pages/browse.tsx, web/src/pages/browse.test.tsx, web/src/i18n/locales/**, web/e2e/home-random.spec.ts, web/e2e/fixtures/media/home-random/**, web/playwright.config.ts, web/e2e/CLAUDE.md, web/src/main.tsx, docs/sprache.md, src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs, src/Snugshelf.Data/Configurations/GuidListConversion.cs, web/src/pages/account.test.tsx, src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs]
 shared: []
 depends_on: []
 migrations: true
@@ -61,6 +61,10 @@ Work package: [2026-12-10-home-random-carousel](../workpackages/2026-12-10-home-
 - `web/e2e/CLAUDE.md`
 - `web/src/main.tsx`
 - `docs/sprache.md`
+- `src/Snugshelf.Data/Configurations/ServerSettingsConfiguration.cs`
+- `src/Snugshelf.Data/Configurations/GuidListConversion.cs`
+- `web/src/pages/account.test.tsx`
+- `src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs`
 
 Changes migrations: only one claimed plan with migrations at a time.
 

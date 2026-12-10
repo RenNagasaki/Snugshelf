@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
@@ -14,10 +13,7 @@ internal sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Ser
         builder.Property(s => s.MetadataLanguage).HasMaxLength(MetadataLanguages.MaxLength);
         builder.Property(s => s.LiveTvCreators).HasConversion<string>().HasMaxLength(16);
         builder.Property(s => s.LiveTvDefaultPlayback).HasConversion<string>().HasMaxLength(16);
-        builder.Property(s => s.FeaturedLibraryIds).HasMaxLength(8000).HasConversion(
-            ids => string.Join(',', ids),
-            text => text.Length == 0 ? new List<Guid>() : text.Split(',', StringSplitOptions.None).Select(Guid.Parse).ToList(),
-            new ValueComparer<List<Guid>>((a, b) => a!.SequenceEqual(b!), ids => ids.Aggregate(0, (hash, id) => HashCode.Combine(hash, id)), ids => ids.ToList()));
+        builder.Property(s => s.FeaturedLibraryIds).HasGuidListConversion(8000);
         builder.HasData(new ServerSettings
         {
             Id = ServerSettings.SingletonId,
