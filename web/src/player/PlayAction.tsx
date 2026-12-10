@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
-import { Icon, iconPaths } from '../ui/icons';
 import { PlayButton } from './PlayButton';
 import './player.css';
 
@@ -30,8 +29,6 @@ export function CardPlayAction({ card }: CardSlotProps) {
   if (auth.status !== 'signedIn') return null;
   const label = t('player.playTitle', { title: card.title });
   return (
-    <PlayButton id={card.id} kind={card.kind} className="card-action" label={label}>
-      <Icon d={iconPaths.play} size={18} filled />
-    </PlayButton>
+    <PlayButton id={card.id} kind={card.kind} icon="play" className="card-action" label={label} size={18} filled tipAlign="start" />
   );
 }

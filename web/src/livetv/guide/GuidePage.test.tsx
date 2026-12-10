@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../../i18n';
 import type { GuideChannel, ProgramView } from '../model';
-import { json, problem, renderLiveTv, route, type Call } from '../testHarness';
+import { iconPaths } from '../../ui/icons';
+import { iconShape, json, problem, renderLiveTv, route, type Call } from '../testHarness';
 import { formatTime } from '../time';
 import { GuidePage } from './GuidePage';
 
@@ -81,7 +82,7 @@ describe('Guide /livetv/guide', () => {
     if (manage) {
       const link = await screen.findByRole('link', { name: 'Manage channels' });
       expect(link.getAttribute('href')).toBe('/livetv/channels');
-      expect(link.classList.contains('icon-button')).toBe(true);
+      expect(iconShape(link)).toEqual({ text: '', d: iconPaths.sliders });
     } else {
       await waitFor(() => {
         expect(asked.size).toBe(4);
@@ -96,6 +97,8 @@ describe('Guide /livetv/guide', () => {
     await screen.findByRole('link', { name: name('News', '10:05', '10:30') });
     expect(lastWindow(calls)).toEqual(['2026-06-01T10:00:00.000Z', '2026-06-01T16:00:00.000Z']);
 
+    expect(iconShape(screen.getByRole('button', { name: 'Earlier' }))).toEqual({ text: '', d: iconPaths.previous });
+    expect(iconShape(screen.getByRole('button', { name: 'Later' }))).toEqual({ text: '', d: iconPaths.next });
     fireEvent.click(screen.getByRole('button', { name: 'Later' }));
     await waitFor(() => {
       expect(lastWindow(calls)).toEqual(['2026-06-01T13:00:00.000Z', '2026-06-01T19:00:00.000Z']);

@@ -10,8 +10,10 @@ import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { PlayerPage } from '../pages/player';
 import { collectSlots, ItemSlotsContext, type ItemSlotProps } from '../item/slots';
-import type { ItemDetail } from '../ui/items';
-import { PlayAction, isPlayable } from './PlayAction';
+import { iconPaths } from '../ui/icons';
+import type { ItemCard, ItemDetail } from '../ui/items';
+import { CardPlayAction, PlayAction, isPlayable } from './PlayAction';
+import { controlIcons } from './PlayerControls';
 import { clampSeek, formatClock } from './mediaState';
 import { startProgressReporter, secondsToTicks, type ProgressReason } from './progress';
 
@@ -188,6 +190,18 @@ describe('PlayAction und PlayerPage', () => {
     expect(second.state.location.pathname).toBe('/item/item-1');
   });
 
+  it('Karte: Abspielen als Symbol, Film als Link und Serie als Knopf, Name wie bisher', async () => {
+    const card = (kind: ItemDetail['kind']) => ({ id: 'item-1', title: 'Big Buck Bunny', kind }) as unknown as ItemCard;
+    const look = (element: HTMLElement) => [element.className, element.textContent, element.getAttribute('data-tip'), element.querySelector('path')?.getAttribute('d')];
+    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => <CardPlayAction card={card('movie')} />);
+    const link = await screen.findByRole('link', { name: 'Play Big Buck Bunny' });
+    expect(link.getAttribute('href')).toBe('/play/item-1');
+    expect(look(link)).toEqual(['icon-button card-action', '', 'Play Big Buck Bunny', iconPaths.play]);
+    cleanup();
+    renderRoutes(services(() => json({ itemId: 'e-5' }), signedIn), '/item/item-1', () => <CardPlayAction card={card('show')} />);
+    expect(look(await screen.findByRole('button', { name: 'Play Big Buck Bunny' }))).toEqual(['icon-button card-action', '', 'Play Big Buck Bunny', iconPaths.play]);
+  });
+
   it('Seite: Titel, decide mit Profil und UI-Sprache, Direct Play mit Untertitel, beim Verlassen letzter Progress und DELETE', async () => {
     const calls: { method: string; path: string; body: unknown }[] = [];
     const decision = {
@@ -226,7 +240,10 @@ describe('PlayAction und PlayerPage', () => {
     const loadHls = vi.fn();
     renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={loadHls} />);
     expect(await screen.findByRole('heading', { name: 'Playing Big Buck Bunny' })).toBeDefined();
-    expect((await screen.findByRole('link', { name: 'Back to details' })).getAttribute('href')).toBe('/item/item-1');
+    const back = await screen.findByRole('link', { name: 'Back to details' });
+    expect(back.getAttribute('href')).toBe('/item/item-1');
+    expect([back.className, back.textContent, back.getAttribute('data-tip'), back.getAttribute('data-tip-pos'), back.hasAttribute('title')]).toEqual(['icon-button player-icon player-back', '', 'Back to details', 'below', false]);
+    expect(back.querySelector('path')?.getAttribute('d')).toBe(iconPaths.previous);
     await screen.findByText('Playback: Direct Play');
     const decide = calls.find((c) => c.path === '/api/v1/playback/decide')?.body as Record<string, unknown>;
     expect(decide.itemId).toBe('item-1');
@@ -316,7 +333,10 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     renderPlayer(item('movie'));
     const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
     expect(stage.className).toBe('player-stage player-stage--page');
-    expect(screen.getByRole('button', { name: 'In page' }).getAttribute('aria-pressed')).toBe('true');
+    const inPage = screen.getByRole('button', { name: 'In page' });
+    expect([inPage.className, inPage.textContent, inPage.getAttribute('data-tip'), inPage.getAttribute('aria-pressed'), inPage.hasAttribute('title')]).toEqual(['icon-button player-icon', '', 'In page', 'true', false]);
+    expect(inPage.querySelector('path')?.getAttribute('d')).toBe(controlIcons.page);
+    expect(screen.getByRole('button', { name: 'Full screen' }).getAttribute('data-tip-align')).toBe('end');
 
     fireEvent.click(screen.getByRole('button', { name: 'Browser window' }));
     expect(stage.className).toBe('player-stage player-stage--window');

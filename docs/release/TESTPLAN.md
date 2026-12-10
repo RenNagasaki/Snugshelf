@@ -410,3 +410,17 @@ unknown event.
 - [ ] By hand on `:edge`: after the migration every existing user still signs in and the carousel still shows the newest titles
 - [ ] By hand on `:edge`: switch to random with one library ticked: the carousel shows only its titles, a reload draws a new selection, a scan that adds titles changes at most one slot without a reload
 - [ ] By hand on `:edge`: a second device follows the new choice without a reload; with no library ticked the carousel draws from the libraries the server shows in it
+
+## 22. Icon buttons (plan `look-icon-buttons`, D153)
+
+What goes live on `:edge`: WebUI only. Repeated row, toolbar and card actions show an icon; the former text is the
+accessible name and the tooltip (hover after 0.25 s on devices with hover, at once on keyboard focus). Every icon button
+is at least 44 px, the home carousel pause too. No API, schema or migration change. Mixed states: the WebUI comes with
+the same image as the API; a tab still on the old WebUI keeps its text buttons until it reloads; native apps are not
+affected.
+
+- [ ] `npm run test` green with `ui/IconButton.test.tsx`, `ui/iconButtonProblems.test.ts`, `ui/ConfirmButton.test.tsx`
+- [ ] `e2e` green on all projects (`prefix-*` and `lan-*`); `expectNoAxeViolations` checks every visible icon button (name equals tooltip, no visible text, one hidden svg, at least 44 px)
+- [ ] By hand on `:edge` at 390 and 1440 px: tooltips on hover and on Tab focus, not clipped, no horizontal scroll on home (rows, carousel), a detail page, the player (window and page view), the sidebar (desktop and the 390 px panel), the gallery, the metadata dialog, libraries, users, a playlist and the schedule editor
+- [ ] By hand on `:edge`: watched, favorites and to-watch shelf show their pressed look on the detail page and on cards; a grid card at 390 px holds its three 44 px card actions
+- [ ] By hand on `:edge` with a screen reader: icon buttons announce their old names; the live TV filler preset editor and the audio pin dialog open with focus on the close button at the top

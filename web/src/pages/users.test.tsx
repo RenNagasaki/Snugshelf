@@ -7,7 +7,11 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { AdminUsersPage, quotaPatch } from './users';
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const problem = (status: number, code: string) =>
@@ -86,6 +90,7 @@ describe('May create channels (M6)', () => {
     renderUsers(usersApi(fake, 'adminsAndAllowed'));
 
     const row = await rowOf('alice');
+    expect(look(within(row).getByRole('button', { name: 'Delete' }))).toEqual(['', iconPaths.trash]);
     const toggle = within(row).getByRole<HTMLInputElement>('switch', { name: 'May create channels' });
     expect(toggle.checked).toBe(false);
 

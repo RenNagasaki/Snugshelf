@@ -9,6 +9,7 @@ import type { AuthSession } from '../../auth/session';
 import type { EventHub } from '../../events/eventHub';
 import type { ServerEvent } from '../../events/sse';
 import { initI18n } from '../../i18n';
+import { iconPaths } from '../icons';
 import { bindSidebarEvents, remember, saveDelayMs } from './api';
 import type { SidebarLink } from './order';
 import { SidebarList } from './SidebarList';
@@ -137,7 +138,15 @@ describe('SidebarList', () => {
 
   it('move buttons are disabled at the ends, and focus moves to the other one when a move reaches an end', async () => {
     renderList();
+    const look = (name: string) => {
+      const button = screen.getByRole('button', { name });
+      return [button.textContent, button.getAttribute('data-tip'), button.getAttribute('data-tip-pos'), button.querySelector('path')?.getAttribute('d')];
+    };
+    await screen.findByRole('button', { name: 'Customize sidebar' });
+    expect(look('Customize sidebar')).toEqual(['', 'Customize sidebar', 'below', iconPaths.edit]);
     await reorderMode();
+    expect(look('Move Browse up')).toEqual(['', 'Move Browse up', 'below', iconPaths.up]);
+    expect(look('Move Browse down')).toEqual(['', 'Move Browse down', 'below', iconPaths.down]);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Move For you up' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Move Playlists down' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Move Browse up' }));

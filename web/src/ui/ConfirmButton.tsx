@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from './IconButton';
+import type { IconName } from './icons';
 
 /**
  * Destructive action in two steps (no `window.confirm`, CSP): the first click shows the optional `question`, the
  * confirm button and a cancel button in place. `label` names the target for screen readers when `text` alone is
- * ambiguous (one button per table row). `busy` locks the confirm button while the request runs.
+ * ambiguous (one button per table row). `busy` locks the confirm button while the request runs. With `icon` the first
+ * step is an icon button named `label ?? text`; `tip` and `tipAlign` place its tooltip.
  */
 export function ConfirmButton({
   text,
@@ -13,6 +16,9 @@ export function ConfirmButton({
   confirmLabel,
   busy,
   onConfirm,
+  icon,
+  tip,
+  tipAlign,
 }: {
   readonly text: string;
   readonly label?: string;
@@ -20,14 +26,31 @@ export function ConfirmButton({
   readonly confirmLabel: string;
   readonly busy: boolean;
   readonly onConfirm: () => void;
+  readonly icon?: IconName;
+  readonly tip?: 'above' | 'below';
+  readonly tipAlign?: 'start' | 'end';
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (asking || !refocus.current) return;
+    refocus.current = false;
+    trigger.current?.focus();
+  }, [asking]);
+  const back = () => {
+    refocus.current = true;
+    setAsking(false);
+  };
   if (!asking) {
-    return (
-      <button type="button" className="danger" aria-label={label} onClick={() => { setAsking(true); }}>
+    const ask = () => { setAsking(true); };
+    return icon === undefined ? (
+      <button ref={trigger} type="button" className="danger" aria-label={label} onClick={ask}>
         {text}
       </button>
+    ) : (
+      <IconButton ref={trigger} icon={icon} tone="danger" label={label ?? text} tip={tip} tipAlign={tipAlign} onClick={ask} />
     );
   }
   return (
@@ -38,13 +61,13 @@ export function ConfirmButton({
         className="danger"
         disabled={busy}
         onClick={() => {
-          setAsking(false);
+          back();
           onConfirm();
         }}
       >
         {confirmLabel}
       </button>
-      <button type="button" onClick={() => { setAsking(false); }}>
+      <button type="button" onClick={back}>
         {t('actions.cancel')}
       </button>
     </span>

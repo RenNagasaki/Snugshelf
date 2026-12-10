@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDebounced } from '../../ui/debounce';
 import { ErrorText } from '../../ui/forms';
+import { IconButton } from '../../ui/IconButton';
 import { useAudioPins, useClips, useDeleteAudioPin } from '../api';
 import { audioTrackLabel, AudioTrackPicker } from '../audio/AudioTrackPicker';
 import { useFocusReturn } from '../audio/focusReturn';
@@ -76,6 +77,7 @@ function AddPin({ channelId, onDone }: { readonly channelId: string; readonly on
   const [item, setItem] = useState<Pick | null>(null);
   return (
     <div className="livetv-audio-add">
+      <IconButton icon="cross" className="livetv-audio-close" label={t('livetv.audio.close')} tip="below" tipAlign="end" onClick={onDone} />
       {item === null ? (
         <ItemPicker onPick={setItem} />
       ) : (
@@ -89,11 +91,6 @@ function AddPin({ channelId, onDone }: { readonly channelId: string; readonly on
           <AudioTrackPicker channelId={channelId} itemId={item.id} />
         </>
       )}
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          {t('livetv.audio.close')}
-        </button>
-      </div>
     </div>
   );
 }
@@ -130,15 +127,15 @@ export function AudioPins({ channelId }: { readonly channelId: string }) {
                   <span>{audioTrackLabel({ language: pin.language, title: pin.trackTitle, codec: null, channels: pin.channels }, t, i18n.language)}</span>
                   {pin.matched === false && <p className="livetv-warning">{t('livetv.audio.unmatched')}</p>}
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  icon="cross"
+                  label={t('livetv.audio.remove', { title })}
+                  tipAlign="end"
                   disabled={remove.isPending}
                   onClick={() => {
                     remove.mutate({ id: channelId, itemId: pin.itemId });
                   }}
-                >
-                  {t('livetv.audio.remove', { title })}
-                </button>
+                />
               </li>
             );
           })}

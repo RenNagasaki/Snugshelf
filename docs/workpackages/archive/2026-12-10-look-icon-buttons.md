@@ -98,36 +98,36 @@ Developer decisions 2026-12-10 (session of this plan):
 
 ## Acceptance criteria
 
-- [ ] `ui/IconButton.tsx` with `IconButton` and `IconLink`; every icon-only button and button link in `web/src`
+- [x] `ui/IconButton.tsx` with `IconButton` and `IconLink`; every icon-only button and button link in `web/src`
   renders through them: `rg -n 'className=\{?["`][^"`]*(icon-button|player-icon)' web/src --glob '*.tsx' --glob '!*.test.tsx'` hits only `ui/IconButton.tsx` and the player wrapper; `rg -n "iconLabel\(" web/src`
   finds nothing; no `title=` attribute is left on a `<button>` or button link (checked by hand on the hits of
   `rg -n "<button[^>]*title=" web/src --glob '*.tsx'`), except the exceptions of scope 7.
-- [ ] Every button in the plan table "Button classification" with the verdict "icon" is an icon button with the
+- [x] Every button in the plan table "Button classification" with the verdict "icon" is an icon button with the
   listed icon; every button with the verdict "text" still shows its text.
-- [ ] Accessible names of all converted buttons are unchanged: no E2E selector changed its name string; specs or
+- [x] Accessible names of all converted buttons are unchanged: no E2E selector changed its name string; specs or
   component tests that read visible text of a converted button now read the name.
-- [ ] Component tests: `IconButton` (name = tooltip text, icon path, `aria-pressed` only for toggles, `.is-on`,
+- [x] Component tests: `IconButton` (name = tooltip text, icon path, `aria-pressed` only for toggles, `.is-on`,
   `filled`, `size`, danger tone, `data-tip-pos`, `data-tip-align`, disabled, click, forwarded props and ref),
   `IconLink` (exact href and name), `ConfirmButton` with `icon` (first step icon-only with the name `label ?? text`,
   confirm step with text, cancel returns focus to the icon), `iconButtonProblems` (one case per problem); every
   converted component asserts its listed icon. Concrete expected values throughout.
-- [ ] `expectNoAxeViolations` runs the icon-button guard and is green in every spec that calls it.
-- [ ] Pressed toggles (watched, favorites, to-watch shelf on detail page and cards) still show their on state.
-- [ ] Tooltip shows on hover (after 0.25 s, hover devices only) and at once on keyboard focus, placed by
+- [x] `expectNoAxeViolations` runs the icon-button guard and is green in every spec that calls it.
+- [x] Pressed toggles (watched, favorites, to-watch shelf on detail page and cards) still show their on state.
+- [x] Tooltip shows on hover (after 0.25 s, hover devices only) and at once on keyboard focus, placed by
   `tip`/`tipAlign`, not clipped, at most 2 lines for a 40-character label; no tooltip widens the page (by hand at
   390 and 1440 px on home, detail page, player, sidebar, gallery, metadata dialog, libraries, users, playlist,
   schedule editor).
-- [ ] Rule in `docs/sprache.md` (German section and English section), decision D153 in `docs/OPEN_QUESTIONS.md`.
-- [ ] No new UI string without both locales; no inline style; `npm run lint`, `typecheck`, `test` green.
-- [ ] Design canvas updated (home, detail page, admin libraries, schedule editor, player: icons and one tooltip
+- [x] Rule in `docs/sprache.md` (German section and English section), decision D153 in `docs/OPEN_QUESTIONS.md`.
+- [x] No new UI string without both locales; no inline style; `npm run lint`, `typecheck`, `test` green.
+- [x] Design canvas updated (home, detail page, admin libraries, schedule editor, player: icons and one tooltip
   state); `design-cli synced`.
-- [ ] Docs per the plan's "Doc artifacts to update" (area `CLAUDE.md` files, `web/CLAUDE.md` pointer,
+- [x] Docs per the plan's "Doc artifacts to update" (area `CLAUDE.md` files, `web/CLAUDE.md` pointer,
   `web/e2e/CLAUDE.md` guard).
-- [ ] Local E2E run of every `prefix-*` Playwright project green (`npm run e2e`, one run after wave 2; the `lan-*`
+- [x] Local E2E run of every `prefix-*` Playwright project green (`npm run e2e`, one run after wave 2; the `lan-*`
   chain only runs with `E2E_LAN_FULL=1` and is covered by CI), with the known flakes
   of `docs/ROADMAP.md` Backlog named if they occur.
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the final plan tree.
-- [ ] Roadmap task "Look G, icon buttons" ticked in M7.
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the final plan tree.
+- [x] Roadmap task "Look G, icon buttons" ticked in M7.
 
 ## Post-merge checks
 

@@ -3,7 +3,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../../i18n';
 import { liveTvKeys } from '../api';
 import type { ChannelView, LiveTvOptionsView } from '../model';
-import { admin, json, problem, renderLiveTv, route, type Call, type Handler } from '../testHarness';
+import { iconPaths } from '../../ui/icons';
+import { iconShape, admin, json, problem, renderLiveTv, route, type Call, type Handler } from '../testHarness';
 import { ChannelEditorPage } from './ChannelEditorPage';
 
 beforeAll(async () => {
@@ -415,6 +416,7 @@ describe('Logo', () => {
     expect(preview.getAttribute('src')).toBe('/api/v1/channels/c1/logo?st=new');
     expect(calls(all, 'PUT', '/api/v1/channels/c1/logo').map((c) => [c.contentType, c.body])).toEqual([['image/png', 'PNGDATA']]);
 
+    expect(iconShape(screen.getByRole('button', { name: 'Remove logo' }))).toEqual({ text: '', d: iconPaths.cross });
     fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
     await waitFor(() => {
       expect(screen.queryByRole('img', { name: 'Current logo' })).toBeNull();

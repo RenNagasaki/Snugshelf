@@ -6,6 +6,7 @@ import { ApiError } from '../api/problem';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { ErrorText, Field, Notice } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { imageUrl } from '../ui/items';
 import { JobStatus } from '../ui/jobStatus';
 import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
@@ -272,9 +273,7 @@ export function AdminUnmatchedPage() {
         </table>
       )}
       {items.hasNextPage && (
-        <button type="button" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
-          {t('admin.unmatched.more')}
-        </button>
+        <IconButton icon="chevronDown" tipAlign="start" label={t('admin.unmatched.more')} disabled={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()} />
       )}
     </section>
   );

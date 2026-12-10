@@ -6,8 +6,12 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { LibraryView } from '../ui/libraries';
 import { AdminLibrariesPage } from './libraries';
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -71,7 +75,9 @@ afterEach(() => {
 describe('clips libraries in the admin libraries page', () => {
   it('editing a clips library shows the default age rating and none of the movie or show settings', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Ads' }));
+    expect(look(await screen.findByRole('button', { name: 'Edit Ads' }))).toEqual(['', iconPaths.edit]);
+    expect(look(screen.getByRole('button', { name: 'Delete Ads' }))).toEqual(['', iconPaths.trash]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Ads' }));
     const form = screen.getByRole('form', { name: 'Edit Ads' });
     const age = within(form).getByLabelText<HTMLSelectElement>('Default age rating');
     expect(optionTexts(age)).toEqual(['Not rated', '0 and up', '6 and up', '12 and up', '16 and up', '18 and up']);

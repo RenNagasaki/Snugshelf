@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../ui/blocks';
-import { Icon, iconLabel, iconPaths } from '../../ui/icons';
+import { IconButton, IconLink } from '../../ui/IconButton';
 import { useDisclosure } from '../../ui/disclosure';
 import { ErrorText } from '../../ui/forms';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
@@ -220,9 +220,7 @@ export function GuidePage({ timeZone }: { readonly timeZone?: string }) {
         actions={
           <div className="livetv-guide-actions">
             <div className="livetv-guide-paging" role="group" aria-label={t('livetv.guide.paging')}>
-              <button type="button" onClick={() => { page(-guidePageHours); }}>
-                {t('livetv.guide.earlier')}
-              </button>
+              <IconButton icon="previous" label={t('livetv.guide.earlier')} onClick={() => { page(-guidePageHours); }} />
               <button
                 type="button"
                 onClick={() => {
@@ -233,17 +231,13 @@ export function GuidePage({ timeZone }: { readonly timeZone?: string }) {
               >
                 {t('livetv.guide.now')}
               </button>
-              <button type="button" onClick={() => { page(guidePageHours); }}>
-                {t('livetv.guide.later')}
-              </button>
+              <IconButton icon="next" label={t('livetv.guide.later')} onClick={() => { page(guidePageHours); }} />
             </div>
             <Link to="/livetv" className="button">
               {t('livetv.guide.channelList')}
             </Link>
             {canManage && (
-              <Link to="/livetv/channels" className="icon-button" {...iconLabel(t('livetv.list.manage'))}>
-                <Icon d={iconPaths.sliders} />
-              </Link>
+              <IconLink to="/livetv/channels" icon="sliders" label={t('livetv.list.manage')} tipAlign="end" />
             )}
           </div>
         }

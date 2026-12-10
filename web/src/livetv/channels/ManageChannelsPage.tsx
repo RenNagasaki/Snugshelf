@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../ui/blocks';
 import { ErrorText } from '../../ui/forms';
+import { IconLink } from '../../ui/IconButton';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import { useChannels, useFillerPresets, useLiveTvOptions } from '../api';
 import { useChannelEvents } from '../events';
@@ -61,12 +62,8 @@ export function ManageChannelsPage() {
               <span className="livetv-number">{toInt(channel.number)}</span>
               <span className="livetv-manage-name">{channel.name}</span>
               <span className="actions">
-                <Link to="/livetv/channels/$id" params={{ id: channel.id }} className="button">
-                  {t('livetv.manage.edit', { name: channel.name })}
-                </Link>
-                <Link to="/livetv/channels/$id/schedule" params={{ id: channel.id }} className="button">
-                  {t('livetv.manage.schedule', { name: channel.name })}
-                </Link>
+                <IconLink to="/livetv/channels/$id" params={{ id: channel.id }} icon="edit" label={t('livetv.manage.edit', { name: channel.name })} />
+                <IconLink to="/livetv/channels/$id/schedule" params={{ id: channel.id }} icon="calendar" label={t('livetv.manage.schedule', { name: channel.name })} tipAlign="end" />
               </span>
             </li>
           ))}

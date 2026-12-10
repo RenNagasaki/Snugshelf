@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '../ui/IconButton';
 import {
   appendChild,
   childPath,
@@ -185,15 +186,15 @@ function Group({
           </button>
         )}
         {parent !== null && (
-          <button
-            type="button"
-            className="danger"
+          <IconButton
+            icon="cross"
+            tone="danger"
+            tipAlign="end"
+            label={t('admin.cleanup.tree.removeGroup', { n: label })}
             onClick={() => {
               context.remove(node, previous, parent);
             }}
-          >
-            {t('admin.cleanup.tree.removeGroup', { n: label })}
-          </button>
+          />
         )}
       </div>
     </fieldset>
@@ -249,15 +250,15 @@ function Leaf({
         ))}
       </select>
       {node.op !== 'never' && kind !== undefined && <ValueInput vocabulary={context.vocabulary} leaf={node} kind={kind} label={valueLabel} listId={context.suggestions?.has(node.field) === true ? `${context.listId}-${node.field}` : undefined} invalid={invalid('value')} onChange={(value) => { set({ value }); }} />}
-      <button
-        type="button"
-        className="danger"
+      <IconButton
+        icon="cross"
+        tone="danger"
+        tipAlign="end"
+        label={t('admin.cleanup.tree.removeCondition', { n: label })}
         onClick={() => {
           context.remove(node, previous, parent);
         }}
-      >
-        {t('admin.cleanup.tree.removeCondition', { n: label })}
-      </button>
+      />
       {i18n.exists(help) && <p className="hint">{t(help)}</p>}
       {context.historyMissing === true && spec?.history === true && <p className="hint">{t('admin.cleanup.tree.historyMissing')}</p>}
       {error !== undefined && (

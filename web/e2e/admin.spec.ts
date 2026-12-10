@@ -71,7 +71,7 @@ test('Einladung mit Bibliotheksauswahl, Zugriff pro User auf der Bibliotheks-Sei
   await openAdmin(page, 'Users');
   await page.getByRole('group', { name: 'Libraries' }).getByRole('checkbox', { name: library }).check();
   await page.getByRole('button', { name: 'Create invitation' }).click();
-  const link = await page.getByLabel('Link').inputValue();
+  const link = await page.getByLabel('Link', { exact: true }).inputValue();
   expect(link).toMatch(/#\/invite\?code=/);
 
   const invitee = await browser.newContext({ locale: 'en-US' });

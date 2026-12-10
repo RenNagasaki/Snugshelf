@@ -69,6 +69,10 @@
   gap: 0.75rem;
 }
 
+.livetv-audio-add > .livetv-audio-close {
+  align-self: flex-end;
+}
+
 /* Explicit colors: inside the stage overlay the dialog would inherit the overlay's light text. */
 .livetv-audio-dialog {
   width: min(32rem, calc(100vw - 2rem));
@@ -88,7 +92,7 @@
 }
 
 .livetv-audio-dialog h2 {
-  margin-top: 0;
+  margin: 0;
   font-size: var(--fs-section);
 }
 
@@ -96,5 +100,9 @@
   .livetv-audio-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .livetv-audio-row > .icon-button {
+    align-self: flex-end;
   }
 }

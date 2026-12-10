@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText, Notice } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { useItemDetail } from '../ui/itemDetail';
 import { JobStatus, useJobErrorText } from '../ui/jobStatus';
 import {
@@ -148,9 +149,7 @@ function MatchPanel({
             {t('admin.import.items.release')}
           </button>
         )}
-        <button type="button" onClick={onClose}>
-          {t('admin.import.items.closePanel')}
-        </button>
+        <IconButton icon="cross" tipAlign="end" label={t('admin.import.items.closePanel')} onClick={onClose} />
       </div>
       <p className="hint">{t('admin.import.items.noMatchHint')}</p>
     </section>

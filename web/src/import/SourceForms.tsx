@@ -5,6 +5,7 @@ import { unwrap } from '../api/client';
 import { ApiError } from '../api/problem';
 import { useServices } from '../app/context';
 import { ErrorText, Field, useErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import {
   draftFromSource,
@@ -93,9 +94,7 @@ function MappingRows({ rows, onChange }: { readonly rows: readonly MappingDraft[
         <div className="import-mapping" key={index}>
           <Field label={t('admin.import.mappingFrom', { n: index + 1 })} value={row.from} placeholder="/data/movies" onChange={(e) => { set(index, { from: e.target.value }); }} />
           <Field label={t('admin.import.mappingTo', { n: index + 1 })} value={row.to} placeholder="/media/movies" onChange={(e) => { set(index, { to: e.target.value }); }} />
-          <button type="button" onClick={() => { onChange(rows.filter((_, i) => i !== index)); }} aria-label={t('admin.import.mappingRemove', { n: index + 1 })}>
-            {t('admin.import.remove')}
-          </button>
+          <IconButton icon="cross" tipAlign="end" label={t('admin.import.mappingRemove', { n: index + 1 })} onClick={() => { onChange(rows.filter((_, i) => i !== index)); }} />
         </div>
       ))}
       <button type="button" onClick={() => { onChange([...rows, { from: '', to: '' }]); }}>

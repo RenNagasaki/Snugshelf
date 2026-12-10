@@ -5,6 +5,7 @@ import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { ErrorText, Notice } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { useLibraries } from '../ui/libraries';
 import { useUsers } from '../ui/users';
 import {
@@ -283,9 +284,7 @@ export function RunReport({
           <LibraryTable report={report} />
           <h5>{t('admin.import.report.unmatched')}</h5>
           <UnmatchedTable report={report} />
-          <button type="button" disabled={csv.isPending} onClick={() => { csv.mutate(); }}>
-            {t('admin.import.report.csv')}
-          </button>
+          <IconButton icon="download" tipAlign="start" label={t('admin.import.report.csv')} disabled={csv.isPending} onClick={() => { csv.mutate(); }} />
           <ErrorText error={csv.error} />
         </>
       )}

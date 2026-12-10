@@ -3,7 +3,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../../i18n';
 import { liveTvKeys } from '../api';
 import type { ChannelView, FillerPresetView, ScheduleBlockView, ScheduleEntryView, ScheduleView } from '../model';
-import { admin, json, problem, renderLiveTv, route, type Call, type Handler } from '../testHarness';
+import { iconPaths } from '../../ui/icons';
+import { iconShape, admin, json, problem, renderLiveTv, route, type Call, type Handler } from '../testHarness';
 import { ScheduleEditorPage } from './ScheduleEditorPage';
 
 beforeAll(async () => {
@@ -276,6 +277,9 @@ describe('Schedule editor /livetv/channels/$id/schedule', () => {
     expect(within(slot).getByLabelText('Source kind').hasAttribute('disabled')).toBe(true);
     expect(within(slot).getByLabelText('Order').hasAttribute('disabled')).toBe(true);
     expect(within(slot).queryByRole('button', { name: 'Choose source' })).toBeNull();
+    expect(iconShape(within(slot).getByRole('button', { name: 'Move slot up' }))).toEqual({ text: '', d: iconPaths.up });
+    expect(iconShape(within(slot).getByRole('button', { name: 'Move slot down' }))).toEqual({ text: '', d: iconPaths.down });
+    expect(iconShape(within(slot).getByRole('button', { name: 'Remove slot' }))).toEqual({ text: '', d: iconPaths.cross });
     fireEvent.click(within(slot).getByRole('button', { name: 'Move slot up' }));
     saveSchedule();
     await screen.findByText(saved);

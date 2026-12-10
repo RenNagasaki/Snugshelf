@@ -9,6 +9,7 @@ import { PersonTitles } from '../people/PersonTitles';
 import { PageHeader } from '../ui/blocks';
 import { formatCalendarDay, yearsBetween } from '../ui/format';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { imageUrl } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import '../ui/media.css';
@@ -60,9 +61,13 @@ function Biography({ text }: { readonly text: string }) {
         <p key={i}>{paragraph}</p>
       ))}
       {long && (
-        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); }}>
-          {open ? t('people.less') : t('people.more')}
-        </button>
+        <IconButton
+          icon={open ? 'chevronUp' : 'chevronDown'}
+          label={open ? t('people.less') : t('people.more')}
+          tipAlign="start"
+          aria-expanded={open}
+          onClick={() => { setOpen(!open); }}
+        />
       )}
       <p className="person-source">{t('people.source')}</p>
     </div>

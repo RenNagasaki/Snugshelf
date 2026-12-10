@@ -7,7 +7,7 @@ import { useAuth, useServices } from '../app/context';
 import type { ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { formatDay } from '../ui/format';
-import { Icon, iconLabel, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import { itemKeys } from '../ui/items';
 import { cleanupKeys } from './keys';
 import { endOfLocalDay, errorCode, localToday, type KeepRequest } from './model';
@@ -90,53 +90,45 @@ export function KeepAction({ item }: ItemSlotProps) {
   return (
     <div className="cleanup-keep">
       {kept ? (
-        <button
+        <IconButton
           id={keepActionId}
-          type="button"
-          className="icon-button is-on"
-          {...iconLabel(t('cleanup.keep.remove'))}
+          icon="keep"
+          filled
+          on
+          label={t('cleanup.keep.remove')}
           disabled={unkeep.isPending}
           onClick={() => { unkeep.mutate(false); }}
-        >
-          <Icon d={iconPaths.keep} filled />
-        </button>
+        />
       ) : (
-        <button
+        <IconButton
           id={keepActionId}
-          type="button"
+          icon="keep"
           aria-expanded={open}
           aria-controls={formId}
-          className="icon-button"
-          {...iconLabel(t('cleanup.keep.open'))}
+          label={t('cleanup.keep.open')}
           onClick={() => {
             keep.reset();
             setOpen(!open);
           }}
-        >
-          <Icon d={iconPaths.keep} />
-        </button>
+        />
       )}
       {admin &&
         (locked ? (
-          <button
-            type="button"
-            className="icon-button is-on"
-            {...iconLabel(t('cleanup.keep.unlock'))}
+          <IconButton
+            icon="shield"
+            filled
+            on
+            label={t('cleanup.keep.unlock')}
             disabled={unkeep.isPending}
             onClick={() => { unkeep.mutate(true); }}
-          >
-            <Icon d={iconPaths.shield} filled />
-          </button>
+          />
         ) : (
-          <button
-            type="button"
-            className="icon-button"
-            {...iconLabel(t('cleanup.keep.lock'))}
+          <IconButton
+            icon="shield"
+            label={t('cleanup.keep.lock')}
             disabled={keep.isPending}
             onClick={() => { keep.mutate({ locked: true }); }}
-          >
-            <Icon d={iconPaths.shield} />
-          </button>
+          />
         ))}
       {open && !kept && (
         <form id={formId} className="card" onSubmit={submit} aria-label={t('cleanup.keep.form')}>

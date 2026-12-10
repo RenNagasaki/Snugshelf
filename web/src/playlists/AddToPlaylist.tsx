@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
-import { Icon, iconLabel, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import { usePlaylistActions, usePlaylists } from './api';
 import './playlists.css';
 import { ListBones, Skeleton } from '../ui/Skeleton';
@@ -61,19 +61,19 @@ function AddToPlaylistMenu({ itemId, title, compact }: { readonly itemId: string
         if (event.key === 'Escape') setOpen(false);
       }}
     >
-      <button
-        type="button"
-        className={compact ? 'card-action' : 'icon-button'}
+      <IconButton
+        icon="playlist"
+        className={compact ? 'card-action' : undefined}
+        size={compact ? 20 : 22}
+        label={compact ? label : t('playlists.add')}
+        tipAlign={compact ? 'end' : undefined}
         aria-expanded={open}
         aria-controls={`${id}-menu`}
-        {...(compact ? { 'aria-label': label, title: label } : iconLabel(t('playlists.add')))}
         onClick={() => {
           setDone(null);
           setOpen((o) => !o);
         }}
-      >
-        <Icon d={iconPaths.playlist} size={compact ? 20 : 22} />
-      </button>
+      />
       {open && (
         <div id={`${id}-menu`} className="playlist-menu" role="group" aria-label={label}>
           {playlists.isPending && (

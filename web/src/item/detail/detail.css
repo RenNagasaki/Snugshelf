@@ -209,8 +209,8 @@
 .item-head a.button:not(.primary):hover {
   background: var(--hero-track);
 }
-.item-head button.toggle[aria-pressed='true'],
-.item-head button.toggle[aria-pressed='true']:hover:not(:disabled),
+.item-head button.icon-button[aria-pressed='true'],
+.item-head button.icon-button[aria-pressed='true']:hover:not(:disabled),
 .item-head button.icon-button.is-on,
 .item-head button.icon-button.is-on:hover:not(:disabled) {
   background: var(--on-hero);

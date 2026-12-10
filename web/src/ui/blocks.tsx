@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 const classes = (...names: readonly (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
@@ -76,26 +76,6 @@ export function Tag({ tone, children }: { readonly tone?: TagTone; readonly chil
 /** Fortschritt in Prozent als natives `<progress>` mit Namen für Screenreader. */
 export function ProgressBar({ percent, label, className }: { readonly percent: number; readonly label: string; readonly className?: string }) {
   return <progress className={className} max={100} value={percent} aria-label={label} />;
-}
-
-type ToggleButtonProps = {
-  readonly pressed: boolean;
-  readonly onPressedChange: (pressed: boolean) => void;
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'type' | 'aria-pressed'>;
-
-/** Knopf, der einen Zustand an- und ausschaltet (Gesehen, Merkregal): an = helle Fläche. */
-export function ToggleButton({ pressed, onPressedChange, className, ...button }: ToggleButtonProps) {
-  return (
-    <button
-      {...button}
-      type="button"
-      className={classes('toggle', className)}
-      aria-pressed={pressed}
-      onClick={() => {
-        onPressedChange(!pressed);
-      }}
-    />
-  );
 }
 
 /**

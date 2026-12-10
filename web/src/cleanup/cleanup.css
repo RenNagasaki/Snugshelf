@@ -242,7 +242,7 @@
     padding: 0.5rem;
   }
 
-  .cleanup-tree button {
+  .cleanup-tree button:not(.icon-button) {
     padding: 0 0.875rem;
   }
 
@@ -254,11 +254,6 @@
     max-width: none;
   }
 
-  /* Eigene Zeile statt im Knopf umbrechen. */
-  .cleanup-condition > button {
-    white-space: nowrap;
-  }
-
   .cleanup-group > .actions > label {
     flex-basis: 100%;
   }
@@ -267,11 +262,7 @@
     width: 100%;
   }
 
-  .cleanup-group > .actions > button {
+  .cleanup-group > .actions > button:not(.icon-button) {
     flex: 1 1 auto;
-  }
-
-  .cleanup-group > .actions > button.danger {
-    margin-left: 0;
   }
 }

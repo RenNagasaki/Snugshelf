@@ -197,6 +197,17 @@ describe('backdrop contrast (D151)', () => {
     }
   });
 
+  it.each(cases)('danger icon >= 3:1 on --surface and on its hover surface ($mode, $accent)', ({ mode, tokens }) => {
+    const danger = hex(token(tokens, '--danger'));
+    expect(ratio(danger, hex(token(tokens, '--surface'))), `--danger on --surface (${mode})`).toBeGreaterThanOrEqual(3);
+    expect(ratio(danger, hex(token(tokens, '--danger-surface'))), `--danger on --danger-surface (${mode})`).toBeGreaterThanOrEqual(3);
+  });
+
+  // The hero surface stays dark in the light mode too, where hero buttons take --on-hero (detail.css).
+  it.each(cases.filter((c) => c.mode === 'dark'))('danger icon >= 3:1 on --hero-2 ($mode, $accent)', ({ tokens }) => {
+    expect(ratio(hex(token(tokens, '--danger')), hex(token(tokens, '--hero-2')))).toBeGreaterThanOrEqual(3);
+  });
+
   const expectChannels = (actual: Channels, expected: Channels) => {
     actual.forEach((c, i) => {
       expect(c).toBeCloseTo(expected[i] ?? Number.NaN, 9);

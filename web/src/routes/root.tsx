@@ -8,6 +8,7 @@ import { hasSecureContext } from '../platform/secure';
 import { useAppearance } from '../ui/appearance';
 import { graphemes } from '../ui/format';
 import { useDisclosure } from '../ui/disclosure';
+import { IconButton } from '../ui/IconButton';
 import { useMe } from '../ui/me';
 import { PageBackdropHost } from '../ui/PageBackdrop';
 import type { SidebarLink } from '../ui/sidebar/order';
@@ -64,14 +65,6 @@ function BrandMark() {
       <rect x="6" y="8" width="4" height="14" rx="1.5" />
       <rect x="12" y="5" width="4" height="17" rx="1.5" />
       <path d="M19 10l3.5 12" />
-    </svg>
-  );
-}
-
-function MenuIcon() {
-  return (
-    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M4 7h16M4 12h16M4 17h16" />
     </svg>
   );
 }
@@ -190,17 +183,17 @@ function RootLayout() {
             </Link>
           </h1>
           <div className={menuOpen ? 'sidebar-box open' : 'sidebar-box'} ref={boxRef} onKeyDown={onKeyDown}>
-            <button
+            <IconButton
               ref={toggleRef}
-              type="button"
+              icon="menu"
               className="sidebar-toggle"
+              label={t('nav.menu')}
+              tip="below"
+              tipAlign="end"
               aria-expanded={menuOpen}
               aria-controls={menuId}
               onClick={onToggle}
-            >
-              <MenuIcon />
-              <span className="sr-only">{t('nav.menu')}</span>
-            </button>
+            />
             <div id={menuId} className="sidebar-panel" onClick={onMenuClick}>
               {inAdmin ? (
                 <SectionNav label={t('nav.admin')} groupLabel={t('nav.adminGroup')} entries={adminEntries} />

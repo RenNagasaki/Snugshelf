@@ -7,6 +7,7 @@ import { useServices } from '../app/context';
 import { Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { arrInstancesKey, instanceKind, type ArrInstanceView, type ArrTestResult } from './arrInstances';
 import {
   badgeKey,
@@ -350,10 +351,9 @@ function TargetItem({ target, onEdit }: { readonly target: ArrRequestTargetView;
         </p>
       ))}
       <div className="actions">
-        <button type="button" aria-label={t('admin.integrations.targets.editFor', { name: target.name })} onClick={onEdit}>
-          {t('admin.integrations.edit')}
-        </button>
+        <IconButton icon="edit" label={t('admin.integrations.targets.editFor', { name: target.name })} onClick={onEdit} />
         <ConfirmButton
+          icon="trash"
           text={t('admin.integrations.delete')}
           label={t('admin.integrations.targets.deleteFor', { name: target.name })}
           confirmLabel={t('admin.integrations.targets.confirmDelete', { name: target.name })}

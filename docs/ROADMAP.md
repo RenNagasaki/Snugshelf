@@ -405,7 +405,7 @@ Request titles from Discover into Sonarr/Radarr the way Seerr does, with a stand
 - [x] Navigation D: Discover directly below the home page; users set the order of the sidebar themselves, stored on the server per user (synced across devices); rename "Start" to "For you" / "Für dich" (developer decision 2026-12-09, wording per `docs/sprache.md`); Devices and "Meine Anfragen" move under Settings; Live TV opens the guide, and the guide gets "Manage channels" as an icon button with tooltip (2026-12-09)
 - [x] Look E, backdrop: the whole app background follows the home carousel like the detail page does, switchable off per user and per server; other pages keep the last home backdrop; less blur on the detail page backdrop (2026-12-09)
 - [x] Home F, random carousel: instead of the newest titles ("Neu auf deinem Regal") the home carousel can show a random selection (new on every reload) from libraries the user picks; stored per user on the server, synced across devices (developer decision 2026-12-10) (2026-12-09)
-- [ ] Look G, icon buttons: as many buttons as possible show an icon instead of text, the text goes into the tooltip and the accessible name; rule in `docs/sprache.md`, a11y checks stay green (2026-12-09)
+- [x] Look G, icon buttons: as many buttons as possible show an icon instead of text, the text goes into the tooltip and the accessible name; rule in `docs/sprache.md`, a11y checks stay green (2026-12-09)
 
 **Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).
 

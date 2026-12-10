@@ -8,7 +8,9 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { PlaylistPage } from '../pages/playlists';
-import type { ItemCard } from '../ui/items';
+import { iconPaths } from '../ui/icons';
+import type { ItemCard, ItemDetail } from '../ui/items';
+import { CardPlaylistAction, PlaylistAction } from './AddToPlaylist';
 import { moveEntry, nextEntry, type PlaylistView } from './api';
 
 const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
@@ -45,6 +47,8 @@ function services(fetch: (request: Request) => Promise<Response>): AppServices {
   const session = { subscribe: () => () => undefined, getState: () => signedIn } as unknown as AuthSession;
   return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
 }
+
+const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 
@@ -84,7 +88,11 @@ describe('PlaylistPage', () => {
       }
       return json(view(['a', 'b', 'c']));
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Move Title a down' }));
+    const down = await screen.findByRole('button', { name: 'Move Title a down' });
+    expect(iconOf(down)).toEqual(['', 'Move Title a down', iconPaths.down]);
+    expect(iconOf(screen.getByRole('button', { name: 'Move Title b up' }))).toEqual(['', 'Move Title b up', iconPaths.up]);
+    expect(iconOf(screen.getByRole('button', { name: 'Take Title a out' }))).toEqual(['', 'Take Title a out', iconPaths.cross]);
+    fireEvent.click(down);
     await waitFor(() => {
       expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('Title b'), expect.stringContaining('Title a'), expect.stringContaining('Title c')]);
     });
@@ -114,5 +122,34 @@ describe('PlaylistPage', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Move Title b up' }));
     expect((await screen.findByRole('alert')).textContent).toContain('changed in the meantime');
+  });
+});
+
+describe('AddToPlaylist', () => {
+  function renderMenu(compact: boolean) {
+    const item = card('a');
+    render(
+      <ServicesProvider services={services(() => json([]))}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          {compact ? <CardPlaylistAction card={item} /> : <PlaylistAction item={item as unknown as ItemDetail} />}
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+  }
+
+  it('opens the menu from an icon button named like before, on the card with the title', () => {
+    renderMenu(true);
+    const button = screen.getByRole('button', { name: 'Add Title a to a playlist' });
+    expect(iconOf(button)).toEqual(['', 'Add Title a to a playlist', iconPaths.playlist]);
+    expect(button.className).toBe('icon-button card-action');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Add Title a to a playlist' })).toBeDefined();
+  });
+
+  it('shows the short name on the detail page', () => {
+    renderMenu(false);
+    expect(iconOf(screen.getByRole('button', { name: 'Playlist' }))).toEqual(['', 'Playlist', iconPaths.playlist]);
   });
 });

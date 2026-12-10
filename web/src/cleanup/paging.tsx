@@ -1,5 +1,6 @@
 import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '../ui/IconButton';
 
 /** Seiten der Cursor-Listen (`…Page`: Kandidaten, Markierungen, Papierkorb, D107 (4)). */
 export interface CursorPage<T> {
@@ -24,8 +25,6 @@ export function MoreButton({ query }: { readonly query: ReturnType<typeof useCur
   const { t } = useTranslation();
   if (!query.hasNextPage) return null;
   return (
-    <button type="button" disabled={query.isFetchingNextPage} onClick={() => { void query.fetchNextPage(); }}>
-      {t('admin.cleanup.more')}
-    </button>
+    <IconButton icon="chevronDown" tipAlign="start" label={t('admin.cleanup.more')} disabled={query.isFetchingNextPage} onClick={() => { void query.fetchNextPage(); }} />
   );
 }

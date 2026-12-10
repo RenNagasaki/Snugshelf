@@ -19,11 +19,8 @@
     "orderingLibrary": "As set for the library",
     "locked": "Locked.",
     "unlocking": "Will be unlocked on save.",
-    "unlock": "Unlock",
-    "keepLock": "Keep locked",
     "keepLockFor": "Keep locked: {{field}}",
     "unlockFor": "Unlock {{field}}",
-    "addTerm": "Add",
     "addTermTo": "Add to {{field}}",
     "removeTerm": "Remove {{term}}",
     "invalid": {

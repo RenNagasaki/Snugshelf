@@ -6,6 +6,7 @@ import { unwrap, type UserView } from '../api/client';
 import { useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { ErrorText, Field, Notice } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { JobStatus, useJobEvents } from '../ui/jobStatus';
 import { languageName, languageOptions } from '../ui/languages';
 import { isFinished, type JobView } from '../ui/jobs';
@@ -258,9 +259,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
           </button>
         ) : (
           <>
-            <button type="button" onClick={onEdit} aria-label={t('admin.libraries.editFor', { name: library.name })}>
-              {t('admin.libraries.edit')}
-            </button>
+            <IconButton icon="edit" label={t('admin.libraries.editFor', { name: library.name })} onClick={onEdit} />
             <button type="button" onClick={scan} disabled={run.isPending} aria-label={t('admin.libraries.scanFor', { name: library.name })}>
               {t('admin.libraries.scan')}
             </button>
@@ -282,9 +281,7 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
                 </button>
               </span>
             ) : (
-              <button type="button" className="danger" onClick={() => { setConfirming(true); }} aria-label={t('admin.libraries.deleteFor', { name: library.name })}>
-                {t('admin.libraries.delete')}
-              </button>
+              <IconButton icon="trash" tone="danger" tipAlign="end" label={t('admin.libraries.deleteFor', { name: library.name })} onClick={() => { setConfirming(true); }} />
             )}
           </>
         )}

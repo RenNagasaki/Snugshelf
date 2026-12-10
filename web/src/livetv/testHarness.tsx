@@ -27,6 +27,9 @@ export type Handler = (call: Call) => Response | Promise<Response> | undefined;
 
 export const route = (call: Call, method: string, path: string) => call.method === method && call.path === path;
 
+/** Visible text and drawn path of an icon button, compared against `{ text: '', d: iconPaths.<name> }`. */
+export const iconShape = (element: Element) => ({ text: element.textContent, d: element.querySelector('path')?.getAttribute('d') });
+
 export const admin: AuthState = { status: 'signedIn', userId: 'admin-1', role: 'admin', deviceId: 'd1' };
 export const user: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd2' };
 

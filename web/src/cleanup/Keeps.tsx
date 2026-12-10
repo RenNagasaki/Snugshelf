@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { formatDay } from '../ui/format';
+import { IconButton } from '../ui/IconButton';
 import { itemKeys } from '../ui/items';
 import { useMe } from '../ui/me';
 import { cleanupKeys } from './keys';
@@ -74,9 +75,13 @@ export function AdminKeepsPage() {
                 </td>
                 <td className="actions">
                   {keep.locked && (
-                    <button type="button" disabled={unkeep.isPending} onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: true }); }}>
-                      {t('cleanup.keep.unlockOf', { title: keep.title ?? keep.itemId })}
-                    </button>
+                    <IconButton
+                      icon="unlock"
+                      tipAlign="end"
+                      label={t('cleanup.keep.unlockOf', { title: keep.title ?? keep.itemId })}
+                      disabled={unkeep.isPending}
+                      onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: true }); }}
+                    />
                   )}
                 </td>
               </tr>
@@ -109,9 +114,12 @@ export function KeepsPage() {
           <li key={keep.id}>
             <KeepLine keep={keep} expired={isExpired(keep, now)} locale={i18n.language} />{' '}
             {!keep.locked && (
-              <button type="button" disabled={unkeep.isPending} onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: false }); }}>
-                {t('cleanup.keeps.removeOf', { title: keep.title ?? keep.itemId })}
-              </button>
+              <IconButton
+                icon="cross"
+                label={t('cleanup.keeps.removeOf', { title: keep.title ?? keep.itemId })}
+                disabled={unkeep.isPending}
+                onClick={() => { unkeep.mutate({ itemId: keep.itemId, locked: false }); }}
+              />
             )}
           </li>
         ))}

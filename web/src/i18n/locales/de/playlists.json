@@ -24,8 +24,7 @@
     "down": "{{title}} nach unten",
     "remove": "{{title}} herausnehmen",
     "nextUp": "Als Nächstes in der Playlist: {{title}}",
-    "lead": "Stell dir quer durchs Regal eigene Reihen zusammen, Filme und Folgen, auch gemischt.",
-    "removeShort": "Herausnehmen"
+    "lead": "Stell dir quer durchs Regal eigene Reihen zusammen, Filme und Folgen, auch gemischt."
   },
   "errors": {
     "playlist": {

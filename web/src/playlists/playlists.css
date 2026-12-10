@@ -161,11 +161,6 @@
   gap: 0.25rem;
 }
 
-.playlist-entry-actions button {
-  min-width: 2.75rem;
-  padding: 0 0.75rem;
-}
-
 .playlist-number {
   color: var(--muted);
   font-family: var(--font-heading);

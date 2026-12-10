@@ -3,7 +3,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../../i18n';
 import { liveTvKeys } from '../api';
 import type { ChannelSummary, FillerPresetView } from '../model';
-import { json, renderLiveTv, route, type Call } from '../testHarness';
+import { iconPaths } from '../../ui/icons';
+import { iconShape, json, renderLiveTv, route, type Call } from '../testHarness';
 import { ManageChannelsPage } from './ManageChannelsPage';
 
 beforeAll(async () => {
@@ -68,6 +69,8 @@ describe('Manage channels /livetv/channels', () => {
     expect(screen.getByRole('link', { name: 'Edit Two' }).getAttribute('href')).toBe('/livetv/channels/c2');
     expect(screen.getByRole('link', { name: 'Two schedule' }).getAttribute('href')).toBe('/livetv/channels/c2/schedule');
     expect(screen.getByRole('link', { name: 'Ten schedule' }).getAttribute('href')).toBe('/livetv/channels/c10/schedule');
+    expect(iconShape(screen.getByRole('link', { name: 'Edit Two' }))).toEqual({ text: '', d: iconPaths.edit });
+    expect(iconShape(screen.getByRole('link', { name: 'Two schedule' }))).toEqual({ text: '', d: iconPaths.calendar });
     expect(calls.filter((c) => c.method === 'GET' && c.path.startsWith('/api/v1/channels/'))).toEqual([]);
   });
 

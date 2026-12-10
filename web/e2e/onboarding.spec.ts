@@ -46,7 +46,7 @@ test('Einladung erstellen, Link kopieren und annehmen', async ({ page, browser, 
   await openAdmin(page, 'Users');
   await expect(banner).toBeVisible({ visible: !secure });
   await page.getByRole('button', { name: 'Create invitation' }).click();
-  const linkField = page.getByLabel('Link');
+  const linkField = page.getByLabel('Link', { exact: true });
   await expect(linkField).toHaveValue(/#\/invite\?code=/);
   inviteLink = await linkField.inputValue();
   expect(inviteLink.startsWith(baseURL ?? '')).toBe(true);

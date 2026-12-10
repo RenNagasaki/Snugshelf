@@ -4,7 +4,8 @@ import { initI18n } from '../../i18n';
 import type { LibraryView } from '../../ui/libraries';
 import { liveTvKeys } from '../api';
 import type { ClipTagCount, FillerPresetView } from '../model';
-import { json, problem, renderLiveTv, route, type Call } from '../testHarness';
+import { iconPaths } from '../../ui/icons';
+import { iconShape, json, problem, renderLiveTv, route, type Call } from '../testHarness';
 import { FillerPresetsPage } from './FillerPresetsPage';
 
 beforeAll(async () => {
@@ -276,6 +277,8 @@ describe('Filler presets /livetv/fillers', () => {
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Breaks' }));
+    expect(iconShape(screen.getByRole('button', { name: 'Close editor' }))).toEqual({ text: '', d: iconPaths.cross });
+    expect(iconShape(screen.getByRole('button', { name: 'Delete preset' }))).toEqual({ text: '', d: iconPaths.trash });
     fireEvent.click(screen.getByRole('button', { name: 'Delete preset' }));
     expect(screen.getByRole('group', { name: 'Delete the preset Breaks? Channels that use it lose this filler.' })).toBeDefined();
     expect(calls(all, 'DELETE', '/api/v1/filler-presets/p1')).toHaveLength(0);

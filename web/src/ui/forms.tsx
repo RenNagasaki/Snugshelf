@@ -2,6 +2,7 @@ import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode } fro
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/problem';
 import { copyText } from '../platform/secure';
+import { IconButton } from './IconButton';
 
 type FieldProps = { readonly label: string } & InputHTMLAttributes<HTMLInputElement>;
 
@@ -67,9 +68,7 @@ export function CopyField({ label, value, copyLabel }: { readonly label: string;
       <label htmlFor={id}>{label}</label>
       <div className="copy">
         <input id={id} ref={input} readOnly value={value} onFocus={(e) => { e.currentTarget.select(); }} />
-        <button type="button" onClick={() => void copy()}>
-          {copyLabel}
-        </button>
+        <IconButton icon="copy" label={copyLabel} tipAlign="end" onClick={() => void copy()} />
       </div>
       {state === 'copied' && <p role="status">{t('copy.copied')}</p>}
       {state === 'manual' && <p role="status">{t('copy.manual')}</p>}

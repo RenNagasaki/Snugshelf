@@ -24,6 +24,34 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 - Established terms stay: `Playlist`, `Watch Party`, `Live-TV`, `Staffel`, `Folge`, `Trailer`.
 - Destructive things are not played down: `löschen`, `abmelden`, `Server neu starten`. `Herausnehmen` only where nothing is deleted.
 - If a shelf term is ambiguous, the clear word applies.
+- **Icon buttons (D153).** An action shows only an icon when its symbol is unambiguous and it either repeats (one per
+  row, card or panel, or a pair like previous/next) or is a one-off control with a universal symbol (close, menu,
+  load more, download, copy). The text stays the accessible name and is the tooltip, word for word (verb plus object
+  for new names, e.g. `Filme bearbeiten` in the libraries table; existing names stay as they are, e.g. `Löschen` in the users
+  table). One meaning per symbol:
+
+  | Symbol | Meaning |
+  |---|---|
+  | `edit` | edit |
+  | `trash` | delete for good (first step of the two-step delete) |
+  | `cross` | take out of a list (`Herausnehmen`), remove from a field, decline, close |
+  | `up` / `down` | move |
+  | `previous` / `next` | page, image, carousel, time window |
+  | `refresh` | refresh or retry in a row |
+  | `lock` / `unlock` | lock, unlock |
+  | `restore` | restore |
+  | `chevronDown` / `chevronUp` | show more, load more / show less |
+  | `check` | approve |
+  | `stop` | stop playback |
+  | `download`, `copy`, `menu` | download, copy, open the menu |
+  | `calendar` | schedule |
+  | `pause` / `play` | pause or resume the carousel |
+
+  A button keeps its text when it is the primary action of a page or dialog (Play, Resume, Request, Play all),
+  submits or cancels a form (Save, Cancel), creates a new object (Add library, New rule), cancels a pending state,
+  confirms a step (`Ja, löschen`), sits inside a notice or alert (Reload, Try again), is a disclosure toggle with a
+  changing verb (Manage/Close) unless both states have their own unambiguous symbol (lock/unlock, pause/play,
+  more/less), or has no unambiguous symbol (Scan, Arm, Revoke, Make admin).
 
 ## Glossary
 
@@ -106,6 +134,9 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 Same image, same limits, brief and friendly, without "Please". Administration stays technical
 (Library, Scan, Metadata, User, Unmatched, Fix match). E2E searches for English texts: new names should not contain another
 link or button name as a substring (otherwise the test searches with `exact: true`).
+Icon buttons follow the rule in "Limits" (D153): the English name is the tooltip, word for word, verb plus object for
+new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, so E2E selectors do not change.
+`Take out` (cross) is not `Delete` (trash).
 
 | German | English | Do not use |
 |---|---|---|

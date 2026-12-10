@@ -14,7 +14,7 @@
     "lists": {
       "watchlist": {
         "title": "To-watch shelf",
-        "empty": "Use + on a poster to put something on it.",
+        "empty": "Use the bookmark on a poster to put something on it.",
         "lead": "What you set aside for later."
       },
       "favorites": {

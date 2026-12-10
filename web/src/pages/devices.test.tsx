@@ -9,7 +9,11 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { AdminDeviceView, ApiKeyView, DeviceView } from '../devices/api';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { AdminDevicesPage, DevicesPage, LinkDevicePage } from './devices';
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const noContent = () => new Response(null, { status: 204 });
@@ -179,6 +183,7 @@ describe('/devices: API keys', () => {
 
     const row = (await screen.findByRole('cell', { name: 'Old box' })).closest('tr') as HTMLElement;
     expect(within(row).getByText('No longer valid')).toBeDefined();
+    expect(look(within(row).getByRole('button', { name: 'Delete API key Old box' }))).toEqual(['', iconPaths.trash]);
     fireEvent.click(within(row).getByRole('button', { name: 'Delete API key Old box' }));
     expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(within(row).getByRole('button', { name: 'Delete “Old box” now' }));
@@ -361,7 +366,8 @@ describe('/admin/devices', () => {
       expect(screen.queryByRole('cell', { name: 'Alice web' })).toBeNull();
     });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show revoked devices' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(look(await screen.findByRole('button', { name: 'Load more' }))).toEqual(['', iconPaths.chevronDown]);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
     expect(await screen.findByRole('cell', { name: 'Old phone' })).toBeDefined();
     expect(screen.getByRole('cell', { name: 'Bob TV' })).toBeDefined();

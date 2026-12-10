@@ -296,7 +296,8 @@ a:hover {
 }
 
 .sidebar-toggle,
-.sidebar-scrim {
+.sidebar-scrim,
+.icon-button:is(button, a).sidebar-toggle {
   display: none;
 }
 
@@ -484,7 +485,8 @@ main > .banner:first-child {
     flex: 0 0 auto;
   }
 
-  .sidebar-toggle {
+  .sidebar-toggle,
+  .icon-button:is(button, a).sidebar-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -773,16 +775,6 @@ button:hover:not(:disabled) {
   background: var(--surface-3);
 }
 
-/* Umschalt-Knopf (Merkregal, Lieblingsregal, Gesehen): an = helle Fläche mit dunklem Text. */
-button.toggle[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--bg);
-}
-
-button.toggle[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--text-2);
-}
-
 /* Knopf nur mit Symbol (Detailseite): rund, der Name steht in aria-label, der sichtbare Tooltip kommt aus data-tip. */
 .icon-button:is(button, a) {
   position: relative;
@@ -790,15 +782,38 @@ button.toggle[aria-pressed='true']:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: 44px;
   height: 44px;
   padding: 0;
   border-radius: 50%;
 }
 
-.icon-button:is(button, a).is-on {
+.icon-button:is(button, a).is-on,
+.icon-button:is(button, a)[aria-pressed='true'] {
   background: var(--text);
   color: var(--bg);
+}
+
+.icon-button:is(button, a)[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--text-2);
+}
+
+.icon-button:is(button, a).danger {
+  color: var(--danger);
+}
+
+.icon-button:is(button, a).danger:hover:not(:disabled) {
+  background: var(--danger-surface);
+}
+
+/* Dims only the icon: the hover tooltip of a disabled button keeps its full contrast. */
+.icon-button:is(button, a):disabled {
+  opacity: 1;
+}
+
+.icon-button:is(button, a):disabled svg {
+  opacity: 0.45;
 }
 
 .icon-button:is(button, a)::after {
@@ -815,20 +830,48 @@ button.toggle[aria-pressed='true']:hover:not(:disabled) {
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 2rem));
+  white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.12s;
 }
 
-.icon-button:is(button, a):hover::after,
-.icon-button:is(button, a):focus-visible::after {
-  opacity: 1;
-  transition-delay: 0.25s;
+.icon-button:is(button, a)[data-tip-pos='below']::after {
+  bottom: auto;
+  top: calc(100% + 0.5rem);
+}
+
+.icon-button:is(button, a)[data-tip-align='start']::after {
+  left: 0;
+  transform: none;
+}
+
+.icon-button:is(button, a)[data-tip-align='end']::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* Touch devices have no hover: a tap would leave the tooltip standing. */
+@media (hover: hover) {
+  .icon-button:is(button, a):hover::after {
+    opacity: 1;
+    transition-delay: 0.25s;
+  }
 }
 
 .icon-button:is(button, a):focus-visible::after {
+  opacity: 1;
   transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-button:is(button, a)::after {
+    transition: none;
+  }
 }
 
 /* A link shown as an icon button (guide "Manage channels"): the surface of `a.button`. */
@@ -1004,10 +1047,26 @@ table {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
-/* Einzug wie die Zellen: die Rundung der Tabelle (overflow: hidden) schneidet sonst den ersten Buchstaben an. */
+/* Rounded on the outer cells instead of overflow: hidden on the table, which would cut row tooltips off. */
+:is(:is(thead, tbody, tfoot):first-child, caption + :is(thead, tbody)) > tr:first-child > :is(th, td):first-child {
+  border-top-left-radius: var(--radius-card);
+}
+
+:is(:is(thead, tbody, tfoot):first-child, caption + :is(thead, tbody)) > tr:first-child > :is(th, td):last-child {
+  border-top-right-radius: var(--radius-card);
+}
+
+:is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td):first-child {
+  border-bottom-left-radius: var(--radius-card);
+}
+
+:is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td):last-child {
+  border-bottom-right-radius: var(--radius-card);
+}
+
+/* Einzug wie die Zellen. */
 caption {
   padding: 0.25rem 1rem 0.5rem;
   text-align: left;

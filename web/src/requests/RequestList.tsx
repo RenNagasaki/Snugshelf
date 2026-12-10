@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ConfirmButton } from '../ui/ConfirmButton';
+import { IconButton } from '../ui/IconButton';
 import { ProgressBar, Tag, type TagTone } from '../ui/blocks';
 import { formatDate } from '../ui/format';
 import { ErrorText } from '../ui/forms';
@@ -39,9 +40,7 @@ function DeclineForm({ request, busy, onDecline }: { readonly request: RequestVi
   const id = useId();
   if (!open) {
     return (
-      <button type="button" className="danger" aria-label={t('requests.admin.declineFor', { title: request.title })} onClick={() => { setOpen(true); }}>
-        {t('requests.admin.decline')}
-      </button>
+      <IconButton icon="cross" tone="danger" label={t('requests.admin.declineFor', { title: request.title })} onClick={() => { setOpen(true); }} />
     );
   }
   return (
@@ -112,25 +111,22 @@ function RequestRow({ request, admin, viewerId }: { readonly request: RequestVie
           {actions.length > 0 && (
             <div className="actions">
               {actions.includes('approve') && (
-                <button type="button" aria-label={t('requests.admin.approveFor', { title: request.title })} onClick={() => { setApproving(true); }}>
-                  {t('requests.admin.approve')}
-                </button>
+                <IconButton icon="check" label={t('requests.admin.approveFor', { title: request.title })} onClick={() => { setApproving(true); }} />
               )}
               {actions.includes('retry') && (
-                <button
-                  type="button"
+                <IconButton
+                  icon="refresh"
+                  label={t('requests.admin.retryFor', { title: request.title })}
                   disabled={command.isPending}
-                  aria-label={t('requests.admin.retryFor', { title: request.title })}
                   onClick={() => { command.mutate({ action: 'retry', request }); }}
-                >
-                  {t('requests.admin.retry')}
-                </button>
+                />
               )}
               {actions.includes('decline') && (
                 <DeclineForm request={request} busy={command.isPending} onDecline={(reason) => { command.mutate({ action: 'decline', request, reason }); }} />
               )}
               {actions.includes('cancel') && (
                 <ConfirmButton
+                  icon="trash"
                   text={t(admin ? 'requests.admin.delete' : 'requests.mine.cancel')}
                   label={t(admin ? 'requests.admin.deleteFor' : 'requests.mine.cancelFor', { title: request.title })}
                   confirmLabel={t(admin ? 'requests.admin.confirmDelete' : 'requests.mine.confirmCancel')}
@@ -185,13 +181,9 @@ export function RequestList({
       )}
       {pages > 1 && (
         <nav className="request-pager" aria-label={t('requests.list.pages')}>
-          <button type="button" disabled={page <= 1} onClick={() => { setPage(page - 1); }}>
-            {t('requests.list.previous')}
-          </button>
+          <IconButton icon="previous" label={t('requests.list.previous')} tipAlign="start" disabled={page <= 1} onClick={() => { setPage(page - 1); }} />
           <span>{t('requests.list.page', { page, pages })}</span>
-          <button type="button" disabled={page >= pages} onClick={() => { setPage(page + 1); }}>
-            {t('requests.list.next')}
-          </button>
+          <IconButton icon="next" label={t('requests.list.next')} disabled={page >= pages} onClick={() => { setPage(page + 1); }} />
         </nav>
       )}
     </>

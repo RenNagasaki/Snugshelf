@@ -7,8 +7,10 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconShape } from '../livetv/testHarness';
 import { formatTime } from '../livetv/time';
 import { QueuePanel, type QueueSource } from '../player/queue';
+import { iconPaths } from '../ui/icons';
 import type { LiveEngine, ProgramView } from './engine';
 import { programsTickMs, programsWindow, useProgramsQueue } from './programsQueue';
 
@@ -294,6 +296,8 @@ describe('useProgramsQueue: "Audio track" for editors', () => {
     renderStage(api.fetch, true);
     fireEvent.click(await screen.findByRole('button', { name: 'Audio track for Movie' }));
     let dialog = await screen.findByRole('dialog', { name: 'Audio track: Movie' });
+    expect(iconShape(within(dialog).getByRole('button', { name: 'Close' }))).toEqual({ text: '', d: iconPaths.cross });
+    expect(within(dialog).getByRole('button', { name: 'Close' }).dataset).toMatchObject({ tip: 'Close', tipPos: 'below', tipAlign: 'end' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Audio track for Movie' }));

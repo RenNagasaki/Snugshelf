@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { SourceItems } from './SourceItems';
 import { source } from './testData';
 import { json, problem, route, setup, sourceItem } from './testHarness';
@@ -32,6 +33,9 @@ function api(extra: (request: Request, body: unknown) => Response | undefined = 
   };
 }
 
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
+
 describe('Quell-Items und manuelle Zuordnung', () => {
   beforeAll(async () => {
     await initI18n(['en']);
@@ -60,6 +64,7 @@ describe('Quell-Items und manuelle Zuordnung', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Match Omega (1999)' }));
     const panel = screen.getByRole('region', { name: 'Match Omega (1999)' });
+    expect(look(within(panel).getByRole('button', { name: 'Close' }))).toEqual(['', iconPaths.cross]);
     fireEvent.click(await within(panel).findByRole('button', { name: 'Confirm Omega (1999)' }));
     expect(await screen.findByText('Re-match started.')).toBeDefined();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ itemId: 'i1' });

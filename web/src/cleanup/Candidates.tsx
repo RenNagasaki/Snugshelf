@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { formatDay, formatGigabytes } from '../ui/format';
 import { itemKeys } from '../ui/items';
 import { useLibraries } from '../ui/libraries';
@@ -166,9 +167,7 @@ function CandidateRow({ candidate, library, rules }: { readonly candidate: Clean
               {t('admin.cleanup.candidates.protectQuestion', { title })}
             </Confirm>
           ) : (
-            <button type="button" onClick={() => { setAsking(true); }}>
-              {t('admin.cleanup.candidates.protectOf', { title })}
-            </button>
+            <IconButton icon="shield" tipAlign="end" label={t('admin.cleanup.candidates.protectOf', { title })} onClick={() => { setAsking(true); }} />
           ))}
         <ErrorText error={protect.error} />
       </td>

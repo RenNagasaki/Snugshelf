@@ -2,10 +2,13 @@ import { useSearch } from '@tanstack/react-router';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { AdminRequestsPage, MyRequestsPage, parseAdminRequestsSearch } from '../pages/requests';
 import { AdminRequestsLink } from '../routes/requests';
 import { json, renderWith, requestView, writes, type Call } from './testHarness';
 import type { RequestView } from './model';
+
+const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -70,6 +73,10 @@ describe('My requests', () => {
     expect(within(await rowOf('Sent Movie')).queryByRole('button')).toBeNull();
     expect(within(await rowOf('Failed Movie')).getByRole('button', { name: 'Withdraw the request for Failed Movie' })).toBeDefined();
 
+    const withdraw = within(pending).getByRole('button', { name: 'Withdraw the request for Pending Movie' });
+    expect(withdraw.textContent).toBe('');
+    expect(withdraw.dataset.tip).toBe('Withdraw the request for Pending Movie');
+    expect(withdraw.querySelector('path')?.getAttribute('d')).toBe(iconPaths.trash);
     fireEvent.click(within(pending).getByRole('button', { name: 'Withdraw the request for Pending Movie' }));
     fireEvent.click(within(pending).getByRole('button', { name: 'Withdraw request' }));
     await waitFor(() => {
@@ -93,6 +100,8 @@ describe('My requests', () => {
     const { calls } = renderWith(MyRequestsPage, { routes: { '/api/v1/requests': page([requestView({})], 120) } });
     expect(await screen.findByText('Page 1 of 3')).toBeDefined();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Previous' }).disabled).toBe(true);
+    expect(iconOf(screen.getByRole('button', { name: 'Previous' }))).toEqual(['', 'Previous', iconPaths.previous]);
+    expect(iconOf(screen.getByRole('button', { name: 'Next' }))).toEqual(['', 'Next', iconPaths.next]);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => {
       expect(lists(calls)).toEqual(['?scope=mine&page=1', '?scope=mine&page=2']);
@@ -141,7 +150,9 @@ describe('admin queue', () => {
       routes: { '/api/v1/requests/options': options },
       handler: adminList({ pending: page([request]) }, (call) => (call.method === 'POST' ? json({ ...request, status: 'sent' }) : undefined)),
     });
-    fireEvent.click(within(await rowOf('Game of Thrones')).getByRole('button', { name: 'Approve the request for Game of Thrones' }));
+    const approve = within(await rowOf('Game of Thrones')).getByRole('button', { name: 'Approve the request for Game of Thrones' });
+    expect(iconOf(approve)).toEqual(['', 'Approve the request for Game of Thrones', iconPaths.check]);
+    fireEvent.click(approve);
     const form = await screen.findByRole('dialog', { name: 'Approve Game of Thrones' });
     fireEvent.click(within(form).getByRole('checkbox', { name: 'Season 1' }));
     fireEvent.change(await within(form).findByLabelText('Quality profile'), { target: { value: '7' } });
@@ -185,12 +196,15 @@ describe('admin queue', () => {
     });
     const row = await rowOf('Pending Movie');
     expect(within(row).queryByRole('button', { name: /^Retry/ })).toBeNull();
+    expect(iconOf(within(row).getByRole('button', { name: 'Decline the request for Pending Movie' }))).toEqual(['', 'Decline the request for Pending Movie', iconPaths.cross]);
     fireEvent.click(within(row).getByRole('button', { name: 'Decline the request for Pending Movie' }));
     fireEvent.change(within(row).getByLabelText('Reason (optional)'), { target: { value: '  Not now ' } });
     fireEvent.click(within(row).getByRole('button', { name: 'Decline request' }));
 
     const failedRow = await rowOf('Failed Movie');
     expect(within(failedRow).getByText('Sonarr does not know a requested season. TVDB may number it differently.')).toBeDefined();
+    expect(iconOf(within(failedRow).getByRole('button', { name: 'Retry the request for Failed Movie' }))).toEqual(['', 'Retry the request for Failed Movie', iconPaths.refresh]);
+    expect(iconOf(within(failedRow).getByRole('button', { name: 'Delete the request for Failed Movie' }))).toEqual(['', 'Delete the request for Failed Movie', iconPaths.trash]);
     fireEvent.click(within(failedRow).getByRole('button', { name: 'Retry the request for Failed Movie' }));
     fireEvent.click(within(failedRow).getByRole('button', { name: 'Delete the request for Failed Movie' }));
     fireEvent.click(within(failedRow).getByRole('button', { name: 'Delete request' }));

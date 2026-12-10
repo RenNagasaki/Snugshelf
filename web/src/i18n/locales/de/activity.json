@@ -24,7 +24,6 @@
       },
       "remote": "extern",
       "paused": "pausiert",
-      "stop": "Beenden",
       "stopFor": "{{title}} für {{user}} beenden",
       "transcoding": {
         "title": "Transkodieren",

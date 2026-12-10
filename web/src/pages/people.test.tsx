@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { DiscoverEntry } from '../discover/discover';
 import { initI18n } from '../i18n';
 import { titlesPageSize } from '../people/PersonTitles';
+import { iconPaths } from '../ui/icons';
 import { me, problem, renderWith, type Handler } from '../requests/testHarness';
 import { bioPreviewLength, PersonPage } from './people';
 
@@ -63,10 +64,12 @@ describe('Personenseite (D127)', () => {
     renderPerson({ knownFor: 'Stunts', biography: long });
     expect(await screen.findByText('Stunts')).toBeDefined();
     const more = screen.getByRole('button', { name: 'Show more' });
+    expect([more.textContent, more.getAttribute('data-tip'), more.getAttribute('aria-expanded'), more.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Show more', 'false', iconPaths.chevronDown]);
     expect(screen.getByText(`${'x'.repeat(bioPreviewLength)}…`)).toBeDefined();
     fireEvent.click(more);
     expect(screen.getByText(long)).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true');
+    const less = screen.getByRole('button', { name: 'Show less' });
+    expect([less.textContent, less.getAttribute('data-tip'), less.getAttribute('aria-expanded'), less.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Show less', 'true', iconPaths.chevronUp]);
   });
 
   it('shows nothing extra without details', async () => {
@@ -118,7 +121,9 @@ describe('Not on the shelf yet (D149)', () => {
     renderPerson({}, { titles });
     const list = await titlesList();
     expect(within(list).getAllByRole('listitem')).toHaveLength(titlesPageSize);
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    const more = screen.getByRole('button', { name: 'Show more' });
+    expect([more.textContent, more.getAttribute('data-tip'), more.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Show more', iconPaths.chevronDown]);
+    fireEvent.click(more);
     expect(within(list).getAllByRole('listitem')).toHaveLength(titlesPageSize * 2);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(titleNames(list).at(-1)).toBe(`Title ${String(titlesPageSize * 2 + 1)}`);

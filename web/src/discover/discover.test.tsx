@@ -8,6 +8,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { collectSlots } from '../item/slots';
+import { iconPaths } from '../ui/icons';
 import { DiscoverPage } from '../pages/discover';
 import { rootRoute } from '../routes/root';
 import { parseDiscoverSearch, type DiscoverEntry } from './discover';
@@ -92,7 +93,9 @@ describe('Discover (D127)', () => {
     expect(within(grid).getAllByText('On your shelf')).toHaveLength(1);
     expect(new URLSearchParams(calls.find((c) => c.path === '/api/v1/discover')?.search).toString()).toBe('category=movies&list=trending&kind=movie&page=1');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    const more = screen.getByRole('button', { name: 'Load more' });
+    expect([more.textContent, more.getAttribute('data-tip'), more.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Load more', iconPaths.chevronDown]);
+    fireEvent.click(more);
     await waitFor(() => {
       expect(lastList(calls)?.search).toContain('page=2');
     });
@@ -125,7 +128,13 @@ describe('Discover (D127)', () => {
     const calls: Call[] = [];
     const page = { items: [entry({ tmdbId: '550', title: 'Fight Club' }), entry({ tmdbId: '603', title: 'The Matrix', itemId: 'i1', watchlist: true })], page: 1, totalPages: 1 };
     renderAt('/discover', { '/api/v1/discover': page }, calls);
-    fireEvent.click(await screen.findByRole('button', { name: 'Put Fight Club on the to-watch shelf' }));
+    const wish = await screen.findByRole('button', { name: 'Put Fight Club on the to-watch shelf' });
+    const shelved = screen.getByRole('button', { name: 'Take The Matrix off the to-watch shelf' });
+    const look = (button: HTMLElement) => [button.textContent, button.getAttribute('aria-pressed'), button.querySelector('path')?.getAttribute('d'), button.querySelector('svg')?.getAttribute('fill')];
+    expect(look(wish)).toEqual(['', 'false', iconPaths.bookmark, 'none']);
+    expect(look(shelved)).toEqual(['', 'true', iconPaths.bookmark, 'currentColor']);
+    expect(wish.hasAttribute('title')).toBe(false);
+    fireEvent.click(wish);
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT')).toBe(true);
     });

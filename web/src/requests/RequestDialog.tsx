@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal } from '../cleanup/Dialogs';
 import { Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { AdvancedFields, effectiveAdvanced } from './AdvancedFields';
 import { useDiscoverTitle, useRequestOptions } from './api';
 import {
@@ -51,9 +52,7 @@ export function RequestDialog({ kind, tmdbId, title, preferred, onSubmit, onClos
         {detail.data !== undefined && <RequestForm view={detail.data} preferred={preferred} onSubmit={onSubmit} onClose={onClose} />}
         {detail.data === undefined && (
           <div className="actions">
-            <button type="button" onClick={onClose}>
-              {t('requests.close')}
-            </button>
+            <IconButton icon="cross" label={t('requests.close')} onClick={onClose} />
           </div>
         )}
       </div>

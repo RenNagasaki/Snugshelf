@@ -5,6 +5,7 @@ import { PlayButton } from '../player/PlayButton';
 import { moveEntry, usePlaylist, usePlaylistActions, usePlaylists, type PlaylistView } from '../playlists/api';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { Image } from '../ui/Image';
 import { cardSubtitle } from '../ui/PosterCard';
 import '../playlists/playlists.css';
@@ -162,36 +163,33 @@ export function PlaylistPage({ id }: { readonly id: string }) {
                   {subtitle !== null && <span className="playlist-entry-sub">{subtitle}</span>}
                 </span>
                 <span className="playlist-entry-actions">
-                  <button
-                    type="button"
+                  <IconButton
+                    icon="up"
+                    label={t('playlists.up', { title: entry.item.title })}
+                    tipAlign="end"
                     disabled={i === 0 || actions.reorder.isPending}
-                    aria-label={t('playlists.up', { title: entry.item.title })}
                     onClick={() => {
                       actions.reorder.mutate({ id: view.id, entryIds: moveEntry(ids, entry.entryId, -1) });
                     }}
-                  >
-                    <span aria-hidden="true">↑</span>
-                  </button>
-                  <button
-                    type="button"
+                  />
+                  <IconButton
+                    icon="down"
+                    label={t('playlists.down', { title: entry.item.title })}
+                    tipAlign="end"
                     disabled={i === ids.length - 1 || actions.reorder.isPending}
-                    aria-label={t('playlists.down', { title: entry.item.title })}
                     onClick={() => {
                       actions.reorder.mutate({ id: view.id, entryIds: moveEntry(ids, entry.entryId, 1) });
                     }}
-                  >
-                    <span aria-hidden="true">↓</span>
-                  </button>
-                  <button
-                    type="button"
+                  />
+                  <IconButton
+                    icon="cross"
+                    label={t('playlists.remove', { title: entry.item.title })}
+                    tipAlign="end"
                     disabled={actions.remove.isPending}
-                    aria-label={t('playlists.remove', { title: entry.item.title })}
                     onClick={() => {
                       actions.remove.mutate({ id: view.id, entryId: entry.entryId });
                     }}
-                  >
-                    {t('playlists.removeShort')}
-                  </button>
+                  />
                 </span>
               </li>
             );

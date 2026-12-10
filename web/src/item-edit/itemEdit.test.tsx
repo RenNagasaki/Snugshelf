@@ -6,6 +6,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { itemKeys, type ItemDetail } from '../ui/items';
 import { addTerm, draftFromItem, isEmptyPatch, patchFromDraft, rebaseDraft } from './form';
 import { ItemEditAction } from './ItemEditor';
@@ -107,14 +108,17 @@ describe('ItemEditAction', () => {
       bodies.push(await request.json());
       return json({ ...movie, title: 'Bunny', genres: ['Animation', 'Comedy'], version: 4 });
     });
+    const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];
+    expect(iconOf(screen.getByRole('button', { name: 'Edit metadata' }))).toEqual(['', 'Edit metadata', iconPaths.edit]);
     fireEvent.click(screen.getByRole('button', { name: 'Edit metadata' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit metadata: Big Buck Bunny' });
     expect(within(dialog).getByText('Locked.')).toBeDefined();
+    expect(iconOf(within(dialog).getByRole('button', { name: 'Add to Genres' }))).toEqual(['', 'Add to Genres', iconPaths.plus]);
     fireEvent.change(within(dialog).getByLabelText(/^.*Title$/, { selector: 'input' }), { target: { value: 'Bunny' } });
     const genre = within(dialog).getByLabelText('Genres', { selector: 'input' });
     fireEvent.change(genre, { target: { value: 'Comedy' } });
     fireEvent.keyDown(genre, { key: 'Enter' });
-    expect(within(dialog).getByRole('button', { name: 'Remove Comedy' })).toBeDefined();
+    expect(iconOf(within(dialog).getByRole('button', { name: 'Remove Comedy' }))).toEqual(['', 'Remove Comedy', iconPaths.cross]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -169,8 +173,12 @@ describe('ItemEditAction', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit metadata' }));
     dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Unlock Title' }));
+    const unlock = within(dialog).getByRole('button', { name: 'Unlock Title' });
+    expect([unlock.textContent, unlock.getAttribute('data-tip'), unlock.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Unlock Title', iconPaths.unlock]);
+    fireEvent.click(unlock);
     expect(within(dialog).getByText(/Will be unlocked on save/)).toBeDefined();
+    const keep = within(dialog).getByRole('button', { name: 'Keep locked: Title' });
+    expect([keep.textContent, keep.getAttribute('data-tip'), keep.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Keep locked: Title', iconPaths.lock]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(bodies).toHaveLength(1);

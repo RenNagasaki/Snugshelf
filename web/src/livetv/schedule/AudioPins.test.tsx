@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../../i18n';
+import { iconPaths } from '../../ui/icons';
 import type { ChannelAudioPinView, ChannelAudioTracks } from '../model';
-import { json, problem, renderLiveTv, route, type Call, type Handler } from '../testHarness';
+import { iconShape, json, problem, renderLiveTv, route, type Call, type Handler } from '../testHarness';
 import { AudioPins } from './AudioPins';
 
 beforeAll(async () => {
@@ -89,7 +90,7 @@ const rows = () =>
     title: row.querySelector('.livetv-source-title')?.textContent,
     track: row.querySelector('.livetv-audio-row-main > span:nth-of-type(2)')?.textContent,
     warning: row.querySelector('.livetv-warning')?.textContent ?? null,
-    button: row.querySelector('button')?.textContent,
+    button: row.querySelector('button')?.getAttribute('aria-label'),
   }));
 
 const writes = (calls: readonly Call[]) => calls.filter((c) => c.method !== 'GET').map((c) => ({ method: c.method, path: c.path, body: c.body }));
@@ -122,6 +123,7 @@ describe('Schedule editor section "Audio tracks"', () => {
       },
       { title: 'Hidden title', track: 'Unknown language', warning: null, button: 'Remove audio track of Hidden title' },
     ]);
+    expect(iconShape(screen.getByRole('button', { name: 'Remove audio track of Old Movie' }))).toEqual({ text: '', d: iconPaths.cross });
   });
 
   it('says so when no title has a pin', async () => {
@@ -197,6 +199,7 @@ describe('Schedule editor section "Audio tracks"', () => {
     await waitFor(() => {
       expect(rows()).toHaveLength(2);
     });
+    expect(iconShape(screen.getByRole('button', { name: 'Close' }))).toEqual({ text: '', d: iconPaths.cross });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Set an audio track' }));
     await addThrough('Two', 'Two Bumper');

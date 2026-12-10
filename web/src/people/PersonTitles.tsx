@@ -6,6 +6,7 @@ import { useServices } from '../app/context';
 import { DiscoverCard } from '../discover/DiscoverCard';
 import { useRequestEvents } from '../requests/api';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { PosterRowBones, Skeleton } from '../ui/Skeleton';
 import { personTitlesQuery } from './person';
 
@@ -53,9 +54,7 @@ export function PersonTitles({ id }: { readonly id: string }) {
         ))}
       </ul>
       {missing.length > shown && (
-        <button type="button" onClick={() => { setShown(shown + titlesPageSize); }}>
-          {t('people.titles.more')}
-        </button>
+        <IconButton icon="chevronDown" label={t('people.titles.more')} tipAlign="start" onClick={() => { setShown(shown + titlesPageSize); }} />
       )}
     </section>
   );

@@ -61,7 +61,6 @@
       "mappingTo": "Pfad in Snugshelf {{n}}",
       "mappingAdd": "Mapping hinzufügen",
       "mappingRemove": "Mapping {{n}} entfernen",
-      "remove": "Entfernen",
       "schedule": "Zeitplan (Cron)",
       "scheduleHint": "Fünf Felder, Zeitzone des Servers. Leer = nur von Hand.",
       "parallelMode": "Parallelbetrieb",

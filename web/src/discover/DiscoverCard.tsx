@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { PosterFallback } from '../ui/Image';
 import { imageUrl } from '../ui/items';
 import { AvailabilityBadges } from '../requests/AvailabilityBadges';
@@ -43,19 +44,19 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
             <Poster entry={entry} />
           </Link>
         )}
-        <button
-          type="button"
+        <IconButton
+          icon="bookmark"
           className="card-action discover-action"
-          aria-pressed={entry.watchlist}
-          aria-label={label}
-          title={label}
+          size={20}
+          pressed={entry.watchlist}
+          filled={entry.watchlist}
+          label={label}
+          tipAlign="end"
           disabled={toggle.isPending}
           onClick={() => {
             toggle.mutate({ entry, on: !entry.watchlist });
           }}
-        >
-          <span aria-hidden="true">{entry.watchlist ? '✓' : '+'}</span>
-        </button>
+        />
       </div>
       <h3 className="discover-title">
         {entry.itemId === null ? (

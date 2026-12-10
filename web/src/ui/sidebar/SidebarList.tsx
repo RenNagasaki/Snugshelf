@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon, iconLabel, iconPaths } from '../icons';
+import { IconButton } from '../IconButton';
+import { Icon, iconPaths } from '../icons';
 import { useSidebarOrder } from './api';
 import { applyOrder, mergeForSave, moveBy, moveIndex, moveTo, resetOrder, targetIndex, type SidebarLink } from './order';
 import './sidebar.css';
@@ -130,17 +131,18 @@ export function SidebarList({ links, userId, label }: { readonly links: readonly
     <nav aria-label={label} className="sidebar-nav">
       <div className="sidebar-tools">
         {editing ? null : (
-          <button
+          <IconButton
             ref={editRef}
-            type="button"
-            className="icon-button sidebar-edit"
-            {...iconLabel(t('nav.sidebar.customize'))}
+            icon="edit"
+            className="sidebar-edit"
+            size={18}
+            label={t('nav.sidebar.customize')}
+            tip="below"
+            tipAlign="end"
             onClick={() => {
               setEditing(true);
             }}
-          >
-            <Icon d={iconPaths.edit} size={18} />
-          </button>
+          />
         )}
       </div>
       {error !== null && (
@@ -175,30 +177,32 @@ export function SidebarList({ links, userId, label }: { readonly links: readonly
                   <Icon d={iconPaths.grip} size={18} />
                 </button>
                 <span className="sidebar-row-label">{row.label}</span>
-                <button
-                  type="button"
-                  className="icon-button sidebar-step"
+                <IconButton
+                  icon="up"
+                  className="sidebar-step"
+                  size={16}
                   data-control="up"
-                  {...iconLabel(t('nav.sidebar.moveUp', { label: row.label }))}
+                  label={t('nav.sidebar.moveUp', { label: row.label })}
+                  tip="below"
+                  tipAlign="end"
                   disabled={index === 0}
                   onClick={() => {
                     apply(moveBy(keys, row.key, -1), row.key, 'up');
                   }}
-                >
-                  <Icon d={iconPaths.up} size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-button sidebar-step"
+                />
+                <IconButton
+                  icon="down"
+                  className="sidebar-step"
+                  size={16}
                   data-control="down"
-                  {...iconLabel(t('nav.sidebar.moveDown', { label: row.label }))}
+                  label={t('nav.sidebar.moveDown', { label: row.label })}
+                  tip="below"
+                  tipAlign="end"
                   disabled={index === rows.length - 1}
                   onClick={() => {
                     apply(moveBy(keys, row.key, 1), row.key, 'down');
                   }}
-                >
-                  <Icon d={iconPaths.down} size={16} />
-                </button>
+                />
               </li>
             ))}
           </ol>

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { DiscoverSeasonView, QualityState, RequestTargetOptions } from './model';
 import { RequestDialog } from './RequestDialog';
 import { problem, renderWith, rights, titlePath, titleView, writes } from './testHarness';
@@ -145,9 +146,14 @@ describe('request dialog', () => {
   });
 
   it('shows why the title cannot be loaded', async () => {
-    renderWith(dialog(), { handler: (call) => (call.path === titlePath('movie', '603') ? problem(503, 'metadata.provider_unavailable') : undefined) });
+    const closed = { count: 0 };
+    renderWith(dialog({ closed }), { handler: (call) => (call.path === titlePath('movie', '603') ? problem(503, 'metadata.provider_unavailable') : undefined) });
     const form = await screen.findByRole('dialog', { name: 'Request The Matrix' });
     expect((await within(form).findByRole('alert')).textContent).toBe('A metadata provider cannot be reached.');
+    const close = within(form).getByRole('button', { name: 'Close' });
+    expect([close.textContent, close.getAttribute('data-tip'), close.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Close', iconPaths.cross]);
+    fireEvent.click(close);
+    expect(closed.count).toBe(1);
   });
 });
 

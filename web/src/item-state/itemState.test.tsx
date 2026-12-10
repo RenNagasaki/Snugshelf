@@ -6,8 +6,9 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
-import { itemKeys, type ItemDetail, type UserState } from '../ui/items';
-import { ItemStateActions } from './ItemStateActions';
+import { iconPaths } from '../ui/icons';
+import { itemKeys, type ItemCard, type ItemDetail, type UserState } from '../ui/items';
+import { CardWatchlistAction, ItemStateActions } from './ItemStateActions';
 import { isWatched, optimisticState, ratingToStars, starsToRating, emptyPatch } from './state';
 
 const state: UserState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 5, unwatchedCount: null };
@@ -114,6 +115,31 @@ describe('ItemStateActions', () => {
     expect(bodies).toEqual([{ watched: null, favorite: null, rating: null, clearRating: null, watchlist: true }]);
   });
 
+  it('zeigt die Schalter und das Entfernen der Bewertung als Symbolknöpfe mit dem bisherigen Namen', async () => {
+    const bodies: unknown[] = [];
+    renderDetail(async (request) => {
+      bodies.push(await request.json());
+      return json({ ...state, rating: 80 });
+    });
+    const look = (name: string) => {
+      const button = screen.getByRole('button', { name });
+      return [button.textContent, button.getAttribute('data-tip'), button.getAttribute('aria-pressed'), button.querySelector('path')?.getAttribute('d')];
+    };
+    expect(look('Watched')).toEqual(['', 'Watched', 'false', iconPaths.check]);
+    expect(look('Top shelf')).toEqual(['', 'Top shelf', 'false', iconPaths.heart]);
+    expect(look('To-watch shelf')).toEqual(['', 'To-watch shelf', 'false', iconPaths.bookmark]);
+    expect(screen.queryByRole('button', { name: 'Remove rating' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    const clear = await screen.findByRole('button', { name: 'Remove rating' });
+    expect([clear.textContent, clear.getAttribute('data-tip'), clear.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Remove rating', iconPaths.cross]);
+    fireEvent.click(clear);
+    await waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
+    expect(bodies[1]).toEqual({ watched: null, favorite: null, rating: null, clearRating: true, watchlist: null });
+  });
+
   it('nimmt den Stand bei einem Fehler zurück und zeigt den Text', async () => {
     const client = renderDetail(() => json({ code: 'item.state_too_large', status: 400, title: 'x' }, 400));
     fireEvent.click(screen.getByRole('button', { name: '4 stars' }));
@@ -125,5 +151,42 @@ describe('ItemStateActions', () => {
   it('nicht angemeldet: nichts', () => {
     renderDetail(() => json({}), { status: 'signedOut', revoked: false });
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('CardWatchlistAction', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  it('ist ein Symbolknopf der Karte, gedrückt und gefüllt, sobald der Titel im Merkregal steht', async () => {
+    const bodies: unknown[] = [];
+    const card = { id: 'item-1', kind: 'movie', title: 'Big Buck Bunny', userState: state } as unknown as ItemCard;
+    render(
+      <ServicesProvider
+        services={services(async (request) => {
+          bodies.push(await request.json());
+          return json({ ...state, watchlist: true });
+        }, signedIn)}
+      >
+        <QueryClientProvider client={new QueryClient()}>
+          <CardWatchlistAction card={card} />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+    const button = screen.getByRole('button', { name: 'Put Big Buck Bunny on the to-watch shelf' });
+    expect([button.className, button.textContent, button.getAttribute('aria-pressed'), button.getAttribute('data-tip')]).toEqual([
+      'icon-button card-action',
+      '',
+      'false',
+      'Put Big Buck Bunny on the to-watch shelf',
+    ]);
+    expect(button.querySelector('path')?.getAttribute('d')).toBe(iconPaths.bookmark);
+    expect(button.querySelector('svg')?.getAttribute('fill')).toBe('none');
+    expect(button.hasAttribute('title')).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(bodies).toEqual([{ watched: null, favorite: null, rating: null, clearRating: null, watchlist: true }]);
+    });
   });
 });

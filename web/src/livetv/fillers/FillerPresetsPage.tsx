@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/problem';
 import { PageHeader } from '../../ui/blocks';
 import { ErrorText, Notice } from '../../ui/forms';
+import { IconButton } from '../../ui/IconButton';
 import { useLibraries, type LibraryView } from '../../ui/libraries';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import { useClipTags, useCreatePreset, useDeletePreset, useFillerPresets, useLiveTvOptions, usePutPreset } from '../api';
@@ -224,7 +225,10 @@ function PresetEditor({
 
   return (
     <section className="card livetv-preset-editor" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{baseline === null ? t('livetvFiller.form.newTitle') : t('livetvFiller.form.editTitle', { name: baseline.name })}</h3>
+      <div className="card-head">
+        <h3 id={`${id}-title`}>{baseline === null ? t('livetvFiller.form.newTitle') : t('livetvFiller.form.editTitle', { name: baseline.name })}</h3>
+        <IconButton icon="cross" label={t('livetvFiller.form.close')} tip="below" tipAlign="end" onClick={onClose} />
+      </div>
       {changed && (
         <div className="livetv-preset-changed" role="status">
           <p>{t('livetvFiller.form.changed')}</p>
@@ -356,9 +360,6 @@ function PresetEditor({
               {t('livetvFiller.form.reload')}
             </button>
           )}
-          <button type="button" onClick={onClose}>
-            {t('livetvFiller.form.close')}
-          </button>
         </div>
       </form>
       {baseline !== null &&
@@ -376,9 +377,7 @@ function PresetEditor({
           />
         ) : (
           <div className="actions">
-            <button type="button" className="danger" onClick={() => { setConfirmDelete(true); }}>
-              {t('livetvFiller.form.delete')}
-            </button>
+            <IconButton icon="trash" tone="danger" label={t('livetvFiller.form.delete')} onClick={() => { setConfirmDelete(true); }} />
           </div>
         ))}
       <ErrorText error={remove.error} />

@@ -8,6 +8,7 @@ import { PlaybackEventTypes } from '../player/sessionEvents';
 import { formatTicks } from '../player/time';
 import { ResourceCharts } from '../activity/ResourceCharts';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { formatDate, formatGigabytes } from '../ui/format';
 import '../player/player.css';
 import { PageHeader } from '../ui/blocks';
@@ -137,16 +138,15 @@ export function AdminDashboardPage() {
                     {row.paused && ` (${t('admin.activity.paused')})`}
                   </td>
                   <td className="actions">
-                    <button
-                      type="button"
+                    <IconButton
+                      icon="stop"
+                      tipAlign="end"
+                      label={t('admin.activity.stopFor', { user: row.userName, title })}
                       disabled={stop.isPending}
-                      aria-label={t('admin.activity.stopFor', { user: row.userName, title })}
                       onClick={() => {
                         stop.mutate(row.sessionId);
                       }}
-                    >
-                      {t('admin.activity.stop')}
-                    </button>
+                    />
                   </td>
                 </tr>
               );

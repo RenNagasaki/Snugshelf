@@ -2,6 +2,9 @@
 
 Moved verbatim from `web/src/player/CLAUDE.md` (2026-11-30, size budget). General E2E rules: `web/CLAUDE.md`.
 
+## Icon-button guard (Look G, D153)
+- `expectNoAxeViolations` (`helpers.ts`) also reads every visible `.icon-button` outside `[inert]` and closed dialogs (`page.evaluate`: `aria-label`, `data-tip`, text, hidden `svg` count, path `d`, box) and asserts `iconButtonProblems(...)` (`src/ui/iconButtonProblems.ts`, unit-tested) `toEqual([])`: a name equal to the tooltip, no visible text, exactly one `svg[aria-hidden="true"]` with a non-empty path, at least 44 x 44 px. A red message names the element as `tag.classes "label": problem`. First import from `../src` in the specs; that file stays free of runtime imports.
+
 ## Player specs
 - **Probe M-6 (2026-11-23, Playwright 1.65):** `page.route` intercepts the media requests of a `<video src>`, the same in Chromium and Google Chrome (run `lan`): a request with `Range: bytes=0-` arrives in the handler, the server sees nothing, a 401 results in `MediaError` 4. Only the start was checked, not range requests in the middle of playback. The E2E take the HLS way anyway (plan).
 - **E2E:** `e2e/player.spec.ts` (own library `Player Shows` on `fixtures/media/player/shows`, `decide` mocked with `mode: remux` and a test session, manifest 429/401, `GET /sessions/{id}` mocked: limit, `Replaced` without a second `decide`, `Stopped`; shelf buttons under the player (favorites shelf on/off), quality choice (second `decide` with `maxResolution`, bodies in `mockPlayback`); series panel save/load/reset; axe), `e2e/playback-admin.spec.ts` (set/clear/reload limits of `bob`, activity empty and with a mocked row, stopping). Projects `<lauf>-playback` after `<lauf>-browse` (`playbackSpec` = `/(player|player-queue|playback-admin)\.spec\.ts$/`), `adminSpec` narrowly on `(^|/)admin.spec.ts`.

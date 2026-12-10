@@ -7,6 +7,7 @@ import { codeLink } from '../auth/fragment';
 import { useAuth, useServices } from '../app/context';
 import { formatDate } from '../ui/format';
 import { CopyField, ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { useLibraries } from '../ui/libraries';
 import { PageHeader, Switch } from '../ui/blocks';
 import { useUsers } from '../ui/users';
@@ -531,9 +532,7 @@ export function AdminUsersPage() {
                         </button>
                       </span>
                     ) : (
-                      <button type="button" className="danger" onClick={() => { setDeleting(user.id); }}>
-                        {t('admin.users.delete')}
-                      </button>
+                      <IconButton icon="trash" tone="danger" tipAlign="end" label={t('admin.users.delete')} onClick={() => { setDeleting(user.id); }} />
                     )}
                   </>
                 )}

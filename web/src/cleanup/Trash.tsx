@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
 import { Confirm } from './Dialogs';
@@ -102,12 +103,8 @@ function TrashRow({ entry }: { readonly entry: TrashEntryView }) {
             </Confirm>
           ) : (
             <div className="actions">
-              <button type="button" disabled={restore.isPending} onClick={() => { restore.mutate(); }}>
-                {t('admin.cleanup.trash.restoreOf', { title: entry.title })}
-              </button>
-              <button type="button" className="danger" onClick={() => { setAsking(true); }}>
-                {t('admin.cleanup.trash.purgeOf', { title: entry.title })}
-              </button>
+              <IconButton icon="restore" tipAlign="end" label={t('admin.cleanup.trash.restoreOf', { title: entry.title })} disabled={restore.isPending} onClick={() => { restore.mutate(); }} />
+              <IconButton icon="trash" tone="danger" tipAlign="end" label={t('admin.cleanup.trash.purgeOf', { title: entry.title })} onClick={() => { setAsking(true); }} />
             </div>
           ))}
         {jobId !== null && <JobStatus key={jobId} id={jobId} label={t('admin.cleanup.trash.purgeJob')} />}

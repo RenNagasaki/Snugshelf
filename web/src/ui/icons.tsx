@@ -15,7 +15,23 @@ export const iconPaths = {
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
   sliders: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  plus: 'M12 5v14M5 12h14',
+  refresh: 'M20 4v6h-6M19.4 15a8 8 0 1 1-1.9-8.3L20 10',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  unlock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
+  restore: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  pause: 'M9 5v14M15 5v14',
+  stop: 'M6 6h12v12H6z',
+  chevronDown: 'M6 9l6 6 6-6',
+  chevronUp: 'M6 15l6-6 6 6',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 } as const;
+
+export type IconName = keyof typeof iconPaths;
 
 export function Icon({ d, size = 22, filled = false }: { readonly d: string; readonly size?: number; readonly filled?: boolean }) {
   return (
@@ -25,7 +41,3 @@ export function Icon({ d, size = 22, filled = false }: { readonly d: string; rea
   );
 }
 
-/** Name und Tooltip eines Knopfs, der nur ein Symbol zeigt (Klasse `icon-button` in `styles.css`). */
-export function iconLabel(label: string) {
-  return { 'aria-label': label, 'data-tip': label } as const;
-}

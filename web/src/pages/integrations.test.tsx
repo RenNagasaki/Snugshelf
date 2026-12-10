@@ -7,10 +7,14 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { ArrInstanceView, ArrTestResult } from '../integrations/arrInstances';
 import type { ArrRequestTargetView } from '../integrations/targets';
 import * as integrations from '../routes/integrations';
 import { AdminIntegrationsPage } from './integrations';
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 interface Call {
   readonly method: string;
@@ -220,11 +224,13 @@ describe('edit an instance', () => {
 
   it('sends kind null, apiKey null for an empty key field and the complete remaining mapping list', async () => {
     const { calls } = renderPage([stored], (call) => (call.method === 'PUT' ? json({ ...stored, name: 'Sonarr 4K' }) : undefined));
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit: Sonarr' }));
+    expect(look(await screen.findByRole('button', { name: 'Edit: Sonarr' }))).toEqual(['', iconPaths.edit]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Sonarr' }));
     const form = screen.getByRole('form', { name: 'Edit Sonarr' });
     expect(within(form).getByLabelText<HTMLSelectElement>('Kind').disabled).toBe(true);
     expect(within(form).getByText('Leave empty to keep the stored API key.')).toBeDefined();
     type('Name', 'Sonarr 4K', form);
+    expect(look(within(form).getByRole('button', { name: 'Remove path mapping 1' }))).toEqual(['', iconPaths.cross]);
     fireEvent.click(within(form).getByRole('button', { name: 'Remove path mapping 1' }));
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
@@ -353,6 +359,7 @@ describe('renew and delete', () => {
   it('shows the arr.instance_busy text in the card when a cleanup run still deletes through the instance', async () => {
     renderPage([instance()], (call) => (call.method === 'DELETE' ? problem('arr.instance_busy', 409) : undefined));
     const card = await screen.findByRole('article', { name: 'Sonarr' });
+    expect(look(within(card).getByRole('button', { name: 'Delete: Sonarr' }))).toEqual(['', iconPaths.trash]);
     fireEvent.click(within(card).getByRole('button', { name: 'Delete: Sonarr' }));
     fireEvent.click(within(card).getByRole('button', { name: 'Delete Sonarr for good' }));
     expect((await within(card).findByRole('alert')).textContent).toBe('A cleanup run is still deleting files through this instance. Delete it once the run is done.');
@@ -582,6 +589,8 @@ describe('request target editor', () => {
   it('says that the instance keeps one quality per title when it gets a target of the second quality', async () => {
     renderPage([radarr({ targets: [target({ isDefault: true })] })]);
     const { section } = await openTargets('Radarr');
+    expect(look(within(section).getByRole('button', { name: 'Edit request target: HD' }))).toEqual(['', iconPaths.edit]);
+    expect(look(within(section).getByRole('button', { name: 'Delete request target: HD' }))).toEqual(['', iconPaths.trash]);
     fireEvent.click(within(section).getByRole('button', { name: 'Add request target' }));
     const editor = within(section).getByRole('form', { name: 'New request target' });
     expect(within(editor).queryByRole('note')).toBeNull();

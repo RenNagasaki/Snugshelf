@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
-import { ToggleButton } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
-import { Icon, iconLabel, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import { isContainer, isWatched, maxStars, ratingToStars, starsToRating, useSetItemState } from './state';
 import './item-state.css';
 
@@ -21,36 +20,32 @@ export function ItemStateActions({ item }: ItemSlotProps) {
   const container = isContainer(item.kind);
   return (
     <div className="item-state" role="group" aria-label={t('itemState.group')}>
-      <ToggleButton
+      <IconButton
+        icon="check"
         pressed={watched}
-        className="icon-button"
-        {...iconLabel(t(container ? 'itemState.watchedAll' : 'itemState.watched'))}
-        onPressedChange={(on) => {
-          state.set({ watched: on });
+        label={t(container ? 'itemState.watchedAll' : 'itemState.watched')}
+        onClick={() => {
+          state.set({ watched: !watched });
         }}
-      >
-        <Icon d={iconPaths.check} />
-      </ToggleButton>
-      <ToggleButton
+      />
+      <IconButton
+        icon="heart"
         pressed={item.userState.favorite}
-        className="icon-button"
-        {...iconLabel(t('itemState.favorite'))}
-        onPressedChange={(favorite) => {
-          state.set({ favorite });
+        filled={item.userState.favorite}
+        label={t('itemState.favorite')}
+        onClick={() => {
+          state.set({ favorite: !item.userState.favorite });
         }}
-      >
-        <Icon d={iconPaths.heart} filled={item.userState.favorite} />
-      </ToggleButton>
-      <ToggleButton
+      />
+      <IconButton
+        icon="bookmark"
         pressed={item.userState.watchlist}
-        className="icon-button"
-        {...iconLabel(t('itemState.watchlist'))}
-        onPressedChange={(watchlist) => {
-          state.set({ watchlist });
+        filled={item.userState.watchlist}
+        label={t('itemState.watchlist')}
+        onClick={() => {
+          state.set({ watchlist: !item.userState.watchlist });
         }}
-      >
-        <Icon d={iconPaths.bookmark} filled={item.userState.watchlist} />
-      </ToggleButton>
+      />
       <div className="item-rating" role="group" aria-label={t('itemState.rating')}>
         {Array.from({ length: maxStars }, (_, i) => i + 1).map((n) => (
           <button
@@ -67,15 +62,13 @@ export function ItemStateActions({ item }: ItemSlotProps) {
           </button>
         ))}
         {item.userState.rating !== null && (
-          <button
-            type="button"
-            className="link"
+          <IconButton
+            icon="cross"
+            label={t('itemState.clearRating')}
             onClick={() => {
               state.set({ clearRating: true });
             }}
-          >
-            {t('itemState.clearRating')}
-          </button>
+          />
         )}
       </div>
       <ErrorText error={state.error} />
@@ -93,18 +86,17 @@ export function CardWatchlistAction({ card }: CardSlotProps) {
   const label = t(on ? 'itemState.watchlistRemove' : 'itemState.watchlistAdd', { title: card.title });
   return (
     <>
-      <button
-        type="button"
+      <IconButton
+        icon="bookmark"
         className="card-action"
-        aria-pressed={on}
-        aria-label={label}
-        title={label}
+        size={20}
+        pressed={on}
+        filled={on}
+        label={label}
         onClick={() => {
           state.set({ watchlist: !on });
         }}
-      >
-        <Icon d={iconPaths.bookmark} size={20} filled={on} />
-      </button>
+      />
       <ErrorText error={state.error} />
     </>
   );

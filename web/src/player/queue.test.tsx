@@ -8,6 +8,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { ItemDetail } from '../ui/items';
 import { QueuePanel, type QueueSource } from './queue';
 import { useQueue } from './queueSources';
@@ -255,7 +256,9 @@ describe('QueuePanel', () => {
       () => json({}),
       () => <Overlay />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Close list' }));
+    const close = await screen.findByRole('button', { name: 'Close list' });
+    expect([close.className, close.textContent, close.getAttribute('data-tip'), close.getAttribute('data-tip-pos'), close.querySelector('path')?.getAttribute('d')]).toEqual(['icon-button player-icon', '', 'Close list', 'below', iconPaths.cross]);
+    fireEvent.click(close);
     expect(await screen.findByText('closed')).toBeDefined();
     cleanup();
 

@@ -9,7 +9,8 @@ import * as liveTv from '../../routes/livetv';
 import { rootRoute } from '../../routes/root';
 import type { LibraryView } from '../../ui/libraries';
 import type { ClipPage, ClipTagCount, ClipView } from '../model';
-import { fakeServices, json, problem, route, testQueryClient, type Call, type Handler } from '../testHarness';
+import { iconPaths } from '../../ui/icons';
+import { iconShape, fakeServices, json, problem, route, testQueryClient, type Call, type Handler } from '../testHarness';
 import { titleFilterDelayMs } from './clipTags';
 
 beforeAll(async () => {
@@ -166,7 +167,9 @@ describe('Clip tags /livetv/clips', () => {
           ? json({ items: [clip('c3', 'Clip C', [])], nextCursor: null })
           : json({ items: [clip('c1', 'Clip A', [])], nextCursor: 'next-1' }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more clips' }));
+    const more = await screen.findByRole('button', { name: 'Load more clips' });
+    expect(iconShape(more)).toEqual({ text: '', d: iconPaths.chevronDown });
+    fireEvent.click(more);
     await screen.findByRole('heading', { name: 'Clip C' });
     expect(clipCalls(calls).map(query)).toEqual([{ tag: 'bumper' }, { tag: 'bumper', cursor: 'next-1' }]);
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Clip A', 'Clip C']);
@@ -178,7 +181,7 @@ describe('Clip tags /livetv/clips', () => {
     await screen.findByRole('heading', { name: 'Clip A' });
     expect(tagsOf('Clip A')).toEqual(['bumper', 'night']);
     expect(within(screen.getByRole('list', { name: 'Tags of Clip A' })).getByText('from folder')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Remove night from Clip A' })).toBeDefined();
+    expect(iconShape(screen.getByRole('button', { name: 'Remove night from Clip A' }))).toEqual({ text: '', d: iconPaths.cross });
     expect(screen.queryByRole('button', { name: 'Remove bumper from Clip A' })).toBeNull();
     expect(screen.getAllByText('1:35 \u00b7 12+')).toHaveLength(2);
   });

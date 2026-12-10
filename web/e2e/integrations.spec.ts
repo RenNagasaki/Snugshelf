@@ -66,7 +66,7 @@ test('Create: the form passes axe, the webhook panel shows secret and absolute U
 
   await expect(form.getByLabel('Kind')).toHaveValue('sonarr');
   await form.getByLabel('Name').fill(created.name);
-  await form.getByLabel('URL').fill(unreachableUrl);
+  await form.getByLabel('URL', { exact: true }).fill(unreachableUrl);
   await form.getByLabel('API key').fill(created.apiKey);
   await form.getByRole('button', { name: 'Add path mapping' }).click();
   await form.getByLabel('*arr path 1').fill(created.arrPath);
@@ -138,7 +138,7 @@ test('Edit: rename with an empty API key field keeps the instance and its mappin
   await page.getByRole('button', { name: `Edit: ${renamed}`, exact: true }).click();
   const again = page.getByRole('form', { name: `Edit ${renamed}` });
   await expect(again.getByLabel('*arr path 1')).toHaveValue(created.arrPath);
-  await expect(again.getByLabel('URL')).toHaveValue(unreachableUrl);
+  await expect(again.getByLabel('URL', { exact: true })).toHaveValue(unreachableUrl);
   await again.getByRole('button', { name: 'Cancel' }).click();
 });
 

@@ -8,9 +8,9 @@ import { formatRuntime } from '../item/detail/format';
 import { AvailabilityBadges } from '../requests/AvailabilityBadges';
 import { useRequestEvents } from '../requests/api';
 import { CardRequestButton } from '../requests/RequestButton';
-import { PageHeader, ToggleButton } from '../ui/blocks';
+import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
-import { Icon, iconLabel, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import { PosterFallback } from '../ui/Image';
 import { imageUrl } from '../ui/items';
 import { PageBackdrop } from '../ui/PageBackdrop';
@@ -92,17 +92,16 @@ function DetailView({ details }: { readonly details: DiscoverDetails }) {
           <AvailabilityBadges availability={details.availability} />
           <div className="actions">
             <CardRequestButton kind={details.kind} tmdbId={details.tmdbId} title={details.title} availability={details.availability} variant="detail" />
-            <ToggleButton
+            <IconButton
+              icon="bookmark"
               pressed={details.watchlist}
-              className="icon-button"
-              {...iconLabel(t('discover.detail.watchlist'))}
+              filled={details.watchlist}
+              label={t('discover.detail.watchlist')}
               disabled={toggle.isPending}
-              onPressedChange={(on) => {
-                toggle.mutate({ entry: entryOfDetails(details), on });
+              onClick={() => {
+                toggle.mutate({ entry: entryOfDetails(details), on: !details.watchlist });
               }}
-            >
-              <Icon d={iconPaths.bookmark} filled={details.watchlist} />
-            </ToggleButton>
+            />
             {details.itemId !== null && (
               <Link to="/item/$id" params={{ id: details.itemId }} className="button">
                 {t('discover.detail.onShelf')}

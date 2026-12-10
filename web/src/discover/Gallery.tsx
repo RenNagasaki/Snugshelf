@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
-import { Icon, iconLabel, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import { imageUrl } from '../ui/items';
 import type { DiscoverImage } from './discover';
 
@@ -114,9 +114,7 @@ function Lightbox({
     >
       <div className="lightbox-head">
         <h3 id={headingId}>{t('discover.detail.galleryOf', { title })}</h3>
-        <button type="button" onClick={onClose}>
-          {t('discover.detail.close')}
-        </button>
+        <IconButton icon="cross" label={t('discover.detail.close')} tip="below" tipAlign="end" onClick={onClose} />
       </div>
       <img
         className={image.kind === 'poster' ? 'lightbox-image lightbox-image-poster' : 'lightbox-image'}
@@ -124,31 +122,25 @@ function Lightbox({
         alt={t('discover.detail.imageOf', { ...position, title })}
       />
       <div className="lightbox-nav">
-        <button
-          type="button"
-          className="icon-button"
-          {...iconLabel(t('discover.detail.previousImage'))}
+        <IconButton
+          icon="previous"
+          label={t('discover.detail.previousImage')}
           disabled={count < 2}
           onClick={() => {
             step(-1);
           }}
-        >
-          <Icon d={iconPaths.previous} />
-        </button>
+        />
         <p className="lightbox-count" role="status" aria-live="polite">
           {t('discover.detail.imageCount', position)}
         </p>
-        <button
-          type="button"
-          className="icon-button"
-          {...iconLabel(t('discover.detail.nextImage'))}
+        <IconButton
+          icon="next"
+          label={t('discover.detail.nextImage')}
           disabled={count < 2}
           onClick={() => {
             step(1);
           }}
-        >
-          <Icon d={iconPaths.next} />
-        </button>
+        />
       </div>
     </dialog>
   );

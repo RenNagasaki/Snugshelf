@@ -7,6 +7,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { ItemCard } from '../ui/items';
 import { HubRow } from './HomeHubs';
 import { rowScrollState, rowScrollStep } from './rowScroll';
@@ -101,6 +102,8 @@ describe('HubRow scroll buttons', () => {
     const back = screen.getByRole('button', { name: 'Scroll Movies back' });
     expect(back).toHaveProperty('disabled', true);
     expect(forward).toHaveProperty('disabled', false);
+    expect([back.textContent, back.getAttribute('data-tip'), back.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Scroll Movies back', iconPaths.previous]);
+    expect([forward.textContent, forward.getAttribute('data-tip'), forward.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Scroll Movies forward', iconPaths.next]);
 
     fireEvent.click(forward);
     expect(scrollBy).toHaveBeenLastCalledWith({ left: 340, behavior: 'smooth' });

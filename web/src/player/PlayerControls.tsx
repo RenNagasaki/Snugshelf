@@ -1,6 +1,7 @@
-import { Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconLink } from '../ui/IconButton';
+import { IconButton } from './PlayerIconButton';
 import { Icon, iconPaths } from '../ui/icons';
 import { focusQueueCard, QueuePanel, type QueueCardTarget, type QueueSource } from './queue';
 import { useScrub } from './scrub';
@@ -10,6 +11,7 @@ import { viewModes, type ViewMode } from './viewMode';
 
 export { ownKeyTargets, useStageControls, idleMs } from './stageControls';
 export type { PlayerTransport } from './transport';
+export { IconButton } from './PlayerIconButton';
 export type { QueueCardTarget, QueueEntry, QueueSource } from './queue';
 
 export const controlIcons = {
@@ -31,14 +33,6 @@ export const controlIcons = {
   channelDown: 'M6 9l6 6 6-6',
   queue: iconPaths.playlist,
 } as const;
-
-export function IconButton({ label, d, onClick, pressed }: { readonly label: string; readonly d: string; readonly onClick: () => void; readonly pressed?: boolean | undefined }) {
-  return (
-    <button type="button" className="player-icon" aria-label={label} title={label} onClick={onClick} {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}>
-      <Icon d={d} />
-    </button>
-  );
-}
 
 const rates = [0.75, 1, 1.25, 1.5, 2] as const;
 
@@ -108,17 +102,8 @@ function useElementHeight(ref: RefObject<HTMLElement | null>): number {
 }
 
 function BackLink({ back, label }: { readonly back: PlayerBack; readonly label: string }) {
-  const common = { className: 'player-icon player-back', 'aria-label': label, title: label } as const;
-  const icon = <Icon d={controlIcons.back} />;
-  return back.to === '/livetv' ? (
-    <Link to="/livetv" {...common}>
-      {icon}
-    </Link>
-  ) : (
-    <Link to="/item/$id" params={{ id: back.params.id }} {...common}>
-      {icon}
-    </Link>
-  );
+  const common = { className: 'player-icon player-back', icon: 'previous', label, tip: 'below', tipAlign: 'start' } as const;
+  return back.to === '/livetv' ? <IconLink to="/livetv" {...common} /> : <IconLink to="/item/$id" params={{ id: back.params.id }} {...common} />;
 }
 
 /** Back link, title with optional subtitle and the badge (`.player-top`). */
@@ -138,21 +123,21 @@ export function PlayerTopBar({ heading }: { readonly heading: PlayerHeading }) {
 /** View buttons; the fullscreen one only with `fullscreenAvailable`. */
 export function ViewModeGroup({ mode, onMode, fullscreenAvailable }: { readonly mode: ViewMode; readonly onMode: (mode: ViewMode) => void; readonly fullscreenAvailable: boolean }) {
   const { t } = useTranslation();
+  const shown = viewModes.filter((m) => m !== 'fullscreen' || fullscreenAvailable);
   return (
     <div role="group" aria-label={t('player.controls.view')} className="player-modes">
-      {viewModes
-        .filter((m) => m !== 'fullscreen' || fullscreenAvailable)
-        .map((m) => (
-          <IconButton
-            key={m}
-            label={t(`player.views.${m}`)}
-            d={controlIcons[m]}
-            onClick={() => {
-              onMode(m);
-            }}
-            pressed={m === mode}
-          />
-        ))}
+      {shown.map((m, i) => (
+        <IconButton
+          key={m}
+          label={t(`player.views.${m}`)}
+          d={controlIcons[m]}
+          tipAlign={i === shown.length - 1 ? 'end' : undefined}
+          onClick={() => {
+            onMode(m);
+          }}
+          pressed={m === mode}
+        />
+      ))}
     </div>
   );
 }
@@ -226,7 +211,7 @@ export function PlayerControls({ transport, heading, mode, onMode, fullscreenAva
     layerRef.current?.style.setProperty('--player-bottom-height', `${String(bottomHeight)}px`);
   }, [bottomHeight]);
 
-  const iconButton = (label: string, d: string, onClick: () => void, pressed?: boolean) => <IconButton key={label} label={label} d={d} onClick={onClick} pressed={pressed} />;
+  const iconButton = (label: string, d: string, onClick: () => void, tipAlign?: 'start') => <IconButton key={label} label={label} d={d} onClick={onClick} tipAlign={tipAlign} />;
   const rate = transport.rate;
 
   return (
@@ -243,7 +228,7 @@ export function PlayerControls({ transport, heading, mode, onMode, fullscreenAva
         <div className="player-bottom" ref={bottomRef}>
           {timeline.bar}
           <div className="player-bar">
-            {iconButton(playLabel, transport.paused ? controlIcons.play : controlIcons.pause, transport.togglePlay)}
+            {iconButton(playLabel, transport.paused ? controlIcons.play : controlIcons.pause, transport.togglePlay, 'start')}
             {transport.skip !== null && (
               <>
                 {iconButton(t('player.controls.rewind', { seconds: seekStep }), controlIcons.rewind, () => {

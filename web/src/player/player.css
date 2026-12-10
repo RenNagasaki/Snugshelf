@@ -253,7 +253,7 @@
   flex-wrap: wrap;
 }
 
-.player-icon,
+.player-icon.icon-button,
 .player-text-button {
   min-width: 44px;
   min-height: 44px;
@@ -280,21 +280,21 @@
   background: #3a4054;
 }
 
-.player-icon:hover,
+.player-back.player-icon.icon-button {
+  background: #0006;
+}
+
+.player-icon.icon-button:hover,
 .player-text-button:hover {
   background: #fff2;
 }
 
-.player-icon:focus-visible,
+.player-icon.icon-button:focus-visible,
 .player-text-button:focus-visible,
 .player-big-play:focus-visible,
 .player-seek:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
-}
-
-.player-back {
-  background: #0006;
 }
 
 .player-volume {
@@ -327,7 +327,8 @@
   background: #0007;
 }
 
-.player-modes .player-icon[aria-pressed='true'] {
+.player-modes .player-icon.icon-button[aria-pressed='true'],
+.player-modes .player-icon.icon-button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--accent);
   color: var(--on-accent);
 }

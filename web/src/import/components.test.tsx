@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { AdminImportPage } from '../pages/import';
 import { AccountMapping } from './Accounts';
 import type { ImportAccountView, ImportRunView, ImportSourceView } from './model';
@@ -20,6 +21,9 @@ const testView = {
     { key: '2', name: 'Serien', kind: 'show', mappedLibraryId: null },
   ],
 };
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 describe('Import-Seite', () => {
   beforeAll(async () => {
@@ -124,6 +128,7 @@ describe('Import-Seite', () => {
     expect(screen.queryByLabelText('Schedule (cron)')).toBeNull();
     expect(screen.getByLabelText('Source library 1')).toBeDefined();
     expect(screen.getByLabelText('Source path 1')).toBeDefined();
+    expect(look(screen.getByRole('button', { name: 'Remove mapping 1' }))).toEqual(['', iconPaths.cross]);
     await waitFor(() => { expect(calls.some((c) => c.path === '/api/v1/libraries')).toBe(true); });
     expect(calls.some((c) => c.path.endsWith('/test'))).toBe(false);
   });
@@ -220,6 +225,7 @@ describe('Import-Seite', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm read gaps' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, the history is complete' }));
     expect(await screen.findByText(/^Confirmed: Movies/)).toBeDefined();
+    expect(look(screen.getByRole('button', { name: 'Download CSV' }))).toEqual(['', iconPaths.download]);
     fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
     await waitFor(() => { expect(click).toHaveBeenCalled(); });
     expect(calls.some((c) => c.search === '?format=csv')).toBe(true);

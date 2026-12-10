@@ -8,8 +8,8 @@
 
 button.icon-button.sidebar-edit,
 button.icon-button.sidebar-step {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-color: transparent;
   background: none;
   color: var(--muted);
@@ -19,11 +19,6 @@ button.icon-button.sidebar-edit:hover,
 button.icon-button.sidebar-step:hover:not(:disabled) {
   background: var(--surface);
   color: var(--text);
-}
-
-button.icon-button.sidebar-step::after {
-  bottom: auto;
-  top: calc(100% + 0.25rem);
 }
 
 .sidebar-error {

@@ -5,6 +5,7 @@ import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import {
   arrInstancesKey,
   arrKinds,
@@ -69,13 +70,12 @@ function MappingRows({
               <label htmlFor={toId}>{t('admin.integrations.localPathN', { n })}</label>
               <input id={toId} value={row.to} placeholder="/media/tv" onChange={(e) => { update(row.key, { to: e.target.value }); }} />
             </div>
-            <button
-              type="button"
-              aria-label={t('admin.integrations.removeMappingN', { n })}
+            <IconButton
+              icon="cross"
+              tipAlign="end"
+              label={t('admin.integrations.removeMappingN', { n })}
               onClick={() => { onChange(rows.filter((r) => r.key !== row.key)); }}
-            >
-              {t('admin.integrations.removeMapping')}
-            </button>
+            />
             {duplicate && (
               <p className="error" id={errorId}>
                 {t('admin.integrations.duplicatePath')}

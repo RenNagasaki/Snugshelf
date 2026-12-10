@@ -6,6 +6,7 @@ import { useAuth, useServices } from '../../app/context';
 import { PageHeader, Tag } from '../../ui/blocks';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorText, Notice } from '../../ui/forms';
+import { IconButton } from '../../ui/IconButton';
 import { imageUrl } from '../../ui/items';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import {
@@ -290,9 +291,7 @@ function Logo({ channel }: { readonly channel: ChannelView }) {
       <ErrorText error={put.error ?? remove.error} />
       {channel.logoUrl !== null && (
         <div className="actions">
-          <button type="button" className="danger" disabled={remove.isPending} onClick={() => { remove.mutate(channel.id, { onSuccess: () => { setLogo(null); } }); }}>
-            {t('livetv.channel.removeLogo')}
-          </button>
+          <IconButton icon="cross" tone="danger" label={t('livetv.channel.removeLogo')} tipAlign="start" disabled={remove.isPending} onClick={() => { remove.mutate(channel.id, { onSuccess: () => { setLogo(null); } }); }} />
         </div>
       )}
     </fieldset>

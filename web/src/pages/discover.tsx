@@ -7,6 +7,7 @@ import { DiscoverCard } from '../discover/DiscoverCard';
 import { useRequestEvents } from '../requests/api';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { keepScroll } from '../ui/scroll';
 import { PosterGridBones, Skeleton } from '../ui/Skeleton';
 
@@ -74,9 +75,14 @@ export function DiscoverPage({ search }: { readonly search: DiscoverSearch }) {
         </ul>
       )}
       {pages.hasNextPage && (
-        <button type="button" className="discover-more" disabled={pages.isFetchingNextPage} onClick={() => { void pages.fetchNextPage(); }}>
-          {pages.isFetchingNextPage ? t('discover.loadingMore') : t('discover.more')}
-        </button>
+        <IconButton
+          icon="chevronDown"
+          className="discover-more"
+          label={pages.isFetchingNextPage ? t('discover.loadingMore') : t('discover.more')}
+          aria-busy={pages.isFetchingNextPage}
+          disabled={pages.isFetchingNextPage}
+          onClick={() => { void pages.fetchNextPage(); }}
+        />
       )}
       <p className="discover-source">{t('discover.source')}</p>
     </section>

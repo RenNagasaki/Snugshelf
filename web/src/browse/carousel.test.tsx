@@ -7,6 +7,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { ItemCard } from '../ui/items';
 import type { CarouselMode } from './home';
 import { carouselIntervalMs, HomeCarousel } from './HomeBlocks';
@@ -91,6 +92,19 @@ describe('HomeCarousel', () => {
     fireEvent.click(screen.getByRole('button', { name: '2 of 3' }));
     expect(title()).toBe('Title b');
     expect(screen.getByRole('button', { name: '2 of 3' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('draws pause, resume, previous and next as icon buttons named as before', async () => {
+    await renderCarousel([card('a'), card('b')]);
+    const icon = (name: string) => {
+      const button = screen.getByRole('button', { name });
+      return { text: button.textContent, tip: button.getAttribute('data-tip'), d: button.querySelector('path')?.getAttribute('d') };
+    };
+    expect(icon('Pause rotation')).toEqual({ text: '', tip: 'Pause rotation', d: iconPaths.pause });
+    expect(icon('Previous')).toEqual({ text: '', tip: 'Previous', d: iconPaths.previous });
+    expect(icon('Next')).toEqual({ text: '', tip: 'Next', d: iconPaths.next });
+    fireEvent.click(screen.getByRole('button', { name: 'Pause rotation' }));
+    expect(icon('Resume rotation')).toEqual({ text: '', tip: 'Resume rotation', d: iconPaths.play });
   });
 
   it('leads only to the details page, not straight into playback', async () => {

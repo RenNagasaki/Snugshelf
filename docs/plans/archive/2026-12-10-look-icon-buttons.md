@@ -1,6 +1,6 @@
 ---
 title: "Look G: icon buttons"
-status: active
+status: done
 roadmap: "Look G, icon buttons: as many buttons as possible show an icon instead of text, the text goes into the tooltip and the accessible name; rule in `docs/sprache.md`, a11y checks stay green (2026-12-09)"
 roadmap_reason: 
 claims: [web/src/**, web/e2e/**, web/CLAUDE.md, docs/sprache.md, docs/OPEN_QUESTIONS.md, docs/release/TESTPLAN.md, docs/ROADMAP.md]

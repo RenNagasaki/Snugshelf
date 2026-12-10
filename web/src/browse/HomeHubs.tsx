@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import type { HomeView, ItemCard } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import { handleRowKey, rovingLinks } from './keyboard';
@@ -46,30 +46,30 @@ export function HubRow({ hub, title, level = 2, renderCard, wide = false }: HubR
         {level === 2 ? <h2 id={id}>{title}</h2> : <h3 id={id}>{title}</h3>}
         {(scroll.back || scroll.forward) && (
           <div className="hub-scroll">
-            <button
-              type="button"
+            <IconButton
+              icon="previous"
               className="hub-scroll-button"
-              aria-label={t('home.rowBack', { title })}
+              size={20}
+              label={t('home.rowBack', { title })}
+              tipAlign="end"
               aria-controls={`${id}-row`}
               disabled={!scroll.back}
               onClick={() => {
                 scroll.scroll(-1);
               }}
-            >
-              <Icon d={iconPaths.previous} size={20} />
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              icon="next"
               className="hub-scroll-button"
-              aria-label={t('home.rowForward', { title })}
+              size={20}
+              label={t('home.rowForward', { title })}
+              tipAlign="end"
               aria-controls={`${id}-row`}
               disabled={!scroll.forward}
               onClick={() => {
                 scroll.scroll(1);
               }}
-            >
-              <Icon d={iconPaths.next} size={20} />
-            </button>
+            />
           </div>
         )}
       </div>

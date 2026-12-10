@@ -96,34 +96,29 @@
   gap: 0.5rem;
 }
 
-.stage .stage-control {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0;
+.stage .stage-control.icon-button {
   border-color: var(--hero-track);
   border-radius: var(--radius-pill);
   background: var(--hero-2);
   color: var(--on-hero);
-  font-size: 1.125rem;
-  line-height: 1;
 }
 
-.stage .stage-control:hover {
+.stage .stage-control.icon-button:hover {
   background: rgb(255 255 255 / 16%);
 }
 
-/* Anhalten zurückhaltend: ohne Rahmen und Fläche, Klickfläche 24 px (WCAG 2.5.8), voll sichtbar bei Maus oder Fokus. */
-.stage .stage-pause {
-  min-width: 1.5rem;
-  min-height: 1.5rem;
+/* Anhalten zurückhaltend: ohne Rahmen und Fläche, nur das Symbol gedimmt (der Tooltip bleibt voll sichtbar). */
+.stage .stage-pause.icon-button {
   border-color: transparent;
   background: transparent;
-  font-size: 0.75rem;
+}
+
+.stage .stage-pause.icon-button svg {
   opacity: 0.7;
 }
 
-.stage .stage-pause:hover,
-.stage .stage-pause:focus-visible {
+.stage .stage-pause.icon-button:hover svg,
+.stage .stage-pause.icon-button:focus-visible svg {
   opacity: 1;
 }
 
@@ -417,20 +412,13 @@
   flex-shrink: 0;
 }
 
-button.hub-scroll-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  padding: 0;
+button.hub-scroll-button.icon-button {
   border-color: var(--border);
-  border-radius: 50%;
   background: var(--surface);
 }
 
-button.hub-scroll-button:disabled {
+button.hub-scroll-button.icon-button:disabled {
   cursor: default;
-  opacity: 0.4;
 }
 
 /* Weitere Hubs (z. B. „Bald gelöscht“) als eine Reihe, die seitlich scrollt; Pfeiltasten über rovingLinks. */

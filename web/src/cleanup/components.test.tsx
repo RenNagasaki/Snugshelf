@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import type { ItemDetail } from '../ui/items';
 import { arrCoverageKey } from '../ui/libraries';
 import { CandidatesPage } from './Candidates';
@@ -18,6 +19,9 @@ import { RunsPage } from './Runs';
 import { arrMovies, candidate, coverageList, keep, library, movies, rule, run, shows, trashEntry, vocabulary } from './testData';
 import { admin, json, problem, route, setup, user, type Handler } from './testHarness';
 import { TrashPage } from './Trash';
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 const emptyPreview: CleanupPreview = { count: 0, bytes: 0, items: [], truncated: false };
 
@@ -143,6 +147,8 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add condition to Group 2' }));
       expect(tree().children.map((c) => c.field ?? 'group')).toEqual(['sizeGb', 'group']);
       expect(tree().children[1]?.children).toHaveLength(1);
+      expect(look(screen.getByRole('button', { name: 'Remove condition 1' }))).toEqual(['', iconPaths.cross]);
+      expect(look(screen.getByRole('button', { name: 'Remove group 2' }))).toEqual(['', iconPaths.cross]);
       fireEvent.click(screen.getByRole('button', { name: 'Remove group 2' }));
       expect(tree().children.map((c) => c.field)).toEqual(['sizeGb']);
       expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Condition 1' }));
@@ -269,6 +275,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     it('arm ist mit ungespeicherten Änderungen gesperrt, Fehlercode als Text', async () => {
       setup(common(undefined, (request) => (route(request, 'POST', '/api/v1/cleanup/rules/rule-1/arm') ? problem('cleanup.rule.read_only_mount', 409) : undefined)), <RuleEditor rule={rule()} vocabulary={vocabulary} />);
       const arm = await screen.findByRole('button', { name: 'Arm' });
+      expect(look(screen.getByRole('button', { name: 'Delete rule' }))).toEqual(['', iconPaths.trash]);
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Other' } });
       expect(arm).toHaveProperty('disabled', true);
       expect(screen.getByText('Save first: arming and running use the saved rule.')).toBeDefined();
@@ -435,6 +442,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       );
       expect(await screen.findByRole('link', { name: 'Alpha' })).toBeDefined();
       expect(screen.getByText(/failed · Sonarr\/Radarr knows the file with another path or size, nothing is deleted\. · 2 attempts/)).toBeDefined();
+      expect(look(screen.getByRole('button', { name: 'Load more' }))).toEqual(['', iconPaths.chevronDown]);
       fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
       expect(await screen.findByRole('link', { name: 'Beta' })).toBeDefined();
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
@@ -474,7 +482,8 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
         ),
         <CandidatesPage />,
       );
-      fireEvent.click(await screen.findByRole('button', { name: 'Protect Alpha' }));
+      expect(look(await screen.findByRole('button', { name: 'Protect Alpha' }))).toEqual(['', iconPaths.shield]);
+      fireEvent.click(screen.getByRole('button', { name: 'Protect Alpha' }));
       expect(screen.getByText(/It applies to the whole item with all versions/)).toBeDefined();
       fireEvent.click(screen.getByRole('button', { name: 'Protect' }));
       await waitFor(() => {
@@ -504,7 +513,9 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
         <KeepAction item={item({ deleteAt: null, action: null, keptByMe: true, locked: true, ruleNames: null })} />,
         admin,
       );
-      fireEvent.click(await screen.findByRole('button', { name: 'Stop keeping' }));
+      expect(look(await screen.findByRole('button', { name: 'Stop keeping' }))).toEqual(['', iconPaths.keep]);
+      expect(look(screen.getByRole('button', { name: 'Remove admin lock' }))).toEqual(['', iconPaths.shield]);
+      fireEvent.click(screen.getByRole('button', { name: 'Stop keeping' }));
       fireEvent.click(screen.getByRole('button', { name: 'Remove admin lock' }));
       await waitFor(() => {
         expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.search)).toEqual(['', '?locked=true']);
@@ -535,6 +546,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       expect(await screen.findByText('1 of 20 keep marks used')).toBeDefined();
       expect(screen.getByRole('link', { name: 'Old' }).parentElement?.textContent).toContain('expired');
       expect(screen.queryByRole('button', { name: 'Stop keeping Locked' })).toBeNull();
+      expect(look(screen.getByRole('button', { name: 'Stop keeping Alpha' }))).toEqual(['', iconPaths.cross]);
       fireEvent.click(screen.getByRole('button', { name: 'Stop keeping Alpha' }));
       await waitFor(() => {
         expect(calls.find((c) => c.method === 'DELETE')?.path).toBe('/api/v1/items/item-1/keep');
@@ -554,6 +566,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
         <TrashPage />,
       );
       expect(await screen.findByText('/media/movies/Alpha/Alpha.mkv')).toBeDefined();
+      expect(look(screen.getByRole('button', { name: 'Restore Alpha' }))).toEqual(['', iconPaths.restore]);
       fireEvent.click(screen.getByRole('button', { name: 'Restore Alpha' }));
       expect((await screen.findByRole('alert')).textContent).toBe('A file already exists at the original location, it is not overwritten.');
       expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/api/v1/cleanup/trash/trash-1/restore']);
@@ -566,7 +579,8 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
         ),
         <TrashPage />,
       );
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete Alpha permanently' }));
+      expect(look(await screen.findByRole('button', { name: 'Delete Alpha permanently' }))).toEqual(['', iconPaths.trash]);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha permanently' }));
       expect(screen.getByText('Delete “Alpha” permanently? This cannot be undone.')).toBeDefined();
       expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
       fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
@@ -587,6 +601,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       const keeps = (cursor: string | null) =>
         cursor === null ? { items: [keep({ locked: true })], nextCursor: 'k1' } : { items: [keep({ id: 'keep-2', itemId: 'item-2', title: 'Beta' })], nextCursor: null };
       setup((request) => (route(request, 'GET', '/api/v1/cleanup/keeps') ? json(keeps(new URL(request.url).searchParams.get('cursor'))) : undefined), <AdminKeepsPage />);
+      expect(look(await screen.findByRole('button', { name: 'Remove admin lock of Alpha' }))).toEqual(['', iconPaths.unlock]);
       fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
       expect(await screen.findByRole('link', { name: 'Beta' })).toBeDefined();
       expect(screen.getByRole('link', { name: 'Alpha' })).toBeDefined();

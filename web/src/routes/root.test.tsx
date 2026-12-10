@@ -8,6 +8,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { noSlots } from '../item/slots';
+import { iconPaths } from '../ui/icons';
 import { PageBackdrop, resetPageBackdropForTests } from '../ui/PageBackdrop';
 import { rootRoute, type NavEntry } from './root';
 
@@ -228,6 +229,13 @@ describe('Seitenleiste (D129)', () => {
     const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
     expect(panel?.contains(screen.getByRole('link', { name: 'Home' }))).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect([toggle.className, toggle.textContent, toggle.getAttribute('data-tip'), toggle.getAttribute('data-tip-pos'), toggle.querySelector('path')?.getAttribute('d')]).toEqual([
+      'icon-button sidebar-toggle',
+      '',
+      'Menu',
+      'below',
+      iconPaths.menu,
+    ]);
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');

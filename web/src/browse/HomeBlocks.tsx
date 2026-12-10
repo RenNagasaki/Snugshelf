@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '../ui/blocks';
+import { IconButton } from '../ui/IconButton';
 import { watchedPercent } from '../ui/format';
 import { Image } from '../ui/Image';
 import { useItemDetail } from '../ui/itemDetail';
@@ -107,26 +108,23 @@ export function HomeCarousel({ cards, mode = 'newest' }: { readonly cards: reado
       </div>
       {count > 1 && (
         <div className="stage-controls">
-          <button
-            type="button"
+          <IconButton
+            icon={paused ? 'play' : 'pause'}
             className="stage-control stage-pause"
-            aria-label={paused ? t('home.carouselResume') : t('home.carouselPause')}
+            size={18}
+            label={paused ? t('home.carouselResume') : t('home.carouselPause')}
             onClick={() => {
               setPaused((p) => !p);
             }}
-          >
-            <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
-          </button>
-          <button
-            type="button"
+          />
+          <IconButton
+            icon="previous"
             className="stage-control"
-            aria-label={t('home.carouselPrevious')}
+            label={t('home.carouselPrevious')}
             onClick={() => {
               setIndex(carouselStep(current, -1, count));
             }}
-          >
-            <span aria-hidden="true">‹</span>
-          </button>
+          />
           <div className="stage-dots" role="group" aria-label={t('home.carouselPick')}>
             {cards.map((c, i) => (
               <button
@@ -141,16 +139,15 @@ export function HomeCarousel({ cards, mode = 'newest' }: { readonly cards: reado
               />
             ))}
           </div>
-          <button
-            type="button"
+          <IconButton
+            icon="next"
             className="stage-control"
-            aria-label={t('home.carouselNext')}
+            label={t('home.carouselNext')}
+            tipAlign="end"
             onClick={() => {
               setIndex(carouselStep(current, 1, count));
             }}
-          >
-            <span aria-hidden="true">›</span>
-          </button>
+          />
         </div>
       )}
     </section>

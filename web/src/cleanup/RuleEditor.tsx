@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
 import { isBrowsableLibrary, useArrCoverage, useLibraries, type ArrCoverage, type LibraryView } from '../ui/libraries';
@@ -636,9 +637,7 @@ function RuleControls({
           <button type="button" disabled={dirty || run.isPending} onClick={() => { run.mutate(); }}>
             {t('admin.cleanup.controls.run')}
           </button>
-          <button type="button" className="danger" onClick={() => { setConfirm('delete'); }}>
-            {t('admin.cleanup.controls.delete')}
-          </button>
+          <IconButton icon="trash" tone="danger" label={t('admin.cleanup.controls.delete')} onClick={() => { setConfirm('delete'); }} />
         </div>
       )}
       {!rule.dryRun && <p className="hint">{t('admin.cleanup.controls.disarmHint')}</p>}

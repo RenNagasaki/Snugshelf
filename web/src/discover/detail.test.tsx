@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { json, me, problem, renderWith, writes, type Handler } from '../requests/testHarness';
 import type { DiscoverDetails } from './discover';
 import { DiscoverDetailPage } from './DiscoverDetailPage';
@@ -12,6 +13,8 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
 });
+
+const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];
 
 const detailsPath = '/api/v1/discover/movie/603/details';
 
@@ -132,6 +135,7 @@ describe('Discover detail page (D149)', () => {
     const harness = show({ handler: (call) => (call.method === 'PUT' ? json({}) : undefined) });
     const toggle = await screen.findByRole('button', { name: 'To-watch shelf' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(iconOf(toggle)).toEqual(['', 'To-watch shelf', iconPaths.bookmark]);
     fireEvent.click(toggle);
     await waitFor(() => {
       expect(writes(harness.calls)).toEqual([{ method: 'PUT', path: '/api/v1/discover/watchlist', body: { kind: 'movie', tmdbId: '603' } }]);
@@ -188,6 +192,9 @@ describe('Discover detail page (D149)', () => {
     expect(shown().getAttribute('alt')).toBe('Image 2 of 3 of The Matrix');
     expect(shown().getAttribute('src')).toBe('/base/api/v1/images/tmdb/w1280/b2.jpg?st=2');
     expect(within(dialog).getByRole('status').textContent).toBe('Image 2 of 3');
+    expect(iconOf(within(dialog).getByRole('button', { name: 'Close' }))).toEqual(['', 'Close', iconPaths.cross]);
+    expect(iconOf(within(dialog).getByRole('button', { name: 'Previous image' }))).toEqual(['', 'Previous image', iconPaths.previous]);
+    expect(iconOf(within(dialog).getByRole('button', { name: 'Next image' }))).toEqual(['', 'Next image', iconPaths.next]);
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next image' }));
     expect(within(dialog).getByRole('status').textContent).toBe('Image 3 of 3');

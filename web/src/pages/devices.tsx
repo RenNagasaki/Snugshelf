@@ -11,6 +11,7 @@ import { ConfirmButton } from '../ui/ConfirmButton';
 import { Card, PageHeader, Tag } from '../ui/blocks';
 import { formatDate } from '../ui/format';
 import { CopyField, ErrorText, Field, Notice } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import { useUsers } from '../ui/users';
 import './devices.css';
 
@@ -205,6 +206,8 @@ function ApiKeys() {
                 <td>{key.valid ? <Tag tone="ok">{t('apiKeys.valid')}</Tag> : <Tag tone="warn">{t('apiKeys.invalid')}</Tag>}</td>
                 <td className="actions">
                   <ConfirmButton
+                    icon="trash"
+                    tipAlign="end"
                     text={t('apiKeys.delete')}
                     label={t('apiKeys.deleteFor', { name: key.name })}
                     confirmLabel={t('apiKeys.confirmDelete', { name: key.name })}
@@ -397,9 +400,7 @@ export function AdminDevicesPage() {
         </table>
       )}
       {query.hasNextPage && (
-        <button type="button" disabled={query.isFetchingNextPage} onClick={() => { void query.fetchNextPage(); }}>
-          {t('adminDevices.more')}
-        </button>
+        <IconButton icon="chevronDown" tipAlign="start" label={t('adminDevices.more')} disabled={query.isFetchingNextPage} onClick={() => { void query.fetchNextPage(); }} />
       )}
     </section>
   );

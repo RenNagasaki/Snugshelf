@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '../../ui/IconButton';
 import { AudioTrackPicker } from './AudioTrackPicker';
 import { useFocusReturn } from './focusReturn';
 
@@ -31,13 +32,11 @@ function AudioPinDialog({ channelId, itemId, title, onClose }: { readonly channe
         event.stopPropagation();
       }}
     >
-      <h2 id={titleId}>{t('livetv.audio.dialogTitle', { title })}</h2>
-      <AudioTrackPicker channelId={channelId} itemId={itemId} onSaved={onClose} />
-      <div className="actions">
-        <button type="button" onClick={onClose}>
-          {t('livetv.audio.close')}
-        </button>
+      <div className="card-head">
+        <h2 id={titleId}>{t('livetv.audio.dialogTitle', { title })}</h2>
+        <IconButton icon="cross" label={t('livetv.audio.close')} tip="below" tipAlign="end" onClick={onClose} />
       </div>
+      <AudioTrackPicker channelId={channelId} itemId={itemId} onSaved={onClose} />
     </dialog>
   );
 }

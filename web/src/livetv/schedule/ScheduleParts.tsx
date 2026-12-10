@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '../../ui/IconButton';
 import { FieldRow } from '../channels/editorParts';
 import { fillerRoles, scheduleOrders, schedulePlayModes, scheduleSourceKinds, type FillerPresetView, type FillerRole } from '../model';
 import {
@@ -95,9 +96,7 @@ export function FillerSet({
               <span>
                 {known === undefined ? t('livetv.schedule.foreignPreset') : t('livetv.schedule.foreignPresetNamed', { name: known.name })}
               </span>
-              <button type="button" onClick={() => { setRole(role, ''); }}>
-                {t('livetv.schedule.removePreset', { role: t(`livetv.schedule.roles.${role}`) })}
-              </button>
+              <IconButton icon="cross" label={t('livetv.schedule.removePreset', { role: t(`livetv.schedule.roles.${role}`) })} onClick={() => { setRole(role, ''); }} />
               {hint !== undefined && <p className="hint">{hint}</p>}
               <ErrorLine message={error} />
             </div>
@@ -258,15 +257,9 @@ function EntryEditor({
         </label>
       )}
       <div className="actions">
-        <button type="button" disabled={index === 0} onClick={() => { onMove(-1); }}>
-          {t('livetv.schedule.entryUp')}
-        </button>
-        <button type="button" disabled={index === count - 1} onClick={() => { onMove(1); }}>
-          {t('livetv.schedule.entryDown')}
-        </button>
-        <button type="button" className="danger" onClick={onRemove}>
-          {t('livetv.schedule.removeEntry')}
-        </button>
+        <IconButton icon="up" label={t('livetv.schedule.entryUp')} disabled={index === 0} onClick={() => { onMove(-1); }} />
+        <IconButton icon="down" label={t('livetv.schedule.entryDown')} disabled={index === count - 1} onClick={() => { onMove(1); }} />
+        <IconButton icon="cross" tone="danger" label={t('livetv.schedule.removeEntry')} onClick={onRemove} />
       </div>
     </fieldset>
   );
@@ -346,15 +339,9 @@ export function BlockEditor({
         <button type="button" disabled={block.entries.length >= scheduleLimits.maxEntriesPerBlock} onClick={() => { setEntries([...block.entries, newEntry()]); }}>
           {t('livetv.schedule.addEntry')}
         </button>
-        <button type="button" disabled={index === 0} onClick={() => { onMove(-1); }}>
-          {t('livetv.schedule.blockUp')}
-        </button>
-        <button type="button" disabled={index === count - 1} onClick={() => { onMove(1); }}>
-          {t('livetv.schedule.blockDown')}
-        </button>
-        <button type="button" className="danger" onClick={onRemove}>
-          {t('livetv.schedule.removeBlock')}
-        </button>
+        <IconButton icon="up" label={t('livetv.schedule.blockUp')} disabled={index === 0} onClick={() => { onMove(-1); }} />
+        <IconButton icon="down" label={t('livetv.schedule.blockDown')} disabled={index === count - 1} onClick={() => { onMove(1); }} />
+        <IconButton icon="cross" tone="danger" label={t('livetv.schedule.removeBlock')} onClick={onRemove} />
       </div>
     </fieldset>
   );

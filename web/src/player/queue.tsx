@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Fragment, memo, useEffect, useId, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '../ui/icons';
+import { IconButton } from './PlayerIconButton';
 import { Image } from '../ui/Image';
 import type { ItemImage } from '../ui/items';
 
@@ -33,8 +33,6 @@ export interface QueueSource {
   readonly actions: readonly ReactNode[];
   readonly error?: string;
 }
-
-export const queueCloseIcon = 'M6 6l12 12M18 6L6 18';
 
 /** The queue card of a page: the queue button focuses it in page view (no overlay there). */
 export interface QueueCardTarget {
@@ -142,9 +140,7 @@ export function QueuePanel({ source, variant, id, onClose, card }: QueuePanelPro
         {source.sub !== '' && <span className="player-queue-sub">{source.sub}</span>}
       </div>
       {variant === 'overlay' && onClose !== undefined && (
-        <button type="button" className="player-icon" aria-label={t('player.queue.close')} title={t('player.queue.close')} onClick={onClose}>
-          <Icon d={queueCloseIcon} />
-        </button>
+        <IconButton icon="cross" label={t('player.queue.close')} tip="below" tipAlign="end" onClick={onClose} />
       )}
     </div>
   );

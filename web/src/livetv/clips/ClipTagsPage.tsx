@@ -5,6 +5,7 @@ import { ApiError } from '../../api/problem';
 import { PageHeader } from '../../ui/blocks';
 import { useDebounced } from '../../ui/debounce';
 import { ErrorText } from '../../ui/forms';
+import { IconButton } from '../../ui/IconButton';
 import { useLibraries } from '../../ui/libraries';
 import { keepScroll } from '../../ui/scroll';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
@@ -128,9 +129,7 @@ export function ClipTagsPage() {
               </ul>
               {clips.hasNextPage && (
                 <div className="actions">
-                  <button type="button" disabled={clips.isFetchingNextPage} onClick={() => void clips.fetchNextPage()}>
-                    {t('livetvFiller.clips.loadMore')}
-                  </button>
+                  <IconButton icon="chevronDown" label={t('livetvFiller.clips.loadMore')} disabled={clips.isFetchingNextPage} onClick={() => void clips.fetchNextPage()} />
                 </div>
               )}
             </>
@@ -191,10 +190,7 @@ function ClipRow({ clip }: { readonly clip: ClipView }) {
                     <span className="livetv-clip-folder">{t('livetvFiller.clips.folder')}</span>
                   </>
                 ) : (
-                  <button type="button" className="livetv-clip-remove" disabled={put.isPending} onClick={() => { remove(tag.tag); }}>
-                    <span aria-hidden="true">{'\u00d7'}</span>
-                    <span className="sr-only">{t('livetvFiller.clips.remove', { tag: tag.tag, title: clip.title })}</span>
-                  </button>
+                  <IconButton icon="cross" label={t('livetvFiller.clips.remove', { tag: tag.tag, title: clip.title })} disabled={put.isPending} onClick={() => { remove(tag.tag); }} />
                 )}
               </li>
             ))}

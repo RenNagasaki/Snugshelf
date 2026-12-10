@@ -12,6 +12,7 @@ import { WebhookPanel, type IssuedSecret } from '../integrations/WebhookPanel';
 import { PageHeader, Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText, Notice } from '../ui/forms';
+import { IconButton } from '../ui/IconButton';
 import '../ui/admin.css';
 import './integrations.css';
 
@@ -68,16 +69,15 @@ function InstanceCard({
         </ul>
       )}
       <div className="actions">
-        <button
-          type="button"
-          aria-label={t('admin.integrations.editFor', { name: instance.name })}
+        <IconButton
+          icon="edit"
+          tipAlign="start"
+          label={t('admin.integrations.editFor', { name: instance.name })}
           onClick={() => {
             test.reset();
             onEdit();
           }}
-        >
-          {t('admin.integrations.edit')}
-        </button>
+        />
         <TestButton name={instance.name} pending={test.isPending} onTest={() => { test.mutate(); }} />
         <ConfirmButton
           text={t('admin.integrations.renew')}
@@ -88,6 +88,7 @@ function InstanceCard({
           onConfirm={() => { renew.mutate(); }}
         />
         <ConfirmButton
+          icon="trash"
           text={t('admin.integrations.delete')}
           label={t('admin.integrations.deleteFor', { name: instance.name })}
           confirmLabel={t('admin.integrations.confirmDelete', { name: instance.name })}

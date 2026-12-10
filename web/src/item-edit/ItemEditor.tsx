@@ -6,7 +6,7 @@ import { unwrap } from '../api/client';
 import { useAuth, useServices } from '../app/context';
 import type { ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
-import { Icon, iconLabel, iconPaths } from '../ui/icons';
+import { IconButton } from '../ui/IconButton';
 import { itemKeys, type ItemDetail } from '../ui/items';
 import { episodeOrderings } from '../ui/libraries';
 import {
@@ -40,18 +40,15 @@ export function ItemEditAction({ item }: ItemSlotProps) {
   if (auth.status !== 'signedIn' || auth.role !== 'admin') return null;
   return (
     <>
-      <button
+      <IconButton
         ref={opener}
-        type="button"
+        icon="edit"
         aria-haspopup="dialog"
-        className="icon-button"
-        {...iconLabel(t('itemEdit.open'))}
+        label={t('itemEdit.open')}
         onClick={() => {
           setOpen(true);
         }}
-      >
-        <Icon d={iconPaths.edit} />
-      </button>
+      />
       {open && (
         <ItemEditor
           item={item}
@@ -262,14 +259,11 @@ function EditorField({
       {locked && (
         <p className="hint lock-state" id={stateId}>
           {unlocking ? t('itemEdit.unlocking') : t('itemEdit.locked')}{' '}
-          <button
-            type="button"
-            className="link"
-            aria-label={t(unlocking ? 'itemEdit.keepLockFor' : 'itemEdit.unlockFor', { field: label })}
+          <IconButton
+            icon={unlocking ? 'lock' : 'unlock'}
+            label={t(unlocking ? 'itemEdit.keepLockFor' : 'itemEdit.unlockFor', { field: label })}
             onClick={onToggleUnlock}
-          >
-            {unlocking ? t('itemEdit.keepLock') : t('itemEdit.unlock')}
-          </button>
+          />
         </p>
       )}
       {error !== undefined && (
@@ -337,16 +331,13 @@ function TermList({
           {terms.map((term) => (
             <li key={term}>
               <span>{term}</span>
-              <button
-                type="button"
-                className="link"
-                aria-label={t('itemEdit.removeTerm', { term })}
+              <IconButton
+                icon="cross"
+                label={t('itemEdit.removeTerm', { term })}
                 onClick={() => {
                   onChange(terms.filter((x) => x !== term));
                 }}
-              >
-                <span aria-hidden="true">×</span>
-              </button>
+              />
             </li>
           ))}
         </ul>
@@ -361,9 +352,7 @@ function TermList({
             setValue(e.target.value);
           }}
         />
-        <button type="button" aria-label={t('itemEdit.addTermTo', { field: label })} onClick={add}>
-          {t('itemEdit.addTerm')}
-        </button>
+        <IconButton icon="plus" label={t('itemEdit.addTermTo', { field: label })} tipAlign="end" onClick={add} />
       </div>
     </div>
   );

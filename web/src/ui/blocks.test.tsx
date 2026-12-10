@@ -1,28 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Card, PageHeader, Switch, ToggleButton } from './blocks';
+import { Card, PageHeader, Switch } from './blocks';
 
 afterEach(cleanup);
 
 function ControlledSwitch() {
   const [on, setOn] = useState(false);
   return <Switch label="Theme music" hint="Plays on detail pages" checked={on} onChange={setOn} />;
-}
-
-function ControlledToggle({ log }: { readonly log: boolean[] }) {
-  const [on, setOn] = useState(true);
-  return (
-    <ToggleButton
-      pressed={on}
-      onPressedChange={(next) => {
-        log.push(next);
-        setOn(next);
-      }}
-    >
-      Watched
-    </ToggleButton>
-  );
 }
 
 describe('Switch (D129)', () => {
@@ -40,20 +25,6 @@ describe('Switch (D129)', () => {
     expect(sw.checked).toBe(true);
     fireEvent.click(screen.getByText('Plays on detail pages'));
     expect(sw.checked).toBe(false);
-  });
-});
-
-describe('ToggleButton (D129)', () => {
-  it('reports the opposite state and reflects it in aria-pressed', () => {
-    const log: boolean[] = [];
-    render(<ControlledToggle log={log} />);
-    const button = screen.getByRole('button', { name: 'Watched' });
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(button);
-    fireEvent.click(button);
-    expect(log).toEqual([false, true]);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.getAttribute('type')).toBe('button');
   });
 });
 

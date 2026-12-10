@@ -6,16 +6,20 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { iconPaths } from '../ui/icons';
 import { AdminUnmatchedPage } from './metadata';
+
+/** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
+const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderPage(libraries: unknown[], requested: string[]) {
+function renderPage(libraries: unknown[], requested: string[], nextCursor: string | null = null) {
   const fetch = (request: Request) => {
     const path = new URL(request.url).pathname;
     requested.push(path);
     if (path === '/api/v1/libraries') return Promise.resolve(json(libraries));
-    if (path.endsWith('/unmatched')) return Promise.resolve(json({ items: [], nextCursor: null }));
+    if (path.endsWith('/unmatched')) return Promise.resolve(json({ items: [], nextCursor }));
     return Promise.resolve(json({}, 501));
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
@@ -57,5 +61,12 @@ describe('unmatched library picker', () => {
     renderPage([{ id: 'lib-c', name: 'Filler', type: 'clips', deletingAt: null }], []);
     expect(await screen.findByText('No libraries yet.')).toBeDefined();
     expect(screen.queryByLabelText('Library')).toBeNull();
+  });
+});
+
+describe('unmatched paging', () => {
+  it('offers the next page as an icon button named "Load more"', async () => {
+    renderPage([{ id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null }], [], 'c2');
+    expect(look(await screen.findByRole('button', { name: 'Load more' }))).toEqual(['', iconPaths.chevronDown]);
   });
 });

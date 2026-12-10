@@ -19,11 +19,8 @@
     "orderingLibrary": "Wie in der Bibliothek eingestellt",
     "locked": "Fest.",
     "unlocking": "Wird beim Speichern freigegeben.",
-    "unlock": "Sperre lösen",
-    "keepLock": "Fest lassen",
     "keepLockFor": "Fest lassen: {{field}}",
     "unlockFor": "Sperre lösen: {{field}}",
-    "addTerm": "Hinzufügen",
     "addTermTo": "Hinzufügen zu {{field}}",
     "removeTerm": "{{term}} entfernen",
     "invalid": {

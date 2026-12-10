@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { iconButtonProblems, type IconButtonRecord } from '../src/ui/iconButtonProblems';
 
 /** Gemeinsam für onboarding.spec.ts und admin.spec.ts (ein frischer Server je Lauf, Admin aus der Ersteinrichtung). */
 export const setupToken = process.env.E2E_SETUP_TOKEN ?? 'e2e-setup-token-0123456789';
@@ -88,6 +89,31 @@ export async function waitForJob(api: APIRequestContext, authorization: string, 
 export async function expectNoAxeViolations(page: Page) {
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  expect(iconButtonProblems(await iconButtonRecords(page))).toEqual([]);
+}
+
+/** Every visible `.icon-button` outside `[inert]` and closed dialogs, read for `iconButtonProblems` (D153). */
+async function iconButtonRecords(page: Page): Promise<IconButtonRecord[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.icon-button')]
+      .filter((element) => element.closest('[inert]') === null && element.checkVisibility({ visibilityProperty: true }))
+      .map((element) => {
+        const label = element.getAttribute('aria-label');
+        const hiddenSvgs = element.querySelectorAll('svg[aria-hidden="true"]').length;
+        const box = element.getBoundingClientRect();
+        const classes = [...element.classList].map((c) => `.${c}`).join('');
+        return {
+          selector: `${element.tagName.toLowerCase()}${classes}${label === null ? '' : ` "${label}"`}`,
+          label,
+          tip: element.getAttribute('data-tip'),
+          text: element.textContent,
+          hiddenSvgs,
+          path: element.querySelector('svg[aria-hidden="true"] path')?.getAttribute('d') ?? null,
+          width: Math.round(box.width * 100) / 100,
+          height: Math.round(box.height * 100) / 100,
+        };
+      }),
+  );
 }
 
 /** Meldet den Admin per API an (nach 429 im nächsten Fenster erneut, Limit `auth`) und gibt `Bearer …` zurück. */

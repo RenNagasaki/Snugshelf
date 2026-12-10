@@ -174,26 +174,16 @@
   background: var(--surface);
   font-size: 0.75rem;
 }
-.card-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
-  padding: 0;
+.card-action.icon-button:is(button, a) {
   border: 0;
   border-radius: var(--radius-pill);
   background: rgb(19 17 21 / 78%);
   color: #f4f1f7;
-  font-size: 1rem;
-  line-height: 1;
   text-decoration: none;
 }
-.card-action:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.card-action[aria-pressed='true'] {
+.card-action.icon-button:is(button, a):hover:not(:disabled),
+.card-action.icon-button:is(button, a)[aria-pressed='true'],
+.card-action.icon-button:is(button, a)[aria-pressed='true']:hover:not(:disabled) {
   background: var(--accent);
   color: var(--on-accent);
 }
