@@ -404,12 +404,12 @@ in random mode its carousel reshuffles on every refetch until it reloads (accept
 `homeCarousel`, so nothing is reset; a client that does not know `mode` keeps its newest label; native apps ignore the
 unknown event.
 
-- [ ] `HomeCarouselChoiceTests`, `HomeTests` green on both providers (CI `test:server:pg18`), `RandomPickTests`, `EventHubTests`, `EventFormatTests` green
+- [x] `HomeCarouselChoiceTests`, `HomeTests` green on both providers (CI `test:server:pg18`), `RandomPickTests`, `EventHubTests`, `EventFormatTests` green (origin/main pipeline of b2fcebb, 2026-12-10)
 - [ ] `BrowseBenchmark` random carousel hub p95 < 70 ms on both providers in the reference environment (`tools/bench.sh`)
-- [ ] `e2e` green with `home-random.spec.ts`, `browse.spec.ts`, `backdrop.spec.ts` and `appearance.spec.ts`
-- [ ] By hand on `:edge`: after the migration every existing user still signs in and the carousel still shows the newest titles
-- [ ] By hand on `:edge`: switch to random with one library ticked: the carousel shows only its titles, a reload draws a new selection, a scan that adds titles changes at most one slot without a reload
-- [ ] By hand on `:edge`: a second device follows the new choice without a reload; with no library ticked the carousel draws from the libraries the server shows in it
+- [x] `e2e` green with `home-random.spec.ts`, `browse.spec.ts`, `backdrop.spec.ts` and `appearance.spec.ts` (origin/main pipelines of b2fcebb and 64888f7, 2026-12-10)
+- [x] By hand on `:edge`: after the migration every existing user still signs in and the carousel still shows the newest titles (developer, 2026-12-11)
+- [x] By hand on `:edge`: switch to random with one library ticked: the carousel shows only its titles, a reload draws a new selection, a scan that adds titles changes at most one slot without a reload (developer, 2026-12-11)
+- [x] By hand on `:edge`: a second device follows the new choice without a reload; with no library ticked the carousel draws from the libraries the server shows in it (developer, 2026-12-11)
 
 ## 22. Icon buttons (plan `look-icon-buttons`, D153)
 
@@ -419,8 +419,8 @@ is at least 44 px, the home carousel pause too. No API, schema or migration chan
 the same image as the API; a tab still on the old WebUI keeps its text buttons until it reloads; native apps are not
 affected.
 
-- [ ] `npm run test` green with `ui/IconButton.test.tsx`, `ui/iconButtonProblems.test.ts`, `ui/ConfirmButton.test.tsx`
-- [ ] `e2e` green on all projects (`prefix-*` and `lan-*`); `expectNoAxeViolations` checks every visible icon button (name equals tooltip, no visible text, one hidden svg, at least 44 px)
-- [ ] By hand on `:edge` at 390 and 1440 px: tooltips on hover and on Tab focus, not clipped, no horizontal scroll on home (rows, carousel), a detail page, the player (window and page view), the sidebar (desktop and the 390 px panel), the gallery, the metadata dialog, libraries, users, a playlist and the schedule editor
-- [ ] By hand on `:edge`: watched, favorites and to-watch shelf show their pressed look on the detail page and on cards; a grid card at 390 px holds its three 44 px card actions
-- [ ] By hand on `:edge` with a screen reader: icon buttons announce their old names; the live TV filler preset editor and the audio pin dialog open with focus on the close button at the top
+- [x] `npm run test` green with `ui/IconButton.test.tsx`, `ui/iconButtonProblems.test.ts`, `ui/ConfirmButton.test.tsx` (CI `test:web`, origin/main pipeline of 64888f7, 2026-12-10)
+- [x] `e2e` green on all projects (`prefix-*` and `lan-*`); `expectNoAxeViolations` checks every visible icon button (name equals tooltip, no visible text, one hidden svg, at least 44 px) (origin/main pipeline of 64888f7 after a retry of a host stall, 2026-12-11)
+- [x] By hand on `:edge` at 390 and 1440 px: tooltips on hover and on Tab focus, not clipped, no horizontal scroll on home (rows, carousel), a detail page, the player (window and page view), the sidebar (desktop and the 390 px panel), the gallery, the metadata dialog, libraries, users, a playlist and the schedule editor (developer, 2026-12-11)
+- [x] By hand on `:edge`: watched, favorites and to-watch shelf show their pressed look on the detail page and on cards; a grid card at 390 px holds its three 44 px card actions (developer, 2026-12-11)
+- [x] By hand on `:edge` with a screen reader: icon buttons announce their old names; the live TV filler preset editor and the audio pin dialog open with focus on the close button at the top (developer, 2026-12-11)
