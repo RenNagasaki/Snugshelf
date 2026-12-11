@@ -119,31 +119,31 @@ the glossary uses it for "available" (collision accepted); "twice the size" of a
 
 ## Acceptance criteria
 
-- [ ] `/sections` is reached from the settings navigation (order 15) and no longer from the main navigation; the
+- [x] `/sections` is reached from the settings navigation (order 15) and no longer from the main navigation; the
   header link "Regal umraeumen" and its styles are gone; a stored sidebar order containing `sections` renders the main
   list without it and without an error (unit tests, `sidebar.spec.ts` and `browse.spec.ts` updated).
-- [ ] In `web/src/i18n/locales/` the block label reads "Auf deinem Regal" / "On your shelf" and the hints in
+- [x] In `web/src/i18n/locales/` the block label reads "Auf deinem Regal" / "On your shelf" and the hints in
   `settings.json`/`account.json` name the block that way; "Neu auf deinem Regal" remains only as
   `home.stageEyebrow` (grep over `web/src/i18n/locales/`).
-- [ ] Home carousel: the details icon link (name = tooltip "<title> ansehen" / "View <title>", 44 px) is the first
+- [x] Home carousel: the details icon link (name = tooltip "<title> ansehen" / "View <title>", 44 px) is the first
   control and points to `/item/<id>` of the current slide, with one and with three cards; in random mode the reshuffle
   button sits between it and pause, a click sends `GET /home` with a different seed and shows slide 1 even when the
   answer is unchanged; in newest mode there is no reshuffle button (unit tests); `home-random.spec.ts` covers reshuffle
   on prefix and lan.
-- [ ] Discover detail: one trailer at a time; measured in E2E with a mocked detail answer: the slide is at least 44rem
+- [x] Discover detail: one trailer at a time; measured in E2E with a mocked detail answer: the slide is at least 44rem
   wide at 1440 px and spans the content width at 390 px without horizontal page scroll; previous/next (disabled at
   the ends) and "n of m" only with two or more trailers; no automatic change after 60 s (fake timers); link-only mode
   unchanged; a playing trailer that is no longer current has no iframe (unit tests).
-- [ ] Kept keep mark: name and tooltip are "Behalten bis <day> - nicht mehr behalten" with an expiry and "Ohne Ende
+- [x] Kept keep mark: name and tooltip are "Behalten bis <day> - nicht mehr behalten" with an expiry and "Ohne Ende
   behalten - nicht mehr behalten" without (en accordingly); `keptByMeUntil` equals the caller's own unexpired mark's
   expiry, null without end, null when only another user keeps the item, null after expiry (integration test on both
   providers, web unit test independent of the runner's time zone); `npm run api:check` green.
-- [ ] `/admin/users` rows hold no buttons and no form fields, the name links to `/admin/users/<id>`; the detail page
+- [x] `/admin/users` rows hold no buttons and no form fields, the name links to `/admin/users/<id>`; the detail page
   shows the account actions and the labelled sections, each limit or quota form has exactly one Save, delete with the
   purge-history choice works from there, every former behaviour works (unit tests per section incl. the 409 "last
   admin" error, unknown id notice); `admin.spec.ts`, `onboarding.spec.ts`, `playback-admin.spec.ts`,
   `item-state.spec.ts` updated through one shared helper; no horizontal scroll at 390 px.
-- [ ] Candidate cache: for admin, a user without age limit, `MaxAge` 12 with unrated shown and hidden, a user with one
+- [x] Candidate cache: for admin, a user without age limit, `MaxAge` 12 with unrated shown and hidden, a user with one
   of two libraries and a user without libraries, the cached candidates equal `FeaturedHub.CandidatesAsync` from the
   database, including a series whose visible season holds only a too-high episode and whose visible episode sits in a
   too-high season (not a candidate) (integration test on both providers). After each write path the next hub call
@@ -152,14 +152,14 @@ the glossary uses it for "available" (collision accepted); "twice the size" of a
   a refresh job cancelled after a committed rating change, library access change (integration tests). A load that
   overlaps an invalidation is returned to its waiting callers but never stored; the next call loads again (unit test
   with a gated loader).
-- [ ] `BrowseBenchmark` random carousel hub p95 < 70 ms (warm) on SQLite and on Postgres in the reference environment
+- [x] `BrowseBenchmark` random carousel hub p95 < 70 ms (warm) on SQLite and on Postgres in the reference environment
   (container 4 CPU/8 GB, `DOTNET_PROCESSOR_COUNT=4`, `tools/bench.sh --filter-class "*BrowseBenchmark"`); the line
   also reports the first call after an invalidation (cold), recorded with the warm values in
   `src/Snugshelf.Metadata/Items/CLAUDE.md` and D154; TESTPLAN section 21 benchmark ticked.
-- [ ] Every changed screen is in the Claude Design canvas (design-cli synced); every new string exists in de and en;
+- [x] Every changed screen is in the Claude Design canvas (design-cli synced); every new string exists in de and en;
   `expectNoAxeViolations` covers `/sections`, `/admin/users` and a user detail page; `VERIFY_LEVEL=quick node
   .claude/verify.js` green.
-- [ ] D154 recorded, `docs/sprache.md` updated, TESTPLAN section 23 added, the touched CLAUDE.md files updated.
+- [x] D154 recorded, `docs/sprache.md` updated, TESTPLAN section 23 added, the touched CLAUDE.md files updated.
 
 ## Post-merge checks
 

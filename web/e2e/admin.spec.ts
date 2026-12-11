@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, openAdmin, saved, signIn, submitPastRateLimit } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, openUser, saved, signIn, submitPastRateLimit } from './helpers';
 
 /**
  * M1 Welle 2.1 (Plan `m1-web-admin`): Bibliothek anlegen, Scan starten (Fortschritt erscheint auf der Aufgaben-Seite
@@ -101,6 +101,29 @@ test('Einladung mit Bibliotheksauswahl, Zugriff pro User auf der Bibliotheks-Sei
   await expect(access).toBeEnabled();
   await page.reload();
   await expect(access).toBeChecked();
+});
+
+test('Users list and detail page: no horizontal scroll at 390 px', async () => {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  // The admin navigation sits behind the menu button when narrow: navigate wide, measure narrow.
+  const narrowScrollWidth = async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    await expectNoAxeViolations(page);
+    await page.setViewportSize(size);
+    return width;
+  };
+  await openAdmin(page, 'Users');
+  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: bob.name, exact: true }) });
+  await expect(row).toBeVisible();
+  await expect(row.locator('button, input, select')).toHaveCount(0);
+  expect(await narrowScrollWidth()).toBeLessThanOrEqual(390);
+
+  await openUser(page, bob.name);
+  await expect(page.getByRole('group', { name: 'Playback limits' })).toBeVisible();
+  expect(await narrowScrollWidth()).toBeLessThanOrEqual(390);
+  await page.getByRole('link', { name: 'All users' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Users' })).toBeVisible();
 });
 
 test('Fix-Match eines ungematchten Items per ID-Eingabe', async () => {

@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { itemKeys } from '../ui/items';
-import { homeSeed, resetHomeSeed, setHomeSeedSource } from './homeSeed';
+import { homeSeed, redrawHomeSeed, resetHomeSeed, setHomeSeedSource } from './homeSeed';
 import { homeQuery } from './queries';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -20,6 +20,15 @@ describe('homeSeed', () => {
     expect(draws).toEqual([-5]);
     setHomeSeedSource(() => -5);
     expect(homeSeed()).toBe(-5);
+  });
+
+  it('redraws from the same source and keeps the new value', () => {
+    const draws = [17, 42, 99];
+    setHomeSeedSource(() => draws.shift() ?? 0);
+    expect(homeSeed()).toBe(17);
+    expect(redrawHomeSeed()).toBe(42);
+    expect(homeSeed()).toBe(42);
+    expect(draws).toEqual([99]);
   });
 
   it('draws an int32 from crypto by default', () => {

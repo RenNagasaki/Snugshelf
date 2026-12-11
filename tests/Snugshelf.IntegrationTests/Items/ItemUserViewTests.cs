@@ -250,7 +250,7 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
         var cards = await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, "/items?parentId=" + season.Id, userId: user));
         Assert.Equal([deleteAt, null], cards.Items.Select(c => c.DeleteAt));
         var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}", userId: user));
-        Assert.Equal(new CleanupBadge(deleteAt, CleanupAction.MoveToTrash, KeptByMe: true, Locked: false, RuleNames: null), view.Cleanup! with { RuleNames = null });
+        Assert.Equal(new CleanupBadge(deleteAt, CleanupAction.MoveToTrash, KeptByMe: true, KeptByMeUntil: null, Locked: false, RuleNames: null), view.Cleanup! with { RuleNames = null });
         Assert.Null(view.Cleanup!.RuleNames);
         Assert.False((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}", userId: other))).Cleanup!.KeptByMe);
         Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{season.Id}", userId: user))).Cleanup);

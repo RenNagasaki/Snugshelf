@@ -53,7 +53,7 @@
     "backdrop": {
       "title": "Background image",
       "label": "Background image across the whole app",
-      "hint": "The image from “New on your shelf” stays behind every page.",
+      "hint": "The image from “On your shelf” stays behind every page.",
       "serverOff": "Switched off for everyone right now."
     },
     "lead": "Applies to your account on all your devices.",

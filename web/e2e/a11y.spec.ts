@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn, signInForToken } from './helpers';
+import { admin, expectNoAxeViolations, signInForToken } from './helpers';
 
 /**
  * Ausstiegskriterium M2 (WCAG 2.2 AA als Grundlage): axe über jede Seite der WebUI, auch die, die kein Ablauf-Spec
@@ -35,10 +35,13 @@ test('Seiten des Admins', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-US' });
   try {
     const page = await context.newPage();
-    await signIn(page, admin.name, admin.password);
+    const authorization = await signInForToken(page, admin.name, admin.password);
+    const users = (await (await page.request.get('api/v1/users', { headers: { authorization } })).json()) as { id: string; name: string }[];
+    const own = users.find((u) => u.name === admin.name);
+    if (own === undefined) throw new Error('admin missing from GET /users');
     // discover/movie/603: the E2E server reaches no TMDB, so this checks the error state with its page heading.
     // The person id exists nowhere: the 404 state of the person page with its heading.
-    for (const path of ['', 'account', 'about', 'search', 'watchlist', 'favorites', 'discover', 'discover/movie/603', 'person/00000000-0000-7000-8000-0000000000ff', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings', 'admin/integrations']) {
+    for (const path of ['', 'account', 'sections', 'about', 'search', 'watchlist', 'favorites', 'discover', 'discover/movie/603', 'person/00000000-0000-7000-8000-0000000000ff', 'admin/libraries', 'admin/jobs', 'admin/unmatched', 'admin/users', `admin/users/${own.id}`, 'admin/notices', 'admin', 'admin/import', 'admin/appearance', 'admin/settings', 'admin/integrations']) {
       await expectPage(page, path);
     }
   } finally {

@@ -18,10 +18,8 @@
       "active": "active",
       "disabled": "disabled",
       "lastLogin": "Last sign-in",
-      "actions": "Actions",
       "you": "you",
       "resetCode": "Reset code",
-      "resetCodeFor": "Reset code for {{name}}",
       "enable": "Enable",
       "disable": "Disable",
       "makeAdmin": "Make admin",
@@ -30,38 +28,33 @@
       "purgeHistory": "Delete watch history instead of anonymizing it",
       "confirmDelete": "Delete {{name}} for good",
       "maxAge": "Age rating",
-      "maxAgeFor": "Age rating for {{name}}",
       "maxAgeNone": "no limit",
       "maxAgeValue": "up to {{age}}",
-      "unratedFor": "Unrated for {{name}}",
+      "maxAgeLimit": "Highest age rating",
+      "unrated": "Titles without an age rating",
       "unratedShow": "show unrated",
       "unratedHide": "hide unrated",
-      "restrictionsAdmin": "does not apply to admins",
       "limits": {
         "title": "Playback limits",
         "unlimited": "unlimited",
-        "formFor": "Playback limits for {{name}}",
-        "streamsFor": "Max. streams for {{name}}",
-        "transcodesFor": "Max. transcodes for {{name}}",
-        "remoteFor": "Max. remote bitrate in Mbit/s for {{name}}",
+        "streams": "Max. streams",
+        "transcodes": "Max. transcodes",
+        "remote": "Max. remote bitrate in Mbit/s",
         "save": "Save",
-        "saveFor": "Save limits for {{name}}",
         "negative": "Limits must be empty (unlimited) or 0 and higher."
       },
       "keeps": {
-        "formFor": "Keep mark quota for {{name}}",
-        "maxFor": "Max. keep marks for {{name}}",
-        "hint": "0 = unlimited, keeping cannot be forbidden.",
-        "saveFor": "Save quota for {{name}}"
+        "title": "Keep mark quota",
+        "max": "Max. keep marks",
+        "hint": "0 = unlimited, keeping cannot be forbidden."
       },
       "channels": {
+        "title": "Live TV",
         "mayCreate": "May create channels",
-        "adminAlways": "Create channels: always (admin)",
         "adminsOnly": "Takes effect only when the server settings let admins and allowed users create channels."
       },
       "requests": {
         "title": "Requests",
-        "adminAlways": "Requests: every right, no quota (admin)",
         "guestNever": "Guests cannot request",
         "rights": {
           "canRequest": "May request",
@@ -71,14 +64,18 @@
           "autoApprove4K": "Approve 4K requests automatically"
         },
         "quotaHint": "Quota: at most this many movies or seasons within this many days. Empty = unlimited.",
-        "movieQuotaFor": "Movie quota for {{name}}",
-        "movieLimitFor": "Max. movies for {{name}}",
-        "movieDaysFor": "Days of the movie quota for {{name}}",
-        "movieSaveFor": "Save movie quota for {{name}}",
-        "showQuotaFor": "Season quota for {{name}}",
-        "showLimitFor": "Max. seasons for {{name}}",
-        "showDaysFor": "Days of the season quota for {{name}}",
-        "showSaveFor": "Save season quota for {{name}}"
+        "movieQuota": "Movie quota",
+        "movieLimit": "Max. movies",
+        "movieDays": "Days of the movie quota",
+        "showQuota": "Season quota",
+        "showLimit": "Max. seasons",
+        "showDays": "Days of the season quota"
+      },
+      "detail": {
+        "back": "All users",
+        "account": "Account",
+        "delete": "Delete user",
+        "adminNote": "Admins see every title, have every request right and may always create channels."
       }
     }
   },

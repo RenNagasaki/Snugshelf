@@ -81,7 +81,7 @@ test('Einladung erstellen, Link kopieren und annehmen', async ({ page, browser, 
   await invitee.close();
 
   await page.reload();
-  await expect(page.getByRole('cell', { name: alice.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('link', { name: alice.name, exact: true })).toBeVisible();
 });
 
 test('Passwortwechsel in Tab A, Tab B bleibt angemeldet', async ({ browser }) => {

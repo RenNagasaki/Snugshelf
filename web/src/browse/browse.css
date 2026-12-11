@@ -76,7 +76,6 @@
   flex: 1 1 auto;
 }
 
-/* Kein Umbruch: „Details“ bleibt unten rechts, egal wie lang Titel und Text des Eintrags sind. */
 .stage-slide {
   flex: 1 1 auto;
   box-sizing: border-box;
@@ -167,12 +166,8 @@
   background: linear-gradient(to top, rgb(14 15 19 / 92%) 0%, rgb(14 15 19 / 70%) 45%, rgb(14 15 19 / 25%) 100%);
 }
 
-.stage-body,
-.stage-actions {
-  position: relative;
-}
-
 .stage-body {
+  position: relative;
   flex: 0 1 40rem;
   min-width: 0;
   display: flex;
@@ -217,21 +212,6 @@
   margin: 0;
   font-size: 0.875rem;
   color: var(--on-hero-2);
-}
-
-.stage-actions {
-  flex-shrink: 0;
-  display: flex;
-  gap: 0.75rem;
-}
-
-.stage-actions a.button:not(.primary) {
-  border-color: var(--hero-track);
-  color: var(--on-hero);
-}
-
-.stage-actions a.button:not(.primary):hover {
-  background: rgb(255 255 255 / 12%);
 }
 
 /* Weiterschauen: großes Feld links, bis zu drei Zeilen rechts. */
@@ -496,10 +476,26 @@ button.hub-scroll-button.icon-button:disabled {
 
 /* Schmal: Filter in zwei Spalten, Häkchen und Knopf über beide. */
 @media (max-width: 40rem) {
-  /* Schmal: Text über dem Knopf, der Knopf bleibt unten links. */
   .stage-slide {
     flex-direction: column;
     align-items: flex-start;
+    justify-content: flex-end;
+    padding: 1.5rem 1.5rem 7rem;
+  }
+
+  /* Five dots and five 44 px controls exceed 390 px: the dots take their own row above the buttons. */
+  .stage-controls {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  .stage-dots {
+    order: -1;
+    flex-basis: 100%;
     justify-content: flex-end;
   }
 

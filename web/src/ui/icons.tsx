@@ -29,6 +29,8 @@ export const iconPaths = {
   chevronUp: 'M6 15l6-6 6 6',
   menu: 'M4 7h16M4 12h16M4 17h16',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  details: 'M13 4h7v7M20 4l-9 9M18 14v6H4V6h6',
+  shuffle: 'M4 7h3.5c4.5 0 5.5 10 10 10H20M4 17h3.5c1.6 0 2.7-1.3 3.6-3M14 9.5C14.8 8 15.9 7 17.5 7H20M17 4l3 3-3 3M17 14l3 3-3 3',
 } as const;
 
 export type IconName = keyof typeof iconPaths;

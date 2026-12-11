@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '../ui/blocks';
-import { IconButton } from '../ui/IconButton';
+import { IconButton, IconLink } from '../ui/IconButton';
 import { watchedPercent } from '../ui/format';
 import { Image } from '../ui/Image';
 import { useItemDetail } from '../ui/itemDetail';
@@ -22,7 +22,7 @@ function imageOfKinds(detail: ItemDetail | undefined, first: ItemImage['kind'], 
   return imageOf(detail?.images, first) ?? imageOf(detail?.images, second);
 }
 
-/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt, Eckdaten und Details. Setzt auch den Seitenhintergrund (`home`, D151). */
+/** Eine Folie der Bühne: Szenenbild, Titel, Inhalt und Eckdaten. Setzt auch den Seitenhintergrund (`home`, D151). */
 function StageSlide({ card, label, eyebrow }: { readonly card: ItemCard; readonly label: string; readonly eyebrow: string }) {
   const { t } = useTranslation();
   const detail = useItemDetail(card.id).data;
@@ -46,11 +46,6 @@ function StageSlide({ card, label, eyebrow }: { readonly card: ItemCard; readonl
         {detail?.summary != null && detail.summary !== '' && <p className="stage-summary">{detail.summary}</p>}
         {meta.length > 0 && <p className="stage-meta">{meta.join(' · ')}</p>}
       </div>
-      <div className="stage-actions">
-        <Link to="/item/$id" params={{ id: card.id }} className="button primary">
-          {t('home.details')}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -63,7 +58,16 @@ export const carouselIntervalMs = 30_000;
  * Serien (D152; Eyebrow und Regionsname folgen `mode`), alle 30 s weiter, von Hand per Pfeilen und Punkten. Steht still,
  * solange Maus oder Fokus darauf liegen oder „Anhalten“ gedrückt ist (WCAG 2.2.2). Der Seitenhintergrund folgt der Folie.
  */
-export function HomeCarousel({ cards, mode = 'newest' }: { readonly cards: readonly ItemCard[]; readonly mode?: CarouselMode }) {
+export function HomeCarousel({
+  cards,
+  mode = 'newest',
+  onReshuffle,
+}: {
+  readonly cards: readonly ItemCard[];
+  readonly mode?: CarouselMode;
+  /** Random mode: draw a new selection for this document (D152), the carousel shows slide 1 again. */
+  readonly onReshuffle?: () => void;
+}) {
   const { t } = useTranslation();
   const eyebrow = mode === 'random' ? t('home.stageEyebrowRandom') : t('home.stageEyebrow');
   const [index, setIndex] = useState(0);
@@ -85,6 +89,7 @@ export function HomeCarousel({ cards, mode = 'newest' }: { readonly cards: reado
   const card = cards[current];
   if (card === undefined) return null;
   const label = t('home.slideOf', { n: current + 1, count });
+  const reshuffles = mode === 'random' && onReshuffle !== undefined;
   return (
     <section
       className="stage"
@@ -106,50 +111,72 @@ export function HomeCarousel({ cards, mode = 'newest' }: { readonly cards: reado
       <div className="stage-live" aria-live={rotating ? 'off' : 'polite'}>
         <StageSlide key={card.id} card={card} label={label} eyebrow={eyebrow} />
       </div>
-      {count > 1 && (
-        <div className="stage-controls">
+      <div className="stage-controls">
+        <IconLink
+          to="/item/$id"
+          params={{ id: card.id }}
+          icon="details"
+          className="stage-control"
+          label={t('home.detailsOf', { title: card.title })}
+          tipAlign={count > 1 || reshuffles ? undefined : 'end'}
+        />
+        {reshuffles && (
           <IconButton
-            icon={paused ? 'play' : 'pause'}
-            className="stage-control stage-pause"
-            size={18}
-            label={paused ? t('home.carouselResume') : t('home.carouselPause')}
-            onClick={() => {
-              setPaused((p) => !p);
-            }}
-          />
-          <IconButton
-            icon="previous"
+            icon="shuffle"
             className="stage-control"
-            label={t('home.carouselPrevious')}
+            label={t('home.reshuffle')}
+            tipAlign={count > 1 ? undefined : 'end'}
             onClick={() => {
-              setIndex(carouselStep(current, -1, count));
+              setIndex(0);
+              onReshuffle();
             }}
           />
-          <div className="stage-dots" role="group" aria-label={t('home.carouselPick')}>
-            {cards.map((c, i) => (
-              <button
-                key={c.id}
-                type="button"
-                className="stage-dot"
-                aria-label={t('home.slideOf', { n: i + 1, count })}
-                aria-current={i === current ? 'true' : undefined}
-                onClick={() => {
-                  setIndex(i);
-                }}
-              />
-            ))}
-          </div>
-          <IconButton
-            icon="next"
-            className="stage-control"
-            label={t('home.carouselNext')}
-            tipAlign="end"
-            onClick={() => {
-              setIndex(carouselStep(current, 1, count));
-            }}
-          />
-        </div>
-      )}
+        )}
+        {count > 1 && (
+          <>
+            <IconButton
+              icon={paused ? 'play' : 'pause'}
+              className="stage-control stage-pause"
+              size={18}
+              label={paused ? t('home.carouselResume') : t('home.carouselPause')}
+              onClick={() => {
+                setPaused((p) => !p);
+              }}
+            />
+            <IconButton
+              icon="previous"
+              className="stage-control"
+              label={t('home.carouselPrevious')}
+              onClick={() => {
+                setIndex(carouselStep(current, -1, count));
+              }}
+            />
+            <div className="stage-dots" role="group" aria-label={t('home.carouselPick')}>
+              {cards.map((c, i) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="stage-dot"
+                  aria-label={t('home.slideOf', { n: i + 1, count })}
+                  aria-current={i === current ? 'true' : undefined}
+                  onClick={() => {
+                    setIndex(i);
+                  }}
+                />
+              ))}
+            </div>
+            <IconButton
+              icon="next"
+              className="stage-control"
+              label={t('home.carouselNext')}
+              tipAlign="end"
+              onClick={() => {
+                setIndex(carouselStep(current, 1, count));
+              }}
+            />
+          </>
+        )}
+      </div>
     </section>
   );
 }

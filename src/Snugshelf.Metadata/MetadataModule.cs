@@ -59,6 +59,8 @@ public static class MetadataModule
         services.AddSingleton<Themes.ThemeFiles>();
         services.AddSingleton<Themes.ThemeService>();
         services.AddSingleton<IHomeHub, RecentlyAddedHub>();
+        services.AddSingleton<IFeaturedCandidateLoader, FeaturedCandidateLoader>();
+        services.AddSingleton<IFeaturedCandidateCache, FeaturedCandidateCache>();
         services.AddSingleton<IHomeHub, FeaturedHub>();
         services.AddSingleton<IHomeHub, WatchlistHub>();
         services.AddSingleton<IHomeSeedSource, RandomHomeSeedSource>();

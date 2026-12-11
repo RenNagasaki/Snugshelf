@@ -24,6 +24,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 - Established terms stay: `Playlist`, `Watch Party`, `Live-TV`, `Staffel`, `Folge`, `Trailer`.
 - Destructive things are not played down: `löschen`, `abmelden`, `Server neu starten`. `Herausnehmen` only where nothing is deleted.
 - If a shelf term is ambiguous, the clear word applies.
+- A label that joins a state and the action of a toggle separates them with a spaced en dash (`Behalten bis 31.12.2026 – nicht mehr behalten`), as the other sentence breaks in the locales do (D154).
 - **Icon buttons (D153).** An action shows only an icon when its symbol is unambiguous and it either repeats (one per
   row, card or panel, or a pair like previous/next) or is a one-off control with a universal symbol (close, menu,
   load more, download, copy). The text stays the accessible name and is the tooltip, word for word (verb plus object
@@ -46,6 +47,8 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
   | `download`, `copy`, `menu` | download, copy, open the menu |
   | `calendar` | schedule |
   | `pause` / `play` | pause or resume the carousel |
+  | `details` | open the detail page of the shown title (home carousel, D154) |
+  | `shuffle` | draw a new random selection (home carousel, D154) |
 
   A button keeps its text when it is the primary action of a page or dialog (Play, Resume, Request, Play all),
   submits or cancels a form (Save, Cancel), creates a new object (Add library, New rule), cancels a pending state,
@@ -60,7 +63,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Regal | a library from the users' point of view (movies, series) | Bibliothek (except in administration), Sammlung |
 | Bibliothek | the same in administration (create, folders, scan) | Regal (in administration) |
 | Fach | a building block of the home page | Modul, Widget, Kachel |
-| `Fächer / Regal umräumen` | page and button for showing and hiding the sections | Startseite anpassen, Module |
+| `Fächer` | settings page for showing and hiding the sections of the home page (D154: in Settings, no header button) | Startseite anpassen, Module, `Regal umräumen` |
 | Für dich | the home page `/` in the sidebar | Start, Startseite (as a link name) |
 | Seitenleiste anpassen | pencil button of the sidebar, opens the reorder mode (D150) | Navigation bearbeiten, Menü sortieren |
 | Merkregal | own watchlist | Merkliste, Watchlist |
@@ -142,7 +145,6 @@ new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, so E2
 |---|---|---|
 | Regal / Regale | shelf / Shelves | Libraries (except in administration) |
 | Fach / `Fächer` | section / Sections | module, widget |
-| `Regal umräumen` | Rearrange shelf | Customize home |
 | Merkregal | To-watch shelf | Watchlist |
 | Lieblingsregal | Top shelf | Favorites |
 | Ins Merkregal / aus dem Merkregal nehmen | `Put … on the to-watch shelf` / `Take … off the to-watch shelf` | Add to watchlist |
@@ -150,6 +152,7 @@ new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, so E2
 | Herausnehmen | Take out | Remove (where nothing is deleted) |
 | `Stöbern` | Browse | Discover |
 | Steht in deinem Regal / `Noch nicht im Regal` | On your shelf / Not on the shelf yet | In library |
+| `Auf deinem Regal` (carousel section, D154) | On your shelf (same words as the availability state, accepted) | |
 | `Frisch eingeräumt` | Fresh on the shelf | Recently added |
 | `Eingeräumt am` (sorting) | Date shelved | Date added |
 | Griffbereit | Within reach | Continue watching |

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
 import { iconPaths } from '../ui/icons';
 import { json, me, problem, renderWith, writes, type Handler } from '../requests/testHarness';
@@ -229,5 +229,113 @@ describe('Discover detail page (D149)', () => {
     const harness = show({ kind: 'book' });
     expect(await screen.findByRole('heading', { level: 2, name: 'Title not found' })).toBeDefined();
     expect(harness.calls.some((c) => c.path.includes('/discover/'))).toBe(false);
+  });
+});
+
+describe('Trailer carousel (feedback H)', () => {
+  const slideWidth = 800;
+
+  /** jsdom has no layout: every element is one slide wide, `scrollTo` moves `scrollLeft` and reports `scroll`. */
+  function fakeLayout() {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => slideWidth);
+    const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
+      this.scrollLeft = options.left ?? 0;
+      this.dispatchEvent(new Event('scroll'));
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo });
+    return scrollTo;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+  });
+
+  const position = () => document.querySelector('.trailer-position')?.textContent;
+  const slideOf = (element: HTMLElement) => element.closest('.trailer-slide');
+  const currentSlides = () => [...document.querySelectorAll('.trailer-slide.is-current')].map((s) => s.getAttribute('aria-label'));
+
+  it('shows one trailer at a time and pages with previous and next, disabled at the ends', async () => {
+    const scrollTo = fakeLayout();
+    show();
+    const next = await screen.findByRole('button', { name: 'Next trailer' });
+    const previous = screen.getByRole('button', { name: 'Previous trailer' });
+    const section = screen.getByRole('region', { name: 'Trailers' });
+    expect(section.getAttribute('aria-roledescription')).toBe('carousel');
+    expect(position()).toBe('1 of 2');
+    expect(currentSlides()).toEqual(['1 of 2']);
+    expect(slideOf(screen.getByRole('button', { name: 'Play Official Trailer (Trailer)' }))?.getAttribute('aria-roledescription')).toBe('trailer');
+    expect([previous.hasAttribute('disabled'), next.hasAttribute('disabled')]).toEqual([true, false]);
+    expect(iconOf(next)).toEqual(['', 'Next trailer', iconPaths.next]);
+    expect(iconOf(previous)).toEqual(['', 'Previous trailer', iconPaths.previous]);
+
+    fireEvent.click(next);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: slideWidth, behavior: 'smooth' });
+    expect(position()).toBe('2 of 2');
+    expect(currentSlides()).toEqual(['2 of 2']);
+    expect([previous.hasAttribute('disabled'), next.hasAttribute('disabled')]).toEqual([false, true]);
+
+    fireEvent.click(previous);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'smooth' });
+    expect(position()).toBe('1 of 2');
+  });
+
+  it('follows a swipe or keyboard scroll of the track', async () => {
+    fakeLayout();
+    show();
+    const next = await screen.findByRole('button', { name: 'Next trailer' });
+    const track = document.getElementById(next.getAttribute('aria-controls') ?? '') as HTMLElement;
+    track.scrollLeft = slideWidth;
+    fireEvent.scroll(track);
+    expect(position()).toBe('2 of 2');
+    expect(next.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows neither buttons nor a position for a single trailer', async () => {
+    show({ body: details({ trailers: [{ key: 'vKQi3bBA1y8', name: 'Official Trailer', type: 'Trailer', language: 'en' }] }) });
+    const play = await screen.findByRole('button', { name: 'Play Official Trailer (Trailer)' });
+    expect(screen.queryByRole('button', { name: 'Next trailer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous trailer' })).toBeNull();
+    expect(document.querySelector('.trailer-position')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Trailers' }).hasAttribute('aria-roledescription')).toBe(false);
+    expect(slideOf(play)?.hasAttribute('role')).toBe(false);
+  });
+
+  it('drops the player of a trailer that is no longer current', async () => {
+    fakeLayout();
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Official Trailer (Trailer)' }));
+    expect(screen.getByTitle('Trailer: Official Trailer').tagName).toBe('IFRAME');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next trailer' }));
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play Official Trailer (Trailer)' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous trailer' }));
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('keeps every trailer a YouTube link in link-only mode', async () => {
+    fakeLayout();
+    show({ embed: false });
+    await screen.findByRole('link', { name: 'Watch Official Trailer (Trailer) on YouTube' });
+    fireEvent.click(screen.getByRole('button', { name: 'Next trailer' }));
+    expect(position()).toBe('2 of 2');
+    expect(screen.getByRole('link', { name: 'Watch Trailer (Teaser) on YouTube' }).getAttribute('href')).toBe('https://www.youtube.com/watch?v=m8e-FF8MsqU');
+    expect(screen.queryByRole('button', { name: /^Play / })).toBeNull();
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('never changes the trailer by itself', async () => {
+    fakeLayout();
+    show();
+    await screen.findByRole('button', { name: 'Next trailer' });
+    vi.useFakeTimers();
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(position()).toBe('1 of 2');
+    expect(currentSlides()).toEqual(['1 of 2']);
   });
 });

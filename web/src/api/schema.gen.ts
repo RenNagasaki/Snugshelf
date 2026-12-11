@@ -3855,6 +3855,11 @@ export interface components {
             deleteAt: null | string;
             action: null | components["schemas"]["CleanupAction"];
             keptByMe: boolean;
+            /**
+             * Format: date-time
+             * @description Expiry of the caller's own unexpired keep mark (not the admin lock). Null when the caller's mark has no end or when the caller does not keep the item.
+             */
+            keptByMeUntil: null | string;
             locked: boolean;
             ruleNames: null | string[];
         };

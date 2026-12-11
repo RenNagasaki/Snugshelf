@@ -78,25 +78,6 @@ progress {
   text-align: left;
 }
 
-.restrictions,
-.limits {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  margin: 0 0 0.5rem;
-}
-
-.restrictions .hint,
-.limits .error {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.limits input {
-  width: 7.5rem;
-}
-
 .candidates li {
   border-bottom: 1px solid var(--border);
   padding: 0.5rem 0;

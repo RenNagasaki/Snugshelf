@@ -47,3 +47,10 @@ public sealed record CleanupRunChanged(Guid RunId, Guid? RuleId, Snugshelf.Core.
 /// recompute of channels whose filler presets pick by tag).
 /// </summary>
 public sealed record ClipTagsChanged(IReadOnlyList<Guid> ItemIds) : IDomainEvent;
+
+/// <summary>
+/// A library became invisible or visible again as a whole (after the commit): <c>DELETE /libraries/{id}</c> set
+/// <c>DeletingAt</c>, <c>cancel-delete</c> cleared it. Published by <c>LibraryService</c>; subscriber: the candidate cache
+/// of the random home carousel (<c>Metadata/Home/FeaturedCandidateCache</c>).
+/// </summary>
+public sealed record LibraryAvailabilityChanged(Guid LibraryId) : IDomainEvent;

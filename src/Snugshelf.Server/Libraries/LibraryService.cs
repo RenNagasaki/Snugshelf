@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
@@ -77,6 +78,7 @@ public sealed partial class LibraryService(
     IJobLock locks,
     IRatingCountryCatalog ratingCountries,
     IItemVisibilityCache visibility,
+    IEventBus events,
     TimeProvider time)
 {
     public const string NotFoundCode = "library.not_found";
@@ -248,6 +250,7 @@ public sealed partial class LibraryService(
                 }
                 // Nach dem Commit: Die Items der Bibliothek sind ab jetzt für niemanden sichtbar (Item-Teil des Caches).
                 visibility.InvalidateAll();
+                events.Publish(new LibraryAvailabilityChanged(id));
             }
         }
         var job = await scheduler.EnqueueAsync(new JobRequest(JobKinds.LibraryDelete, JobTargetTypes.Library, id), cancellationToken).ConfigureAwait(false);
@@ -281,6 +284,7 @@ public sealed partial class LibraryService(
             return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library changed in the meantime.");
         }
         visibility.InvalidateAll();
+        events.Publish(new LibraryAvailabilityChanged(id));
         await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,
             new ScanJobParameters(Trigger: ScanTriggers.CancelDelete)), cancellationToken).ConfigureAwait(false);
         return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status200OK);

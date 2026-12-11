@@ -25,8 +25,8 @@ function services(): AppServices {
   return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
 }
 
-async function renderCarousel(cards: ItemCard[], mode: CarouselMode = 'newest') {
-  const root = createRootRoute({ component: () => <HomeCarousel cards={cards} mode={mode} /> });
+async function renderCarousel(cards: ItemCard[], mode: CarouselMode = 'newest', onReshuffle?: () => void) {
+  const root = createRootRoute({ component: () => <HomeCarousel cards={cards} mode={mode} {...(onReshuffle === undefined ? {} : { onReshuffle })} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services()}>
@@ -107,16 +107,27 @@ describe('HomeCarousel', () => {
     expect(icon('Resume rotation')).toEqual({ text: '', tip: 'Resume rotation', d: iconPaths.play });
   });
 
-  it('leads only to the details page, not straight into playback', async () => {
-    await renderCarousel([card('a'), card('b')]);
-    expect(screen.getByRole('link', { name: 'Details' }).getAttribute('href')).toBe('/item/a');
+  it('leads only to the details page of the current slide through the first control, not straight into playback', async () => {
+    await renderCarousel([card('a'), card('b'), card('c')]);
+    const details = screen.getByRole('link', { name: 'View Title a' });
+    expect(details.getAttribute('href')).toBe('/item/a');
+    expect(details.getAttribute('data-tip')).toBe('View Title a');
+    expect(details.querySelector('path')?.getAttribute('d')).toBe(iconPaths.details);
+    expect(details.parentElement?.firstElementChild).toBe(details);
+    expect(screen.queryByRole('link', { name: 'Details' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('link', { name: 'View Title b' }).getAttribute('href')).toBe('/item/b');
   });
 
-  it('shows one slide without controls and nothing without cards', async () => {
+  it('shows one slide with only the details link and nothing without cards', async () => {
     await renderCarousel([card('a')]);
     expect(title()).toBe('Title a');
+    expect(screen.getByRole('link', { name: 'View Title a' }).getAttribute('href')).toBe('/item/a');
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pause rotation' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Choose a title' })).toBeNull();
     cleanup();
     await renderCarousel([]);
     expect(screen.queryByRole('region')).toBeNull();
@@ -132,5 +143,25 @@ describe('HomeCarousel', () => {
     expect(screen.getByRole('region', { name: 'New on your shelf' })).toBeDefined();
     expect(screen.getByText('New on your shelf').className).toBe('stage-eyebrow');
     expect(screen.queryByText('Picked from your shelf')).toBeNull();
+  });
+
+  it('places reshuffle between details and pause in random mode and goes back to slide 1 on a click', async () => {
+    const reshuffle = vi.fn();
+    await renderCarousel([card('a'), card('b'), card('c')], 'random', reshuffle);
+    const controls = screen.getByRole('link', { name: 'View Title a' }).parentElement;
+    expect(Array.from(controls?.children ?? []).slice(0, 3).map((c) => c.getAttribute('aria-label'))).toEqual(['View Title a', 'Shuffle again', 'Pause rotation']);
+    const button = screen.getByRole('button', { name: 'Shuffle again' });
+    expect(button.querySelector('path')?.getAttribute('d')).toBe(iconPaths.shuffle);
+    fireEvent.click(screen.getByRole('button', { name: '3 of 3' }));
+    expect(title()).toBe('Title c');
+    fireEvent.click(button);
+    expect(reshuffle).toHaveBeenCalledTimes(1);
+    expect(title()).toBe('Title a');
+    expect(screen.getByRole('button', { name: '1 of 3' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('has no reshuffle in newest mode', async () => {
+    await renderCarousel([card('a'), card('b')], 'newest', vi.fn());
+    expect(screen.queryByRole('button', { name: 'Shuffle again' })).toBeNull();
   });
 });

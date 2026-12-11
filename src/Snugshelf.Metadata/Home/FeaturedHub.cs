@@ -12,9 +12,10 @@ namespace Snugshelf.Metadata.Home;
 /// The default set of libraries is <c>ServerSettings.FeaturedLibraryIds</c> when not empty (D125), else all visible ones.
 /// Mode per user (D152): <c>newest</c> takes the newest titles of the default set; <c>random</c> ranks every visible movie
 /// and every series with a visible episode of the user's own libraries (visible ones only, none left = the default set)
-/// with <see cref="RandomPick"/> and the seed of <see cref="HomeContext"/>.
+/// with <see cref="RandomPick"/> and the seed of <see cref="HomeContext"/>. The candidates come from
+/// <see cref="IFeaturedCandidateCache"/>, which matches <see cref="CandidatesAsync"/> on the database (D154).
 /// </summary>
-public sealed class FeaturedHub : IHomeHub
+public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache) : IHomeHub
 {
     public const string Key = "featured";
 
@@ -36,7 +37,7 @@ public sealed class FeaturedHub : IHomeHub
         if (choice is { HomeCarouselRandom: true })
         {
             var own = libraries.Where(choice.HomeCarouselLibraryIds.Contains).ToList();
-            var candidates = await CandidatesAsync(db, viewer, own.Count > 0 ? own : defaults, cancellationToken).ConfigureAwait(false);
+            var candidates = await candidateCache.CandidatesAsync(viewer, own.Count > 0 ? own : defaults, cancellationToken).ConfigureAwait(false);
             var picked = RandomPick.Take(candidates, Limit, context.Seed);
             return picked.Count == 0 ? [] : [new HomeHubResult(Key, null, picked, HomeCarouselModes.Random)];
         }

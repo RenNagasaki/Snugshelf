@@ -1,20 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { resetHomeSeed, setHomeSeedSource } from '../browse/homeSeed';
 import { itemKeys } from '../ui/items';
 import { BrowseHomePage } from './browse';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderHome(libraries: unknown[] | Promise<unknown[]>, hubs: unknown[] = []) {
+function renderHome(libraries: unknown[] | Promise<unknown[]>, hubs: unknown[] = [], seeds: (string | null)[] = []) {
   const fetch = (request: Request) => {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (path === '/api/v1/home') seeds.push(url.searchParams.get('seed'));
     if (path === '/api/v1/libraries') return Promise.resolve(libraries).then((l) => json(l));
     if (path === '/api/v1/users/me') return Promise.resolve(json({ id: 'u1', name: 'anna' }));
     if (path === '/api/v1/home') return Promise.resolve(json({ hubs }));
@@ -42,6 +45,7 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  resetHomeSeed();
 });
 
 describe('home page with clips libraries', () => {
@@ -120,5 +124,27 @@ describe('home carousel label (D152)', () => {
     cleanup();
     renderHome([library], [{ key: 'featured', libraryId: null, items: [movie('m1', 'lib-m')] }]);
     expect(await screen.findByRole('region', { name: 'New on your shelf' })).toBeDefined();
+  });
+});
+
+describe('home carousel reshuffle (D152)', () => {
+  const library = { id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null };
+
+  it('refetches /home with a new seed and shows slide 1 again, also when the answer is unchanged', async () => {
+    const draws = [11, 22];
+    setHomeSeedSource(() => draws.shift() ?? 0);
+    const seeds: (string | null)[] = [];
+    const items = [movie('m1', 'lib-m'), movie('m2', 'lib-m'), movie('m3', 'lib-m')];
+    renderHome([library], [{ key: 'featured', libraryId: null, items, mode: 'random' }], seeds);
+    expect(await screen.findByRole('link', { name: 'View m1' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '3 of 3' }));
+    expect(screen.getByRole('link', { name: 'View m3' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle again' }));
+    await waitFor(() => {
+      expect(seeds).toEqual(['11', '22']);
+    });
+    expect(screen.getByRole('link', { name: 'View m1' }).getAttribute('href')).toBe('/item/m1');
+    expect(screen.getByRole('button', { name: '1 of 3' }).getAttribute('aria-current')).toBe('true');
   });
 });

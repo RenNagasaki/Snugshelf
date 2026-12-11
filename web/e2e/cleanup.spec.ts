@@ -115,7 +115,7 @@ test('Behalten: Kandidat wird kept, /keeps listet ihn, danach entfernen', async 
   await page.getByRole('button', { name: 'Keep', exact: true }).click();
   await page.getByLabel('Note (optional)').fill('E2E');
   await page.getByRole('button', { name: 'Keep item' }).click();
-  await expect(page.getByRole('button', { name: 'Stop keeping' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kept without an end – stop keeping', exact: true })).toBeVisible();
 
   await page.goto('admin/cleanup/candidates');
   const row = page.getByRole('table', { name: 'Candidates' }).getByRole('row').filter({ has: page.getByRole('link', { name: titles[0] }) });

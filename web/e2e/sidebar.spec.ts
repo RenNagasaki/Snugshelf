@@ -103,3 +103,25 @@ test('Devices and My requests are reached through Settings, not through the main
   await expect(settings.getByRole('link', { name: 'My requests', exact: true })).toHaveAttribute('aria-current', 'page');
   await expectNoAxeViolations(page);
 });
+
+test('Sections are reached through Settings; a stored order that still names them renders the main list without them', async () => {
+  const stored = await page.request.put('api/v1/users/me/sidebar-order', { headers: { authorization }, data: { order: ['sections', 'home'] } });
+  expect(stored.ok()).toBe(true);
+  await page.goto('');
+  await expect(mainNav(page).getByRole('link', { name: 'For you', exact: true })).toBeVisible();
+  expect((await linkNames(page))[0]).toBe('For you');
+  expect(await linkNames(page)).not.toContain('Sections');
+  await expect(page.getByRole('link', { name: 'Rearrange shelf' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('navigation', { name: 'Settings' });
+  const names = (await settings.getByRole('link').allTextContents()).map((t) => t.trim());
+  expect(names.indexOf('Devices')).toBe(names.indexOf('Sections') + 1);
+  await settings.getByRole('link', { name: 'Sections', exact: true }).click();
+  await expect(page).toHaveURL(/\/sections$/);
+  await expect(settings.getByRole('link', { name: 'Sections', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('group', { name: 'Selection' })).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await page.request.put('api/v1/users/me/sidebar-order', { headers: { authorization }, data: { order: [] } });
+});

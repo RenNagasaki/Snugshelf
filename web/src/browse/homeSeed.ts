@@ -15,6 +15,12 @@ export function homeSeed(): number {
   return seed;
 }
 
+/** Reshuffle in the carousel: draws a new seed for this document from the same source, other devices keep theirs. */
+export function redrawHomeSeed(): number {
+  seed = source();
+  return seed;
+}
+
 /** Tests: the next `homeSeed()` draws from `next`. */
 export function setHomeSeedSource(next: SeedSource): void {
   source = next;

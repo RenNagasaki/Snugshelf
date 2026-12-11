@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { shelfLibraries } from '../browse/carouselChoice';
@@ -7,6 +7,7 @@ import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks
 import { continueCards, featuredCards, featuredKey, featuredMode, freshHubs, homeShape, namedHubs, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
 import { HomeSkeleton } from '../browse/HomeSkeleton';
 import { HomeHubs } from '../browse/HomeHubs';
+import { redrawHomeSeed } from '../browse/homeSeed';
 import { homeQuery } from '../browse/queries';
 import { LibraryGrid } from '../browse/LibraryGrid';
 import type { GridSearch } from '../browse/gridState';
@@ -43,6 +44,11 @@ export function BrowseHomePage() {
   useEffect(() => {
     if (loaded) rememberHomeShape(homeShape(hubs, homeHero));
   }, [loaded, hubs, homeHero]);
+  const { refetch } = home;
+  const reshuffle = useCallback(() => {
+    redrawHomeSeed();
+    void refetch({ cancelRefetch: true });
+  }, [refetch]);
   const noCarousel = loaded && featured.length === 0;
   useEffect(() => {
     if (noCarousel) forgetHomeBackdrop();
@@ -54,7 +60,7 @@ export function BrowseHomePage() {
       {home.isError && <ErrorText error={home.error} />}
       {libraries.isError && <ErrorText error={libraries.error} />}
       {(home.isPending || libraries.isPending) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
-      <HomeCarousel cards={featured} mode={featuredMode(hubs)} />
+      <HomeCarousel cards={featured} mode={featuredMode(hubs)} onReshuffle={reshuffle} />
       <ContinueWatching cards={continueCards(hubs)} />
       <FreshShelf hubs={freshHubs(hubs)} libraries={names} />
       <HomeHubs hubs={otherHubs(hubs)} libraries={names} />

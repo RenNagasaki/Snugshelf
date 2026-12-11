@@ -34,6 +34,8 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
 
     private const int Rounds = 50;
 
+    private const int ColdRounds = 5;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly string[] GenreNames = ["Action", "Comedy", "Drama", "Horror", "Science Fiction"];
@@ -119,8 +121,9 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
 
     /// <summary>
     /// Random home carousel (D152) over the 50,000 movies plus a series library (shows, seasons, episodes, the series
-    /// EXISTS of the candidate query): the hub, its parts and the whole <c>GET /home</c>, a new seed per round. Target hub
-    /// p95 &lt; 70 ms on both providers.
+    /// EXISTS of the candidate query): the hub (warm candidate cache), the database parts the cache replaces, the whole
+    /// <c>GET /home</c>, a new seed per round, and the cold hub after an invalidation. Target warm hub p95 &lt; 70 ms on both
+    /// providers (D154).
     /// </summary>
     private static async Task RandomCarouselAsync(ItemHost host, DatabaseKind kind, Guid movies, Guid user)
     {
@@ -149,7 +152,8 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { movies, shows.Id } })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/users/me/home-carousel", new { mode = "random", libraryIds = new[] { movies, shows.Id } }, user)).StatusCode);
         var viewer = (await host.Host.Services.GetRequiredService<IItemVisibilityCache>().GetViewerAsync(user, Ct))!;
-        var hub = new FeaturedHub();
+        var hub = host.Host.Services.GetServices<IHomeHub>().OfType<FeaturedHub>().Single();
+        var cache = host.Host.Services.GetRequiredService<IFeaturedCandidateCache>();
 
         var hubTimes = new List<double>();
         var homeTimes = new List<double>();
@@ -191,6 +195,17 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
             if (round >= 0)
                 homeTimes.Add(home.Elapsed.TotalMilliseconds);
         }
+        // Cold: the first hub call after both libraries were invalidated, which loads the cache again.
+        var coldTimes = new List<double>();
+        for (var round = 0; round < ColdRounds; round++)
+        {
+            cache.Invalidate(movies);
+            cache.Invalidate(shows.Id);
+            await using var db = await host.ContextAsync();
+            var watch = Stopwatch.StartNew();
+            await hub.GetAsync(db, viewer, new HomeContext(DateTimeOffset.UtcNow, HomeEndpoints.HubLimit, round), Ct);
+            coldTimes.Add(watch.Elapsed.TotalMilliseconds);
+        }
         int candidates;
         await using (var db = await host.ContextAsync())
             candidates = (await FeaturedHub.CandidatesAsync(db, viewer, [movies, shows.Id], Ct)).Count;
@@ -199,6 +214,7 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
             + $"{Rounds} seeds: hub p50 {Bench.Ms(Bench.Percentile(hubTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(hubTimes, 95))}; "
             + $"GET /home p50 {Bench.Ms(Bench.Percentile(homeTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(homeTimes, 95))}; "
             + $"parts p95: movies {Bench.Ms(Bench.Percentile(movieTimes, 95))}, series {Bench.Ms(Bench.Percentile(showTimes, 95))}, "
-            + $"pick {Bench.Ms(Bench.Percentile(pickTimes, 95))}");
+            + $"pick {Bench.Ms(Bench.Percentile(pickTimes, 95))}; "
+            + $"cold hub after an invalidation ({ColdRounds} times) p50 {Bench.Ms(Bench.Percentile(coldTimes, 50))}, max {Bench.Ms(coldTimes.Max())}");
     }
 }

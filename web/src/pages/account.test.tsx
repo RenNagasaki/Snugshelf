@@ -64,7 +64,7 @@ describe('app-wide backdrop on the account page (D151)', () => {
 
     const toggle = await screen.findByLabelText<HTMLInputElement>(label);
     await waitFor(() => {
-      expect(hintOf(toggle)).toBe('The image from “New on your shelf” stays behind every page.');
+      expect(hintOf(toggle)).toBe('The image from “On your shelf” stays behind every page.');
     });
     expect(toggle.checked).toBe(true);
     expect(toggle.disabled).toBe(false);

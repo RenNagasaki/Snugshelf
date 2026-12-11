@@ -18,7 +18,7 @@ describe('Bereich cleanup (M4 Welle 0c)', () => {
   });
 
   it('Banner zeigt Datum, eigene Markierung, Admin-Schutz und Regeln', () => {
-    render(<CleanupBanner item={item({ deleteAt: '2030-01-02T12:00:00Z', action: 'moveToTrash', keptByMe: true, locked: true, ruleNames: ['Alt'] })} />);
+    render(<CleanupBanner item={item({ deleteAt: '2030-01-02T12:00:00Z', action: 'moveToTrash', keptByMe: true, keptByMeUntil: null, locked: true, ruleNames: ['Alt'] })} />);
     const banner = screen.getByRole('status');
     expect(banner.textContent).toContain(new Date('2030-01-02T12:00:00Z').toLocaleDateString('en'));
     expect(banner.textContent).toContain('You keep this item.');
@@ -28,7 +28,7 @@ describe('Bereich cleanup (M4 Welle 0c)', () => {
 
   it('ohne Kandidat kein Banner', () => {
     render(<CleanupBanner item={item(null)} />);
-    render(<CleanupBanner item={item({ deleteAt: null, action: null, keptByMe: true, locked: false, ruleNames: null })} />);
+    render(<CleanupBanner item={item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: null, locked: false, ruleNames: null })} />);
     expect(screen.queryByRole('status')).toBeNull();
   });
 

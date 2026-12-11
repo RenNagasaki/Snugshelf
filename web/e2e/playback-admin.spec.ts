@@ -1,8 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, openAdmin, signInForToken } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, openUser, saved, signInForToken } from './helpers';
 
 /**
- * M3 Welle 2 (Plan `m3-player-web`): Limits je User auf „Users“ (M-4: leer = unbegrenzt, Mbit/s) und Admin „Aktivität“
+ * M3 Welle 2 (Plan `m3-player-web`): Limits je User auf seiner Detailseite unter „Users“ (M-4: leer = unbegrenzt, Mbit/s) und Admin „Aktivität“
  * (leer, mit einer Session, Stoppen). Braucht den User `bob` aus admin.spec.ts, läuft in `<lauf>-playback`. Die Zeile
  * mit einer Session ist gemockt (`GET /activity`), echte Sessions brauchen echte Medien (Nachzug M3).
  */
@@ -25,33 +25,34 @@ test.afterAll(async () => {
 });
 
 test('Limits je User: setzen, neu laden, leeren → leer', async () => {
-  await openAdmin(page, 'Users');
-  const form = page.getByRole('form', { name: `Playback limits for ${bob}` });
+  await openUser(page, bob);
+  const form = page.getByRole('group', { name: 'Playback limits' });
+  const field = (label: string) => form.getByLabel(label, { exact: true });
+  const labels = ['Max. streams', 'Max. transcodes', 'Max. remote bitrate in Mbit/s'];
   await expect(form).toBeVisible();
-  await form.getByLabel(`Max. streams for ${bob}`).fill('2');
-  await form.getByLabel(`Max. transcodes for ${bob}`).fill('1');
-  await form.getByLabel(`Max. remote bitrate in Mbit/s for ${bob}`).fill('8');
-  await form.getByRole('button', { name: `Save limits for ${bob}` }).click();
-  await expect(form.getByLabel(`Max. remote bitrate in Mbit/s for ${bob}`)).toHaveValue('8');
+  await field('Max. streams').fill('2');
+  await field('Max. transcodes').fill('1');
+  await field('Max. remote bitrate in Mbit/s').fill('8');
+  await saved(page, () => form.getByRole('button', { name: 'Save', exact: true }).click());
+  await expect(field('Max. remote bitrate in Mbit/s')).toHaveValue('8');
 
   const users = await page.request.get('api/v1/users', { headers: { authorization } });
   const stored = ((await users.json()) as { name: string; maxStreams: number; maxTranscodes: number; maxRemoteBitrate: number }[]).find((u) => u.name === bob);
   expect([stored?.maxStreams, stored?.maxTranscodes, stored?.maxRemoteBitrate]).toEqual([2, 1, 8_000_000]);
 
   await page.reload();
-  const reloaded = page.getByRole('form', { name: `Playback limits for ${bob}` });
-  await expect(reloaded.getByLabel(`Max. streams for ${bob}`)).toHaveValue('2');
-  await expect(reloaded.getByLabel(`Max. transcodes for ${bob}`)).toHaveValue('1');
+  await expect(field('Max. streams')).toHaveValue('2');
+  await expect(field('Max. transcodes')).toHaveValue('1');
   await expectNoAxeViolations(page);
 
   // Negativ: eigener Text, nichts gesendet.
-  await reloaded.getByLabel(`Max. streams for ${bob}`).fill('-1');
-  await reloaded.getByRole('button', { name: `Save limits for ${bob}` }).click();
-  await expect(reloaded.getByRole('alert')).toHaveText('Limits must be empty (unlimited) or 0 and higher.');
+  await field('Max. streams').fill('-1');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('alert')).toHaveText('Limits must be empty (unlimited) or 0 and higher.');
 
-  for (const label of ['Max. streams', 'Max. transcodes', 'Max. remote bitrate in Mbit/s']) await reloaded.getByLabel(`${label} for ${bob}`).fill('');
-  await reloaded.getByRole('button', { name: `Save limits for ${bob}` }).click();
-  await expect(reloaded.getByRole('alert')).toHaveCount(0);
+  for (const label of labels) await field(label).fill('');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('alert')).toHaveCount(0);
   await expect
     .poll(async () => {
       const list = (await (await page.request.get('api/v1/users', { headers: { authorization } })).json()) as { name: string; maxStreams: number | null }[];
@@ -59,8 +60,7 @@ test('Limits je User: setzen, neu laden, leeren → leer', async () => {
     })
     .toBe(0);
   await page.reload();
-  const cleared = page.getByRole('form', { name: `Playback limits for ${bob}` });
-  for (const label of ['Max. streams', 'Max. transcodes', 'Max. remote bitrate in Mbit/s']) await expect(cleared.getByLabel(`${label} for ${bob}`)).toHaveValue('');
+  for (const label of labels) await expect(field(label)).toHaveValue('');
 });
 
 test('Aktivität: leer, mit einer Session, Stoppen per DELETE', async () => {

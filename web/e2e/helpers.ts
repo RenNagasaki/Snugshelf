@@ -195,6 +195,13 @@ export async function openAdmin(page: Page, link: string) {
   await adminNav.getByRole('link', { name: link, exact: true }).click();
 }
 
+/** Detail page of a user (`/admin/users/$id`) through the users list, the way an admin gets there. */
+export async function openUser(page: Page, name: string) {
+  await openAdmin(page, 'Users');
+  await page.getByRole('table').getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${name}( \\(you\\))?$`) })).toBeVisible();
+}
+
 /** Layout-Verschiebungen ohne vorherige Eingabe seit dem Laden des Dokuments (Chromium, `layout-shift`), mit Quellen. */
 async function layoutShift(page: Page): Promise<{ sum: number; shifts: string[] }> {
   return page.evaluate(

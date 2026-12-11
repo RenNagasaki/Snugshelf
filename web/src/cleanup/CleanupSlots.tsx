@@ -41,11 +41,12 @@ export function CleanupBanner({ item }: ItemSlotProps) {
 
 /**
  * Slot `actions` (order 30): Behalten-Schalter für jeden User, der das Item sieht (`POST/DELETE /items/{id}/keep`).
- * Ohne eigene Markierung ein kleines Formular mit Ablauf und Notiz, sonst „Nicht mehr behalten“; Admins zusätzlich
+ * Ohne eigene Markierung ein kleines Formular mit Ablauf und Notiz, sonst „Behalten bis … – nicht mehr behalten“ (Ablauf aus
+ * `keptByMeUntil`, ohne Ablauf „Ohne Ende behalten – …“); Admins zusätzlich
  * Admin-Schutz. Danach Detail und eigene Liste neu (`CleanupBadge` rechnet der Server, N-6).
  */
 export function KeepAction({ item }: ItemSlotProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { api } = useServices();
   const auth = useAuth();
   const client = useQueryClient();
@@ -56,6 +57,7 @@ export function KeepAction({ item }: ItemSlotProps) {
   const noteId = useId();
   const formId = useId();
   const kept = item.cleanup?.keptByMe === true;
+  const keptUntil = item.cleanup?.keptByMeUntil ?? null;
   const locked = item.cleanup?.locked === true;
   const admin = auth.status === 'signedIn' && auth.role === 'admin';
   const refresh = () => {
@@ -95,7 +97,9 @@ export function KeepAction({ item }: ItemSlotProps) {
           icon="keep"
           filled
           on
-          label={t('cleanup.keep.remove')}
+          label={keptUntil === null
+            ? t('cleanup.keep.removeOpenEnded')
+            : t('cleanup.keep.removeUntil', { date: formatDay(keptUntil, i18n.language) })}
           disabled={unkeep.isPending}
           onClick={() => { unkeep.mutate(false); }}
         />

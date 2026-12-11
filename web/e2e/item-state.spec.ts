@@ -1,9 +1,9 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, openAdmin, saved, signInForToken } from './helpers';
+import { admin, expectNoAxeViolations, openUser, saved, signInForToken } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-state`): Film als gesehen markieren und zurücknehmen auf der (Stub-)Detailseite, Altersfreigabe
- * eines Users auf der Admin-Seite „Users“. Braucht die Bibliothek `Movies` mit „Big Buck Bunny“ und den User `bob` aus
+ * eines Users auf seiner Detailseite unter „Users“. Braucht die Bibliothek `Movies` mit „Big Buck Bunny“ und den User `bob` aus
  * admin.spec.ts, läuft deshalb nur in den Projekten `<lauf>-items` (Abhängigkeit auf `<lauf>-admin`). Fehlen sie in
  * playwright.config.ts, überspringt die Datei sich selbst.
  */
@@ -81,19 +81,22 @@ test('Film als gesehen markieren, Bewertung und Favorit, zurücknehmen', async (
 });
 
 test('Admin setzt die Altersfreigabe eines Users', async () => {
-  await openAdmin(page, 'Users');
-  const maxAge = page.getByLabel(`Age rating for ${bob}`);
+  await openUser(page, admin.name);
+  await expect(page.getByText('Admins see every title, have every request right and may always create channels.')).toBeVisible();
+  await expect(page.getByLabel('Highest age rating', { exact: true })).toHaveCount(0);
+
+  await openUser(page, bob);
+  const maxAge = page.getByLabel('Highest age rating', { exact: true });
+  const unrated = page.getByLabel('Titles without an age rating', { exact: true });
   await expect(maxAge).toHaveValue('');
-  await expect(page.getByLabel(`Age rating for ${admin.name}`)).toBeDisabled();
-  await expect(page.getByText('does not apply to admins')).toBeVisible();
   await expectNoAxeViolations(page);
 
   await saved(page, () => maxAge.selectOption({ label: 'up to 12' }));
-  await saved(page, () => page.getByLabel(`Unrated for ${bob}`).selectOption({ label: 'hide unrated' }));
+  await saved(page, () => unrated.selectOption({ label: 'hide unrated' }));
   await expect(maxAge).toHaveValue('12');
   await page.reload();
   await expect(maxAge).toHaveValue('12');
-  await expect(page.getByLabel(`Unrated for ${bob}`)).toHaveValue('hide');
+  await expect(unrated).toHaveValue('hide');
   await expectNoAxeViolations(page);
 
   await saved(page, () => maxAge.selectOption({ label: 'no limit' }));

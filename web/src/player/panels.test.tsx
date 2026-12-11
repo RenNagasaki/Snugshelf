@@ -9,7 +9,7 @@ import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
 import { initI18n } from '../i18n';
 import { activityTitle, AdminDashboardPage } from '../pages/activity';
-import { keepQuotaPatch, limitsPatch, limitValue } from '../pages/users';
+import { keepQuotaPatch, limitsPatch, limitValue } from '../users/patches';
 import type { ItemDetail } from '../ui/items';
 import type { DecideResponse } from './playbackMachine';
 import { parseSessionEvent } from './sessionEvents';

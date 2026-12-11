@@ -1,6 +1,5 @@
-import { createRoute, Link, useMatchRoute } from '@tanstack/react-router';
+import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../app/context';
 import { RequireAuth } from '../app/guards';
 import { parseGridSearch } from '../browse/gridState';
 import { HomeRouteSkeleton } from '../browse/HomeSkeleton';
@@ -56,7 +55,7 @@ const sectionsRoute = createRoute({
 
 export const routes = [homeRoute, libraryRoute, sectionsRoute] as const;
 
-/** Sidebar list (D150): "For you" `home` (5), "Sections" `sections` (7), one `library:<id>` link per visible library (10). */
+/** Sidebar list (D150): "For you" `home` (5), one `library:<id>` link per visible library (10); "Sections" in the settings group (15). */
 export const nav: readonly NavEntry[] = [
   {
     order: 5,
@@ -79,36 +78,21 @@ export const nav: readonly NavEntry[] = [
     },
   },
   {
-    order: 7,
-    group: 'main',
-    visible: 'signedIn',
-    useLinks: function useSectionsLinks() {
-      const { t } = useTranslation();
-      const label = t('nav.sections');
-      return [{ key: 'sections', label, link: <Link to="/sections">{label}</Link> }];
-    },
-  },
-  {
     order: 10,
     group: 'main',
     visible: 'signedIn',
     useLinks: useLibraryLinks,
   },
+  {
+    order: 15,
+    group: 'settings',
+    visible: 'signedIn',
+    paths: ['/sections'],
+    Link: function SectionsLink() {
+      const { t } = useTranslation();
+      return <Link to="/sections">{t('nav.sections')}</Link>;
+    },
+  },
 ];
 
-/** „Regal umräumen“ in der Leiste oben, außerhalb der Verwaltung (Vorlage App-Shell). */
-function RearrangeLink() {
-  const { t } = useTranslation();
-  const auth = useAuth();
-  const matchRoute = useMatchRoute();
-  if (auth.status !== 'signedIn' || matchRoute({ to: '/admin', fuzzy: true }) !== false) return null;
-  return (
-    <nav aria-label={t('sections.title')} className="rearrange-nav">
-      <Link to="/sections" className="button rearrange">
-        {t('sections.rearrange')}
-      </Link>
-    </nav>
-  );
-}
-
-export const slots: ItemSlots = { header: [{ order: 20, Component: RearrangeLink }] };
+export const slots: ItemSlots = {};

@@ -20,7 +20,8 @@ namespace Snugshelf.Metadata.Refresh;
 /// Job <c>metadata-refresh</c> (Ziel = Bibliothek oder Item, D48, D62). Hält <c>scan:{lib}</c>, damit Scan und Refresh
 /// nie dieselben Items zugleich schreiben. Je Item der obersten Ebene eine Transaktion, Netzabrufe vorher in einem Vorlauf
 /// ohne Transaktion (<see cref="RemoteCalls"/>, R-H1/B1-b). Danach
-/// <c>ItemIdentityChanged</c> für alle Items mit geänderten externen IDs. War TMDB nicht erreichbar, bleiben die lokalen
+/// <c>ItemIdentityChanged</c> für alle Items mit geänderten externen IDs. It, <c>ItemsChanged</c> and <c>ItemsMerged</c> are
+/// published also when the job ends by cancellation or an error, for the items committed until then. War TMDB nicht erreichbar, bleiben die lokalen
 /// Daten, eine <c>AdminNotice</c> meldet es (bei einem Wechsel der Episodenordnung <c>metadata.ordering_failed</c>:
 /// die alte Zuordnung bleibt, kein Event). Nach dem Commit jedes Items verwirft er dessen geänderte
 /// <c>EffectiveAgeRating</c> im Sichtbarkeits-Cache. Ein Lauf über die ganze Bibliothek (auch nach einem Wechsel von
@@ -143,15 +144,16 @@ public sealed partial class MetadataRefreshJobHandler(
                 [VersionsMergedResult] = versionsMerged,
                 [VersionsAmbiguousResult] = versionsAmbiguous,
             });
+            // Also when cancelled or failed: every item in the lists is already committed.
+            if (changed.Count > 0)
+                events.Publish(new ItemIdentityChanged(libraryId, changed));
+            // Client-Events (M2 Welle 0b): geänderte oberste Items und zusammengeführte Paare, der Host übersetzt und drosselt.
+            if (refreshed.Count > 0)
+                events.Publish(new ItemsChanged(libraryId, refreshed));
+            if (merged.Count > 0)
+                events.Publish(new ItemsMerged(libraryId, merged));
         }
 
-        if (changed.Count > 0)
-            events.Publish(new ItemIdentityChanged(libraryId, changed));
-        // Client-Events (M2 Welle 0b): geänderte oberste Items und zusammengeführte Paare, der Host übersetzt und drosselt.
-        if (refreshed.Count > 0)
-            events.Publish(new ItemsChanged(libraryId, refreshed));
-        if (merged.Count > 0)
-            events.Publish(new ItemsMerged(libraryId, merged));
         if (providerFailed)
         {
             await notices.RaiseAsync(AdminNoticeSeverity.Warning, parameters.OrderingChanged ? OrderingFailedNotice : ProviderUnavailableNotice,

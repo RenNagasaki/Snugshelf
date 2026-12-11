@@ -69,6 +69,9 @@ test.afterAll(async () => {
 
 test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter her', async () => {
   await page.getByRole('link', { name: 'For you' }).click();
+  // Feedback H: sections live in the settings navigation, the header link "Rearrange shelf" is gone.
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Sections', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Rearrange shelf' })).toHaveCount(0);
   // „Frisch eingeräumt“ je Bibliothek mit ihrem Namen (D121).
   const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Alpha Browse' })).toBeVisible();

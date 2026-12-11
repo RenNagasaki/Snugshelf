@@ -29,7 +29,7 @@ public sealed class ItemCleanupInfo(IDbContextFactory<SnugshelfDbContext> contex
         var userId = viewer.UserId;
         var marks = await db.KeepMarks.AsNoTracking()
             .Where(m => ids.Contains(m.ItemId) && (m.Locked || (m.UserId == userId && (m.ExpiresAt == null || m.ExpiresAt > now))))
-            .Select(m => new { m.ItemId, m.UserId, m.Locked })
+            .Select(m => new { m.ItemId, m.UserId, m.Locked, m.ExpiresAt })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         ILookup<Guid, string>? names = null;
         if (viewer.IsAdmin && candidates.Count > 0)
@@ -54,10 +54,12 @@ public sealed class ItemCleanupInfo(IDbContextFactory<SnugshelfDbContext> contex
                 continue;
             // NotifyOnly wird nie fällig (m4-candidates, R-M8): Datum nur von einem löschenden Kandidaten.
             first = byItem[id].Where(c => c.Action != CleanupAction.NotifyOnly).OrderBy(c => c.DeleteAt).FirstOrDefault() ?? first;
+            var own = itemMarks.FirstOrDefault(m => m.UserId == userId && !m.Locked);
             result[id] = new CleanupBadge(
                 first is { Action: not CleanupAction.NotifyOnly } ? first.DeleteAt : null,
                 first?.Action,
-                itemMarks.Any(m => m.UserId == userId && !m.Locked),
+                own is not null,
+                own?.ExpiresAt,
                 itemMarks.Any(m => m.Locked),
                 names is null ? (viewer.IsAdmin ? [] : null) : [.. names[id].Distinct().Order(StringComparer.Ordinal)]);
         }

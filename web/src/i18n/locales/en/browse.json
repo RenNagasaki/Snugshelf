@@ -9,6 +9,8 @@
     "stageEyebrow": "New on your shelf",
     "stageEyebrowRandom": "Picked from your shelf",
     "details": "Details",
+    "detailsOf": "View {{title}}",
+    "reshuffle": "Shuffle again",
     "remaining_one": "{{count}} min left",
     "remaining_other": "{{count}} min left",
     "continueMore": "More to continue",
@@ -75,7 +77,6 @@
   "sections": {
     "title": "Sections",
     "lead": "Each section is its own block. Pick what goes on your home page.",
-    "rearrange": "Rearrange shelf",
     "heroOff": "Turned off for everyone in the admin settings.",
     "carousel": {
       "mode": "Selection",
@@ -88,7 +89,7 @@
     },
     "items": {
       "featured": {
-        "label": "New on your shelf",
+        "label": "On your shelf",
         "hint": "Movies and shows, large and rotating"
       },
       "continue-watching": {

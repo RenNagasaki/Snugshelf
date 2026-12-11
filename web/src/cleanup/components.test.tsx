@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import i18n from 'i18next';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
@@ -510,16 +511,45 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     it('entfernen, Admin-Schutz nur für Admins', async () => {
       const { calls } = setup(
         (request) => (request.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined),
-        <KeepAction item={item({ deleteAt: null, action: null, keptByMe: true, locked: true, ruleNames: null })} />,
+        <KeepAction item={item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: null, locked: true, ruleNames: null })} />,
         admin,
       );
-      expect(look(await screen.findByRole('button', { name: 'Stop keeping' }))).toEqual(['', iconPaths.keep]);
+      expect(look(await screen.findByRole('button', { name: 'Kept without an end – stop keeping' }))).toEqual(['', iconPaths.keep]);
       expect(look(screen.getByRole('button', { name: 'Remove admin lock' }))).toEqual(['', iconPaths.shield]);
-      fireEvent.click(screen.getByRole('button', { name: 'Stop keeping' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Kept without an end – stop keeping' }));
       fireEvent.click(screen.getByRole('button', { name: 'Remove admin lock' }));
       await waitFor(() => {
         expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.search)).toEqual(['', '?locked=true']);
       });
+    });
+
+    it('the kept button names how long the own mark holds, as name and tooltip, in the local day', async () => {
+      await i18n.changeLanguage('de');
+      try {
+        const endOfYear = new Date(2026, 11, 31, 23, 59, 59, 999).toISOString();
+        const badge = { deleteAt: null, action: null, keptByMe: true, locked: false, ruleNames: null };
+        setup(() => undefined, <KeepAction item={item({ ...badge, keptByMeUntil: endOfYear })} />, user);
+        const timed = await screen.findByRole('button', { name: 'Behalten bis 31.12.2026 – nicht mehr behalten' });
+        expect(timed.getAttribute('data-tip')).toBe('Behalten bis 31.12.2026 – nicht mehr behalten');
+        cleanup();
+        setup(() => undefined, <KeepAction item={item({ ...badge, keptByMeUntil: null })} />, user);
+        const openEnded = await screen.findByRole('button', { name: 'Ohne Ende behalten – nicht mehr behalten' });
+        expect(openEnded.getAttribute('data-tip')).toBe('Ohne Ende behalten – nicht mehr behalten');
+        cleanup();
+        setup(() => undefined, <KeepAction item={item(null)} />, user);
+        expect((await screen.findByRole('button', { name: 'Behalten' })).getAttribute('data-tip')).toBe('Behalten');
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('the kept button in English names the day of the own mark', async () => {
+      setup(
+        () => undefined,
+        <KeepAction item={item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: new Date(2026, 11, 31, 23, 59, 59, 999).toISOString(), locked: false, ruleNames: null })} />,
+        user,
+      );
+      expect((await screen.findByRole('button', { name: 'Kept until 12/31/2026 – stop keeping' })).getAttribute('data-tip')).toBe('Kept until 12/31/2026 – stop keeping');
     });
 
     it('keep.quota_exceeded als Text mit Link auf /keeps', async () => {

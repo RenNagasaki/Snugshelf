@@ -18,10 +18,8 @@
       "active": "aktiv",
       "disabled": "gesperrt",
       "lastLogin": "Letzte Anmeldung",
-      "actions": "Aktionen",
       "you": "du",
       "resetCode": "Reset-Code",
-      "resetCodeFor": "Reset-Code für {{name}}",
       "enable": "Entsperren",
       "disable": "Sperren",
       "makeAdmin": "Zum Admin machen",
@@ -30,38 +28,33 @@
       "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
       "confirmDelete": "{{name}} endgültig löschen",
       "maxAge": "Altersfreigabe",
-      "maxAgeFor": "Altersfreigabe für {{name}}",
       "maxAgeNone": "keine Grenze",
       "maxAgeValue": "bis {{age}}",
-      "unratedFor": "Ohne Freigabe für {{name}}",
+      "maxAgeLimit": "Höchste Altersfreigabe",
+      "unrated": "Titel ohne Altersfreigabe",
       "unratedShow": "ohne Freigabe zeigen",
       "unratedHide": "ohne Freigabe verbergen",
-      "restrictionsAdmin": "gilt nicht für Admins",
       "limits": {
         "title": "Wiedergabe-Limits",
         "unlimited": "unbegrenzt",
-        "formFor": "Wiedergabe-Limits für {{name}}",
-        "streamsFor": "Max. Streams für {{name}}",
-        "transcodesFor": "Max. Transcodes für {{name}}",
-        "remoteFor": "Max. Bitrate von extern in Mbit/s für {{name}}",
+        "streams": "Max. Streams",
+        "transcodes": "Max. Transcodes",
+        "remote": "Max. Bitrate von extern in Mbit/s",
         "save": "Speichern",
-        "saveFor": "Limits für {{name}} speichern",
         "negative": "Limits müssen leer (unbegrenzt) oder 0 und größer sein."
       },
       "keeps": {
-        "formFor": "Kontingent der Behalten-Markierungen für {{name}}",
-        "maxFor": "Max. Behalten-Markierungen für {{name}}",
-        "hint": "0 = unbegrenzt, Behalten verbieten geht nicht.",
-        "saveFor": "Kontingent für {{name}} speichern"
+        "title": "Behalten-Kontingent",
+        "max": "Max. Behalten-Markierungen",
+        "hint": "0 = unbegrenzt, Behalten verbieten geht nicht."
       },
       "channels": {
+        "title": "Live-TV",
         "mayCreate": "Darf Sender anlegen",
-        "adminAlways": "Sender anlegen: immer (Admin)",
         "adminsOnly": "Wirkt erst, wenn in den Server-Einstellungen Admins und freigegebene Benutzer Sender anlegen dürfen."
       },
       "requests": {
         "title": "Anfragen",
-        "adminAlways": "Anfragen: alle Rechte, kein Kontingent (Admin)",
         "guestNever": "Gäste können nichts anfragen",
         "rights": {
           "canRequest": "Darf anfragen",
@@ -71,14 +64,18 @@
           "autoApprove4K": "4K-Anfragen automatisch freigeben"
         },
         "quotaHint": "Kontingent: höchstens so viele Filme oder Staffeln in so vielen Tagen. Leer = unbegrenzt.",
-        "movieQuotaFor": "Film-Kontingent für {{name}}",
-        "movieLimitFor": "Max. Filme für {{name}}",
-        "movieDaysFor": "Tage des Film-Kontingents für {{name}}",
-        "movieSaveFor": "Film-Kontingent für {{name}} speichern",
-        "showQuotaFor": "Staffel-Kontingent für {{name}}",
-        "showLimitFor": "Max. Staffeln für {{name}}",
-        "showDaysFor": "Tage des Staffel-Kontingents für {{name}}",
-        "showSaveFor": "Staffel-Kontingent für {{name}} speichern"
+        "movieQuota": "Film-Kontingent",
+        "movieLimit": "Max. Filme",
+        "movieDays": "Tage des Film-Kontingents",
+        "showQuota": "Staffel-Kontingent",
+        "showLimit": "Max. Staffeln",
+        "showDays": "Tage des Staffel-Kontingents"
+      },
+      "detail": {
+        "back": "Alle Benutzer",
+        "account": "Konto",
+        "delete": "Benutzer löschen",
+        "adminNote": "Admins sehen jeden Titel, haben alle Rechte für Anfragen und dürfen immer Sender anlegen."
       }
     }
   },

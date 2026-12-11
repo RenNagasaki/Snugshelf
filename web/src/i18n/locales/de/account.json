@@ -53,7 +53,7 @@
     "backdrop": {
       "title": "Hintergrundbild",
       "label": "Hintergrundbild in der ganzen App",
-      "hint": "Das Bild aus „Neu auf deinem Regal“ bleibt hinter allen Seiten stehen.",
+      "hint": "Das Bild aus „Auf deinem Regal“ bleibt hinter allen Seiten stehen.",
       "serverOff": "Gerade für alle ausgeschaltet."
     },
     "lead": "Gilt für dein Konto, auf allen deinen Geräten.",

@@ -9,6 +9,8 @@
     "stageEyebrow": "Neu auf deinem Regal",
     "stageEyebrowRandom": "Zufällig aus deinem Regal",
     "details": "Details",
+    "detailsOf": "{{title}} ansehen",
+    "reshuffle": "Neu mischen",
     "remaining_one": "noch {{count}} Min.",
     "remaining_other": "noch {{count}} Min.",
     "continueMore": "Mehr zum Weiterschauen",
@@ -75,7 +77,6 @@
   "sections": {
     "title": "Fächer",
     "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf deiner Startseite stehen soll.",
-    "rearrange": "Regal umräumen",
     "heroOff": "In der Verwaltung für alle ausgeschaltet.",
     "carousel": {
       "mode": "Auswahl",
@@ -88,7 +89,7 @@
     },
     "items": {
       "featured": {
-        "label": "Neu auf deinem Regal",
+        "label": "Auf deinem Regal",
         "hint": "Filme und Serien, groß im Wechsel"
       },
       "continue-watching": {

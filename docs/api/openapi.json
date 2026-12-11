@@ -16700,6 +16700,7 @@
           "deleteAt",
           "action",
           "keptByMe",
+          "keptByMeUntil",
           "locked",
           "ruleNames"
         ],
@@ -16724,6 +16725,14 @@
           },
           "keptByMe": {
             "type": "boolean"
+          },
+          "keptByMeUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Expiry of the caller's own unexpired keep mark (not the admin lock). Null when the caller's mark has no end or when the caller does not keep the item.",
+            "format": "date-time"
           },
           "locked": {
             "type": "boolean"

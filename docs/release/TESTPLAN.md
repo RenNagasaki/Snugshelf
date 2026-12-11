@@ -405,7 +405,7 @@ in random mode its carousel reshuffles on every refetch until it reloads (accept
 unknown event.
 
 - [x] `HomeCarouselChoiceTests`, `HomeTests` green on both providers (CI `test:server:pg18`), `RandomPickTests`, `EventHubTests`, `EventFormatTests` green (origin/main pipeline of b2fcebb, 2026-12-10)
-- [ ] `BrowseBenchmark` random carousel hub p95 < 70 ms on both providers in the reference environment (`tools/bench.sh`)
+- [x] `BrowseBenchmark` random carousel hub p95 < 70 ms on both providers in the reference environment (`tools/bench.sh`): with the candidate cache of D154 (plan `feedback-h`, 2026-12-11, container 4 CPU/8 GB) warm hub p95 SQLite 5 ms, Postgres 4 ms; before 106/32 ms at 64888f7
 - [x] `e2e` green with `home-random.spec.ts`, `browse.spec.ts`, `backdrop.spec.ts` and `appearance.spec.ts` (origin/main pipelines of b2fcebb and 64888f7, 2026-12-10)
 - [x] By hand on `:edge`: after the migration every existing user still signs in and the carousel still shows the newest titles (developer, 2026-12-11)
 - [x] By hand on `:edge`: switch to random with one library ticked: the carousel shows only its titles, a reload draws a new selection, a scan that adds titles changes at most one slot without a reload (developer, 2026-12-11)
@@ -424,3 +424,26 @@ affected.
 - [x] By hand on `:edge` at 390 and 1440 px: tooltips on hover and on Tab focus, not clipped, no horizontal scroll on home (rows, carousel), a detail page, the player (window and page view), the sidebar (desktop and the 390 px panel), the gallery, the metadata dialog, libraries, users, a playlist and the schedule editor (developer, 2026-12-11)
 - [x] By hand on `:edge`: watched, favorites and to-watch shelf show their pressed look on the detail page and on cards; a grid card at 390 px holds its three 44 px card actions (developer, 2026-12-11)
 - [x] By hand on `:edge` with a screen reader: icon buttons announce their old names; the live TV filler preset editor and the audio pin dialog open with focus on the close button at the top (developer, 2026-12-11)
+
+## 23. Feedback H: findings on `:edge` and a fast random carousel (plan `feedback-h`, D154)
+
+What goes live on `:edge`: `keptByMeUntil` on the cleanup badge of `GET /items/{id}` and the cards (additive, old clients
+ignore it); the server-side candidate cache of the random home carousel with the domain event
+`LibraryAvailabilityChanged` and the refresh job publishing its events also when cancelled or failed; the WebUI changes
+(sections in Settings without the header link, carousel details/reshuffle controls, block name "Auf deinem Regal",
+Discover trailer carousel, kept keep mark with its duration, `/admin/users` list plus `/admin/users/$id`). No migration.
+Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI keeps the old controls until
+it reloads (the API answers stay compatible); a stored sidebar order with `sections` is ignored in the main list;
+native apps ignore the new badge field.
+
+- [ ] `FeaturedCandidateCacheTests` (integration, both providers) and `Metadata.Tests` `FeaturedCandidateCacheTests` green, `RandomPickTests` unchanged and green
+- [ ] `KeepAndHubTests` green on both providers (CI `test:server:pg18`); `npm run api:check` green
+- [ ] `npm run test` green with `browse/nav.test.tsx`, `browse/carousel.test.tsx`, `discover/detail.test.tsx`, `cleanup/components.test.tsx`, `users/users.test.tsx`, `users/patches.test.ts`
+- [ ] `e2e` green on prefix and lan with `home-random.spec.ts`, `sidebar.spec.ts`, `browse.spec.ts`, `discover-detail.spec.ts`, `admin.spec.ts`, `cleanup.spec.ts`, `a11y.spec.ts`
+- [x] `BrowseBenchmark` random carousel: warm hub p95 < 70 ms on both providers in the reference environment, cold value recorded (D154): 2026-12-11, plan branch a8f4e02, warm p95 SQLite 5 ms, Postgres 4 ms, cold p50/max 125/134 and 45/48 ms
+- [ ] By hand on `:edge` at 390 and 1440 px: Settings lists "Fächer" between my account and devices, the main sidebar no longer has it, no "Regal umräumen" button; the block reads "Auf deinem Regal"
+- [ ] By hand on `:edge`: the carousel shows "<title> ansehen" first (also with one title), in random mode "Neu mischen" draws a new selection and starts at slide 1, newest mode has no reshuffle
+- [ ] By hand on `:edge`: a Discover title with several trailers shows one large trailer, previous/next and "n von m", swipe on a phone, nothing changes by itself; a playing trailer stops when you page on
+- [ ] By hand on `:edge`: a kept title says "Behalten bis <Tag> – nicht mehr behalten" or "Ohne Ende behalten – …" on the detail page and on cards
+- [ ] By hand on `:edge`: `/admin/users` and a user detail page at 390 px without horizontal scroll; every setting of a user saves as before; delete with "Wiedergabe-Historie löschen statt anonymisieren" works from the detail page
+- [ ] By hand on `:edge`: after a scan adds a title the random carousel can draw it without a restart; after deleting and restoring a library (cancel-delete) its titles come back into the random carousel

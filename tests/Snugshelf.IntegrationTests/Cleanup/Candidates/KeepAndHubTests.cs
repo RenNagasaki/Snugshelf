@@ -10,6 +10,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Data.Home;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Candidates;
 
@@ -124,6 +125,46 @@ public sealed class KeepAndHubTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Delete, $"/items/{item.Id}/keep?locked=true", null, second)).StatusCode);
         await using var check = await host.ContextAsync();
         Assert.Empty(await check.KeepMarks.ToListAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_badge_names_the_expiry_of_only_the_callers_own_unexpired_mark(DatabaseKind kind)
+    {
+        await using var host = await CandidateHost.StartAsync(kind, postgres);
+        var library = await host.AddLibraryAsync();
+        var timed = await host.AddItemAsync(library.Id, "Befristet");
+        var openEnded = await host.AddItemAsync(library.Id, "Ohne Ende");
+        var foreign = await host.AddItemAsync(library.Id, "Fremd");
+        var user = await host.AddUserAsync(libraries: library.Id);
+        var other = await host.AddUserAsync(libraries: library.Id);
+        var until = host.Now.AddDays(10);
+        var lockedUntil = host.Now.AddDays(30);
+
+        var mark = await host.ReadAsync<KeepMarkView>(await host.SendAsync(HttpMethod.Post, $"/items/{timed.Id}/keep", new { expiresAt = until }, user));
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, $"/items/{openEnded.Id}/keep", new { }, user)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, $"/items/{foreign.Id}/keep", new { expiresAt = until }, other)).StatusCode);
+        // Admin locks keep a badge on the item after the own mark expired; their expiry must never show up as the caller's.
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, $"/items/{timed.Id}/keep", new { locked = true, expiresAt = lockedUntil })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, $"/items/{foreign.Id}/keep", new { locked = true, expiresAt = lockedUntil })).StatusCode);
+        async Task<CleanupBadge?> BadgeAsync(Item item) =>
+            (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{item.Id}", userId: user))).Cleanup;
+
+        await using (var db = await host.ContextAsync())
+            Assert.Equal(until, (await db.KeepMarks.AsNoTracking().SingleAsync(m => m.Id == mark.Id, Ct)).ExpiresAt);
+        var timedBadge = await BadgeAsync(timed);
+        var openBadge = await BadgeAsync(openEnded);
+        var foreignBadge = await BadgeAsync(foreign);
+        Assert.Equal((true, (DateTimeOffset?)until), (timedBadge!.KeptByMe, timedBadge.KeptByMeUntil));
+        Assert.Equal((true, (DateTimeOffset?)null), (openBadge!.KeptByMe, openBadge.KeptByMeUntil));
+        Assert.Equal((false, (DateTimeOffset?)null, true), (foreignBadge!.KeptByMe, foreignBadge.KeptByMeUntil, foreignBadge.Locked));
+
+        host.Clock.Advance(TimeSpan.FromDays(11));
+
+        var expiredBadge = await BadgeAsync(timed);
+        var stillOpenBadge = await BadgeAsync(openEnded);
+        Assert.Equal((false, (DateTimeOffset?)null, true), (expiredBadge!.KeptByMe, expiredBadge.KeptByMeUntil, expiredBadge.Locked));
+        Assert.Equal((true, (DateTimeOffset?)null), (stillOpenBadge!.KeptByMe, stillOpenBadge.KeptByMeUntil));
     }
 
     [Theory]
