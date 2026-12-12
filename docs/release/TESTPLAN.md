@@ -436,10 +436,10 @@ Mixed states: the WebUI comes with the same image as the API; a tab still on the
 it reloads (the API answers stay compatible); a stored sidebar order with `sections` is ignored in the main list;
 native apps ignore the new badge field.
 
-- [ ] `FeaturedCandidateCacheTests` (integration, both providers) and `Metadata.Tests` `FeaturedCandidateCacheTests` green, `RandomPickTests` unchanged and green
-- [ ] `KeepAndHubTests` green on both providers (CI `test:server:pg18`); `npm run api:check` green
-- [ ] `npm run test` green with `browse/nav.test.tsx`, `browse/carousel.test.tsx`, `discover/detail.test.tsx`, `cleanup/components.test.tsx`, `users/users.test.tsx`, `users/patches.test.ts`
-- [ ] `e2e` green on prefix and lan with `home-random.spec.ts`, `sidebar.spec.ts`, `browse.spec.ts`, `discover-detail.spec.ts`, `admin.spec.ts`, `cleanup.spec.ts`, `a11y.spec.ts`
+- [x] `FeaturedCandidateCacheTests` (integration, both providers) and `Metadata.Tests` `FeaturedCandidateCacheTests` green, `RandomPickTests` unchanged and green (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `KeepAndHubTests` green on both providers (CI `test:server:pg18`); `npm run api:check` green (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `npm run test` green with `browse/nav.test.tsx`, `browse/carousel.test.tsx`, `discover/detail.test.tsx`, `cleanup/components.test.tsx`, `users/users.test.tsx`, `users/patches.test.ts` (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `e2e` green on prefix and lan with `home-random.spec.ts`, `sidebar.spec.ts`, `browse.spec.ts`, `discover-detail.spec.ts`, `admin.spec.ts`, `cleanup.spec.ts`, `a11y.spec.ts` (CI origin/main 2026-12-12, commit 4fcc35b)
 - [x] `BrowseBenchmark` random carousel: warm hub p95 < 70 ms on both providers in the reference environment, cold value recorded (D154): 2026-12-11, plan branch a8f4e02, warm p95 SQLite 5 ms, Postgres 4 ms, cold p50/max 125/134 and 45/48 ms
 - [ ] By hand on `:edge` at 390 and 1440 px: Settings lists "Fächer" between my account and devices, the main sidebar no longer has it, no "Regal umräumen" button; the block reads "Auf deinem Regal"
 - [ ] By hand on `:edge`: the carousel shows "<title> ansehen" first (also with one title), in random mode "Neu mischen" draws a new selection and starts at slide 1, newest mode has no reshuffle
