@@ -196,8 +196,9 @@ describe('admin queue', () => {
     });
     const row = await rowOf('Pending Movie');
     expect(within(row).queryByRole('button', { name: /^Retry/ })).toBeNull();
-    expect(iconOf(within(row).getByRole('button', { name: 'Decline the request for Pending Movie' }))).toEqual(['', 'Decline the request for Pending Movie', iconPaths.cross]);
+    expect(iconOf(within(row).getByRole('button', { name: 'Decline the request for Pending Movie' }))).toEqual(['', 'Decline the request for Pending Movie', iconPaths.ban]);
     fireEvent.click(within(row).getByRole('button', { name: 'Decline the request for Pending Movie' }));
+    expect(iconOf(within(row).getByRole('button', { name: 'Cancel' }))).toEqual(['', 'Cancel', iconPaths.cross]);
     fireEvent.change(within(row).getByLabelText('Reason (optional)'), { target: { value: '  Not now ' } });
     fireEvent.click(within(row).getByRole('button', { name: 'Decline request' }));
 

@@ -48,7 +48,7 @@ public sealed class ImportRunService(IDbContextFactory<SnugshelfDbContext> conte
         if (await IsRunActiveAsync(db, request.ImportSourceId, cancellationToken).ConfigureAwait(false))
             return ImportRunResult<Guid?>.Fail(409, ImportErrors.RunActive, "A run of this import source is waiting or running.");
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRun, JobTargetTypes.ImportSource, request.ImportSourceId,
-            new ImportRunJobParameters(request.DryRun, ImportRunTrigger.Manual)), cancellationToken).ConfigureAwait(false);
+            new ImportRunJobParameters(request.DryRun, ImportRunTrigger.Manual, request.Watchlist)), cancellationToken).ConfigureAwait(false);
         return new ImportRunResult<Guid?>(job.JobId);
     }
 

@@ -5,6 +5,7 @@ import { unwrap, type UserView } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { useUserAction } from './api';
+import { IconButton } from '../ui/IconButton';
 
 /** Delete in two steps with the choice to purge the watch history instead of anonymizing it; back to the list after. */
 export function DeleteUserSection({ user }: { readonly user: UserView }) {
@@ -34,14 +35,10 @@ export function DeleteUserSection({ user }: { readonly user: UserView }) {
           <button type="button" className="danger" onClick={remove} disabled={action.pending}>
             {t('admin.users.confirmDelete', { name: user.name })}
           </button>
-          <button type="button" onClick={() => { setConfirming(false); setPurgeHistory(false); }}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setConfirming(false); setPurgeHistory(false); }} />
         </div>
       ) : (
-        <button type="button" className="danger" onClick={() => { setConfirming(true); }}>
-          {t('admin.users.delete')}
-        </button>
+        <IconButton icon="trash" label={t('admin.users.delete')} tone="danger" onClick={() => { setConfirming(true); }} />
       )}
       <ErrorText error={action.error} />
     </section>

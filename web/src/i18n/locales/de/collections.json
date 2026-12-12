@@ -1,0 +1,111 @@
+{
+  "collections": {
+    "page": {
+      "title": "Kollektion",
+      "back": "Zurück zum Regal",
+      "rename": "Name",
+      "save": "Speichern",
+      "notFound": "Kollektion nicht gefunden",
+      "notFoundLead": "Diese Kollektion gibt es nicht (mehr), oder sie gehört jemand anderem.",
+      "home": "Zu „Für dich“",
+      "readOnly": "Diese Kollektion kommt aus den Metadaten (TMDB oder NFO) und lässt sich hier nicht ändern.",
+      "delete": "Kollektion löschen",
+      "deleteQuestion": "„{{name}}“ löschen? Die Titel bleiben im Regal.",
+      "deleteConfirm": "Ja, löschen",
+      "empty": "In dieser Kollektion ist gerade nichts zu sehen.",
+      "emptyManual": "Diese Kollektion ist leer. Titel legst du über ihre Detailseite oder die Auswahl im Regal hinein.",
+      "items": "Titel in {{name}}",
+      "up": "{{title}} nach vorn",
+      "down": "{{title}} nach hinten",
+      "remove": "{{title}} herausnehmen",
+      "more": "Weitere laden"
+    },
+    "count_one": "{{count}} Titel",
+    "count_other": "{{count}} Titel",
+    "kinds": {
+      "tmdb": "Automatisch",
+      "manual": "Von Hand",
+      "smart": "Smart"
+    },
+    "shared": "Für alle",
+    "personal": "Nur für dich",
+    "list": {
+      "label": "Kollektionen",
+      "empty": "In diesem Regal gibt es noch keine Kollektionen."
+    },
+    "create": {
+      "open": "Neue Kollektion",
+      "title": "Neue Kollektion",
+      "smartTitle": "Filter als Kollektion speichern",
+      "smartHint": "Die Kollektion zeigt immer alle Titel, die gerade zu diesem Filter passen.",
+      "name": "Name",
+      "shared": "Für alle mit Zugriff auf dieses Regal",
+      "submit": "Kollektion anlegen"
+    },
+    "filter": {
+      "label": "Filter der Kollektion",
+      "genre": "Genre: {{genre}}",
+      "years": "Jahre {{from}} bis {{to}}",
+      "yearsFrom": "Ab {{from}}",
+      "yearsTo": "Bis {{to}}",
+      "resolution": "Auflösung: {{resolution}}",
+      "people": "Mit {{names}}",
+      "cast": "Besetzung: {{names}}",
+      "directors": "Regie: {{names}}"
+    },
+    "add": {
+      "titleOf": "{{title}} zu einer Kollektion hinzufügen",
+      "none": "Noch keine Kollektion, die du ändern darfst. Leg unten eine an.",
+      "newName": "Neue Kollektion",
+      "create": "Kollektion anlegen",
+      "added_one": "Zu {{collection}} hinzugefügt.",
+      "added_other": "{{count}} Titel zu {{collection}} hinzugefügt.",
+      "removed": "Aus {{collection}} herausgenommen."
+    },
+    "person": {
+      "label": "Person",
+      "placeholder": "Name suchen",
+      "hits": "Gefundene Personen",
+      "pick": "{{name}} ({{count}})",
+      "none": "Niemand in diesem Regal heißt so.",
+      "full": "Höchstens {{count}} Personen.",
+      "chosen": "Gewählte Personen",
+      "remove": "{{name}} aus dem Filter nehmen",
+      "role": "Rolle",
+      "roles": {
+        "any": "Besetzung oder Regie",
+        "cast": "Besetzung",
+        "director": "Regie"
+      },
+      "unknown": "Unbekannte Person"
+    },
+    "grid": {
+      "saveFilter": "Filter als Kollektion speichern",
+      "select": "Auswählen",
+      "selection": "Auswahl",
+      "selected_one": "{{count}} Titel ausgewählt",
+      "selected_other": "{{count}} Titel ausgewählt",
+      "addSelected_one": "{{count}} Titel zu einer Kollektion hinzufügen",
+      "addSelected_other": "{{count}} Titel zu einer Kollektion hinzufügen",
+      "endSelection": "Auswahl beenden",
+      "selectTitle": "{{title}} auswählen"
+    }
+  },
+  "errors": {
+    "collection": {
+      "not_found": "Diese Kollektion gibt es nicht (mehr).",
+      "forbidden": "Das darfst du nicht: Kollektionen für alle legen nur Admins an, Gäste legen keine an.",
+      "read_only": "Automatische Kollektionen aus TMDB oder NFO lassen sich nicht ändern.",
+      "not_manual": "Eine Smart-Kollektion füllt sich über ihren Filter, Titel legst du dort nicht von Hand hinein.",
+      "name_invalid": "Der Name braucht 1 bis 300 Zeichen.",
+      "kind_invalid": "Diese Art von Kollektion passt hier nicht.",
+      "filter_invalid": "Der Filter passt nicht. Setz mindestens Genre, Jahre, Auflösung oder eine Person.",
+      "library_invalid": "Kollektionen gibt es nur in Film- und Serienregalen.",
+      "wrong_library": "Eine Kollektion fasst nur Titel aus ihrem eigenen Regal.",
+      "item_invalid": "Eine Kollektion fasst nur Filme und Serien.",
+      "order_invalid": "Die Kollektion hat sich inzwischen geändert. Lade die Seite neu.",
+      "too_large": "Eine Kollektion fasst höchstens 1.000 Titel.",
+      "conflict": "Die Kollektion hat sich gerade geändert. Versuch es noch einmal."
+    }
+  }
+}

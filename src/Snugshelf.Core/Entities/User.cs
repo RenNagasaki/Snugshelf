@@ -84,6 +84,14 @@ public sealed class User : Entity, IVersioned
 
     public const int MaxHomeCarouselLibraries = 50;
 
+    /// <summary>File name of the own avatar below <c>{Paths:Config}/avatars</c> (D155), <c>null</c> = initials.</summary>
+    public string? AvatarFile { get; set; }
+
+    /// <summary>Notification switches as JSON <c>{ "off": [kinds] }</c> (D155), <c>null</c> = every kind on.</summary>
+    public string? NotificationPrefs { get; set; }
+
+    public const int MaxAvatarFileLength = 100;
+
     /// <summary>May create Live TV channels when <c>ServerSettings.LiveTvCreators</c> is <c>AdminsAndAllowed</c>.</summary>
     public bool CanCreateChannels { get; set; }
 

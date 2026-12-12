@@ -18,6 +18,13 @@
   filter: brightness(1.08);
 }
 
+/* The primary Play icon keeps the accent surface over the plain icon-button surface. */
+.play-action.icon-button:is(button, a) {
+  padding: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .play-action:focus-visible {
   outline: 3px solid var(--accent-text);
   outline-offset: 2px;
@@ -276,7 +283,8 @@
   background: #0007;
 }
 
-.player-text-button[aria-expanded='true'] {
+.player-text-button[aria-expanded='true'],
+.player-icon.icon-button[aria-expanded='true'] {
   background: #3a4054;
 }
 
@@ -377,6 +385,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.player-output {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.player-output-current {
+  margin: 0;
 }
 
 .player-panel .hint {

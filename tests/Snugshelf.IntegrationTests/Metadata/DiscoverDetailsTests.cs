@@ -140,7 +140,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         var french = await host.ReadAsync<DiscoverDetailsView>(await DetailsAsync(host, "movie/603", user));
         Assert.Equal(("The Matrix", "12", (int?)null), (french.Title, french.ContentRating, french.AgeRating));
         var query = Uri.UnescapeDataString(web.Requests.Last(r => r.Contains("/3/movie/603", StringComparison.Ordinal)));
-        Assert.Contains("language=fr-FR&append_to_response=images,videos,credits,release_dates,translations&include_image_language=fr,null,en&include_video_language=fr,null,en", query, StringComparison.Ordinal);
+        Assert.Contains("language=fr-FR&append_to_response=images,videos,credits,release_dates,translations&include_image_language=fr,null,en&include_video_language=en,fr,null", query, StringComparison.Ordinal);
     }
 
     private sealed record ServerSettingsBody(string MetadataLanguage);
@@ -201,6 +201,51 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.OK, (string?)null), await GetAsync("movie/603"));
         await using var db = await host.ContextAsync();
         Assert.Equal(3, await db.People.CountAsync(Ct));
+    }
+
+    private const string LanguagesJson = """
+        {"adult": false, "id": 700, "title": "Languages", "original_language": "en",
+         "videos": {"results": [
+           {"iso_639_1": null, "name": "No language", "key": "none_video1", "site": "YouTube", "type": "Trailer", "official": true, "published_at": "2024-01-01T00:00:00.000Z"},
+           {"iso_639_1": "en", "name": "English", "key": "english_vid", "site": "YouTube", "type": "Trailer", "official": true, "published_at": "2020-01-01T00:00:00.000Z"},
+           {"iso_639_1": "de", "name": "Deutsch", "key": "german_vid1", "site": "YouTube", "type": "Trailer", "official": false, "published_at": "2010-01-01T00:00:00.000Z"}]}}
+        """;
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Trailers_follow_the_audio_language_and_viewers_with_the_same_language_set_share_one_tmdb_call(DatabaseKind kind)
+    {
+        var web = new FakeWeb().JsonFor("/3/movie/700", "append_to_response=images", LanguagesJson);
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        await host.ReadAsync<ServerSettingsBody>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "de-DE" }));
+        async Task<Guid> UserWithAudioAsync(string? audio)
+        {
+            var user = await host.AddUserAsync();
+            if (audio is not null)
+            {
+                await using var db = await host.ContextAsync();
+                var row = await db.Users.SingleAsync(u => u.Id == user, Ct);
+                row.PlaybackPrefs = $$"""{"audioLang":"{{audio}}"}""";
+                await db.SaveChangesAsync(Ct);
+            }
+            return user;
+        }
+        async Task<IEnumerable<string>> KeysAsync(Guid user) =>
+            (await host.ReadAsync<DiscoverDetailsView>(await DetailsAsync(host, "movie/700", user))).Trailers.Select(t => t.Key);
+        int Calls() => web.Requests.Count(r => r.StartsWith("/3/movie/700", StringComparison.Ordinal));
+
+        // German audio and no audio language (German server) both rank German first, then English, then no language.
+        Assert.Equal(["german_vid1", "english_vid", "none_video1"], await KeysAsync(await UserWithAudioAsync("ger")));
+        Assert.Equal(["german_vid1", "english_vid", "none_video1"], await KeysAsync(await UserWithAudioAsync(null)));
+        // English audio has the same language set: the same cache entry, ranked English first.
+        Assert.Equal(["english_vid", "german_vid1", "none_video1"], await KeysAsync(await UserWithAudioAsync("eng")));
+        Assert.Equal(1, Calls());
+        Assert.Contains("include_video_language=de,en,null", Uri.UnescapeDataString(web.Requests.Single(r => r.StartsWith("/3/movie/700", StringComparison.Ordinal))), StringComparison.Ordinal);
+
+        // French audio is another set: its own TMDB call, French named in the filter.
+        Assert.Equal(["german_vid1", "english_vid", "none_video1"], await KeysAsync(await UserWithAudioAsync("fre")));
+        Assert.Equal(2, Calls());
+        Assert.Contains("include_video_language=de,en,fr,null", Uri.UnescapeDataString(web.Requests.Last(r => r.StartsWith("/3/movie/700", StringComparison.Ordinal))), StringComparison.Ordinal);
     }
 
     [Theory]

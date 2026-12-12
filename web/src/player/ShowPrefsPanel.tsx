@@ -1,3 +1,4 @@
+import type { ItemDetail } from '../ui/items';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,7 @@ import type { ItemSlotProps } from '../item/slots';
 import { ErrorText, Notice } from '../ui/forms';
 import { LanguageSelect } from './languages';
 import './player.css';
+import { IconButton } from '../ui/IconButton';
 
 type ShowPrefs = components['schemas']['ShowPrefsView'];
 type SubtitleMode = NonNullable<ShowPrefs['subtitleMode']>;
@@ -22,6 +24,10 @@ export const showPrefsKey = (id: string) => ['playback', 'show-prefs', id] as co
  * Untertitelsprache über `GET/PUT /items/{id}/playback-prefs`. Leer = „wie im Konto“ (`null`), `PUT` ersetzt ganz.
  */
 export function ShowPrefsPanel({ item }: ItemSlotProps) {
+  return item === undefined ? null : <ShowPrefsPanelFor item={item} />;
+}
+
+function ShowPrefsPanelFor({ item }: { readonly item: ItemDetail }) {
   const auth = useAuth();
   if (auth.status !== 'signedIn' || item.kind !== 'show') return null;
   return <ShowPrefsLoader id={item.id} />;
@@ -88,7 +94,7 @@ function ShowPrefsForm({ id, prefs }: { readonly id: string; readonly prefs: Sho
       <LanguageSelect id={`${formId}-subtitle`} label={t('player.showPrefs.subtitleLang')} emptyLabel={t('player.showPrefs.asAccount')} value={subtitleLang} onChange={setSubtitleLang} />
       <ErrorText error={error} />
       {saved && <Notice>{t('player.showPrefs.saved')}</Notice>}
-      <button type="submit">{t('player.showPrefs.save')}</button>
+      <IconButton icon="save" label={t('player.showPrefs.save')} submit />
     </form>
   );
 }

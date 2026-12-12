@@ -139,7 +139,11 @@ public sealed class RestoreService(
             }
 
             // D52: Schlüssel nach dem Abgleich und vor Ready tauschen. Ein Abbruch dazwischen lässt InProgress stehen.
-            KeyDirectorySwap.Replace(backups.KeysDirectory, Path.Combine(work, BackupArchive.KeysFolder));
+            DirectorySwap.Replace(backups.KeysDirectory, Path.Combine(work, BackupArchive.KeysFolder));
+            // An archive from before D155 has no avatars: the current files stay, the orphan step removes unreferenced ones.
+            var avatars = Path.Combine(work, BackupArchive.AvatarsFolder);
+            if (Directory.Exists(avatars) && Directory.EnumerateFiles(avatars).Any())
+                DirectorySwap.Replace(backups.AvatarsDirectory, avatars);
             await backup.SetMarkerReadyAsync(cancellationToken).ConfigureAwait(false);
             if (lockFile.Read() is null)
                 lockFile.Write(provider.Kind);
@@ -157,15 +161,15 @@ public sealed class RestoreService(
 }
 
 /// <summary>
-/// Ersetzt <c>/config/keys</c> durch die Schlüssel des Archivs: neuer Ordner daneben, dann <c>rename</c> (D52). Zwischen
-/// den zwei <c>rename</c>s fehlt der Ordner kurz, die Marke steht dann noch auf <c>InProgress</c>, ein erneuter
-/// <c>db restore</c> holt den Tausch nach.
+/// Ersetzt <c>/config/keys</c> (und <c>/config/avatars</c>, D155) durch den Ordner des Archivs: neuer Ordner daneben, dann
+/// <c>rename</c> (D52). Zwischen den zwei <c>rename</c>s fehlt der Ordner kurz, die Marke steht dann noch auf
+/// <c>InProgress</c>, ein erneuter <c>db restore</c> holt den Tausch nach.
 /// </summary>
-public static class KeyDirectorySwap
+public static class DirectorySwap
 {
-    public static void Replace(string keysDirectory, string source)
+    public static void Replace(string directory, string source)
     {
-        var full = Path.GetFullPath(keysDirectory).TrimEnd(Path.DirectorySeparatorChar);
+        var full = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar);
         var incoming = full + ".restore-new";
         var outgoing = full + ".restore-old";
         BackupService.TryDeleteDirectory(incoming);

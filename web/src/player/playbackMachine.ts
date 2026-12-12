@@ -204,6 +204,15 @@ export class PlaybackMachine {
     }
   }
 
+  /**
+   * The audio output changed (D155): `decide` with `sessionId` and the current position, so the device profile carries
+   * the channels of the new output. Fails to the caller; playback keeps the old stream then.
+   */
+  async changeOutput(): Promise<void> {
+    if (this.decision === undefined || this.left) return;
+    await this.redecide({});
+  }
+
   get quality(): string | null {
     return this.maxResolution ?? null;
   }

@@ -12,7 +12,7 @@ namespace Snugshelf.Cleanup.Candidates;
 /// Hub „Bald gelöscht“ (<see cref="CleanupHubs.SoonDeleted"/>, Review M-13, R-N3): <c>Pending</c>-Kandidaten an Items, die der
 /// User sieht (<c>VisibleItemsFor</c>, also auch nach Altersfreigabe), nach <c>DeleteAt</c>. Ohne <c>NotifyOnly</c> (wird nie
 /// fällig) und ohne <c>Executing</c>. Nur Item-IDs, die Karten baut <c>HomeEndpoints</c>. Platz 25 zwischen „Nächste Folge“ (20)
-/// und „Zuletzt hinzugefügt“ (30).
+/// und „Zuletzt hinzugefügt“ (30). With <see cref="HomeContext.LibraryId"/> only items of that library.
 /// </summary>
 public sealed class SoonDeletedHub : IHomeHub
 {
@@ -24,7 +24,7 @@ public sealed class SoonDeletedHub : IHomeHub
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(context);
         var rows = await (from candidate in db.CleanupCandidates.AsNoTracking()
-                          join item in db.VisibleItemsFor(viewer) on candidate.ItemId equals item.Id
+                          join item in context.InLibrary(db.VisibleItemsFor(viewer)) on candidate.ItemId equals item.Id
                           where candidate.State == CleanupCandidateState.Pending && candidate.Action != CleanupAction.NotifyOnly
                           select new { candidate.ItemId, candidate.DeleteAt })
             .ToListAsync(cancellationToken).ConfigureAwait(false);

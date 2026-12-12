@@ -60,8 +60,39 @@ public sealed class HlsCommandTests
         Assert.Equal("[0:0]scale=-2:720,format=yuv420p[v]", args[args.IndexOf("-filter_complex") + 1]);
         Assert.Equal("3808000", args[args.IndexOf("-b:v") + 1]);
         Assert.Equal("aac", args[args.IndexOf("-c:a") + 1]);
-        Assert.Equal("2", args[args.IndexOf("-ac") + 1]);
         Assert.Contains("-sc_threshold", args);
+    }
+
+    [Fact]
+    public void A_stereo_target_downmixes_with_the_dialog_formula_and_no_ac()
+    {
+        var args = HlsCommand.Build(Job(Transcode, "libx264")).ToList();
+
+        Assert.Equal("pan=stereo|FL<FC+0.707*FL+0.5*SL+0.5*BL|FR<FC+0.707*FR+0.5*SR+0.5*BR", args[args.IndexOf("-af") + 1]);
+        Assert.DoesNotContain("-ac", args);
+        Assert.Equal(["-c:a", "aac", "-b:a", "192000", "-af"], args.Skip(args.IndexOf("-c:a")).Take(5));
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void A_multichannel_target_keeps_ac_and_no_downmix_filter(int channels)
+    {
+        var args = HlsCommand.Build(Job(Transcode with { AudioChannels = channels }, "libx264")).ToList();
+
+        Assert.Equal(channels.ToString(System.Globalization.CultureInfo.InvariantCulture), args[args.IndexOf("-ac") + 1]);
+        Assert.Equal("384000", args[args.IndexOf("-b:a") + 1]);
+        Assert.DoesNotContain("-af", args);
+    }
+
+    [Fact]
+    public void Copied_audio_has_neither_filter_nor_ac()
+    {
+        var args = HlsCommand.Build(Job(Transcode with { AudioCopy = true }, "libx264")).ToList();
+
+        Assert.Equal("copy", args[args.IndexOf("-c:a") + 1]);
+        Assert.DoesNotContain("-af", args);
+        Assert.DoesNotContain("-ac", args);
     }
 
     [Fact]

@@ -23,6 +23,12 @@ public sealed class Appearance : Entity, IVersioned
     /// <summary>Startseite mit großer Bühne (Empfehlung) oben.</summary>
     public bool HomeHero { get; set; } = true;
 
+    /// <summary>File name of the server logo below <c>{Paths:Config}/avatars</c> (D155, amends D116 (5)), <c>null</c> = the product mark.</summary>
+    public string? LogoFile { get; set; }
+
+    /// <summary>Width divided by height of <see cref="LogoFile"/>, 1 to 4.</summary>
+    public double? LogoAspect { get; set; }
+
     /// <summary><c>null</c>, solange nie geändert.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 

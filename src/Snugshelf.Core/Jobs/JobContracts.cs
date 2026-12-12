@@ -26,11 +26,20 @@ public static class JobKinds
     /// <summary>Schedule of one channel (LIVE_TV, D136): only <see cref="MergeWhileQueued"/>, not startable by admins.</summary>
     public const string ChannelSchedule = "channel-schedule";
 
+    /// <summary>Daily check of TMDB air dates of shows on watchlists (D155 (e)), notifies <c>episode-aired</c>.</summary>
+    public const string EpisodeAirCheck = "episode-air-check";
+
+    /// <summary>Fetches the RSS feeds of followed YouTube channels (D155 (i)), every 30 minutes.</summary>
+    public const string YouTubeFeeds = "youtube-feeds";
+
+    /// <summary>Daily refresh of the anime id mapping (Fribb/anime-lists, D155 (j)).</summary>
+    public const string AnimeMapping = "anime-mapping";
+
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
         DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
-        ChannelSchedule,
+        ChannelSchedule, EpisodeAirCheck, YouTubeFeeds, AnimeMapping,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL, D127).</summary>

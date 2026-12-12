@@ -1,3 +1,4 @@
+import { itemSlotProps } from '../item/slots';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import i18n from 'i18next';
 import { useState, type ReactNode } from 'react';
@@ -494,10 +495,10 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
   });
 
   describe('Behalten', () => {
-    const item = (badge: ItemDetail['cleanup']) => ({ id: 'item-1', title: 'Alpha', cleanup: badge }) as unknown as ItemDetail;
+    const item = (badge: ItemDetail['cleanup']) => ({ id: 'item-1', title: 'Alpha', externalIds: {}, cleanup: badge }) as unknown as ItemDetail;
 
     it('behalten mit Ablauf (Ende des lokalen Tages) und Notiz', async () => {
-      const { calls } = setup((request) => (route(request, 'POST', '/api/v1/items/item-1/keep') ? json(keep()) : undefined), <KeepAction item={item(null)} />, user);
+      const { calls } = setup((request) => (route(request, 'POST', '/api/v1/items/item-1/keep') ? json(keep()) : undefined), <KeepAction {...itemSlotProps(item(null))} />, user);
       fireEvent.click(await screen.findByRole('button', { name: 'Keep' }));
       fireEvent.change(screen.getByLabelText('Keep until (optional)'), { target: { value: '2031-03-31' } });
       fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: ' Für den Urlaub ' } });
@@ -511,7 +512,7 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     it('entfernen, Admin-Schutz nur für Admins', async () => {
       const { calls } = setup(
         (request) => (request.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined),
-        <KeepAction item={item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: null, locked: true, ruleNames: null })} />,
+        <KeepAction {...itemSlotProps(item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: null, locked: true, ruleNames: null }))} />,
         admin,
       );
       expect(look(await screen.findByRole('button', { name: 'Kept without an end – stop keeping' }))).toEqual(['', iconPaths.keep]);
@@ -528,15 +529,15 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
       try {
         const endOfYear = new Date(2026, 11, 31, 23, 59, 59, 999).toISOString();
         const badge = { deleteAt: null, action: null, keptByMe: true, locked: false, ruleNames: null };
-        setup(() => undefined, <KeepAction item={item({ ...badge, keptByMeUntil: endOfYear })} />, user);
+        setup(() => undefined, <KeepAction {...itemSlotProps(item({ ...badge, keptByMeUntil: endOfYear }))} />, user);
         const timed = await screen.findByRole('button', { name: 'Behalten bis 31.12.2026 – nicht mehr behalten' });
         expect(timed.getAttribute('data-tip')).toBe('Behalten bis 31.12.2026 – nicht mehr behalten');
         cleanup();
-        setup(() => undefined, <KeepAction item={item({ ...badge, keptByMeUntil: null })} />, user);
+        setup(() => undefined, <KeepAction {...itemSlotProps(item({ ...badge, keptByMeUntil: null }))} />, user);
         const openEnded = await screen.findByRole('button', { name: 'Ohne Ende behalten – nicht mehr behalten' });
         expect(openEnded.getAttribute('data-tip')).toBe('Ohne Ende behalten – nicht mehr behalten');
         cleanup();
-        setup(() => undefined, <KeepAction item={item(null)} />, user);
+        setup(() => undefined, <KeepAction {...itemSlotProps(item(null))} />, user);
         expect((await screen.findByRole('button', { name: 'Behalten' })).getAttribute('data-tip')).toBe('Behalten');
       } finally {
         await i18n.changeLanguage('en');
@@ -546,14 +547,14 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     it('the kept button in English names the day of the own mark', async () => {
       setup(
         () => undefined,
-        <KeepAction item={item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: new Date(2026, 11, 31, 23, 59, 59, 999).toISOString(), locked: false, ruleNames: null })} />,
+        <KeepAction {...itemSlotProps(item({ deleteAt: null, action: null, keptByMe: true, keptByMeUntil: new Date(2026, 11, 31, 23, 59, 59, 999).toISOString(), locked: false, ruleNames: null }))} />,
         user,
       );
       expect((await screen.findByRole('button', { name: 'Kept until 12/31/2026 – stop keeping' })).getAttribute('data-tip')).toBe('Kept until 12/31/2026 – stop keeping');
     });
 
     it('keep.quota_exceeded als Text mit Link auf /keeps', async () => {
-      setup((request) => (route(request, 'POST', '/api/v1/items/item-1/keep') ? problem('keep.quota_exceeded', 409) : undefined), <KeepAction item={item(null)} />, user);
+      setup((request) => (route(request, 'POST', '/api/v1/items/item-1/keep') ? problem('keep.quota_exceeded', 409) : undefined), <KeepAction {...itemSlotProps(item(null))} />, user);
       fireEvent.click(await screen.findByRole('button', { name: 'Keep' }));
       fireEvent.click(screen.getByRole('button', { name: 'Keep item' }));
       expect((await screen.findByRole('alert')).textContent).toBe('The quota for keep marks is reached.');

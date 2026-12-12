@@ -107,12 +107,21 @@ describe('clips libraries in the admin libraries page', () => {
     expect(screen.getByRole('row', { name: /^Ads/ }).textContent).toContain('Filler');
   });
 
-  it('the type select of a new library offers Filler', async () => {
+  it('the type select of a new library offers Filler and YouTube', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add library' }));
     const type = screen.getByLabelText<HTMLSelectElement>('Type');
-    expect(optionTexts(type)).toEqual(['Movies', 'Shows', 'Filler']);
+    expect(optionTexts(type)).toEqual(['Movies', 'Shows', 'Filler', 'YouTube']);
     fireEvent.change(type, { target: { value: 'clips' } });
     expect(screen.getByLabelText('Default age rating')).toBeDefined();
+  });
+
+  it('a YouTube library asks for no folders, language or scan schedule', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add library' }));
+    const labels = ['Folders', 'Metadata language', 'Scan schedule (cron, optional)'];
+    expect(labels.filter((label) => screen.queryByLabelText(label) !== null)).toEqual(labels);
+    fireEvent.change(screen.getByLabelText<HTMLSelectElement>('Type'), { target: { value: 'youtube' } });
+    expect(labels.filter((label) => screen.queryByLabelText(label) !== null)).toEqual([]);
   });
 });

@@ -1,12 +1,24 @@
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 
 namespace Snugshelf.Data.Home;
 
 /// <summary>
 /// Angaben für alle Hubs eines Aufrufs von <c>GET /home</c>. <see cref="Seed"/> drives seeded random hubs (D152): the
-/// same seed gives the same selection as long as the candidates do not change.
+/// same seed gives the same selection as long as the candidates do not change. <see cref="LibraryId"/> (library Start tab,
+/// D155) limits every hub that honours it to items of that library.
 /// </summary>
-public sealed record HomeContext(DateTimeOffset Now, int Limit, int Seed = 0);
+public sealed record HomeContext(DateTimeOffset Now, int Limit, int Seed = 0, Guid? LibraryId = null)
+{
+    /// <summary><paramref name="items"/> limited to <see cref="LibraryId"/> when it is set.</summary>
+    public IQueryable<Item> InLibrary(IQueryable<Item> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (LibraryId is not { } libraryId)
+            return items;
+        return items.Where(i => i.LibraryId == libraryId);
+    }
+}
 
 /// <summary>Ein Hub: Schlüssel (Titel übersetzt der Client über <c>browse.hubs.&lt;key&gt;</c>), optional die Bibliothek, Items in Reihenfolge.</summary>
 /// <remarks><see cref="Mode"/> only for the carousel hub <c>featured</c> (<c>newest</c> or <c>random</c>, D152), so every client labels it from the same response.</remarks>

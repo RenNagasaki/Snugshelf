@@ -17,6 +17,17 @@ export function homeQuery(api: ApiClient) {
   });
 }
 
+/**
+ * `GET /home?libraryId=` for the library Start tab (D155). The key sits below `itemKeys.home()`, so the item events that
+ * invalidate the home page reach it too; the seed is the same per document as on the home page.
+ */
+export function libraryHomeQuery(api: ApiClient, libraryId: string) {
+  return queryOptions({
+    queryKey: [...itemKeys.home(), 'library', libraryId] as const,
+    queryFn: async () => unwrap(await api.GET('/api/v1/home', { params: { query: { seed: homeSeed(), libraryId } } })),
+  });
+}
+
 type GridKind = ReturnType<typeof topKind> | undefined;
 
 function kindParam(kind: GridKind) {
@@ -62,5 +73,13 @@ export async function preloadGrid(client: QueryClient, api: ApiClient, libraryId
   await Promise.all([
     client.infiniteQuery({ ...gridItemsQuery(api, libraryId, search, kind), staleTime: 'static' }),
     client.query({ ...gridFacetsQuery(api, libraryId, search, kind), staleTime: 'static' }),
+  ]);
+}
+
+/** Loader of the library Start tab `/library/$id`: the library (name and tabs) and its hubs. */
+export async function preloadLibraryHome(client: QueryClient, api: ApiClient, libraryId: string): Promise<void> {
+  await Promise.all([
+    client.query({ ...libraryQuery(api, libraryId), staleTime: 'static' }),
+    client.query({ ...libraryHomeQuery(api, libraryId), staleTime: 'static' }),
   ]);
 }

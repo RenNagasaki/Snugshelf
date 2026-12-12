@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Security;
@@ -11,6 +12,9 @@ using Snugshelf.Server.Http;
 namespace Snugshelf.Server.Auth;
 
 /// <summary>Ergebnis des Einlösens: bei Erfolg die User-ID, sonst Status und Code (429 mit Wartezeit).</summary>
+/// <summary><c>POST /auth/invite/preview</c>: only what the redeem form prefills (D155 (o)).</summary>
+public sealed record InvitePreview(string? PresetName, bool HasAvatar);
+
 public sealed record CodeResult(Guid? UserId, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null)
 {
     public static CodeResult Fail(int status, string code, string title) => new(null, status, code, title);
@@ -31,8 +35,29 @@ public sealed partial class AccountCodeService(
     AuthRevocation revocation,
     IFailedAttemptThrottle throttle,
     IJobLock locks,
+    IAvatarStore avatars,
     TimeProvider time)
 {
+    /// <summary>
+    /// Preview of an open invitation for the redeem form: preset name and whether a preset picture waits. Same throttle as
+    /// redeeming; unknown, expired and used are one error. A valid preview does not reset the failure counter.
+    /// </summary>
+    public async Task<(InvitePreview? Preview, CodeResult? Error)> PreviewInviteAsync(string? code, IPAddress? address, CancellationToken cancellationToken)
+    {
+        var key = FailedAttemptKeys.Address(address);
+        if (throttle.RetryAfter(key) is { } wait)
+            return (null, CodeResult.Throttled(wait));
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var hash = AccessCodes.HashInput(code);
+        var invitation = hash is null ? null : await db.Invitations.AsNoTracking().SingleOrDefaultAsync(i => i.CodeHash == hash, cancellationToken).ConfigureAwait(false);
+        if (invitation is null || invitation.UsedAt is not null || invitation.ExpiresAt <= time.GetUtcNow())
+        {
+            throttle.RecordFailure(key);
+            return (null, CodeResult.Invalid());
+        }
+        return (new InvitePreview(invitation.PresetName, avatars.Resolve(invitation.PresetAvatarFile) is not null), null);
+    }
+
     /// <summary>Neues Passwort per Reset-Code. Die Generation steigt, alle Anmeldungen enden. Gesperrte bleiben gesperrt.</summary>
     public async Task<CodeResult> RedeemResetAsync(string? code, string? password, IPAddress? address, CancellationToken cancellationToken)
     {
@@ -115,6 +140,11 @@ public sealed partial class AccountCodeService(
         };
         db.Users.Add(user);
         await GrantInvitedLibrariesAsync(db, invitation, user.Id, cancellationToken).ConfigureAwait(false);
+        await MapImportAccountAsync(db, invitation, user.Id, cancellationToken).ConfigureAwait(false);
+        var presetAvatar = invitation.PresetAvatarFile;
+        if (presetAvatar is not null)
+            user.AvatarFile = await avatars.CopyAsync(presetAvatar, new AvatarTarget(AvatarTargetKind.User, user.Id), cancellationToken).ConfigureAwait(false);
+        invitation.PresetAvatarFile = null;
         invitation.UsedAt = now;
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.InviteRedeemed,
             new JsonObject { ["invitationId"] = invitation.Id.ToString() }, user.Id, Ip: address?.ToString()), now);
@@ -124,8 +154,15 @@ public sealed partial class AccountCodeService(
         }
         catch (DbUpdateConcurrencyException)
         {
+            avatars.Delete(user.AvatarFile);
             return CodeResult.Invalid();
         }
+        catch
+        {
+            avatars.Delete(user.AvatarFile);
+            throw;
+        }
+        avatars.Delete(presetAvatar);
         return new CodeResult(user.Id, StatusCodes.Status201Created);
     }
 
@@ -143,6 +180,23 @@ public sealed partial class AccountCodeService(
         var skipped = wanted.Count - existing.Count;
         if (skipped > 0)
             LogLibrariesSkipped(services.GetRequiredService<ILogger<AccountCodeService>>(), invitation.Id, skipped);
+    }
+
+    /// <summary>
+    /// The import account of an invitation from "invite as new user" (D155 (o)): mapped to the new user only while it is
+    /// still unmapped (an admin may have mapped it by hand meanwhile); an archived or deleted source changes nothing.
+    /// </summary>
+    private static async Task MapImportAccountAsync(SnugshelfDbContext db, Invitation invitation, Guid userId, CancellationToken cancellationToken)
+    {
+        if (invitation.ImportSourceId is not { } sourceId || invitation.SourceAccountKey is not { } accountKey)
+            return;
+        if (!await db.ImportSources.AnyAsync(s => s.Id == sourceId && s.ArchivedAt == null, cancellationToken).ConfigureAwait(false))
+            return;
+        var map = await db.ImportAccountMaps.SingleOrDefaultAsync(m => m.ImportSourceId == sourceId && m.SourceAccountKey == accountKey, cancellationToken).ConfigureAwait(false);
+        if (map is null)
+            db.ImportAccountMaps.Add(new ImportAccountMap { ImportSourceId = sourceId, SourceAccountKey = accountKey, UserId = userId });
+        else if (map.UserId is null)
+            map.UserId = userId;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Invitation {InvitationId}: {Count} libraries no longer exist and were skipped")]

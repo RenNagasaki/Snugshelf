@@ -18,6 +18,11 @@ public sealed class Playlist : Entity, IVersioned
 
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>Key of an imported playlist (<c>plex:&lt;machineId&gt;:&lt;ratingKey&gt;</c>, D155), unique per user when set.</summary>
+    public string? ImportKey { get; set; }
+
+    public const int MaxImportKeyLength = 300;
+
     public long Version { get; set; }
 }
 

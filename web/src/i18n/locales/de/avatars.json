@@ -1,0 +1,31 @@
+{
+  "avatars": {
+    "title": "Profilbild",
+    "hint": "GIF, PNG oder JPEG, bis 10 MB. Ein animiertes GIF bleibt animiert.",
+    "choose": "Bild auswählen",
+    "remove": "Bild löschen",
+    "removeQuestion": "Dein Profilbild löschen? Dann stehen wieder deine Initialen da.",
+    "removeConfirm": "Löschen",
+    "crop": {
+      "title": "Profilbild zuschneiden",
+      "hint": "Zieh den Rahmen, um ihn zu verschieben, und seine Ecke, um die Größe zu ändern. Pfeiltasten verschieben den Rahmen, Umschalt mit Pfeiltaste ändert die Größe.",
+      "frame": "Zuschnittrahmen",
+      "value": "{{width}} mal {{height}} Pixel ab {{x}}, {{y}}",
+      "close": "Schließen",
+      "save": "Bild speichern"
+    }
+  },
+  "errors": {
+    "avatar": {
+      "too_large": "Diese Datei ist größer als 10 MB. Wähl eine kleinere.",
+      "unsupported_type": "Diese Datei ist kein GIF-, PNG- oder JPEG-Bild.",
+      "dimensions_too_large": "Dieses Bild ist breiter oder höher als 4096 Pixel. Wähl ein kleineres.",
+      "too_many_frames": "Diese Animation ist zu lang. Erlaubt sind höchstens 600 Bilder.",
+      "crop_invalid": "Der Zuschnitt liegt außerhalb des Bildes. Schieb den Rahmen zurück aufs Bild.",
+      "aspect_invalid": "Der Zuschnitt hat nicht die nötige Form. Pass den Rahmen an.",
+      "unreadable": "Diese Datei lässt sich nicht lesen. Vielleicht ist sie beschädigt, versuch eine andere.",
+      "busy": "Gerade wird ein anderes Bild verarbeitet. Versuch es in ein paar Sekunden noch einmal.",
+      "not_found": "Dieses Bild gibt es nicht mehr."
+    }
+  }
+}

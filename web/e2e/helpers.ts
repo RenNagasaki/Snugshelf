@@ -98,7 +98,9 @@ async function iconButtonRecords(page: Page): Promise<IconButtonRecord[]> {
     [...document.querySelectorAll<HTMLElement>('.icon-button')]
       .filter((element) => element.closest('[inert]') === null && element.checkVisibility({ visibilityProperty: true }))
       .map((element) => {
-        const label = element.getAttribute('aria-label');
+        // A file label (`IconFileInput`) is named through the hidden input it opens.
+        const named = element instanceof HTMLLabelElement ? element.control : element;
+        const label = named?.getAttribute('aria-label') ?? null;
         const hiddenSvgs = element.querySelectorAll('svg[aria-hidden="true"]').length;
         const box = element.getBoundingClientRect();
         const classes = [...element.classList].map((c) => `.${c}`).join('');
@@ -147,7 +149,7 @@ export async function createAdmin(api: APIRequestContext, authorization: string,
   await createUser(api, authorization, name, password, 'admin', null);
 }
 
-/** Like `createAdmin` for any role; `libraryIds` limits the access (`null` = all libraries). */
+/** Like `createAdmin` for any role; `libraryIds` limits the access (`null` = no library: the invite grants none). */
 export async function createUser(api: APIRequestContext, authorization: string, name: string, password: string, role: 'admin' | 'user', libraryIds: readonly string[] | null) {
   let code = '';
   await expect(async () => {
@@ -185,6 +187,13 @@ export async function openLibrary(page: Page, name: string) {
   // Verwaltung und Einstellungen tragen eine eigene Leiste ohne Bibliotheken, zurück geht es über „Back to app“ (D129).
   await showNavigation(main, page.getByRole('banner').getByRole('link', { name: 'Back to app' }));
   await main.getByRole('link', { name }).click();
+}
+
+/** Opens the Shelf tab (grid with filters) of a library: sidebar link to its Start tab, then the tab bar (D155). */
+export async function openShelf(page: Page, name: string) {
+  await openLibrary(page, name);
+  await page.getByRole('navigation', { name: `Sections of ${name}` }).getByRole('link', { name: 'Shelf', exact: true }).click();
+  await expect(page).toHaveURL(/\/library\/[^/?#]+\/shelf(\?|$)/);
 }
 
 /** Öffnet eine Admin-Seite über den Knopf „Admin“ der Kopfzeile und die Seitenleiste des Admin-Bereichs (D118). */

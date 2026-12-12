@@ -449,7 +449,9 @@ describe('LiveTvPlayerPage: controls', () => {
     });
     expect(barButtons()).toEqual(views);
     expect(stage()?.querySelector('.livetv-player-notice')).toBeNull();
-    expect(document.querySelector('.livetv-player-notice')?.textContent).toBe('No program is set for this time yet. Try again in a moment.Try again');
+    const notice = document.querySelector<HTMLElement>('.livetv-player-notice');
+    expect(notice?.textContent).toBe('No program is set for this time yet. Try again in a moment.');
+    expect(within(notice ?? document.body).getByRole('button', { name: 'Try again' }).getAttribute('data-tip')).toBe('Try again');
   });
 
   it('client stitching: shared controls with progress, channel buttons and programs, no seek, quality or tracks', async () => {

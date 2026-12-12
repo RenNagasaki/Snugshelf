@@ -4,6 +4,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Data;
 using Snugshelf.Data.Backup;
 using Snugshelf.Server.Api;
+using Snugshelf.Server.Avatars;
 using Snugshelf.Server.Keys;
 
 namespace Snugshelf.Server.Backup;
@@ -14,7 +15,7 @@ public sealed record BackupResult(string Path, BackupManifest Manifest, string? 
 /// <summary>
 /// Erzeugt Archive (DATABASE.md „Backup und Restore“, D55): Backup-Job, <c>db backup</c>, Backup vor jeder Migration
 /// und das <c>pre-restore</c>-Archiv nutzen dieselbe Logik. DB-Dump über <see cref="IDatabaseBackup"/>, dazu
-/// <c>/config/keys</c> unter dem Lock <c>keys</c> (Rang 70), in ein Archiv mit Manifest, verschlüsselt mit
+/// <c>/config/keys</c> unter dem Lock <c>keys</c> (Rang 70) und <c>/config/avatars</c> (D155), in ein Archiv mit Manifest, verschlüsselt mit
 /// <c>Backup:Passphrase_FILE</c>. Prüft den Schema-Stand nicht (das tun Start und CLI vorher, beim <c>pre-restore</c>
 /// gerade nicht). Erst in eine temporäre Datei, dann <c>rename</c>, danach Rotation.
 /// </summary>
@@ -38,6 +39,9 @@ public sealed class BackupService(
 
     /// <summary>Kopie des Key-Rings und der eigenen Schlüsseldateien, wie sie das Archiv aufnimmt.</summary>
     public string KeysDirectory => KeyFiles.DirectoryFor(settings.Paths.Config);
+
+    /// <summary>The avatar folder (D155): user avatars, invitation presets and the server logo.</summary>
+    public string AvatarsDirectory => Path.Combine(settings.Paths.Config, AvatarStore.FolderName);
 
     public async Task<BackupResult> CreateAsync(BackupArchiveKind kind, CancellationToken cancellationToken)
     {
@@ -64,6 +68,8 @@ public sealed class BackupService(
             var keysCopy = Path.Combine(work, BackupArchive.KeysFolder);
             await using (await locks.AcquireAsync(JobLockKeys.Keys, cancellationToken).ConfigureAwait(false))
                 CopyKeys(KeysDirectory, keysCopy);
+            var avatarsCopy = Path.Combine(work, BackupArchive.AvatarsFolder);
+            CopyAvatars(AvatarsDirectory, avatarsCopy);
 
             var passphrase = string.IsNullOrEmpty(settings.Backup.Passphrase) ? null : settings.Backup.Passphrase;
             var manifest = new BackupManifest(
@@ -83,7 +89,7 @@ public sealed class BackupService(
             var partial = Path.Combine(work, "archive.partial");
             await using (var stream = CreatePrivateFile(partial))
             {
-                await BackupArchive.WriteAsync(stream, manifest, dumpFile, keysCopy, passphrase, null, cancellationToken).ConfigureAwait(false);
+                await BackupArchive.WriteAsync(stream, manifest, dumpFile, keysCopy, avatarsCopy, passphrase, null, cancellationToken).ConfigureAwait(false);
                 stream.Flush(flushToDisk: true);
             }
             File.Move(partial, target);
@@ -136,6 +142,29 @@ public sealed class BackupService(
             File.Copy(file, destination, overwrite: true);
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(destination, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    /// <summary>
+    /// Stored avatar files only: names starting with a dot are uploads in progress. Without a lock, so a file replaced
+    /// meanwhile is skipped; the archive then holds the rows' state up to one upload behind, which the orphan step tolerates.
+    /// </summary>
+    internal static void CopyAvatars(string source, string target)
+    {
+        EnsureDirectory(target);
+        if (!System.IO.Directory.Exists(source))
+            return;
+        foreach (var file in System.IO.Directory.EnumerateFiles(source))
+        {
+            if (Path.GetFileName(file).StartsWith(AvatarFileNames.TempPrefix, StringComparison.Ordinal))
+                continue;
+            try
+            {
+                File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
+            }
+            catch (FileNotFoundException)
+            {
+            }
         }
     }
 

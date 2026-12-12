@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { PlayButton } from '../player/PlayButton';
 import { moveEntry, usePlaylist, usePlaylistActions, usePlaylists, type PlaylistView } from '../playlists/api';
 import { PageHeader } from '../ui/blocks';
+import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText } from '../ui/forms';
-import { IconButton } from '../ui/IconButton';
+import { IconButton, IconLink } from '../ui/IconButton';
 import { Image } from '../ui/Image';
 import { cardSubtitle } from '../ui/PosterCard';
 import '../playlists/playlists.css';
@@ -57,9 +58,7 @@ export function PlaylistsPage() {
       <form onSubmit={create} className="playlist-new card">
         <label htmlFor="playlist-new-name">{t('playlists.newName')}</label>
         <input id="playlist-new-name" value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
-        <button type="submit" disabled={actions.create.isPending || name.trim() === ''}>
-          {t('playlists.create')}
-        </button>
+        <IconButton icon="plus" label={t('playlists.create')} submit disabled={actions.create.isPending || name.trim() === ''} />
       </form>
       <ErrorText error={actions.create.error} />
     </section>
@@ -81,9 +80,7 @@ function Rename({ playlist }: { readonly playlist: PlaylistView }) {
     >
       <label htmlFor="playlist-rename">{t('playlists.rename')}</label>
       <input id="playlist-rename" value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
-      <button type="submit" disabled={actions.rename.isPending}>
-        {t('playlists.save')}
-      </button>
+      <IconButton icon="save" label={t('playlists.save')} submit disabled={actions.rename.isPending} />
       <ErrorText error={actions.rename.error} />
     </form>
   );
@@ -98,7 +95,6 @@ export function PlaylistPage({ id }: { readonly id: string }) {
   const playlist = usePlaylist(id);
   const actions = usePlaylistActions();
   const navigate = useNavigate();
-  const [confirm, setConfirm] = useState(false);
   if (playlist.isPending)
     return (
       <Skeleton>
@@ -113,9 +109,7 @@ export function PlaylistPage({ id }: { readonly id: string }) {
   const error = actions.reorder.error ?? actions.remove.error ?? actions.destroy.error;
   return (
     <section className="playlist-page" aria-labelledby="playlist-title">
-      <Link to="/playlists" className="back-link">
-        {t('playlists.back')}
-      </Link>
+      <IconLink to="/playlists" className="back-link" icon="back" label={t('playlists.back')} tipAlign="start" />
       <PageHeader
         id="playlist-title"
         title={view.name}
@@ -123,24 +117,15 @@ export function PlaylistPage({ id }: { readonly id: string }) {
       />
       <div className="actions">
         {first !== undefined && (
-          <PlayButton id={first.item.id} kind={first.item.kind} className="button primary" playlist={view.id}>
-            <span aria-hidden="true">▶ </span>
-            {t('playlists.playAll')}
-          </PlayButton>
+          <PlayButton id={first.item.id} kind={first.item.kind} icon="play" className="play-action" label={t('playlists.playAll')} filled playlist={view.id} />
         )}
-        <button
-          type="button"
-          className="danger"
-          onClick={() => {
-            if (!confirm) {
-              setConfirm(true);
-              return;
-            }
-            actions.destroy.mutate(view.id, { onSuccess: () => void navigate({ to: '/playlists' }) });
-          }}
-        >
-          {confirm ? t('playlists.deleteConfirm') : t('playlists.delete')}
-        </button>
+        <ConfirmButton
+          icon="trash"
+          text={t('playlists.delete')}
+          confirmLabel={t('playlists.deleteConfirm')}
+          busy={actions.destroy.isPending}
+          onConfirm={() => { actions.destroy.mutate(view.id, { onSuccess: () => void navigate({ to: '/playlists' }) }); }}
+        />
       </div>
       <Rename key={String(view.version)} playlist={view} />
       <ErrorText error={error} />

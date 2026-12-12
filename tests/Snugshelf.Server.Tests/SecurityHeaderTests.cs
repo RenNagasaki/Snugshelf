@@ -123,6 +123,31 @@ public sealed class SecurityHeaderTests
     }
 
     /// <summary>
+    /// YouTube library (D155 (i)): the player frame and <c>https://i.ytimg.com</c> images only while one exists, with or
+    /// without trailers; never an external script source.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, true, true, true)]
+    public void The_youtube_sources_follow_the_library_flag(bool trailers, bool youTubeLibrary, bool frame, bool thumbnails)
+    {
+        var directives = Directives(SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary));
+
+        Assert.Equal(frame ? [YouTube] : null, directives.GetValueOrDefault("frame-src"));
+        Assert.Equal(thumbnails ? ["'self'", "data:", "blob:", "https://i.ytimg.com"] : ["'self'", "data:", "blob:"], directives["img-src"]);
+        Assert.Equal(["'self'", "'wasm-unsafe-eval'"], directives["script-src"]);
+        Assert.Equal(["'self'"], directives["connect-src"]);
+        Assert.Equal(["'none'"], directives["frame-ancestors"]);
+    }
+
+    private static Dictionary<string, string[]> Directives(string csp) =>
+        csp.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .ToDictionary(d => d[0], d => d[1..], StringComparer.Ordinal);
+
+    /// <summary>
     /// <c>script-src</c> is exactly <c>'self' 'wasm-unsafe-eval'</c> (WebAssembly only), no directive has the token
     /// <c>'unsafe-eval'</c> and nothing allows <c>unsafe-inline</c>.
     /// </summary>

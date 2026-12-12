@@ -1,25 +1,17 @@
 {
   "nav": {
-    "unmatched": "Nicht zugeordnet"
+    "content": "Inhalte"
   },
   "admin": {
     "unmatched": {
-      "title": "Nicht zugeordnete Einträge",
-      "library": "Bibliothek",
-      "noLibraries": "Noch keine Bibliotheken.",
       "matched": "{{title}} zugeordnet, die Metadaten werden aktualisiert.",
       "refreshJob": "Metadaten aktualisieren",
-      "none": "Alle Einträge dieser Bibliothek sind zugeordnet.",
-      "itemTitle": "Titel",
-      "kind": "Art",
-      "actions": "Aktionen",
       "kinds": {
         "movie": "Film",
         "show": "Serie",
         "season": "Staffel",
         "episode": "Folge"
       },
-      "fix": "Zuordnung korrigieren",
       "fixFor": "Zuordnung für {{title}} korrigieren",
       "fixTitle": "Zuordnung korrigieren: {{title}}",
       "query": "Suche",
@@ -42,8 +34,35 @@
       "externalId": "ID",
       "applyId": "ID übernehmen",
       "idHint": "TMDB und TheTVDB nutzen Ziffern, IMDb-IDs beginnen mit tt (z. B. tt0133093).",
-      "enterId": "Stattdessen eine ID eingeben",
-      "more": "Mehr laden"
+      "enterId": "Stattdessen eine ID eingeben"
+    },
+    "content": {
+      "title": "Inhalte",
+      "library": "Bibliothek",
+      "noLibraries": "Noch keine Bibliotheken.",
+      "search": "Titel suchen",
+      "unmatchedOnly": "Ohne Treffer",
+      "none": "Keine Titel gefunden.",
+      "allMatched": "Alle Titel dieser Bibliothek sind zugeordnet.",
+      "columns": {
+        "poster": "Poster",
+        "title": "Titel",
+        "year": "Jahr",
+        "matchState": "Zuordnung",
+        "tmdbId": "TMDB-ID",
+        "addedAt": "Hinzugefügt",
+        "actions": "Aktionen"
+      },
+      "states": {
+        "unmatched": "Nicht zugeordnet",
+        "matched": "Zugeordnet",
+        "manual": "Von Hand zugeordnet"
+      },
+      "fix": "Korrigieren",
+      "pages": "Seiten",
+      "previous": "Vorherige Seite",
+      "next": "Nächste Seite",
+      "pageOf": "Seite {{page}} von {{pages}} · {{total}} Titel"
     }
   },
   "errors": {

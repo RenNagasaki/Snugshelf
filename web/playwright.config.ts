@@ -13,7 +13,7 @@ import { e2eFfmpeg, livetvMediaFolder } from './e2e/livetv';
  * Die Admin-Abläufe (admin.spec.ts, M1) laufen je Lauf nach der Ersteinrichtung (Projekte `<lauf>-admin` mit
  * `dependencies`), weil sie den Admin aus onboarding.spec.ts brauchen. Abläufe auf den Medien der Admin-Abläufe
  * (item-state.spec.ts, search.spec.ts, M2) laufen danach in `<lauf>-items`, weil sie die dort gescannte Bibliothek brauchen.
- * Zuletzt `<lauf>-browse`, `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits), `<lauf>-media` (echte Medien),
+ * Zuletzt `<lauf>-library-tabs` (Feedback I T13), `<lauf>-browse`, `<lauf>-playback` (M3, Player und Admin „Aktivität“/Limits), `<lauf>-media` (echte Medien),
  * `<lauf>-import` und `<lauf>-cleanup` (M4, Lösch-Regeln).
  * Devices (M5): `<run>-devices` after `<run>-admin`, next to `<run>-items` (own user).
  * Integrations (arr-web): <run>-integrations after <run>-admin, next to <run>-items.
@@ -71,10 +71,13 @@ const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
 // Eng gefasst (H-5): `playback-admin.spec.ts` gehört nicht in die Admin-Projekte.
 const adminSpec = /(^|\/)admin\.spec\.ts$/;
 // account.spec.ts (M3, m3-direct) braucht nur den Admin der Ersteinrichtung und läuft deshalb ebenfalls hier (H-8).
-const itemSpec = /(a11y|account|age|appearance|discover-detail|item-edit|item-state|search|sidebar)\.spec\.ts$/;
+const itemSpec = /(a11y|account|age|appearance|avatar|discover-detail|collections|item-edit|item-state|search|sidebar|social|surprise)\.spec\.ts$/;
 // browse.spec.ts (M2) legt eigene Bibliotheken an und meldet sich an: erst nach admin.spec.ts (leere Bibliotheksliste,
 // Limit `auth` der Ersteinrichtung) und nach den Item-Specs, deren Treffer die eigenen Bibliotheken sonst verändern.
 const browseSpec = /browse\.spec\.ts$/;
+// Library tabs (Feedback I T13): scans the browse fixture folders like browse.spec.ts, so it runs between `<run>-items`
+// and `<run>-browse`; inside `<run>-items` its libraries came and went under sidebar.spec.ts, whose reset then kept them.
+const libraryTabsSpec = /(^|\/)library-tabs\.spec\.ts$/;
 // Player und Admin-Seiten der Wiedergabe (M3 Welle 2, H-5): zuletzt, eigene Bibliothek auf `fixtures/media/player`, eine
 // Anmeldung je Datei; player-queue.spec.ts (unified-player) mit eigenen Bibliotheken auf `fixtures/media/player-queue`. Braucht den User `bob` aus admin.spec.ts.
 const playbackSpec = /(player|player-queue|playback-admin)\.spec\.ts$/;
@@ -97,7 +100,9 @@ const integrationsSpec = /(^|\/)integrations\.spec\.ts$/;
 const backdropSpec = /(^|\/)backdrop\.spec\.ts$/;
 // Random carousel (Home F, D152): own user with access to its own two libraries only, so parallel scans never reach it.
 const homeRandomSpec = /(^|\/)home-random\.spec\.ts$/;
-const otherSpecs = [adminSpec, browseSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec, integrationsSpec, backdropSpec, homeRandomSpec];
+// YouTube library (Feedback I T12): its own youtube library (the served CSP is the real one), stubbed frames; only needs the admin.
+const youtubeSpec = /(^|\/)youtube\.spec\.ts$/;
+const otherSpecs = [youtubeSpec, adminSpec, browseSpec, libraryTabsSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec, integrationsSpec, backdropSpec, homeRandomSpec];
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 // The media spec again in WebKit (plan player-playback-fixes, Safari stalls): after `<lauf>-media` on the same server, and
@@ -126,12 +131,16 @@ export default defineConfig({
     { name: 'lan-devices', testMatch: devicesSpec, dependencies: ['lan-admin'], use: lanUse },
     { name: 'prefix-integrations', testMatch: integrationsSpec, dependencies: ['prefix-admin'], use: prefixUse },
     { name: 'lan-integrations', testMatch: integrationsSpec, dependencies: ['lan-admin'], use: lanUse },
+    { name: 'prefix-youtube', testMatch: youtubeSpec, dependencies: ['prefix-admin'], use: prefixUse },
+    { name: 'lan-youtube', testMatch: youtubeSpec, dependencies: ['lan-admin'], use: lanUse },
     { name: 'prefix-backdrop', testMatch: backdropSpec, dependencies: ['prefix-items'], use: prefixUse },
     { name: 'lan-backdrop', testMatch: backdropSpec, dependencies: ['lan-items'], use: lanUse },
     { name: 'prefix-home-random', testMatch: homeRandomSpec, dependencies: ['prefix-items'], use: prefixUse },
     { name: 'lan-home-random', testMatch: homeRandomSpec, dependencies: ['lan-items'], use: lanUse },
-    { name: 'prefix-browse', testMatch: browseSpec, dependencies: ['prefix-items'], use: prefixUse },
-    { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-items'], use: lanUse },
+    { name: 'prefix-library-tabs', testMatch: libraryTabsSpec, dependencies: ['prefix-items'], use: prefixUse },
+    { name: 'lan-library-tabs', testMatch: libraryTabsSpec, dependencies: ['lan-items'], use: lanUse },
+    { name: 'prefix-browse', testMatch: browseSpec, dependencies: ['prefix-library-tabs'], use: prefixUse },
+    { name: 'lan-browse', testMatch: browseSpec, dependencies: ['lan-library-tabs'], use: lanUse },
     { name: 'prefix-playback', testMatch: playbackSpec, dependencies: ['prefix-browse'], use: prefixUse },
     { name: 'lan-playback', testMatch: playbackSpec, dependencies: ['lan-browse'], use: lanUse },
     { name: 'prefix-media', testMatch: mediaSpec, dependencies: ['prefix-playback'], use: prefixUse },

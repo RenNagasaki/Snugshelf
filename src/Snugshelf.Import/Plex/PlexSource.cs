@@ -15,7 +15,7 @@ namespace Snugshelf.Import.Plex;
 /// <c>GET /status/sessions/history/all</c>, plex.tv <c>GET /api/servers/{machineIdentifier}/shared_servers</c>.
 /// Zustand nur in <see cref="PlexConnectionCache"/> (je Verbindung, nie je Lauf am Handler).
 /// </summary>
-public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectionCache cache, ILogger<PlexSource> logger) : IWatchHistorySource
+public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectionCache cache, ILogger<PlexSource> logger, PlexRetryPolicy? retry = null) : IWatchHistorySource
 {
     public const string Type = "plex";
 
@@ -25,7 +25,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
     /// <summary>Höchstzahl der IDs je <c>GET /library/metadata/{ids}</c>.</summary>
     private const int MetadataBatch = 50;
 
-    private readonly PlexClient _client = new(clients);
+    private readonly PlexClient _client = new(clients, retry);
 
     public string SourceType => Type;
 

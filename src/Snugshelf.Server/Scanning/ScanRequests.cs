@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Server.Libraries;
@@ -23,7 +24,8 @@ public static class ScanRequests
     public const string FolderOutsideLibraryCode = "scan.folder_outside_library";
 
     public static async Task<ScanStartResult> StartAsync(
-        Guid libraryId, ScanStartRequest? request, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken)
+        Guid libraryId, ScanStartRequest? request, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler,
+        IEnumerable<ILibraryTypeHandler> handlers, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(contexts);
         ArgumentNullException.ThrowIfNull(scheduler);
@@ -32,6 +34,8 @@ public static class ScanRequests
             .SingleOrDefaultAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false);
         if (library is null || library.DeletingAt is not null)
             return Refusal(library);
+        if (WithoutItems(library, handlers) is { } noItems)
+            return noItems;
 
         List<string>? folders = null;
         if (request?.Folders is { Count: > 0 } requested)
@@ -57,7 +61,8 @@ public static class ScanRequests
     /// Refresh derselben Bibliothek wird zusammengeführt.
     /// </summary>
     public static async Task<ScanStartResult> RefreshAsync(
-        Guid libraryId, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken)
+        Guid libraryId, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, IEnumerable<ILibraryTypeHandler> handlers,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(contexts);
         ArgumentNullException.ThrowIfNull(scheduler);
@@ -66,6 +71,8 @@ public static class ScanRequests
             var library = await db.Libraries.AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false);
             if (library is null || library.DeletingAt is not null)
                 return Refusal(library);
+            if (WithoutItems(library, handlers) is { } noItems)
+                return noItems;
         }
         var result = await scheduler.EnqueueAsync(
             JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, libraryId, new MetadataRefreshJobParameters()),
@@ -75,7 +82,8 @@ public static class ScanRequests
 
     /// <summary><c>POST /libraries/{id}/trickplay</c> (D126): alle Vorschaubilder der Bibliothek neu, auch gemerkte Fehlschläge.</summary>
     public static async Task<ScanStartResult> TrickplayAsync(
-        Guid libraryId, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken)
+        Guid libraryId, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, IEnumerable<ILibraryTypeHandler> handlers,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(contexts);
         ArgumentNullException.ThrowIfNull(scheduler);
@@ -84,12 +92,20 @@ public static class ScanRequests
             var library = await db.Libraries.AsNoTracking().SingleOrDefaultAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false);
             if (library is null || library.DeletingAt is not null)
                 return Refusal(library);
+            if (WithoutItems(library, handlers) is { } noItems)
+                return noItems;
         }
         var result = await scheduler.EnqueueAsync(
             JobRequest.Create(JobKinds.Trickplay, JobTargetTypes.Library, libraryId, new Core.Playback.TrickplayJobParameters(Force: true)),
             cancellationToken).ConfigureAwait(false);
         return new ScanStartResult(result.JobId, StatusCodes.Status202Accepted, null, null);
     }
+
+    /// <summary>A library type without items (YouTube, D155) has nothing to scan, refresh or preview: 409 <c>library.no_items</c>.</summary>
+    private static ScanStartResult? WithoutItems(Core.Entities.Library library, IEnumerable<ILibraryTypeHandler> handlers) =>
+        handlers.FirstOrDefault(h => h.LibraryType == library.Type) is { HasItems: false }
+            ? new ScanStartResult(null, StatusCodes.Status409Conflict, LibraryService.NoItemsCode, "Libraries of this type hold no items.")
+            : null;
 
     /// <summary>
     /// Gemeinsame Ablehnung der von Hand gestarteten Bibliotheks-Jobs, nur für <c>library is null || DeletingAt is not null</c>:

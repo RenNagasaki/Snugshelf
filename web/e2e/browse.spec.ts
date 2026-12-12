@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, expectStable, openLibrary, signIn, waitForJob } from './helpers';
+import { admin, expectNoAxeViolations, expectStable, openShelf, signIn, waitForJob } from './helpers';
 
 /**
  * M2 Welle 1 (Plan `m2-browse`): Startseite → Bibliothek → Filter → Film → Serie → Staffel → Episode, axe auf jeder
@@ -79,7 +79,7 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await expect(fresh.getByRole('region', { name: movies }).getByRole('article', { name: 'Gamma Browse' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 
-  await openLibrary(page, movies);
+  await openShelf(page, movies);
   await expect(page.getByRole('heading', { name: movies })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
   const grid = page.getByRole('list', { name: `Items in ${movies}` });
@@ -129,7 +129,7 @@ test('Scrollen (D128): Sprung im Raster bleibt stehen, neue Seite oben, Zurück 
   await page.setViewportSize({ width: 1280, height: 360 });
   const scrollY = () => page.evaluate(() => window.scrollY);
   try {
-    await openLibrary(page, movies);
+    await openShelf(page, movies);
     await expect(page.getByRole('status').filter({ hasText: '2 items' })).toBeVisible();
     await page.evaluate(() => {
       (window as unknown as { spaMarker?: number }).spaMarker = 1;
@@ -169,9 +169,10 @@ test('Scrollen (D128): Sprung im Raster bleibt stehen, neue Seite oben, Zurück 
 });
 
 test('Vorladen (D128): Überfahren lädt das Detail vorab, der Klick fragt nicht noch einmal', async () => {
-  // Neu laden leert den Cache von React Query, sonst läge das Detail aus einem früheren Test schon vor.
+  // Reload on the shelf itself clears the React Query cache: the Start tab on the way there loads the details of its
+  // carousel slides, so the detail would already be there.
+  await openShelf(page, movies);
   await page.reload();
-  await openLibrary(page, movies);
   const poster = page.getByRole('list', { name: `Items in ${movies}` }).getByRole('link', { name: /^Alpha Browse/ });
   const href = (await poster.getAttribute('href')) ?? '';
   const id = /\/item\/([^/?#]+)/.exec(href)?.[1] ?? '';
@@ -209,7 +210,7 @@ test('Skelette (D128): Start- und Detailseite laden ohne Sprung (CLS < 0,1)', as
 
 test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await page.getByRole('link', { name: 'For you' }).click();
-  await openLibrary(page, shows);
+  await openShelf(page, shows);
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Seasons' })).toBeVisible();

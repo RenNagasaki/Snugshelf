@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { formatRuntime } from '../item/detail/format';
 import { Breadcrumbs } from '../item/detail/ItemDetailView';
-import { useItemSlots } from '../item/slots';
+import { itemSlotProps, useItemSlots } from '../item/slots';
 import type { HlsLoader } from '../player/hls';
 import { PlayAction } from '../player/PlayAction';
 import { Player } from '../player/Player';
@@ -96,7 +96,7 @@ export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; rea
             {actions.length > 0 && (
               <div className="actions player-actions">
                 {actions.map((entry) => (
-                  <entry.Component key={entry.order} item={data} />
+                  <entry.Component key={entry.order} {...itemSlotProps(data)} />
                 ))}
               </div>
             )}

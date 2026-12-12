@@ -12,6 +12,8 @@ internal sealed class PlaylistConfiguration : IEntityTypeConfiguration<Playlist>
         builder.Property(p => p.Name).HasMaxLength(Playlist.MaxNameLength);
         builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(p => p.UserId);
+        builder.Property(p => p.ImportKey).HasMaxLength(Playlist.MaxImportKeyLength);
+        builder.HasIndex(p => new { p.UserId, p.ImportKey }).IsUnique().HasFilter("\"ImportKey\" IS NOT NULL");
     }
 }
 

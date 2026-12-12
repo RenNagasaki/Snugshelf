@@ -74,7 +74,9 @@ describe('ConfirmButton', () => {
 
     fireEvent.click(first);
     expect(screen.getByRole('button', { name: 'Yes, delete' }).textContent).toBe('Yes, delete');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect([cancel.textContent, cancel.getAttribute('data-tip'), cancel.querySelector('path')?.getAttribute('d')]).toEqual(['', 'Cancel', iconPaths.cross]);
+    fireEvent.click(cancel);
     expect(onConfirm).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete API key k1' }));
 

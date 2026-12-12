@@ -8,7 +8,7 @@ import type { ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { formatDay } from '../ui/format';
 import { IconButton } from '../ui/IconButton';
-import { itemKeys } from '../ui/items';
+import { itemKeys, type ItemDetail } from '../ui/items';
 import { cleanupKeys } from './keys';
 import { endOfLocalDay, errorCode, localToday, type KeepRequest } from './model';
 import './cleanup.css';
@@ -22,6 +22,10 @@ export const keepActionId = 'cleanup-keep';
  * (der Server liefert sie nur dann).
  */
 export function CleanupBanner({ item }: ItemSlotProps) {
+  return item === undefined ? null : <CleanupBannerFor item={item} />;
+}
+
+function CleanupBannerFor({ item }: { readonly item: ItemDetail }) {
   const { t, i18n } = useTranslation();
   const badge = item.cleanup;
   if (badge == null || badge.deleteAt == null) return null;
@@ -46,6 +50,10 @@ export function CleanupBanner({ item }: ItemSlotProps) {
  * Admin-Schutz. Danach Detail und eigene Liste neu (`CleanupBadge` rechnet der Server, N-6).
  */
 export function KeepAction({ item }: ItemSlotProps) {
+  return item === undefined ? null : <KeepActionFor item={item} />;
+}
+
+function KeepActionFor({ item }: { readonly item: ItemDetail }) {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
   const auth = useAuth();
@@ -146,12 +154,8 @@ export function KeepAction({ item }: ItemSlotProps) {
             <textarea id={noteId} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} />
           </div>
           <div className="actions">
-            <button type="submit" disabled={keep.isPending}>
-              {t('cleanup.keep.submit')}
-            </button>
-            <button type="button" onClick={() => { setOpen(false); }}>
-              {t('admin.cleanup.cancel')}
-            </button>
+            <IconButton icon="check" label={t('cleanup.keep.submit')} submit disabled={keep.isPending} />
+            <IconButton icon="cross" label={t('admin.cleanup.cancel')} onClick={() => { setOpen(false); }} />
           </div>
         </form>
       )}

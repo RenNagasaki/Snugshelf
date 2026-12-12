@@ -13,27 +13,28 @@ namespace Snugshelf.Import.Plex;
 /// <see cref="ImportErrors.SourceUnreachable"/>, 401/403 → <see cref="ImportErrors.SourceUnauthorized"/>, anderer HTTP-Fehler
 /// oder keine Plex-Antwort → <see cref="ImportErrors.SourceBadResponse"/> (D99). Nur lesend.
 /// </summary>
-internal sealed class PlexClient(IHttpClientFactory clients)
+internal sealed class PlexClient(IHttpClientFactory clients, PlexRetryPolicy? retry = null)
 {
     /// <summary>plex.tv für die Server-Tokens der Home-User und Freunde (<c>shared_servers</c>).</summary>
     public static readonly Uri PlexTv = new("https://plex.tv/");
 
-    private const string ClientIdentifier = "snugshelf-import";
+    /// <summary>Watchlists (unofficial, IMPORT "Watchlists").</summary>
+    public static readonly Uri Discover = new("https://discover.provider.plex.tv/");
+
+    /// <summary>Plex metadata agent: GUIDs of a watchlist entry.</summary>
+    public static readonly Uri MetadataProvider = new("https://metadata.provider.plex.tv/");
+
+    /// <summary>Community GraphQL (friends' watchlists).</summary>
+    public static readonly Uri Community = new("https://community.plex.tv/");
+
+    private const string DefaultClientIdentifier = "snugshelf-import";
+
+    private readonly PlexRetryPolicy _retry = retry ?? PlexRetryPolicy.Default;
 
     public async Task<JsonElement> GetJsonAsync(Uri server, string? token, string relative, CancellationToken cancellationToken, int? start = null, int? size = null)
     {
         var text = await GetTextAsync(server, token, relative, "application/json", cancellationToken, start, size).ConfigureAwait(false);
-        try
-        {
-            using var doc = JsonDocument.Parse(text);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("MediaContainer", out var container))
-                throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"The server sent no Plex answer for {PathOf(relative)}.");
-            return container.Clone();
-        }
-        catch (JsonException e)
-        {
-            throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"The server sent no Plex JSON for {PathOf(relative)}.", e);
-        }
+        return Container(text, relative);
     }
 
     /// <summary>
@@ -98,49 +99,180 @@ internal sealed class PlexClient(IHttpClientFactory clients)
         }
     }
 
-    private async Task<string> GetTextAsync(Uri server, string? token, string relative, string accept, CancellationToken cancellationToken, int? start = null, int? size = null)
+    /// <summary>
+    /// One request whose status the caller judges (plex.tv answers 404 for an expired PIN or a private watchlist). A
+    /// connection error still throws; 429 backs off per <see cref="PlexRetryPolicy"/>, then <see cref="PlexErrors.RateLimited"/>.
+    /// </summary>
+    public async Task<PlexAnswer> SendAsync(PlexCall call, CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient(PlexSource.HttpClientName);
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(WithSlash(server), relative));
-        if (!string.IsNullOrEmpty(token))
-            request.Headers.TryAddWithoutValidation("X-Plex-Token", token);
-        request.Headers.TryAddWithoutValidation("X-Plex-Product", "Snugshelf");
-        request.Headers.TryAddWithoutValidation("X-Plex-Client-Identifier", ClientIdentifier);
-        request.Headers.Accept.ParseAdd(accept);
-        if (start is { } s && size is { } n)
+        ArgumentNullException.ThrowIfNull(call);
+        for (var attempt = 1; ; attempt++)
         {
-            request.Headers.TryAddWithoutValidation("X-Plex-Container-Start", s.ToString(CultureInfo.InvariantCulture));
-            request.Headers.TryAddWithoutValidation("X-Plex-Container-Size", n.ToString(CultureInfo.InvariantCulture));
-        }
+            using var client = clients.CreateClient(PlexSource.HttpClientName);
+            using var request = new HttpRequestMessage(call.Method, new Uri(WithSlash(call.Server), call.Relative));
+            if (!string.IsNullOrEmpty(call.Token))
+                request.Headers.TryAddWithoutValidation("X-Plex-Token", call.Token);
+            request.Headers.TryAddWithoutValidation("X-Plex-Product", "Snugshelf");
+            request.Headers.TryAddWithoutValidation("X-Plex-Client-Identifier", call.ClientIdentifier ?? DefaultClientIdentifier);
+            request.Headers.Accept.ParseAdd(call.Accept);
+            if (call.Start is { } s && call.Size is { } n)
+            {
+                request.Headers.TryAddWithoutValidation("X-Plex-Container-Start", s.ToString(CultureInfo.InvariantCulture));
+                request.Headers.TryAddWithoutValidation("X-Plex-Container-Size", n.ToString(CultureInfo.InvariantCulture));
+            }
+            if (call.JsonBody is { } body)
+                request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
 
-        HttpResponseMessage response;
+            HttpResponseMessage response;
+            try
+            {
+                response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            }
+            catch (HttpRequestException e)
+            {
+                throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"{call.Server.Host} is not reachable.", e);
+            }
+            catch (TaskCanceledException e) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"{call.Server.Host} did not answer in time.", e);
+            }
+
+            using (response)
+            {
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    if (attempt >= _retry.Attempts)
+                        throw new SourceUnavailableException(PlexErrors.RateLimited, $"{call.Server.Host} kept answering 429 for {PathOf(call.Relative)}.");
+                    await _retry.Delay(_retry.Wait(attempt, response.Headers.RetryAfter?.Delta), cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+                var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                return new PlexAnswer(response.StatusCode, text);
+            }
+        }
+    }
+
+    /// <summary>A file such as an account picture, at most <paramref name="maxBytes"/>; <c>null</c> on any failure.</summary>
+    public async Task<byte[]?> TryGetBytesAsync(Uri url, int maxBytes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        if (url.Scheme != Uri.UriSchemeHttps)
+            return null;
+        using var client = clients.CreateClient(PlexSource.HttpClientName);
         try
         {
-            response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > maxBytes)
+                return null;
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > maxBytes)
+                    return null;
+                buffer.Write(chunk, 0, read);
+            }
+            return buffer.ToArray();
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"{server.Host} is not reachable.", e);
+            return null;
         }
-        catch (TaskCanceledException e) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"{server.Host} did not answer in time.", e);
-        }
+    }
 
-        using (response)
+    /// <summary><c>MediaContainer</c> of a Plex JSON answer, else <see cref="ImportErrors.SourceBadResponse"/>.</summary>
+    public static JsonElement Container(string text, string relative)
+    {
+        try
         {
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                throw new SourceUnavailableException(ImportErrors.SourceUnauthorized, $"{server.Host} rejected the token for {PathOf(relative)}.");
-            if (!response.IsSuccessStatusCode)
-                throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"{server.Host} answered {(int)response.StatusCode} for {PathOf(relative)}.");
-            return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("MediaContainer", out var container))
+                throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"The server sent no Plex answer for {PathOf(relative)}.");
+            return container.Clone();
         }
+        catch (JsonException e)
+        {
+            throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"The server sent no Plex JSON for {PathOf(relative)}.", e);
+        }
+    }
+
+    /// <summary>Root of a plain JSON answer (plex.tv v2), else <see cref="ImportErrors.SourceBadResponse"/>.</summary>
+    public static JsonElement Root(string text, string relative)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            return doc.RootElement.Clone();
+        }
+        catch (JsonException e)
+        {
+            throw new SourceUnavailableException(ImportErrors.SourceBadResponse, $"plex.tv sent no JSON for {PathOf(relative)}.", e);
+        }
+    }
+
+    /// <summary>Error of a non-success answer: 401/403 → unauthorized, else bad response.</summary>
+    public static SourceUnavailableException Failure(PlexCall call, HttpStatusCode status)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            ? new SourceUnavailableException(ImportErrors.SourceUnauthorized, $"{call.Server.Host} rejected the token for {PathOf(call.Relative)}.")
+            : new SourceUnavailableException(ImportErrors.SourceBadResponse, $"{call.Server.Host} answered {(int)status} for {PathOf(call.Relative)}.");
+    }
+
+    private async Task<string> GetTextAsync(Uri server, string? token, string relative, string accept, CancellationToken cancellationToken, int? start = null, int? size = null)
+    {
+        var call = new PlexCall(HttpMethod.Get, server, relative, token, accept, Start: start, Size: size);
+        var answer = await SendAsync(call, cancellationToken).ConfigureAwait(false);
+        if (!answer.IsSuccess)
+            throw Failure(call, answer.Status);
+        return answer.Body;
     }
 
     private static Uri WithSlash(Uri server) =>
         server.AbsoluteUri.EndsWith('/') ? server : new Uri(server.AbsoluteUri + "/");
 
-    private static string PathOf(string relative) => "/" + relative.Split('?')[0];
+    internal static string PathOf(string relative) => "/" + relative.Split('?')[0];
+}
+
+/// <summary>One request to Plex or plex.tv. Tokens only as header, never in the URL (review M-8).</summary>
+internal sealed record PlexCall(
+    HttpMethod Method,
+    Uri Server,
+    string Relative,
+    string? Token,
+    string Accept = "application/json",
+    string? ClientIdentifier = null,
+    string? JsonBody = null,
+    int? Start = null,
+    int? Size = null);
+
+internal sealed record PlexAnswer(HttpStatusCode Status, string Body)
+{
+    public bool IsSuccess => (int)Status is >= 200 and < 300;
+}
+
+/// <summary>
+/// Backoff on 429 (plex.tv may lock out for long periods, IMPORT "Unofficial Plex endpoints"): <see cref="Attempts"/> tries
+/// in all, waits 2, 4, ... seconds or the shorter <c>Retry-After</c>. Tests replace <see cref="Delay"/>.
+/// </summary>
+public sealed class PlexRetryPolicy
+{
+    public static PlexRetryPolicy Default { get; } = new();
+
+    public int Attempts { get; init; } = 3;
+
+    public TimeSpan MaxWait { get; init; } = TimeSpan.FromSeconds(60);
+
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
+
+    public TimeSpan Wait(int attempt, TimeSpan? retryAfter)
+    {
+        var backoff = TimeSpan.FromSeconds(Math.Pow(2, attempt));
+        var wait = retryAfter is { } after && after > TimeSpan.Zero && after < backoff ? after : backoff;
+        return wait > MaxWait ? MaxWait : wait;
+    }
 }
 
 /// <summary>Lesen der locker typisierten Plex-Antworten (Zahlen mal als Text, mal als Zahl).</summary>

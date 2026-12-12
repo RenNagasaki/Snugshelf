@@ -100,7 +100,7 @@ describe('remainingMinutes', () => {
   });
 });
 
-describe('Form der Startseite fürs Skelett (D128 Stufe 3)', () => {
+describe('Form von „Für dich“ fürs Skelett (D128 Stufe 3)', () => {
   const memory = () => {
     const values = new Map<string, string>();
     return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, v) };

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
+using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
@@ -207,6 +208,137 @@ public sealed class ThemeTests(PostgresFixture postgres)
         var response = await host.Client.GetAsync("/" + url, Ct);
         Assert.Equal("audio/ogg", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(Tune, await response.Content.ReadAsByteArrayAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Movie_theme_comes_from_the_collection_folder_but_never_from_the_library_root(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        var root = host.Folder("movies");
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, root);
+        var collection = Path.Combine(root, "Pirates Collection");
+        Directory.CreateDirectory(Path.Combine(collection, "Pirates (2003)"));
+        Directory.CreateDirectory(Path.Combine(root, "Heat (1995)"));
+        var collectionTheme = Path.Combine(collection, "theme.mp3");
+        await File.WriteAllBytesAsync(collectionTheme, Tune, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(root, "theme.mp3"), Tune, Ct);
+        var pirates = await host.AddItemAsync(library.Id, ItemKind.Movie, "Pirates",
+            file: Path.Combine(collection, "Pirates (2003)", "Pirates (2003).mkv"), folderId: library.Folders[0].Id);
+        var heat = await host.AddItemAsync(library.Id, ItemKind.Movie, "Heat",
+            file: Path.Combine(root, "Heat (1995)", "Heat (1995).mkv"), folderId: library.Folders[0].Id);
+
+        await host.RefreshItemAsync(pirates.Id);
+        await host.RefreshItemAsync(heat.Id);
+
+        Assert.Equal(((ThemeSource?)ThemeSource.Local, collectionTheme), await ThemeAsync(host, pirates.Id));
+        Assert.Equal(((ThemeSource?)null, (string?)null), await ThemeAsync(host, heat.Id));
+        Assert.StartsWith($"api/v1/items/{pirates.Id}/theme?st=",
+            (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{pirates.Id}"))).ThemeUrl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_scan_re_applies_only_the_themes_of_movies_whose_theme_files_changed(DatabaseKind kind)
+    {
+        await using var h = await Scanning.ScanHarness.StartAsync(kind, postgres);
+        var events = new System.Collections.Concurrent.ConcurrentQueue<Snugshelf.Core.Events.ThemeFilesChanged>();
+        using var subscription = h.Host.Services.GetRequiredService<Snugshelf.Core.Events.IEventBus>()
+            .Subscribe<Snugshelf.Core.Events.ThemeFilesChanged>(events.Enqueue);
+        var root = h.Folder("movies");
+        var collection = Path.Combine(root, "Pirates Collection");
+        var piratesFile = Scanning.ScanHarness.Write(collection, "Pirates (2003)/Pirates (2003).mkv");
+        var chestFile = Scanning.ScanHarness.Write(collection, "Dead Mans Chest (2006)/Dead Mans Chest (2006).mkv");
+        var heatFile = Scanning.ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
+        var library = await h.CreateLibraryAsync(Snugshelf.Core.Libraries.LibraryTypeNames.Movies, root);
+        await h.ScanAsync(library.Id);
+        await WaitForRefreshesAsync(h);
+        var (pirates, chest, heat) = (await MovieOfAsync(h, piratesFile), await MovieOfAsync(h, chestFile), await MovieOfAsync(h, heatFile));
+        var refreshJobs = await RefreshJobCountAsync(h);
+        Assert.Empty(events);
+
+        // A new collection theme reaches both movies of the collection, the one in the root reaches nobody.
+        var collectionTheme = Path.Combine(collection, "theme.mp3");
+        await File.WriteAllBytesAsync(collectionTheme, Tune, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(root, "theme.mp3"), Tune, Ct);
+        await h.ScanAsync(library.Id);
+        var added = Assert.Single(events);
+        Assert.Equal(library.Id, added.LibraryId);
+        Assert.Equal(new[] { pirates, chest }.Order(), added.ItemIds.Order());
+        await WaitForThemeAsync(h, pirates, collectionTheme);
+        await WaitForThemeAsync(h, chest, collectionTheme);
+        Assert.Null((await StoredThemeAsync(h, heat)).Path);
+        Assert.Equal(refreshJobs, await RefreshJobCountAsync(h));
+
+        // A partial scan of one movie folder touches only that movie.
+        var chestUpdated = (await StoredThemeAsync(h, chest)).UpdatedAt;
+        var heatTheme = Path.Combine(root, "Heat (1995)", "theme.ogg");
+        await File.WriteAllBytesAsync(heatTheme, Tune, Ct);
+        await h.ScanAsync(library.Id, Path.Combine(root, "Heat (1995)"));
+        Assert.Equal(2, events.Count);
+        Assert.Equal([heat], events.Last().ItemIds);
+        await WaitForThemeAsync(h, heat, heatTheme);
+        Assert.Equal(chestUpdated, (await StoredThemeAsync(h, chest)).UpdatedAt);
+
+        // Nothing changed: no event.
+        await h.ScanAsync(library.Id);
+        Assert.Equal(2, events.Count);
+
+        // Deleting the collection theme clears it on both movies.
+        File.Delete(collectionTheme);
+        await h.ScanAsync(library.Id);
+        Assert.Equal(3, events.Count);
+        Assert.Equal(new[] { pirates, chest }.Order(), events.Last().ItemIds.Order());
+        await WaitForThemeAsync(h, pirates, null);
+        await WaitForThemeAsync(h, chest, null);
+        Assert.Equal(heatTheme, (await StoredThemeAsync(h, heat)).Path);
+        Assert.Equal(refreshJobs, await RefreshJobCountAsync(h));
+    }
+
+    private static async Task<Guid> MovieOfAsync(Scanning.ScanHarness h, string file)
+    {
+        await using var context = await h.ContextAsync();
+        var versionId = await context.MediaFiles.AsNoTracking().Where(f => f.Path == file).Select(f => f.MediaVersionId).SingleAsync(Ct);
+        return await context.MediaVersions.AsNoTracking().Where(v => v.Id == versionId).Select(v => v.ItemId).SingleAsync(Ct);
+    }
+
+    private static async Task<(string? Path, DateTimeOffset? UpdatedAt)> StoredThemeAsync(Scanning.ScanHarness h, Guid itemId)
+    {
+        await using var context = await h.ContextAsync();
+        var row = await context.Items.AsNoTracking().Where(i => i.Id == itemId).Select(i => new { i.ThemePath, i.ThemeUpdatedAt }).SingleAsync(Ct);
+        return (row.ThemePath, row.ThemeUpdatedAt);
+    }
+
+    private static async Task<int> RefreshJobCountAsync(Scanning.ScanHarness h)
+    {
+        await using var context = await h.ContextAsync();
+        return await context.Jobs.CountAsync(j => j.Kind == JobKinds.MetadataRefresh, Ct);
+    }
+
+    private static async Task WaitForRefreshesAsync(Scanning.ScanHarness h)
+    {
+        var deadline = DateTime.UtcNow + ItemHost.Wait;
+        while (true)
+        {
+            await using var context = await h.ContextAsync();
+            if (await context.Jobs.AnyAsync(j => j.Kind == JobKinds.MetadataRefresh, Ct)
+                && !await context.Jobs.AnyAsync(j => j.Kind == JobKinds.MetadataRefresh && (j.State == JobState.Queued || j.State == JobState.Running), Ct))
+                return;
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail("metadata-refresh did not finish\n" + h.Host.Messages);
+            await Task.Delay(20, Ct);
+        }
+    }
+
+    private static async Task WaitForThemeAsync(Scanning.ScanHarness h, Guid itemId, string? expected)
+    {
+        var deadline = DateTime.UtcNow + ItemHost.Wait;
+        while ((await StoredThemeAsync(h, itemId)).Path != expected)
+        {
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail($"Theme of {itemId} is not {expected ?? "empty"}\n{h.Host.Messages}");
+            await Task.Delay(20, Ct);
+        }
     }
 
     private static async Task<(ThemeSource?, string?)> ThemeAsync(ItemHost host, Guid itemId)

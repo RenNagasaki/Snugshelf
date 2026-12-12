@@ -1,4 +1,5 @@
 import type { components } from '../api/schema.gen';
+import { fallbackChannels, outputChannels } from './audioOutput';
 
 export type DeviceProfile = components['schemas']['DeviceProfile'];
 type VideoCodecProfile = components['schemas']['VideoCodecProfile'];
@@ -43,10 +44,12 @@ const h264Levels: readonly (readonly [string, string])[] = [
  * annimmt (HLS über hls.js). MKV meldet kein Browser verlässlich (`video/x-matroska` liefert in Chrome `""`, obwohl es
  * manche Dateien abspielt), MKV geht deshalb immer über Remux. Untertitel: nur WebVTT, Bild-Untertitel brennt der Server ein.
  * Je Video-Codec Profile und höchste Bittiefe (D87), sonst nimmt der Server seine Standard-Tabelle.
- * AAC meldet höchstens 6 Kanäle (Browser mischen herunter, 7.1 wird umkodiert). Keine Bitrate und keine Auflösung:
- * Grenzen setzen Präferenz (`maxQuality`) und Server (`MaxRemoteBitrate`).
+ * Jeder Audio-Codec meldet `maxChannels` = min(Grenze des Codecs, Kanäle des Ausgabegeräts) (D155): AAC und AC-3 höchstens
+ * 6, `outputChannels` aus `audioOutput.ts`, unbekannt oder 0 = 2. So mischt der Server für ein Stereo-Gerät mit seiner
+ * Formel herunter statt der Browser. Keine Bitrate und keine Auflösung: Grenzen setzen Präferenz (`maxQuality`) und
+ * Server (`MaxRemoteBitrate`).
  */
-export function detectDeviceProfile(caps: MediaCapabilities = browserCapabilities()): DeviceProfile {
+export function detectDeviceProfile(caps: MediaCapabilities = browserCapabilities(), channels: number = outputChannels()): DeviceProfile {
   const mse = (type: string) => caps.isTypeSupported?.(type) ?? false;
   const native = (type: string) => (caps.canPlayType?.(type) ?? '') !== '';
   const either = (type: string) => mse(type) || native(type);
@@ -87,14 +90,16 @@ export function detectDeviceProfile(caps: MediaCapabilities = browserCapabilitie
     video.push({ codec: 'vp9', profiles: vp92 ? ['Profile 0', 'Profile 2'] : ['Profile 0'], maxBitDepth: vp92 ? 10 : 8 });
   }
 
+  const output = Number.isFinite(channels) && channels > 0 ? Math.floor(channels) : fallbackChannels;
+  const upTo = (codecLimit?: number) => (codecLimit === undefined ? output : Math.min(codecLimit, output));
   const audio: AudioCodecProfile[] = [];
-  if (either('audio/mp4; codecs="mp4a.40.2"')) audio.push({ codec: 'aac', maxChannels: 6 });
-  if (either('audio/mp4; codecs="opus"') || either('audio/webm; codecs="opus"')) audio.push({ codec: 'opus' });
-  if (either('audio/mp4; codecs="mp4a.69"') || native('audio/mpeg')) audio.push({ codec: 'mp3' });
-  if (either('audio/mp4; codecs="fLaC"') || native('audio/flac')) audio.push({ codec: 'flac' });
-  if (either('audio/mp4; codecs="ac-3"')) audio.push({ codec: 'ac3', maxChannels: 6 });
-  if (either('audio/mp4; codecs="ec-3"')) audio.push({ codec: 'eac3' });
-  if (native('audio/webm; codecs="vorbis"')) audio.push({ codec: 'vorbis' });
+  if (either('audio/mp4; codecs="mp4a.40.2"')) audio.push({ codec: 'aac', maxChannels: upTo(6) });
+  if (either('audio/mp4; codecs="opus"') || either('audio/webm; codecs="opus"')) audio.push({ codec: 'opus', maxChannels: upTo() });
+  if (either('audio/mp4; codecs="mp4a.69"') || native('audio/mpeg')) audio.push({ codec: 'mp3', maxChannels: upTo() });
+  if (either('audio/mp4; codecs="fLaC"') || native('audio/flac')) audio.push({ codec: 'flac', maxChannels: upTo() });
+  if (either('audio/mp4; codecs="ac-3"')) audio.push({ codec: 'ac3', maxChannels: upTo(6) });
+  if (either('audio/mp4; codecs="ec-3"')) audio.push({ codec: 'eac3', maxChannels: upTo() });
+  if (native('audio/webm; codecs="vorbis"')) audio.push({ codec: 'vorbis', maxChannels: upTo() });
 
   return { containers, video, audio, subtitles: { text: ['webvtt'], image: false } };
 }

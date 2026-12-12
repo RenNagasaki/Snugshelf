@@ -53,9 +53,7 @@ export function FillerPresetsPage() {
         lead={t('livetvFiller.lead')}
         actions={
           canCreate ? (
-            <button type="button" onClick={() => { open({ kind: 'new', round: editing?.kind === 'new' ? editing.round + 1 : 0 }); }}>
-              {t('livetvFiller.newPreset')}
-            </button>
+            <IconButton icon="plus" label={t('livetvFiller.newPreset')} onClick={() => { open({ kind: 'new', round: editing?.kind === 'new' ? editing.round + 1 : 0 }); }} />
           ) : undefined
         }
       />
@@ -232,9 +230,7 @@ function PresetEditor({
       {changed && (
         <div className="livetv-preset-changed" role="status">
           <p>{t('livetvFiller.form.changed')}</p>
-          <button type="button" onClick={() => void reload()}>
-            {t('livetvFiller.form.reload')}
-          </button>
+          <IconButton icon="refresh" label={t('livetvFiller.form.reload')} onClick={() => void reload()} />
         </div>
       )}
       <form noValidate onSubmit={submit}>
@@ -352,13 +348,9 @@ function PresetEditor({
         {save.error !== null && serverKey === null && <ErrorText error={save.error} />}
         {status !== null && <Notice>{t(status === 'created' ? 'livetvFiller.form.created' : 'livetvFiller.form.saved')}</Notice>}
         <div className="actions">
-          <button type="submit" className="primary" disabled={save.isPending || !dirty}>
-            {baseline === null ? t('livetvFiller.form.create') : t('livetvFiller.form.save')}
-          </button>
+          <IconButton icon={baseline === null ? 'plus' : 'save'} label={baseline === null ? t('livetvFiller.form.create') : t('livetvFiller.form.save')} submit disabled={save.isPending || !dirty} />
           {conflict && !changed && (
-            <button type="button" onClick={() => void reload()}>
-              {t('livetvFiller.form.reload')}
-            </button>
+            <IconButton icon="refresh" label={t('livetvFiller.form.reload')} onClick={() => void reload()} />
           )}
         </div>
       </form>
@@ -414,9 +406,7 @@ function DeleteConfirm({
         <button type="button" className="danger" disabled={busy} onClick={onConfirm}>
           {t('livetvFiller.form.deleteConfirm')}
         </button>
-        <button type="button" onClick={onCancel}>
-          {t('livetvFiller.form.cancel')}
-        </button>
+        <IconButton icon="cross" label={t('livetvFiller.form.cancel')} onClick={onCancel} />
       </div>
     </div>
   );

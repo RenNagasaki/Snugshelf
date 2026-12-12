@@ -63,11 +63,35 @@ export function arrManaged(libraryId: string, coverage: ArrCoverage | undefined)
 }
 
 /** Typen aus `LibraryTypeNames` (Core). Die API hat keine Liste dazu. */
-export const libraryTypes = ['movies', 'shows', 'clips'] as const;
+export const libraryTypes = ['movies', 'shows', 'clips', 'youtube'] as const;
 
-/** Clips libraries hold filler for Live TV only: no browse, hubs, featured, import, deletion rules or unmatched list. */
+/**
+ * Clips libraries hold filler for Live TV only, YouTube libraries (D155) hold no items: no browse, hubs, featured,
+ * import, deletion rules or unmatched list.
+ */
 export function isBrowsableLibrary(library: Pick<LibraryView, 'type'>): boolean {
+  return library.type !== 'clips' && library.type !== 'youtube';
+}
+
+/** Libraries with an own page in the sidebar: every type except clips (YouTube opens its channel feed). */
+export function hasLibraryPage(library: Pick<LibraryView, 'type'>): boolean {
   return library.type !== 'clips';
+}
+
+/** Libraries without folders and items (D155): no folder field, no scan, refresh or previews. */
+export function hasLibraryFolders(type: string): boolean {
+  return type !== 'youtube';
+}
+
+export type LibraryHome =
+  | { readonly to: '/youtube/$libraryId'; readonly params: { readonly libraryId: string } }
+  | { readonly to: '/library/$id'; readonly params: { readonly id: string } };
+
+/** Where a library opens: its YouTube feed or its library page. */
+export function libraryHome(library: Pick<LibraryView, 'id' | 'type'>): LibraryHome {
+  return library.type === 'youtube'
+    ? { to: '/youtube/$libraryId', params: { libraryId: library.id } }
+    : { to: '/library/$id', params: { id: library.id } };
 }
 
 /** Age stages of `AgeRatingStages.All` (Core). The API has no list for them. */
@@ -153,18 +177,19 @@ export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): Lib
   const changes: Record<string, string | number | undefined> = {
     [orderingKey]: set(draft.episodeOrdering),
     [numberingKey]: set(draft.fileNumbering),
-    [languageKey]: clips || draft.language.trim() === '' ? undefined : draft.language.trim(),
+    [languageKey]: clips || !hasLibraryFolders(draft.type) || draft.language.trim() === '' ? undefined : draft.language.trim(),
     [defaultAgeRatingKey]: clips && draft.defaultAgeRating !== '' ? Number(draft.defaultAgeRating) : undefined,
   };
   const after = Object.fromEntries(
     [...Object.entries(before).filter(([key]) => !(key in changes)), ...Object.entries(changes)].filter(([, value]) => value !== undefined),
   );
+  const folders = hasLibraryFolders(draft.type);
   return {
     name: draft.name.trim(),
     type: draft.type,
-    folders: parseFolders(draft.folders),
+    folders: folders ? parseFolders(draft.folders) : [],
     ratingCountry: country !== '' && country !== baseCountry ? country : null,
-    scanSchedule: draft.scanSchedule.trim() === '' ? null : draft.scanSchedule.trim(),
+    scanSchedule: !folders || draft.scanSchedule.trim() === '' ? null : draft.scanSchedule.trim(),
     // JsonObject erzeugt openapi-typescript als Record<string, never> (Schema ohne properties).
     settings: sameSettings(before, after) ? null : (after as NonNullable<LibraryInput['settings']>),
   };

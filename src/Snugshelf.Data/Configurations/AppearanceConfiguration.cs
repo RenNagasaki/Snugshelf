@@ -15,6 +15,7 @@ internal sealed class AppearanceConfiguration : IEntityTypeConfiguration<Appeara
         builder.Property(a => a.Corners).HasMaxLength(32);
         builder.Property(a => a.Headings).HasMaxLength(32);
         builder.Property(a => a.ServerName).HasMaxLength(AppearanceValues.ServerNameMaxLength);
+        builder.Property(a => a.LogoFile).HasMaxLength(User.MaxAvatarFileLength);
         builder.HasData(new Appearance
         {
             Id = Appearance.SingletonId,

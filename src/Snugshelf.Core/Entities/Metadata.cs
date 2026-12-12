@@ -119,16 +119,42 @@ public enum CreditKind
     Producer,
 }
 
-/// <summary>Eine Sammlung („Der Herr der Ringe – Filmreihe“, NFO <c>&lt;set&gt;</c>, TMDB <c>belongs_to_collection</c>).</summary>
+/// <summary>
+/// Eine Sammlung („Der Herr der Ringe – Filmreihe“, NFO <c>&lt;set&gt;</c>, TMDB <c>belongs_to_collection</c>). Since D155
+/// also manual and smart collections of one library, shared (<see cref="OwnerUserId"/> <c>null</c>) or personal.
+/// <see cref="NameKey"/> and <see cref="TmdbId"/> identify only <see cref="CollectionKind.Tmdb"/> rows.
+/// </summary>
 public sealed class Collection : Entity
 {
     public const int MaxNameLength = 300;
+
+    public const int MaxFilterJsonLength = 8000;
 
     public required string Name { get; set; }
 
     public required string NameKey { get; set; }
 
     public string? TmdbId { get; set; }
+
+    public CollectionKind Kind { get; set; } = CollectionKind.Tmdb;
+
+    /// <summary>Owner of a personal collection, <c>null</c> = shared (or a TMDB/NFO collection).</summary>
+    public Guid? OwnerUserId { get; set; }
+
+    /// <summary>Library of a manual or smart collection, <c>null</c> for TMDB/NFO collections.</summary>
+    public Guid? LibraryId { get; set; }
+
+    /// <summary>Saved grid filter of a smart collection, evaluated at read time.</summary>
+    public string? FilterJson { get; set; }
+
+    public DateTimeOffset? CreatedAt { get; set; }
+}
+
+public enum CollectionKind
+{
+    Tmdb,
+    Manual,
+    Smart,
 }
 
 /// <summary>Zuordnung Item ↔ Sammlung.</summary>
@@ -137,4 +163,10 @@ public sealed class ItemCollection
     public Guid ItemId { get; set; }
 
     public Guid CollectionId { get; set; }
+
+    /// <summary>Order inside a manual collection, ascending, with gaps.</summary>
+    public int? Position { get; set; }
+
+    /// <summary>Who added the item to a manual collection, <c>null</c> for TMDB/NFO links or after that user was deleted.</summary>
+    public Guid? AddedByUserId { get; set; }
 }

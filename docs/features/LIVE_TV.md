@@ -402,7 +402,15 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
     start-past-threshold rule of D28 applies unchanged.
   - A tune-in after the watched threshold does not count as watched (same as resuming a nearly finished item).
   - Watching counts like normal playback (D135 (6)): resume position and watched state of the item are written as
-    for any session.
+    for any session, with the channel rule of D155 below.
+  - **Channel rule (D155 (l), Feedback I, amends D135 (6) and D140):** Live TV never turns a watched item into a partly
+    watched one. For a session with `ChannelId` (live HLS and client stitching alike) `ProgressSink` leaves a watched
+    item's `UserItemState` untouched (no position, no un-watch, no `LastResumedAt`); a started item (not watched,
+    stored position > 0) gets a reported position only when it is greater than the stored one
+    (`ProgressRules.ChannelMovesPosition`); an unwatched item without a stored position is written as before. The
+    `PlayEvent` rule of D140 is unchanged: a channel session that crosses the threshold still writes its one event
+    (on a watched item that only raises the play count; the started item becomes watched as usual). Tests
+    `LiveTv/Stitch/StitchProgressTests`, `LiveTv/Runs/Viewers/LiveProgressTests`, `Streaming.Tests/Progress/ProgressRulesTests`.
 - **Limits:**
   - The viewer's session counts once against the user's `MaxStreams`, with `Mode = Live`. It does not count
     against `MaxTranscodes`, because the transcode is shared.
@@ -461,7 +469,8 @@ Desk study over the code as of 2026-12-01. Code places are relative to `src/`.
   `Role <> 'Preloaded'`, plus `IX_PlaybackSession_PreloadPerDevice` unique on `DeviceId` where
   `EndedAt IS NULL AND Role = 'Preloaded'`. A normal `decide` without `preloadFor` still replaces every open
   session of the device, the preloaded one included.
-- **Progress and limits:** exactly as for normal playback, per item. A tune-in at an offset past the threshold
+- **Progress and limits:** exactly as for normal playback, per item, with the channel rule of D155 (live HLS above):
+  a watched item stays untouched, a started one only moves forward. A tune-in at an offset past the threshold
   does not count as watched. `MaxRemoteBitrate` is applied by the decider as today.
 - **Pause, unplayable programs and track rules:** see "Wave 0e additions" (client stitching pause with the re-tune
   fallback, null-decision rule, channel track rules over the user's track preferences).

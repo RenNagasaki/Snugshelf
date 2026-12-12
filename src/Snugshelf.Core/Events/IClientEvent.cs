@@ -79,4 +79,10 @@ public static class ClientEventTypes
 
     /// <summary>The own home carousel choice changed (D152), other tabs and devices follow. Only the own user.</summary>
     public const string HomeCarousel = "home-carousel";
+
+    /// <summary>The own notification box changed (D155): created, read, read-all or deleted. Only the own user.</summary>
+    public const string Notification = "notification";
+
+    /// <summary>The own notification switches changed (D155), other tabs and devices follow. Only the own user.</summary>
+    public const string NotificationPrefs = "notification-prefs";
 }

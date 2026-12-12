@@ -39,8 +39,12 @@ public sealed class ImportSourceService(
     WatchHistorySources sources,
     ISourceInstanceGuard guard,
     IJobScheduler scheduler,
-    TimeProvider time)
+    TimeProvider time,
+    Watchlists.SourceCapabilities capabilities)
 {
+    /// <summary>Largest account picture taken for an invitation preset (the avatar upload limit is above it).</summary>
+    public const int MaxPictureBytes = 10 * 1024 * 1024;
+
     /// <summary>Allgemeiner Eingabefehler (wie <c>ProblemCodes.BadRequest</c> im Host, D85 Punkt 5).</summary>
     public const string BadRequestCode = "request.invalid";
 
@@ -306,7 +310,7 @@ public sealed class ImportSourceService(
         var read = await ReadAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
         if (read.Error is { } error)
             return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(error.Status, error.Code, error.Message);
-        return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, cancellationToken).ConfigureAwait(false));
+        return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Speichert die genannten Zuordnungen (<c>userId</c> <c>null</c> = überspringen). Nur Accounts, die die Quelle meldet.</summary>
@@ -341,7 +345,7 @@ public sealed class ImportSourceService(
                 db.ImportAccountMaps.Add(new ImportAccountMap { ImportSourceId = id, SourceAccountKey = assignment.SourceAccountKey, UserId = assignment.UserId });
         }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, cancellationToken).ConfigureAwait(false));
+        return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
     }
 
     private sealed record Failure(int Status, string Code, string Message);
@@ -386,10 +390,54 @@ public sealed class ImportSourceService(
         }
     }
 
-    private static async Task<IReadOnlyList<ImportAccountView>> AccountViewsAsync(SnugshelfDbContext db, Guid id, IReadOnlyList<SourceAccount> accounts, CancellationToken cancellationToken)
+    /// <summary>
+    /// "Invite as new user" (D155 (o)): name and picture of an unmapped account for the invitation preset. 404
+    /// <see cref="ImportErrors.AccountNotFound"/> for an account the source does not report, 409
+    /// <see cref="ImportErrors.AccountMapped"/> when it is mapped to a user. The picture is best effort (<c>null</c> on failure).
+    /// </summary>
+    public async Task<ImportResult<AccountInvitationDraft>> PrepareInvitationAsync(Guid id, string accountKey, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var read = await ReadAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
+        if (read.Error is { } error)
+            return ImportResult<AccountInvitationDraft>.Fail(error.Status, error.Code, error.Message);
+        if (read.Accounts!.FirstOrDefault(a => a.Key == accountKey) is not { } account)
+            return ImportResult<AccountInvitationDraft>.Fail(StatusCodes.Status404NotFound, ImportErrors.AccountNotFound, $"The source has no account '{accountKey}'.");
+        if (await db.ImportAccountMaps.AsNoTracking().AnyAsync(m => m.ImportSourceId == id && m.SourceAccountKey == accountKey && m.UserId != null, cancellationToken).ConfigureAwait(false))
+            return ImportResult<AccountInvitationDraft>.Fail(StatusCodes.Status409Conflict, ImportErrors.AccountMapped, "The account is already mapped to a user.");
+        var source = await db.ImportSources.AsNoTracking().SingleAsync(s => s.Id == id, cancellationToken).ConfigureAwait(false);
+        var connection = (await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false))!;
+        var name = account.Name;
+        byte[]? picture = null;
+        if (capabilities.Profiles(source.Type) is { } profiles)
+        {
+            try
+            {
+                if (await profiles.GetAsync(connection, account, cancellationToken).ConfigureAwait(false) is { } profile)
+                {
+                    name = string.IsNullOrWhiteSpace(profile.Name) ? name : profile.Name;
+                    if (profile.Picture is { } url)
+                        picture = await profiles.DownloadPictureAsync(url, MaxPictureBytes, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (SourceUnavailableException)
+            {
+                // The account list answered, only the profile service did not: invite with the account name and no picture.
+            }
+        }
+        name = name.Trim();
+        return ImportResult<AccountInvitationDraft>.Ok(new AccountInvitationDraft(name.Length <= User.MaxNameLength ? name : name[..User.MaxNameLength], picture));
+    }
+
+    private static async Task<IReadOnlyList<ImportAccountView>> AccountViewsAsync(
+        SnugshelfDbContext db, Guid id, IReadOnlyList<SourceAccount> accounts, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var maps = await db.ImportAccountMaps.AsNoTracking().Where(m => m.ImportSourceId == id)
             .ToDictionaryAsync(m => m.SourceAccountKey, m => m.UserId, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+        var invitations = (await db.Invitations.AsNoTracking().Where(i => i.ImportSourceId == id && i.UsedAt == null && i.SourceAccountKey != null)
+                .Select(i => new { i.SourceAccountKey, i.ExpiresAt, i.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .GroupBy(i => i.SourceAccountKey!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.CreatedAt).First().ExpiresAt, StringComparer.Ordinal);
         var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem).Select(u => new { u.Id, u.NameKey, u.Email })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return
@@ -401,7 +449,9 @@ public sealed class ImportSourceService(
                     || (!string.IsNullOrWhiteSpace(a.Email) && string.Equals(u.Email, a.Email.Trim(), StringComparison.OrdinalIgnoreCase)))
                     .Select(u => u.Id).Distinct().ToList();
                 var mapped = maps.TryGetValue(a.Key, out var userId);
-                return new ImportAccountView(a.Key, a.Name, a.Access, mapped, mapped ? userId : null, candidates.Count == 1 ? candidates[0] : null);
+                DateTimeOffset? invitation = !(mapped && userId is not null) && invitations.TryGetValue(a.Key, out var expires) ? expires : null;
+                var state = invitation is null ? ImportInvitationState.None : invitation > now ? ImportInvitationState.Pending : ImportInvitationState.Expired;
+                return new ImportAccountView(a.Key, a.Name, a.Access, mapped, mapped ? userId : null, candidates.Count == 1 ? candidates[0] : null, state, invitation);
             }),
         ];
     }
@@ -465,6 +515,8 @@ public sealed class ImportSourceService(
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown library in the mapping.");
         if (types.Contains(LibraryTypeNames.Clips))
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.");
+        if (types.Contains(LibraryTypeNames.YouTube))
+            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A YouTube library cannot receive imported history.");
         var existing = await db.ImportSourceLibraries.Where(l => l.ImportSourceId == sourceId).ToListAsync(cancellationToken).ConfigureAwait(false);
         db.ImportSourceLibraries.RemoveRange(existing.Where(e => !libraries.Any(l => l.SourceLibraryKey == e.SourceLibraryKey)));
         foreach (var library in libraries)

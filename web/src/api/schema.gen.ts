@@ -74,7 +74,7 @@ export interface paths {
         };
         /**
          * Settings of the server that admins change at runtime.
-         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once, featuredLibraryIds limits the featured hub to these libraries (empty = all); it is the default set of both carousel modes, a user's own homeCarousel.libraryIds (D152) overrides it for that user. liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
+         * @description metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once (movies never download: they play a local theme.mp3, theme.m4a or theme.ogg in the movie folder or its collection folder, not in a library root folder, picked up by the next scan), featuredLibraryIds limits the featured hub to these libraries (empty = all); it is the default set of both carousel modes, a user's own homeCarousel.libraryIds (D152) overrides it for that user. liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.
          */
         get: operations["getServerSettings"];
         /**
@@ -153,6 +153,8 @@ export interface paths {
          *     - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
          *     - `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.
          *     - `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.
+         *     - `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.
+         *     - `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.
          */
         get: operations["getEvents"];
         put?: never;
@@ -285,8 +287,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Start page hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.
-         * @description The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code.
+         * For you hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.
+         * @description The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code. libraryId (library Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while one visible episode is unwatched); watchlist ignores libraryId.
          */
         get: operations["getHome"];
         put?: never;
@@ -761,6 +763,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete any review (admins).
+         * @description 404 review.not_found: unknown review.
+         */
+        delete: operations["deleteItemReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A user's avatar image. Use avatarUrl (v and st, image window), no header. Cache-Control: private, max-age=31536000, immutable.
+         * @description 404 avatar.not_found: no avatar, another version, an invalid or expired signature or a missing file; clients fall back to the initials.
+         */
+        get: operations["getUserAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/libraries/{id}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collections of a library, by name: TMDB/NFO collections with a title the user sees there, the library's shared collections and the user's own personal ones (manual or smart). itemCount and preview (up to 4 cards) count only titles the user sees.
+         * @description itemId: manual collections report containsItem for that title. 404 library.not_found (unknown, not accessible or being deleted).
+         */
+        get: operations["listLibraryCollections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/libraries/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People credited on movies and shows of the library the user sees, for the person filter (D155): query (2 to 100 characters, every word starts a word of the name) or ids (up to 10, the people of chosen filter chips). role = cast|director (none = either). itemCount = titles in that role, most first; limit 1 to 50 (default 20).
+         * @description 400 item.field_invalid (no query and no ids, query length, unknown role, too many ids). 404 library.not_found.
+         */
+        get: operations["listLibraryPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surprise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One random visible movie or show matching the filters as an item card, 204 when none matches.
+         * @description Candidates are the visible movies and the shows with a visible episode of the caller's home libraries (no clips or YouTube libraries); libraryId limits them to one library (an invisible one gives 204). genre matches like the grid filter; maxRuntime (1 to 1440 minutes) compares a movie's runtime (or its longest version) and a show's episode runtime (lower median of its visible episodes); maxAgeRating (0, 6, 12, 16, 18) compares the effective age rating; unwatched=true keeps titles the caller has not watched (a show while one visible episode is unwatched); minRating (0 to 10) compares rating / 10. A set limit drops titles without that value. seed (any int32) makes the pick repeatable while the candidates stay the same, without it the server draws one. 400 item.field_invalid for a value out of range; a value of the wrong type gets the framework's 400 without code.
+         */
+        get: operations["getSurprise"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin content overview (D155): movies and shows that are not removed, of one library (libraryId) or of all, with poster, title, year, match state, TMDB id and added date. Fix a row with POST /items/{id}/match.
+         * @description matchState: unmatched (no tmdb, imdb or tvdb id), matched (id from the scan or the refresh), manual (fix-match, external ids locked). query searches the folded titles (title, original and sort title). unmatched=true keeps only unmatched rows. sort = title|year|matchState|tmdbId|addedAt (default title), desc; rows without a value come last in both directions. page from 1, pageSize 1 to 200 (default 50); total counts every matching row. 400 item.field_invalid. 404 library.not_found.
+         */
+        get: operations["listAdminContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -852,6 +974,26 @@ export interface paths {
          * @description 400 auth.code_invalid: unknown, expired or already used. A disabled user stays disabled.
          */
         post: operations["redeemResetCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invite/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview an open invitation for the redeem form: the preset name and whether a preset picture waits (D155 (o)).
+         * @description The code travels in the body, never in the path. 400 auth.code_invalid: unknown, expired, already used or missing. Throttled like redeeming: a refused preview counts as a failed attempt.
+         */
+        post: operations["previewInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1481,7 +1623,7 @@ export interface paths {
         };
         /**
          * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).
-         * @description Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).
+         * @description Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).
          */
         get: operations["listItems"];
         put?: never;
@@ -1499,7 +1641,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems. */
+        /**
+         * Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.
+         * @description collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.
+         */
         get: operations["getItemFacets"];
         put?: never;
         post?: never;
@@ -1623,6 +1768,26 @@ export interface paths {
          * @description 401 media.token_invalid (also after the best version changed: fetch fresh URLs), media.token_expired. 404 item.not_found.
          */
         get: operations["getItemPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/extras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TMDB extras of a movie or show for its detail page (D155): trailers, gallery and the TMDB rating through the item's TMDB id.
+         * @description trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from TMDB. Empty (200) for seasons and episodes, without a TMDB id, without a TMDB key or when TMDB fails. TMDB data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).
+         */
+        get: operations["getItemExtras"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1899,8 +2064,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated, kind = show|movie (anime only, default show), page 1 to 500.
-         * @description Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user and from titles a Sonarr/Radarr instance with a request target already holds (monitored or complete, matched by TMDB id), downloading with progress from the *arr queue of a request or a held title. Lists are cached for 30 minutes. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).
+         * A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated|onTheAir|airingToday|currentSeason, kind = show|movie (anime only, default show), page 1 to 500.
+         * @description Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user and from titles a Sonarr/Radarr instance with a request target already holds (monitored or complete, matched by TMDB id), downloading with progress from the *arr queue of a request or a held title. Lists are cached for 30 minutes. onTheAir (TMDB tv/on_the_air, also what nowPlaying means for shows) and airingToday (tv/airing_today in Server:TimeZone) exist for shows and for anime with kind show (TMDB discover/tv with the anime filter: an episode within the next 7 days, or an episode on today's date in Server:TimeZone), otherwise the page is empty. currentSeason exists only for anime: the AniList current season (December counts as WINTER of the next year) by popularity, matched to TMDB through the Fribb/anime-lists mapping, else by a TMDB search for the English or romaji title with the exact start year; unmatched titles are left out, duplicates merged; one page, cached for 6 hours; AniList refusing (429) or unreachable gives 503 metadata.provider_unavailable. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).
          */
         get: operations["discover"];
         put?: never;
@@ -1940,7 +2105,7 @@ export interface paths {
         };
         /**
          * The Discover detail page of a TMDB title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.
-         * @description kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers, official first, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.
+         * @description kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.
          */
         get: operations["discoverTitleDetails"];
         put?: never;
@@ -2466,6 +2631,23 @@ export interface paths {
         /** Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived. */
         put: operations["updateImportAccounts"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import/sources/{id}/accounts/{accountKey}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invite a new user for an unmapped account (D155 (o)): an invitation with role user, the account's name and picture as preset and the account, which the redemption maps to the new user. The import never creates users itself. 404 import.account_not_found, 409 import.account_mapped, 409 import.source_archived. */
+        post: operations["inviteImportAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3390,6 +3572,647 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reviews of a movie or show, newest first, each with the author, the author's own rating (0 to 100) and the dates. canWrite = the caller may write a review (not a guest, not disabled).
+         * @description 404 item.not_found: unknown or not visible. 400 review.kind_unsupported: not a movie or show.
+         */
+        get: operations["listItemReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/reviews/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write or replace the own review of a movie or show. The text is trimmed and holds 1 to 4000 characters.
+         * @description 400 review.text_invalid: empty or too long. 400 review.kind_unsupported: not a movie or show. 403 review.forbidden: guests and disabled users. 404 item.not_found: unknown or not visible.
+         */
+        put: operations["saveOwnItemReview"];
+        post?: never;
+        /**
+         * Delete the own review of a title.
+         * @description 404 review.not_found: no own review. 404 item.not_found: unknown or not visible.
+         */
+        delete: operations["deleteOwnItemReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recommendations/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users the caller can recommend a title to, by name: active users except the caller who can see it. For a library item (itemId) they must see a library item of that title, for a Discover title (kind, tmdbId) its age rating must fit them. alreadyRecommended = the caller's earlier recommendation to that user is still open.
+         * @description 400 request.invalid: neither itemId nor kind and tmdbId. 400 discover.id_invalid: bad kind or tmdbId. 400 recommendation.no_tmdb_id: the item has no TMDB id. 400 recommendation.kind_unsupported: not a movie or show. 404 item.not_found, 404 discover.not_found: unknown or not visible. 503 metadata.provider_unavailable: TMDB cannot be reached.
+         */
+        get: operations["listRecommendationRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's open recommendations, newest first, at most 100: only titles the caller can still see, as the visible library item (item) when there is one, else as the Discover title within the caller's age rating. libraryId = only titles whose visible library item stands in that library. */
+        get: operations["listRecommendations"];
+        put?: never;
+        /**
+         * Recommend a library item or a Discover title to 1 to 50 users with an optional note (trimmed, at most 500 characters). One result per distinct user: code null = sent (recommendationId), recommendation.recipient_invalid = unknown, the caller or cannot see the title, recommendation.duplicate = the caller's earlier recommendation of this title to that user is still open. Each recipient gets a notification of kind recommendation.
+         * @description 400 request.invalid: neither itemId nor kind and tmdbId. 400 recommendation.targets_invalid: no users or too many. 400 recommendation.note_invalid: note too long. 400 discover.id_invalid, 400 recommendation.no_tmdb_id, 400 recommendation.kind_unsupported, 404 item.not_found, 404 discover.not_found, 503 metadata.provider_unavailable as for the recipients.
+         */
+        post: operations["sendRecommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recommendations/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss an own recommendation; it no longer shows, and its sender may recommend the title again.
+         * @description 404 recommendation.not_found: unknown or not addressed to the caller.
+         */
+        post: operations["dismissRecommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate.
+         * @description 400 request.invalid: before is not a cursor of this list, limit outside 1 to 100.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one own notification read. The event notification (change read) reaches the user's other clients.
+         * @description 404 notification.not_found: unknown, foreign or deleted.
+         */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every own notification read (event notification, change read-all, when something changed). */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one own notification. It stays deleted: the same event never creates it again (event notification, change deleted).
+         * @description 404 notification.not_found: unknown, foreign or already deleted.
+         */
+        delete: operations["deleteNotification"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/notification-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The own notification switches: off = the kinds switched off, kinds = every kind there is. */
+        get: operations["getOwnNotificationPrefs"];
+        /**
+         * Replace the own notification switches with the kinds to switch off (empty = all on). A kind switched off creates no new notifications; existing ones stay. The event notification-prefs carries the stored list to the user's other clients.
+         * @description 400 request.invalid: missing body or list, an unknown kind or a kind twice.
+         */
+        put: operations["setOwnNotificationPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the own avatar: the upload is cropped (square, +-1 px) and scaled to 512x512; an animation stays animated (animated WebP, or GIF when the server's FFmpeg has no animated WebP encoder), a still image becomes WebP. Returns the signed avatarUrl.
+         * @description 413 avatar.too_large (over 10 MiB). 415 avatar.unsupported_type (not GIF, PNG or JPEG by its magic bytes; WebP is refused). 422 avatar.dimensions_too_large (a side over 4096 px), avatar.too_many_frames (over 600 frames or width x height x frames over 2.5e9), avatar.unreadable (FFmpeg cannot read the file). 400 avatar.crop_invalid (crop outside the image or only part of x, y, width, height), avatar.aspect_invalid. 503 avatar.busy (another upload is being processed, Retry-After). Every user's avatarUrl is in GET /users/me, the users list and user detail.
+         */
+        put: operations["setOwnAvatar"];
+        post?: never;
+        /** Remove the own avatar; clients show the initials again. */
+        delete: operations["deleteOwnAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appearance/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The server logo image, readable without sign-in. Use logoUrl from GET /appearance (v = version). Cache-Control: public, max-age=31536000, immutable.
+         * @description 404 avatar.not_found: no logo, another version or a missing file; clients show the product mark.
+         */
+        get: operations["getServerLogo"];
+        /**
+         * Replace the server logo shown top left and on the sign-in page: the upload is cropped (aspect 1:1 to 4:1) and scaled to a height of 128 px, animation kept like avatars. Returns the appearance with logoUrl and logoAspect.
+         * @description 413 avatar.too_large (over 10 MiB). 415 avatar.unsupported_type (not GIF, PNG or JPEG by its magic bytes; WebP is refused). 422 avatar.dimensions_too_large (a side over 4096 px), avatar.too_many_frames (over 600 frames or width x height x frames over 2.5e9), avatar.unreadable (FFmpeg cannot read the file). 400 avatar.crop_invalid (crop outside the image or only part of x, y, width, height), avatar.aspect_invalid. 503 avatar.busy (another upload is being processed, Retry-After).
+         */
+        put: operations["setServerLogo"];
+        post?: never;
+        /** Remove the server logo; clients show the product mark again. Returns the appearance. */
+        delete: operations["deleteServerLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A collection with a page of the titles the user sees, in the collection's order (manual: as arranged, TMDB/NFO: by year, smart: by title, its filter evaluated now). cursor from nextCursor, limit 1 to 500 (default 100). libraryId narrows a TMDB/NFO collection to one library.
+         * @description 400 item.cursor_invalid. 404 collection.not_found (unknown, another user's personal collection, a library without access, or a TMDB/NFO collection without a visible title).
+         */
+        get: operations["getCollection"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a manual or smart collection; the titles stay on the shelf.
+         * @description 403 collection.forbidden. 404 collection.not_found. 409 collection.read_only (TMDB/NFO).
+         */
+        delete: operations["deleteCollection"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a collection or replace the filter of a smart one; missing fields stay. Personal collections by their owner, shared ones by admins.
+         * @description 400 collection.name_invalid, collection.filter_invalid, collection.kind_invalid (filter on a manual collection). 403 collection.forbidden. 404 collection.not_found. 409 collection.read_only (TMDB/NFO).
+         */
+        patch: operations["updateCollection"];
+        trace?: never;
+    };
+    "/api/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a manual or smart collection in a movie or show library. shared = true (admins only) makes it visible to everyone with access to the library, else it is personal and only its owner sees it. name 1 to 300 characters after trimming. A smart collection needs filter (genre, yearFrom, yearTo, resolution, personIds with role; at least one); a manual one takes optional itemIds as first titles.
+         * @description 400 collection.name_invalid, collection.kind_invalid, collection.filter_invalid, collection.library_invalid, collection.wrong_library, collection.item_invalid, collection.too_large (more than 1000 titles). 403 collection.forbidden (shared without admin, guests). 404 library.not_found, item.not_found.
+         */
+        post: operations["createCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the titles of a manual collection, in this order: remove takes titles out (unknown ones ignored), add appends movies and shows of the collection's library (present ones stay), order is the new order of every title you see afterwards (titles you cannot see keep their places). Returns the collection.
+         * @description 400 collection.wrong_library (a title of another library), collection.item_invalid (not a movie or show), collection.order_invalid, collection.too_large. 403 collection.forbidden. 404 collection.not_found, item.not_found. 409 collection.read_only (TMDB/NFO), collection.not_manual (smart), collection.conflict (concurrent change).
+         */
+        put: operations["changeCollectionItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google OAuth client id, whether a client secret and a YouTube Data API key are stored (never their values), and the redirect URI to register for the client (scheme and host of this request plus Http:BaseUrl; Google accepts only https except for localhost). */
+        get: operations["getYouTubeSettings"];
+        /**
+         * Store the OAuth client and the Data API key. Per field: missing or null keeps the stored value, an empty string removes it. Secret and key are write-only and encrypted; GET /server-settings never returns them. With client id and secret users can import their subscriptions once; with the key they can follow by @handle.
+         * @description 400 youtube.settings_invalid: whitespace or control characters, client id over 300 or secret/key over 500 characters.
+         */
+        put: operations["setYouTubeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A YouTube library the caller can see: name, handlesSupported (a Data API key is stored) and importAvailable (an OAuth client is stored).
+         * @description 404 library.not_found: unknown, not a YouTube library, being deleted or without access.
+         */
+        get: operations["getYouTubeLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The channels the caller follows in this library, by title. feedFailing: the last three feed fetches failed. */
+        get: operations["listYouTubeChannels"];
+        put?: never;
+        /**
+         * Follow 1 to 100 channels: https://www.youtube.com/channel/UC..., UC... or (only with the stored Data API key) @handle and https://www.youtube.com/@handle. One result per input: channel, or code youtube.channel_invalid, youtube.handle_needs_key, youtube.channel_not_found, youtube.unreachable, youtube.api_key_rejected or youtube.follow_limit (at most 2000 per library). Following again is no error. A channel new to the server is fetched once; its current videos notify nobody.
+         * @description 400 youtube.channel_invalid: no list or more than 100 entries. 404 library.not_found.
+         */
+        post: operations["followYouTubeChannels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop following a channel (by its UC... id) in this library; the caller's notifications of its videos in this library go too.
+         * @description 404 youtube.not_following or library.not_found.
+         */
+        delete: operations["unfollowYouTubeChannel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Videos of the followed channels (channel = one UC... id), newest first, with the caller's watched flag and position. before = nextBefore of the previous page, limit 1 to 100 (default 30). Videos the feed has not listed for 30 days are deleted.
+         * @description 400 youtube.cursor_invalid: before is not a cursor of this list or limit is out of range.
+         */
+        get: operations["listYouTubeVideos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/videos/{videoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One video of a followed channel with the caller's state.
+         * @description 404 youtube.video_not_found: unknown, deleted or of a channel the caller does not follow here.
+         */
+        get: operations["getYouTubeVideo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/videos/{videoId}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set watched (true = watched now, false = not watched) and/or the position in seconds (0 to 604800). Missing fields stay. Clients mark watched at 90 % of the duration.
+         * @description 400 youtube.state_invalid: neither field or the position out of range. 404 youtube.video_not_found.
+         */
+        put: operations["setYouTubeVideoState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/videos/{videoId}/unavailable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report that the embedded player says the video is removed or private (player error 100); the feed then lists it as unavailable.
+         * @description 404 youtube.video_not_found.
+         */
+        post: operations["markYouTubeVideoUnavailable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start the one-time subscription import: returns the Google sign-in URL (scope youtube.readonly, PKCE, state valid 10 minutes). After the sign-in Google calls the callback, which redirects to /youtube/{libraryId}?import=<id> of the WebUI (or ?importError=<code>).
+         * @description 404 library.not_found. 409 youtube.oauth_not_configured: no OAuth client stored.
+         */
+        get: operations["startYouTubeOAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Redirect target of the Google sign-in (anonymous). Takes the state once, exchanges the code, reads the subscriptions, discards the token and redirects (302) to the library page with a one-time import id valid 10 minutes; errors redirect with importError (youtube.oauth_denied, youtube.oauth_failed, youtube.oauth_not_configured).
+         * @description 400 youtube.oauth_state_invalid: unknown, used or expired state.
+         */
+        get: operations["youTubeOAuthCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/oauth/import/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The subscription list of a finished sign-in, once and only for the user who started it. Follow the chosen channels with followYouTubeChannels.
+         * @description 404 youtube.import_not_found: unknown, foreign, already taken or expired.
+         */
+        get: operations["takeYouTubeImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/self-import/{type}/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 plex.rate_limited. */
+        post: operations["createSelfImportPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/self-import/{type}/pins/{pinId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 plex.session_not_found for an unknown or foreign PIN. */
+        get: operations["checkSelfImportPin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/self-import/{type}/sessions/{session}/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 plex.token_expired. */
+        get: operations["listSelfImportServers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/self-import/{type}/sessions/{session}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget the sign-in before it expires. */
+        delete: operations["forgetSelfImportSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/self-import/{type}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part). */
+        post: operations["startSelfImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/self-import/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of an own self-import job with its counters (self.*); the job fails with plex.token_expired after a restart, plex.rate_limited, plex.server_not_configured, plex.account_mapped_elsewhere, plex.account_skipped or plex.account_not_on_server. 404 jobs.not_found for any other job. */
+        get: operations["getSelfImportJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3429,6 +4252,30 @@ export interface components {
         };
         /** @enum {unknown} */
         AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
+        AdminContentPage: {
+            items: components["schemas"]["AdminContentRow"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+        };
+        AdminContentRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            libraryId: string;
+            kind: components["schemas"]["ItemKind"];
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            poster: null | components["schemas"]["ItemImageView"];
+            matchState: components["schemas"]["AdminMatchState"];
+            tmdbId: null | string;
+            /** Format: date-time */
+            addedAt: string;
+        };
         AdminDeviceView: {
             /** Format: uuid */
             id: string;
@@ -3448,6 +4295,8 @@ export interface components {
             apiKeyId: null | string;
             apiKeyDeleted: boolean;
         };
+        /** @enum {unknown} */
+        AdminMatchState: "unmatched" | "matched" | "manual";
         /** @enum {unknown} */
         AdminNoticeSeverity: "info" | "warning" | "error";
         AdminNoticeView: {
@@ -3507,6 +4356,9 @@ export interface components {
             homeHero: boolean;
             /** Format: date-time */
             updatedAt: null | string;
+            logoUrl?: null | string;
+            /** Format: double */
+            logoAspect?: null | number | string;
         };
         ArrInstanceCreated: {
             instance: components["schemas"]["ArrInstanceView"];
@@ -4102,6 +4954,48 @@ export interface components {
             /** Format: date-time */
             addedAt: string;
         };
+        CollectionCreate: {
+            /** Format: uuid */
+            libraryId: null | string;
+            name: null | string;
+            kind: null | components["schemas"]["CollectionKind"];
+            shared?: null | boolean;
+            filter?: null | components["schemas"]["SmartCollectionFilter"];
+            itemIds?: null | string[];
+        };
+        CollectionItemsChange: {
+            add?: null | string[];
+            remove?: null | string[];
+            order?: null | string[];
+        };
+        /** @enum {unknown} */
+        CollectionKind: "tmdb" | "manual" | "smart";
+        CollectionPage: {
+            collection: components["schemas"]["CollectionView"];
+            items: components["schemas"]["ItemCard"][];
+            nextCursor: null | string;
+        };
+        CollectionPatch: {
+            name?: null | string;
+            filter?: null | components["schemas"]["SmartCollectionFilter"];
+        };
+        CollectionView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["CollectionKind"];
+            shared: boolean;
+            /** Format: uuid */
+            libraryId: null | string;
+            canEdit: boolean;
+            /** Format: int32 */
+            itemCount: number | string;
+            preview: components["schemas"]["ItemCard"][];
+            filter?: null | components["schemas"]["SmartCollectionFilter"];
+            containsItem?: null | boolean;
+            /** Format: date-time */
+            createdAt?: null | string;
+        };
         CreateApiKeyRequest: {
             name: null | string;
         };
@@ -4433,6 +5327,8 @@ export interface components {
         HomeView: {
             hubs: components["schemas"]["HomeHubView"][];
         };
+        /** Format: binary */
+        IFormFile: string;
         /** @enum {unknown} */
         ImageKind: "poster" | "backdrop" | "logo" | "thumb";
         ImageSignRequest: {
@@ -4455,6 +5351,9 @@ export interface components {
             userId: null | string;
             /** Format: uuid */
             suggestedUserId: null | string;
+            invitation?: components["schemas"]["ImportInvitationState"];
+            /** Format: date-time */
+            invitationExpiresAt?: null | string;
         };
         ImportedSourceState: {
             watched: boolean;
@@ -4469,6 +5368,11 @@ export interface components {
             /** Format: int32 */
             rating: null | number | string;
         };
+        /**
+         * @default none
+         * @enum {unknown}
+         */
+        ImportInvitationState: "none" | "pending" | "expired";
         /** @enum {unknown} */
         ImportMatchedBy: "auto" | "manual";
         /** @enum {unknown} */
@@ -4478,6 +5382,8 @@ export interface components {
             importSourceId: string;
             /** @default true */
             dryRun: boolean;
+            /** @default true */
+            watchlist: boolean;
         };
         ImportRunLibraryReport: {
             sourceLibraryKey: string;
@@ -4510,6 +5416,7 @@ export interface components {
             accountNames: {
                 [key: string]: string;
             };
+            watchlist?: null | components["schemas"]["ImportRunWatchlistReport"];
         };
         /** @enum {unknown} */
         ImportRunStatus: "running" | "succeeded" | "failed";
@@ -4558,6 +5465,26 @@ export interface components {
             /** Format: date-time */
             finishedAt: null | string;
             report: null | components["schemas"]["ImportRunReport"];
+        };
+        ImportRunWatchlistReport: {
+            /** Format: int64 */
+            onShelf: number | string;
+            /** Format: int64 */
+            wishes: number | string;
+            /** Format: int64 */
+            unchanged: number | string;
+            privateAccounts: string[];
+            skipped: components["schemas"]["ImportRunWatchlistSkipped"][];
+            /** Format: int64 */
+            skippedCount: number | string;
+            error: null | string;
+        };
+        ImportRunWatchlistSkipped: {
+            sourceAccountKey: string;
+            title: string;
+            /** Format: int32 */
+            year: null | number | string;
+            kind: components["schemas"]["DiscoverKind"];
         };
         ImportSourceCreate: {
             type: string;
@@ -4662,6 +5589,13 @@ export interface components {
             role: string;
             isGuest: boolean;
         };
+        InvitePreview: {
+            presetName: null | string;
+            hasAvatar: boolean;
+        };
+        InvitePreviewRequest: {
+            code: null | string;
+        };
         InviteRedeemRequest: {
             code: null | string;
             username: null | string;
@@ -4713,6 +5647,14 @@ export interface components {
             personId: string;
             photoUrl: null | string;
         };
+        ItemExtrasView: {
+            trailers: components["schemas"]["DiscoverVideoView"][];
+            gallery: components["schemas"]["DiscoverImageView"][];
+            /** Format: int32 */
+            rating: null | number | string;
+            /** Format: int32 */
+            voteCount: number | string;
+        };
         ItemFacets: {
             /** Format: int32 */
             total: number | string;
@@ -4757,6 +5699,22 @@ export interface components {
             unlock: null | string[];
             /** Format: int64 */
             version: null | number | string;
+        };
+        ItemReviewList: {
+            items: components["schemas"]["ItemReviewView"][];
+            canWrite: boolean;
+        };
+        ItemReviewView: {
+            /** Format: uuid */
+            id: string;
+            author: components["schemas"]["UserBrief"];
+            text: string;
+            /** Format: int32 */
+            rating: null | number | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         ItemView: {
             /** Format: uuid */
@@ -5027,6 +5985,40 @@ export interface components {
         };
         /** @enum {unknown} */
         MidRollMode: "chapters" | "interval" | null;
+        NotificationPage: {
+            items: components["schemas"]["NotificationView"][];
+            /** Format: int32 */
+            unread: number | string;
+            nextBefore: null | string;
+        };
+        NotificationPrefsInput: {
+            off: null | string[];
+        };
+        NotificationPrefsView: {
+            off: string[];
+            kinds: string[];
+        };
+        NotificationTargetView: {
+            /** Format: uuid */
+            itemId: null | string;
+            /** Format: uuid */
+            libraryId: null | string;
+            kind: null | components["schemas"]["DiscoverKind"];
+            tmdbId: null | string;
+        };
+        NotificationView: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: date-time */
+            createdAt: string;
+            read: boolean;
+            title: null | string;
+            target: components["schemas"]["NotificationTargetView"];
+            details: {
+                [key: string]: string;
+            };
+        };
         NowView: {
             /** Format: date-time */
             serverTime: string;
@@ -5034,6 +6026,9 @@ export interface components {
             /** Format: int64 */
             offsetMs: number | string;
             next: null | components["schemas"]["ProgramView"];
+        };
+        OwnAvatarView: {
+            avatarUrl: null | string;
         };
         OwnUserUpdateRequest: {
             playbackPrefs: null | components["schemas"]["PlaybackPrefs"];
@@ -5179,6 +6174,40 @@ export interface components {
         };
         RatingCountryView: {
             code: string;
+        };
+        RecommendationInput: {
+            /** Format: uuid */
+            itemId: null | string;
+            kind: null | string;
+            tmdbId: null | string;
+            userIds: null | string[];
+            note: null | string;
+        };
+        RecommendationRecipientView: {
+            user: components["schemas"]["UserBrief"];
+            alreadyRecommended: boolean;
+        };
+        RecommendationSendResult: {
+            /** Format: uuid */
+            userId: string;
+            code: null | string;
+            /** Format: uuid */
+            recommendationId: null | string;
+        };
+        RecommendationSendView: {
+            results: components["schemas"]["RecommendationSendResult"][];
+        };
+        RecommendationView: {
+            /** Format: uuid */
+            id: string;
+            from: components["schemas"]["UserBrief"];
+            note: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            kind: components["schemas"]["DiscoverKind"];
+            tmdbId: string;
+            item: null | components["schemas"]["ItemCard"];
+            title: null | components["schemas"]["DiscoverEntry"];
         };
         RefreshRequest: {
             refreshToken: null | string;
@@ -5337,6 +6366,9 @@ export interface components {
             gpuUnavailable: null | string;
             samples: components["schemas"]["ResourceSample"][];
         };
+        ReviewInput: {
+            text: null | string;
+        };
         RotateKeysRequest: {
             password: null | string;
             revokeLogins: null | boolean;
@@ -5394,6 +6426,49 @@ export interface components {
             items: components["schemas"]["ItemCard"][];
             episodes: components["schemas"]["ItemCard"][];
             people: components["schemas"]["PersonHit"][];
+        };
+        SelfImportJobView: {
+            /** Format: uuid */
+            jobId: string;
+            state: components["schemas"]["JobState"];
+            errorCode: null | string;
+            result: {
+                [key: string]: number | string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+        };
+        /** @enum {unknown} */
+        SelfImportPart: "watchlist" | "playlists" | "watched" | "ratings";
+        /** @enum {unknown} */
+        SelfImportPinState: "pending" | "signedIn" | "expired";
+        SelfImportPinStatus: {
+            state: components["schemas"]["SelfImportPinState"];
+            session: null | string;
+            accountName: null | string;
+        };
+        SelfImportPinView: {
+            pinId: string;
+            code: string;
+            /** Format: uri */
+            authUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        SelfImportServerView: {
+            machineIdentifier: string;
+            name: string;
+            owned: boolean;
+            configured: boolean;
+            /** Format: uuid */
+            importSourceId: null | string;
+        };
+        SelfImportStart: {
+            session: null | string;
+            parts: null | components["schemas"]["SelfImportPart"][];
+            machineIdentifier: null | string;
         };
         ServerSettingsUpdate: {
             metadataLanguage: string;
@@ -5461,6 +6536,16 @@ export interface components {
             /** Format: uuid */
             id: string;
             url: string;
+        };
+        SmartCollectionFilter: {
+            genre?: null | string;
+            /** Format: int32 */
+            yearFrom?: null | number | string;
+            /** Format: int32 */
+            yearTo?: null | number | string;
+            resolution?: null | string;
+            personIds?: null | string[];
+            role?: null | string;
         };
         /** @enum {unknown} */
         SourceAccountAccess: "full" | "historyOnly" | "unavailable";
@@ -5587,6 +6672,12 @@ export interface components {
             restoredAt: null | string;
             /** Format: date-time */
             purgedAt: null | string;
+        };
+        UserBrief: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            avatarUrl: null | string;
         };
         UserCodeRequest: {
             userCode: null | string;
@@ -5725,6 +6816,7 @@ export interface components {
             sidebarOrder?: null | string[];
             ambientBackdrop?: null | boolean;
             homeCarousel?: null | components["schemas"]["HomeCarouselChoice"];
+            avatarUrl?: null | string;
         };
         VideoCodecProfile: {
             codec: string;
@@ -5737,6 +6829,78 @@ export interface components {
         WishRequest: {
             kind: components["schemas"]["DiscoverKind"];
             tmdbId: string;
+        };
+        YouTubeChannelInfo: {
+            channelId: string;
+            title: string;
+        };
+        YouTubeChannelView: {
+            channelId: string;
+            title: string;
+            /** Format: date-time */
+            followedAt: string;
+            /** Format: date-time */
+            lastFetchedAt: null | string;
+            feedFailing: boolean;
+        };
+        YouTubeFeedPage: {
+            items: components["schemas"]["YouTubeVideoView"][];
+            nextBefore: null | string;
+        };
+        YouTubeFollowInput: {
+            channels: null | string[];
+        };
+        YouTubeFollowResponse: {
+            results: components["schemas"]["YouTubeFollowResult"][];
+        };
+        YouTubeFollowResult: {
+            input: string;
+            channel: null | components["schemas"]["YouTubeChannelView"];
+            code: null | string;
+        };
+        YouTubeImportView: {
+            /** Format: uuid */
+            libraryId: string;
+            channels: components["schemas"]["YouTubeChannelInfo"][];
+        };
+        YouTubeLibraryView: {
+            /** Format: uuid */
+            libraryId: string;
+            name: string;
+            handlesSupported: boolean;
+            importAvailable: boolean;
+        };
+        YouTubeOAuthStartResponse: {
+            url: string;
+        };
+        YouTubeSettingsInput: {
+            clientId?: null | string;
+            clientSecret?: null | string;
+            apiKey?: null | string;
+        };
+        YouTubeSettingsResponse: {
+            clientId: null | string;
+            hasSecret: boolean;
+            hasApiKey: boolean;
+            redirectUri: string;
+        };
+        YouTubeVideoStateInput: {
+            watched?: null | boolean;
+            /** Format: int32 */
+            positionSeconds?: null | number | string;
+        };
+        YouTubeVideoView: {
+            videoId: string;
+            title: string;
+            channelId: string;
+            channelTitle: string;
+            /** Format: date-time */
+            publishedAt: string;
+            thumbUrl: null | string;
+            unavailable: boolean;
+            watched: boolean;
+            /** Format: int32 */
+            positionSeconds: null | number | string;
         };
     };
     responses: never;
@@ -6415,6 +7579,7 @@ export interface operations {
         parameters: {
             query?: {
                 seed?: number | string;
+                libraryId?: string;
             };
             header?: never;
             path?: never;
@@ -7772,6 +8937,298 @@ export interface operations {
             };
         };
     };
+    deleteItemReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getUserAvatar: {
+        parameters: {
+            query?: {
+                v?: string;
+                st?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listLibraryCollections: {
+        parameters: {
+            query?: {
+                itemId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listLibraryPeople: {
+        parameters: {
+            query?: {
+                query?: string;
+                ids?: string[];
+                role?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonHit"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSurprise: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+                genre?: string;
+                maxRuntime?: number | string;
+                maxAgeRating?: number | string;
+                unwatched?: boolean;
+                minRating?: number | string;
+                seed?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemCard"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAdminContent: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+                query?: string;
+                unmatched?: boolean;
+                sort?: string;
+                desc?: boolean;
+                page?: number | string;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContentPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -7956,6 +9413,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    previewInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -10002,6 +11501,9 @@ export interface operations {
                 startAt?: string;
                 favorite?: boolean;
                 watchlist?: boolean;
+                personId?: string[];
+                role?: string;
+                collectionId?: string;
             };
             header?: never;
             path?: never;
@@ -10066,6 +11568,10 @@ export interface operations {
                 yearTo?: number | string;
                 watched?: boolean;
                 resolution?: string;
+                personId?: string[];
+                role?: string;
+                collectionId?: string;
+                scope?: string;
             };
             header?: never;
             path?: never;
@@ -10548,6 +12054,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getItemExtras: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemExtrasView"];
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -13658,6 +15213,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAccountView"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    inviteImportAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                accountKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationCreated"];
                 };
             };
             /** @description Bad Request */
@@ -16894,6 +18517,2042 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listItemReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReviewList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    saveOwnItemReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ReviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReviewView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteOwnItemReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listRecommendationRecipients: {
+        parameters: {
+            query?: {
+                itemId?: string;
+                kind?: string;
+                tmdbId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationRecipientView"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listRecommendations: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    sendRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RecommendationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationSendView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    dismissRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getOwnNotificationPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnNotificationPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["NotificationPrefsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file?: components["schemas"]["IFormFile"];
+                } & {
+                    /** Format: int32 */
+                    x?: number | string;
+                } & {
+                    /** Format: int32 */
+                    y?: number | string;
+                } & {
+                    /** Format: int32 */
+                    width?: number | string;
+                } & {
+                    /** Format: int32 */
+                    height?: number | string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAvatarView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteOwnAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getServerLogo: {
+        parameters: {
+            query?: {
+                v?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setServerLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file?: components["schemas"]["IFormFile"];
+                } & {
+                    /** Format: int32 */
+                    x?: number | string;
+                } & {
+                    /** Format: int32 */
+                    y?: number | string;
+                } & {
+                    /** Format: int32 */
+                    width?: number | string;
+                } & {
+                    /** Format: int32 */
+                    height?: number | string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearanceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteServerLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearanceView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getCollection: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+                cursor?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    changeCollectionItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionItemsChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getYouTubeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeSettingsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setYouTubeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["YouTubeSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getYouTubeLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeLibraryView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listYouTubeChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeChannelView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    followYouTubeChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["YouTubeFollowInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeFollowResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    unfollowYouTubeChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listYouTubeVideos: {
+        parameters: {
+            query?: {
+                channel?: string;
+                before?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                libraryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeFeedPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getYouTubeVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+                videoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeVideoView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setYouTubeVideoState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+                videoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["YouTubeVideoStateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeVideoView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    markYouTubeVideoUnavailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryId: string;
+                videoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    startYouTubeOAuth: {
+        parameters: {
+            query: {
+                libraryId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeOAuthStartResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    youTubeOAuthCallback: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    takeYouTubeImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeImportView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createSelfImportPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfImportPinView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    checkSelfImportPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                pinId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfImportPinStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listSelfImportServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfImportServerView"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    forgetSelfImportSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    startSelfImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfImportStart"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSelfImportJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfImportJobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

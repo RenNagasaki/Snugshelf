@@ -33,10 +33,14 @@ public static class HomeEndpoints
         api.MapGet("/home", Home)
             .WithTags("Home")
             .WithName("getHome")
-            .WithSummary("Start page hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.")
+            .WithSummary("For you hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.")
             .WithDescription("The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the "
                 + "random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws "
-                + "one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code.")
+                + "one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code. libraryId (library "
+                + "Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of "
+                + "another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds "
+                + "the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while "
+                + "one visible episode is unwatched); watchlist ignores libraryId.")
             .RequireAuthorization()
             .Produces<HomeView>()
             .Produces(StatusCodes.Status304NotModified)
@@ -46,12 +50,12 @@ public static class HomeEndpoints
 
     private static async Task<Results<Ok<HomeView>, StatusCodeHttpResult, ProblemHttpResult>> Home(
         HttpContext context, ClaimsPrincipal user, ItemService service, IEnumerable<IHomeHub> hubs, IDbContextFactory<SnugshelfDbContext> contexts,
-        TimeProvider time, IHomeSeedSource seeds, CancellationToken cancellationToken, int? seed = null)
+        TimeProvider time, IHomeSeedSource seeds, CancellationToken cancellationToken, int? seed = null, Guid? libraryId = null)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await service.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var home = new HomeContext(time.GetUtcNow(), HubLimit, seed ?? seeds.Next());
+        var home = new HomeContext(time.GetUtcNow(), HubLimit, seed ?? seeds.Next(), libraryId);
         var results = new List<HomeHubResult>();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {

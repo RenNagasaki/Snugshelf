@@ -103,6 +103,45 @@ public sealed class HubTests(PostgresFixture postgres)
             await HubAsync(host, admin, NextUpHub.Key, Ct));
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task With_a_library_both_hubs_keep_only_its_items(DatabaseKind kind)
+    {
+        var (host, admin) = await PlaybackHarness.StartAsync(kind, postgres, Ct);
+        await using var _ = host;
+        var first = await PlaybackHarness.AddShowAsync(host, admin, [3], Ct, title: "Erste");
+        var second = await PlaybackHarness.AddShowAsync(host, admin, [3], Ct, title: "Zweite");
+        var movie = await PlaybackHarness.AddMovieAsync(host, admin, Ct);
+        Guid movieLibrary;
+        await using (var db = await host.DbAsync(Ct))
+            movieLibrary = await db.Items.Where(i => i.Id == movie.ItemId).Select(i => i.LibraryId).SingleAsync(Ct);
+        Assert.NotEqual(first.LibraryId, second.LibraryId);
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await SetStateAsync(host, admin, first.Episodes[0].ItemId, new { watched = true }, Ct);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await SetStateAsync(host, admin, second.Episodes[0].ItemId, new { watched = true }, Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, movie.ItemId, Ct);
+        await PlaybackHarness.ProgressOkAsync(host, admin, decided.SessionId, Minutes(5), paused: false, Ct);
+
+        Assert.Equal([movie.ItemId], await HubAsync(host, admin, ContinueWatchingHub.Key, Ct));
+        Assert.Equal([second.Episodes[1].ItemId, first.Episodes[1].ItemId], await HubAsync(host, admin, NextUpHub.Key, Ct));
+
+        Assert.Empty(await LibraryHubAsync(host, admin, first.LibraryId, ContinueWatchingHub.Key));
+        Assert.Equal([first.Episodes[1].ItemId], await LibraryHubAsync(host, admin, first.LibraryId, NextUpHub.Key));
+        Assert.Equal([second.Episodes[1].ItemId], await LibraryHubAsync(host, admin, second.LibraryId, NextUpHub.Key));
+        Assert.Equal([movie.ItemId], await LibraryHubAsync(host, admin, movieLibrary, ContinueWatchingHub.Key));
+        Assert.Empty(await LibraryHubAsync(host, admin, movieLibrary, NextUpHub.Key));
+    }
+
+    private static async Task<List<Guid>> LibraryHubAsync(Auth.AuthHost host, Snugshelf.Server.Auth.AuthTokens tokens, Guid libraryId, string key)
+    {
+        using var response = await host.SendAsync(HttpMethod.Get, $"/api/v1/home?libraryId={libraryId}", tokens.AccessToken, Ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+        var home = (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<ProgressKit.Home>(response.Content, PlaybackHarness.Json, Ct))!;
+        return [.. home.Hubs.Where(h => h.Key == key).SelectMany(h => h.Items).Select(c => c.Id)];
+    }
+
     /// <summary>Staffel 0 mit einer abspielbaren Folge unter der Serie.</summary>
     private static async Task<Guid> AddSpecialAsync(Auth.AuthHost host, PlaybackShow show)
     {

@@ -35,7 +35,7 @@ function renderAccount(
   };
   const state: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
   const router = createRouter({ routeTree: createRootRoute({ component: AccountPage }), history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services}>

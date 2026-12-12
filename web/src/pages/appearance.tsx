@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
+import { LogoSection } from '../appearance/LogoSection';
 import { exportAppearance, importAppearance, sameAppearance } from '../appearance/share';
 import {
   accents,
@@ -20,6 +21,7 @@ import {
 import { Switch } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import './appearance.css';
+import { IconButton } from '../ui/IconButton';
 
 function Segmented<T extends string>({
   label,
@@ -159,16 +161,15 @@ export function AdminAppearancePage() {
           <p className="appearance-intro">{t('admin.appearance.intro')}</p>
         </div>
         <div className="actions">
-          <button
-            type="button"
+          <IconButton
+            icon="restore"
+            label={t('admin.appearance.discard')}
             disabled={!dirty || publish.isPending}
             onClick={() => {
               setDraft(null);
               setImportFailed(false);
             }}
-          >
-            {t('admin.appearance.discard')}
-          </button>
+          />
           <button
             type="button"
             className="primary"
@@ -296,6 +297,7 @@ export function AdminAppearancePage() {
             </figure>
           </div>
           <div className="appearance-cards">
+            <LogoSection />
             <div className="appearance-card">
               <h3>{t('admin.appearance.allDevices')}</h3>
               <p>{t('admin.appearance.allDevicesText')}</p>
@@ -304,22 +306,20 @@ export function AdminAppearancePage() {
               <h3>{t('admin.appearance.share')}</h3>
               <p>{t('admin.appearance.shareText')}</p>
               <div className="actions">
-                <button
-                  type="button"
+                <IconButton
+                  icon="download"
+                  label={t('admin.appearance.export')}
                   onClick={() => {
                     download(exportAppearance(value), 'snugshelf-appearance.json');
                   }}
-                >
-                  {t('admin.appearance.export')}
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  icon="upload"
+                  label={t('admin.appearance.import')}
                   onClick={() => {
                     file.current?.click();
                   }}
-                >
-                  {t('admin.appearance.import')}
-                </button>
+                />
                 <input
                   ref={file}
                   type="file"

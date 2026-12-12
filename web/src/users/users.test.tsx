@@ -129,12 +129,36 @@ describe('users list', () => {
     expect(link.getAttribute('href')).toBe('/admin/users/u-1');
     expect(screen.getByRole('link', { name: 'root' }).getAttribute('href')).toBe('/admin/users/admin-1');
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['root (you)', 'alice']);
+    const visibleText = (cell: HTMLElement) =>
+      [...cell.childNodes].filter((node) => !(node instanceof HTMLElement && node.getAttribute('aria-hidden') === 'true')).map((node) => node.textContent).join('');
+    expect(rows.map((row) => visibleText(within(row).getByRole('rowheader')))).toEqual(['root (you)', 'alice']);
     expect(rows.map((row) => within(row).getAllByRole('cell').slice(0, 2).map((c) => c.textContent))).toEqual([
       ['Admin', 'active'],
       ['User, Guest', 'disabled'],
     ]);
     for (const row of rows) expect(row.querySelectorAll('button, input, select')).toHaveLength(0);
+  });
+
+  it('shows each picture from its avatarUrl below the base URL and the initials without one', async () => {
+    const fake: Fake = { sent: [], users: [{ ...user('admin-1', 'root', 'admin'), avatarUrl: 'api/v1/users/admin-1/avatar?v=0a1b2c3d&st=s' }, user('u-1', 'Alice Brown', 'user')] };
+    renderAt('/admin/users', fake);
+
+    await screen.findByRole('link', { name: 'Alice Brown' });
+    const [root, alice] = screen.getAllByRole('rowheader');
+    expect(root?.querySelector('img')?.getAttribute('src')).toBe('/base/api/v1/users/admin-1/avatar?v=0a1b2c3d&st=s');
+    expect(alice?.querySelector('img')).toBeNull();
+    expect(alice?.querySelector('[data-avatar="initials"]')?.textContent).toBe('AB');
+  });
+
+  it('falls back to the initials when the picture fails to load', async () => {
+    const fake: Fake = { sent: [], users: [{ ...user('admin-1', 'root', 'admin'), avatarUrl: 'api/v1/users/admin-1/avatar?v=0a1b2c3d&st=s' }] };
+    renderAt('/admin/users', fake);
+
+    await screen.findByRole('link', { name: 'root' });
+    const header = screen.getByRole('rowheader');
+    fireEvent.error(header.querySelector('img') as HTMLImageElement);
+    expect(header.querySelector('img')).toBeNull();
+    expect(header.querySelector('[data-avatar="initials"]')?.textContent).toBe('RO');
   });
 
   it('opens the detail page from the name', async () => {
@@ -184,7 +208,7 @@ describe('user detail page', () => {
     renderAt('/admin/users/admin-1', fake);
 
     expect(await heading('root (you)')).toBeDefined();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reset code', 'Save', 'Save']);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Reset code', 'Save', 'Save']);
     expect(screen.queryByRole('heading', { name: 'Delete user' })).toBeNull();
   });
 

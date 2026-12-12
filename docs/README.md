@@ -102,6 +102,10 @@ flowchart LR
 | Live TV contracts, DTOs, access rule, job parameters | `src/Snugshelf.Core/LiveTv/`, `src/Snugshelf.Core/Entities/LiveTv.cs` |
 | Job kind `channel-schedule` (Live TV schedule; handler from `m6-schedule`, enqueued through `IChannelScheduleRequests`) | `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Data/LiveTv/ChannelScheduleRequests.cs` |
 | Live TV participants and rebuild collector | `src/Snugshelf.Data/LiveTv/` |
+| Job kind `episode-air-check` (daily notice of aired episodes, D155; handler from Feedback I T9) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Notifications/` |
+| Job kind `youtube-feeds` (channel feeds of followed YouTube channels, D155; handler from Feedback I T12) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Integrations/YouTube/` |
+| Job kind `anime-mapping` (anime id mapping list, D155; handler from Feedback I T13) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Anime/` |
+| Social, notifications, avatars, collections: participants, user deletion, export parts (Feedback I) | `src/Snugshelf.Data/Items/ReviewParticipants.cs`, `src/Snugshelf.Data/Items/CollectionParticipants.cs`, `src/Snugshelf.Data/Users/SocialUserDeletionStep.cs`, `src/Snugshelf.Data/Export/SocialExportParts.cs` |
 | Live TV endpoints (skeletons until waves 1 and 2) | `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `src/Snugshelf.Server/Api/ChannelPlayEndpoints.cs`, `src/Snugshelf.Server/Api/GuideEndpoints.cs`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Api/FillerPresetEndpoints.cs`, `src/Snugshelf.Server/Api/ClipEndpoints.cs` |
 | Live TV WebUI | `web/src/livetv/`, `web/src/livetv-player/` |
 | Devices WebUI (`/devices`, `/link`, `/admin/devices`) | `web/src/devices/`, `web/src/pages/devices.tsx` |

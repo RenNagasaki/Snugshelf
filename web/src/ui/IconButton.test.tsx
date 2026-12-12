@@ -2,7 +2,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IconButton, IconLink } from './IconButton';
+import { IconButton, IconFileInput, IconLink } from './IconButton';
 import { iconPaths } from './icons';
 
 afterEach(() => {
@@ -85,6 +85,22 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('submits its form only when it is the submit button', () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => { event.preventDefault(); });
+    render(
+      <form onSubmit={onSubmit}>
+        <IconButton label="Save" icon="save" submit />
+        <IconButton label="Cancel" icon="cross" />
+      </form>,
+    );
+
+    expect(button('Save').getAttribute('type')).toBe('submit');
+    fireEvent.click(button('Cancel'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(button('Save'));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it('forwards other props and the ref to the button', () => {
     const onKeyDown = vi.fn();
     const ref = createRef<HTMLButtonElement>();
@@ -116,5 +132,25 @@ describe('IconLink', () => {
     expect(link.textContent).toBe('');
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(link.querySelector('path')?.getAttribute('d')).toBe(iconPaths.edit);
+  });
+});
+
+describe('IconFileInput', () => {
+  it('names the file input with the label and shows the icon and the tooltip on its label', () => {
+    const onChange = vi.fn();
+    const ref = createRef<HTMLInputElement>();
+    render(<IconFileInput ref={ref} label="Choose picture" icon="upload" tipAlign="end" accept="image/png" onChange={onChange} />);
+
+    const input = screen.getByLabelText<HTMLInputElement>('Choose picture');
+    expect(ref.current).toBe(input);
+    expect([input.type, input.accept, input.className]).toEqual(['file', 'image/png', 'sr-only icon-file-input']);
+    const label = input.labels?.[0];
+    expect(input.nextElementSibling).toBe(label);
+    expect([label?.className, label?.textContent, label?.getAttribute('data-tip'), label?.getAttribute('data-tip-align')]).toEqual(['icon-button', '', 'Choose picture', 'end']);
+    expect(label?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(label?.querySelector('path')?.getAttribute('d')).toBe(iconPaths.upload);
+
+    fireEvent.change(input, { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

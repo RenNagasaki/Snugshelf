@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconLink } from '../ui/IconButton';
+import { IconButton as SharedIconButton, IconLink } from '../ui/IconButton';
 import { IconButton } from './PlayerIconButton';
 import { Icon, iconPaths } from '../ui/icons';
 import { focusQueueCard, QueuePanel, type QueueCardTarget, type QueueSource } from './queue';
@@ -17,7 +17,7 @@ export type { QueueCardTarget, QueueEntry, QueueSource } from './queue';
 export const controlIcons = {
   play: iconPaths.play,
   pause: 'M8 5v14M16 5v14',
-  back: iconPaths.previous,
+  back: iconPaths.back,
   rewind: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
   forward: 'M20 12a8 8 0 1 1-3-6.2M20 4v5h-5',
   next: 'M5 5l10 7-10 7zM19 5v14',
@@ -102,7 +102,7 @@ function useElementHeight(ref: RefObject<HTMLElement | null>): number {
 }
 
 function BackLink({ back, label }: { readonly back: PlayerBack; readonly label: string }) {
-  const common = { className: 'player-icon player-back', icon: 'previous', label, tip: 'below', tipAlign: 'start' } as const;
+  const common = { className: 'player-icon player-back', icon: 'back', label, tip: 'below', tipAlign: 'start' } as const;
   return back.to === '/livetv' ? <IconLink to="/livetv" {...common} /> : <IconLink to="/item/$id" params={{ id: back.params.id }} {...common} />;
 }
 
@@ -271,33 +271,31 @@ export function PlayerControls({ transport, heading, mode, onMode, fullscreenAva
               </button>
             )}
             {queue !== null && (
-              <button
-                type="button"
-                className="player-text-button"
+              <SharedIconButton
+                className="player-icon"
+                d={controlIcons.queue}
+                label={queue.buttonLabel}
+                tipAlign="end"
                 {...(inPage ? {} : { 'aria-expanded': showQueue })}
                 aria-controls={inPage ? queueCard.id : queueId}
                 onClick={() => {
                   if (inPage) focusQueueCard(queueCard);
                   else onQueueOpen(!queueOpen);
                 }}
-              >
-                <Icon d={controlIcons.queue} />
-                <span>{queue.buttonLabel}</span>
-              </button>
+              />
             )}
             {tracks !== null && (
-              <button
-                type="button"
-                className="player-text-button"
+              <SharedIconButton
+                className="player-icon"
+                d={controlIcons.tracks}
+                label={t('player.controls.tracks')}
+                tipAlign="end"
                 aria-expanded={panel === 'tracks'}
                 aria-controls={panelId}
                 onClick={() => {
                   toggle('tracks');
                 }}
-              >
-                <Icon d={controlIcons.tracks} />
-                <span>{t('player.controls.tracks')}</span>
-              </button>
+              />
             )}
             {transport.pictureInPicture !== null && iconButton(t('player.controls.pip'), controlIcons.pip, transport.pictureInPicture)}
             <ViewModeGroup mode={mode} onMode={onMode} fullscreenAvailable={fullscreenAvailable} />

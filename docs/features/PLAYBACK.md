@@ -12,7 +12,7 @@
 {
   "containers": ["mp4", "webm", "hls-fmp4"],
   "video": [{"codec": "h264", "maxLevel": "5.1", "profiles": ["Main", "High"], "maxBitDepth": 8}, {"codec": "hevc", "hdr": ["hdr10"], "profiles": ["Main", "Main 10"], "maxBitDepth": 10}, {"codec": "av1"}],
-  "audio": [{"codec": "aac", "maxChannels": 6}, {"codec": "eac3"}, {"codec": "opus"}],
+  "audio": [{"codec": "aac", "maxChannels": 6}, {"codec": "eac3", "maxChannels": 8}, {"codec": "opus", "maxChannels": 8}],
   "subtitles": {"text": ["webvtt"], "image": false},
   "maxBitrate": 20000000,
   "maxResolution": "2160p"
@@ -48,6 +48,51 @@ The response contains mode, reason (for the admin dashboard: "transcode because:
 - **Hardware:** Configurable via `Transcode:Hardware` are `none | nvenc | vaapi | qsv` (device for VAAPI/QSV: `Transcode:VaapiDevice`). For NVENC/NVDEC the container needs the NVIDIA container runtime (Docker: `--gpus`, Kubernetes: `nvidia.com/gpu`), for VAAPI/QSV `/dev/dri`. The admin page shows detected encoders by a self-test (`GET /system/transcoding`, `POST /system/transcoding/selftest`). If there is no GPU, it automatically falls back to software, with an admin notice. If the hardware encoder fails at the start of a session (e.g. at the NVENC session limit of consumer GPUs, which two servers share in parallel operation), **this session** automatically falls back to software, likewise with an admin notice (deduplicated via code and encoder, no flood with many sessions).
 - **Limit:** concurrent transcodes configurable, server-wide (`Playback:ServerMaxTranscodes`) and per user (`MaxStreams`, `MaxTranscodes`). Remote clients (detected via `Http:TrustedProxies` + `Http:LocalNetworks`) are additionally limited to `MaxRemoteBitrate`. When exceeded, the client gets a clear error (429 with `code`) instead of stutter. Only **active** sessions are counted (D30, see progress). The transcode limit too counts active sessions in mode transcode, not FFmpeg processes: a pause keeps its slot although FFmpeg ends after 60 s without a request, as long as the client reports progress (WebUI, apps in the foreground), at most `Playback:PausedActiveMinutes` (60) long. Apps in the background lose it after `Playback:ActiveStreamSeconds` and get it back on resuming if the limit allows it. **Remux** deliberately does not count toward the transcode limit and has no server-wide limit: it costs hardly any CPU, the I/O load resembles direct play (likewise unlimited), and the size limit protects `/transcode`. Per user it is limited by `MaxStreams`. Unlike direct play, remux writes segments to `/transcode`: without throttle and without deleting behind the playback point, the size limit does not hold it (measured values and consequences in "Spikes M3" below).
 - **Shutdown:** see graceful shutdown in [../ARCHITECTURE.md](../ARCHITECTURE.md) section 9.
+
+### Output device and downmix to stereo (Feedback I, D155)
+
+- **Output device (WebUI, `web/src/player/audioOutput.ts`, `AudioOutputMenu.tsx`):** a control in the player panel
+  "Audio & Untertitel" ("Audio & subtitles"). Where `navigator.mediaDevices.selectAudioOutput` exists, the button
+  "Gerät wählen" ("Choose device") opens the browser's own picker; otherwise, where `HTMLMediaElement.setSinkId` exists, a
+  list of the labelled `enumerateDevices` audio outputs (plus "Standard"/"Default") switches the `<video>` with
+  `setSinkId`. Safari offers AirPlay instead: the `AirPlay` button appears while the video fires
+  `webkitplaybacktargetavailabilitychanged` with `availability = available` and opens `webkitShowPlaybackTargetPicker()`.
+  Without any of these (also on `http://<LAN-IP>`, where `navigator.mediaDevices` is missing) the control is hidden. The
+  choice is kept per browser in `localStorage` (`snugshelf.player.audioOutput`), reapplied before the first `decide`, and
+  dropped (default output) when `setSinkId` refuses it or `devicechange` lists the outputs without it. The Live TV
+  engines put their `<video>` elements on the remembered output too; the live page has no tracks panel, so the choice
+  is made in the normal player.
+- **Channel count (detection):** `AudioContext.destination.maxChannelCount` of the chosen output, with
+  `AudioContext.setSinkId(sinkId)` where it exists, else of the default output. Unknown, 0 or a failure counts as 2
+  (decision (d)). The device profile reports `maxChannels = min(codec limit, detected)` for every audio codec (AAC and
+  AC-3 at most 6, the others the detected count). A device change sets the sink, detects the channels and calls
+  `decide` with `sessionId` and the current position, like the quality menu; the decider then copies, re-encodes or
+  downmixes for the new count.
+- **Downmix formula (server, `Transcoding/DownmixFilter.cs`):**
+  `pan=stereo|FL<FC+0.707*FL+0.5*SL+0.5*BL|FR<FC+0.707*FR+0.5*SR+0.5*BR`: centre 1.0, fronts 0.707, surrounds 0.5
+  (side and back), LFE dropped; `<` renormalizes each side to a total gain of 1, so nothing clips (a centre tone lands at
+  0.453 on 5.1, 0.369 on 7.1). FFmpeg ignores the terms of channels the source layout lacks (measured 2026-12-12 with
+  FFmpeg 8 on mono, stereo, 2.1, quad, 5.1, 5.1(side), 7.1 and an unknown 6-channel layout), so one filter fits every
+  source: stereo passes unchanged, mono goes to both sides. `HlsCommand` uses it (`-af`) whenever audio is re-encoded to
+  a stereo target, other targets keep `-ac N` (the scanner stores only the channel count of a track, not its layout, so
+  the rule does not depend on the source). Live channel runs (always stereo) put it in front of their audio chain
+  (`ProgramCommand`). Tests `Streaming.Tests/Transcoding/DownmixFilterTests` (gains measured through ffmpeg),
+  `HlsCommandTests`, `ProgramCommandTests`.
+- **Browser support (Playwright browsers on macOS, `localhost`, 2026-12-12):**
+
+  | API | Chromium 159 | Firefox 159 | WebKit 27.2 |
+  |---|---|---|---|
+  | `navigator.mediaDevices.selectAudioOutput` | no | yes | no |
+  | `HTMLMediaElement.setSinkId` | yes | yes | yes |
+  | `AudioContext.setSinkId` | yes | no | no |
+  | `AudioContext.destination.maxChannelCount` | yes (6) | yes (6) | yes (6) |
+  | `WebKitPlaybackTargetAvailabilityEvent` (AirPlay) | no | no | yes |
+  | labelled `audiooutput` entries without a permission | no (one entry, empty id and label) | none | none |
+
+  So Chromium shows the output list only after the site got a media permission (labels), Firefox always shows its
+  picker, Safari shows AirPlay when a target is around. Firefox and Safari detect the channels of the default output
+  only. The real devices (Chrome, Firefox, Safari incl. AirPlay, and the downmix listening test) are in TESTPLAN
+  section 24.
 
 ### Transcode start with NVENC (M3 follow-up, 2026-11-23)
 

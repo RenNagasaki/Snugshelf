@@ -7,6 +7,8 @@ namespace Snugshelf.Server.Logging;
 /// und das Token-Pfadsegment unter <c>/stream/{sessionId}/{st}/{rev}/</c>. Gilt für jeden Text, nicht nur für URLs.
 /// Live HLS: the viewer token segment of <c>/live/{channelId}/{lt}/...</c>; the signed-in viewer routes
 /// <c>/live/{channelId}/viewers/{viewerId}</c> carry no token and stay as they are.
+/// YouTube (D155 (i)): the OAuth query values (<c>code</c>, <c>state</c>, tokens, secret, verifier), Google API keys,
+/// OAuth client secrets and access tokens anywhere in a text.
 /// </summary>
 public static partial class LogMasking
 {
@@ -21,8 +23,19 @@ public static partial class LogMasking
         masked = ApiKey().Replace(masked, ApiKeyPrefix + Mask);
         masked = QueryToken().Replace(masked, "${prefix}" + Mask);
         masked = StreamToken().Replace(masked, "${prefix}" + Mask);
-        return LiveToken().Replace(masked, "${prefix}" + Mask);
+        masked = LiveToken().Replace(masked, "${prefix}" + Mask);
+        masked = OAuthQuery().Replace(masked, "${prefix}" + Mask);
+        return GoogleSecret().Replace(masked, Mask);
     }
+
+    // OAuth callback and token exchange: ?code=, &state=, access/refresh tokens, client secret, PKCE verifier.
+    [GeneratedRegex(@"(?<prefix>(?:[?&;]|%3[fF]|%26)(?:code|state|access_token|refresh_token|client_secret|code_verifier)(?:=|%3[dD]))[^&\s""'#]*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OAuthQuery();
+
+    // Google API keys (AIza + 35), OAuth client secrets (GOCSPX-) and access tokens (ya29.).
+    [GeneratedRegex(@"AIza[0-9A-Za-z_-]{35}|GOCSPX-[0-9A-Za-z_-]+|ya29\.[0-9A-Za-z._-]+", RegexOptions.CultureInvariant)]
+    private static partial Regex GoogleSecret();
 
     // ?st=…, &token=…, auch URL-kodiert als %3F/%26 und in beliebiger Groß-/Kleinschreibung.
     [GeneratedRegex(@"(?<prefix>(?:[?&;]|%3[fF]|%26)(?:st|token)(?:=|%3[dD]))[^&\s""'#]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

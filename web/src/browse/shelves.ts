@@ -3,13 +3,17 @@ import type { HomeView } from '../ui/items';
 import { browserStorage } from '../ui/storage';
 import { continueWatchingKey, featuredKey, recentlyAddedKey } from './home';
 
+/** Blocks of the home page without a hub of their own (D155): switched like the hub sections. */
+export const recommendationsKey = 'recommendations';
+export const surpriseKey = 'surprise';
+
 type Hub = HomeView['hubs'][number];
 
 /**
  * Fächer der Startseite (D129): je Hub-Art eins, in der Reihenfolge der Startseite. Jede Person schaltet sie für sich,
  * gemerkt im Browser (`localStorage`), nicht auf dem Server. Hubs, die hier fehlen, stehen immer da.
  */
-export const shelfKeys = [featuredKey, continueWatchingKey, recentlyAddedKey, 'next-up', 'watchlist', 'soon-deleted'] as const;
+export const shelfKeys = [featuredKey, continueWatchingKey, recommendationsKey, recentlyAddedKey, surpriseKey, 'next-up', 'watchlist', 'soon-deleted'] as const;
 export type ShelfKey = (typeof shelfKeys)[number];
 export type ShelfChoice = Readonly<Partial<Record<ShelfKey, boolean>>>;
 

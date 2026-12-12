@@ -101,6 +101,8 @@ public sealed partial class LibraryScanner(
             throw new JobFailedException(ScanErrors.LibraryDeleting);
         var handler = handlers.FirstOrDefault(h => h.LibraryType == library.Type)
             ?? throw new JobFailedException(ScanErrors.TypeUnknown);
+        if (!handler.HasItems)
+            return new ScanSummary(0, 0, 0, 0, 0, 0, 0);
 
         var fullScan = parameters.Folders is null;
         var roots = ScanScope.Resolve(library.Folders, parameters.Folders);
@@ -146,7 +148,11 @@ public sealed partial class LibraryScanner(
         private readonly List<(MediaFile File, DiscoveredFile Found)> _present = [];
         private readonly List<MediaFile> _missing = [];
         private readonly HashSet<Guid> _touched = [];
+        private readonly HashSet<Guid> _created = [];
         private readonly HashSet<Guid> _removed = [];
+
+        /// <summary>Every item reported in <see cref="ItemsScanned"/> during this run: its refresh applies the theme anyway.</summary>
+        private readonly HashSet<Guid> _reported = [];
 
         /// <summary>Von den Lösch-Regeln selbst gelöschte Dateien (D106 (6)): fehlend sofort entfernt, nicht im Massenverlust.</summary>
         private readonly HashSet<Guid> _selfDeleted = [.. deletedFileIds];
@@ -388,6 +394,7 @@ public sealed partial class LibraryScanner(
                 }
             }
             await CommitAsync(cancellationToken).ConfigureAwait(false);
+            PublishThemeChanges();
             var tombstones = await ApplyTombstonesAsync(cancellationToken).ConfigureAwait(false);
             progress(1);
             return new ScanSummary(_new.Count - _skipped, _changed.Count, _missing.Count, _reappeared, removed, reactivated, _skipped)
@@ -395,6 +402,44 @@ public sealed partial class LibraryScanner(
                 VersionsRemoved = tombstones,
                 PartsJoined = joined,
             };
+        }
+
+        /// <summary>
+        /// <see cref="ThemeFilesChanged"/> for movies not refreshed by this run whose theme file in their folder or
+        /// collection folder appeared, changed or disappeared (D155 (c), rule in <see cref="ThemeFileDetection"/>).
+        /// </summary>
+        private void PublishThemeChanges()
+        {
+            var versionsOf = _versions.Values.Where(v => v.RemovedAt is null).ToLookup(v => v.ItemId);
+            var movies = new List<MovieThemeState>();
+            foreach (var item in _items.Values)
+            {
+                if (item.Kind != ItemKind.Movie || item.RemovedAt is not null || _reported.Contains(item.Id))
+                    continue;
+                var first = versionsOf[item.Id].SelectMany(v => _filesOfVersion.GetValueOrDefault(v.Id) ?? [])
+                    .OrderBy(f => f.MissingSince is not null).ThenBy(f => f.Path, StringComparer.Ordinal).FirstOrDefault();
+                if (first is null)
+                    continue;
+                var stored = item.ThemeSource == ThemeSource.Local ? item.ThemePath : null;
+                movies.Add(new MovieThemeState(item.Id, first.Path, stored, stored is null ? null : item.ThemeSize));
+            }
+            if (movies.Count == 0)
+                return;
+            var listed = _listing.Files.Where(f => ThemeFileDetection.IsThemeFile(Path.GetFileName(f.Path)))
+                .ToLookup(f => Path.GetDirectoryName(f.Path) ?? string.Empty, f => new ThemeFileEntry(f.Path, f.Size), StringComparer.Ordinal);
+            var roots = library.Folders.Select(f => f.Path).ToList();
+            var changed = ThemeFileDetection.Changed(movies, roots, InScope, ThemesIn);
+            if (changed.Count > 0)
+                owner.Events.Publish(new ThemeFilesChanged(library.Id, changed));
+
+            bool InScope(string folder) => _scanned.Any(r => ScanScope.Contains(r.Path, folder));
+
+            IReadOnlyList<ThemeFileEntry>? ThemesIn(string folder)
+            {
+                if (_listing.Unreadable.Any(u => ScanScope.Contains(u, folder)))
+                    return null;
+                return InScope(folder) ? [.. listed[folder]] : ThemeFileDetection.ReadFolder(folder);
+            }
         }
 
         public async Task ReportUnavailableAsync(CancellationToken cancellationToken)
@@ -505,6 +550,7 @@ public sealed partial class LibraryScanner(
             db.Items.Add(item);
             _items[item.Id] = item;
             _touched.Add(item.Id);
+            _created.Add(item.Id);
             return item;
         }
 
@@ -934,9 +980,15 @@ public sealed partial class LibraryScanner(
             }
             if (clipTagsChanged.Count > 0)
                 owner.Events.Publish(new ClipTagsChanged(clipTagsChanged));
+            if (_created.Count > 0)
+            {
+                owner.Events.Publish(new ItemsCreated(library.Id, [.. _created]));
+                _created.Clear();
+            }
             if (_touched.Count == 0)
                 return;
             owner.Events.Publish(new ItemsScanned(library.Id, [.. _touched]));
+            _reported.UnionWith(_touched);
             _touched.Clear();
 
             List<ClipScanEntry> ClipEntries()

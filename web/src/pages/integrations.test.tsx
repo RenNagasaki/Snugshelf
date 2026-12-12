@@ -58,6 +58,8 @@ function fakeApi(list: readonly ArrInstanceView[], handler: Handler = () => unde
     const answer = await handler(call);
     if (answer !== undefined) return answer;
     if (call.method === 'GET' && path === '/api/v1/integrations/arr') return json(list);
+    if (call.method === 'GET' && path === '/api/v1/youtube/settings')
+      return json({ clientId: null, hasSecret: false, hasApiKey: false, redirectUri: 'http://test/api/v1/youtube/oauth/callback' });
     return problem('request.not_implemented', 501);
   };
   return { calls, fetch };

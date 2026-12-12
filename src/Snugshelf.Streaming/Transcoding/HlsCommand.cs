@@ -283,7 +283,9 @@ public static class HlsCommand
             _ => "aac",
         };
         var args = new List<string> { "-c:a", encoder, "-b:a", Bits(AudioBitrate(decision)) };
-        if (decision.AudioChannels is { } channels)
+        if (DownmixFilter.Applies(decision.AudioChannels))
+            args.AddRange(["-af", DownmixFilter.Stereo]);
+        else if (decision.AudioChannels is { } channels)
             args.AddRange(["-ac", channels.ToString(CultureInfo.InvariantCulture)]);
         if (sampleRate is > 0 and var rate)
             args.AddRange(["-ar", rate.ToString(CultureInfo.InvariantCulture)]);

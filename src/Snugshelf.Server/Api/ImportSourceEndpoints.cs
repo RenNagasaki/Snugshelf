@@ -2,8 +2,10 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Import;
 using Snugshelf.Import.Sources;
+using Snugshelf.Core.Entities;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
+using Snugshelf.Server.Users;
 
 namespace Snugshelf.Server.Api;
 
@@ -68,6 +70,13 @@ public static class ImportSourceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        sources.MapPost("/{id:guid}/accounts/{accountKey}/invite", InviteAccountAsync)
+            .WithName("inviteImportAccount")
+            .WithSummary("Invite a new user for an unmapped account (D155 (o)): an invitation with role user, the account's name and picture as preset and the account, which the redemption maps to the new user. The import never creates users itself. 404 import.account_not_found, 409 import.account_mapped, 409 import.source_archived.")
+            .Produces<InvitationCreated>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapPut("/{id:guid}/accounts", UpdateAccountsAsync)
             .WithName("updateImportAccounts")
             .WithSummary("Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived.")
@@ -122,6 +131,22 @@ public static class ImportSourceEndpoints
 
     private static async Task<IResult> UpdateAccountsAsync(Guid id, ImportAccountMapUpdate input, ImportSourceService service, CancellationToken cancellationToken) =>
         Respond(await service.UpdateAccountsAsync(id, input, cancellationToken));
+
+    private static async Task<IResult> InviteAccountAsync(
+        Guid id, string accountKey, ClaimsPrincipal user, HttpContext context, ImportSourceService service, UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } actorId)
+            return ApiProblem.NotSignedIn();
+        var draft = await service.PrepareInvitationAsync(id, accountKey, cancellationToken);
+        if (draft.Value is not { } preset)
+            return Problem(draft);
+        var created = await users.InviteAsync(actorId, UserRole.User, false, null, null, context.Connection.RemoteIpAddress?.ToString(), cancellationToken,
+            new InvitationPreset(preset.Name, preset.Picture, id, accountKey));
+        if (created.Value is not { } invitation)
+            return ApiProblem.Create(created.Status, created.Code!, created.Title!);
+        context.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Created((string?)null, invitation);
+    }
 
     private static IResult Respond<T>(ImportResult<T> result)
         where T : class => result.Value is { } value ? TypedResults.Ok(value) : Problem(result);

@@ -18,6 +18,7 @@ import {
   countryOptions,
   draftFrom,
   episodeOrderings,
+  hasLibraryFolders,
   libraryTypes,
   toggleAccess,
   toLibraryInput,
@@ -25,6 +26,7 @@ import {
   type LibraryView,
   useLibraries,
 } from '../ui/libraries';
+import { hasAnimeSwitch, isAnimeLibrary, withAnime } from '../library/anime';
 
 /** Land der Altersfreigabe (D66 Punkt 10): Auswahl aus `rating-countries`, bei leerer Liste nur der aktuelle Wert. */
 function RatingCountryField({ value, onChange }: { readonly value: string; readonly onChange: (code: string) => void }) {
@@ -67,14 +69,16 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
   const { api } = useServices();
   const queries = useQueryClient();
   const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library));
-  const ids = { type: useId(), folders: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId() };
+  const [anime, setAnime] = useState(() => library !== undefined && isAnimeLibrary(library));
+  const ids = { type: useId(), folders: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId(), animeHint: useId() };
   const clips = draft.type === 'clips';
+  const folders = hasLibraryFolders(draft.type);
   const set = (patch: Partial<LibraryDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
   };
   const save = useMutation({
     mutationFn: async () => {
-      const body = toLibraryInput(draft, library);
+      const body = withAnime(toLibraryInput(draft, library), library, anime);
       return library === undefined
         ? unwrap(await api.POST('/api/v1/libraries', { body }))
         : unwrap(await api.PUT('/api/v1/libraries/{id}', { params: { path: { id: library.id } }, body }));
@@ -104,11 +108,13 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
           ))}
         </select>
       </div>
-      <div className="field">
-        <label htmlFor={ids.folders}>{t('admin.libraries.folders')}</label>
-        <textarea id={ids.folders} value={draft.folders} required onChange={(e) => { set({ folders: e.target.value }); }} />
-        <p className="hint">{t('admin.libraries.foldersHint')}</p>
-      </div>
+      {folders && (
+        <div className="field">
+          <label htmlFor={ids.folders}>{t('admin.libraries.folders')}</label>
+          <textarea id={ids.folders} value={draft.folders} required onChange={(e) => { set({ folders: e.target.value }); }} />
+          <p className="hint">{t('admin.libraries.foldersHint')}</p>
+        </div>
+      )}
       <RatingCountryField value={draft.ratingCountry} onChange={(code) => { set({ ratingCountry: code }); }} />
       {clips ? (
         <div className="field">
@@ -130,7 +136,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
             {t('admin.libraries.defaultAgeRatingHint')}
           </p>
         </div>
-      ) : (
+      ) : folders && (
         <div className="field">
           <label htmlFor={ids.language}>{t('admin.libraries.language')}</label>
           <select id={ids.language} value={draft.language} onChange={(e) => { set({ language: e.target.value }); }}>
@@ -144,13 +150,17 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
           <p className="hint">{t('admin.libraries.languageHint')}</p>
         </div>
       )}
-      <Field
-        label={t('admin.libraries.scanSchedule')}
-        value={draft.scanSchedule}
-        placeholder="0 4 * * *"
-        onChange={(e) => { set({ scanSchedule: e.target.value }); }}
-      />
-      <p className="hint">{t('admin.libraries.scanScheduleHint')}</p>
+      {folders && (
+        <>
+          <Field
+            label={t('admin.libraries.scanSchedule')}
+            value={draft.scanSchedule}
+            placeholder="0 4 * * *"
+            onChange={(e) => { set({ scanSchedule: e.target.value }); }}
+          />
+          <p className="hint">{t('admin.libraries.scanScheduleHint')}</p>
+        </>
+      )}
       {draft.type === 'shows' && (
         <>
           <div className="field">
@@ -173,14 +183,21 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
           <p className="hint">{t('admin.libraries.fileNumberingHint')}</p>
         </>
       )}
+      {hasAnimeSwitch(draft.type) && (
+        <div className="field">
+          <label className="choice">
+            <input type="checkbox" checked={anime} aria-describedby={ids.animeHint} onChange={(e) => { setAnime(e.target.checked); }} />
+            {t('admin.libraries.anime')}
+          </label>
+          <p className="hint" id={ids.animeHint}>
+            {t('admin.libraries.animeHint')}
+          </p>
+        </div>
+      )}
       <ErrorText error={save.error} />
       <div className="actions">
-        <button type="submit" disabled={save.isPending}>
-          {t('admin.libraries.save')}
-        </button>
-        <button type="button" onClick={() => { onDone(null); }}>
-          {t('actions.cancel')}
-        </button>
+        <IconButton icon="save" label={t('admin.libraries.save')} submit disabled={save.isPending} />
+        <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { onDone(null); }} />
       </div>
     </form>
   );
@@ -254,31 +271,29 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
       </td>
       <td className="actions">
         {deleting ? (
-          <button type="button" onClick={cancelDelete} disabled={run.isPending}>
-            {t('admin.libraries.cancelDelete')}
-          </button>
+          <IconButton icon="restore" label={t('admin.libraries.cancelDelete')} onClick={cancelDelete} disabled={run.isPending} />
         ) : (
           <>
             <IconButton icon="edit" label={t('admin.libraries.editFor', { name: library.name })} onClick={onEdit} />
+            {hasLibraryFolders(library.type) && (
+            <>
             <button type="button" onClick={scan} disabled={run.isPending} aria-label={t('admin.libraries.scanFor', { name: library.name })}>
               {t('admin.libraries.scan')}
             </button>
-            <button type="button" onClick={refresh} disabled={run.isPending} aria-label={t('admin.libraries.refreshFor', { name: library.name })}>
-              {t('admin.libraries.refresh')}
-            </button>
+            <IconButton icon="refresh" label={t('admin.libraries.refreshFor', { name: library.name })} onClick={refresh} disabled={run.isPending} />
             {library.type !== 'clips' && (
               <button type="button" onClick={trickplay} disabled={run.isPending} aria-label={t('admin.libraries.trickplayFor', { name: library.name })}>
                 {t('admin.libraries.trickplay')}
               </button>
+            )}
+            </>
             )}
             {confirming ? (
               <span className="confirm">
                 <button type="button" className="danger" onClick={remove}>
                   {t('admin.libraries.confirmDelete', { name: library.name })}
                 </button>
-                <button type="button" onClick={() => { setConfirming(false); }}>
-                  {t('actions.cancel')}
-                </button>
+                <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setConfirming(false); }} />
               </span>
             ) : (
               <IconButton icon="trash" tone="danger" tipAlign="end" label={t('admin.libraries.deleteFor', { name: library.name })} onClick={() => { setConfirming(true); }} />
@@ -394,9 +409,7 @@ export function AdminLibrariesPage() {
     <section>
       <PageHeader title={t('admin.libraries.title')} />
       {editing === null ? (
-        <button type="button" onClick={() => { setSaved(null); setEditing('new'); }}>
-          {t('admin.libraries.add')}
-        </button>
+        <IconButton icon="plus" label={t('admin.libraries.add')} onClick={() => { setSaved(null); setEditing('new'); }} />
       ) : (
         <LibraryForm key={editing === 'new' ? 'new' : editing.id} library={editing === 'new' ? undefined : editing} onDone={done} />
       )}

@@ -24,6 +24,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // No max length: up to 200 keys of 100 characters (D150) exceed any useful fixed bound.
         builder.Property(u => u.SidebarOrder);
         builder.Property(u => u.HomeCarouselLibraryIds).HasGuidListConversion(2000);
+        builder.Property(u => u.AvatarFile).HasMaxLength(User.MaxAvatarFileLength);
+        builder.Property(u => u.NotificationPrefs).HasMaxLength(2000);
         // Systemuser deleted (D37, M0 T11): kommt mit der Migration, damit es ihn in jeder DB genau einmal gibt.
         builder.HasData(new User
         {
@@ -125,6 +127,10 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         builder.Property(i => i.Role).HasConversion<string>().HasMaxLength(16);
         builder.Property(i => i.LibraryIds).HasMaxLength(8000);
         builder.HasOne<User>().WithMany().HasForeignKey(i => i.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        builder.Property(i => i.PresetName).HasMaxLength(User.MaxNameLength);
+        builder.Property(i => i.PresetAvatarFile).HasMaxLength(User.MaxAvatarFileLength);
+        builder.Property(i => i.SourceAccountKey).HasMaxLength(200);
+        builder.HasOne<ImportSource>().WithMany().HasForeignKey(i => i.ImportSourceId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

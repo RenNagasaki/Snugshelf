@@ -10,6 +10,7 @@ import { ticksPerSecond } from '../ui/format';
 import { imageUrl, type ItemDetail } from '../ui/items';
 import { useMe } from '../ui/me';
 import { useSystemInfo } from '../ui/system';
+import { AudioOutputMenu, useAudioOutput } from './AudioOutputMenu';
 import { detectDeviceProfile } from './deviceProfile';
 import { loadHls as defaultLoadHls, type HlsLoader } from './hls';
 import { createMediaEngine, type MediaElementLike, type MediaEngine } from './mediaEngine';
@@ -27,14 +28,19 @@ import { useStageControls } from './stageControls';
 import { useVideoTransport } from './transport';
 import { useViewMode, type ViewMode } from './viewMode';
 import './player.css';
+import { IconButton as SharedIconButton } from '../ui/IconButton';
 
 type DecideRequest = components['schemas']['DecideRequest'];
 
-/** Body für `POST /playback/decide` (Profil nur über `detectDeviceProfile()`, D84; `exactOptionalPropertyTypes`). */
-export function decideBody(itemId: string, uiLanguage: string, input: DecideInput): DecideRequest {
+/**
+ * Body für `POST /playback/decide` (Profil nur über `detectDeviceProfile()`, D84; `exactOptionalPropertyTypes`).
+ * `channels`: Kanäle des gewählten Ausgabegeräts (D155), fehlt = die zuletzt erkannten.
+ */
+export function decideBody(itemId: string, uiLanguage: string, input: DecideInput, channels?: number): DecideRequest {
+  const profile = channels === undefined ? detectDeviceProfile() : detectDeviceProfile(undefined, channels);
   return {
     itemId,
-    deviceProfile: input.maxResolution === undefined ? detectDeviceProfile() : { ...detectDeviceProfile(), maxResolution: input.maxResolution },
+    deviceProfile: input.maxResolution === undefined ? profile : { ...profile, maxResolution: input.maxResolution },
     uiLanguage,
     subtitleOff: input.subtitleOff ?? false,
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
@@ -54,6 +60,8 @@ interface Wiring {
   readonly stallSeconds: number;
   readonly loadHls: HlsLoader;
   readonly onView: (view: PlayerView) => void;
+  /** Channels of the audio output for each `decide` (D155); without it the last detected ones. */
+  readonly outputChannels?: () => Promise<number>;
 }
 
 /** Verdrahtet Engine, Automat und Progress-Reporter für eine Seite des Players (ohne React, für den Effekt). */
@@ -61,7 +69,10 @@ export function wirePlayer(w: Wiring): { readonly machine: PlaybackMachine; read
   const { api, video } = w;
   const position = () => secondsToTicks(video.currentTime);
   const machine: PlaybackMachine = new PlaybackMachine({
-    decide: async (input) => unwrap(await api.POST('/api/v1/playback/decide', { body: decideBody(w.itemId, w.uiLanguage(), input) })),
+    decide: async (input) => {
+      const channels = w.outputChannels === undefined ? undefined : await w.outputChannels();
+      return unwrap(await api.POST('/api/v1/playback/decide', { body: decideBody(w.itemId, w.uiLanguage(), input, channels) }));
+    },
     getSession: async (id) => {
       const result = await api.GET('/api/v1/sessions/{id}', { params: { path: { id } } });
       return result.response.status === 404 ? null : unwrap(result);
@@ -124,9 +135,7 @@ function PlayerStatus({ view, onRetry }: { readonly view: PlayerView; readonly o
         <div className="player-message">
           <p role="alert">{t(`player.messages.${view.message}`)}</p>
           {view.canRetry && (
-            <button type="button" onClick={onRetry}>
-              {t('player.retry')}
-            </button>
+            <SharedIconButton icon="refresh" label={t('player.retry')} onClick={onRetry} />
           )}
         </div>
       );
@@ -204,6 +213,11 @@ function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSecon
     setSubtitleRenderer('webvtt');
   }
   const resume = shown.resume;
+  const changeOutput = useCallback(async () => {
+    await machineRef.current?.changeOutput();
+  }, []);
+  const output = useAudioOutput(videoRef, changeOutput);
+  const outputChannels = output.channels;
 
   useEffect(() => {
     onViewMode?.(mode);
@@ -225,6 +239,7 @@ function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSecon
       video,
       stallSeconds,
       loadHls,
+      outputChannels,
       onView: (nextView) => {
         setView(nextView);
         if (nextView.kind === 'playing') setDecision(nextView.decision);
@@ -237,7 +252,7 @@ function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSecon
       void wired.machine.leave();
       wired.dispose();
     };
-  }, [api, session, baseUrl, itemId, stallSeconds, loadHls, resume]);
+  }, [api, session, baseUrl, itemId, stallSeconds, loadHls, resume, outputChannels]);
 
   // Revoked: Refresh versuchen; scheitert er, meldet die Sitzung ab und `RequireAuth` geht zur Anmeldung.
   useEffect(() => {
@@ -317,7 +332,15 @@ function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSecon
           subtitles={(placement) => (
             <SubtitleOverlay video={videoRef} decision={decision} placement={placement} baseUrl={baseUrl} onRenderer={setSubtitleRenderer} />
           )}
-          tracks={{ menu: decision === undefined ? null : <TrackMenu decision={decision} onChange={changeTracks} /> }}
+          tracks={{
+            menu:
+              decision === undefined ? null : (
+                <>
+                  <TrackMenu decision={decision} onChange={changeTracks} />
+                  <AudioOutputMenu output={output} />
+                </>
+              ),
+          }}
           quality={
             decision === undefined
               ? null

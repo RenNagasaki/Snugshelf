@@ -1,3 +1,4 @@
+import { itemSlotProps } from '../item/slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -27,6 +28,7 @@ const movie = {
   episodeOrdering: null,
   lockedFields: ['title'],
   version: 3,
+  externalIds: {},
 } as unknown as ItemDetail;
 
 describe('form', () => {
@@ -81,7 +83,7 @@ function renderAction(fetch: (request: Request) => Promise<Response>, auth: Auth
   render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={client}>
-        <ItemEditAction item={movie} />
+        <ItemEditAction {...itemSlotProps(movie)} />
       </QueryClientProvider>
     </ServicesProvider>,
   );

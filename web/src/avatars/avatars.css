@@ -1,0 +1,132 @@
+.user-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.user-avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-avatar-row,
+.user-avatar-large {
+  background: var(--poster-1);
+  color: var(--on-hero);
+  font-weight: 600;
+}
+
+.user-avatar-row {
+  width: 28px;
+  height: 28px;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.user-avatar-large {
+  width: 96px;
+  height: 96px;
+  font-size: 32px;
+}
+
+.server-logo {
+  display: block;
+  flex-shrink: 0;
+  width: auto;
+  height: 28px;
+  max-width: 112px;
+  object-fit: contain;
+}
+
+.logo-preview {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+}
+
+.logo-preview svg {
+  stroke: var(--accent);
+}
+
+.avatar-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.avatar-upload-controls {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.crop-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.crop-dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.crop-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-3) auto;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.crop-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 60vh;
+}
+
+.crop-frame {
+  position: absolute;
+  left: var(--crop-x, 0);
+  top: var(--crop-y, 0);
+  width: var(--crop-w, 100%);
+  height: var(--crop-h, 100%);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--bg) 60%, transparent);
+  outline: 2px solid var(--on-hero);
+  cursor: move;
+}
+
+.crop-frame:focus-visible {
+  outline: 3px solid var(--focus);
+}
+
+.crop-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--on-hero);
+  cursor: nwse-resize;
+}

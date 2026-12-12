@@ -3,6 +3,10 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
+import { AddToCollectionMenu } from '../collections/AddToCollectionButton';
+import { smartFilterOf } from '../collections/api';
+import { CreateCollectionDialog } from '../collections/CollectionList';
+import { IconButton, IconLink } from '../ui/IconButton';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import type { ItemCard } from '../ui/items';
@@ -25,20 +29,26 @@ import {
   updateGridSearch,
   type GridSearch,
 } from './gridState';
+import { PersonFilter } from './filters/PersonFilter';
 import { handleGridKey } from './keyboard';
 import { gridFacetsQuery, gridItemsQuery } from './queries';
 import './browse.css';
+
+/** Route of the grid: the library page, or the Regal tab of the library tabs (Feedback I). */
+export type GridPath = '/library/$id' | '/library/$id/shelf';
 
 /** Leere Eingabe = kein Filter. */
 const toYear = (value: string) => (value.trim() === '' ? undefined : Number(value));
 
 /** Filter und Sortierung; jede Änderung schreibt die URL (eigener Verlaufseintrag). */
 function GridFilters({
+  libraryId,
   search,
   genres,
   kind,
   onChange,
 }: {
+  readonly libraryId: string;
   readonly search: GridSearch;
   readonly genres: readonly string[];
   readonly kind: 'movie' | 'show' | undefined;
@@ -126,13 +136,24 @@ function GridFilters({
           setYearTo(e.target.value);
         }} />
       </div>
-      <button type="submit">{t('browse.grid.applyYears')}</button>
+      <IconButton icon="check" label={t('browse.grid.applyYears')} submit />
+      <PersonFilter libraryId={libraryId} search={search} onChange={onChange} />
     </form>
   );
 }
 
 /** A–Z-Leiste: Liste von Links (der aktive Sprung trägt `aria-current` vom Router), Buchstaben ohne Treffer nur als Text. */
-function LetterBar({ libraryId, search, counts }: { readonly libraryId: string; readonly search: GridSearch; readonly counts: ReadonlyMap<string, number> }) {
+function LetterBar({
+  libraryId,
+  path,
+  search,
+  counts,
+}: {
+  readonly libraryId: string;
+  readonly path: GridPath;
+  readonly search: GridSearch;
+  readonly counts: ReadonlyMap<string, number>;
+}) {
   const { t } = useTranslation();
   return (
     <nav className="letter-bar" aria-label={t('browse.grid.letters')}>
@@ -144,7 +165,7 @@ function LetterBar({ libraryId, search, counts }: { readonly libraryId: string; 
             <li key={letter}>
               {count > 0 ? (
                 <Link
-                  to="/library/$id"
+                  to={path}
                   params={{ id: libraryId }}
                   search={jumpTo(search, letter)}
                   {...keepScroll}
@@ -168,11 +189,25 @@ function LetterBar({ libraryId, search, counts }: { readonly libraryId: string; 
 
 /**
  * Bibliotheksraster `/library/$id` (Plan `m2-browse`): Gesamtzahl und A–Z aus `GET /items/facets`, Karten aus
- * `GET /items` je Seite (100) im `VirtualGrid`, Filter und Sortierung als Suchparameter der Route.
+ * `GET /items` je Seite (100) im `VirtualGrid`, Filter und Sortierung als Suchparameter der Route. With `label` the grid
+ * shows no page header of its own and is named by the label (the library Regal tab, whose frame already names the library).
  */
-export function LibraryGrid({ libraryId, search }: { readonly libraryId: string; readonly search: GridSearch }) {
+export function LibraryGrid({
+  libraryId,
+  search,
+  path = '/library/$id',
+  label,
+}: {
+  readonly libraryId: string;
+  readonly search: GridSearch;
+  readonly path?: GridPath;
+  readonly label?: string;
+}) {
   const { t } = useTranslation();
   const { api } = useServices();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
   const library = useQuery(libraryQuery(api, libraryId));
   const kind = library.data === undefined ? undefined : topKind(library.data.type);
@@ -180,9 +215,9 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
   const items = useInfiniteQuery({ ...gridItemsQuery(api, libraryId, search, kind), enabled: library.isSuccess });
   const change = useCallback(
     (next: GridSearch) => {
-      void navigate({ to: '/library/$id', params: { id: libraryId }, search: next, ...keepScroll });
+      void navigate({ to: path, params: { id: libraryId }, search: next, ...keepScroll });
     },
-    [navigate, libraryId],
+    [navigate, libraryId, path],
   );
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = items;
   const loadMore = useCallback(() => {
@@ -195,10 +230,31 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
   const total = facets.data === undefined ? null : Number(facets.data.total);
   const genres = (facets.data?.genres ?? []).map((g) => g.value);
   const filtered = Object.keys(facetQuery(search)).length > 0;
+  const smartFilter = smartFilterOf(search);
+  const collectable = kind !== undefined;
+  const toggle = (id: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
   return (
-    <section className="library-grid" aria-labelledby={`library-${libraryId}`}>
-      <PageHeader id={`library-${libraryId}`} title={library.data.name} />
-      <GridFilters key={`${String(search.yearFrom)}-${String(search.yearTo)}`} search={search} genres={genres} kind={kind} onChange={change} />
+    <section className="library-grid" {...(label === undefined ? { 'aria-labelledby': `library-${libraryId}` } : { 'aria-label': label })}>
+      {label === undefined && <PageHeader id={`library-${libraryId}`} title={library.data.name} />}
+      <GridFilters
+        key={`${String(search.yearFrom)}-${String(search.yearTo)}`}
+        libraryId={libraryId}
+        search={search}
+        genres={genres}
+        kind={kind}
+        onChange={change}
+      />
       <div className="grid-meta">
         <p role="status">
           {total === null ? (
@@ -211,12 +267,31 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
           )}
         </p>
         {filtered && (
-          <Link to="/library/$id" params={{ id: libraryId }} search={{}} {...keepScroll}>
-            {t('browse.grid.reset')}
-          </Link>
+          <IconLink to={path} params={{ id: libraryId }} search={{}} {...keepScroll} icon="restore" label={t('browse.grid.reset')} />
+        )}
+        {collectable && smartFilter !== null && (
+          <IconButton icon="save" label={t('collections.grid.saveFilter')} aria-haspopup="dialog" onClick={() => { setSaving(true); }} />
+        )}
+        {collectable && !selecting && (
+          <IconButton icon="select" label={t('collections.grid.select')} onClick={() => { setSelecting(true); }} />
         )}
       </div>
-      <LetterBar libraryId={libraryId} search={search} counts={letterCounts(facets.data)} />
+      {saving && smartFilter !== null && (
+        <CreateCollectionDialog libraryId={libraryId} filter={smartFilter} onClose={() => { setSaving(false); }} />
+      )}
+      {selecting && (
+        <div className="grid-selection" role="group" aria-label={t('collections.grid.selection')}>
+          <p role="status">{t('collections.grid.selected', { count: selected.size })}</p>
+          <AddToCollectionMenu
+            libraryId={libraryId}
+            itemIds={[...selected]}
+            label={t('collections.grid.addSelected', { count: selected.size })}
+            onDone={stopSelecting}
+          />
+          <IconButton icon="cross" tipAlign="end" label={t('collections.grid.endSelection')} onClick={stopSelecting} />
+        </div>
+      )}
+      <LetterBar libraryId={libraryId} path={path} search={search} counts={letterCounts(facets.data)} />
       {items.isError && <ErrorText error={items.error} />}
       {items.isSuccess && cards.length === 0 && <p>{t('browse.grid.empty')}</p>}
       {/* Pfeiltasten bewegen den Fokus zwischen den Karten (keyboard.ts), der Container selbst ist kein Tab-Halt. */}
@@ -229,7 +304,19 @@ export function LibraryGrid({ libraryId, search }: { readonly libraryId: string;
         <VirtualGrid
           items={cards}
           getKey={(card) => card.id}
-          renderItem={(card) => <PosterCard card={card} />}
+          renderItem={(card) =>
+            selecting ? (
+              <div className="grid-selectable">
+                <PosterCard card={card} />
+                <label className="grid-select">
+                  <input type="checkbox" checked={selected.has(card.id)} onChange={() => { toggle(card.id); }} />
+                  <span className="sr-only">{t('collections.grid.selectTitle', { title: card.title })}</span>
+                </label>
+              </div>
+            ) : (
+              <PosterCard card={card} />
+            )
+          }
           label={t('browse.grid.items', { library: library.data.name })}
           onEndReached={loadMore}
         />

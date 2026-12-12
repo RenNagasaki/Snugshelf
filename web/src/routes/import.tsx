@@ -2,6 +2,7 @@ import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import type { ItemSlots } from '../item/slots';
+import { PlexSelfImportPage } from '../import/PlexSelfImportPage';
 import { AdminImportPage } from '../pages/import';
 import { rootRoute, type NavEntry } from './root';
 
@@ -16,7 +17,18 @@ const importRoute = createRoute({
   ),
 });
 
-export const routes = [importRoute] as const;
+/** Own Plex data (D155 (h)): sign in to Plex once and take over watchlist, playlists, watched state and ratings. */
+const selfImportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/plex',
+  component: () => (
+    <RequireAuth>
+      <PlexSelfImportPage />
+    </RequireAuth>
+  ),
+});
+
+export const routes = [importRoute, selfImportRoute] as const;
 
 export const nav: readonly NavEntry[] = [
   {
@@ -26,6 +38,16 @@ export const nav: readonly NavEntry[] = [
     Link: function ImportLink() {
       const { t } = useTranslation();
       return <Link to="/admin/import">{t('nav.import')}</Link>;
+    },
+  },
+  {
+    order: 28,
+    group: 'settings',
+    visible: 'signedIn',
+    paths: ['/account/plex'],
+    Link: function SelfImportLink() {
+      const { t } = useTranslation();
+      return <Link to="/account/plex">{t('nav.selfImport')}</Link>;
     },
   },
 ];

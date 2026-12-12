@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -27,6 +28,7 @@ namespace Snugshelf.Server.Users;
 /// <see cref="SidebarOrder"/> (D150) like <see cref="PlaybackPrefs"/> only for <c>/users/me</c>, empty = default order.
 /// <see cref="AmbientBackdrop"/> (D151) like <see cref="ThemeMusic"/> only for <c>/users/me</c>.
 /// <see cref="HomeCarousel"/> (D152) only for <c>/users/me</c>, with the libraries the user sees right now.
+/// <see cref="AvatarUrl"/> (D155): the signed avatar URL, <c>null</c> = initials.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -56,7 +58,8 @@ public sealed record UserView(
     RequestQuota? ShowQuota = null,
     IReadOnlyList<string>? SidebarOrder = null,
     bool? AmbientBackdrop = null,
-    HomeCarouselChoice? HomeCarousel = null)
+    HomeCarouselChoice? HomeCarousel = null,
+    string? AvatarUrl = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false, HomeCarouselChoice? homeCarousel = null)
     {
@@ -131,6 +134,12 @@ public sealed record RequestRightsUpdate(
 /// <summary>Neue Einladung. <see cref="Code"/> steht nur in dieser Antwort, in der DB liegt nur der Hash (D42).</summary>
 public sealed record InvitationCreated(Guid Id, string Code, DateTimeOffset ExpiresAt, string Role, bool IsGuest);
 
+/// <summary>
+/// Preset of an invitation (D155 (o)): the prefilled name, an optional picture (processed like a user avatar) and the
+/// import account the redemption maps to the new user.
+/// </summary>
+public sealed record InvitationPreset(string? Name, byte[]? Picture, Guid? ImportSourceId, string? SourceAccountKey);
+
 /// <summary>Neuer Reset-Code. <see cref="Code"/> steht nur in dieser Antwort (D42).</summary>
 public sealed record ResetCodeCreated(Guid UserId, string Code, DateTimeOffset ExpiresAt);
 
@@ -157,6 +166,8 @@ public sealed class UserAdminService(
     IItemVisibilityCache visibility,
     ISessionRegistry sessions,
     IEventBus events,
+    IUserAvatarUrls avatars,
+    IAvatarStore avatarStore,
     TimeProvider time)
 {
     private static readonly string[] NoLibraries = [];
@@ -167,19 +178,23 @@ public sealed class UserAdminService(
     {
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. users.OrderBy(u => u.NameKey, StringComparer.Ordinal).Select(u => UserView.From(u))];
+        return [.. users.OrderBy(u => u.NameKey, StringComparer.Ordinal).Select(u => View(u))];
     }
 
     public async Task<UserView?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && !u.IsSystem, cancellationToken).ConfigureAwait(false);
-        return user is null ? null : UserView.From(user);
+        return user is null ? null : View(user);
     }
 
-    /// <summary>Einladung mit Ablauf <c>Auth:InviteDays</c>. Der Code steht nur in der Antwort.</summary>
+    /// <summary>
+    /// Einladung mit Ablauf <c>Auth:InviteDays</c>. Der Code steht nur in der Antwort. A <paramref name="preset"/> stores the
+    /// prefilled name, the picture as <c>invite-&lt;id&gt;-&lt;sha8&gt;</c> (an unusable picture is left out) and the import account.
+    /// </summary>
     public async Task<UserResult<InvitationCreated>> InviteAsync(
-        Guid actorId, UserRole role, bool isGuest, int? maxAge, IReadOnlyList<Guid>? libraryIds, string? ip, CancellationToken cancellationToken)
+        Guid actorId, UserRole role, bool isGuest, int? maxAge, IReadOnlyList<Guid>? libraryIds, string? ip, CancellationToken cancellationToken,
+        InvitationPreset? preset = null)
     {
         if (maxAge is { } age && !AgeRatingStages.IsValid(age))
             return UserResult<InvitationCreated>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid);
@@ -196,12 +211,34 @@ public sealed class UserAdminService(
             MaxAge = maxAge,
             LibraryIds = JsonSerializer.Serialize(libraryIds?.Distinct().Select(i => i.ToString()) ?? NoLibraries),
         };
+        if (preset is not null)
+        {
+            var name = preset.Name?.Trim();
+            invitation.PresetName = string.IsNullOrEmpty(name) ? null : name.Length <= User.MaxNameLength ? name : name[..User.MaxNameLength];
+            invitation.ImportSourceId = preset.SourceAccountKey is null ? null : preset.ImportSourceId;
+            invitation.SourceAccountKey = preset.ImportSourceId is null ? null : preset.SourceAccountKey;
+            if (preset.Picture is { Length: > 0 } picture)
+            {
+                using var stream = new MemoryStream(picture, writable: false);
+                var saved = await avatarStore.SaveAsync(new AvatarTarget(AvatarTargetKind.InvitationPreset, invitation.Id), stream, null, cancellationToken).ConfigureAwait(false);
+                invitation.PresetAvatarFile = saved.FileName;
+            }
+        }
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         db.Invitations.Add(invitation);
-        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.InviteCreated,
-            new JsonObject { ["invitationId"] = invitation.Id.ToString(), ["role"] = AccessTokenService.RoleName(role) },
-            ActorId: actorId, Ip: ip), now);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var audit = new JsonObject { ["invitationId"] = invitation.Id.ToString(), ["role"] = AccessTokenService.RoleName(role) };
+        if (invitation.ImportSourceId is { } sourceId)
+            audit["importSourceId"] = sourceId.ToString();
+        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.InviteCreated, audit, ActorId: actorId, Ip: ip), now);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            avatarStore.Delete(invitation.PresetAvatarFile);
+            throw;
+        }
         return UserResult<InvitationCreated>.Ok(new InvitationCreated(invitation.Id, code, invitation.ExpiresAt, AccessTokenService.RoleName(role), isGuest));
     }
 
@@ -377,10 +414,10 @@ public sealed class UserAdminService(
         return user is null ? null : await OwnViewAsync(db, user, viewer, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<UserView> OwnViewAsync(SnugshelfDbContext db, User user, ItemViewer viewer, CancellationToken cancellationToken)
+    private async Task<UserView> OwnViewAsync(SnugshelfDbContext db, User user, ItemViewer viewer, CancellationToken cancellationToken)
     {
         var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
-        return UserView.From(user, withPlaybackPrefs: true, HomeCarouselChoice.Of(user, selectable));
+        return View(user, withPlaybackPrefs: true, HomeCarouselChoice.Of(user, selectable));
     }
 
     /// <summary>
@@ -482,7 +519,13 @@ public sealed class UserAdminService(
                 },
                 ActorId: actorId, Ip: ip), now);
             db.Users.Remove(user);
-            return revocation.UserDeleted(db, user.Id);
+            var change = revocation.UserDeleted(db, user.Id);
+            return (Action?)(() =>
+            {
+                change.Committed();
+                foreach (var afterCommit in context.AfterCommit)
+                    afterCommit.Committed();
+            });
         }, cancellationToken).ConfigureAwait(false);
         return result.Code is null ? UserResult<bool>.Ok(true) : UserResult<bool>.Fail(result.Status, result.Code, result.Title!);
     }
@@ -527,8 +570,11 @@ public sealed class UserAdminService(
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             committed();
         }
-        return UserResult<UserView>.Ok(UserView.From(user));
+        return UserResult<UserView>.Ok(View(user));
     }
+
+    private UserView View(User user, bool withPlaybackPrefs = false, HomeCarouselChoice? homeCarousel = null) =>
+        UserView.From(user, withPlaybackPrefs, homeCarousel) with { AvatarUrl = avatars.For(user.Id, user.AvatarFile) };
 
     private static bool IsActiveAdmin(User user) => user is { Role: UserRole.Admin, Disabled: false, IsSystem: false };
 

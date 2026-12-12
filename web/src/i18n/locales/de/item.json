@@ -41,6 +41,9 @@
       "season": "Staffel",
       "episode": "Folge"
     },
-    "seasonsAndEpisodes": "Staffeln und Folgen"
+    "seasonsAndEpisodes": "Staffeln und Folgen",
+    "back": "Zurück",
+    "episodeCount_one": "{{count}} Folge",
+    "episodeCount_other": "{{count}} Folgen"
   }
 }

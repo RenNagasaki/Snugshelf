@@ -32,7 +32,11 @@ public enum DiscoverCategory
     Anime,
 }
 
-/// <summary>Listen je Bereich (D127). <see cref="Upcoming"/> und <see cref="NowPlaying"/> heißen bei Serien „läuft bald“ bzw. „läuft gerade“.</summary>
+/// <summary>
+/// Listen je Bereich (D127). <see cref="Upcoming"/> und <see cref="NowPlaying"/> heißen bei Serien „läuft bald“ bzw. „läuft
+/// gerade“ (shows: <c>tv/on_the_air</c> like <see cref="OnTheAir"/>). Library Stoebern tab (D155): <see cref="OnTheAir"/>
+/// and <see cref="AiringToday"/> for shows and anime shows, <see cref="CurrentSeason"/> only for anime (AniList, not TMDB).
+/// </summary>
 public enum DiscoverList
 {
     Trending,
@@ -40,6 +44,9 @@ public enum DiscoverList
     NowPlaying,
     Upcoming,
     TopRated,
+    OnTheAir,
+    AiringToday,
+    CurrentSeason,
 }
 
 public sealed partial class TmdbClient
@@ -71,7 +78,8 @@ public sealed partial class TmdbClient
     /// Filme und Serien über die Listen von TMDB. Titel ohne Übersetzung bleiben wie geliefert (meist Englisch oder Original).
     /// </summary>
     public async Task<TmdbDiscoverPage> DiscoverAsync(
-        DiscoverCategory category, DiscoverList list, DiscoverKind animeKind, int page, string language, string region, CancellationToken cancellationToken)
+        DiscoverCategory category, DiscoverList list, DiscoverKind animeKind, int page, string language, string region, string timeZone,
+        CancellationToken cancellationToken)
     {
         var kind = category switch
         {
@@ -79,7 +87,8 @@ public sealed partial class TmdbClient
             DiscoverCategory.Shows => DiscoverKind.Show,
             _ => animeKind,
         };
-        var path = DiscoverPath(category, list, kind, region, DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime));
+        var today = list == DiscoverList.AiringToday ? TodayIn(timeZone, _time.GetUtcNow()) : DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var path = DiscoverPath(category, list, kind, region, today, timeZone);
         if (path is null)
             return new TmdbDiscoverPage([], 1, 0);
         path += (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + $"language={language}&page={page.ToString(CultureInfo.InvariantCulture)}";
@@ -164,15 +173,62 @@ public sealed partial class TmdbClient
             .Order()];
     }
 
+    /// <summary>
+    /// The first TMDB search hit whose title (target language, English or original, normalized) equals
+    /// <paramref name="title"/> and whose first air or release year is exactly <paramref name="year"/>, as a Discover
+    /// entry; <c>null</c> when none matches (anime season fallback, D155).
+    /// </summary>
+    public async Task<TmdbDiscoverItem?> SearchExactAsync(DiscoverKind kind, string title, int year, string language, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        var wanted = Normalize(title);
+        if (wanted.Length == 0)
+            return null;
+        var isShow = kind == DiscoverKind.Show;
+        var results = await SearchResultsAsync(isShow, title, year, language, cancellationToken).ConfigureAwait(false);
+        var hit = results.FirstOrDefault(r => r.Titles.Any(t => Normalize(t) == wanted)
+            && DateYear(Str(r.Result, isShow ? "first_air_date" : "release_date")) == year);
+        if (hit is null)
+            return null;
+        return new TmdbDiscoverItem(kind, hit.Id, hit.Title, year, hit.Overview,
+            Str(hit.Result, "poster_path") is { } poster && IsImagePath(poster) ? poster : null, Rating(hit.Result));
+    }
+
     private const int AnimationGenre = 16;
 
     private static int? IntOf(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.Number && value.TryGetValue<int>(out var number) ? number : null;
 
-    internal static string? DiscoverPath(DiscoverCategory category, DiscoverList list, DiscoverKind kind, string region, DateOnly today)
+    /// <summary>The calendar day at <paramref name="now"/> in the IANA zone <paramref name="timeZone"/> (UTC when unknown).</summary>
+    public static DateOnly TodayIn(string timeZone, DateTimeOffset now)
+    {
+        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var found) ? found : TimeZoneInfo.Utc;
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+    }
+
+    /// <summary>
+    /// The TMDB path of a list; <c>null</c> when the list does not exist for the kind (on-the-air and airing-today for
+    /// movies, the current season everywhere: it comes from AniList). <paramref name="timeZone"/> (IANA) decides what
+    /// "today" means for <c>tv/airing_today</c>; for anime <paramref name="today"/> must already be that zone's day.
+    /// </summary>
+    internal static string? DiscoverPath(DiscoverCategory category, DiscoverList list, DiscoverKind kind, string region, DateOnly today, string timeZone = "UTC")
     {
         var day = Day(today);
         var media = kind == DiscoverKind.Show ? "tv" : "movie";
+        if (list is DiscoverList.CurrentSeason)
+            return null;
+        if (list is DiscoverList.OnTheAir or DiscoverList.AiringToday)
+        {
+            if (kind != DiscoverKind.Show)
+                return null;
+            // TMDB has no anime filter on its tv lists, so the anime lists rebuild them on discover/tv: on_the_air means
+            // an episode within the next 7 days, airing_today an episode on the zone's day.
+            if (category == DiscoverCategory.Anime)
+                return list == DiscoverList.OnTheAir
+                    ? $"discover/tv?{AnimeFilter}&sort_by=popularity.desc&air_date.gte={day}&air_date.lte={Day(today.AddDays(7))}"
+                    : $"discover/tv?{AnimeFilter}&sort_by=popularity.desc&air_date.gte={day}&air_date.lte={day}&timezone={Uri.EscapeDataString(timeZone)}";
+            return list == DiscoverList.OnTheAir ? "tv/on_the_air" : $"tv/airing_today?timezone={Uri.EscapeDataString(timeZone)}";
+        }
         if (category == DiscoverCategory.Anime)
         {
             var dateField = kind == DiscoverKind.Show ? "first_air_date" : "primary_release_date";

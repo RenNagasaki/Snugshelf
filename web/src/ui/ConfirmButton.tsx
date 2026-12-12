@@ -67,9 +67,7 @@ export function ConfirmButton({
       >
         {confirmLabel}
       </button>
-      <button type="button" onClick={back}>
-        {t('actions.cancel')}
-      </button>
+      <IconButton icon="cross" label={t('actions.cancel')} tip={tip} tipAlign={tipAlign} onClick={back} />
     </span>
   );
 }

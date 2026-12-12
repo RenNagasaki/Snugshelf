@@ -342,7 +342,7 @@ Comes before M4, because the deletion rules need the history from day one.
 - [x] Device code login, API keys (`/users/me/api-keys`, every key creates its own device with `Platform=api-key`, D30, bound to the `TokenGeneration`, D33), device management (admin and `/users/me/devices`, revoke a single device)
 - [ ] Delta sync (`updatedSince`), ETags (with number of the image window, `TokenGeneration` and HMAC `kid`, D17), `POST /images/sign`, breaking-change detection against the last release (e.g. `oasdiff`)
 - [x] Trickplay thumbnails (moved forward on 2026-11-28, D126: 10 JPEG images per movie/episode, `GET /items/{id}/previews`)
-- [ ] Collections
+- [x] Collections
 - [ ] Prometheus metrics
 - [x] Admin area behind the button `Admin`, dashboard with running playbacks and live charts on bandwidth, CPU, RAM and GPU (`GET /system/resources`, D118)
 - [ ] Migration tool `snugshelf db migrate --to postgres|sqlite`
@@ -407,7 +407,7 @@ Request titles from Discover into Sonarr/Radarr the way Seerr does, with a stand
 - [x] Home F, random carousel: instead of the newest titles ("Neu auf deinem Regal") the home carousel can show a random selection (new on every reload) from libraries the user picks; stored per user on the server, synced across devices (developer decision 2026-12-10) (2026-12-09)
 - [x] Look G, icon buttons: as many buttons as possible show an icon instead of text, the text goes into the tooltip and the accessible name; rule in `docs/sprache.md`, a11y checks stay green (2026-12-09)
 - [x] Feedback H, findings on `:edge` and a fast random carousel: "Fächer" moves into Settings (the header link "Regal umräumen" goes away) and its carousel block is renamed "Auf deinem Regal"; the carousel gets a details icon link left of pause and, in random mode, a reshuffle button between them; Discover trailers become a manual carousel of one large trailer (at least twice the size); a kept keep mark names how long it holds; `/admin/users` becomes a compact list with a detail page per user; a candidate cache keeps the random carousel hub at p95 < 70 ms on both providers in the reference environment (developer findings 2026-12-11)
-- [ ] Feedback I, findings on `:edge` (2026-12-12): a notification box (recommendations, available requests, new and aired episodes, YouTube videos, each switchable), reviews and recommendations between users, user and server avatars (animated, cropped), one detail page for library and Discover titles with history back and trailers in the audio language, library tabs Start, Stoebern, Regal, Kollektionen and Genres (manual and smart collections, person filter, anime current season via AniList), "Ueberrasch mich" on For You, an admin content overview with fix match, Plex user and watchlist import with self-import, a YouTube library over channel feeds, audio output device choice with device-coupled downmix, a Live TV progress rule, the sidebar heading "Regale" with About last, and an icon for every button that has a self-explanatory one (developer findings 2026-12-12)
+- [x] Feedback I, findings on `:edge` (2026-12-12): a notification box (recommendations, available requests, new and aired episodes, YouTube videos, each switchable), reviews and recommendations between users, user and server avatars (animated, cropped), one detail page for library and Discover titles with history back and trailers in the audio language, library tabs Start, Stoebern, Regal, Kollektionen and Genres (manual and smart collections, person filter, anime current season via AniList), "Ueberrasch mich" on For You, an admin content overview with fix match, Plex user and watchlist import with self-import, a YouTube library over channel feeds, audio output device choice with device-coupled downmix, a Live TV progress rule, the sidebar heading "Regale" with About last, and an icon for every button that has a self-explanatory one (developer findings 2026-12-12)
 
 **Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).
 
@@ -465,8 +465,9 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Release: check the dashboard GPU with a real NVIDIA GPU in operation (`nvidia-smi` in the container, plausible values, `gpuUnavailable=unavailable` on errors)
 - [ ] Release: check D127 by hand after the rollout with a real TMDB key (TESTPLAN section 3)
 - [ ] WebUI: look at D121 to D126 in the browser (carousel, episode tiles, background, theme music, hover slideshow, playlists) and add test plan items to `docs/release/TESTPLAN.md`
-- [ ] WebUI appearance: logo upload (image storage, validation) and user overrides for light/dark and an own accent color (D116 point 5)
-- [ ] WebUI home: plan the design template elements without function (watchlist, mood tile, surprise me, trailer) as features of their own
+- [ ] WebUI appearance: user overrides for light/dark and an own accent color (D116 point 5; the logo upload landed with Feedback I, D155)
+- [x] WebUI home: plan the design template elements without function (watchlist, mood tile, surprise me, trailer) as features of their own
+- [ ] WebUI home: the mood tile of the design template as a feature of its own (left out of Feedback I, D155; watchlist, surprise me and trailer are done)
 - [ ] WebUI D128 stages 2 to 5: preloading and loader, skeletons (CLS < 0.1), images from the cache without fade-in, `server-updated` without a hard reload
 - [ ] WebUI: align the English texts with the shelf design (Lilac, watchlist/favorites, preliminary D129 texts)
 - [ ] WebUI: align the German hub text `browse.hubs.recently-added` with the glossary (`Frisch eingeräumt`)

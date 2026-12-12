@@ -15,6 +15,26 @@ export type SourceAccountAccess = components['schemas']['SourceAccountAccess'];
 export type ImportRunView = components['schemas']['ImportRunView'];
 export type ImportRunReport = components['schemas']['ImportRunReport'];
 export type ImportRunUnmatchedItem = components['schemas']['ImportRunUnmatchedItem'];
+export type SelfImportPart = components['schemas']['SelfImportPart'];
+export type SelfImportServerView = components['schemas']['SelfImportServerView'];
+
+/** Parts of a self-import in display order (`SelfImportPart`, D155 (h)); texts under `selfImport.partNames.*`. */
+export const selfImportParts = ['watchlist', 'playlists', 'watched', 'ratings'] as const satisfies readonly SelfImportPart[];
+
+/** Counters of a self-import job (`ImportRunJob.SelfResultKeys`); texts under `selfImport.result.*`. */
+export const selfImportResultKeys = [
+  'self.watchlist-on-shelf',
+  'self.watchlist-wishes',
+  'self.watchlist-unchanged',
+  'self.watchlist-skipped',
+  'self.watchlist-private',
+  'self.playlists',
+  'self.playlist-entries',
+  'self.playlist-unmatched',
+  'self.imported',
+  'self.unchanged',
+  'self.unmatched',
+] as const;
 
 /**
  * Typen aus `IWatchHistorySource.SourceType` (heute nur der Plex-Handler, `m35-plex`). Die API hat keine Liste dazu,

@@ -167,7 +167,7 @@ describe('SidebarList', () => {
       expect(shown()[0]).toBe('Playlists');
     });
     fireEvent.click(screen.getByRole('button', { name: 'Customize sidebar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(rows()).toEqual(['For you', 'Browse', 'Movies', 'Playlists']);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => {
@@ -183,6 +183,40 @@ describe('SidebarList', () => {
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByRole('alert').textContent).toBe('The order was not saved.');
     expect(shown()).toEqual(['For you', 'Browse', 'Movies', 'Playlists']);
+  });
+
+  it('the heading row reads Shelves and ends with the pencil; the reorder mode puts exactly reset and done there', async () => {
+    renderList();
+    await screen.findByRole('button', { name: 'Customize sidebar' });
+    const row = () => {
+      const heading = within(nav()).getByText('Shelves').parentElement;
+      if (heading === null) throw new Error('no heading row');
+      return heading;
+    };
+    const buttons = () => within(row()).queryAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.querySelector('path')?.getAttribute('d')]);
+    expect(row().lastElementChild).toBe(screen.getByRole('button', { name: 'Customize sidebar' }));
+    expect(buttons()).toEqual([['Customize sidebar', iconPaths.edit]]);
+    await reorderMode();
+    expect(buttons()).toEqual([
+      ['Reset', iconPaths.restore],
+      ['Done', iconPaths.check],
+    ]);
+    expect(screen.queryByRole('button', { name: 'Customize sidebar' })).toBeNull();
+  });
+
+  it('entering the reorder mode focuses the first row, done returns the focus to the pencil', async () => {
+    renderList({ saved: ['playlists'] });
+    await waitFor(() => {
+      expect(shown()[0]).toBe('Playlists');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Customize sidebar' }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Playlists' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customize sidebar' }));
+    });
   });
 
   it('Escape leaves the reorder mode, focuses the pencil button and does not reach the panel', async () => {

@@ -1,0 +1,8 @@
+.surprise-filters {
+  margin-block-end: var(--space-3);
+}
+
+button.surprise-go.icon-button {
+  border-color: var(--border);
+  background: var(--surface);
+}

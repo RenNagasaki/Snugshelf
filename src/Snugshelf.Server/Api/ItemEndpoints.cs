@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Net.Http.Headers;
+using Microsoft.OpenApi;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Metadata.Images;
@@ -33,12 +36,15 @@ public static class ItemEndpoints
         items.MapGet("/", ListAsync)
             .WithName("listItems")
             .WithSummary("Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).")
-            .WithDescription("Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).")
+            .AddOpenApiOperationTransformer(PersonIdsOptional)
+            .WithDescription("Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).")
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/facets", FacetsAsync)
             .WithName("getItemFacets")
             .WithSummary("Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
+            .WithDescription("collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.")
+            .AddOpenApiOperationTransformer(PersonIdsOptional)
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/{id:guid}", GetAsync)
             .WithName("getItem")
@@ -77,6 +83,11 @@ public static class ItemEndpoints
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Media)
             .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        items.MapGet("/{id:guid}/extras", ExtrasAsync)
+            .WithName("getItemExtras")
+            .WithSummary("TMDB extras of a movie or show for its detail page (D155): trailers, gallery and the TMDB rating through the item's TMDB id.")
+            .WithDescription("trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from TMDB. Empty (200) for seasons and episodes, without a TMDB id, without a TMDB key or when TMDB fails. TMDB data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).")
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapPatch("/{id:guid}", PatchAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
@@ -159,7 +170,8 @@ public static class ItemEndpoints
     private static async Task<Results<Ok<ItemCardPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
         HttpContext context, ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre,
         DateTimeOffset? updatedSince, bool? includeRemoved, string? cursor, int? limit, int? yearFrom, int? yearTo, bool? watched,
-        string? resolution, string? sort, bool? desc, string? startAt, bool? favorite, bool? watchlist, CancellationToken cancellationToken)
+        string? resolution, string? sort, bool? desc, string? startAt, bool? favorite, bool? watchlist, [FromQuery] Guid[]? personId, string? role,
+        Guid? collectionId, CancellationToken cancellationToken)
     {
         if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
@@ -168,20 +180,25 @@ public static class ItemEndpoints
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var query = new ItemQuery(libraryId, parsedKind, parentId, genre, updatedSince, includeRemoved ?? false, cursor, limit,
-            yearFrom, yearTo, watched, resolution, parsedSort ?? ItemSort.Title, desc ?? false, startAt, favorite, watchlist);
+            yearFrom, yearTo, watched, resolution, parsedSort ?? ItemSort.Title, desc ?? false, startAt, favorite, watchlist,
+            personId is { Length: > 0 } ? personId : null, role, collectionId);
         var result = await service.ListAsync(viewer, query, cancellationToken);
         return result.Value is { } page ? Cached(context, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
     private static async Task<Results<Ok<ItemFacets>, ProblemHttpResult>> FacetsAsync(
         ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre, bool? includeRemoved,
-        int? yearFrom, int? yearTo, bool? watched, string? resolution, CancellationToken cancellationToken)
+        int? yearFrom, int? yearTo, bool? watched, string? resolution, [FromQuery] Guid[]? personId, string? role, Guid? collectionId, string? scope,
+        CancellationToken cancellationToken)
     {
         if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+        if (!TryParseEnum<ItemFacetScope>(scope, out var parsedScope))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown scope '{scope}' (grid, rules).");
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var query = new ItemQuery(libraryId, parsedKind, parentId, genre, null, includeRemoved ?? false, null, null, yearFrom, yearTo, watched, resolution);
+        var query = new ItemQuery(libraryId, parsedKind, parentId, genre, null, includeRemoved ?? false, null, null, yearFrom, yearTo, watched, resolution,
+            PersonIds: personId is { Length: > 0 } ? personId : null, Role: role, CollectionId: collectionId, FacetScope: parsedScope ?? ItemFacetScope.Grid);
         var result = await service.FacetsAsync(viewer, query, cancellationToken);
         return result.Value is { } facets ? TypedResults.Ok(facets) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
@@ -224,6 +241,14 @@ public static class ItemEndpoints
         };
 
     /// <summary>Leer = <c>null</c>, sonst nur bekannte Namen (ohne Zahlen, die <c>Enum.TryParse</c> auch nähme).</summary>
+    // The request delegate generator marks a nullable array query parameter as required; binding still accepts it absent.
+    private static Task PersonIdsOptional(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (operation.Parameters?.FirstOrDefault(p => p.Name == "personId") is OpenApiParameter personId)
+            personId.Required = false;
+        return Task.CompletedTask;
+    }
+
     private static bool TryParseEnum<T>(string? value, out T? parsed)
         where T : struct, Enum
     {
@@ -284,6 +309,12 @@ public static class ItemEndpoints
         context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
         return TypedResults.PhysicalFile(file.Path, file.ContentType, enableRangeProcessing: true);
     }
+
+    private static async Task<Results<Ok<ItemExtrasView>, ProblemHttpResult>> ExtrasAsync(
+        Guid id, ClaimsPrincipal user, ItemService service, ItemExtrasService extras, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, service, cancellationToken) is { } viewer && await extras.GetAsync(viewer, id, cancellationToken) is { } view
+            ? TypedResults.Ok(view)
+            : NotFound();
 
     private static async Task<Results<Ok<Core.Playback.PreviewsView>, ProblemHttpResult>> PreviewsAsync(
         Guid id, ClaimsPrincipal user, TrickplayService previews, CancellationToken cancellationToken) =>

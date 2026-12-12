@@ -14,7 +14,9 @@ public static class VideoLibrariesModule
         services.AddSingleton<ILibraryTypeHandler, ClipsHandler>();
         services.AddSingleton<ILibraryTypeHandler, MoviesHandler>();
         services.AddSingleton<ILibraryTypeHandler, ShowsHandler>();
+        services.AddSingleton<ILibraryTypeHandler, YouTubeHandler>();
         services.AddSingleton<ISettingsValidator, ClipSettingsValidator>();
+        services.AddSingleton<ISettingsValidator, AnimeSettingsValidator>();
         return services;
     }
 }

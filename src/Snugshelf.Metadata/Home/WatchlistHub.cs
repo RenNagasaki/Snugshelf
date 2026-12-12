@@ -8,7 +8,8 @@ namespace Snugshelf.Metadata.Home;
 
 /// <summary>
 /// Hub „Merkliste“ (D122): die Items auf der Merkliste des Users, die er sieht, zuletzt gemerkte zuerst, bei Gleichstand
-/// nach Id. Ein Ergebnis ohne Bibliothek.
+/// nach Id. Ein Ergebnis ohne Bibliothek. It is not part of a library Start tab and ignores
+/// <see cref="HomeContext.LibraryId"/> (D155).
 /// </summary>
 public sealed class WatchlistHub : IHomeHub
 {

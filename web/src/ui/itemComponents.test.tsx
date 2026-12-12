@@ -186,12 +186,12 @@ describe('VirtualGrid', () => {
 });
 
 describe('ItemPage (Platzhalter)', () => {
-  const detail = { id: 'item-1', title: 'Big Buck Bunny' } as unknown as ItemDetail;
+  const detail = { id: 'item-1', title: 'Big Buck Bunny', externalIds: {} } as unknown as ItemDetail;
 
   it('lädt das Item, zeigt den Titel und rendert actions und panels', async () => {
     const requests: string[] = [];
-    const Action = ({ item }: ItemSlotProps) => <button type="button">state {item.title}</button>;
-    const Panel = ({ item }: ItemSlotProps) => <p>panel {item.id}</p>;
+    const Action = ({ title }: ItemSlotProps) => <button type="button">state {title.name}</button>;
+    const Panel = ({ title }: ItemSlotProps) => <p>panel {title.itemId}</p>;
     renderWithRouter(
       (id) => <ItemPage key={id} id={id} />,
       { actions: [{ order: 10, Component: Action }], panels: [{ order: 10, Component: Panel }] },

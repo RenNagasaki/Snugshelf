@@ -13,7 +13,8 @@
       "types": {
         "movies": "Filme",
         "shows": "Serien",
-        "clips": "Füllmaterial"
+        "clips": "Füllmaterial",
+        "youtube": "YouTube"
       },
       "folders": "Ordner",
       "foldersHint": "Ein absoluter Pfad je Zeile, wie der Server ihn sieht (z. B. /media/filme).",
@@ -64,7 +65,9 @@
       "actions": "Aktionen",
       "trickplay": "Vorschaubilder erzeugen",
       "trickplayFor": "Vorschaubilder von {{name}} erzeugen",
-      "trickplayJob": "Vorschaubilder von {{name}}"
+      "trickplayJob": "Vorschaubilder von {{name}}",
+      "anime": "Anime-Bibliothek",
+      "animeHint": "Stöbern zeigt Anime statt aller Titel und dazu die aktuelle Season von AniList. Es filtert nichts im Regal."
     }
   },
   "errors": {

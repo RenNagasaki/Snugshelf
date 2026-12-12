@@ -33,7 +33,7 @@ function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [],
     }
     return Promise.resolve(json(url.pathname === '/api/v1/users/me' ? { name: 'Ada' } : {}));
   };
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
   const nav: readonly NavEntry[] = [...itemStateNav, { order: 10, group: 'admin', visible: 'admin', Link: () => null }];
   const watchlist = createRoute({ getParentRoute: () => rootRoute, path: '/watchlist', component: () => <StateListPage list="watchlist" /> });
   const favorites = createRoute({ getParentRoute: () => rootRoute, path: '/favorites', component: () => <StateListPage list="favorites" /> });

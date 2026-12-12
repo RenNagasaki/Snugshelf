@@ -64,12 +64,30 @@ public static class MetadataModule
         services.AddSingleton<IHomeHub, FeaturedHub>();
         services.AddSingleton<IHomeHub, WatchlistHub>();
         services.AddSingleton<IHomeSeedSource, RandomHomeSeedSource>();
+        services.AddSingleton<Discover.ITitleDetailsCache, Discover.TitleDetailsCache>();
+        services.AddSingleton<ItemExtrasService>();
 
         // Signierte Bild-URLs (D17, T13). Sessions gibt es erst mit M3, bis dahin ist jede Session unbekannt.
         services.TryAddSingleton<IMediaUrlSigner>(sp => new MediaUrlSigner(
             sp.GetRequiredService<ISigningKeys>(),
             sp.GetService<ISessionLiveness>() ?? NoSessions.Instance,
             sp.GetRequiredService<TimeProvider>()));
+        services.AddHostedService<Themes.ThemeFilesChangedHandler>();
+
+        services.AddSingleton<Notifications.RequestAvailableNotifier>();
+        services.AddSingleton<Notifications.EpisodeOnShelfNotifier>();
+        services.AddHostedService<Notifications.NotificationSubscriber>();
+        services.AddSingleton<IJobHandler, Notifications.EpisodeAirCheckJob>();
+        services.AddHostedService<Notifications.EpisodeAirCheckScheduler>();
+        services.AddSingleton<AdminContentService>();
+        services.AddSingleton<IHomeHub, UnwatchedHub>();
+        services.AddHttpClient(Anime.AniListClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient(Anime.AnimeMappingJob.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(5));
+        services.AddSingleton<Anime.AniListClient>();
+        services.AddSingleton<Anime.AnimeMappingStore>();
+        services.AddSingleton<Anime.AnimeSeasonService>();
+        services.AddSingleton<IJobHandler, Anime.AnimeMappingJob>();
+        services.AddHostedService<Anime.AnimeMappingScheduler>();
         return services;
     }
 

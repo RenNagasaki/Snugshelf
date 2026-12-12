@@ -58,6 +58,19 @@
         "created": "Previews built",
         "failed": "Previews failed",
         "skipped": "Skipped (no duration)"
+      },
+      "self": {
+        "watchlist-on-shelf": "Put on the to-watch shelf",
+        "watchlist-wishes": "Kept as a wish",
+        "watchlist-unchanged": "To-watch shelf: already there",
+        "watchlist-skipped": "To-watch shelf: skipped (no TMDB ID)",
+        "watchlist-private": "To-watch shelf private",
+        "playlists": "Playlists",
+        "playlist-entries": "Playlist entries",
+        "playlist-unmatched": "Playlist entries without a match",
+        "imported": "Imported",
+        "unchanged": "Unchanged",
+        "unmatched": "Unmatched"
       }
     }
   },

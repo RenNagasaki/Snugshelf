@@ -51,6 +51,26 @@ public sealed class LogMaskingTests
     public void Masks_the_whole_api_key_query_value(string input, string expected) =>
         Assert.Equal(expected, LogMasking.Apply(input));
 
+    [Theory]
+    [InlineData("GET /api/v1/youtube/oauth/callback?state=s3cr3tState&code=4/0Abc-def responded 302",
+        "GET /api/v1/youtube/oauth/callback?state=***&code=*** responded 302")]
+    [InlineData("/api/v1/youtube/oauth/callback?code=4%2F0Abc&scope=https://www.googleapis.com/auth/youtube.readonly&state=xyz",
+        "/api/v1/youtube/oauth/callback?code=***&scope=https://www.googleapis.com/auth/youtube.readonly&state=***")]
+    [InlineData("code=abc&client_secret=topsecret&code_verifier=v3rifier", "code=abc&client_secret=***&code_verifier=***")]
+    [InlineData("https://h/cb?error=access_denied&state=xyz", "https://h/cb?error=access_denied&state=***")]
+    [InlineData("?access_token=ya29.tok&refresh_token=1//r", "?access_token=***&refresh_token=***")]
+    [InlineData("?statement=keep&xcode=keep", "?statement=keep&xcode=keep")]
+    public void Masks_the_oauth_query_values(string input, string expected) =>
+        Assert.Equal(expected, LogMasking.Apply(input));
+
+    [Theory]
+    [InlineData("key AIzaSyTestKey00000000000000000000000000 rejected", "key *** rejected")]
+    [InlineData("secret GOCSPX-AbC_dEf-123 stored", "secret *** stored")]
+    [InlineData("Authorization: Bearer ya29.a0AfB_byC-12.xyz", "Authorization: Bearer ***")]
+    [InlineData("AIzaShort stays", "AIzaShort stays")]
+    public void Masks_google_keys_secrets_and_access_tokens_anywhere(string input, string expected) =>
+        Assert.Equal(expected, LogMasking.Apply(input));
+
     [Fact]
     public void Enricher_masks_nested_properties()
     {

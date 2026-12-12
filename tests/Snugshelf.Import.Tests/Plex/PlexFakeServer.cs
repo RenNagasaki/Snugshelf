@@ -83,14 +83,19 @@ public sealed class PlexFakeServer
                 ParseQuery(uri.Query),
                 int.TryParse(Header(request, "X-Plex-Container-Start"), out var start) ? start : null,
                 int.TryParse(Header(request, "X-Plex-Container-Size"), out var size) ? size : null,
-                request.Headers.Accept.ToString());
+                request.Headers.Accept.ToString(),
+                request.Method.Method,
+                request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
             server.Requests.Enqueue(info);
             if ((info.Host == PlexTvHost && server.PlexTvDown) || (info.Host == Url.Host && server.ServerDown))
                 throw new HttpRequestException("Connection refused (fake)");
 
             var answer = server.Answer(info);
             var body = answer.Status == HttpStatusCode.OK && info.Start is { } s && info.Size is { } n ? Page(answer.Body, s, n) : answer.Body;
-            return new HttpResponseMessage(answer.Status) { Content = new StringContent(body, Encoding.UTF8, answer.ContentType) };
+            var response = new HttpResponseMessage(answer.Status) { Content = new StringContent(body, Encoding.UTF8, answer.ContentType) };
+            if (answer.RetryAfter is { } retryAfter)
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(retryAfter);
+            return response;
         }
 
         private static string? Header(HttpRequestMessage request, string name) =>
@@ -111,9 +116,10 @@ public sealed class PlexFakeServer
 }
 
 /// <summary>Eine Anfrage an den Fake (Pfad ohne führenden <c>/</c>, Query entschlüsselt, z. B. <c>viewedAt&gt;</c>).</summary>
-public sealed record PlexRequest(Uri Uri, string Host, string Path, string? Token, IReadOnlyDictionary<string, string> Query, int? Start, int? Size, string Accept);
+public sealed record PlexRequest(
+    Uri Uri, string Host, string Path, string? Token, IReadOnlyDictionary<string, string> Query, int? Start, int? Size, string Accept, string Method = "GET", string? Body = null);
 
-public sealed record PlexResponse(HttpStatusCode Status, string Body, string ContentType = "application/json");
+public sealed record PlexResponse(HttpStatusCode Status, string Body, string ContentType = "application/json", TimeSpan? RetryAfter = null);
 
 /// <summary><see cref="IHttpClientFactory"/> für Tests ohne Host: jeder Client über den Handler des Fakes.</summary>
 public sealed class FakeHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory

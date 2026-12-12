@@ -1,0 +1,171 @@
+/* Reviews panel on the detail page (D155 (f)). */
+.reviews {
+  margin-block: var(--space-6) 0;
+}
+
+.reviews-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.reviews-head > h3 {
+  margin: 0;
+}
+
+.review-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.review-avatar,
+.recommend-avatar,
+.recommendation-avatar {
+  background: var(--poster-1);
+  color: var(--on-hero);
+  font-weight: 600;
+}
+
+.review-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.review-author {
+  font-weight: 600;
+}
+
+.review-stars {
+  color: var(--accent);
+  letter-spacing: 1px;
+}
+
+.review-meta time,
+.recommendation-from {
+  color: var(--muted);
+}
+
+.review-text {
+  margin: var(--space-1) 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.review-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.review-editor {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 48rem;
+  margin-block: var(--space-4);
+}
+
+.review-editor textarea,
+.recommend-dialog textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.hint.is-over {
+  color: var(--danger);
+}
+
+/* Recommend dialog (D155 (g)). */
+.recommend-dialog {
+  display: grid;
+  gap: var(--space-3);
+  min-width: min(28rem, 80vw);
+}
+
+.recommend-recipients {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.recommend-recipient {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recommend-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.recommend-results {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.recommend-results .is-refused {
+  color: var(--muted);
+}
+
+/* Recommendation cards on For you and the Regal tab. */
+.recommendation-card {
+  position: relative;
+}
+
+.recommendation-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-tile);
+  object-fit: cover;
+}
+
+.recommendation-from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.recommendation-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+
+.recommendation-note {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.recommendation-dismiss.icon-button {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}

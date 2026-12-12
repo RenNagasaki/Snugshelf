@@ -297,7 +297,7 @@ a:hover {
 
 .sidebar-toggle,
 .sidebar-scrim,
-.icon-button:is(button, a).sidebar-toggle {
+.icon-button:is(button, a, label).sidebar-toggle {
   display: none;
 }
 
@@ -481,7 +481,7 @@ main > .banner:first-child {
   }
 
   .sidebar-toggle,
-  .icon-button:is(button, a).sidebar-toggle {
+  .icon-button:is(button, a, label).sidebar-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -549,26 +549,9 @@ main > .banner:first-child {
   letter-spacing: -0.01em;
 }
 
-/* Rücklink (Vorlage: „← Regal · Filme“): Regal von der Detailseite, Playlists von einer Playlist. */
+/* Back icon link above a page (detail page, collection, playlist). */
 .back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  box-sizing: border-box;
   margin-bottom: var(--space-4);
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  color: var(--muted);
-  font-weight: 500;
-  text-decoration: none;
-}
-.back-link::before {
-  content: '←' / '';
-}
-.back-link:hover {
-  color: var(--text);
 }
 
 .page-head {
@@ -766,7 +749,7 @@ button:hover:not(:disabled) {
 }
 
 /* Knopf nur mit Symbol (Detailseite): rund, der Name steht in aria-label, der sichtbare Tooltip kommt aus data-tip. */
-.icon-button:is(button, a) {
+.icon-button:is(button, a, label) {
   position: relative;
   box-sizing: border-box;
   display: inline-flex;
@@ -779,34 +762,34 @@ button:hover:not(:disabled) {
   border-radius: 50%;
 }
 
-.icon-button:is(button, a).is-on,
-.icon-button:is(button, a)[aria-pressed='true'] {
+.icon-button:is(button, a, label).is-on,
+.icon-button:is(button, a, label)[aria-pressed='true'] {
   background: var(--text);
   color: var(--bg);
 }
 
-.icon-button:is(button, a)[aria-pressed='true']:hover:not(:disabled) {
+.icon-button:is(button, a, label)[aria-pressed='true']:hover:not(:disabled) {
   background: var(--text-2);
 }
 
-.icon-button:is(button, a).danger {
+.icon-button:is(button, a, label).danger {
   color: var(--danger);
 }
 
-.icon-button:is(button, a).danger:hover:not(:disabled) {
+.icon-button:is(button, a, label).danger:hover:not(:disabled) {
   background: var(--danger-surface);
 }
 
 /* Dims only the icon: the hover tooltip of a disabled button keeps its full contrast. */
-.icon-button:is(button, a):disabled {
+.icon-button:is(button, a, label):disabled {
   opacity: 1;
 }
 
-.icon-button:is(button, a):disabled svg {
+.icon-button:is(button, a, label):disabled svg {
   opacity: 0.45;
 }
 
-.icon-button:is(button, a)::after {
+.icon-button:is(button, a, label)::after {
   content: attr(data-tip);
   position: absolute;
   z-index: 30;
@@ -829,17 +812,17 @@ button:hover:not(:disabled) {
   transition: opacity 0.12s;
 }
 
-.icon-button:is(button, a)[data-tip-pos='below']::after {
+.icon-button:is(button, a, label)[data-tip-pos='below']::after {
   bottom: auto;
   top: calc(100% + 0.5rem);
 }
 
-.icon-button:is(button, a)[data-tip-align='start']::after {
+.icon-button:is(button, a, label)[data-tip-align='start']::after {
   left: 0;
   transform: none;
 }
 
-.icon-button:is(button, a)[data-tip-align='end']::after {
+.icon-button:is(button, a, label)[data-tip-align='end']::after {
   left: auto;
   right: 0;
   transform: none;
@@ -847,32 +830,46 @@ button:hover:not(:disabled) {
 
 /* Touch devices have no hover: a tap would leave the tooltip standing. */
 @media (hover: hover) {
-  .icon-button:is(button, a):hover::after {
+  .icon-button:is(button, a, label):hover::after {
     opacity: 1;
     transition-delay: 0.25s;
   }
 }
 
-.icon-button:is(button, a):focus-visible::after {
+.icon-button:is(button, a, label):focus-visible::after {
   opacity: 1;
   transition-delay: 0s;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .icon-button:is(button, a)::after {
+  .icon-button:is(button, a, label)::after {
     transition: none;
   }
 }
 
-/* A link shown as an icon button (guide "Manage channels"): the surface of `a.button`. */
-a.icon-button {
+/* A link or a file label shown as an icon button (guide "Manage channels", avatar upload): the surface of `a.button`. */
+a.icon-button,
+label.icon-button {
   border: 1px solid transparent;
   background: var(--surface-2);
   color: var(--text);
+  cursor: pointer;
 }
 
-a.icon-button:hover {
+a.icon-button:hover,
+label.icon-button:hover {
   background: var(--surface-3);
+}
+
+/* The focus sits on the hidden file input, its label after it shows the ring and the tooltip. */
+.icon-file-input:focus-visible + .icon-button {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.icon-file-input:focus-visible + .icon-button::after {
+  opacity: 1;
+  transition-delay: 0s;
 }
 
 button[type='submit'],

@@ -5,6 +5,8 @@ import { iconPaths } from '../ui/icons';
 import { json, me, problem, renderWith, writes, type Handler } from '../requests/testHarness';
 import type { DiscoverDetails } from './discover';
 import { DiscoverDetailPage } from './DiscoverDetailPage';
+import { collectSlots, ItemSlotsContext, type ItemSlotProps } from '../item/slots';
+import { ItemRequestAction } from '../requests/RequestButton';
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -56,11 +58,25 @@ function details(over: Partial<DiscoverDetails> = {}): DiscoverDetails {
   };
 }
 
-function show(options: { readonly body?: DiscoverDetails; readonly embed?: boolean; readonly kind?: string; readonly handler?: Handler } = {}) {
+const requestSlots = collectSlots([{ actions: [{ order: 25, Component: ItemRequestAction }] }]);
+
+function show(
+  options: {
+    readonly body?: DiscoverDetails;
+    readonly embed?: boolean;
+    readonly kind?: string;
+    readonly handler?: Handler;
+    readonly slots?: ReturnType<typeof collectSlots>;
+  } = {},
+) {
   const kind = options.kind ?? 'movie';
   return renderWith(
     function Page() {
-      return <DiscoverDetailPage kind={kind} tmdbId="603" />;
+      return (
+        <ItemSlotsContext.Provider value={options.slots ?? requestSlots}>
+          <DiscoverDetailPage kind={kind} tmdbId="603" />
+        </ItemSlotsContext.Provider>
+      );
     },
     {
       ...(options.handler === undefined ? {} : { handler: options.handler }),
@@ -100,6 +116,47 @@ describe('Discover detail page (D149)', () => {
     expect(screen.getByText('On your shelf')).toBeDefined();
     expect(screen.getByRole('link', { name: 'View on the shelf' }).getAttribute('href')).toBe('/item/i1');
     expect(screen.getByRole('img', { name: 'Poster of The Matrix' }).getAttribute('src')).toBe('/base/api/v1/images/tmdb/w780/poster.jpg?st=p1');
+  });
+
+  it('renders the item slots with the title and without an item, and leads back to Discover when opened directly', async () => {
+    const seen: ItemSlotProps[] = [];
+    const Probe = (props: ItemSlotProps) => {
+      seen.push(props);
+      return <p>probe {props.item === undefined ? 'no item' : 'item'}</p>;
+    };
+    show({ slots: collectSlots([{ actions: [{ order: 10, Component: Probe }], panels: [{ order: 10, Component: Probe }], banner: [{ order: 10, Component: Probe }] }]) });
+    await screen.findByRole('heading', { level: 2, name: 'The Matrix' });
+    expect(screen.getAllByText('probe no item')).toHaveLength(3);
+    const title = seen.at(-1)?.title;
+    expect([title?.kind, title?.tmdbId, title?.itemId, title?.name, title?.availability?.standard.state]).toEqual(['movie', '603', undefined, 'The Matrix', 'none']);
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/discover');
+    expect(screen.getByRole('region', { name: 'Trailers' })).toBeDefined();
+    expect(within(screen.getByRole('list', { name: 'Cast' })).getByRole('link', { name: 'Keanu Reeves Neo' })).toBeDefined();
+  });
+
+  it('lists the seasons of a show from the title endpoint', async () => {
+    const showDetails = details({ kind: 'show', tmdbId: '603', title: 'The Show' });
+    const season = (number: number, name: string | null, episodeCount: number, airDate: string | null) =>
+      ({ number, name, episodeCount, airDate, standard: 'none', uhd: 'none' });
+    show({
+      kind: 'show',
+      handler: (call) => {
+        if (call.path === '/api/v1/discover/show/603/details') return json(showDetails);
+        if (call.path === '/api/v1/discover/show/603') {
+          return json({
+            kind: 'show', tmdbId: '603', title: 'The Show', year: 2011, overview: null, posterUrl: null, itemId: null, watchlist: false,
+            availability: { standard: { state: 'none' }, uhd: { state: 'none' } },
+            seasons: [season(0, 'Specials', 2, null), season(1, null, 10, '2011-04-17')],
+            rights: { canRequest: true, canRequest4K: false, movieQuotaRemaining: null, showQuotaRemaining: null, hasDefaultTarget: true, hasDefault4KTarget: false },
+          });
+        }
+        return undefined;
+      },
+    });
+    const seasons = await screen.findByRole('region', { name: 'Seasons' });
+    await waitFor(() => {
+      expect([...seasons.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Specials2 episodes', 'Season 110 episodes · 2011']);
+    });
   });
 
   it('falls back to the age level without a certification and leaves out missing facts', async () => {
@@ -216,7 +273,7 @@ describe('Discover detail page (D149)', () => {
     show({ handler: (call) => (call.path === detailsPath ? problem(404, 'discover.not_found') : undefined) });
     expect(await screen.findByRole('heading', { level: 2, name: 'Title not found' })).toBeDefined();
     expect(screen.getByRole('alert').textContent).toBe('TMDB does not know this title.');
-    expect(screen.getByRole('link', { name: 'Browse' }).getAttribute('href')).toBe('/discover');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/discover');
   });
 
   it('keeps the page heading while TMDB cannot be reached', async () => {

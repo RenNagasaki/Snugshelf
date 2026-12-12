@@ -110,3 +110,35 @@ test('spans the content width at 390 px without horizontal page scroll', async (
   await page.getByRole('button', { name: 'Next trailer' }).click();
   await expect(position()).toHaveText('2 of 2');
 });
+
+// Back on a detail page (D155 (9)): history back inside the app, otherwise the library or Discover.
+test('back from an item opened from the search returns to the search with its query', async () => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('search?q=bunny');
+  const hit = page.getByRole('list', { name: 'Movies and shows' }).getByRole('link', { name: /^Big Buck Bunny/ });
+  await hit.click();
+  await expect(page).toHaveURL(/\/item\//);
+  await expect(page.getByRole('heading', { level: 2, name: 'Big Buck Bunny' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/search\?q=bunny$/);
+  await expect(page.getByRole('list', { name: 'Movies and shows' }).getByRole('link', { name: /^Big Buck Bunny/ })).toBeVisible();
+});
+
+test('opened directly, back goes to the library of the item and to Discover for a TMDB title', async () => {
+  await page.goto('search?q=bunny');
+  await page.getByRole('list', { name: 'Movies and shows' }).getByRole('link', { name: /^Big Buck Bunny/ }).click();
+  await expect(page).toHaveURL(/\/item\//);
+  const itemUrl = page.url();
+
+  // A same-URL goto is a reload that keeps the history state (and so the search before it); open it as a new entry.
+  await page.goto('about:blank');
+  await page.goto(itemUrl);
+  await expect(page.getByRole('heading', { level: 2, name: 'Big Buck Bunny' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/library\/[0-9a-f-]+($|\?)/);
+
+  await page.goto('discover/movie/603');
+  await expect(page.getByRole('heading', { level: 2, name: 'Trailer Probe' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/discover$/);
+});

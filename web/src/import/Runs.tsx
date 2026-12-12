@@ -17,6 +17,7 @@ import {
   type ImportSourceView,
 } from './model';
 import { RunReport } from './Report';
+import { IconButton } from '../ui/IconButton';
 
 /**
  * Letzter Stand je Job aus dem Event `import-progress` (nur Admins) für eine Quelle. Events anderer Quellen und
@@ -72,6 +73,8 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
   const queries = useQueryClient();
   const dryRunId = useId();
   const [dryRun, setDryRun] = useState(true);
+  const watchlistId = useId();
+  const [watchlist, setWatchlist] = useState(true);
   const [startedJob, setStartedJob] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const progress = useImportProgress(source.id);
@@ -86,7 +89,7 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
     queryFn: async () => unwrap(await api.GET('/api/v1/import/sources/{id}/accounts', { params: { path: { id: source.id } } })),
   });
   const start = useMutation({
-    mutationFn: async () => unwrap(await api.POST('/api/v1/import/runs', { body: { importSourceId: source.id, dryRun } })),
+    mutationFn: async () => unwrap(await api.POST('/api/v1/import/runs', { body: { importSourceId: source.id, dryRun, watchlist } })),
     onMutate: () => {
       setStartedJob(null);
     },
@@ -110,6 +113,10 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
           <div className="choice">
             <input id={dryRunId} type="checkbox" checked={dryRun} onChange={(e) => { setDryRun(e.target.checked); }} />
             <label htmlFor={dryRunId}>{t('admin.import.dryRun')}</label>
+          </div>
+          <div className="choice">
+            <input id={watchlistId} type="checkbox" checked={watchlist} onChange={(e) => { setWatchlist(e.target.checked); }} />
+            <label htmlFor={watchlistId}>{t('admin.import.watchlist')}</label>
           </div>
           <button type="submit" disabled={start.isPending}>
             {dryRun ? t('admin.import.startDryRun') : t('admin.import.startRun')}
@@ -154,14 +161,7 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
                   </td>
                   <td>{formatDate(run.finishedAt, i18n.language)}</td>
                   <td className="actions">
-                    <button
-                      type="button"
-                      aria-expanded={open === run.id}
-                      aria-label={t(open === run.id ? 'admin.import.closeReportFor' : 'admin.import.openReportFor', { date: started })}
-                      onClick={() => { setOpen(open === run.id ? null : run.id); }}
-                    >
-                      {open === run.id ? t('admin.import.closeReport') : t('admin.import.openReport')}
-                    </button>
+                    <IconButton icon={open === run.id ? 'chevronUp' : 'chevronDown'} label={t(open === run.id ? 'admin.import.closeReportFor' : 'admin.import.openReportFor', { date: started })} aria-expanded={open === run.id} onClick={() => { setOpen(open === run.id ? null : run.id); }} />
                   </td>
                 </tr>
               );

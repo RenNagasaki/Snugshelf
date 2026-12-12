@@ -56,6 +56,12 @@ public static class ImportModule
         services.AddSingleton<IJobHandler, ImportRematchJob>();
         services.AddSingleton<ImportMatchService>();
         services.AddHostedService<ItemIdentitySubscriber>();
+        // Feedback I (D155 (h)): watchlists, invitation profiles, self-import.
+        services.AddSingleton<Watchlists.SourceCapabilities>();
+        services.AddSingleton<Watchlists.WatchlistApplier>();
+        services.AddSingleton<SelfImport.SelfImportSessions>();
+        services.AddSingleton<SelfImport.PlaylistImporter>();
+        services.AddSingleton<SelfImport.SelfImportService>();
         return services;
     }
 }

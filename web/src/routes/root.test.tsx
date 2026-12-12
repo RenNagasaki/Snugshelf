@@ -32,7 +32,7 @@ function services(role: 'admin' | 'user' | 'signedOut'): AppServices & { signIn(
     baseUrl: '',
     session,
     api: createApiClient({ baseUrl: 'http://test', fetch }),
-    events: {} as unknown as EventHub,
+    events: { subscribe: () => () => undefined } as unknown as EventHub,
     signIn: () => {
       state = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
       for (const listener of listeners) listener();
@@ -52,6 +52,7 @@ const nav: readonly NavEntry[] = [
   mainLink(10, 'library:m', 'Movies'),
   mainLink(22, 'playlists', 'Playlists'),
   { order: 10, group: 'account', visible: 'signedIn', Link: () => <Link to="/">Account</Link> },
+  { order: 90, group: 'account', visible: 'always', Link: () => <Link to="/">About</Link> },
   { order: 10, group: 'admin', visible: 'admin', Link: () => <Link to="/admin">Dashboard</Link> },
   { order: 20, group: 'admin', visible: 'admin', Link: () => <Link to="/admin/users">Users</Link> },
   { order: 10, group: 'settings', visible: 'signedIn', paths: ['/account'], Link: () => <Link to="/account">Profile and security</Link> },
@@ -140,19 +141,31 @@ describe('Admin-Bereich (D118)', () => {
 });
 
 describe('Seitenleiste (D129)', () => {
-  it('shows one flat list without group labels, account links and Admin sit at the bottom', async () => {
+  it('shows one flat list under the heading Shelves, account links and Admin sit at the bottom', async () => {
     renderAt('/', 'admin');
     await screen.findByRole('heading', { name: 'home page' });
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Movies', 'Playlists']);
-    expect(within(nav).queryByText('Shelves')).toBeNull();
+    expect(within(nav).getAllByText('Shelves').map((p) => p.className)).toEqual(['eyebrow sidebar-label']);
     expect(within(nav).queryByText('My media')).toBeNull();
     expect(within(nav).queryByText('Devices')).toBeNull();
     expect(within(nav).getByRole('button', { name: 'Customize sidebar' })).toBeDefined();
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Account' })).toBeDefined();
     expect(within(nav).queryByRole('link', { name: 'Account' })).toBeNull();
+  });
+
+  it.each([
+    ['user', '/', ['Account', 'About']],
+    ['admin', '/', ['Account', 'Admin', 'About']],
+    ['admin', '/admin/users', ['Account', 'About']],
+  ] as const)('the foot of the sidebar for a %s on %s ends with About', async (role, path, expected) => {
+    renderAt(path, role);
+    await screen.findByRole('heading', { name: path === '/' ? 'home page' : 'users page' });
+    const foot = screen.getByRole('banner').querySelector<HTMLElement>('.sidebar-foot');
+    if (foot === null) throw new Error('no sidebar foot');
+    expect(within(foot).getAllByRole('link').map((a) => a.textContent)).toEqual(expected);
   });
 
   it('administration replaces the main navigation and offers a way back to the app', async () => {

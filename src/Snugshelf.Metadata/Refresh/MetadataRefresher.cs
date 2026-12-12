@@ -212,6 +212,9 @@ public sealed partial class MetadataRefresher(
 
         /// <summary>Server-Einstellung <c>ThemeDownload</c> (D125), je Lauf gelesen.</summary>
         public bool ThemeDownload { get; init; }
+
+        /// <summary>Root folders of the library, read on the first movie theme lookup of the run.</summary>
+        public List<string>? LibraryFolders { get; set; }
     }
 
     private async Task RefreshMovieAsync(Run run, Item item, CancellationToken cancellationToken)
@@ -230,7 +233,53 @@ public sealed partial class MetadataRefresher(
         if (remote is not null)
             record.FillFrom(remote);
         await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
-        await ApplyThemeAsync(run, item, file is null ? null : Path.GetDirectoryName(file), wanted, cancellationToken).ConfigureAwait(false);
+        await ApplyThemeAsync(run, item, await MovieThemeFoldersAsync(run, file, cancellationToken).ConfigureAwait(false), wanted, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Re-applies only the theme of these movies (D155 (c), after <c>ThemeFilesChanged</c>), loaded tracked into the
+    /// caller's context; at most <see cref="MetadataRefreshJobHandler.IdChunk"/> ids per call. Returns the movies whose
+    /// theme changed. Other kinds and removed items are skipped: a show's theme can come from the network.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> ReapplyMovieThemesAsync(SnugshelfDbContext db, Library library, IReadOnlyCollection<Guid> movieIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(movieIds);
+        var libraryId = library.Id;
+        var targets = await db.Items.Where(i => movieIds.Contains(i.Id) && i.LibraryId == libraryId && i.Kind == ItemKind.Movie && i.RemovedAt == null)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (targets.Count == 0)
+            return [];
+        var request = new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
+        var run = await NewRunAsync(db, library, request, new RemoteCalls { AllowLive = true }, prefetch: false, cancellationToken).ConfigureAwait(false);
+        var files = await FirstFilesAsync(db, [.. targets.Select(m => m.Id)], cancellationToken).ConfigureAwait(false);
+        var changed = new List<Guid>();
+        foreach (var movie in targets)
+        {
+            var before = (movie.ThemeSource, movie.ThemePath, movie.ThemeSize);
+            var folders = await MovieThemeFoldersAsync(run, files.GetValueOrDefault(movie.Id), cancellationToken).ConfigureAwait(false);
+            await ApplyThemeAsync(run, movie, folders, EmptyIds, cancellationToken).ConfigureAwait(false);
+            if (before != (movie.ThemeSource, movie.ThemePath, movie.ThemeSize))
+                changed.Add(movie.Id);
+        }
+        return changed;
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> EmptyIds = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private static async Task<IReadOnlyList<string>> MovieThemeFoldersAsync(Run run, string? firstFile, CancellationToken cancellationToken)
+    {
+        if (firstFile is null)
+            return [];
+        if (run.LibraryFolders is null)
+        {
+            var libraryId = run.Library.Id;
+            run.LibraryFolders = await run.Db.LibraryFolders.AsNoTracking().Where(f => f.LibraryId == libraryId).Select(f => f.Path)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+        }
+        return ThemeFiles.MovieFolders(firstFile, run.LibraryFolders);
     }
 
     /// <summary>
@@ -262,7 +311,7 @@ public sealed partial class MetadataRefresher(
         if (remote is not null)
             record.FillFrom(remote);
         await ApplyAsync(run, show, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
-        await ApplyThemeAsync(run, show, showFolder, wanted, cancellationToken).ConfigureAwait(false);
+        await ApplyThemeAsync(run, show, showFolder is null ? [] : [showFolder], wanted, cancellationToken).ConfigureAwait(false);
 
         var ordering = EpisodeOrderings.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson));
         var showTmdb = wanted.GetValueOrDefault("tmdb");
@@ -496,14 +545,14 @@ public sealed partial class MetadataRefresher(
     }
 
     /// <summary>
-    /// Titelmusik eines Films oder einer Serie (D125): lokale Datei im Ordner vor Download. Download nur für Serien mit
+    /// Titelmusik eines Films oder einer Serie (D125): lokale Datei in <paramref name="folders"/> (in dieser Reihenfolge) vor Download. Download nur für Serien mit
     /// TVDB-ID bei <c>ThemeDownload</c>, über den Zwischenspeicher der Netzabrufe (Vorlauf lädt, die Transaktion liest nur).
     /// Ein gescheiterter Download bleibt als <see cref="ThemeSource.Missing"/> für diesen Dateinamen stehen und wird nur bei
     /// einem ausdrücklichen Refresh erneut versucht. Ohne Treffer und ohne Download verschwindet eine frühere Titelmusik.
     /// </summary>
-    private async Task ApplyThemeAsync(Run run, Item item, string? folder, IReadOnlyDictionary<string, string> wanted, CancellationToken cancellationToken)
+    private async Task ApplyThemeAsync(Run run, Item item, IReadOnlyList<string> folders, IReadOnlyDictionary<string, string> wanted, CancellationToken cancellationToken)
     {
-        if (folder is not null && ThemeFiles.FindLocal(folder) is { } local)
+        if (ThemeFiles.FindLocal(folders) is { } local)
         {
             SetTheme(run, item, ThemeSource.Local, local.Path, local.Size);
             return;

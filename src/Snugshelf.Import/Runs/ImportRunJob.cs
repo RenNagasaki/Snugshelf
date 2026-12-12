@@ -17,7 +17,10 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
 using Snugshelf.Import.Matching;
+using Snugshelf.Import.Plex;
+using Snugshelf.Import.SelfImport;
 using Snugshelf.Import.Sources;
+using Snugshelf.Import.Watchlists;
 
 namespace Snugshelf.Import.Runs;
 
@@ -42,6 +45,10 @@ public sealed partial class ImportRunJob(
     IEventBus bus,
     TimeProvider time,
     ImportRunOptions options,
+    SourceCapabilities capabilities,
+    WatchlistApplier watchlists,
+    SelfImportSessions sessions,
+    PlaylistImporter playlists,
     ILogger<ImportRunJob> logger) : IJobHandler
 {
     /// <summary>Weg in <c>Detail.via</c> des Audits <c>HistoryBaselineSet</c>.</summary>
@@ -54,9 +61,14 @@ public sealed partial class ImportRunJob(
     public async Task RunAsync(IJobContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var parameters = context.ReadParameters<ImportRunJobParameters>();
+        if (parameters.Self is { } self)
+        {
+            await RunSelfAsync(context, self, cancellationToken).ConfigureAwait(false);
+            return;
+        }
         if (context.TargetType != JobTargetTypes.ImportSource || context.TargetId is not { } sourceId)
             throw new JobFailedException(ImportErrors.SourceNotFound, "import-run needs an import source.");
-        var parameters = context.ReadParameters<ImportRunJobParameters>();
 
         Guid runId;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -95,7 +107,7 @@ public sealed partial class ImportRunJob(
     }
 
     private async Task<Dictionary<string, long>> ExecuteAsync(
-        Guid sourceId, Guid runId, ImportRunJobParameters parameters, Progress progress, CancellationToken cancellationToken)
+        Guid sourceId, Guid runId, ImportRunJobParameters parameters, Progress progress, CancellationToken cancellationToken, SelfScope? self = null)
     {
         var settings = services.GetRequiredService<SnugshelfSettings>();
         var dryRun = parameters.DryRun;
@@ -125,6 +137,8 @@ public sealed partial class ImportRunJob(
                 CancellationToken.None).ConfigureAwait(false);
             throw new JobFailedException(ImportErrors.SourceInstanceMismatch);
         }
+        if (self is not null && info.SourceInstanceKey != self.MachineIdentifier)
+            throw new JobFailedException(PlexErrors.ServerNotConfigured, "The chosen server is no longer this import source.");
         var platform = info.Platform;
         if (source.Platform != platform)
         {
@@ -138,8 +152,10 @@ public sealed partial class ImportRunJob(
         var librarySettings = (await db.Libraries.AsNoTracking().Where(l => libraryIds.Contains(l.Id)).Select(l => new { l.Id, l.Settings })
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(l => l.Id, l => ParseObject(l.Settings));
         var mappings = SourcePaths.NormalizeMappings(ReadMappings(source.PathMappings), platform);
-        var accountMaps = await db.ImportAccountMaps.AsNoTracking().Where(a => a.ImportSourceId == sourceId && a.UserId != null)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var accountMaps = self is null
+            ? await db.ImportAccountMaps.AsNoTracking().Where(a => a.ImportSourceId == sourceId && a.UserId != null)
+                .ToListAsync(cancellationToken).ConfigureAwait(false)
+            : await SelfMapAsync(db, sourceId, self, cancellationToken).ConfigureAwait(false);
 
         // Lesen (Review M-2): Bibliotheksabfrage jeder zugeordneten Bibliothek, Accounts, Zustände je Account mit eigenen Zählern.
         progress.Report(ImportProgressPhases.Read, 0.05, new Dictionary<string, long>());
@@ -173,6 +189,10 @@ public sealed partial class ImportRunJob(
         foreach (var map in accountMaps.OrderBy(a => a.SourceAccountKey, StringComparer.Ordinal))
         {
             var account = accounts.FirstOrDefault(a => a.Key == map.SourceAccountKey);
+            if (account is null && self is not null)
+                throw new JobFailedException(PlexErrors.AccountNotOnServer, "The server does not list the signed-in account.");
+            if (self is not null)
+                await StoreSelfMapAsync(db, sourceId, self, cancellationToken).ConfigureAwait(false);
             if (account is null)
             {
                 unavailable.Add(map.SourceAccountKey);
@@ -185,8 +205,10 @@ public sealed partial class ImportRunJob(
             readAccounts.Add(map);
             var accountCounters = new SourceReadCounters();
             counters.Add(accountCounters);
-            await foreach (var state in handler.GetStatesAsync(connection, account, new StateQuery(readLibraries, Counters: accountCounters), cancellationToken).ConfigureAwait(false))
+            await foreach (var sourceState in handler.GetStatesAsync(connection, account, new StateQuery(readLibraries, Counters: accountCounters), cancellationToken).ConfigureAwait(false))
             {
+                if ((self is null ? sourceState : self.Filter(sourceState)) is not { } state)
+                    continue;
                 if (!states.TryGetValue(state.SourceItemKey, out var list))
                     states[state.SourceItemKey] = list = [];
                 if (list.All(s => s.UserId != map.UserId!.Value))
@@ -247,7 +269,7 @@ public sealed partial class ImportRunJob(
             .ToList();
 
         // AddedAt für jedes gematchte Item (D92), auch ohne Zustand. Der DryRun zählt nur.
-        var addedAtChanged = await ApplyAddedAtAsync(db, decided.Where(d => d.Outcome.Status == ImportMatchStatus.Matched && d.Item.AddedAt is not null)
+        var addedAtChanged = await ApplyAddedAtAsync(db, decided.Where(d => self is null && d.Outcome.Status == ImportMatchStatus.Matched && d.Item.AddedAt is not null)
             .Select(d => (d.Outcome.ItemId!.Value, d.Item.AddedAt!.Value, d.Item.AddedAtReliable)).ToList(), dryRun, cancellationToken).ConfigureAwait(false);
 
         // Schreiben in Batches (DryRun: dieselben Schritte, zurückgerollt).
@@ -272,6 +294,31 @@ public sealed partial class ImportRunJob(
             (await updater.WriteAsync(sourceId, batch, known, dryRun, cancellationToken).ConfigureAwait(false)).MergeInto(total);
             progress.Report(ImportProgressPhases.Write, 0.3 + (0.6 * (i + batch.Count) / work.Count), Totals(total));
         }
+
+        if (self is not null)
+        {
+            self.Written = total;
+            if (self.AfterWrite is { } afterWrite)
+            {
+                var targets = new Dictionary<string, Guid>(StringComparer.Ordinal);
+                foreach (var d in decided)
+                {
+                    if (new SourceItemPlan(d.Item.Key, d.Outcome.Status, d.Outcome.ItemId, parts.Contains(d.Item.Key)).Target is { } target)
+                        targets[d.Item.Key] = target;
+                }
+                await afterWrite(connection, targets, cancellationToken).ConfigureAwait(false);
+            }
+            if (!dryRun)
+            {
+                foreach (var (user, items) in total.StateItems)
+                    bus.Publish(new ItemStateChangedEvent(user, [.. items]));
+            }
+            return Totals(total);
+        }
+
+        var watchlistReport = parameters.Watchlist && capabilities.Watchlist(source.Type) is { } watchlistSource
+            ? await ImportWatchlistsAsync(watchlistSource, connection, accounts, readAccounts, dryRun, cancellationToken).ConfigureAwait(false)
+            : null;
 
         long missing = 0;
         if (fullRead && readLibraries.Count > 0)
@@ -303,7 +350,7 @@ public sealed partial class ImportRunJob(
         }).ToList();
         var report = new ImportRunReport(userReports, libraryReports, [.. historyOnly.Concat(unavailable).Distinct().Order(StringComparer.Ordinal)],
             baselineSet, needsConfirmation, total.SourceResetSuspected, counters.Sum(c => c.PlaysWithoutSourceItem), missing,
-            [.. unavailable.Distinct().Order(StringComparer.Ordinal)], unmatchedItems, false, ImportRunReports.AccountNames(accounts));
+            [.. unavailable.Distinct().Order(StringComparer.Ordinal)], unmatchedItems, false, ImportRunReports.AccountNames(accounts), watchlistReport);
 
         var now = time.GetUtcNow();
         var run = await db.ImportRuns.SingleAsync(r => r.Id == runId, cancellationToken).ConfigureAwait(false);
@@ -502,14 +549,15 @@ public sealed partial class ImportRunJob(
         }
     }
 
-    /// <summary>Fortschritt in <c>Job.Progress</c> und als <c>import-progress</c> (nur Admins).</summary>
-    private sealed class Progress(IJobContext context, IEventBus bus, Guid sourceId, Guid runId)
+    /// <summary>Fortschritt in <c>Job.Progress</c> und als <c>import-progress</c> (nur Admins; the self-import only reports progress).</summary>
+    private sealed class Progress(IJobContext context, IEventBus bus, Guid sourceId, Guid runId, bool publish = true)
     {
         public void Report(string phase, double value, IReadOnlyDictionary<string, long> counters)
         {
             var clamped = Math.Clamp(value, 0, 1);
             context.ReportProgress(clamped);
-            bus.Publish(new ImportProgressEvent(context.JobId, runId, sourceId, phase, clamped, counters));
+            if (publish)
+                bus.Publish(new ImportProgressEvent(context.JobId, runId, sourceId, phase, clamped, counters));
         }
     }
 

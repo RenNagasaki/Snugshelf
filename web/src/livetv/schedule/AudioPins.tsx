@@ -152,9 +152,7 @@ export function AudioPins({ channelId }: { readonly channelId: string }) {
         />
       ) : (
         <div className="actions">
-          <button ref={addButton} type="button" onClick={() => { setAdding(true); }}>
-            {t('livetv.audio.add')}
-          </button>
+          <IconButton icon="plus" label={t('livetv.audio.add')} ref={addButton} onClick={() => { setAdding(true); }} />
         </div>
       )}
     </section>

@@ -1,0 +1,79 @@
+/* Tab bar of a library (D155), the same pill bar as the admin cleanup tabs. */
+.library-tabs ul {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 1.5rem;
+  padding: 6px;
+  list-style: none;
+  border-radius: calc(var(--radius-pill) + 6px);
+  background: var(--surface);
+}
+
+.library-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.library-tabs a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.library-tabs a[aria-current='page'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.library-discover-filters {
+  margin-bottom: 1.5rem;
+}
+
+.genre-tiles,
+.decade-line {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.genre-tiles a,
+.decade-line a {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 5rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.genre-tiles a:hover,
+.decade-line a:hover {
+  background: var(--surface-2);
+}
+
+.genre-tile-name {
+  font-weight: 600;
+}
+
+.genre-tile-count {
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+
+.decade-line {
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+}

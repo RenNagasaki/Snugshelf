@@ -47,7 +47,7 @@ public sealed partial class ProgressSink(
     private PlaybackSettings Playback => settings.Playback;
 
     /// <summary>Laufzeit und Eltern des Items einer Session (für Schwelle und <c>item-state</c>).</summary>
-    private sealed record ItemInfo(Guid? VersionId, TimeSpan? Runtime, IReadOnlyList<Guid> Containers, bool IsClip);
+    private sealed record ItemInfo(Guid? VersionId, TimeSpan? Runtime, IReadOnlyList<Guid> Containers, bool IsClip, bool FromChannel);
 
     private sealed class SessionMemory
     {
@@ -90,7 +90,7 @@ public sealed partial class ProgressSink(
             await TryCreateEventAsync(progress, memory, info, now).ConfigureAwait(false);
 
         var created = memory.WatchedPending;
-        var stored = await WriteStateAsync(progress, memory, threshold, created, now, cancellationToken).ConfigureAwait(false);
+        var stored = await WriteStateAsync(progress, memory, info, threshold, created, now, cancellationToken).ConfigureAwait(false);
         if (created)
             memory.WatchedPending = false;
 
@@ -120,8 +120,12 @@ public sealed partial class ProgressSink(
             if (showId is { } show)
                 containers.Add(show);
         }
+        // Stitch and live HLS sessions both carry their channel (LIVE_TV "Progress of channel sessions").
+        var sessionId = progress.SessionId;
+        var fromChannel = await db.PlaybackSessions.AsNoTracking().AnyAsync(s => s.Id == sessionId && s.ChannelId != null, cancellationToken)
+            .ConfigureAwait(false);
         // Laufzeit der abgespielten Version zuerst (ein Director's Cut ist länger als die TMDB-Laufzeit), sonst die des Items.
-        return new ItemInfo(progress.MediaVersionId, versionRuntime ?? item?.Runtime, containers, item?.Kind == ItemKind.Clip);
+        return new ItemInfo(progress.MediaVersionId, versionRuntime ?? item?.Runtime, containers, item?.Kind == ItemKind.Clip, fromChannel);
     }
 
     /// <summary>
@@ -201,7 +205,7 @@ public sealed partial class ProgressSink(
 
     private sealed record Stored(long PositionTicks, bool Watched);
 
-    private async Task<Stored> WriteStateAsync(PlaybackProgress progress, SessionMemory memory, long? threshold, bool created, DateTimeOffset now,
+    private async Task<Stored> WriteStateAsync(PlaybackProgress progress, SessionMemory memory, ItemInfo info, long? threshold, bool created, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         // Gesehen und Neuaufbau nie halb: ohne den Token des Requests.
@@ -215,7 +219,10 @@ public sealed partial class ProgressSink(
                 var row = await db.UserItemStates.FirstOrDefaultAsync(s => s.UserId == progress.UserId && s.ItemId == progress.ItemId, token)
                     .ConfigureAwait(false);
                 await StartPositionAsync(db, progress, memory, token).ConfigureAwait(false);
+                if (info.FromChannel && row is { Watched: true })
+                    return await KeepWatchedAsync(db, row, progress, created, token).ConfigureAwait(false);
                 var resumed = !memory.Resumed && ProgressRules.IsResume(Playback, progress.PositionTicks);
+                var keepPosition = info.FromChannel && !created && row is not null && !ProgressRules.ChannelMovesPosition(row.PositionTicks, position);
                 if (row is null)
                 {
                     if (position == 0 && !resumed && !created)
@@ -223,7 +230,8 @@ public sealed partial class ProgressSink(
                     row = new UserItemState { UserId = progress.UserId, ItemId = progress.ItemId };
                     db.UserItemStates.Add(row);
                 }
-                row.PositionTicks = created ? 0 : position;
+                if (!keepPosition)
+                    row.PositionTicks = created ? 0 : position;
                 if (created)
                 {
                     row.Watched = true;
@@ -245,6 +253,20 @@ public sealed partial class ProgressSink(
                 // der zweite Versuch scheiterte unter Postgres), deshalb mehr als eine Wiederholung.
             }
         }
+    }
+
+    /// <summary>
+    /// Channel session on a watched item (D155 (l)): position, watched state and resume time stay as they are. A watched
+    /// event of the session (D140 unchanged) only rebuilds the play count.
+    /// </summary>
+    private async Task<Stored> KeepWatchedAsync(SnugshelfDbContext db, UserItemState row, PlaybackProgress progress, bool created, CancellationToken token)
+    {
+        if (created)
+        {
+            await rebuilder.RebuildAsync(db, [progress.UserId], [progress.ItemId], token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+        }
+        return new Stored(row.PositionTicks, row.Watched);
     }
 
     /// <summary>Vergisst Sessions ohne Meldung seit <c>Playback:StreamIdleHours</c> (beendet ohne Stopp, Timeout).</summary>

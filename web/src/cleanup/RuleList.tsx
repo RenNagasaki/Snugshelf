@@ -14,6 +14,7 @@ import { errorCode, type CleanupAction, type CleanupRuleTemplate, type CleanupSc
 import { ActionField, LibraryChoice, useRuleState } from './RuleEditor';
 import { actionBlocked, defaultAction, fieldOfCode, fitScope, scopesFor } from './ruleForm';
 import { PageHeader } from '../ui/blocks';
+import { IconButton } from '../ui/IconButton';
 
 export function useRules() {
   const { api } = useServices();
@@ -40,9 +41,7 @@ export function RulesPage() {
       <PageHeader id="cleanup-rules-title" title={t('admin.cleanup.rules.title')} />
       <ErrorText error={rules.error} />
       <div className="actions">
-        <button type="button" aria-haspopup="dialog" onClick={(e) => { open('empty', e.currentTarget); }}>
-          {t('admin.cleanup.rules.create')}
-        </button>
+        <IconButton icon="plus" label={t('admin.cleanup.rules.create')} aria-haspopup="dialog" onClick={(e) => { open('empty', e.currentTarget); }} />
         {(templates.data ?? []).map((template) => (
           <button key={template.key} type="button" aria-haspopup="dialog" onClick={(e) => { open(template, e.currentTarget); }}>
             {t('admin.cleanup.rules.fromTemplate', { name: t(`admin.cleanup.templates.${template.key}`, { defaultValue: template.key }) })}
@@ -199,12 +198,8 @@ export function CreateRuleDialog({
         <p className="hint">{t('admin.cleanup.create.dryRunHint')}</p>
         {field === null && <ErrorText error={create.error} />}
         <div className="actions">
-          <button type="submit" disabled={create.isPending || name.trim() === '' || libraryIds.length === 0 || blocked !== null}>
-            {t('admin.cleanup.create.submit')}
-          </button>
-          <button type="button" onClick={onClose}>
-            {t('admin.cleanup.cancel')}
-          </button>
+          <IconButton icon="plus" label={t('admin.cleanup.create.submit')} submit disabled={create.isPending || name.trim() === '' || libraryIds.length === 0 || blocked !== null} />
+          <IconButton icon="cross" label={t('admin.cleanup.cancel')} onClick={onClose} />
         </div>
       </form>
     </Modal>

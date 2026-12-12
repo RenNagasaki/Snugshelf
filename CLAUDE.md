@@ -1,7 +1,7 @@
 # CLAUDE.md: Snugshelf
 <!-- developer-index: v1 -->
 
-As of: 2026-11-30
+As of: 2026-12-12
 
 - Product: self-hosted media server with WebUI (alternative to Plex), one type per library, phase 1 movies and series; API-first, deletion rules with exceptions, built-in import of the watch history; license AGPL-3.0 (`LICENSE.md`).
 - Users: operators who run the Docker image and the people they invite (admins, users, guests); later native apps via `/api/v1`.
@@ -22,7 +22,7 @@ As of: 2026-11-30
 | `src/Snugshelf.Cleanup` | Deletion rules, candidates, runs, trash, `DeleteViaArr` | `src/Snugshelf.Cleanup/CLAUDE.md` |
 | `src/Snugshelf.Integrations` | Sonarr/Radarr instances, webhook, path mapping | `src/Snugshelf.Integrations/CLAUDE.md` |
 | `src/Snugshelf.Import` | Watch history import, sources (Plex first), matching | `src/Snugshelf.Import/CLAUDE.md` |
-| `src/Snugshelf.LibraryTypes.Video` | Library type handlers for movies and series | `docs/ARCHITECTURE.md` |
+| `src/Snugshelf.LibraryTypes.Video` | Library type handlers (movies, series, clips, YouTube), anime settings validator | `src/Snugshelf.LibraryTypes.Video/CLAUDE.md` |
 | `src/Snugshelf.Server` | ASP.NET host: DI, endpoints, auth, SSE, jobs, backup, CLI, WebUI files | `src/Snugshelf.Server/CLAUDE.md` |
 | `web` | React WebUI, built into `src/Snugshelf.Server/wwwroot` | `web/CLAUDE.md` |
 | `tests/Snugshelf.ArchitectureTests` | Project graph, namespace and raw SQL rules | `tests/CLAUDE.md` |

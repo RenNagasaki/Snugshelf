@@ -33,6 +33,10 @@ const conflictCode = 'item.conflict';
  * Öffnet den Editor als modalen `<dialog>` (`showModal`: Hintergrund inert, Escape schließt), danach Fokus zurück.
  */
 export function ItemEditAction({ item }: ItemSlotProps) {
+  return item === undefined ? null : <ItemEditActionFor item={item} />;
+}
+
+function ItemEditActionFor({ item }: { readonly item: ItemDetail }) {
   const { t } = useTranslation();
   const auth = useAuth();
   const [open, setOpen] = useState(false);
@@ -206,21 +210,15 @@ export function ItemEditor({ item, onClose: closed }: { readonly item: ItemDetai
         {conflict ? (
           <div className="item-editor-conflict" role="alert">
             <p>{t('itemEdit.conflict')}</p>
-            <button type="button" disabled={reload.isPending} onClick={() => { reload.mutate(); }}>
-              {t('itemEdit.reload')}
-            </button>
+            <IconButton icon="refresh" label={t('itemEdit.reload')} disabled={reload.isPending} onClick={() => { reload.mutate(); }} />
           </div>
         ) : (
           <ErrorText error={save.error} />
         )}
         <ErrorText error={reload.error} />
         <div className="actions">
-          <button type="submit" disabled={save.isPending || conflict}>
-            {t('itemEdit.save')}
-          </button>
-          <button type="button" onClick={onClose}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="save" label={t('itemEdit.save')} submit disabled={save.isPending || conflict} />
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={onClose} />
         </div>
       </form>
     </dialog>

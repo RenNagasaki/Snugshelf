@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
+import { AvatarSection } from '../account/AvatarSection';
+import { NotificationPrefsSection } from '../account/NotificationPrefsSection';
 import { LanguageSelect } from '../player/languages';
 import { maxQualities } from '../player/quality';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
@@ -13,6 +15,7 @@ import { usePresentation } from '../ui/presentation';
 import { PasswordFields } from './auth';
 import './account.css';
 import { Card, PageHeader, Switch } from '../ui/blocks';
+import { IconButton } from '../ui/IconButton';
 
 type PlaybackPrefs = components['schemas']['PlaybackPrefs'];
 type SubtitleMode = NonNullable<PlaybackPrefs['subtitleMode']>;
@@ -162,7 +165,7 @@ function PlaybackPreferences({ prefs }: { readonly prefs: PlaybackPrefs | null |
       </div>
       <ErrorText error={error} />
       {saved && <Notice>{t('account.playback.saved')}</Notice>}
-      <button type="submit">{t('account.playback.save')}</button>
+      <IconButton icon="save" label={t('account.playback.save')} submit />
     </form>
   );
 }
@@ -213,9 +216,7 @@ function DataExport() {
         </select>
       </div>
       <ErrorText error={error} />
-      <button type="button" onClick={download} disabled={busy}>
-        {t('account.export.download')}
-      </button>
+      <IconButton icon="download" label={t('account.export.download')} onClick={download} disabled={busy} />
     </div>
   );
 }
@@ -278,6 +279,7 @@ export function AccountPage() {
             </dl>
           </Card>
         )}
+        <AvatarSection />
         <form className="card" onSubmit={changePassword}>
           <h3>{t('account.password')}</h3>
           <Field label={t('fields.currentPassword')} type="password" autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />
@@ -296,9 +298,7 @@ export function AccountPage() {
               <button type="button" className="danger" onClick={logoutAll}>
                 {t('account.logoutAllConfirm')}
               </button>
-              <button type="button" onClick={() => { setConfirmAll(false); }}>
-                {t('actions.cancel')}
-              </button>
+              <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setConfirmAll(false); }} />
             </div>
           ) : (
             <button type="button" onClick={() => { setConfirmAll(true); }}>
@@ -315,6 +315,7 @@ export function AccountPage() {
         {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
         {me.data && <ThemeMusicPreference on={me.data.themeMusic !== false} prefs={me.data.playbackPrefs} />}
         {me.data && <AmbientBackdropPreference on={me.data.ambientBackdrop !== false} prefs={me.data.playbackPrefs} />}
+        <NotificationPrefsSection />
       </section>
       <section id="data" className="settings-section" aria-labelledby="account-data">
         <h3 id="account-data" className="sr-only">

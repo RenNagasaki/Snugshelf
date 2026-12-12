@@ -131,7 +131,10 @@ public enum ItemSort
 /// Episode), <see cref="Resolution"/> <c>sd|hd|uhd</c> aus der höchsten Version (<see cref="ItemResolutions"/>),
 /// <see cref="StartAt"/> Buchstabe der A–Z-Leiste (<c>A</c> bis <c>Z</c>, <c>#</c>) als Keyset-Anfang, nur mit
 /// <see cref="ItemSort.Title"/>. <see cref="Favorite"/> und <see cref="Watchlist"/> aus dem eigenen Status, nur das Item
-/// selbst (D127, Seiten „Favoriten“ und „Merkliste“).
+/// selbst (D127, Seiten „Favoriten“ und „Merkliste“). <see cref="PersonIds"/> (D155): titles credited with every listed
+/// person, in <see cref="Role"/> (<c>cast</c>, <c>director</c>, none = either). <see cref="CollectionId"/>: members of a
+/// collection the viewer sees. <see cref="FacetScope"/> only for facets: <see cref="ItemFacetScope.Rules"/> lists TMDB/NFO and
+/// shared collections only (rule editor suggestions, D155 (s)).
 /// </summary>
 public sealed record ItemQuery(
     Guid? LibraryId,
@@ -150,7 +153,21 @@ public sealed record ItemQuery(
     bool Desc = false,
     string? StartAt = null,
     bool? Favorite = null,
-    bool? Watchlist = null);
+    bool? Watchlist = null,
+    IReadOnlyList<Guid>? PersonIds = null,
+    string? Role = null,
+    Guid? CollectionId = null,
+    ItemFacetScope FacetScope = ItemFacetScope.Grid);
+
+/// <summary>Which collections <c>GET /items/facets</c> lists (D155 (s)).</summary>
+public enum ItemFacetScope
+{
+    /// <summary>TMDB/NFO collections, shared ones and the viewer's own personal ones.</summary>
+    Grid,
+
+    /// <summary>TMDB/NFO and shared collections: the ones deletion rules act on.</summary>
+    Rules,
+}
 
 /// <summary>Anzahl je Wert für die Filter der Rasterseite (<c>GET /items/facets</c>, <c>ItemQueries.FacetsAsync</c>).</summary>
 public sealed record FacetCount(string Value, int Count);
@@ -264,20 +281,22 @@ public sealed partial class ItemService(
         if (ItemQueries.Validate(query with { StartAt = null }) is { } invalid)
             return ItemResult<ItemFacets>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var filtered = ItemQueries.Filter(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query);
-        return new ItemResult<ItemFacets>(await ItemQueries.FacetsAsync(db, filtered, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
+        var filtered = await ItemQueries.FilterAsync(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query, cancellationToken)
+            .ConfigureAwait(false);
+        return new ItemResult<ItemFacets>(await ItemQueries.FacetsAsync(db, viewer, filtered, query, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
     }
 
-    private static Task<(List<Item>? Page, string? Next)> PageAsync(SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
+    private static async Task<(List<Item>? Page, string? Next)> PageAsync(SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
     {
         var limit = Math.Clamp(query.Limit ?? DefaultLimit, 1, MaxLimit);
-        var items = ItemQueries.Filter(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query);
+        var items = await ItemQueries.FilterAsync(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query, cancellationToken)
+            .ConfigureAwait(false);
         if (unmatchedOnly)
         {
             var providers = MetadataRefresher.IdentityProviderNames.ToList();
             items = items.Where(i => i.ParentId == null && !db.ExternalIds.Any(e => e.ItemId == i.Id && providers.Contains(e.Provider)));
         }
-        return ItemQueries.PageAsync(db, viewer, items, query, limit, cancellationToken);
+        return await ItemQueries.PageAsync(db, viewer, items, query, limit, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ItemResult<ItemPage>> UnmatchedAsync(Guid userId, Guid libraryId, string? cursor, int? limit, CancellationToken cancellationToken)
@@ -717,8 +736,7 @@ public sealed partial class ItemService(
             .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(x => x.ItemId, x => x.Name);
         var tags = (await (from l in db.ItemTags join t in db.Tags on l.TagId equals t.Id where ids.Contains(l.ItemId) select new { l.ItemId, t.Name })
             .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(x => x.ItemId, x => x.Name);
-        var collections = (await (from l in db.ItemCollections join c in db.Collections on l.CollectionId equals c.Id where ids.Contains(l.ItemId) select new { l.ItemId, c.Name })
-            .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(x => x.ItemId, x => x.Name);
+        var collections = await Collections.CollectionMembers.NamesOfAsync(db, viewer, items, cancellationToken).ConfigureAwait(false);
         var images = (await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToLookup(i => i.ItemId);
         var versions = (await db.MediaVersions.AsNoTracking().Where(v => ids.Contains(v.ItemId) && v.RemovedAt == null)

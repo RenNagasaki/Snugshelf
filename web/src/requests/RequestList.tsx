@@ -40,7 +40,7 @@ function DeclineForm({ request, busy, onDecline }: { readonly request: RequestVi
   const id = useId();
   if (!open) {
     return (
-      <IconButton icon="cross" tone="danger" label={t('requests.admin.declineFor', { title: request.title })} onClick={() => { setOpen(true); }} />
+      <IconButton icon="ban" tone="danger" label={t('requests.admin.declineFor', { title: request.title })} onClick={() => { setOpen(true); }} />
     );
   }
   return (
@@ -58,9 +58,7 @@ function DeclineForm({ request, busy, onDecline }: { readonly request: RequestVi
       >
         {t('requests.admin.confirmDecline')}
       </button>
-      <button type="button" onClick={() => { setOpen(false); }}>
-        {t('requests.cancel')}
-      </button>
+      <IconButton icon="cross" label={t('requests.cancel')} onClick={() => { setOpen(false); }} />
     </span>
   );
 }

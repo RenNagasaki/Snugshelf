@@ -302,8 +302,8 @@ public sealed class CleanupRuleService(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (types.Count != libraries.Count)
             return Fail(CleanupErrors.RuleLibraryInvalid, "A library does not exist or is being deleted.");
-        if (types.Contains(LibraryTypeNames.Clips))
-            return Fail(CleanupErrors.RuleLibraryInvalid, "Clips libraries have no deletion rules.");
+        if (types.Contains(LibraryTypeNames.Clips) || types.Contains(LibraryTypeNames.YouTube))
+            return Fail(CleanupErrors.RuleLibraryInvalid, "Clips and YouTube libraries have no deletion rules.");
         var wanted = scope switch
         {
             CleanupScope.Movie => LibraryTypeNames.Movies,

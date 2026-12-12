@@ -189,7 +189,7 @@ public static class ProgramCommand
         }
 
         var graph = subtitleChain + VideoGraph(source, subtitle, profile, encoder, family, videoIn, overlayIn, seek, logoIn, logoEnable, rules.LogoPosition)
-            + ";" + AudioGraph(audioIn, settings.Loudnorm && audio is not null);
+            + ";" + AudioGraph(audioIn, settings.Loudnorm && audio is not null, downmix: audio is not null);
         args.AddRange(["-filter_complex", graph, "-map", "[v]", "-map", "[a]"]);
         args.AddRange(VideoEncoding(encoder.Encoder, family, profile, KeyframeTimes(grid, frames, source, processStart, startFrame)));
         if (encoder.Threads is { } encoderThreads)
@@ -278,9 +278,12 @@ public static class ProgramCommand
         return $"{logoChain};{main}{mainIn}[logo]{overlay},{string.Join(',', post)}[v]";
     }
 
-    private static string AudioGraph(string audioIn, bool loudnorm)
+    private static string AudioGraph(string audioIn, bool loudnorm, bool downmix)
     {
-        var chain = new List<string> { $"aresample={Int(AudioSampleRate)}", "aformat=sample_fmts=fltp:channel_layouts=stereo" };
+        var chain = new List<string>();
+        if (downmix)
+            chain.Add(DownmixFilter.Stereo);
+        chain.AddRange([$"aresample={Int(AudioSampleRate)}", "aformat=sample_fmts=fltp:channel_layouts=stereo"]);
         // loudnorm stamps its end-of-input flush (the last ~3 s) 89 ms late (jellyfin-ffmpeg 8.1.3, measured): the
         // samples are all there, so their count restores the timestamps (start pts kept, gapless audio, A/V in sync).
         if (loudnorm)

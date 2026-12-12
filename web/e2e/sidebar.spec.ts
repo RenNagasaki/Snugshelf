@@ -1,9 +1,10 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signInForToken } from './helpers';
+import { admin, createUser, expectNoAxeViolations, signInForToken } from './helpers';
 
 /**
  * Navigation D (D150): the sidebar order is set in the reorder mode, stored on the server per user and reaches a second
- * open tab without a reload. Needs the admin of onboarding.spec.ts, so it runs in `<run>-items`; resets the order at the end.
+ * open tab without a reload; the list sits under the heading "Shelves" with the pencil at its end, About is the last
+ * entry of the sidebar (Feedback I). Needs the admin of onboarding.spec.ts, so it runs in `<run>-items`; resets the order at the end.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -77,7 +78,7 @@ test('the reorder mode moves an entry, the order survives a reload and reaches a
 test('reset brings back the default order', async () => {
   await page.goto('');
   await mainNav(page).getByRole('button', { name: 'Customize sidebar' }).click();
-  await mainNav(page).getByRole('button', { name: 'Reset order' }).click();
+  await mainNav(page).getByRole('button', { name: 'Reset', exact: true }).click();
   await mainNav(page).getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await linkNames(page)).slice(0, 2)).toEqual(['For you', 'Browse']);
   await expect.poll(savedOrder).toEqual([]);
@@ -124,4 +125,39 @@ test('Sections are reached through Settings; a stored order that still names the
   await expectNoAxeViolations(page);
 
   await page.request.put('api/v1/users/me/sidebar-order', { headers: { authorization }, data: { order: [] } });
+});
+
+test('the heading row Shelves ends with the pencil, the reorder mode shows exactly reset and done there', async () => {
+  await page.goto('');
+  await expect(mainNav(page).getByRole('link', { name: 'For you', exact: true })).toBeVisible();
+  const row = mainNav(page).locator('.sidebar-heading');
+  await expect(row.locator('.sidebar-label')).toHaveText('Shelves');
+  await expect(row.locator(':scope > :last-child')).toHaveAccessibleName('Customize sidebar');
+  await row.getByRole('button', { name: 'Customize sidebar' }).click();
+  await expect(page.getByRole('list', { name: 'Sidebar order' })).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(2);
+  expect(await row.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(['Reset', 'Done']);
+  await expect(page.getByRole('list', { name: 'Sidebar order' }).getByRole('button', { name: 'Move For you', exact: true })).toBeFocused();
+  await row.getByRole('button', { name: 'Done' }).click();
+  await expect(row.getByRole('button', { name: 'Customize sidebar' })).toBeFocused();
+});
+
+const footLinks = async (p: Page) => (await p.locator('.sidebar-foot').getByRole('link').allTextContents()).map((t) => t.trim());
+
+test('About is the last entry of the sidebar for an admin and for a user', async ({ browser }) => {
+  await page.goto('');
+  await expect(mainNav(page).getByRole('link', { name: 'For you', exact: true })).toBeVisible();
+  await expect.poll(() => footLinks(page)).toEqual(['Settings', 'Admin', 'About']);
+
+  const user = { name: 'sidebar-user', password: 'sidebar password 1' };
+  await createUser(page.request, authorization, user.name, user.password, 'user', null);
+  const userContext = await browser.newContext({ locale: 'en-US' });
+  try {
+    const userPage = await userContext.newPage();
+    await signInForToken(userPage, user.name, user.password);
+    await expect(mainNav(userPage).getByRole('link', { name: 'For you', exact: true })).toBeVisible();
+    await expect.poll(() => footLinks(userPage)).toEqual(['Settings', 'About']);
+  } finally {
+    await userContext.close();
+  }
 });

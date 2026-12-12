@@ -182,7 +182,7 @@ Umsetzung in Wellen (D62): Welle 0 seriell (Schema, Verträge, Job-System-Kern, 
 - `MaxAge`: `web/e2e/age.spec.ts` (Fixture `e2e/fixtures/media/age`, PG/PG-13/R per NFO, User mit `maxAge` 12): Hub, Raster, Suche, `GET /items/{id}` (404), `POST /images/sign` (lässt das Poster aus); nach `PATCH contentRating` auf R gibt eine vorher signierte Poster-URL 404.
 - Ohne Secure Context (D36): seit M0 T14 `onboarding.spec.ts` im Lauf `lan` (Banner, „Einladungslink kopieren“ mit Markieren statt Zwischenablage), alle M2-Specs laufen in beiden Läufen.
 - A-1 (B6, MacBook, `DOTNET_PROCESSOR_COUNT=4`): 50.500 Items mit 1 Mio. `PlayEvent`s (50 User) und 100.000 `UserItemState`s, 104 Batches zu 500: 6,1 s (SQLite, längster Batch 212 ms) bzw. 4,7 s (Postgres, 178 ms), ohne Historie 2,9 bzw. 3,4 s. Batch-Größe 500 bleibt.
-- Startseite (B4-home, gleiche Maschine): 5 Hubs zu 20 Karten aus 60.600 Items, User mit `MaxAge` 12: `GET /home` 76 bis 86 ms, 100 Poster warm 6 ms (SQLite) bzw. 21 ms (Postgres) gesamt, kalt 192 bzw. 212 ms. Messwert ohne Grenze. `GET /home` ist der größere Teil, Kandidat für später.
+- „Für dich“ (B4-home, gleiche Maschine): 5 Hubs zu 20 Karten aus 60.600 Items, User mit `MaxAge` 12: `GET /home` 76 bis 86 ms, 100 Poster warm 6 ms (SQLite) bzw. 21 ms (Postgres) gesamt, kalt 192 bzw. 212 ms. Messwert ohne Grenze. `GET /home` ist der größere Teil, Kandidat für später.
 - Release-Nachmessung (2026-11-26, `tools/bench.sh` mit `ItemStateBenchmark`, `SearchBenchmark`, `BrowseBenchmark`, Referenzumgebung: Container 4 CPU/8 GB, `DOTNET_PROCESSOR_COUNT=4`), SQLite bzw. Postgres: 5.000 Episoden gesehen 0,88 bzw. 0,79 s je Aufruf (p50, ungesehen 0,87 bzw. 0,40 s), Suche über 50.000 Items p95 ≤ 19 bzw. ≤ 116 ms, Raster erste Seite 7 bis 174 bzw. 11 bis 189 ms, Facetten bis 556 bzw. 933 ms. Release liegt gleich auf mit den Debug-Werten der Pläne, die Zeit steckt in der DB. Messwerte ohne Grenze, Einzelwerte in `src/Snugshelf.Server/Api/CLAUDE.md` und `src/Snugshelf.Metadata/CLAUDE.md`.
 
 ## M3: Wiedergabe
@@ -344,7 +344,7 @@ Kommt vor M4, weil die Lösch-Regeln die Historie ab dem ersten Tag brauchen.
 - [ ] Device-Code-Login, API-Keys (`/users/me/api-keys`, jeder Key legt ein eigenes Device mit `Platform=api-key` an, D30, gebunden an die `TokenGeneration`, D33), Geräte-Verwaltung (Admin und `/users/me/devices`, einzelnes Gerät widerrufen)
 - [ ] Delta-Sync (`updatedSince`), ETags (mit Nummer des Bildfensters, `TokenGeneration` und HMAC-`kid`, D17), `POST /images/sign`, Breaking-Change-Erkennung gegen das letzte Release (z. B. `oasdiff`)
 - [x] Trickplay-Thumbnails (vorgezogen am 2026-11-28, D126: 10 JPEG-Bilder je Film/Episode, `GET /items/{id}/previews`)
-- [ ] Collections
+- [x] Collections
 - [ ] Prometheus-Metriken
 - [x] Admin-Bereich hinter dem Knopf „Admin“, Dashboard mit laufenden Wiedergaben und Live-Diagrammen zu Bandbreite, CPU, RAM und GPU (`GET /system/resources`, D118)
 - [ ] Migrationswerkzeug `snugshelf db migrate --to postgres|sqlite`

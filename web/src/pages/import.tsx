@@ -15,6 +15,7 @@ import { ErrorText, Notice } from '../ui/forms';
 import { useJobEvents } from '../ui/jobStatus';
 import { isFinished, type JobView } from '../ui/jobs';
 import { PageHeader } from '../ui/blocks';
+import { IconButton } from '../ui/IconButton';
 
 /** Jobs des Bereichs, nach deren Ende Quellen und Läufe neu geladen werden. */
 const importJobKinds: ReadonlySet<string> = new Set(['import-run', 'import-purge', 'import-rematch']);
@@ -81,9 +82,7 @@ export function AdminImportPage() {
       {creating ? (
         <SourceCreateForm onDone={created} />
       ) : (
-        <button type="button" onClick={() => { setSaved(null); setCreating(true); }}>
-          {t('admin.import.add')}
-        </button>
+        <IconButton icon="plus" label={t('admin.import.add')} onClick={() => { setSaved(null); setCreating(true); }} />
       )}
       {saved !== null && <Notice>{t('admin.import.saved', { name: saved })}</Notice>}
       <ErrorText error={sources.error} />
@@ -117,14 +116,7 @@ export function AdminImportPage() {
                   )}
                 </td>
                 <td className="actions">
-                  <button
-                    type="button"
-                    aria-expanded={source.id === selected}
-                    aria-label={t(source.id === selected ? 'admin.import.closeFor' : 'admin.import.manageFor', { name: source.name })}
-                    onClick={() => { setSaved(null); setSelected(source.id === selected ? null : source.id); }}
-                  >
-                    {source.id === selected ? t('admin.import.close') : t('admin.import.manage')}
-                  </button>
+                  <IconButton icon={source.id === selected ? 'chevronUp' : 'chevronDown'} label={t(source.id === selected ? 'admin.import.closeFor' : 'admin.import.manageFor', { name: source.name })} aria-expanded={source.id === selected} onClick={() => { setSaved(null); setSelected(source.id === selected ? null : source.id); }} />
                 </td>
               </tr>
             ))}

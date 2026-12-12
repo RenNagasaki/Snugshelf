@@ -215,6 +215,7 @@ public sealed partial class RequestSync(
             return;
         counts.Available++;
         events.Publish(new RequestChangedClientEvent(request.UserId, request.Id, RequestChangedClientEvent.StatusOf(MediaRequestStatus.Available)));
+        events.Publish(new RequestBecameAvailable(request.Id, request.UserId, request.Kind, request.TmdbId, request.Is4K));
     }
 
     /// <summary>New aired episodes from TMDB for a season without any, at most daily; TMDB down keeps the old data.</summary>

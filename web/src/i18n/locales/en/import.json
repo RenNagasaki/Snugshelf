@@ -1,6 +1,7 @@
 {
   "nav": {
-    "import": "Import"
+    "import": "Import",
+    "selfImport": "Import from Plex"
   },
   "admin": {
     "import": {
@@ -187,7 +188,20 @@
         "confirmHint": "The history counts as complete only after you confirm the read gaps.",
         "confirm": "Confirm read gaps",
         "confirmSubmit": "Yes, the history is complete",
-        "confirmed": "Confirmed: {{libraries}}."
+        "confirmed": "Confirmed: {{libraries}}.",
+        "watchlist": {
+          "heading": "To-watch shelves",
+          "stopped": "The to-watch shelf step stopped early: {{reason}}",
+          "columns": {
+            "onShelf": "Put on the to-watch shelf",
+            "wishes": "Kept as a wish",
+            "unchanged": "Already there",
+            "skippedCount": "Skipped (no TMDB ID)"
+          },
+          "private": "Accounts whose to-watch shelf the source keeps private:",
+          "skipped": "Skipped to-watch shelf entries",
+          "truncated": "Only the first {{count}} of {{total}} skipped entries are shown."
+        }
       },
       "items": {
         "title": "Source items",
@@ -237,7 +251,16 @@
         "matchedTo": "Item:",
         "sourceChanged": "Manual match, source changed since.",
         "missing": "No longer found in the source."
-      }
+      },
+      "watchlist": "Also import the to-watch shelves",
+      "invitation": "Invitation",
+      "invite": "Invite as new user",
+      "inviteFor": "Invite {{account}} as new user",
+      "inviteAgain": "Invite again",
+      "inviteAgainFor": "Invite {{account}} again",
+      "invitationPending": "Waiting for redemption (until {{date}})",
+      "invitationExpired": "Expired",
+      "invited": "Invitation for {{account}} created. Send the link; redeeming it creates the user and maps the account. The import never creates users by itself."
     }
   },
   "errors": {
@@ -270,7 +293,71 @@
       "batch_duplicate": "A source item appears more than once in the list.",
       "batch_invalid": "At least one assignment is invalid, none was applied.",
       "source_item_not_found": "This source has no such source item.",
-      "assignments_skipped": "Some assignments were skipped because the item changed in the meantime."
+      "assignments_skipped": "Some assignments were skipped because the item changed in the meantime.",
+      "account_not_found": "The source does not report this account.",
+      "account_mapped": "The account is already mapped to a user."
+    },
+    "plex": {
+      "rate_limited": "Plex refuses further requests for now. Try again in a few minutes.",
+      "token_expired": "The Plex sign-in has expired. Sign in again.",
+      "server_not_configured": "Playlists, watched state and ratings need a server that is set up here as an import source.",
+      "account_mapped_elsewhere": "This Plex account is already mapped to another user here. Ask an admin.",
+      "account_skipped": "An admin excluded this Plex account from the import.",
+      "account_not_on_server": "The server does not list your Plex account.",
+      "session_not_found": "The sign-in is unknown or expired. Sign in again."
+    }
+  },
+  "selfImport": {
+    "title": "Import from Plex",
+    "intro": "Bring your own Plex data into your account: your to-watch shelf, and from a server that is set up here also playlists, watched state and ratings. Sign-in data stays on the server and is forgotten after the import.",
+    "signInTitle": "Sign in to Plex",
+    "signInHint": "A Plex page opens. Confirm the sign-in there and come back here.",
+    "signIn": "Sign in to Plex",
+    "waiting": "Waiting for the confirmation at Plex.",
+    "openPlex": "Open the Plex page again",
+    "pinExpired": "The sign-in expired or was declined. Sign in again.",
+    "signedInAs": "Signed in to Plex as {{name}}.",
+    "signOut": "Sign out of Plex",
+    "chooseTitle": "What to import",
+    "server": "Server",
+    "noServer": "No server (to-watch shelf only)",
+    "notConfigured": "(not set up here)",
+    "notConfiguredHint": "This server is not set up as an import source here. Only the to-watch shelf can be imported; ask an admin to add the server.",
+    "parts": "Parts",
+    "partNames": {
+      "watchlist": "To-watch shelf",
+      "playlists": "Playlists",
+      "watched": "Watched state",
+      "ratings": "Ratings"
+    },
+    "start": "Start import",
+    "running": "The import is running.",
+    "done": "The import is done.",
+    "failed": "The import failed.",
+    "signInAgain": "Sign in again",
+    "result": {
+      "self.watchlist-on-shelf_one": "{{count}} title put on your to-watch shelf",
+      "self.watchlist-on-shelf_other": "{{count}} titles put on your to-watch shelf",
+      "self.watchlist-wishes_one": "{{count}} title not on the shelf yet, kept as a wish",
+      "self.watchlist-wishes_other": "{{count}} titles not on the shelf yet, kept as wishes",
+      "self.watchlist-unchanged_one": "{{count}} title was already there",
+      "self.watchlist-unchanged_other": "{{count}} titles were already there",
+      "self.watchlist-skipped_one": "{{count}} title skipped (no TMDB ID)",
+      "self.watchlist-skipped_other": "{{count}} titles skipped (no TMDB ID)",
+      "self.watchlist-private_one": "Plex keeps your watchlist private",
+      "self.watchlist-private_other": "Plex keeps your watchlist private",
+      "self.playlists_one": "{{count}} playlist imported",
+      "self.playlists_other": "{{count}} playlists imported",
+      "self.playlist-entries_one": "{{count}} playlist entry",
+      "self.playlist-entries_other": "{{count}} playlist entries",
+      "self.playlist-unmatched_one": "{{count}} playlist entry without a match here",
+      "self.playlist-unmatched_other": "{{count}} playlist entries without a match here",
+      "self.imported_one": "{{count}} title with new watched state or rating",
+      "self.imported_other": "{{count}} titles with new watched state or rating",
+      "self.unchanged_one": "{{count}} title unchanged",
+      "self.unchanged_other": "{{count}} titles unchanged",
+      "self.unmatched_one": "{{count}} title without a match here",
+      "self.unmatched_other": "{{count}} titles without a match here"
     }
   }
 }

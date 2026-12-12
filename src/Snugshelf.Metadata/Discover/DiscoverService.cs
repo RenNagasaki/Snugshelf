@@ -1,15 +1,18 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Requests;
+using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Requests;
 using Snugshelf.Metadata.AgeRatings;
+using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
@@ -39,7 +42,8 @@ public sealed record WishRequest(DiscoverKind Kind, string TmdbId);
 /// </summary>
 public sealed partial class DiscoverService(
     IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, CandidatePosters posters, IUserItemStateService states,
-    IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IDiscoverTitles titles, IRequestDownloads downloads, AgeRatingTables ages)
+    IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IDiscoverTitles titles, IRequestDownloads downloads, AgeRatingTables ages,
+    ITitleDetailsCache detailsCache, AnimeSeasonService animeSeason, SnugshelfSettings settings)
     : IWatchlistWriter
 {
     private const int IdChunk = 500;
@@ -50,7 +54,11 @@ public sealed partial class DiscoverService(
     public static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(30);
     private const int MaxCached = 300;
 
-    private sealed record CacheKey(DiscoverCategory Category, DiscoverList List, DiscoverKind Kind, int Page, string Language);
+    /// <summary>
+    /// <see cref="TimeZone"/> and <see cref="Day"/> only for <see cref="DiscoverList.AiringToday"/> (its "today" depends on
+    /// them), else empty and default.
+    /// </summary>
+    private sealed record CacheKey(DiscoverCategory Category, DiscoverList List, DiscoverKind Kind, int Page, string Language, string TimeZone, DateOnly Day);
 
     private sealed record Cached(TmdbDiscoverPage Page, DateTimeOffset ExpiresAt);
 
@@ -65,10 +73,30 @@ public sealed partial class DiscoverService(
         page = Math.Clamp(page, 1, TmdbClient.MaxDiscoverPage);
         var language = await ServerLanguageAsync(cancellationToken).ConfigureAwait(false);
         var kind = category switch { DiscoverCategory.Movies => DiscoverKind.Movie, DiscoverCategory.Shows => DiscoverKind.Show, _ => animeKind };
-        var key = new CacheKey(category, list, kind, page, language);
+        var timeZone = list == DiscoverList.AiringToday ? CronPlan.Zone(settings.Server.TimeZone).Id : "";
         var now = time.GetUtcNow();
+        var key = new CacheKey(category, list, kind, page, language, timeZone, timeZone.Length == 0 ? default : TmdbClient.TodayIn(timeZone, now));
         TmdbDiscoverPage result;
-        if (_cache.TryGetValue(key, out var cached) && cached.ExpiresAt > now)
+        if (list == DiscoverList.CurrentSeason)
+        {
+            if (category != DiscoverCategory.Anime || page > 1)
+            {
+                result = new TmdbDiscoverPage([], page, category == DiscoverCategory.Anime ? 1 : 0);
+            }
+            else
+            {
+                try
+                {
+                    var season = await animeSeason.CurrentAsync(client, kind, language, cancellationToken).ConfigureAwait(false);
+                    result = new TmdbDiscoverPage(season, 1, season.Count == 0 ? 0 : 1);
+                }
+                catch (Exception e) when (e is AniListUnavailableException or TmdbUnavailableException)
+                {
+                    return Unavailable();
+                }
+            }
+        }
+        else if (_cache.TryGetValue(key, out var cached) && cached.ExpiresAt > now)
         {
             result = cached.Page;
         }
@@ -76,7 +104,7 @@ public sealed partial class DiscoverService(
         {
             try
             {
-                result = await client.DiscoverAsync(category, list, kind, page, language, RegionOf(language), cancellationToken).ConfigureAwait(false);
+                result = await client.DiscoverAsync(category, list, kind, page, language, RegionOf(language), timeZone.Length == 0 ? "UTC" : timeZone, cancellationToken).ConfigureAwait(false);
             }
             catch (TmdbUnavailableException)
             {

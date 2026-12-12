@@ -43,7 +43,7 @@
       },
       "name": "Name",
       "serverName": "Display name of the server",
-      "blocks": "Home page blocks",
+      "blocks": "“For you” blocks",
       "homeHero": "Large stage with a recommendation",
       "previewWeb": "Web preview",
       "previewApp": "App preview",
@@ -60,7 +60,16 @@
       "shareText": "Save it as a file or take over the design of another server. An imported design is a draft until you publish it.",
       "export": "Export",
       "import": "Import",
-      "importInvalid": "This file is not a Snugshelf design or comes from a newer version."
+      "importInvalid": "This file is not a Snugshelf design or comes from a newer version.",
+      "logo": {
+        "title": "Server logo",
+        "text": "Replaces the mark top left and on the sign-in page. Takes effect at once, without publishing.",
+        "hint": "GIF, PNG or JPEG, up to 10 MB, from square to four times as wide as high.",
+        "choose": "Choose logo",
+        "cropTitle": "Crop server logo",
+        "remove": "Delete logo",
+        "removeQuestion": "Delete the server logo? The Snugshelf mark shows again."
+      }
     }
   }
 }

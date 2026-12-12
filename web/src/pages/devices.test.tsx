@@ -304,6 +304,8 @@ describe('/link', () => {
     fireEvent.change(input, { target: { value: ' WXYZ 2345 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find device' }));
     const shown = await screen.findByRole('region', { name: 'Device waiting for approval' });
+    const icon = (name: string) => within(shown).getByRole('button', { name }).querySelector('path')?.getAttribute('d');
+    expect([icon('Approve sign-in'), icon('Deny')]).toEqual([iconPaths.check, iconPaths.ban]);
     fireEvent.click(within(shown).getByRole('button', { name: 'Deny' }));
 
     expect(await screen.findByText('The sign-in was denied. The device is not signed in.')).toBeDefined();

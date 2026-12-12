@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { CopyField, Notice } from '../ui/forms';
 import { useWebhookUrl } from './webhookUrl';
+import { IconButton } from '../ui/IconButton';
 
 export interface IssuedSecret {
   readonly id: string;
@@ -25,9 +26,7 @@ export function WebhookPanel({ issued, onDone }: { readonly issued: IssuedSecret
         <li>{t('admin.integrations.stepTriggers')}</li>
       </ol>
       <p className="hint">{t('admin.integrations.webhookReachable')}</p>
-      <button type="button" onClick={onDone}>
-        {t('admin.integrations.done')}
-      </button>
+      <IconButton icon="check" label={t('admin.integrations.done')} onClick={onDone} />
     </div>
   );
 }

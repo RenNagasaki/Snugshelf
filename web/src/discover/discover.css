@@ -358,3 +358,24 @@ button.trailer-step.icon-button:disabled {
   min-width: 8rem;
   text-align: center;
 }
+
+/* Seasons of a Discover show (D155 (11)): name, then episode count and year. */
+.discover-seasons {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.discover-seasons > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+.discover-season-name {
+  font-weight: 600;
+}
+.discover-season-meta {
+  color: var(--muted);
+}

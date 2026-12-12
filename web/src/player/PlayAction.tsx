@@ -1,3 +1,4 @@
+import type { ItemDetail } from '../ui/items';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
@@ -11,14 +12,15 @@ export { isPlayable } from './PlayButton';
  * des Servers (erste ungesehene Folge, D122). Nur angemeldet.
  */
 export function PlayAction({ item }: ItemSlotProps) {
+  return item === undefined ? null : <PlayActionFor item={item} />;
+}
+
+function PlayActionFor({ item }: { readonly item: ItemDetail }) {
   const { t } = useTranslation();
   const auth = useAuth();
   if (auth.status !== 'signedIn') return null;
   return (
-    <PlayButton id={item.id} kind={item.kind} className="play-action">
-      <span aria-hidden="true">▶ </span>
-      {t('player.play')}
-    </PlayButton>
+    <PlayButton id={item.id} kind={item.kind} icon="play" className="play-action" label={t('player.play')} filled />
   );
 }
 

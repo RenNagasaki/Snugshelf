@@ -25,7 +25,7 @@ function renderAt(path: string, sidebarOrder: readonly string[] | null) {
     '/api/v1/libraries': [{ id: 'm', name: 'Movies', type: 'movies', deletingAt: null }],
   };
   const fetch = (request: Request) => Promise.resolve(json(bodies[new URL(request.url).pathname] ?? {}));
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
   const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h2>home page</h2> });
   const sections = createRoute({ getParentRoute: () => rootRoute, path: '/sections', component: () => <h2>sections page</h2> });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

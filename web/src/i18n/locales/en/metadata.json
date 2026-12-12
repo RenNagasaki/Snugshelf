@@ -1,25 +1,17 @@
 {
   "nav": {
-    "unmatched": "Unmatched"
+    "content": "Content"
   },
   "admin": {
     "unmatched": {
-      "title": "Unmatched items",
-      "library": "Library",
-      "noLibraries": "No libraries yet.",
       "matched": "{{title}} matched, the metadata is being refreshed.",
       "refreshJob": "Metadata refresh",
-      "none": "All items of this library are matched.",
-      "itemTitle": "Title",
-      "kind": "Kind",
-      "actions": "Actions",
       "kinds": {
         "movie": "Movie",
         "show": "Show",
         "season": "Season",
         "episode": "Episode"
       },
-      "fix": "Fix match",
       "fixFor": "Fix match for {{title}}",
       "fixTitle": "Fix match: {{title}}",
       "query": "Search",
@@ -42,8 +34,35 @@
       "externalId": "ID",
       "applyId": "Apply ID",
       "idHint": "TMDB and TheTVDB use digits, IMDb IDs start with tt (e.g. tt0133093).",
-      "enterId": "Enter an ID instead",
-      "more": "Load more"
+      "enterId": "Enter an ID instead"
+    },
+    "content": {
+      "title": "Content",
+      "library": "Library",
+      "noLibraries": "No libraries yet.",
+      "search": "Search titles",
+      "unmatchedOnly": "Unmatched only",
+      "none": "No titles found.",
+      "allMatched": "All titles of this library are matched.",
+      "columns": {
+        "poster": "Poster",
+        "title": "Title",
+        "year": "Year",
+        "matchState": "Match",
+        "tmdbId": "TMDB ID",
+        "addedAt": "Added",
+        "actions": "Actions"
+      },
+      "states": {
+        "unmatched": "Unmatched",
+        "matched": "Matched",
+        "manual": "Fixed by hand"
+      },
+      "fix": "Fix match",
+      "pages": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "pageOf": "Page {{page}} of {{pages}} · {{total}} titles"
     }
   },
   "errors": {

@@ -210,9 +210,7 @@ function ClipRow({ clip }: { readonly clip: ClipView }) {
               setHint(null);
             }}
           />
-          <button type="submit" disabled={put.isPending}>
-            {t('livetvFiller.clips.add')} <span className="sr-only">{t('livetvFiller.clips.toTitle', { title: clip.title })}</span>
-          </button>
+          <IconButton icon="plus" label={`${t('livetvFiller.clips.add')} ${t('livetvFiller.clips.toTitle', { title: clip.title })}`} submit disabled={put.isPending} />
         </form>
         {hint !== null && (
           <p id={`${id}-hint`} className={hint.error ? 'error' : 'hint'}>

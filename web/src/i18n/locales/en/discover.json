@@ -29,6 +29,18 @@
       "topRated": {
         "movie": "Top rated",
         "show": "Top rated"
+      },
+      "onTheAir": {
+        "movie": "On the air",
+        "show": "On the air"
+      },
+      "airingToday": {
+        "movie": "Airing today",
+        "show": "Airing today"
+      },
+      "currentSeason": {
+        "movie": "Current season",
+        "show": "Current season"
       }
     },
     "kinds": {
@@ -78,7 +90,8 @@
       "nextImage": "Next image",
       "close": "Close",
       "source": "Titles, images and cast from TMDB, trailers from YouTube."
-    }
+    },
+    "sourceAnime": "Current season from AniList, titles and posters from TMDB."
   },
   "errors": {
     "discover": {

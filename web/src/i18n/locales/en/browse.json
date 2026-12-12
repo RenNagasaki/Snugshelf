@@ -13,7 +13,6 @@
     "reshuffle": "Shuffle again",
     "remaining_one": "{{count}} min left",
     "remaining_other": "{{count}} min left",
-    "continueMore": "More to continue",
     "fresh": "Fresh on the shelf",
     "carousel": "carousel",
     "slide": "slide",
@@ -32,7 +31,8 @@
       "continue-watching": "Within reach",
       "next-up": "Next up",
       "soon-deleted": "Up for deletion",
-      "watchlist": "To-watch shelf"
+      "watchlist": "To-watch shelf",
+      "unwatched": "Unwatched"
     },
     "grid": {
       "filters": "Filters and sorting",
@@ -76,7 +76,7 @@
   },
   "sections": {
     "title": "Sections",
-    "lead": "Each section is its own block. Pick what goes on your home page.",
+    "lead": "Each section is its own block. Pick what goes on “For you”.",
     "heroOff": "Turned off for everyone in the admin settings.",
     "carousel": {
       "mode": "Selection",
@@ -111,7 +111,34 @@
       "soon-deleted": {
         "label": "Up for deletion",
         "hint": "Titles a deletion rule will remove soon"
+      },
+      "recommendations": {
+        "label": "Recommended for you",
+        "hint": "Titles others recommend to you"
+      },
+      "surprise": {
+        "label": "Surprise me",
+        "hint": "A random title that fits your filters"
       }
+    }
+  },
+  "library": {
+    "tabs": {
+      "start": "Start",
+      "browse": "Browse",
+      "shelf": "Shelf",
+      "collections": "Collections",
+      "genres": "Genres"
+    },
+    "tabsLabel": "Sections of {{library}}",
+    "noDiscover": "This library has no Browse section.",
+    "genres": {
+      "title": "Genres",
+      "none": "No genres in this library yet.",
+      "count_one": "{{count}} title",
+      "count_other": "{{count}} titles",
+      "decades": "Decades",
+      "decade": "{{decade}}s"
     }
   }
 }

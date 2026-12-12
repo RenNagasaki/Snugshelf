@@ -7,6 +7,7 @@ import { ErrorText, Notice } from '../../ui/forms';
 import { useAudioTracks, useDeleteAudioPin, usePutAudioPin } from '../api';
 import { toInt, type ChannelAudioVersion } from '../model';
 import './audio.css';
+import { IconButton } from '../../ui/IconButton';
 
 interface AudioTrackFields {
   readonly language: string | null;
@@ -139,9 +140,7 @@ export function AudioTrackPicker({ channelId, itemId, onSaved }: { readonly chan
           <ErrorText error={put.error ?? remove.error} />
           {savedNotice && <Notice>{t('livetv.audio.saved')}</Notice>}
           <div className="actions">
-            <button type="submit" disabled={busy}>
-              {t('livetv.audio.save')}
-            </button>
+            <IconButton icon="save" label={t('livetv.audio.save')} submit disabled={busy} />
           </div>
         </>
       )}

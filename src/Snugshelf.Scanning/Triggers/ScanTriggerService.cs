@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 
@@ -96,7 +97,8 @@ public sealed partial class ScanTriggerService(IServiceProvider services, TimePr
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var rows = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null).Include(l => l.Folders)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
-            libraries = [.. rows.Select(l => (l.Id, l.ScanSchedule, l.Folders.Select(f => f.Path).ToList()))];
+            var withoutItems = services.GetServices<ILibraryTypeHandler>().Where(h => !h.HasItems).Select(h => h.LibraryType).ToHashSet(StringComparer.Ordinal);
+            libraries = [.. rows.Where(l => !withoutItems.Contains(l.Type)).Select(l => (l.Id, l.ScanSchedule, l.Folders.Select(f => f.Path).ToList()))];
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

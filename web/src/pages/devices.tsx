@@ -169,9 +169,7 @@ function ApiKeys() {
       <p className="hint">{t('apiKeys.lead')}</p>
       <form className="api-key-form" onSubmit={onSubmit}>
         <Field label={t('apiKeys.name')} autoComplete="off" required maxLength={64} value={name} onChange={(e) => { setName(e.target.value); }} />
-        <button type="submit" disabled={create.isPending || name.trim() === ''}>
-          {t('apiKeys.create')}
-        </button>
+        <IconButton icon="plus" label={t('apiKeys.create')} submit disabled={create.isPending || name.trim() === ''} />
       </form>
       <ErrorText error={create.error} />
       {created !== null && (
@@ -179,9 +177,7 @@ function ApiKeys() {
           <Notice>{t('apiKeys.createdOnce', { name: created.name })}</Notice>
           <CopyField label={t('apiKeys.key')} value={created.key} copyLabel={t('apiKeys.copy')} />
           <IptvFields apiKey={created.key} />
-          <button type="button" onClick={() => { setCreated(null); }}>
-            {t('apiKeys.done')}
-          </button>
+          <IconButton icon="check" label={t('apiKeys.done')} onClick={() => { setCreated(null); }} />
         </div>
       )}
       <ErrorText error={keys.error ?? remove.error} />
@@ -267,9 +263,7 @@ export function LinkDevicePage({ code }: { readonly code?: string }) {
         <Card>
           <form className="link-form" onSubmit={onSubmit}>
             <Field label={t('link.code')} autoComplete="off" autoCapitalize="characters" spellCheck={false} required value={typed} onChange={(e) => { setTyped(e.target.value); }} />
-            <button type="submit" disabled={lookup.isFetching}>
-              {t('link.lookup')}
-            </button>
+            <IconButton icon="search" label={t('link.lookup')} submit disabled={lookup.isFetching} />
           </form>
           {lookup.isFetching && <p role="status">{t('link.loading')}</p>}
           <ErrorText error={lookup.error ?? decide.error} />
@@ -291,12 +285,8 @@ export function LinkDevicePage({ code }: { readonly code?: string }) {
                 {t('link.warning')}
               </p>
               <div className="actions">
-                <button type="button" disabled={decide.isPending} onClick={() => { decide.mutate(true); }}>
-                  {t('link.approve')}
-                </button>
-                <button type="button" className="danger" disabled={decide.isPending} onClick={() => { decide.mutate(false); }}>
-                  {t('link.deny')}
-                </button>
+                <IconButton icon="check" label={t('link.approve')} disabled={decide.isPending} onClick={() => { decide.mutate(true); }} />
+                <IconButton icon="ban" label={t('link.deny')} tone="danger" disabled={decide.isPending} onClick={() => { decide.mutate(false); }} />
               </div>
             </div>
           )}

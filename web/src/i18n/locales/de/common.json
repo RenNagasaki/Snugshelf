@@ -19,6 +19,7 @@
     "accountSettings": "Einstellungen",
     "adminGroup": "Server",
     "sidebar": {
+      "heading": "Regale",
       "customize": "Seitenleiste anpassen",
       "listLabel": "Reihenfolge der Seitenleiste",
       "hint": "Ziehen oder mit den Pfeiltasten verschieben, Pos1 und Ende springen an den Anfang oder das Ende.",
@@ -27,7 +28,7 @@
       "moveDown": "{{label}} nach unten",
       "position": "{{label}}, Platz {{position}} von {{count}}",
       "done": "Fertig",
-      "reset": "Reihenfolge zurücksetzen",
+      "reset": "Zurücksetzen",
       "resetDone": "Reihenfolge zurückgesetzt",
       "saveError": "Die Reihenfolge wurde nicht gespeichert."
     }

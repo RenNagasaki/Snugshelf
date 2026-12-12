@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Themes;
 using Snugshelf.Metadata.Http;
 
 namespace Snugshelf.Metadata.Themes;
@@ -10,7 +11,7 @@ public sealed record LocalTheme(string Path, long Size);
 
 /// <summary>
 /// Titelmusik (D125): lokale Datei <c>theme.mp3</c>/<c>theme.m4a</c>/<c>theme.ogg</c> (Groß-/Kleinschreibung egal) im
-/// Ordner des Films bzw. im Serienordner, sonst bei <c>ThemeDownload</c> einmal von <see cref="DownloadBase"/> (TVDB-ID)
+/// Ordner des Films (dann im Sammelordner darüber, <see cref="MovieFolders"/>) bzw. im Serienordner, sonst bei <c>ThemeDownload</c> einmal von <see cref="DownloadBase"/> (TVDB-ID)
 /// in <c>{Paths:Cache}/themes</c>. Nie in Medienordner schreiben.
 /// </summary>
 public sealed partial class ThemeFiles(SnugshelfSettings settings, SafeDownloader downloader, ILogger<ThemeFiles> logger)
@@ -19,9 +20,23 @@ public sealed partial class ThemeFiles(SnugshelfSettings settings, SafeDownloade
 
     public const long MaxDownloadBytes = 10 * 1024 * 1024;
 
-    private static readonly string[] Extensions = [".mp3", ".m4a", ".ogg"];
-
     public string Root => Path.Combine(settings.Paths.Cache, "themes");
+
+    /// <summary>Folders searched for a movie's theme, in order (<see cref="ThemeFileRule.MovieFolders"/>).</summary>
+    public static IReadOnlyList<string> MovieFolders(string firstFile, IReadOnlyCollection<string> libraryFolders) =>
+        ThemeFileRule.MovieFolders(firstFile, libraryFolders);
+
+    /// <summary>The first hit of <see cref="FindLocal(string)"/> over <paramref name="folders"/> in their order.</summary>
+    public static LocalTheme? FindLocal(IEnumerable<string> folders)
+    {
+        ArgumentNullException.ThrowIfNull(folders);
+        foreach (var folder in folders)
+        {
+            if (FindLocal(folder) is { } found)
+                return found;
+        }
+        return null;
+    }
 
     /// <summary>Erste vorhandene Datei in der Reihenfolge mp3, m4a, ogg, sonst <c>null</c>.</summary>
     public static LocalTheme? FindLocal(string folder)
@@ -29,15 +44,9 @@ public sealed partial class ThemeFiles(SnugshelfSettings settings, SafeDownloade
         ArgumentNullException.ThrowIfNull(folder);
         try
         {
-            var files = Directory.EnumerateFiles(folder)
-                .Select(f => new { Path = f, Name = Path.GetFileName(f) })
-                .Where(f => f.Name.StartsWith("theme.", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            foreach (var extension in Extensions)
-            {
-                if (files.FirstOrDefault(f => string.Equals(f.Name, "theme" + extension, StringComparison.OrdinalIgnoreCase)) is { } found)
-                    return new LocalTheme(found.Path, new FileInfo(found.Path).Length);
-            }
+            var found = ThemeFileRule.Pick(Directory.EnumerateFiles(folder), f => Path.GetFileName(f));
+            if (found is not null)
+                return new LocalTheme(found, new FileInfo(found).Length);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -1,0 +1,80 @@
+{
+  "youtube": {
+    "library": {
+      "title": "YouTube",
+      "lead": "New videos from the channels you follow. Snugshelf checks their feeds every 30 minutes."
+    },
+    "follow": {
+      "title": "Follow channels",
+      "label": "Channels to follow",
+      "hintWithHandles": "One per line: a channel link (https://www.youtube.com/channel/UC… or https://www.youtube.com/@name), a channel ID (UC…) or a handle (@name).",
+      "hintIdsOnly": "One per line: a channel link https://www.youtube.com/channel/UC… or a channel ID (UC…). Handles (@name) need a YouTube API key, which an admin can store under Integrations.",
+      "tooMany": "At most {{max}} channels at once.",
+      "submit": "Follow",
+      "followed_one": "You now follow {{count}} channel.",
+      "followed_other": "You now follow {{count}} channels.",
+      "failures": "Channels that could not be followed",
+      "failed": "This channel could not be followed."
+    },
+    "import": {
+      "start": "Import from YouTube",
+      "title": "Your YouTube subscriptions",
+      "choose_one": "{{count}} channel you do not follow here yet",
+      "choose_other": "{{count}} channels you do not follow here yet",
+      "nothingNew": "You already follow all of your subscriptions here.",
+      "otherLibrary": "This list belongs to another YouTube shelf.",
+      "follow_one": "Follow {{count}} channel",
+      "follow_other": "Follow {{count}} channels",
+      "discard": "Discard",
+      "done": "Done"
+    },
+    "channels": {
+      "title": "Channels",
+      "none": "You do not follow any channel here yet.",
+      "failing": "Feed unreachable",
+      "unfollow": "Unfollow {{name}}"
+    },
+    "feed": {
+      "title": "Latest videos",
+      "titleFor": "Latest videos from {{name}}",
+      "empty": "No videos yet.",
+      "unavailable": "Unavailable",
+      "watched": "Watched",
+      "markWatched": "Mark {{title}} as watched",
+      "markUnwatched": "Watched: {{title}} – mark as unwatched",
+      "more": "Load more"
+    },
+    "watch": {
+      "title": "Video",
+      "frame": "YouTube player: {{title}}",
+      "back": "Back to {{name}}",
+      "openOnYouTube": "Open on YouTube",
+      "failures": {
+        "unavailable": "This video was removed or made private.",
+        "embedBlocked": "The channel does not allow playing this video outside YouTube.",
+        "failed": "The YouTube player could not play this video."
+      }
+    }
+  },
+  "errors": {
+    "youtube": {
+      "channel_invalid": "This is not a channel link, channel ID or handle. Use https://www.youtube.com/channel/UC…, UC… or @name.",
+      "handle_needs_key": "Handles (@name) only work with a YouTube API key. Use the channel link with UC… or ask an admin to store a key under Integrations.",
+      "channel_not_found": "YouTube does not know this channel.",
+      "unreachable": "YouTube could not be reached. Try again later.",
+      "api_key_rejected": "YouTube rejected the stored API key. An admin can check it under Integrations.",
+      "follow_limit": "You follow the most channels allowed in this shelf. Unfollow one first.",
+      "not_following": "You do not follow this channel here.",
+      "video_not_found": "This video is not in your feed.",
+      "state_invalid": "The position could not be stored.",
+      "cursor_invalid": "The list could not be continued. Reload the page.",
+      "settings_invalid": "A value contains spaces or is too long. Copy it again from the Google Cloud console.",
+      "oauth_not_configured": "Importing needs a Google OAuth client. An admin can store it under Integrations.",
+      "oauth_state_invalid": "The sign-in with Google expired or did not start here. Start the import again.",
+      "oauth_denied": "The sign-in with Google was cancelled. Nothing was imported.",
+      "oauth_failed": "Google did not hand out the subscriptions. Start the import again.",
+      "import_not_found": "This subscription list expired or was already used. Start the import again.",
+      "feed_failed": "The feed of a YouTube channel failed three times in a row (removed channel or YouTube changed the feed)."
+    }
+  }
+}

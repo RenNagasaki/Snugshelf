@@ -87,6 +87,12 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.HomeCarousel] = (
             new HomeCarouselChangedEvent(A, "random", [B, A]),
             """{"mode":"random","libraryIds":["0193a1b2-0000-7000-8000-00000000000b","0193a1b2-0000-7000-8000-00000000000a"]}"""),
+        [ClientEventTypes.Notification] = (
+            new NotificationClientEvent(A, NotificationClientEvent.Created, B),
+            """{"change":"created","notificationId":"0193a1b2-0000-7000-8000-00000000000b"}"""),
+        [ClientEventTypes.NotificationPrefs] = (
+            new NotificationPrefsClientEvent(A, ["episode-aired", "youtube-video"]),
+            """{"off":["episode-aired","youtube-video"]}"""),
     };
 
     public static TheoryData<string> Types => [.. Cases.Keys];

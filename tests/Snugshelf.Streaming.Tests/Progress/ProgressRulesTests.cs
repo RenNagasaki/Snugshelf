@@ -42,6 +42,16 @@ public sealed class ProgressRulesTests
         Assert.False(ProgressRules.IsResume(Settings, Minutes(2) - 1));
     }
 
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(0, 3, true)]
+    [InlineData(10, 15, true)]
+    [InlineData(10, 10, false)]
+    [InlineData(10, 5, false)]
+    [InlineData(10, 0, false)]
+    public void A_channel_session_moves_a_stored_resume_point_only_forward(double storedMinutes, double minutes, bool expected) =>
+        Assert.Equal(expected, ProgressRules.ChannelMovesPosition(Minutes(storedMinutes), Minutes(minutes)));
+
     private static readonly Guid Show = Guid.CreateVersion7();
 
     private static NextUpEpisode Episode(int? season, int? number, bool watched = false, bool hasFile = true) =>

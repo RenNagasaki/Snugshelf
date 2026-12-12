@@ -11,7 +11,8 @@ namespace Snugshelf.Metadata.Home;
 /// <summary>
 /// Hub „Zuletzt hinzugefügt“ je sichtbarer Bibliothek (Plan <c>m2-browse</c>): Filme nach <c>AddedAt</c>, Serien nach dem
 /// jüngsten <c>AddedAt</c> ihrer sichtbaren Episoden (eine gruppierte Abfrage je Bibliothek), beide gemischt, neueste
-/// zuerst, bei Gleichstand nach Id. Bibliotheken nach Name und Id, leere fallen weg.
+/// zuerst, bei Gleichstand nach Id. Bibliotheken nach Name und Id, leere fallen weg. With
+/// <see cref="HomeContext.LibraryId"/> only the row of that library.
 /// </summary>
 public sealed class RecentlyAddedHub : IHomeHub
 {
@@ -29,6 +30,8 @@ public sealed class RecentlyAddedHub : IHomeHub
         var results = new List<HomeHubResult>();
         foreach (var libraryId in await VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false))
         {
+            if (context.LibraryId is { } only && only != libraryId)
+                continue;
             var items = await NewestAsync(db, viewer, libraryId, context.Limit, cancellationToken).ConfigureAwait(false);
             if (items.Count > 0)
                 results.Add(new HomeHubResult(Key, libraryId, [.. items.Select(e => e.Id)]));
@@ -41,7 +44,7 @@ public sealed class RecentlyAddedHub : IHomeHub
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(viewer);
-        var libraries = db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null && l.Type != LibraryTypeNames.Clips);
+        var libraries = db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null && l.Type != LibraryTypeNames.Clips && l.Type != LibraryTypeNames.YouTube);
         if (!viewer.IsAdmin)
         {
             var ids = viewer.LibraryIds.ToList();

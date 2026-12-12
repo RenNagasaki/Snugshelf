@@ -1,0 +1,5 @@
+# Server settings in the host `Settings/` (D120, D125)
+
+Moved verbatim from `src/Snugshelf.Server/CLAUDE.md` "Building blocks of the host" (2026-12-12, size budget). Host rules and the other building blocks: `src/Snugshelf.Server/CLAUDE.md`.
+
+- **Server settings (D120, D125):** `Settings/ServerSettingsService` (one row `ServerSettings`), `Api/ServerSettingsEndpoints`: `GET/PUT /server-settings` admins only (fields from D125 optional in the `PUT`, missing = unchanged), `GET /playback/presentation` for all signed-in users. New setting: column with default, value also in `HasData` of the configuration (the migration sets it via `UpdateData`). `ambientBackdropEnabled` (D151) is a child of `backdropEnabled`; the user counterpart `ambientBackdrop` lives in `GET/PUT /users/me` like `themeMusic`. `featuredLibraryIds` is the default set of the home carousel in both modes; a user's random choice (D152) overrides it. Tests `IntegrationTests/Metadata/MetadataLanguageTests`, `ThemeTests`, `Appearance/AmbientBackdropTests`.

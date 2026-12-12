@@ -4,8 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { ErrorText, Notice } from '../ui/forms';
+import { formatDate } from '../ui/format';
+import { CodeResult } from '../users/parts';
 import { accountChoice, importKeys, skipAccount, toAccountAssignments, type ImportAccountView, type ImportSourceView } from './model';
 import { useUsers } from '../ui/users';
+import { IconButton } from '../ui/IconButton';
 
 function choicesOf(accounts: readonly ImportAccountView[]): Record<string, string> {
   return Object.fromEntries(accounts.map((a) => [a.sourceAccountKey, accountChoice(a)]));
@@ -40,6 +43,18 @@ export function AccountMapping({ source }: { readonly source: ImportSourceView }
       setSaved(true);
     },
   });
+  const [invited, setInvited] = useState<{ readonly account: string; readonly code: string; readonly expiresAt: string } | null>(null);
+  const invite = useMutation({
+    mutationFn: async (accountKey: string) =>
+      unwrap(await api.POST('/api/v1/import/sources/{id}/accounts/{accountKey}/invite', { params: { path: { id: source.id, accountKey } } })),
+    onMutate: () => {
+      setInvited(null);
+    },
+    onSuccess: (created, accountKey) => {
+      setInvited({ account: accountKey, code: created.code, expiresAt: created.expiresAt });
+      void queries.invalidateQueries({ queryKey: importKeys.accounts(source.id) });
+    },
+  });
   const userName = new Map(users.data?.map((u) => [u.id, u.name]));
   return (
     <section aria-labelledby={`accounts-${source.id}`}>
@@ -54,6 +69,7 @@ export function AccountMapping({ source }: { readonly source: ImportSourceView }
               <th scope="col">{t('admin.import.account')}</th>
               <th scope="col">{t('admin.import.access')}</th>
               <th scope="col">{t('admin.import.user')}</th>
+              <th scope="col">{t('admin.import.invitation')}</th>
             </tr>
           </thead>
           <tbody>
@@ -85,19 +101,48 @@ export function AccountMapping({ source }: { readonly source: ImportSourceView }
                     </select>
                     {!account.mapped && suggested !== undefined && <p className="hint">{t('admin.import.suggested', { name: suggested })}</p>}
                   </td>
+                  <td>
+                    <AccountInvitation account={account} busy={invite.isPending} onInvite={() => { invite.mutate(account.sourceAccountKey); }} />
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       )}
+      <ErrorText error={invite.error} />
+      {invited !== null && (
+        <>
+          <Notice>{t('admin.import.invited', { account: accounts.data?.find((a) => a.sourceAccountKey === invited.account)?.name ?? invited.account })}</Notice>
+          <CodeResult kind="invite" code={invited.code} expiresAt={invited.expiresAt} />
+        </>
+      )}
       <ErrorText error={save.error} />
       {saved && <Notice>{t('admin.import.accountsSaved')}</Notice>}
       {accounts.data !== undefined && accounts.data.length > 0 && (
-        <button type="button" disabled={save.isPending} onClick={() => { save.mutate(); }}>
-          {t('admin.import.saveAccounts')}
-        </button>
+        <IconButton icon="save" label={t('admin.import.saveAccounts')} disabled={save.isPending} onClick={() => { save.mutate(); }} />
       )}
     </section>
+  );
+}
+
+/**
+ * "Invite as new user" of an unmapped account (D155 (o)): the redemption creates the user and maps the account, the
+ * import itself never creates users. Pending until redeemed, expired after `invitationExpiresAt`.
+ */
+function AccountInvitation({ account, busy, onInvite }: { readonly account: ImportAccountView; readonly busy: boolean; readonly onInvite: () => void }) {
+  const { t, i18n } = useTranslation();
+  if (account.mapped && account.userId !== null) return null;
+  if (account.invitation === 'pending') {
+    return <p className="hint">{t('admin.import.invitationPending', { date: formatDate(account.invitationExpiresAt, i18n.language) })}</p>;
+  }
+  const expired = account.invitation === 'expired';
+  return (
+    <>
+      {expired && <p className="hint">{t('admin.import.invitationExpired')}</p>}
+      <button type="button" disabled={busy} onClick={onInvite} aria-label={t(expired ? 'admin.import.inviteAgainFor' : 'admin.import.inviteFor', { account: account.name })}>
+        {t(expired ? 'admin.import.inviteAgain' : 'admin.import.invite')}
+      </button>
+    </>
   );
 }

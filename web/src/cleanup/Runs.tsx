@@ -12,6 +12,7 @@ import { cleanupKeys } from './keys';
 import { listLimit, toNumber, type CleanupRuleView, type CleanupRunView } from './model';
 import { useRules } from './RuleList';
 import { PageHeader } from '../ui/blocks';
+import { IconButton } from '../ui/IconButton';
 
 function useRuns() {
   const { api } = useServices();
@@ -139,12 +140,8 @@ export function PausedRun({ run, label }: { readonly run: CleanupRunView; readon
       </p>
       {confirm === null ? (
         <div className="actions">
-          <button type="button" onClick={() => { setConfirm('approve'); }}>
-            {t('admin.cleanup.runs.approve')}
-          </button>
-          <button type="button" className="danger" onClick={() => { setConfirm('discard'); }}>
-            {t('admin.cleanup.runs.discard')}
-          </button>
+          <IconButton icon="check" label={t('admin.cleanup.runs.approve')} onClick={() => { setConfirm('approve'); }} />
+          <IconButton icon="ban" label={t('admin.cleanup.runs.discard')} tone="danger" onClick={() => { setConfirm('discard'); }} />
         </div>
       ) : (
         <Confirm

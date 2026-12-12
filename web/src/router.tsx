@@ -8,6 +8,7 @@ import { collectSlots } from './item/slots';
 import * as auth from './routes/auth';
 import * as browse from './routes/browse';
 import * as cleanup from './routes/cleanup';
+import * as collections from './routes/collections';
 import * as devices from './routes/devices';
 import * as discover from './routes/discover';
 import * as importArea from './routes/import';
@@ -28,7 +29,9 @@ import * as requests from './routes/requests';
 import { rootRoute } from './routes/root';
 import * as search from './routes/search';
 import * as settings from './routes/settings';
+import * as social from './routes/social';
 import * as users from './routes/users';
+import * as youtube from './routes/youtube';
 
 /**
  * Sammelt nur (ROADMAP › „Paralleles Arbeiten“): Routen, Navigation und Slots (`item/slots.ts`) stehen je Bereich in
@@ -43,6 +46,7 @@ const areas = [
   auth,
   browse,
   cleanup,
+  collections,
   devices,
   discover,
   importArea,
@@ -62,7 +66,9 @@ const areas = [
   requests,
   search,
   settings,
+  social,
   users,
+  youtube,
 ] as const;
 
 const routeTree = rootRoute.addChildren([
@@ -73,6 +79,7 @@ const routeTree = rootRoute.addChildren([
   ...auth.routes,
   ...browse.routes,
   ...cleanup.routes,
+  ...collections.routes,
   ...devices.routes,
   ...discover.routes,
   ...importArea.routes,
@@ -92,7 +99,9 @@ const routeTree = rootRoute.addChildren([
   ...requests.routes,
   ...search.routes,
   ...settings.routes,
+  ...social.routes,
   ...users.routes,
+  ...youtube.routes,
 ]);
 
 const nav = areas.flatMap((area) => area.nav).sort((a, b) => a.order - b.order);

@@ -22,15 +22,13 @@ type HubRowProps = {
   readonly level?: 2 | 3;
   /** Karte je Eintrag, sonst `PosterCard`; der Link der Karte trägt `poster-link` (Pfeiltasten). */
   readonly renderCard?: (card: ItemCard) => ReactNode;
-  /** Breite Zellen für Karten im Verhältnis 16:9. */
-  readonly wide?: boolean;
 };
 
 /**
  * Eine Reihe: ein Tab-Halt (zuletzt fokussierte Karte), Pfeile links/rechts, Pos1/Ende in der Reihe. Läuft sie über,
  * blättern `<` und `>` neben dem Titel um knapp eine Breite.
  */
-export function HubRow({ hub, title, level = 2, renderCard, wide = false }: HubRowProps) {
+export function HubRow({ hub, title, level = 2, renderCard }: HubRowProps) {
   const { t } = useTranslation();
   const row = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
@@ -76,7 +74,7 @@ export function HubRow({ hub, title, level = 2, renderCard, wide = false }: HubR
       <ul
         ref={row}
         id={`${id}-row`}
-        className={wide ? 'hub-row hub-row-wide' : 'hub-row'}
+        className="hub-row"
         aria-labelledby={id}
         onKeyDown={(event) => {
           const next = handleRowKey(event);

@@ -2,11 +2,13 @@ import { createRootRouteWithContext, Link, Outlet, useMatchRoute, useNavigate, u
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../app/context';
+import { ServerLogo } from '../avatars/ServerLogo';
+import { UserAvatar } from '../avatars/UserAvatar';
 import type { LoaderContext } from '../app/preload';
 import { ItemSlotsContext, type CollectedSlots } from '../item/slots';
+import { NotificationBell } from '../notifications/NotificationBell';
 import { hasSecureContext } from '../platform/secure';
 import { useAppearance } from '../ui/appearance';
-import { graphemes } from '../ui/format';
 import { useDisclosure } from '../ui/disclosure';
 import { IconButton } from '../ui/IconButton';
 import { useMe } from '../ui/me';
@@ -40,6 +42,9 @@ export type NavEntry =
 /** The player stage does not cover the window in page mode, so these routes paint no backdrop (D151). */
 const noBackdropRoutes: readonly string[] = ['/play/$id', '/livetv/$id'];
 
+/** Place of the "Admin" link among the `account` entries: after Settings (10), before About (90, the last entry). */
+const adminFootOrder = 50;
+
 type LinkEntry = Extract<NavEntry, { readonly Link: ComponentType }>;
 type MainEntry = Extract<NavEntry, { readonly group: 'main' }>;
 
@@ -49,24 +54,10 @@ export interface RouterContext extends LoaderContext {
   readonly slots: CollectedSlots;
 }
 
-/** Zwei Buchstaben aus dem Anzeigenamen, für den runden Profil-Knopf. */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((w) => w !== '');
-  const first = graphemes(words.at(0) ?? '');
-  const last = graphemes(words.at(-1) ?? '');
-  const letters = words.length > 1 ? [first[0] ?? '', last[0] ?? ''] : first.slice(0, 2);
-  return letters.join('').toLocaleUpperCase();
-}
+export { initials } from '../avatars/initials';
 
 function BrandMark() {
-  return (
-    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" strokeWidth="2.2" strokeLinecap="round">
-      <path d="M4 22h20" />
-      <rect x="6" y="8" width="4" height="14" rx="1.5" />
-      <rect x="12" y="5" width="4" height="17" rx="1.5" />
-      <path d="M19 10l3.5 12" />
-    </svg>
-  );
+  return <ServerLogo />;
 }
 
 /** Gruppe der Seitenleiste mit Label (Großbuchstaben); leer = gar nicht. */
@@ -129,7 +120,7 @@ function ProfileMenu({ onLogout }: { readonly onLogout: () => void }) {
     <div className="profile" ref={boxRef} onKeyDown={onKeyDown}>
       <button ref={toggleRef} type="button" className="avatar" aria-expanded={open} aria-controls={menuId} onClick={onToggle}>
         {/* Name nur für Screenreader, sichtbar die Initialen (axe label-content-name-mismatch bei aria-label). */}
-        <span aria-hidden="true">{initials(name)}</span>
+        <UserAvatar name={name} avatarUrl={me.data?.avatarUrl} />
         <span className="sr-only">{t('nav.profile', { name })}</span>
       </button>
       <div id={menuId} className="profile-menu" hidden={!open} onClick={onMenuClick}>
@@ -203,10 +194,14 @@ function RootLayout() {
                 <MainNav entries={mainEntries} isShown={isShown} userId={auth.status === 'signedIn' ? auth.userId : undefined} label={t('nav.label')} />
               )}
               <div className="sidebar-foot">
-                {group('account').map((entry) => (
-                  <entry.Link key={entry.order} />
-                ))}
-                {admin && !inAdmin && adminEntries.length > 0 && <Link to="/admin">{t('nav.adminButton')}</Link>}
+                {[
+                  ...group('account').map((entry) => ({ order: entry.order, node: <entry.Link key={entry.order} /> })),
+                  ...(admin && !inAdmin && adminEntries.length > 0
+                    ? [{ order: adminFootOrder, node: <Link key="admin" to="/admin">{t('nav.adminButton')}</Link> }]
+                    : []),
+                ]
+                  .sort((a, b) => a.order - b.order)
+                  .map((entry) => entry.node)}
               </div>
             </div>
           </div>
@@ -216,6 +211,7 @@ function RootLayout() {
             {slots.header.map((entry) => (
               <entry.Component key={entry.order} />
             ))}
+            {signedIn && <NotificationBell />}
             {signedIn && <ProfileMenu onLogout={logout} />}
           </div>
           <PageBackdropHost auth={auth} suppressed={onPlayer || auth.status === 'signedOut'} />

@@ -47,7 +47,8 @@ public static class NextUpRules
 /// Hub „Nächste Folge“ (Platz 20, Plan <c>m3-progress</c>, M-1): je Serie die Folge mit dem jüngsten <c>Session</c>- oder
 /// <c>Manual</c>-Event des Users als „zuletzt gesehen“, danach die erste ungesehene Folge (<see cref="NextUpRules"/>). Serien
 /// mit einer Folge in „Weiterschauen“ fallen weg, die übrigen nach dem Zeitpunkt des Events absteigend, dann Id. Alles über
-/// <c>VisibleItemsFor</c>, Specials (Staffel 0) zählen weder als zuletzt gesehen noch als nächste.
+/// <c>VisibleItemsFor</c>, Specials (Staffel 0) zählen weder als zuletzt gesehen noch als nächste. With
+/// <see cref="HomeContext.LibraryId"/> only shows of that library.
 /// </summary>
 public sealed class NextUpHub : IHomeHub
 {
@@ -66,7 +67,7 @@ public sealed class NextUpHub : IHomeHub
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(context);
         var userId = viewer.UserId;
-        var visible = db.VisibleItemsFor(viewer);
+        var visible = context.InLibrary(db.VisibleItemsFor(viewer));
 
         // Je gesehener Folge (nicht Staffel 0) das jüngste Session- oder Manual-Event.
         var seen = await (from e in db.PlayEvents.AsNoTracking()
@@ -89,7 +90,7 @@ public sealed class NextUpHub : IHomeHub
             })
             .OrderByDescending(s => s.At).ThenByDescending(s => s.ShowId).ToList();
 
-        var continuing = (await ContinueWatchingHub.ItemsAsync(db, viewer, context.Limit, cancellationToken).ConfigureAwait(false)).ToHashSet();
+        var continuing = (await ContinueWatchingHub.ItemsAsync(db, viewer, context, cancellationToken).ConfigureAwait(false)).ToHashSet();
         var result = new List<Guid>();
         foreach (var batch in shows.Chunk(ShowBatch))
         {

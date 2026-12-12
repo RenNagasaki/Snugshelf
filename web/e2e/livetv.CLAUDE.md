@@ -1,6 +1,6 @@
 # CLAUDE.md: WebUI E2E, Live TV specs
 
-Moved verbatim from `web/e2e/CLAUDE.md` "Live TV specs" (2026-12-05, size budget). General E2E rules: `web/CLAUDE.md`; player specs: `web/e2e/CLAUDE.md`.
+Moved verbatim from `web/e2e/CLAUDE.md` "Live TV specs" (2026-12-05, size budget). General E2E rules: `web/CLAUDE.md`; player specs: `web/e2e/player.CLAUDE.md`.
 
 ## Live TV specs (M6 wave 0d)
 - **Projects per run** (`playwright.config.ts`): `<run>-livetv-setup` (`livetv.setup.ts`) after `<run>-cleanup`, then `<run>-livetv` (Chromium) and `<run>-livetv-webkit` (after it, same server), both `testMatch` `livetv-*.spec.ts`; every other project ignores `livetv.setup.ts` and `livetv-*.spec.ts`. Serial at the end of the chain, nothing runs next to them. Locally only `prefix-*` (`lan-*` with `E2E_LAN_FULL=1` or in CI). Run: `npx playwright test --project=prefix-livetv --project=prefix-livetv-webkit` (pulls the whole prefix chain as dependencies).

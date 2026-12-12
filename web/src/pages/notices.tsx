@@ -7,6 +7,7 @@ import { EventTypes } from '../events/eventHub';
 import { formatDate } from '../ui/format';
 import { ErrorText } from '../ui/forms';
 import { PageHeader } from '../ui/blocks';
+import { IconButton } from '../ui/IconButton';
 
 export function AdminNoticesPage() {
   const { t, i18n } = useTranslation();
@@ -48,9 +49,7 @@ export function AdminNoticesPage() {
               {notice.code} · {t('admin.notices.count', { count: Number(notice.count) })} · {formatDate(notice.lastSeenAt, i18n.language)}
             </p>
             {notice.acknowledgedAt == null ? (
-              <button type="button" onClick={() => { ack.mutate(notice.id); }}>
-                {t('admin.notices.ack')}
-              </button>
+              <IconButton icon="check" label={t('admin.notices.ack')} onClick={() => { ack.mutate(notice.id); }} />
             ) : (
               <p className="hint">{t('admin.notices.acknowledged', { date: formatDate(notice.acknowledgedAt, i18n.language) })}</p>
             )}

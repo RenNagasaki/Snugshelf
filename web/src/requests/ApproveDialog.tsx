@@ -5,6 +5,7 @@ import { ErrorText } from '../ui/forms';
 import { AdvancedFields, effectiveAdvanced } from './AdvancedFields';
 import { useRequestCommand, useRequestOptions } from './api';
 import { requestAdvanced, toDecision, type AdvancedDraft, type RequestTargetOptions, type RequestView } from './model';
+import { IconButton } from '../ui/IconButton';
 
 /**
  * Approval with optional changes (admins): request target, profile, root folder, tags and fewer seasons. Only changed
@@ -55,12 +56,8 @@ export function ApproveDialog({ request, onClose }: { readonly request: RequestV
         )}
         <ErrorText error={command.error} />
         <div className="actions">
-          <button type="submit" disabled={noSeason || command.isPending}>
-            {t('requests.admin.approveSubmit')}
-          </button>
-          <button type="button" onClick={onClose}>
-            {t('requests.cancel')}
-          </button>
+          <IconButton icon="check" label={t('requests.admin.approveSubmit')} submit disabled={noSeason || command.isPending} />
+          <IconButton icon="cross" label={t('requests.cancel')} onClick={onClose} />
         </div>
       </form>
     </Modal>

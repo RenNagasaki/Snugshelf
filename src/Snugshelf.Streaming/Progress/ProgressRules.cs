@@ -39,4 +39,11 @@ public static class ProgressRules
     /// </summary>
     public static long StoredPosition(PlaybackSettings settings, long? thresholdTicks, long positionTicks) =>
         !IsResume(settings, positionTicks) || Reached(thresholdTicks, positionTicks) ? 0 : positionTicks;
+
+    /// <summary>
+    /// Does a channel session (stitch or live HLS) write <paramref name="positionTicks"/> over the stored resume point of an
+    /// unwatched item (D155 (l))? Without a stored point as for any session, with one only forward.
+    /// </summary>
+    public static bool ChannelMovesPosition(long storedPositionTicks, long positionTicks) =>
+        storedPositionTicks <= 0 || positionTicks > storedPositionTicks;
 }

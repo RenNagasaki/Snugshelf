@@ -12,7 +12,8 @@ namespace Snugshelf.IntegrationTests.LiveTv.Runs.Viewers;
 /// <c>POST /live/{channelId}/viewers/{viewerId}/progress</c> (work package Scope 5, plan D-6): a report at the current
 /// content program writes the item's state at <c>InPoint + (at - StartsAt)</c>, a late report at the last content program
 /// still writes it after the session moved on over a clip, a report at a filler writes nothing, a tune-in past the
-/// threshold never writes a <c>PlayEvent</c>, an ended viewer answers its end and another user's viewer is 404. Segments
+/// threshold never writes a <c>PlayEvent</c>, a watched item stays untouched and a started one only moves forward (D155 (l)),
+/// an ended viewer answers its end and another user's viewer is 404. Segments
 /// of 2 s, so the post-roll clip [20 s, 23 s) gets its own segment. Both providers, runtime faked.
 /// </summary>
 public sealed class LiveProgressTests(PostgresFixture postgres)
@@ -105,6 +106,55 @@ public sealed class LiveProgressTests(PostgresFixture postgres)
         await using var db = await rig.Host.DbAsync(Ct);
         Assert.Equal(0, await db.PlayEvents.CountAsync(e => e.ItemId == rig.Play.Movies[1].ItemId, Ct));
         Assert.False((await rig.StateOfAsync(rig.Play.Admin.UserId, rig.Play.Movies[1].ItemId))?.Watched ?? false);
+    }
+
+    private static async Task SeedStateAsync(LiveViewerRig rig, Guid itemId, bool watched, double positionSeconds)
+    {
+        await using var db = await rig.Host.DbAsync(Ct);
+        db.UserItemStates.Add(new UserItemState
+        {
+            UserId = rig.Play.Admin.UserId, ItemId = itemId, Watched = watched, PositionTicks = TimeSpan.FromSeconds(positionSeconds).Ticks,
+            WatchedChangedAt = watched ? rig.Epoch.AddDays(-1) : null,
+        });
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_live_viewer_leaves_a_watched_item_untouched(DatabaseKind kind)
+    {
+        await using var rig = await StartAsync(kind, postgres);
+        var movie = rig.Play.Movies[0].ItemId;
+        await SeedStateAsync(rig, movie, watched: true, positionSeconds: 0);
+        await rig.Play.AdvanceClockToAsync(rig.At(5));
+        var live = await rig.PlayLiveAsync();
+        await rig.Play.AdvanceClockToAsync(rig.At(12));
+
+        await rig.ProgressOkAsync(live, rig.At(10.5));
+
+        var state = (await rig.StateOfAsync(rig.Play.Admin.UserId, movie))!;
+        Assert.Equal((true, 0L, (DateTimeOffset?)rig.Epoch.AddDays(-1), (DateTimeOffset?)null), (state.Watched, state.PositionTicks, state.WatchedChangedAt, state.LastResumedAt));
+        Assert.Equal(TimeSpan.FromSeconds(10.5).Ticks, Assert.Single(await rig.SessionsOfAsync(live.ViewerId)).PositionTicks);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_live_viewer_moves_a_started_item_only_forward(DatabaseKind kind)
+    {
+        await using var rig = await StartAsync(kind, postgres);
+        var movie = rig.Play.Movies[0].ItemId;
+        await SeedStateAsync(rig, movie, watched: false, positionSeconds: 10);
+        await rig.Play.AdvanceClockToAsync(rig.At(5));
+        var live = await rig.PlayLiveAsync();
+        await rig.Play.AdvanceClockToAsync(rig.At(9));
+
+        await rig.ProgressOkAsync(live, rig.At(8));
+        var at8 = (await rig.StateOfAsync(rig.Play.Admin.UserId, movie))!.PositionTicks;
+        await rig.Play.AdvanceClockToAsync(rig.At(16));
+        await rig.ProgressOkAsync(live, rig.At(15));
+
+        var state = (await rig.StateOfAsync(rig.Play.Admin.UserId, movie))!;
+        Assert.Equal((TimeSpan.FromSeconds(10).Ticks, TimeSpan.FromSeconds(15).Ticks, false), (at8, state.PositionTicks, state.Watched));
     }
 
     [Theory]

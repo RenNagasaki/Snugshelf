@@ -10,7 +10,11 @@ public sealed record UserDeletionContext(
     Guid ActorId,
     bool PurgeHistory,
     IPseudonymizer Pseudonymizer,
-    DateTimeOffset Now);
+    DateTimeOffset Now)
+{
+    /// <summary>Side effects outside the DB (files) that the caller runs after its commit, never before.</summary>
+    public IList<Lifecycle.IAfterCommit> AfterCommit { get; } = [];
+}
 
 /// <summary>
 /// Ein Schritt beim Löschen eines Users (ARCHITECTURE §7 „Was beim Löschen mit jeder User-Tabelle passiert“, D37).
@@ -50,6 +54,7 @@ public static class CoreUserDeletionSteps
         new Playlists.PlaylistUserDeletionStep(),
         new Playlists.WatchlistWishUserDeletionStep(),
         new Requests.RequestUserDeletionStep(),
+        new SocialUserDeletionStep(),
     ];
 
     /// <summary>

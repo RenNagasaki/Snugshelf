@@ -3,7 +3,6 @@ import { useCallback } from 'react';
 import { useServerEvent } from '../app/context';
 import type { ServerEvent } from '../events/sse';
 import { ItemDetailView } from '../item/detail/ItemDetailView';
-import { useItemSlots } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { useItemDetail } from '../ui/itemDetail';
 import { ItemEventTypes } from '../ui/items';
@@ -40,12 +39,11 @@ export function ItemSkeleton() {
 
 /**
  * Detailseite `/item/$id` (Plan `m2-browse`): lädt `GET /items/{id}` (Schlüssel `itemKeys.detail`, `item`-Events laden
- * sie neu), zeigt Film, Serie mit Staffel-Tabs, Staffel mit Episodenliste oder Episode (`item/detail/`) und rendert die
- * Slots `banner`, `actions` und `panels` (`item/slots.ts`) für `m2-state`, `m2-metadata-editor`, M3 und M4.
+ * sie neu), zeigt Film, Serie mit Staffel-Tabs, Staffel mit Episodenliste oder Episode auf dem gemeinsamen Detail-Layout
+ * (`item/detail/`, `detail/DetailLayout`, das die Slots `banner`, `actions` und `panels` rendert, D155 (11)).
  */
 export function ItemPage({ id }: { readonly id: string }) {
   const navigate = useNavigate();
-  const { actions, panels, banner } = useItemSlots();
   const item = useItemDetail(id);
   useItemMerged(
     id,
@@ -59,27 +57,5 @@ export function ItemPage({ id }: { readonly id: string }) {
 
   if (item.isPending) return <ItemSkeleton />;
   if (item.isError) return <ErrorText error={item.error} />;
-  const data = item.data;
-  return (
-    <>
-      {banner.map((entry) => (
-        <entry.Component key={entry.order} item={data} />
-      ))}
-      <ItemDetailView
-        item={data}
-        actions={
-          actions.length > 0 && (
-            <div className="actions">
-              {actions.map((entry) => (
-                <entry.Component key={entry.order} item={data} />
-              ))}
-            </div>
-          )
-        }
-        panels={panels.map((entry) => (
-          <entry.Component key={entry.order} item={data} />
-        ))}
-      />
-    </>
-  );
+  return <ItemDetailView item={item.data} />;
 }

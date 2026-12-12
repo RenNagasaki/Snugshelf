@@ -5,6 +5,7 @@ import { Switch } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { usePatchUser } from './api';
 import { quotaBounds, quotasPatch, quotaValue, type QuotaFields, type QuotaKind } from './patches';
+import { IconButton } from '../ui/IconButton';
 
 const requestRights = ['canRequest', 'canRequest4K', 'canRequestAdvanced', 'autoApprove', 'autoApprove4K'] as const;
 
@@ -68,9 +69,7 @@ function QuotasForm({ user }: { readonly user: UserView }) {
       <p className="hint">{t('admin.users.requests.quotaHint')}</p>
       <QuotaRow kind="movie" value={movie} onChange={setMovie} />
       <QuotaRow kind="show" value={show} onChange={setShow} />
-      <button type="submit" disabled={pending}>
-        {t('admin.users.limits.save')}
-      </button>
+      <IconButton icon="save" label={t('admin.users.limits.save')} submit disabled={pending} />
       {invalid && (
         <p className="error" role="alert">
           {t('errors.user.quota_invalid')}

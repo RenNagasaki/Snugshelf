@@ -22,13 +22,13 @@ const chromeLike = caps(
 
 describe('detectDeviceProfile', () => {
   it('liefert ein Profil wie ein Chrome ohne HEVC', () => {
-    const profile = detectDeviceProfile(chromeLike);
+    const profile = detectDeviceProfile(chromeLike, 8);
     expect(profile.containers).toEqual(['mp4', 'webm', 'hls-fmp4']);
     expect(profile.video).toEqual([
       { codec: 'h264', maxLevel: '5.1', profiles: ['Constrained Baseline', 'Baseline', 'Main', 'High', 'Progressive High', 'Constrained High'], maxBitDepth: 8 },
       { codec: 'vp9', profiles: ['Profile 0', 'Profile 2'], maxBitDepth: 10 },
     ]);
-    expect(profile.audio).toEqual([{ codec: 'aac', maxChannels: 6 }, { codec: 'opus' }, { codec: 'mp3' }]);
+    expect(profile.audio).toEqual([{ codec: 'aac', maxChannels: 6 }, { codec: 'opus', maxChannels: 8 }, { codec: 'mp3', maxChannels: 8 }]);
     expect(profile.subtitles).toEqual({ text: ['webvtt'], image: false });
     expect(profile.maxBitrate).toBeUndefined();
   });
@@ -65,6 +65,27 @@ describe('detectDeviceProfile', () => {
     expect(high10.video?.[0]?.maxBitDepth).toBe(10);
     expect(detectDeviceProfile(caps(['video/webm; codecs="vp09.00'], [])).video).toEqual([{ codec: 'vp9', profiles: ['Profile 0'], maxBitDepth: 8 }]);
     expect(detectDeviceProfile(caps(['video/mp4; codecs="av01.0.08M.08'], [])).video).toEqual([{ codec: 'av1', profiles: ['Main'], maxBitDepth: 8 }]);
+  });
+
+  const everyAudio = caps(['audio/'], ['audio/']);
+  const channelsOf = (channels?: number) =>
+    Object.fromEntries((detectDeviceProfile(everyAudio, channels).audio ?? []).map((a) => [a.codec, a.maxChannels]));
+
+  it('reports a stereo output as 2 channels for every audio codec', () => {
+    expect(channelsOf(2)).toEqual({ aac: 2, opus: 2, mp3: 2, flac: 2, ac3: 2, eac3: 2, vorbis: 2 });
+  });
+
+  it('caps an 8-channel output at the codec limit of aac and ac3 only', () => {
+    expect(channelsOf(8)).toEqual({ aac: 6, opus: 8, mp3: 8, flac: 8, ac3: 6, eac3: 8, vorbis: 8 });
+    expect(channelsOf(6)).toEqual({ aac: 6, opus: 6, mp3: 6, flac: 6, ac3: 6, eac3: 6, vorbis: 6 });
+  });
+
+  it('falls back to stereo when the output channel count is unknown', () => {
+    const stereo = { aac: 2, opus: 2, mp3: 2, flac: 2, ac3: 2, eac3: 2, vorbis: 2 };
+    expect(channelsOf(0)).toEqual(stereo);
+    expect(channelsOf(Number.NaN)).toEqual(stereo);
+    // jsdom has no AudioContext, so the detected default output is unknown as well.
+    expect(channelsOf()).toEqual(stereo);
   });
 
   it('kennt nur Werte aus dem Vokabular des Servers', () => {

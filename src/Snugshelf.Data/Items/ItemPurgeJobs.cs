@@ -131,6 +131,17 @@ public static class ItemPurgeServices
         services.AddSnugshelfCleanupData();
         // Playlists (D123): Einträge löschen bzw. ans Ziel hängen, Export.
         services.AddSnugshelfPlaylistData();
+        // Feedback I (D155): reviews, collection memberships, library-level rows and the export parts of the social tables.
+        services.AddSingleton<IItemPurgeParticipant, ReviewPurgeParticipant>();
+        services.AddSingleton<IItemMergeParticipant, ReviewMergeParticipant>();
+        services.AddSingleton<IItemMergeParticipant, CollectionMergeParticipant>();
+        services.AddSingleton<IItemPurgeParticipant, Libraries.LibraryRowsPurgeParticipant>();
+        services.AddSingleton<Export.IUserExportPart, Export.ReviewExportPart>();
+        services.AddSingleton<Export.IUserExportPart, Export.RecommendationExportPart>();
+        services.AddSingleton<Export.IUserExportPart, Export.NotificationExportPart>();
+        services.AddSingleton<Export.IUserExportPart, Export.CollectionExportPart>();
+        services.AddSingleton<Export.IUserExportPart, Export.YouTubeExportPart>();
+        services.AddSingleton<Export.IUserExportPart, Export.AvatarExportPart>();
         services.AddSingleton<IUserItemStateService, UserItemStateService>();
         services.AddSingleton<IJobHandler, ItemPurgeJobHandler>();
         services.AddSingleton<IJobHandler, LibraryDeleteJobHandler>();

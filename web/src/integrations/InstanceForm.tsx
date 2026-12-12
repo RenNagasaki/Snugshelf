@@ -85,9 +85,7 @@ function MappingRows({
         );
       })}
       {rows.length < maxPathMappings ? (
-        <button type="button" onClick={() => { onChange([...rows, mappingRow()]); }}>
-          {t('admin.integrations.addMapping')}
-        </button>
+        <IconButton icon="plus" label={t('admin.integrations.addMapping')} onClick={() => { onChange([...rows, mappingRow()]); }} />
       ) : (
         <p className="hint">{t('admin.integrations.maxMappings', { max: maxPathMappings })}</p>
       )}
@@ -213,9 +211,7 @@ export function InstanceForm({
         </div>
         <ErrorText error={save.error} />
         <div className="actions">
-          <button type="submit" disabled={save.isPending}>
-            {t('admin.integrations.save')}
-          </button>
+          <IconButton icon="save" label={t('admin.integrations.save')} submit disabled={save.isPending} />
           {instance !== undefined && (
             <TestButton
               name={instance.name}
@@ -225,9 +221,7 @@ export function InstanceForm({
               onTest={() => { test.mutate(); }}
             />
           )}
-          <button type="button" onClick={onCancel}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={onCancel} />
         </div>
         {dirty && (
           <p className="hint" id={ids.testHint}>

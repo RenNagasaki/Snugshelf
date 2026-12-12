@@ -31,9 +31,7 @@ export function ManageChannelsPage() {
           canCreate || ownsPreset ? (
             <>
               {canCreate && (
-                <Link to="/livetv/channels/new" className="button">
-                  {t('livetv.manage.newChannel')}
-                </Link>
+                <IconLink to="/livetv/channels/new" icon="plus" label={t('livetv.manage.newChannel')} />
               )}
               <Link to="/livetv/fillers" className="button">
                 {t('livetv.manage.fillers')}

@@ -31,6 +31,15 @@ public interface ILibraryTypeHandler
 
     /// <summary>The *arr kind that fills libraries of this type (D145), <c>null</c> when none does. The only such mapping.</summary>
     ArrKind? ArrKind => null;
+
+    /// <summary>Libraries of this type have folders (D155); without, <c>library.folders_required</c> does not apply.</summary>
+    bool HasFolders => true;
+
+    /// <summary>
+    /// Libraries of this type hold items (D155). Without, scan, refresh and trickplay are refused with
+    /// <c>library.no_items</c> and no trigger starts them; the type serves its own pages (YouTube).
+    /// </summary>
+    bool HasItems => true;
 }
 
 /// <summary>
@@ -105,4 +114,5 @@ public static class LibraryTypeNames
     public const string Movies = "movies";
     public const string Shows = "shows";
     public const string Clips = "clips";
+    public const string YouTube = "youtube";
 }

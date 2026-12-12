@@ -170,9 +170,7 @@ function EntryEditor({
         <span>{t('livetv.schedule.source')}</span>
         <span className="livetv-source-title">{entry.sourceTitle ?? t('livetv.schedule.noSource')}</span>
         {!readOnly && (
-          <button type="button" onClick={() => { setPicking(!picking); }} aria-expanded={picking}>
-            {entry.sourceItemId === null && entry.sourcePlaylistId === null ? t('livetv.schedule.chooseSource') : t('livetv.schedule.changeSource')}
-          </button>
+          <IconButton icon="edit" label={entry.sourceItemId === null && entry.sourcePlaylistId === null ? t('livetv.schedule.chooseSource') : t('livetv.schedule.changeSource')} onClick={() => { setPicking(!picking); }} aria-expanded={picking} />
         )}
         <ErrorLine message={sourceError} />
       </div>
@@ -336,9 +334,7 @@ export function BlockEditor({
         />
       ))}
       <div className="actions">
-        <button type="button" disabled={block.entries.length >= scheduleLimits.maxEntriesPerBlock} onClick={() => { setEntries([...block.entries, newEntry()]); }}>
-          {t('livetv.schedule.addEntry')}
-        </button>
+        <IconButton icon="plus" label={t('livetv.schedule.addEntry')} disabled={block.entries.length >= scheduleLimits.maxEntriesPerBlock} onClick={() => { setEntries([...block.entries, newEntry()]); }} />
         <IconButton icon="up" label={t('livetv.schedule.blockUp')} disabled={index === 0} onClick={() => { onMove(-1); }} />
         <IconButton icon="down" label={t('livetv.schedule.blockDown')} disabled={index === count - 1} onClick={() => { onMove(1); }} />
         <IconButton icon="cross" tone="danger" label={t('livetv.schedule.removeBlock')} onClick={onRemove} />

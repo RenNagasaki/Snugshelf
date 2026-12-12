@@ -1,3 +1,4 @@
+import type { ItemDetail } from '../ui/items';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import type { CardSlotProps, ItemSlotProps } from '../item/slots';
@@ -11,6 +12,10 @@ import './item-state.css';
  * und Staffel wirkt „Gesehen“ auf alle sichtbaren Episoden. Nur für Angemeldete.
  */
 export function ItemStateActions({ item }: ItemSlotProps) {
+  return item === undefined ? null : <ItemStateActionsFor item={item} />;
+}
+
+function ItemStateActionsFor({ item }: { readonly item: ItemDetail }) {
   const { t } = useTranslation();
   const auth = useAuth();
   const state = useSetItemState(item);

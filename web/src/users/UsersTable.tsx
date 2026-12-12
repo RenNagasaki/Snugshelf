@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
+import { UserAvatar } from '../avatars/UserAvatar';
 import { formatDate } from '../ui/format';
 import { ErrorText } from '../ui/forms';
 import { useUsers } from '../ui/users';
@@ -28,6 +29,7 @@ export function UsersTable() {
           {users.data?.map((user) => (
             <tr key={user.id}>
               <th scope="row">
+                <UserAvatar name={user.name} avatarUrl={user.avatarUrl} className="user-avatar-row" />
                 <Link to="/admin/users/$id" params={{ id: user.id }}>
                   {user.name}
                 </Link>

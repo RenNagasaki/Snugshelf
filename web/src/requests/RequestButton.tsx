@@ -192,8 +192,12 @@ export function CardRequestButton({
 }
 
 /** Item slot `actions` of a movie or show with a TMDB id: the same button, offering what the shelf lacks. */
-export function ItemRequestAction({ item }: ItemSlotProps) {
+export function ItemRequestAction({ item, title }: ItemSlotProps) {
   const me = useMe();
+  if (item === undefined) {
+    if (title.tmdbId === undefined || title.tmdbId === '' || (title.kind !== 'movie' && title.kind !== 'show')) return null;
+    return <CardRequestButton kind={title.kind} tmdbId={title.tmdbId} title={title.name ?? ''} availability={title.availability} variant="detail" />;
+  }
   const tmdbId = item.externalIds.tmdb;
   if (tmdbId === undefined || tmdbId === '' || (item.kind !== 'movie' && item.kind !== 'show')) return null;
   const rights = userRequestRights(me.data);

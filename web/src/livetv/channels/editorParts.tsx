@@ -4,6 +4,7 @@ import { ApiError } from '../../api/problem';
 import { ErrorText, useErrorText } from '../../ui/forms';
 import { fieldOf } from '../fieldErrors';
 import type { FormError } from './channelForm';
+import { IconButton } from '../../ui/IconButton';
 
 /** Status of a query error, `null` for other failures (network). */
 export const statusOf = (error: unknown): number | null => (error instanceof ApiError ? error.problem.status : null);
@@ -106,9 +107,7 @@ export function ChangedNotice({ text, onReload, error }: { readonly text: string
   return (
     <div className="livetv-changed">
       {error === undefined ? <p role="alert">{text}</p> : <ErrorText error={error} />}
-      <button type="button" onClick={onReload}>
-        {t('livetv.channel.reload')}
-      </button>
+      <IconButton icon="refresh" label={t('livetv.channel.reload')} onClick={onReload} />
     </div>
   );
 }

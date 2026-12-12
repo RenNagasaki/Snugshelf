@@ -29,6 +29,20 @@ public static class SnugshelfSecurity
     /// </summary>
     public const string ContentSecurityPolicyWithTrailers = ContentSecurityPolicy + "; frame-src https://www.youtube-nocookie.com";
 
+    /// <summary>
+    /// <see cref="ContentSecurityPolicy"/> while a YouTube library exists (D155 (i), <see cref="ServerSettingsSnapshot"/>):
+    /// the embedded player without cookies and the video thumbnails of <c>https://i.ytimg.com</c>, independent of trailers.
+    /// No external <c>script-src</c>: the player page talks to the frame through <c>postMessage</c> only.
+    /// </summary>
+    public const string ContentSecurityPolicyWithYouTube =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob:; "
+        + "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
+        + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
+
+    /// <summary>The policy for the two flags of <see cref="ServerSettingsSnapshot"/>.</summary>
+    public static string ContentSecurityPolicyFor(bool trailers, bool youTubeLibrary) =>
+        youTubeLibrary ? ContentSecurityPolicyWithYouTube : trailers ? ContentSecurityPolicyWithTrailers : ContentSecurityPolicy;
+
     public static IServiceCollection AddSnugshelfSecurity(this IServiceCollection services)
     {
         // HSTS (laut MDN für alle Ports des Hosts) nur, wo die Antwort per HTTPS geht: eigenes TLS oder
@@ -51,10 +65,11 @@ public static class SnugshelfSecurity
         ArgumentNullException.ThrowIfNull(app);
         app.Use(static async (context, next) =>
         {
-            var trailers = await context.RequestServices.GetRequiredService<ServerSettingsSnapshot>()
-                .TrailerEmbedEnabledAsync(context.RequestAborted).ConfigureAwait(false);
+            var snapshot = context.RequestServices.GetRequiredService<ServerSettingsSnapshot>();
+            var trailers = await snapshot.TrailerEmbedEnabledAsync(context.RequestAborted).ConfigureAwait(false);
+            var youTube = await snapshot.YouTubeLibraryExistsAsync(context.RequestAborted).ConfigureAwait(false);
             var headers = context.Response.Headers;
-            headers.ContentSecurityPolicy = trailers ? ContentSecurityPolicyWithTrailers : ContentSecurityPolicy;
+            headers.ContentSecurityPolicy = ContentSecurityPolicyFor(trailers, youTube);
             headers.XContentTypeOptions = "nosniff";
             headers.XFrameOptions = "DENY";
             headers["Referrer-Policy"] = "no-referrer";

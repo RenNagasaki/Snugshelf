@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { addScannedLibrary, apiSignInAdmin, createUser, expectStable, openLibrary, removeLibrary, saved, signInForToken } from './helpers';
+import { addScannedLibrary, apiSignInAdmin, createUser, expectStable, openShelf, removeLibrary, saved, signInForToken } from './helpers';
 
 /**
  * App-wide backdrop (Look E, D151): the image of the visible home slide stays behind the library and search pages
@@ -82,8 +82,11 @@ test('the home slide image stays behind the library and search pages, the sideba
   slideImageId = imageIdOf(await slideImage.getAttribute('src'));
   expect(slideImageId).not.toBe('');
   await expect.poll(backdropImageId).toBe(slideImageId);
+  // Focal point in the upper part (Feedback I finding 1): a centered crop cut the faces off.
+  await expect(slideImage).toHaveCSS('object-position', '50% 25%');
+  await expect(page.locator('.page-backdrop-layer img').last()).toHaveCSS('object-position', '50% 25%');
 
-  await openLibrary(page, library);
+  await openShelf(page, library);
   await expect(page.getByRole('list', { name: `Items in ${library}` })).toBeVisible();
   await page.clock.runFor(lingerMs + 500);
   expect(await backdropImageId()).toBe(slideImageId);
@@ -105,7 +108,7 @@ test('the home slide image stays behind the library and search pages, the sideba
 });
 
 test('after a reload on the library page the remembered image shows again without layout shift', async () => {
-  await openLibrary(page, library);
+  await openShelf(page, library);
   await expect(page.getByRole('list', { name: `Items in ${library}` })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('list', { name: `Items in ${library}` })).toBeVisible();
@@ -130,7 +133,7 @@ test('switched off by the user, the library page shows no backdrop after the lin
   await saved(page, () => toggle.click());
   await expect(toggle).not.toBeChecked();
 
-  await openLibrary(page, library);
+  await openShelf(page, library);
   await expect(page.getByRole('list', { name: `Items in ${library}` })).toBeVisible();
   await expect(page.locator('.page-backdrop')).toHaveCount(0, { timeout: lingerMs + 2_000 });
   await expect(page.locator('html')).not.toHaveAttribute('data-backdrop');

@@ -23,6 +23,9 @@ public sealed record InviteRedeemRequest(string? Code, string? Username, string?
 
 public sealed record InviteRedeemResponse(Guid UserId);
 
+/// <summary>Preview of an open invitation (D155 (o)): the code in the body, never in the path (ARCHITECTURE "User lifecycle").</summary>
+public sealed record InvitePreviewRequest(string? Code);
+
 /// <summary>
 /// <c>POST /auth/login</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>, <c>/auth/logout-all</c>, <c>/auth/reset</c>,
 /// <c>/auth/invite</c> und <c>POST /setup</c> (ARCHITECTURE §7). Login, Setup und die Codes prüfen ein Geheimnis:
@@ -70,6 +73,15 @@ public static class AuthEndpoints
             .WithDescription("400 auth.code_invalid: unknown, expired or already used. A disabled user stays disabled.")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Auth)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+        auth.MapPost("/invite/preview", PreviewInviteAsync)
+            .WithName("previewInvitation")
+            .WithSummary("Preview an open invitation for the redeem form: the preset name and whether a preset picture waits (D155 (o)).")
+            .WithDescription("The code travels in the body, never in the path. 400 auth.code_invalid: unknown, expired, already used or missing. Throttled like redeeming: a refused preview counts as a failed attempt.")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Auth)
+            .Produces<InvitePreview>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
         auth.MapPost("/invite", RedeemInviteAsync)
@@ -143,6 +155,16 @@ public static class AuthEndpoints
         if (result.UserId is not null)
             return TypedResults.NoContent();
         return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(result.Status, result.Code!, result.Title!);
+    }
+
+    private static async Task<Results<Ok<InvitePreview>, ProblemHttpResult>> PreviewInviteAsync(
+        InvitePreviewRequest request, HttpContext context, AccountCodeService codes, CancellationToken cancellationToken)
+    {
+        var (preview, error) = await codes.PreviewInviteAsync(request.Code, context.Connection.RemoteIpAddress, cancellationToken);
+        context.Response.Headers.CacheControl = "no-store";
+        if (preview is not null)
+            return TypedResults.Ok(preview);
+        return error!.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(error.Status, error.Code!, error.Title!);
     }
 
     private static async Task<Results<Created<InviteRedeemResponse>, ProblemHttpResult>> RedeemInviteAsync(

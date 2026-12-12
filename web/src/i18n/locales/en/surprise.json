@@ -1,0 +1,23 @@
+{
+  "surprise": {
+    "title": "Surprise me",
+    "filters": "Surprise me filters",
+    "library": "Shelf",
+    "allLibraries": "All shelves",
+    "genre": "Genre",
+    "allGenres": "All genres",
+    "runtime": "Length",
+    "anyRuntime": "Any length",
+    "runtimeValue_one": "up to {{count}} min",
+    "runtimeValue_other": "up to {{count}} min",
+    "ageRating": "Age rating",
+    "anyAgeRating": "Any age rating",
+    "ageRatingValue": "up to {{age}}",
+    "rating": "Minimum rating",
+    "anyRating": "Any rating",
+    "ratingValue": "{{rating}} or more",
+    "unwatched": "Only unwatched",
+    "go": "Go",
+    "empty": "Nothing on your shelves fits these filters."
+  }
+}

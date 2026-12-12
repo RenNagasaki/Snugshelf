@@ -239,6 +239,60 @@ describe('Import-Seite', () => {
     expect(screen.queryByRole('button', { name: 'Confirm read gaps' })).toBeNull();
   });
 
+  it('Bericht: Merkregal-Schritt mit Zahlen, privaten Accounts, übersprungenen Einträgen und Abbruchcode', async () => {
+    const withWatchlist = run('r1', {
+      report: {
+        ...report,
+        accountsWithReadGaps: [],
+        accountNames: { 'acc-1': 'Anna (Plex)', 'acc-2': 'Bert (Plex)' },
+        watchlist: {
+          onShelf: 4,
+          wishes: 2,
+          unchanged: 7,
+          privateAccounts: ['acc-2', 'acc-9'],
+          skipped: [
+            { sourceAccountKey: 'acc-1', title: 'Ohne ID', year: 1999, kind: 'movie' },
+            { sourceAccountKey: 'acc-1', title: 'Serie ohne ID', year: null, kind: 'show' },
+          ],
+          skippedCount: 1203,
+          error: 'plex.rate_limited',
+        },
+      },
+    });
+    const accounts: ImportAccountView[] = [{ sourceAccountKey: 'acc-9', name: 'Gast heute', access: 'full', mapped: true, userId: 'u9', suggestedUserId: null }];
+    setup((request) => (route(request, 'GET', '/api/v1/import/runs/r1') ? json(withWatchlist) : undefined), <RunReport runId="r1" latestExecutedId="r1" accounts={accounts} />);
+
+    const counts = await screen.findByRole('table', { name: 'To-watch shelves' });
+    expect(within(counts).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Put on the to-watch shelf', 'Kept as a wish', 'Already there', 'Skipped (no TMDB ID)']);
+    expect(within(counts).getAllByRole('cell').map((c) => c.textContent)).toEqual(['4', '2', '7', '1,203']);
+    expect(screen.getByRole('alert').textContent).toBe('The to-watch shelf step stopped early: Plex refuses further requests for now. Try again in a few minutes.');
+    expect(screen.getByText('Accounts whose to-watch shelf the source keeps private:')).toBeDefined();
+    // Name from the report first, then today's account list (D100).
+    expect(screen.getByText('Bert (Plex)')).toBeDefined();
+    expect(screen.getByText('Gast heute')).toBeDefined();
+    expect(screen.getByText('Only the first 2 of 1,203 skipped entries are shown.')).toBeDefined();
+    const skipped = screen.getByRole('table', { name: 'Skipped to-watch shelf entries' });
+    const rows = within(skipped).getAllByRole('row').slice(1).map((r) => [within(r).getByRole('rowheader').textContent, ...within(r).getAllByRole('cell').map((c) => c.textContent)]);
+    expect(rows).toEqual([
+      ['Ohne ID', '1999', 'Movies', 'Anna (Plex)'],
+      ['Serie ohne ID', '–', 'Shows', 'Anna (Plex)'],
+    ]);
+  });
+
+  it('Bericht: ohne Merkregal-Schritt kein Abschnitt, ein unbekannter Abbruchcode erscheint als Code', async () => {
+    const watchlist = { onShelf: 0, wishes: 0, unchanged: 0, privateAccounts: [], skipped: [], skippedCount: 0, error: 'plex.something_new' };
+    setup((request) => {
+      if (route(request, 'GET', '/api/v1/import/runs/r1')) return json(run('r1', { report: { ...report, watchlist: null } }));
+      if (route(request, 'GET', '/api/v1/import/runs/r2')) return json(run('r2', { report: { ...report, watchlist } }));
+      return undefined;
+    }, <><RunReport runId="r1" latestExecutedId="r2" accounts={[]} /><RunReport runId="r2" latestExecutedId="r2" accounts={[]} /></>);
+
+    expect(await screen.findByText('The to-watch shelf step stopped early: plex.something_new')).toBeDefined();
+    expect(screen.getAllByRole('table', { name: 'To-watch shelves' })).toHaveLength(1);
+    expect(screen.queryByText('Accounts whose to-watch shelf the source keeps private:')).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Skipped to-watch shelf entries' })).toBeNull();
+  });
+
   it('Läufe: DryRun ist Standard, Fortschritt aus import-progress, Bericht erst beim Öffnen', async () => {
     const runs = [run('r1', { status: 'running', jobId: 'job-r1', finishedAt: null }), run('r0', { dryRun: true })];
     const { calls, send } = setup((request) => {
@@ -262,7 +316,7 @@ describe('Import-Seite', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Dry run (report only, writes nothing)').checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Start dry run' }));
     expect(await screen.findByText('Dry run started.')).toBeDefined();
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ importSourceId: 'src-1', dryRun: true });
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ importSourceId: 'src-1', dryRun: true, watchlist: true });
 
     expect(calls.some((c) => c.path === '/api/v1/import/runs/r0')).toBe(false);
     const row = screen.getAllByRole('row').find((r) => within(r).queryByText('Dry run') !== null);

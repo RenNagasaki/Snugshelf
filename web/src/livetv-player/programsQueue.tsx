@@ -7,6 +7,7 @@ import { formatTime } from '../livetv/time';
 import type { QueueEntry, QueueSource } from '../player/queue';
 import type { LiveEngine } from './engine';
 import { programTitle } from './programTitle';
+import { IconButton } from '../ui/IconButton';
 
 const hourMs = 3_600_000;
 /** Interval of the check whether the shown time crossed a program boundary or the window moved. */
@@ -109,16 +110,15 @@ export function useProgramsQueue(channelId: string, engine: LiveEngine | null, s
       range === null
         ? []
         : [
-            <button
+            <IconButton
+              icon="start"
+              label={t('livetvPlayer.programs.fromStart')}
               key="from-start"
-              type="button"
               onClick={() => {
                 const seekable = range.seekRange();
                 if (seekable !== null) void range.seekTo(seekable.start);
               }}
-            >
-              {t('livetvPlayer.programs.fromStart')}
-            </button>,
+            />,
           ],
     ...(guide.isError ? { error: t('livetvPlayer.programs.error') } : {}),
   };

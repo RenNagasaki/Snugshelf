@@ -137,6 +137,14 @@
       "episodes_other": "{{count}} episodes",
       "titles_one": "{{count}} title",
       "titles_other": "{{count}} titles"
+    },
+    "output": {
+      "label": "Output device",
+      "default": "Default",
+      "choose": "Choose device",
+      "airPlay": "AirPlay",
+      "hint": "Applies in this browser. The sound adapts to the channels of the device.",
+      "failed": "The device could not be selected. Try again or pick another one."
     }
   }
 }

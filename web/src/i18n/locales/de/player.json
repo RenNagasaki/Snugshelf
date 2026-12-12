@@ -137,6 +137,14 @@
       "episodes_other": "{{count}} Folgen",
       "titles_one": "{{count}} Titel",
       "titles_other": "{{count}} Titel"
+    },
+    "output": {
+      "label": "Ausgabegerät",
+      "default": "Standard",
+      "choose": "Gerät wählen",
+      "airPlay": "AirPlay",
+      "hint": "Gilt in diesem Browser. Der Ton passt sich den Kanälen des Geräts an.",
+      "failed": "Das Gerät ließ sich nicht wählen. Versuch es noch einmal oder nimm ein anderes."
     }
   }
 }

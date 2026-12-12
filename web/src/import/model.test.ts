@@ -4,6 +4,7 @@ import {
   canConfirmBaseline,
   draftFromSource,
   importPhases,
+  selfImportResultKeys,
   latestExecutedRunId,
   parseImportProgress,
   toAccountAssignments,
@@ -22,6 +23,14 @@ describe('Phasen von import-progress', () => {
   it('jede Phase hat einen Text in jeder Sprache', () => {
     for (const language of supportedLanguages) {
       for (const phase of importPhases) expect({ language, phase, text: typeof text(messagesFor(language), `admin.import.phases.${phase}`) }).toEqual({ language, phase, text: 'string' });
+    }
+  });
+});
+
+describe('Zähler eines Selbst-Imports in der Aufgaben-Liste', () => {
+  it('jeder Zähler hat unter jobs.result einen Text in jeder Sprache', () => {
+    for (const language of supportedLanguages) {
+      for (const key of selfImportResultKeys) expect({ language, key, text: typeof text(messagesFor(language), `jobs.result.${key}`) }).toEqual({ language, key, text: 'string' });
     }
   });
 });

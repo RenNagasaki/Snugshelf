@@ -68,7 +68,7 @@ public sealed record BackupKdfParameters(int MemoryKib, int Iterations, int Para
 
 /// <summary>
 /// Archivformat (Format-Version 1): Magic, Manifest (Länge + JSON), dann der Inhalt als gzip-komprimiertes tar mit der
-/// Dump-Datei und <c>keys/…</c>. Mit Passphrase folgt nach dem Manifest ein Header (Format-Version, KDF-Parameter, Salt)
+/// Dump-Datei, <c>keys/…</c> und <c>avatars/…</c> (D155, flat files of <c>/config/avatars</c>). Mit Passphrase folgt nach dem Manifest ein Header (Format-Version, KDF-Parameter, Salt)
 /// und der Inhalt in AES-256-GCM-Blöcken: Schlüssel per Argon2id aus Passphrase und Salt, Nonce aus Blocknummer und
 /// Schluss-Kennung (ein abgeschnittenes Archiv fällt auf), Associated Data = SHA-256 über Magic, Manifest und Header.
 /// </summary>
@@ -77,6 +77,8 @@ public static class BackupArchive
     public const int FormatVersion = 1;
 
     public const string KeysFolder = "keys";
+
+    public const string AvatarsFolder = "avatars";
 
     public const string FileExtension = ".snugshelf-backup";
 
@@ -90,9 +92,12 @@ public static class BackupArchive
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Schreibt ein Archiv aus <paramref name="dumpFile"/> und den Dateien in <paramref name="keysDirectory"/> (darf fehlen).</summary>
+    /// <summary>
+    /// Schreibt ein Archiv aus <paramref name="dumpFile"/> und den Dateien in <paramref name="keysDirectory"/> und
+    /// <paramref name="avatarsDirectory"/> (beide dürfen fehlen).
+    /// </summary>
     public static async Task WriteAsync(
-        Stream destination, BackupManifest manifest, string dumpFile, string? keysDirectory, string? passphrase,
+        Stream destination, BackupManifest manifest, string dumpFile, string? keysDirectory, string? avatarsDirectory, string? passphrase,
         BackupKdfParameters? kdf, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -121,11 +126,8 @@ public static class BackupArchive
             await using (var tar = new TarWriter(gzip, TarEntryFormat.Pax, leaveOpen: true))
             {
                 await tar.WriteEntryAsync(dumpFile, manifest.DumpFile, cancellationToken).ConfigureAwait(false);
-                if (keysDirectory is not null && Directory.Exists(keysDirectory))
-                {
-                    foreach (var file in Directory.EnumerateFiles(keysDirectory).Order(StringComparer.Ordinal))
-                        await tar.WriteEntryAsync(file, KeysFolder + "/" + Path.GetFileName(file), cancellationToken).ConfigureAwait(false);
-                }
+                await WriteFolderAsync(tar, keysDirectory, KeysFolder, cancellationToken).ConfigureAwait(false);
+                await WriteFolderAsync(tar, avatarsDirectory, AvatarsFolder, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -136,6 +138,14 @@ public static class BackupArchive
         await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private static async Task WriteFolderAsync(TarWriter tar, string? directory, string folder, CancellationToken cancellationToken)
+    {
+        if (directory is null || !Directory.Exists(directory))
+            return;
+        foreach (var file in Directory.EnumerateFiles(directory).Order(StringComparer.Ordinal))
+            await tar.WriteEntryAsync(file, folder + "/" + Path.GetFileName(file), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Liest nur das Manifest (unverschlüsselt, auch ohne Passphrase).</summary>
     public static async Task<BackupManifest> ReadManifestAsync(string archive, CancellationToken cancellationToken)
     {
@@ -144,7 +154,7 @@ public static class BackupArchive
     }
 
     /// <summary>
-    /// Entpackt das Archiv nach <paramref name="targetDirectory"/> (Dump-Datei und <c>keys/</c>). Prüft vorher die
+    /// Entpackt das Archiv nach <paramref name="targetDirectory"/> (Dump-Datei, <c>keys/</c>, <c>avatars/</c>). Prüft vorher die
     /// Authentizität jedes Blocks, ein falsches Passwort oder ein verändertes Manifest scheitert mit klarer Meldung.
     /// </summary>
     public static async Task<BackupManifest> ExtractAsync(string archive, string targetDirectory, string? passphrase, CancellationToken cancellationToken)
@@ -166,6 +176,7 @@ public static class BackupArchive
 
         Directory.CreateDirectory(targetDirectory);
         Directory.CreateDirectory(Path.Combine(targetDirectory, KeysFolder));
+        Directory.CreateDirectory(Path.Combine(targetDirectory, AvatarsFolder));
         try
         {
             await using var gzip = new GZipStream(payload, CompressionMode.Decompress, leaveOpen: true);
@@ -230,17 +241,19 @@ public static class BackupArchive
         return (manifest, bytes);
     }
 
-    /// <summary>Nur die erwarteten Namen: die Dump-Datei und flache Dateien unter <c>keys/</c>, nie Pfade aus dem Archiv.</summary>
+    /// <summary>Nur die erwarteten Namen: die Dump-Datei und flache Dateien unter <c>keys/</c> und <c>avatars/</c>, nie Pfade aus dem Archiv.</summary>
     private static string SafeTarget(string root, string name, string dumpFile)
     {
         if (name == dumpFile && dumpFile == Path.GetFileName(dumpFile))
             return Path.Combine(root, dumpFile);
-        var prefix = KeysFolder + "/";
-        if (name.StartsWith(prefix, StringComparison.Ordinal))
+        foreach (var folder in (ReadOnlySpan<string>)[KeysFolder, AvatarsFolder])
         {
+            var prefix = folder + "/";
+            if (!name.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
             var file = name[prefix.Length..];
             if (file.Length > 0 && file == Path.GetFileName(file) && file is not ("." or ".."))
-                return Path.Combine(root, KeysFolder, file);
+                return Path.Combine(root, folder, file);
         }
         throw new BackupArchiveException($"Unexpected entry '{name}' in the archive.");
     }

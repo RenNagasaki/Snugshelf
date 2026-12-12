@@ -1,0 +1,46 @@
+{
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications",
+    "bellUnread_one": "Notifications, {{count}} unread",
+    "bellUnread_other": "Notifications, {{count}} unread",
+    "markAllRead": "Mark all read",
+    "markRead": "Mark as read",
+    "delete": "Delete notification",
+    "deleteConfirm": "Yes, delete",
+    "close": "Close notifications",
+    "loadMore": "Load more",
+    "empty": "Nothing new here.",
+    "unknownTitle": "A title",
+    "unread": "Unread",
+    "text": {
+      "requestAvailable": "{{title}} is now on the shelf.",
+      "requestAvailable4k": "{{title}} is now on the shelf in 4K.",
+      "episodeOnShelf_one": "{{show}}: season {{season}}, episode {{episode}} is now on the shelf.",
+      "episodeOnShelf_other": "{{show}}: {{count}} new episodes are now on the shelf.",
+      "episodeAired_one": "{{show}}: season {{season}}, episode {{episode}} has aired.",
+      "episodeAired_other": "{{show}}: {{count}} new episodes have aired.",
+      "other": "{{title}}",
+      "recommendation": "{{from}} recommends {{title}} to you.",
+      "recommendationNote": "{{from}} recommends {{title}} to you: “{{note}}”",
+      "youtubeVideo": "New video from {{channel}}: {{title}}"
+    },
+    "prefs": {
+      "title": "Notifications",
+      "hint": "What lands in your bell. Kinds switched off no longer arrive, existing ones stay.",
+      "kinds": {
+        "recommendation": "Recommendations from others",
+        "request-available": "Fulfilled requests",
+        "episode-on-shelf": "New episodes on the shelf",
+        "episode-aired": "Newly aired episodes",
+        "youtube-video": "New YouTube videos"
+      }
+    },
+    "unknownSender": "Someone"
+  },
+  "errors": {
+    "notification": {
+      "not_found": "This notification no longer exists. Reload the list."
+    }
+  }
+}

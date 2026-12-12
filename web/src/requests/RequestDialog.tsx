@@ -195,9 +195,7 @@ function RequestForm({
             {t('requests.submit')}
           </button>
         )}
-        <button type="button" onClick={onClose}>
-          {t('requests.cancel')}
-        </button>
+        <IconButton icon="cross" label={t('requests.cancel')} onClick={onClose} />
       </div>
     </form>
   );

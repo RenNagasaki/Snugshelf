@@ -447,3 +447,46 @@ native apps ignore the new badge field.
 - [ ] By hand on `:edge`: a kept title says "Behalten bis <Tag> – nicht mehr behalten" or "Ohne Ende behalten – …" on the detail page and on cards
 - [ ] By hand on `:edge`: `/admin/users` and a user detail page at 390 px without horizontal scroll; every setting of a user saves as before; delete with "Wiedergabe-Historie löschen statt anonymisieren" works from the detail page
 - [ ] By hand on `:edge`: after a scan adds a title the random carousel can draw it without a restart; after deleting and restoring a library (cancel-delete) its titles come back into the random carousel
+
+## 24. Feedback I: edge findings of 2026-12-12 (plan `feedback-i`, D155, D156)
+
+What goes live on `:edge`: migration `AddFeedbackI` on both providers (new tables `ItemReview`, `Recommendation`,
+`UserNotification`, `YouTubeChannel`, `YouTubeFollow`, `YouTubeVideo`, `YouTubeVideoState`; new columns on `User`,
+`Appearance`, `ServerSettings`, `Invitation`, `Playlist`, `Collection`, `ItemCollection`; after going live only
+reversible by a restore); the folder `/config/avatars` in the nightly backup and in `db restore`; new endpoints
+(notifications, reviews, recommendations, collections, avatars and logo, YouTube, admin content, surprise, self-import,
+`GET /home?libraryId=`, `GET /items/{id}/extras`); new jobs `episode-air-check`, `youtube-feeds`, `anime-mapping`
+and housekeeping steps `notifications`, `youtube`, `avatars`; new outbound calls (AniList, Fribb/anime-lists, YouTube
+feeds and Data API, Google OAuth, plex.tv PIN and the unofficial Plex endpoints, DEPLOYMENT "External services"); the
+CSP adds `frame-src https://www.youtube-nocookie.com` and `img-src https://i.ytimg.com` while a YouTube library exists;
+Live TV progress never touches a watched item (LIVE_TV "Channel rule"); downmix follows the output device (PLAYBACK
+"Output device and downmix to stereo"); the WebUI changes (notification bell, library tabs, one detail page, avatars,
+server logo, "Ueberrasch mich", sidebar heading "Regale", About last, icon buttons per D156).
+Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI keeps the old pages until it
+reloads (all API changes are additive); native apps ignore the new fields; an archive written before this image holds no
+`avatars/` and its restore keeps the current avatar files; a rollback to an older image needs a restore of the backup
+taken before the migration.
+
+- [ ] Migrations: `tools/check-migrations.sh` green, `AddFeedbackI` applied on both providers in `test:server:pg18` and the SQLite run; `UserDeletionTableTests` green (every new user table has a deletion rule) and `Purge/SocialRowsTests` green (user deletion, item purge, merge, library delete, export of the new rows)
+- [ ] Notifications: `Data.Tests` `NotificationRulesTests`, `Metadata.Tests` `EpisodeAirRulesTests`, integration `Notifications/NotificationTests`, `EpisodeOnShelfTests`, `RequestAvailableTests`, `EpisodeAirCheckTests` (both providers); `Server.Tests` `EventFormatTests`, `EventHubTests` (`notification` and `notification-prefs` only to the own user); web `notifications/NotificationBell.test.tsx`, `notifications/model.test.ts`, `account/NotificationPrefsSection.test.tsx`
+- [ ] Reviews and recommendations: integration `Social/ReviewTests`, `Social/RecommendationTests` (both providers, incl. `FromShelf` hiding and its return with the access); web `social/social.test.tsx`, `item/slotUsers.test.tsx`
+- [ ] Collections and the person filter: integration `Collections/CollectionTests`, `Browse/PersonFilterTests`, `Cleanup/Rules/CollectionConditionTests` (personal collections never in rules or for other users), `Metadata.Tests` `Collections/SmartCollectionFilterTests`; web `collections/collections.test.tsx`
+- [ ] Avatars and server logo: `Server.Tests` `Avatars/AvatarRulesTests`, `Avatars/AvatarFfmpegTests`, integration `Avatars/AvatarTests`, `Backup/AvatarBackupTests`, `Backup/BackupArchiveTests`; web `avatars/avatars.test.tsx`, `avatars/crop.test.ts`, `pages/appearance.test.tsx`
+- [ ] YouTube library: `Integrations.Tests` `YouTube/YouTubeChannelInputTests`, `YouTubeFeedParserTests`, `YouTubeApiTests`, integration `YouTube/YouTubeFollowTests`, `YouTubeFeedTests`, `YouTubeSettingsAndOAuthTests`, `Import/Sources/YouTubeExclusionTests`; `Server.Tests` `SecurityHeaderTests` (CSP per flag), `LogMaskingTests` (OAuth values and Google key shapes masked); web `youtube/model.test.ts`, `youtube/pages.test.tsx`, `integrations/YouTubeSettings.test.tsx`
+- [ ] Plex invitation, watchlists and self-import: `Import.Tests` `Plex/PlexWatchlistTests`, `Plex/PlexTvCallTests`, integration `Import/Plex/PlexAccountInvitationTests`, `PlexSelfImportTests`, `PlexSelfImportMappingTests`, `PlexWatchlistRunTests`, `PlexReadOnlyTests` (only GET plus the query-only GraphQL POST); web `import/selfImport.test.tsx`, `import/components.test.tsx`, `pages/auth.test.tsx`
+- [ ] Library tabs, home filter, anime and surprise: integration `Home/LibraryHomeTests`, `Home/LibraryBrowseTests`, `Surprise/SurpriseTests`, `Playback/Progress/HubTests`, `Metadata.Tests` `Anime/AniListClientTests`, `Anime/AnimeMappingTests`, `DiscoverPathTests`, `Surprise/SurpriseRulesTests`, `LibraryTypes.Video.Tests` `AnimeSettingsValidatorTests`; web `library/library.test.tsx`, `surprise/surprise.test.ts`, `surprise/SurpriseBlock.test.tsx`, `browse/home.test.ts`
+- [ ] Theme, trailers, detail page, fix match: `Scanning.Tests` `ThemeFileDetectionTests`, `Metadata.Tests` `ThemeFilesTests`, `TmdbTitleDetailsTests`, integration `Metadata/ThemeTests`, `Metadata/DiscoverDetailsTests`, `Items/ItemExtrasTests`, `Admin/AdminContentTests`; web `item/detail/detail.test.tsx`, `discover/detail.test.tsx`, `metadata/metadata.test.tsx`, `metadata/adminContentSearch.test.ts`
+- [ ] Live TV and audio: `Streaming.Tests` `Progress/ProgressRulesTests`, `Transcoding/DownmixFilterTests`, `Transcoding/HlsCommandTests`, `LiveTv/Runs/Plan/ProgramCommandTests`, integration `LiveTv/Stitch/StitchProgressTests`, `LiveTv/Runs/Viewers/LiveProgressTests`; web `player/audioOutput.test.ts`, `player/AudioOutputMenu.test.tsx`, `player/deviceProfile.test.ts`
+- [ ] Sidebar and icon buttons (D156): web `ui/sidebar/SidebarList.test.tsx`, `routes/root.test.tsx`, `ui/IconButton.test.tsx`, `ui/ConfirmButton.test.tsx`; `npm run api:check` green
+- [ ] `e2e` green on prefix and lan with `notifications.spec.ts`, `social.spec.ts`, `collections.spec.ts`, `avatar.spec.ts`, `youtube.spec.ts`, `library-tabs.spec.ts`, `surprise.spec.ts`, `import.spec.ts`, `discover-detail.spec.ts`, `browse.spec.ts`, `player.spec.ts`, `admin.spec.ts`, `sidebar.spec.ts`, `a11y.spec.ts`
+- [ ] By hand on `:edge`: the home carousel shows the faces of "Django Unchained", "Halb Tot" and "Heute ich... morgen Du!" (not cut at the top) at 390 and 1440 px
+- [ ] By hand on `:edge`: a movie whose `theme.mp3` lies in the parent collection folder (for example the "Pirates of the Caribbean" collection) plays its theme on the detail page after a scan, without a manual refresh
+- [ ] By hand on `:edge`: an animated GIF as own avatar and as server logo (wide logo with lettering) keeps its animation and crop in Safari and Chrome; the logo shows on the sign-in page and top left
+- [ ] By hand on `:edge`: the output device choice in the player in Chrome and Firefox (device list or the browser picker) and AirPlay in Safari; the choice survives a reload and falls back to the default output when the device is gone
+- [ ] By hand on `:edge`: listening test of a 5.1 film on stereo headphones: dialogue clear, no missing channels, levels like the stereo track; switching to a 5.1 device changes the downmix
+- [ ] By hand on `:edge`: Live TV over a watched episode leaves it watched (no progress bar), over a started episode moves its position only forward
+- [ ] By hand on `:edge` against the real Plex server: invite a Plex account as a new user (name and picture prefilled, the account mapped after redemption, history and watchlist with the next run); friends' watchlists imported where visible, private ones counted; a user self-import (watchlist, playlists, watched state, ratings) incl. a skipped account
+- [ ] By hand on `:edge`: YouTube library: follow a channel by URL and by `@handle` (with an API key), real Google `forHandle` answer and real feed shapes, a new video in the feed and in the notification box, playback in the embedded player marks it watched; the optional OAuth subscription import with a real Google client
+- [ ] By hand on `:edge`: library tabs on the real libraries: Start, Stoebern, Regal, Kollektionen, Genres; an anime library shows "Aktuelle Season", "Laeuft gerade" and "Heute neu" with plausible titles
+- [ ] By hand on `:edge`: a real request becoming available and a new episode of a watchlisted show (aired and on the shelf) arrive in the notification box; switching a kind off stops it
+- [ ] By hand on `:edge`: icon buttons review: every icon button has a tooltip with its name, works by keyboard (focus visible, Enter and Space), the new symbols are understandable; the buttons on the approved keep-text list still show text

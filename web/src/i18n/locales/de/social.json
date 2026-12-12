@@ -1,0 +1,63 @@
+{
+  "social": {
+    "reviews": {
+      "title": "Rezensionen",
+      "empty": "Noch keine Rezensionen.",
+      "write": "Rezension schreiben",
+      "edit": "Deine Rezension bearbeiten",
+      "delete": "Deine Rezension löschen",
+      "deleteOther": "Rezension von {{name}} löschen",
+      "deleteConfirm": "Ja, löschen",
+      "label": "Deine Rezension",
+      "counter": "{{count}} von {{max}} Zeichen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "stars_one": "{{count}} von 5 Sternen",
+      "stars_other": "{{count}} von 5 Sternen",
+      "edited": "bearbeitet"
+    },
+    "recommend": {
+      "button": "Empfehlen",
+      "dialogTitle": "{{title}} empfehlen",
+      "recipients": "Wem empfiehlst du es?",
+      "noRecipients": "Sonst sieht niemand diesen Titel.",
+      "already": "hat deine Empfehlung schon",
+      "note": "Notiz (optional)",
+      "counter": "{{count}} von {{max}} Zeichen",
+      "send": "Empfehlung senden",
+      "close": "Schließen",
+      "loading": "Wird geladen …",
+      "pickOne": "Wähle mindestens eine Person.",
+      "result": {
+        "sent": "An {{name}} gesendet.",
+        "duplicate": "{{name}} hat deine Empfehlung schon.",
+        "invalid": "{{name}} kann diesen Titel nicht sehen.",
+        "failed": "Nicht an {{name}} gesendet."
+      }
+    },
+    "recommendations": {
+      "title": "Empfohlen für dich",
+      "from": "Von {{name}}",
+      "dismiss": "Empfehlung von {{title}} ausblenden",
+      "unknownTitle": "Ein Titel",
+      "open": "{{title}} öffnen"
+    }
+  },
+  "errors": {
+    "review": {
+      "not_found": "Diese Rezension gibt es nicht mehr. Lade die Seite neu.",
+      "text_invalid": "Eine Rezension hat 1 bis 4.000 Zeichen.",
+      "forbidden": "Gäste schreiben keine Rezensionen.",
+      "kind_unsupported": "Nur Filme und Serien haben Rezensionen."
+    },
+    "recommendation": {
+      "not_found": "Diese Empfehlung gibt es nicht mehr.",
+      "no_tmdb_id": "Dieser Titel hat keinen TMDB-Treffer und lässt sich nicht empfehlen.",
+      "kind_unsupported": "Nur Filme und Serien lassen sich empfehlen.",
+      "note_invalid": "Eine Notiz hat höchstens 500 Zeichen.",
+      "targets_invalid": "Wähle 1 bis 50 Personen.",
+      "duplicate": "Diese Person hat deine Empfehlung schon.",
+      "recipient_invalid": "Diese Person kann den Titel nicht sehen."
+    }
+  }
+}

@@ -48,4 +48,10 @@ public static class ImportErrors
 
     /// <summary><c>import-rematch</c>: Zuordnungen, die die erneute Prüfung im Job nicht bestanden, Gründe in der Meldung.</summary>
     public const string AssignmentsSkipped = "import.assignments_skipped";
+
+    /// <summary>"Invite as new user": the source does not report the account (404).</summary>
+    public const string AccountNotFound = "import.account_not_found";
+
+    /// <summary>"Invite as new user": the account is already mapped to a user (409).</summary>
+    public const string AccountMapped = "import.account_mapped";
 }

@@ -1,0 +1,80 @@
+{
+  "youtube": {
+    "library": {
+      "title": "YouTube",
+      "lead": "Neue Videos der Kanäle, denen du folgst. Snugshelf schaut alle 30 Minuten in ihre Feeds."
+    },
+    "follow": {
+      "title": "Kanälen folgen",
+      "label": "Kanäle zum Folgen",
+      "hintWithHandles": "Einer pro Zeile: ein Kanal-Link (https://www.youtube.com/channel/UC… oder https://www.youtube.com/@name), eine Kanal-ID (UC…) oder ein Handle (@name).",
+      "hintIdsOnly": "Einer pro Zeile: ein Kanal-Link https://www.youtube.com/channel/UC… oder eine Kanal-ID (UC…). Handles (@name) brauchen einen YouTube-API-Key, den ein Admin unter Integrationen hinterlegen kann.",
+      "tooMany": "Höchstens {{max}} Kanäle auf einmal.",
+      "submit": "Folgen",
+      "followed_one": "Du folgst jetzt {{count}} Kanal.",
+      "followed_other": "Du folgst jetzt {{count}} Kanälen.",
+      "failures": "Kanäle, denen du nicht folgen konntest",
+      "failed": "Diesem Kanal konntest du nicht folgen."
+    },
+    "import": {
+      "start": "Aus YouTube übernehmen",
+      "title": "Deine YouTube-Abos",
+      "choose_one": "{{count}} Kanal, dem du hier noch nicht folgst",
+      "choose_other": "{{count}} Kanäle, denen du hier noch nicht folgst",
+      "nothingNew": "Du folgst hier schon allen deinen Abos.",
+      "otherLibrary": "Diese Liste gehört zu einem anderen YouTube-Regal.",
+      "follow_one": "{{count}} Kanal folgen",
+      "follow_other": "{{count}} Kanälen folgen",
+      "discard": "Verwerfen",
+      "done": "Fertig"
+    },
+    "channels": {
+      "title": "Kanäle",
+      "none": "Du folgst hier noch keinem Kanal.",
+      "failing": "Feed nicht erreichbar",
+      "unfollow": "{{name}} nicht mehr folgen"
+    },
+    "feed": {
+      "title": "Neueste Videos",
+      "titleFor": "Neueste Videos von {{name}}",
+      "empty": "Noch keine Videos.",
+      "unavailable": "Nicht verfügbar",
+      "watched": "Gesehen",
+      "markWatched": "{{title}} als gesehen markieren",
+      "markUnwatched": "Gesehen: {{title}} – als ungesehen markieren",
+      "more": "Weitere laden"
+    },
+    "watch": {
+      "title": "Video",
+      "frame": "YouTube-Player: {{title}}",
+      "back": "Zurück zu {{name}}",
+      "openOnYouTube": "Auf YouTube öffnen",
+      "failures": {
+        "unavailable": "Dieses Video wurde entfernt oder auf privat gestellt.",
+        "embedBlocked": "Der Kanal erlaubt dieses Video nicht außerhalb von YouTube.",
+        "failed": "Der YouTube-Player konnte dieses Video nicht abspielen."
+      }
+    }
+  },
+  "errors": {
+    "youtube": {
+      "channel_invalid": "Das ist kein Kanal-Link, keine Kanal-ID und kein Handle. Nimm https://www.youtube.com/channel/UC…, UC… oder @name.",
+      "handle_needs_key": "Handles (@name) gehen nur mit einem YouTube-API-Key. Nimm den Kanal-Link mit UC… oder bitte einen Admin, unter Integrationen einen Key zu hinterlegen.",
+      "channel_not_found": "YouTube kennt diesen Kanal nicht.",
+      "unreachable": "YouTube war nicht erreichbar. Versuch es später noch einmal.",
+      "api_key_rejected": "YouTube hat den hinterlegten API-Key abgelehnt. Ein Admin kann ihn unter Integrationen prüfen.",
+      "follow_limit": "Du folgst schon so vielen Kanälen, wie dieses Regal erlaubt. Folge erst einem nicht mehr.",
+      "not_following": "Diesem Kanal folgst du hier nicht.",
+      "video_not_found": "Dieses Video ist nicht in deinem Feed.",
+      "state_invalid": "Die Position ließ sich nicht speichern.",
+      "cursor_invalid": "Die Liste ließ sich nicht fortsetzen. Lade die Seite neu.",
+      "settings_invalid": "Ein Wert enthält Leerzeichen oder ist zu lang. Kopiere ihn noch einmal aus der Google Cloud Console.",
+      "oauth_not_configured": "Für die Übernahme braucht es einen Google-OAuth-Client. Ein Admin kann ihn unter Integrationen hinterlegen.",
+      "oauth_state_invalid": "Die Anmeldung bei Google ist abgelaufen oder wurde nicht hier gestartet. Starte die Übernahme neu.",
+      "oauth_denied": "Die Anmeldung bei Google wurde abgebrochen. Es wurde nichts übernommen.",
+      "oauth_failed": "Google hat die Abos nicht herausgegeben. Starte die Übernahme neu.",
+      "import_not_found": "Diese Abo-Liste ist abgelaufen oder wurde schon verwendet. Starte die Übernahme neu.",
+      "feed_failed": "Der Feed eines YouTube-Kanals ist dreimal hintereinander fehlgeschlagen (Kanal entfernt oder YouTube hat den Feed geändert)."
+    }
+  }
+}

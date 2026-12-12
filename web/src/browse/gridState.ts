@@ -12,6 +12,13 @@ export type GridSort = (typeof gridSorts)[number];
 export const resolutions = ['sd', 'hd', 'uhd'] as const;
 export type Resolution = (typeof resolutions)[number];
 
+/** Roles of the person filter (D155, `PersonRoles` on the server); none = cast or director. */
+export const personRoles = ['cast', 'director'] as const;
+export type PersonRole = (typeof personRoles)[number];
+
+/** At most this many people in the person filter (`ItemQueries.MaxPersonFilters`). */
+export const maxPersonFilters = 10;
+
 /** Buchstaben der A–Z-Leiste, `#` für Ziffern und Sonstiges (wie `ItemQueries.OtherLetter`). */
 export const otherLetter = '#';
 export const letters: readonly string[] = [otherLetter, ...Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))];
@@ -25,6 +32,10 @@ export interface GridSearch {
   readonly yearTo?: number;
   readonly watched?: boolean;
   readonly resolution?: Resolution;
+  /** People of the person filter (D155): titles credited with every one of them. Named like the API parameter. */
+  readonly personId?: string[];
+  /** Role of the person filter, only with `personId`. */
+  readonly role?: PersonRole;
   /** Fehlt = `title`. */
   readonly sort?: GridSort;
   readonly desc?: boolean;
@@ -37,6 +48,14 @@ const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is
 function year(value: unknown): number | undefined {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof n === 'number' && Number.isInteger(n) && n >= 1800 && n <= 3000 ? n : undefined;
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function people(value: unknown): string[] | undefined {
+  const list = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && uuid.test(v));
+  const distinct = [...new Set(list.map((v) => v.toLowerCase()))].slice(0, maxPersonFilters);
+  return distinct.length === 0 ? undefined : distinct;
 }
 
 function flag(value: unknown): boolean | undefined {
@@ -54,12 +73,15 @@ function compact(search: { readonly [K in keyof GridSearch]?: GridSearch[K] | un
 export function parseGridSearch(raw: Record<string, unknown>): GridSearch {
   const sort = isOneOf(gridSorts, raw.sort) && raw.sort !== 'title' ? raw.sort : undefined;
   const startAt = typeof raw.startAt === 'string' ? raw.startAt.toUpperCase() : undefined;
+  const personIds = people(raw.personId);
   return compact({
     genre: typeof raw.genre === 'string' && raw.genre.trim() !== '' ? raw.genre : undefined,
     yearFrom: year(raw.yearFrom),
     yearTo: year(raw.yearTo),
     watched: flag(raw.watched),
     resolution: isOneOf(resolutions, raw.resolution) ? raw.resolution : undefined,
+    personId: personIds,
+    role: personIds !== undefined && isOneOf(personRoles, raw.role) ? raw.role : undefined,
     sort,
     desc: flag(raw.desc) === true ? true : undefined,
     startAt: sort === undefined && startAt !== undefined && letters.includes(startAt) ? startAt : undefined,

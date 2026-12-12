@@ -13,7 +13,8 @@ namespace Snugshelf.Metadata.Home;
 /// Mode per user (D152): <c>newest</c> takes the newest titles of the default set; <c>random</c> ranks every visible movie
 /// and every series with a visible episode of the user's own libraries (visible ones only, none left = the default set)
 /// with <see cref="RandomPick"/> and the seed of <see cref="HomeContext"/>. The candidates come from
-/// <see cref="IFeaturedCandidateCache"/>, which matches <see cref="CandidatesAsync"/> on the database (D154).
+/// <see cref="IFeaturedCandidateCache"/>, which matches <see cref="CandidatesAsync"/> on the database (D154). With
+/// <see cref="HomeContext.LibraryId"/> both modes draw only from that library (library Start tab, D155).
 /// </summary>
 public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache) : IHomeHub
 {
@@ -33,7 +34,13 @@ public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache) : IHomeH
         var choice = await db.Users.AsNoTracking().Where(u => u.Id == viewer.UserId)
             .Select(u => new { u.HomeCarouselRandom, u.HomeCarouselLibraryIds }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var libraries = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
-        List<Guid> defaults = featured.Count == 0 ? libraries : [.. libraries.Where(featured.Contains)];
+        if (context.LibraryId is { } only)
+        {
+            if (!libraries.Contains(only))
+                return [];
+            libraries = [only];
+        }
+        List<Guid> defaults = featured.Count == 0 || context.LibraryId is not null ? libraries : [.. libraries.Where(featured.Contains)];
         if (choice is { HomeCarouselRandom: true })
         {
             var own = libraries.Where(choice.HomeCarouselLibraryIds.Contains).ToList();

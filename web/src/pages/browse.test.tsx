@@ -96,7 +96,7 @@ describe('home page while the libraries are still loading', () => {
       { id: 'lib-s', name: 'Shows', type: 'shows', deletingAt: null },
     ]);
     expect(await screen.findByRole('region', { name: 'Movies' })).toBeDefined();
-    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies', 'Shows']);
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies', 'Shows', 'Surprise me']);
   });
 
   it('drops the row of a library it cannot name', async () => {
@@ -105,7 +105,7 @@ describe('home page while the libraries are still loading', () => {
       { key: 'recently-added', libraryId: 'lib-gone', items: [movie('m2', 'lib-gone')] },
     ]);
     expect(await screen.findByRole('region', { name: 'Movies' })).toBeDefined();
-    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies']);
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2, h3')?.textContent)).toEqual(['Fresh on the shelf', 'Movies', 'Surprise me']);
   });
 });
 

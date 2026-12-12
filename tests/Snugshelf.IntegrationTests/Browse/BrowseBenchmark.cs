@@ -157,6 +157,7 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
 
         var hubTimes = new List<double>();
         var homeTimes = new List<double>();
+        var libraryHomeTimes = new List<double>();
         var movieTimes = new List<double>();
         var showTimes = new List<double>();
         var pickTimes = new List<double>();
@@ -194,6 +195,13 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
             home.Stop();
             if (round >= 0)
                 homeTimes.Add(home.Elapsed.TotalMilliseconds);
+            // Library Start tab (D155): the same hubs limited to one library plus the hub unwatched.
+            var libraryHome = Stopwatch.StartNew();
+            var scoped = await host.ReadAsync<HomeView>(await host.SendAsync(HttpMethod.Get, $"/home?seed={round}&libraryId={movies}", userId: user));
+            libraryHome.Stop();
+            Assert.Equal(HomeEndpoints.HubLimit, scoped.Hubs.Single(h => h.Key == UnwatchedHub.Key).Items.Count);
+            if (round >= 0)
+                libraryHomeTimes.Add(libraryHome.Elapsed.TotalMilliseconds);
         }
         // Cold: the first hub call after both libraries were invalidated, which loads the cache again.
         var coldTimes = new List<double>();
@@ -213,6 +221,7 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
         await Bench.ReportAsync($"Random carousel {kind}: {candidates} candidates ({Movies} movies, {Shows} shows with {Shows * SeasonsPerShow * EpisodesPerSeason} episodes), "
             + $"{Rounds} seeds: hub p50 {Bench.Ms(Bench.Percentile(hubTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(hubTimes, 95))}; "
             + $"GET /home p50 {Bench.Ms(Bench.Percentile(homeTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(homeTimes, 95))}; "
+            + $"GET /home?libraryId (movies) p50 {Bench.Ms(Bench.Percentile(libraryHomeTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(libraryHomeTimes, 95))}; "
             + $"parts p95: movies {Bench.Ms(Bench.Percentile(movieTimes, 95))}, series {Bench.Ms(Bench.Percentile(showTimes, 95))}, "
             + $"pick {Bench.Ms(Bench.Percentile(pickTimes, 95))}; "
             + $"cold hub after an invalidation ({ColdRounds} times) p50 {Bench.Ms(Bench.Percentile(coldTimes, 50))}, max {Bench.Ms(coldTimes.Max())}");

@@ -6,6 +6,7 @@ import { ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
 import { useUserAction } from './api';
 import { AgeOptions, CodeResult } from './parts';
+import { IconButton } from '../ui/IconButton';
 
 /** Einladung erstellen (D42) mit Rolle, Gast, Bibliotheksauswahl und Altersfreigabe (beides nur für die Rolle User). */
 export function InviteForm() {
@@ -66,9 +67,7 @@ export function InviteForm() {
             </select>
           </div>
         )}
-        <button type="submit" disabled={action.pending}>
-          {t('admin.users.createInvite')}
-        </button>
+        <IconButton icon="plus" label={t('admin.users.createInvite')} submit disabled={action.pending} />
         <ErrorText error={action.error} />
       </form>
       {invitation && <CodeResult kind="invite" code={invitation.code} expiresAt={invitation.expiresAt} />}

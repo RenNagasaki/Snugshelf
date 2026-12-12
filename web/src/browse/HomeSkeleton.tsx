@@ -27,7 +27,10 @@ export function HomeSkeleton({ shape, welcome = false }: { readonly shape: HomeS
   );
 }
 
-/** Solange die Anmeldung prüft (`RequireAuth`): Form aus dem lokalen Speicher, Karussell laut letztem Erscheinungsbild. */
-export function HomeRouteSkeleton() {
-  return <HomeSkeleton shape={readHomeShape(readCachedAppearance().homeHero)} welcome />;
+/**
+ * Solange die Anmeldung prüft (`RequireAuth`): Form aus dem lokalen Speicher, Karussell laut letztem Erscheinungsbild.
+ * The library Start tab passes `welcome={false}`: it has no greeting.
+ */
+export function HomeRouteSkeleton({ welcome = true }: { readonly welcome?: boolean }) {
+  return <HomeSkeleton shape={readHomeShape(readCachedAppearance().homeHero)} welcome={welcome} />;
 }

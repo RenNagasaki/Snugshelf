@@ -204,6 +204,82 @@ function UnmatchedTable({ report }: { readonly report: ImportRunReport }) {
   );
 }
 
+/** Merkregal step of the run (D155 (h)); `watchlist: null` = the step did not run. */
+function WatchlistSection({ report, accounts }: { readonly report: ImportRunReport; readonly accounts: readonly ImportAccountView[] }) {
+  const { t, i18n } = useTranslation();
+  const watchlist = report.watchlist;
+  if (watchlist === null || watchlist === undefined) return null;
+  const columns = ['onShelf', 'wishes', 'unchanged', 'skippedCount'] as const;
+  return (
+    <>
+      <h5>{t('admin.import.report.watchlist.heading')}</h5>
+      {watchlist.error !== null && (
+        <p className="import-warning" role="alert">
+          {t('admin.import.report.watchlist.stopped', { reason: t(`errors.${watchlist.error}`, { defaultValue: watchlist.error }) })}
+        </p>
+      )}
+      <table aria-label={t('admin.import.report.watchlist.heading')}>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c} scope="col">
+                {t(`admin.import.report.watchlist.columns.${c}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {columns.map((c) => (
+              <td key={c}>{count(watchlist[c], i18n.language)}</td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+      {watchlist.privateAccounts.length > 0 && (
+        <>
+          <p>{t('admin.import.report.watchlist.private')}</p>
+          <ul>
+            {watchlist.privateAccounts.map((key) => (
+              <li key={key}>{reportAccountName(report, key, accounts)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {watchlist.skipped.length > 0 && (
+        <>
+          {num(watchlist.skippedCount) > watchlist.skipped.length && (
+            <p className="hint">
+              {t('admin.import.report.watchlist.truncated', { count: watchlist.skipped.length, total: count(watchlist.skippedCount, i18n.language) })}
+            </p>
+          )}
+          <table aria-label={t('admin.import.report.watchlist.skipped')}>
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.import.report.title')}</th>
+                <th scope="col">{t('admin.import.report.year')}</th>
+                <th scope="col">{t('admin.import.report.kind')}</th>
+                <th scope="col">{t('admin.import.account')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {watchlist.skipped.map((entry, index) => (
+                // Two accounts may skip the same title; the position keeps the rows apart.
+                <tr key={`${entry.sourceAccountKey}-${String(index)}`}>
+                  <th scope="row">{entry.title}</th>
+                  <td>{entry.year ?? '–'}</td>
+                  <td>{t(`admin.import.kinds.${entry.kind}`)}</td>
+                  <td>{reportAccountName(report, entry.sourceAccountKey, accounts)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </>
+  );
+}
+
 /** Bestätigen der Lese-Lücken (`confirm-baseline`, D19, D95), nur am jüngsten ausgeführten Lauf. */
 function ConfirmBaseline({ run }: { readonly run: ImportRunView }) {
   const { t, i18n } = useTranslation();
@@ -227,9 +303,7 @@ function ConfirmBaseline({ run }: { readonly run: ImportRunView }) {
           <button type="button" className="danger" disabled={confirm.isPending} onClick={() => { confirm.mutate(); }}>
             {t('admin.import.report.confirmSubmit')}
           </button>
-          <button type="button" onClick={() => { setConfirming(false); }}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setConfirming(false); }} />
         </span>
       ) : (
         <button type="button" onClick={() => { setConfirming(true); }}>
@@ -284,6 +358,7 @@ export function RunReport({
           <LibraryTable report={report} />
           <h5>{t('admin.import.report.unmatched')}</h5>
           <UnmatchedTable report={report} />
+          <WatchlistSection report={report} accounts={accounts} />
           <IconButton icon="download" tipAlign="start" label={t('admin.import.report.csv')} disabled={csv.isPending} onClick={() => { csv.mutate(); }} />
           <ErrorText error={csv.error} />
         </>

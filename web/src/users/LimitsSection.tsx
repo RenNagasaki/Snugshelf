@@ -4,6 +4,7 @@ import type { UserView } from '../api/client';
 import { ErrorText } from '../ui/forms';
 import { usePatchUser } from './api';
 import { limitsPatch, limitValue, megabit } from './patches';
+import { IconButton } from '../ui/IconButton';
 
 /** Wiedergabe-Limits eines Users (M3, `MaxStreams`, `MaxTranscodes`, `MaxRemoteBitrate`, D30), leer = unbegrenzt. */
 export function LimitsSection({ user }: { readonly user: UserView }) {
@@ -46,9 +47,7 @@ export function LimitsSection({ user }: { readonly user: UserView }) {
           {field('transcodes', t('admin.users.limits.transcodes'), transcodes, setTranscodes)}
           {field('remote', t('admin.users.limits.remote'), remote, setRemote, 'any')}
         </div>
-        <button type="submit" disabled={pending}>
-          {t('admin.users.limits.save')}
-        </button>
+        <IconButton icon="save" label={t('admin.users.limits.save')} submit disabled={pending} />
         {invalid && (
           <p className="error" role="alert">
             {t('admin.users.limits.negative')}

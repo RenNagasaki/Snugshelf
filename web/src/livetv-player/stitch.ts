@@ -1,6 +1,7 @@
 // Client stitching of a channel (now, preload, advance at the boundary), plan `m6-stitch`.
 import { toProblem, type Problem } from '../api/problem';
 import type { components } from '../api/schema.gen';
+import { applyStoredOutput } from '../player/audioOutput';
 import { detectDeviceProfile } from '../player/deviceProfile';
 import { loadHls } from '../player/hls';
 import { createMediaEngine, type EngineTimers, type MediaEngine, type MediaEngineOptions } from '../player/mediaEngine';
@@ -174,7 +175,12 @@ const realDeps: StitchDeps = {
     },
     now: () => Date.now(),
   },
-  createVideo: () => document.createElement('video'),
+  createVideo: () => {
+    const video = document.createElement('video');
+    // The output device chosen in the player holds on Live TV too (D155).
+    void applyStoredOutput(video);
+    return video;
+  },
   createMediaEngine,
   startReporter: startProgressReporter,
   requestFrame: (video, callback) => {

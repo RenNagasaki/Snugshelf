@@ -7,6 +7,7 @@ import { ErrorText, Field } from '../ui/forms';
 import { JobStatus } from '../ui/jobStatus';
 import { importKeys, type ImportSourceView } from './model';
 import { errorCode } from './SourceForms';
+import { IconButton } from '../ui/IconButton';
 
 /** Archivieren (D44): Bestätigung im UI, danach bleiben Historie, Pfad-Mapping und Zuordnung. */
 export function ArchiveSource({ source }: { readonly source: ImportSourceView }) {
@@ -31,14 +32,10 @@ export function ArchiveSource({ source }: { readonly source: ImportSourceView })
           <button type="button" className="danger" disabled={archive.isPending} onClick={() => { archive.mutate(); }}>
             {t('admin.import.confirmArchive', { name: source.name })}
           </button>
-          <button type="button" onClick={() => { setConfirming(false); }}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setConfirming(false); }} />
         </span>
       ) : (
-        <button type="button" className="danger" onClick={() => { setConfirming(true); }}>
-          {t('admin.import.archive')}
-        </button>
+        <IconButton icon="archive" label={t('admin.import.archive')} tone="danger" onClick={() => { setConfirming(true); }} />
       )}
     </div>
   );
@@ -73,15 +70,11 @@ export function PurgeSource({ source }: { readonly source: ImportSourceView }) {
             <button type="button" className="danger" disabled={purge.isPending} onClick={() => { purge.mutate(); }}>
               {t('admin.import.confirmPurge', { name: source.name })}
             </button>
-            <button type="button" onClick={() => { setConfirming(false); }}>
-              {t('actions.cancel')}
-            </button>
+            <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setConfirming(false); }} />
           </span>
         </div>
       ) : (
-        <button type="button" className="danger" onClick={() => { setConfirming(true); }}>
-          {t('admin.import.purge')}
-        </button>
+        <IconButton icon="trash" label={t('admin.import.purge')} tone="danger" onClick={() => { setConfirming(true); }} />
       )}
       <ErrorText error={purge.error} />
       {jobId !== null && <JobStatus key={jobId} id={jobId} label={t('admin.import.purgeJob', { name: source.name })} />}
@@ -139,9 +132,7 @@ export function ReactivateSource({ source, onDone }: { readonly source: ImportSo
           <button type="button" className="danger" onClick={() => { reactivate.mutate(true); }}>
             {t('admin.import.acceptNewInstance')}
           </button>
-          <button type="button" onClick={() => { setMismatch(false); }}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setMismatch(false); }} />
         </div>
       ) : (
         <ErrorText error={reactivate.error} />

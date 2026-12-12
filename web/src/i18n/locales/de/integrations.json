@@ -138,6 +138,28 @@
         "save": "Anfrageziel speichern",
         "tagRequestsWithUser": "Anfragen mit dem Benutzer taggen",
         "tagRequestsWithUserHint": "Einträge in Sonarr/Radarr, die über dieses Anfrageziel angefragt werden, bekommen das Tag snugshelf-<name>-<id> des anfragenden Benutzers."
+      },
+      "youtube": {
+        "title": "YouTube",
+        "lead": "YouTube-Regale folgen Kanälen über ihre öffentlichen Feeds, ganz ohne Key. Mit einem Google-OAuth-Client können Benutzer ihre Abos einmalig übernehmen, mit einem YouTube-Data-API-Key per Handle (@name) folgen.",
+        "clientId": "OAuth-Client-ID",
+        "clientSecret": "OAuth-Clientschlüssel",
+        "secretHint": "Google Cloud Console › APIs & Dienste › Anmeldedaten › OAuth-Client-ID (Typ Webanwendung).",
+        "apiKey": "YouTube-Data-API-Key",
+        "apiKeyHint": "Google Cloud Console › Anmeldedaten › API-Schlüssel, beschränkt auf die YouTube Data API v3.",
+        "keepHint": "Hinterlegt. Leer lassen, um ihn zu behalten.",
+        "redirectUri": "Autorisierte Weiterleitungs-URI",
+        "copyRedirectUri": "Weiterleitungs-URI kopieren",
+        "redirectHint": "Trage diese Adresse beim OAuth-Client bei Google ein. Google nimmt sie nur mit https an (oder http://localhost).",
+        "save": "YouTube-Einstellungen speichern",
+        "removeSecret": "Clientschlüssel entfernen",
+        "removeApiKey": "API-Key entfernen",
+        "confirmRemove": "Ja, entfernen",
+        "saved": "YouTube-Einstellungen gespeichert.",
+        "importOn": "Übernahme an",
+        "importOff": "Übernahme aus",
+        "handlesOn": "Handles an",
+        "handlesOff": "Handles aus"
       }
     }
   }

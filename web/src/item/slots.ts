@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentType } from 'react';
+import type { components } from '../api/schema.gen';
 import type { ItemCard, ItemDetail } from '../ui/items';
 
 /**
@@ -12,14 +13,35 @@ import type { ItemCard, ItemDetail } from '../ui/items';
  * - `header`: Kopfzeile in `routes/root.tsx` (z. B. Suchfeld), vor der Navigation.
  *
  * Wer etwas nur für Admins oder Angemeldete zeigt, prüft das selbst (`useAuth`) und rendert sonst `null`.
+ *
+ * Since Feedback I (D155) the detail page serves library items and Discover titles: `item` is set only for library
+ * items, `title` always (kind and TMDB id, `itemId` for library items). A slot user that needs the library item renders
+ * `null` without it.
  */
 export interface SlotEntry<P> {
   readonly order: number;
   readonly Component: ComponentType<P>;
 }
 
+export interface ItemSlotTitle {
+  readonly kind: ItemDetail['kind'];
+  readonly tmdbId?: string | undefined;
+  readonly itemId?: string | undefined;
+  /** Display title of a Discover title (library items carry it in `item`). */
+  readonly name?: string | undefined;
+  /** Request availability of a Discover title, as the Discover detail endpoint returns it. */
+  readonly availability?: components['schemas']['Availability'] | null | undefined;
+}
+
 export interface ItemSlotProps {
-  readonly item: ItemDetail;
+  readonly item?: ItemDetail | undefined;
+  readonly title: ItemSlotTitle;
+}
+
+/** Slot props of a library item. */
+export function itemSlotProps(item: ItemDetail): ItemSlotProps {
+  const tmdbId = item.externalIds.tmdb;
+  return { item, title: { kind: item.kind, tmdbId: tmdbId === '' ? undefined : tmdbId, itemId: item.id, name: item.title } };
 }
 
 export interface CardSlotProps {

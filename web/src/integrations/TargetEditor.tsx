@@ -308,12 +308,8 @@ function TargetForm({
       </div>
       {serverField === null && <ErrorText error={save.error} />}
       <div className="actions">
-        <button type="submit" disabled={save.isPending}>
-          {t('admin.integrations.targets.save')}
-        </button>
-        <button type="button" onClick={onDone}>
-          {t('actions.cancel')}
-        </button>
+        <IconButton icon="save" label={t('admin.integrations.targets.save')} submit disabled={save.isPending} />
+        <IconButton icon="cross" label={t('actions.cancel')} onClick={onDone} />
       </div>
     </form>
   );
@@ -384,9 +380,7 @@ export function TargetSection({ instance, tested }: { readonly instance: ArrInst
         </ul>
       )}
       {editing === null ? (
-        <button type="button" onClick={() => { setEditing('new'); }}>
-          {t('admin.integrations.targets.add')}
-        </button>
+        <IconButton icon="plus" label={t('admin.integrations.targets.add')} onClick={() => { setEditing('new'); }} />
       ) : (
         <TargetForm
           key={editing === 'new' ? 'new' : editing.id}

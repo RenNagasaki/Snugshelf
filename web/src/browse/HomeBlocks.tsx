@@ -249,28 +249,12 @@ function ContinueRow({ card }: { readonly card: ItemCard }) {
   );
 }
 
-/** Karte der Reihe „Mehr zum Weiterschauen“: 16:9 wie die Felder darüber; `poster-link` für die Pfeiltasten der Reihe. */
-function ContinueTile({ card }: { readonly card: ItemCard }) {
-  const still = useContinueStill(card);
-  const title = continueTitle(card);
-  return (
-    <ContinueLink card={card} className="poster-link continue-tile">
-      <Image image={still} alt="" ratio="backdrop" sizes="16rem" fallbackTitle={title} />
-      {/* Ohne Bild steht der Titel schon auf der Fläche; hier bleibt er der Name des Links. */}
-      <span className={still === null ? 'poster-title sr-only' : 'poster-title'}>{title}</span>
-      <Remaining card={card} />
-      <Progress card={card} />
-    </ContinueLink>
-  );
-}
-
-/** Griffbereit (Weiterschauen): alles im Verhältnis 16:9, das jüngste groß, drei daneben, weitere als Reihe darunter. */
+/** Griffbereit (Weiterschauen): alles im Verhältnis 16:9, das jüngste groß, drei daneben; mehr zeigt der Block nicht (D155). */
 export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[] }) {
   const { t } = useTranslation();
   const [first, ...rest] = cards;
   if (first === undefined) return null;
   const side = rest.slice(0, 3);
-  const more = rest.slice(3);
   return (
     <section className="continue" aria-labelledby="continue-title">
       <h2 id="continue-title">
@@ -282,14 +266,6 @@ export function ContinueWatching({ cards }: { readonly cards: readonly ItemCard[
           <ContinueRow key={card.id} card={card} />
         ))}
       </ul>
-      {more.length > 0 && (
-        <HubRow
-          hub={{ key: 'continue-more', libraryId: null, items: more }}
-          title={t('home.continueMore')}
-          wide
-          renderCard={(card) => <ContinueTile card={card} />}
-        />
-      )}
     </section>
   );
 }

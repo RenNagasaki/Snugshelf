@@ -48,7 +48,7 @@
         "diskFreePercent": "Freier Platz (%)",
         "genre": "Genre",
         "tag": "Tag",
-        "collection": "Sammlung",
+        "collection": "Kollektion",
         "inArrMonitored": "In Sonarr/Radarr überwacht"
       },
       "ops": {

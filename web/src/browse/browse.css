@@ -159,6 +159,10 @@
   border-radius: 0;
 }
 
+.stage .stage-image .media-img {
+  object-position: var(--backdrop-focus);
+}
+
 .stage .stage-image::after {
   content: '';
   position: absolute;
@@ -415,21 +419,6 @@ button.hub-scroll-button.icon-button:disabled {
 
 .hub h2 {
   font-size: 1.5rem;
-}
-
-/* Breite Zellen (Griffbereit, 16:9). */
-.hub-row-wide {
-  grid-auto-columns: 16rem;
-}
-
-.continue-tile .continue-meta {
-  color: var(--muted);
-  opacity: 1;
-}
-
-.continue-tile .continue-progress {
-  height: 4px;
-  background: var(--surface-3);
 }
 
 .library-grid .page-head {

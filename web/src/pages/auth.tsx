@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -155,20 +155,51 @@ export function InvitePage() {
   const { api, session } = useServices();
   const navigate = useNavigate();
   const [code, setCode] = useState(() => peekPendingCode('invite'));
+  const [checkedCode, setCheckedCode] = useState(() => code.trim());
   const [username, setUsername] = useState('');
+  const [nameEdited, setNameEdited] = useState(false);
   const pair = usePasswordPair();
+  // Asked once per entered code (on load and on leaving the field): a failed preview counts as a failed attempt.
+  const preview = useQuery({
+    queryKey: ['auth', 'invite-preview', checkedCode],
+    enabled: checkedCode.length > 0,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async () => unwrap(await api.POST('/api/v1/auth/invite/preview', { body: { code: checkedCode } })),
+  });
+  const presetName = preview.data?.presetName ?? '';
+  const shownName = nameEdited ? username : username || presetName;
   const submit = useSubmit(async () => {
-    unwrap(await api.POST('/api/v1/auth/invite', { body: { code, username, password: pair.password } }));
+    unwrap(await api.POST('/api/v1/auth/invite', { body: { code, username: shownName, password: pair.password } }));
     clearPendingCode('invite');
-    await session.login(username, pair.password);
+    await session.login(shownName, pair.password);
     await navigate({ to: '/' });
   });
   return (
     <section className="card auth-card">
       <h2>{t('invite.title')}</h2>
       <form onSubmit={submit.onSubmit}>
-        <Field label={t('fields.code')} autoComplete="off" required value={code} onChange={(e) => { setCode(e.target.value); }} />
-        <Field label={t('fields.username')} autoComplete="username" required value={username} onChange={(e) => { setUsername(e.target.value); }} />
+        <Field
+          label={t('fields.code')}
+          autoComplete="off"
+          required
+          value={code}
+          onChange={(e) => { setCode(e.target.value); }}
+          onBlur={() => { setCheckedCode(code.trim()); }}
+        />
+        <ErrorText error={preview.error} />
+        <Field
+          label={t('fields.username')}
+          autoComplete="username"
+          required
+          value={shownName}
+          onChange={(e) => {
+            setNameEdited(true);
+            setUsername(e.target.value);
+          }}
+        />
+        {presetName !== '' && !nameEdited && <p className="hint">{t('invite.presetName')}</p>}
+        {preview.data?.hasAvatar === true && <p className="hint">{t('invite.presetAvatar')}</p>}
         <PasswordFields pair={pair} />
         <ErrorText error={submit.error} />
         <button type="submit" disabled={submit.busy || !pair.matches}>

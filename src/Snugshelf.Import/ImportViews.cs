@@ -71,7 +71,27 @@ public sealed record ImportSourceTestView(string SourceInstanceKey, string? Vers
 
 /// <summary>Ein Account der Quelle mit Zuordnung und Vorschlag (gleicher Name oder gleiche Mail).</summary>
 /// <param name="Mapped"><c>true</c>, wenn eine Zuordnung gespeichert ist (<see cref="UserId"/> <c>null</c> = überspringen).</param>
-public sealed record ImportAccountView(string SourceAccountKey, string Name, SourceAccountAccess Access, bool Mapped, Guid? UserId, Guid? SuggestedUserId);
+/// <param name="Invitation">Newest open invitation from this account (D155 (o)): pending until redeemed, expired after <see cref="InvitationExpiresAt"/>.</param>
+public sealed record ImportAccountView(
+    string SourceAccountKey,
+    string Name,
+    SourceAccountAccess Access,
+    bool Mapped,
+    Guid? UserId,
+    Guid? SuggestedUserId,
+    ImportInvitationState Invitation = ImportInvitationState.None,
+    DateTimeOffset? InvitationExpiresAt = null);
+
+/// <summary>Invitation of an unmapped account (D155 (o)).</summary>
+public enum ImportInvitationState
+{
+    None,
+    Pending,
+    Expired,
+}
+
+/// <summary>Name and picture of an account for the invitation preset (D155 (o)); the picture never leaves the server.</summary>
+public sealed record AccountInvitationDraft(string Name, byte[]? Picture);
 
 public sealed record ImportAccountAssignment(string SourceAccountKey, Guid? UserId);
 
@@ -79,7 +99,8 @@ public sealed record ImportAccountAssignment(string SourceAccountKey, Guid? User
 public sealed record ImportAccountMapUpdate(IReadOnlyList<ImportAccountAssignment> Accounts);
 
 /// <summary><c>POST /import/runs</c>: DryRun ist Standard.</summary>
-public sealed record ImportRunCreate(Guid ImportSourceId, bool DryRun = true);
+/// <param name="Watchlist">Also import the watchlists of the mapped accounts (D155 (h)); default on.</param>
+public sealed record ImportRunCreate(Guid ImportSourceId, bool DryRun = true, bool Watchlist = true);
 
 /// <summary>Zahlen eines Laufs je zugeordnetem User.</summary>
 public sealed record ImportRunUserReport(
@@ -138,11 +159,33 @@ public sealed record ImportRunReport(
     IReadOnlyList<string> AccountsUnavailable,
     IReadOnlyList<ImportRunUnmatchedItem> UnmatchedItems,
     bool UnmatchedItemsTruncated,
-    IReadOnlyDictionary<string, string> AccountNames)
+    IReadOnlyDictionary<string, string> AccountNames,
+    ImportRunWatchlistReport? Watchlist = null)
 {
     /// <summary>Höchstzahl der <see cref="UnmatchedItems"/> in der JSON-Antwort.</summary>
     public const int MaxUnmatchedInResponse = 500;
 }
+
+/// <summary>
+/// Watchlist step of a run (D155 (h)): local titles marked (<see cref="OnShelf"/>), new wishes, entries already there,
+/// accounts whose watchlist the source keeps private, entries without a local title and without a TMDB id
+/// (<see cref="Skipped"/>, at most <see cref="MaxSkipped"/> lines), and the error code that ended the step early
+/// (<c>plex.rate_limited</c>), <c>null</c> when it ran through. <c>null</c> on the report = the step did not run.
+/// </summary>
+public sealed record ImportRunWatchlistReport(
+    long OnShelf,
+    long Wishes,
+    long Unchanged,
+    IReadOnlyList<string> PrivateAccounts,
+    IReadOnlyList<ImportRunWatchlistSkipped> Skipped,
+    long SkippedCount,
+    string? Error)
+{
+    public const int MaxSkipped = 200;
+}
+
+/// <summary>A watchlist entry the run skipped (no local title, no TMDB id), with the account it came from.</summary>
+public sealed record ImportRunWatchlistSkipped(string SourceAccountKey, string Title, int? Year, Snugshelf.Core.Entities.DiscoverKind Kind);
 
 public sealed record ImportRunView(
     Guid Id,

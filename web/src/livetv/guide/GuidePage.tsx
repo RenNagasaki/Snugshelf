@@ -233,9 +233,7 @@ export function GuidePage({ timeZone }: { readonly timeZone?: string }) {
               </button>
               <IconButton icon="next" label={t('livetv.guide.later')} onClick={() => { page(guidePageHours); }} />
             </div>
-            <Link to="/livetv" className="button">
-              {t('livetv.guide.channelList')}
-            </Link>
+            <IconLink to="/livetv" icon="list" label={t('livetv.guide.channelList')} />
             {canManage && (
               <IconLink to="/livetv/channels" icon="sliders" label={t('livetv.list.manage')} tipAlign="end" />
             )}

@@ -1,3 +1,4 @@
+import { itemSlotProps } from '../item/slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -52,11 +53,11 @@ describe('ShowPrefsPanel (D83)', () => {
       if (request.method === 'PUT') return json(body);
       return json({ audioLang: 'ger', subtitleMode: null, subtitleLang: null });
     };
-    renderWith(fetch, <ShowPrefsPanel item={{ id: 'm-1', kind: 'movie', title: 'Film' } as unknown as ItemDetail} />);
+    renderWith(fetch, <ShowPrefsPanel {...itemSlotProps({ id: 'm-1', kind: 'movie', title: 'Film', externalIds: {} } as unknown as ItemDetail)} />);
     expect(requests).toHaveLength(0);
     cleanup();
 
-    renderWith(fetch, <ShowPrefsPanel item={{ id: 'show-1', kind: 'show', title: 'Show' } as unknown as ItemDetail} />);
+    renderWith(fetch, <ShowPrefsPanel {...itemSlotProps({ id: 'show-1', kind: 'show', title: 'Show', externalIds: {} } as unknown as ItemDetail)} />);
     const audio = await screen.findByLabelText('Audio language');
     await screen.findAllByRole('option', { name: 'German' });
     expect((audio as HTMLSelectElement).value).toBe('ger');

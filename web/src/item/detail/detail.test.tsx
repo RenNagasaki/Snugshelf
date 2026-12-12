@@ -10,7 +10,7 @@ import { parseGridSearch } from '../../browse/gridState';
 import type { EventHub } from '../../events/eventHub';
 import { initI18n } from '../../i18n';
 import { ItemPage } from '../../pages/item';
-import { collectSlots, ItemSlotsContext } from '../slots';
+import { collectSlots, ItemSlotsContext, type CollectedSlots, type ItemSlotProps } from '../slots';
 import { formatRuntime } from './format';
 
 const userState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
@@ -45,10 +45,10 @@ function services(routes: Record<string, unknown>, requests: string[] = []): App
   return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
 }
 
-function renderAt(path: string, app: AppServices) {
+function renderAt(path: string, app: AppServices, slots: CollectedSlots = collectSlots([])) {
   const root = createRootRoute({
     component: () => (
-      <ItemSlotsContext.Provider value={collectSlots([])}>
+      <ItemSlotsContext.Provider value={slots}>
         <Outlet />
       </ItemSlotsContext.Provider>
     ),
@@ -70,7 +70,8 @@ function renderAt(path: string, app: AppServices) {
       return <LibraryGrid libraryId={id} search={libraryRoute.useSearch()} />;
     },
   });
-  const router = createRouter({ routeTree: root.addChildren([itemRoute, libraryRoute]), history: createMemoryHistory({ initialEntries: [path] }) });
+  const searchRoute = createRoute({ getParentRoute: () => root, path: '/search', component: () => <h2>Search page</h2> });
+  const router = createRouter({ routeTree: root.addChildren([itemRoute, libraryRoute, searchRoute]), history: createMemoryHistory({ initialEntries: [path] }) });
   render(
     <ServicesProvider services={app}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -102,21 +103,73 @@ describe('Detailseite', () => {
     expect(screen.getByText('1 h 40 min')).toBeDefined();
     expect(screen.getByText('72 / 100')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Bunny Himself' }).getAttribute('href')).toBe('/person/p1');
-    expect(screen.getByText('Sacha (Director)')).toBeDefined();
+    expect([...screen.getByRole('list', { name: 'Crew' }).querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Sacha (Director)']);
+    expect(screen.getByRole('link', { name: 'Sacha' }).getAttribute('href')).toBe('/person/p2');
     const versions = screen.getByRole('table');
     expect(within(versions).getByText('3840×2160')).toBeDefined();
     expect(within(versions).getByText('HDR10')).toBeDefined();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull();
   });
 
-  it('Film: Art als Zeile über dem Titel, Rücklink auf sein Regal', async () => {
-    renderAt('/item/m', services({
-      '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', libraryId: 'lib-2' }),
-      '/api/v1/libraries': [{ id: 'lib-1', name: 'Shows' }, { id: 'lib-2', name: 'Movies' }],
-    }));
-    expect(await screen.findByRole('link', { name: 'Movies' })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Movies' }).getAttribute('href')).toBe('/library/lib-2');
+  it('Film: Art als Zeile über dem Titel, opened directly "Back" goes to its shelf', async () => {
+    renderAt('/item/m', services({ '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', libraryId: 'lib-2' }) }));
+    const back = await screen.findByRole('link', { name: 'Back' });
+    expect(back.getAttribute('href')).toBe('/library/lib-2');
     expect(screen.getByText('Movie').className).toBe('eyebrow');
+  });
+
+  it('opened from the search, "Back" returns to the search with its query', async () => {
+    const router = renderAt('/search?q=bunny', services({ '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', libraryId: 'lib-2' }) }));
+    expect(await screen.findByRole('heading', { name: 'Search page' })).toBeDefined();
+    await router.navigate({ to: '/item/$id', params: { id: 'm' } });
+    fireEvent.click(await screen.findByRole('link', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Search page' })).toBeDefined();
+    expect(router.state.location.href).toBe('/search?q=bunny');
+  });
+
+  it('a movie with a TMDB id shows trailers, gallery and the TMDB rating from its extras, and the slots get item and title', async () => {
+    const seen: ItemSlotProps[] = [];
+    const Probe = (props: ItemSlotProps) => {
+      seen.push(props);
+      return <p>probe {props.title.tmdbId}</p>;
+    };
+    const requests: string[] = [];
+    renderAt(
+      '/item/m',
+      services({
+        '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', rating: 72, externalIds: { tmdb: '10378' } }),
+        '/api/v1/items/m/extras': {
+          trailers: [{ key: 'trailer-de1', name: 'Deutscher Trailer', type: 'Trailer', language: 'de' }],
+          gallery: [{ kind: 'backdrop', thumbUrl: 'api/v1/images/tmdb/b1.jpg?st=1&size=w300', url: 'api/v1/images/tmdb/b1.jpg?st=1&size=w1280', width: 1920, height: 1080 }],
+          rating: 64,
+          voteCount: 1234,
+        },
+        '/api/v1/playback/presentation': { backdropEnabled: true, themeMusicEnabled: false, themeVolume: 0, trailerEmbedEnabled: false },
+      }, requests),
+      collectSlots([{ actions: [{ order: 10, Component: Probe }], panels: [{ order: 10, Component: Probe }], banner: [{ order: 10, Component: Probe }] }]),
+    );
+    expect(await screen.findByRole('link', { name: 'Watch Deutscher Trailer (Trailer) on YouTube' })).toBeDefined();
+    const rating = screen.getByText('TMDB rating', { selector: 'dt' }).nextElementSibling?.textContent;
+    expect(rating).toBe('6.4 (1,234 votes)');
+    expect(screen.queryByText('72 / 100')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open image 1 of 1' })).toBeDefined();
+    expect(screen.getAllByText('probe 10378')).toHaveLength(3);
+    const last = seen.at(-1);
+    expect([last?.item?.id, last?.title.kind, last?.title.itemId, last?.title.name]).toEqual(['m', 'movie', 'm', 'Big Buck Bunny']);
+    expect(requests.filter((r) => r.startsWith('/api/v1/items/m/extras'))).toEqual(['/api/v1/items/m/extras']);
+  });
+
+  it('without a TMDB id no extras are asked for; failing extras keep the page with the own rating', async () => {
+    const requests: string[] = [];
+    renderAt('/item/a', services({ '/api/v1/items/a': detail({ id: 'a', title: 'Home video', rating: 50 }) }, requests));
+    expect(await screen.findByText('50 / 100')).toBeDefined();
+    expect(requests.filter((r) => r.includes('/extras'))).toEqual([]);
+    cleanup();
+
+    renderAt('/item/b', services({ '/api/v1/items/b': detail({ id: 'b', title: 'Broken extras', rating: 61, externalIds: { tmdb: '1' } }) }));
+    expect(await screen.findByRole('heading', { name: 'Broken extras' })).toBeDefined();
+    expect(await screen.findByText('61 / 100')).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Trailers' })).toBeNull();
   });
 
   it('Folge: kein Rücklink aufs Regal und keine Abfrage der Bibliotheken', async () => {

@@ -1,17 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo } from 'react';
+import { Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { shelfLibraries } from '../browse/carouselChoice';
 import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks';
+import { RecommendationsBlock } from '../social/RecommendationsBlock';
+import { SurpriseBlock } from '../surprise/SurpriseBlock';
 import { continueCards, featuredCards, featuredKey, featuredMode, freshHubs, homeShape, namedHubs, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
 import { HomeSkeleton } from '../browse/HomeSkeleton';
 import { HomeHubs } from '../browse/HomeHubs';
 import { redrawHomeSeed } from '../browse/homeSeed';
 import { homeQuery } from '../browse/queries';
-import { LibraryGrid } from '../browse/LibraryGrid';
+import { LibraryStartTab } from '../library/LibraryStartTab';
 import type { GridSearch } from '../browse/gridState';
-import { shelfHubs, isShelfOn, useShelves } from '../browse/shelves';
+import { recommendationsKey, shelfHubs, isShelfOn, surpriseKey, useShelves } from '../browse/shelves';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
@@ -62,13 +65,19 @@ export function BrowseHomePage() {
       {(home.isPending || libraries.isPending) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
       <HomeCarousel cards={featured} mode={featuredMode(hubs)} onReshuffle={reshuffle} />
       <ContinueWatching cards={continueCards(hubs)} />
+      {isShelfOn(shelves.choice, recommendationsKey) && <RecommendationsBlock />}
       <FreshShelf hubs={freshHubs(hubs)} libraries={names} />
+      {isShelfOn(shelves.choice, surpriseKey) && <SurpriseBlock />}
       <HomeHubs hubs={otherHubs(hubs)} libraries={names} />
     </div>
   );
 }
 
-/** Raster einer Bibliothek (`/library/$id`). */
+/**
+ * `/library/$id` is the library tab Start (D155). The grid moved to the Regal tab: an old link with grid filters in the
+ * search lands there with the same filters.
+ */
 export function LibraryPage({ id, search }: { readonly id: string; readonly search: GridSearch }) {
-  return <LibraryGrid libraryId={id} search={search} />;
+  if (Object.keys(search).length > 0) return <Navigate to="/library/$id/shelf" params={{ id }} search={search} replace />;
+  return <LibraryStartTab id={id} />;
 }

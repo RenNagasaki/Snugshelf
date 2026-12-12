@@ -1,0 +1,31 @@
+{
+  "avatars": {
+    "title": "Profile picture",
+    "hint": "GIF, PNG or JPEG, up to 10 MB. An animated GIF stays animated.",
+    "choose": "Choose picture",
+    "remove": "Delete picture",
+    "removeQuestion": "Delete your profile picture? Your initials show again.",
+    "removeConfirm": "Delete",
+    "crop": {
+      "title": "Crop profile picture",
+      "hint": "Drag the frame to move it and its corner to resize it. Arrow keys move the frame, Shift with an arrow key resizes it.",
+      "frame": "Crop frame",
+      "value": "{{width}} by {{height}} pixels from {{x}}, {{y}}",
+      "close": "Close",
+      "save": "Save picture"
+    }
+  },
+  "errors": {
+    "avatar": {
+      "too_large": "This file is larger than 10 MB. Choose a smaller one.",
+      "unsupported_type": "This file is not a GIF, PNG or JPEG image.",
+      "dimensions_too_large": "This picture is wider or taller than 4096 pixels. Choose a smaller one.",
+      "too_many_frames": "This animation is too long. Use at most 600 frames.",
+      "crop_invalid": "The crop lies outside the picture. Move the frame back onto it.",
+      "aspect_invalid": "The crop does not have the required shape. Adjust the frame.",
+      "unreadable": "This file cannot be read. It may be damaged; try another one.",
+      "busy": "Another picture is being processed. Try again in a few seconds.",
+      "not_found": "This picture no longer exists."
+    }
+  }
+}

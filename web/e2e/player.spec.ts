@@ -53,9 +53,9 @@ const json = (route: Route, body: unknown, status = 200) => route.fulfill({ stat
  * Mockt `decide` (HLS-Weg), das Manifest mit `streamStatus` und die Session mit `session`. Gibt die Zahl der
  * `decide`-Aufrufe zurück.
  */
-async function mockPlayback(streamStatus: number, session: Record<string, unknown>) {
+async function mockPlayback(streamStatus: number, session: Record<string, unknown>, target: Page = page) {
   const counter = { decide: 0, getSession: 0, bodies: [] as Record<string, unknown>[] };
-  await page.route('**/api/v1/playback/decide', async (route) => {
+  await target.route('**/api/v1/playback/decide', async (route) => {
     counter.decide += 1;
     counter.bodies.push(route.request().postDataJSON() as Record<string, unknown>);
     await json(route, {
@@ -72,8 +72,8 @@ async function mockPlayback(streamStatus: number, session: Record<string, unknow
       subtitleBurned: false,
     });
   });
-  await page.route(`**/api/v1/stream/${fakeSession}/**`, (route) => json(route, { code: streamStatus === 429 ? 'playback.limit_reached' : 'playback.session_ended' }, streamStatus));
-  await page.route(`**/api/v1/sessions/${fakeSession}**`, async (route) => {
+  await target.route(`**/api/v1/stream/${fakeSession}/**`, (route) => json(route, { code: streamStatus === 429 ? 'playback.limit_reached' : 'playback.session_ended' }, streamStatus));
+  await target.route(`**/api/v1/sessions/${fakeSession}**`, async (route) => {
     if (route.request().method() === 'GET') counter.getSession += 1;
     await json(route, { id: fakeSession, itemId: episodeId, mode: 'remux', ...session });
   });
@@ -183,4 +183,64 @@ test('Spurwahl je Serie: speichern, neu laden, zurücksetzen', async () => {
   const prefs = await api.get(`api/v1/items/${showId}/playback-prefs`, { headers: { authorization } });
   const stored = (await prefs.json()) as Record<string, unknown>;
   expect([stored.audioLang ?? null, stored.subtitleMode ?? null, stored.subtitleLang ?? null]).toEqual([null, null, null]);
+});
+
+test('Output device: hidden without labelled outputs; a chosen output decides again with its channels', async () => {
+  await mockPlayback(429, { state: 'dormant', blockedBy: 'limit' });
+  await openPlayer();
+  await expect(page.getByRole('alert').filter({ hasText: 'The playback limit is reached.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Audio & subtitles' }).click();
+  await expect(page.getByText('Output device')).toHaveCount(0);
+
+  // Stubbed device APIs (D155): labelled outputs for setSinkId, an AudioContext that reports 8 channels for the receiver.
+  const stubbed = await context.newPage();
+  await stubbed.addInitScript(() => {
+    const outputs = [
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Speakers', groupId: 'g' },
+      { kind: 'audiooutput', deviceId: 'avr', label: 'AV receiver', groupId: 'g' },
+    ];
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: Object.assign(new EventTarget(), { enumerateDevices: () => Promise.resolve(outputs) }),
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'setSinkId', { configurable: true, value: () => Promise.resolve() });
+    class FakeAudioContext {
+      private sink = '';
+      get destination() {
+        return { maxChannelCount: this.sink === 'avr' ? 8 : 2 };
+      }
+      setSinkId(id: string) {
+        this.sink = id;
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeAudioContext });
+    localStorage.removeItem('snugshelf.player.audioOutput');
+  });
+  try {
+    const counter = await mockPlayback(429, { state: 'dormant', blockedBy: 'limit' }, stubbed);
+    await stubbed.goto(`play/${episodeId}`);
+    await expect(stubbed.getByRole('alert').filter({ hasText: 'The playback limit is reached.' })).toBeVisible();
+    await stubbed.getByRole('button', { name: 'Audio & subtitles' }).click();
+    const select = stubbed.getByRole('combobox', { name: 'Output device' });
+    await expect(select.locator('option')).toHaveText(['Default', 'AV receiver']);
+    const before = counter.decide;
+
+    await select.selectOption('avr');
+
+    await expect.poll(() => counter.decide).toBe(before + 1);
+    const aac = (body: Record<string, unknown>) => (body.deviceProfile as { audio: { codec: string; maxChannels?: number }[] }).audio.find((a) => a.codec === 'aac')?.maxChannels;
+    const first = counter.bodies[0];
+    const last = counter.bodies.at(-1) as Record<string, unknown>;
+    expect(aac(first)).toBe(2);
+    expect(aac(last)).toBe(6);
+    expect(last.sessionId).toBe(fakeSession);
+    expect(typeof last.positionTicks).toBe('number');
+    expect(await stubbed.evaluate(() => localStorage.getItem('snugshelf.player.audioOutput'))).toBe(JSON.stringify({ deviceId: 'avr', label: 'AV receiver' }));
+  } finally {
+    await stubbed.close();
+  }
 });

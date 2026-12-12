@@ -1,0 +1,63 @@
+{
+  "social": {
+    "reviews": {
+      "title": "Reviews",
+      "empty": "No reviews yet.",
+      "write": "Write a review",
+      "edit": "Edit your review",
+      "delete": "Delete your review",
+      "deleteOther": "Delete review by {{name}}",
+      "deleteConfirm": "Yes, delete",
+      "label": "Your review",
+      "counter": "{{count}} of {{max}} characters",
+      "save": "Save",
+      "cancel": "Cancel",
+      "stars_one": "{{count}} of 5 stars",
+      "stars_other": "{{count}} of 5 stars",
+      "edited": "edited"
+    },
+    "recommend": {
+      "button": "Recommend",
+      "dialogTitle": "Recommend {{title}}",
+      "recipients": "Who should see it?",
+      "noRecipients": "Nobody else can see this title.",
+      "already": "already has your recommendation",
+      "note": "Note (optional)",
+      "counter": "{{count}} of {{max}} characters",
+      "send": "Send recommendation",
+      "close": "Close",
+      "loading": "Loading …",
+      "pickOne": "Choose at least one person.",
+      "result": {
+        "sent": "Sent to {{name}}.",
+        "duplicate": "{{name}} already has your recommendation.",
+        "invalid": "{{name}} cannot see this title.",
+        "failed": "Not sent to {{name}}."
+      }
+    },
+    "recommendations": {
+      "title": "Recommended for you",
+      "from": "From {{name}}",
+      "dismiss": "Hide recommendation of {{title}}",
+      "unknownTitle": "A title",
+      "open": "Open {{title}}"
+    }
+  },
+  "errors": {
+    "review": {
+      "not_found": "This review no longer exists. Reload the page.",
+      "text_invalid": "A review holds 1 to 4,000 characters.",
+      "forbidden": "Guests do not write reviews.",
+      "kind_unsupported": "Only movies and shows have reviews."
+    },
+    "recommendation": {
+      "not_found": "This recommendation no longer exists.",
+      "no_tmdb_id": "This title has no TMDB match, so it cannot be recommended.",
+      "kind_unsupported": "Only movies and shows can be recommended.",
+      "note_invalid": "A note holds at most 500 characters.",
+      "targets_invalid": "Choose 1 to 50 people.",
+      "duplicate": "This person already has your recommendation.",
+      "recipient_invalid": "This person cannot see the title."
+    }
+  }
+}

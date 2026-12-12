@@ -238,9 +238,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
         {conflict && (
           <div className="notice" role="status">
             {t('admin.cleanup.editor.conflict')}{' '}
-            <button type="button" disabled={reload.isPending} onClick={() => { reload.mutate(); }}>
-              {t('admin.cleanup.editor.reload')}
-            </button>
+            <IconButton icon="refresh" label={t('admin.cleanup.editor.reload')} disabled={reload.isPending} onClick={() => { reload.mutate(); }} />
           </div>
         )}
         {serverField === null && !conflict && save.error !== null && <ErrorText error={save.error} />}
@@ -250,13 +248,9 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
           </Confirm>
         ) : (
           <div className="actions">
-            <button type="submit" disabled={!dirty || save.isPending || conflict}>
-              {t('admin.cleanup.editor.save')}
-            </button>
+            <IconButton icon="save" label={t('admin.cleanup.editor.save')} submit disabled={!dirty || save.isPending || conflict} />
             {dirty && (
-              <button type="button" onClick={() => { setDraft(draftFromRule(base)); save.reset(); }}>
-                {t('admin.cleanup.editor.discard')}
-              </button>
+              <IconButton icon="restore" label={t('admin.cleanup.editor.discard')} onClick={() => { setDraft(draftFromRule(base)); save.reset(); }} />
             )}
           </div>
         )}
@@ -290,13 +284,16 @@ function usePreview(id: string, key: string, enabled: boolean) {
   });
 }
 
-/** Vorschläge für Listen-Felder (Genres, Tags, Collections) der gewählten Bibliotheken: ein `GET /items/facets` je Bibliothek, vereinigt. */
+/**
+ * Vorschläge für Listen-Felder (Genres, Tags, Collections) der gewählten Bibliotheken: ein `GET /items/facets` je Bibliothek, vereinigt.
+ * `scope=rules` lists only the collections rules act on (TMDB/NFO and shared, D155 (s)).
+ */
 function useSuggestions(vocabulary: ConditionVocabulary, libraryIds: readonly string[]): ReadonlyMap<string, readonly string[]> {
   const { api } = useServices();
   const ids = [...libraryIds].sort();
   const facets = useQuery({
     queryKey: ['items', 'facets', 'cleanup-suggestions', ids],
-    queryFn: async () => Promise.all(ids.map(async (libraryId) => unwrap(await api.GET('/api/v1/items/facets', { params: { query: { libraryId } } })))),
+    queryFn: async () => Promise.all(ids.map(async (libraryId) => unwrap(await api.GET('/api/v1/items/facets', { params: { query: { libraryId, scope: 'rules' } } })))),
     enabled: ids.length > 0,
     staleTime: 60_000,
   });

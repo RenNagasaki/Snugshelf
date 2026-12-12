@@ -1,4 +1,9 @@
 /* Bilder, Karten und Raster der Item-Seiten (ui/Image, ui/PosterCard, ui/VirtualGrid). Keine Inline-Styles (CSP). */
+/* Focal point of wide backdrops (carousel, page backdrop): faces sit in the upper part, a centered crop cuts them. */
+:root {
+  --backdrop-focus: 50% 25%;
+}
+
 .media {
   position: relative;
   overflow: hidden;
@@ -247,6 +252,10 @@ progress.poster-progress {
   background: transparent;
   filter: blur(20px) saturate(1.4) contrast(var(--backdrop-contrast)) brightness(var(--backdrop-brightness));
   opacity: var(--backdrop-opacity);
+}
+
+.page-backdrop .page-backdrop-image .media-img {
+  object-position: var(--backdrop-focus);
 }
 
 .page-backdrop::after {

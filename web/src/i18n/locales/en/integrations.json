@@ -138,6 +138,28 @@
         "save": "Save request target",
         "tagRequestsWithUser": "Tag requests with the user",
         "tagRequestsWithUserHint": "Sonarr/Radarr entries of requests sent through this request target get the tag snugshelf-<name>-<id> of the requesting user."
+      },
+      "youtube": {
+        "title": "YouTube",
+        "lead": "YouTube shelves follow channels through their public feeds without any key. A Google OAuth client lets users import their subscriptions once; a YouTube Data API key lets them follow by handle (@name).",
+        "clientId": "OAuth client ID",
+        "clientSecret": "OAuth client secret",
+        "secretHint": "Google Cloud console › APIs & Services › Credentials › OAuth client ID (type Web application).",
+        "apiKey": "YouTube Data API key",
+        "apiKeyHint": "Google Cloud console › Credentials › API key, restricted to the YouTube Data API v3.",
+        "keepHint": "Stored. Leave empty to keep it.",
+        "redirectUri": "Authorized redirect URI",
+        "copyRedirectUri": "Copy redirect URI",
+        "redirectHint": "Enter this address in the OAuth client at Google. Google accepts it only with https (or http://localhost).",
+        "save": "Save YouTube settings",
+        "removeSecret": "Remove client secret",
+        "removeApiKey": "Remove API key",
+        "confirmRemove": "Yes, remove",
+        "saved": "YouTube settings saved.",
+        "importOn": "Import on",
+        "importOff": "Import off",
+        "handlesOn": "Handles on",
+        "handlesOff": "Handles off"
       }
     }
   }

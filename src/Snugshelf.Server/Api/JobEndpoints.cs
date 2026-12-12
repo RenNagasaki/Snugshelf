@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -72,7 +74,8 @@ public static class JobEndpoints
     }
 
     private static async Task<Results<Accepted<JobsAccepted>, ProblemHttpResult>> StartAsync(
-        JobStartRequest request, JobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, CancellationToken cancellationToken)
+        JobStartRequest request, JobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        CancellationToken cancellationToken)
     {
         var kind = request.Kind?.Trim() ?? string.Empty;
         if (!JobKinds.StartableByAdmin.Contains(kind))
@@ -87,9 +90,9 @@ public static class JobEndpoints
         {
             var single = kind switch
             {
-                JobKinds.Scan => await ScanRequests.StartAsync(libraryId, null, contexts, scheduler, cancellationToken),
-                JobKinds.MetadataRefresh => await ScanRequests.RefreshAsync(libraryId, contexts, scheduler, cancellationToken),
-                _ => await ScanRequests.TrickplayAsync(libraryId, contexts, scheduler, cancellationToken),
+                JobKinds.Scan => await ScanRequests.StartAsync(libraryId, null, contexts, scheduler, handlers, cancellationToken),
+                JobKinds.MetadataRefresh => await ScanRequests.RefreshAsync(libraryId, contexts, scheduler, handlers, cancellationToken),
+                _ => await ScanRequests.TrickplayAsync(libraryId, contexts, scheduler, handlers, cancellationToken),
             };
             return single.JobId is { } id ? Accepted([id]) : ApiProblem.Create(single.Status, single.Code!, single.Message!);
         }
@@ -106,8 +109,8 @@ public static class JobEndpoints
             foreach (var id in libraries)
             {
                 var started = kind == JobKinds.Scan
-                    ? await ScanRequests.StartAsync(id, null, contexts, scheduler, cancellationToken)
-                    : await ScanRequests.RefreshAsync(id, contexts, scheduler, cancellationToken);
+                    ? await ScanRequests.StartAsync(id, null, contexts, scheduler, handlers, cancellationToken)
+                    : await ScanRequests.RefreshAsync(id, contexts, scheduler, handlers, cancellationToken);
                 if (started.JobId is { } jobId)
                     ids.Add(jobId);
             }

@@ -19,6 +19,7 @@
     "accountSettings": "Settings",
     "adminGroup": "Server",
     "sidebar": {
+      "heading": "Shelves",
       "customize": "Customize sidebar",
       "listLabel": "Sidebar order",
       "hint": "Drag, or use the arrow keys; Home and End move to the start or the end.",
@@ -27,7 +28,7 @@
       "moveDown": "Move {{label}} down",
       "position": "{{label}}, position {{position}} of {{count}}",
       "done": "Done",
-      "reset": "Reset order",
+      "reset": "Reset",
       "resetDone": "Order reset",
       "saveError": "The order was not saved."
     }

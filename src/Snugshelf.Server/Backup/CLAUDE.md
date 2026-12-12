@@ -5,6 +5,7 @@ Domain: `docs/features/DATABASE.md` "Backup and restore" (also "Implementation" 
 ## Structure
 - **Provider part** in `Snugshelf.Data/Backup/IDatabaseBackup` (via `IDatabaseProvider.CreateBackup()`): dump, `StageRestoreAsync` (marker `InProgress` + restore), read marker/`Ready`/delete. Raw SQL and tools only in `Data.Postgres/Backup` and `Data.Sqlite/Backup`. The marker `snugshelf_restore_pending` lies outside the EF model.
 - **Host part** here: `BackupArchive` (format, encryption), `BackupService` (one archive, shared by job, `db backup`, backup before the migration and `pre-restore`, rotation), `BackupJobHandler` (job `backup`, lock `backup`, notice `backup.failed`), `RestoreService` (`db restore`), `RestoreFollowUp` (start step 9), `BackupExitCodes` (71, 76, 1; `Startup/ExitCodes` is not part of the plan), DI in `BackupServices`.
+- **Avatars (D155):** the archive carries `avatars/` (flat files from `{Paths:Config}/avatars`, temp files starting with `.` left out) next to the dump and `keys/`. `db restore` swaps the folder like the keys (`DirectorySwap`) only when the archive holds avatar files, so an archive written before D155 keeps the current files. Tests `BackupArchiveTests`, `AvatarBackupTests`.
 - Start step 7 and the backup before the migration sit in `Database/DatabaseStartup` (delegate `backupBeforeMigration`, set by `StartupSequence` and `Cli/CliDatabase`).
 
 ## Rules and traps

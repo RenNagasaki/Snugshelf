@@ -654,8 +654,18 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
             var before = migrations[migrations.FindIndex(m => m.EndsWith("_AddSourcePositionRoundStart", StringComparison.Ordinal)) - 1];
             await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
 
-            // Tables the migration does not change go through the model; the position row needs the old column set.
-            db.Playlists.Add(playlist);
+            // Tables the migration does not change go through the model; the position row and the playlist (later
+            // migrations add columns to it) need the old column set.
+            object Stored<T>(string property, object value) =>
+                db.Model.FindEntityType(typeof(T))!.FindProperty(property)!.GetTypeMapping().Converter is { } c ? c.ConvertToProvider(value)! : value;
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO "Playlist" ("Id", "UserId", "Name", "CreatedAt", "UpdatedAt", "Version")
+                VALUES ({0}, {1}, {2}, {3}, {4}, {5})
+                """,
+                [Stored<Playlist>(nameof(Playlist.Id), playlist.Id), Stored<Playlist>(nameof(Playlist.UserId), playlist.UserId), playlist.Name,
+                    Stored<Playlist>(nameof(Playlist.CreatedAt), playlist.CreatedAt), Stored<Playlist>(nameof(Playlist.UpdatedAt), playlist.UpdatedAt), 0L],
+                Ct);
             db.Channels.Add(channel);
             db.ScheduleBlocks.Add(block);
             db.ScheduleEntries.Add(entry);

@@ -17,6 +17,15 @@ describe('URL-Zustand des Rasters', () => {
     });
   });
 
+  it('person filter: only uuids, distinct, at most 10, a role only with people, kept in the facets', () => {
+    const id = (n: number) => `0193a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`;
+    expect(parseGridSearch({ personId: [id(1), 'nope', id(1).toUpperCase(), id(2)], role: 'director' })).toEqual({ personId: [id(1), id(2)], role: 'director' });
+    expect(parseGridSearch({ personId: id(3), role: 'writer' })).toEqual({ personId: [id(3)] });
+    expect(parseGridSearch({ role: 'cast' })).toEqual({});
+    expect(parseGridSearch({ personId: Array.from({ length: 12 }, (_, n) => id(n)) }).personId).toHaveLength(10);
+    expect(facetQuery({ personId: [id(1)], role: 'cast', sort: 'year' })).toEqual({ personId: [id(1)], role: 'cast' });
+  });
+
   it('kennt den Sprung nur mit Sortierung nach Titel', () => {
     expect(parseGridSearch({ startAt: 'm' })).toEqual({ startAt: 'M' });
     expect(parseGridSearch({ startAt: '#' })).toEqual({ startAt: '#' });

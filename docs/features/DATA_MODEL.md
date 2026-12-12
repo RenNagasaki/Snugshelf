@@ -235,6 +235,33 @@ TrashEntry (Id, LibraryFolderId, CandidateId?, ItemId?, MediaFileId?, Title, Ori
 snugshelf_restore_pending (State, ArchivedAt, KeepLogins, PreRestoreArchive?, CreatedAt)   Restore marker (D52), at most one row, **outside the EF model** (raw SQL in the provider layer), never in an archive. `State=InProgress|Ready`: `InProgress` before importing, `Ready` after the comparison with the manifest. With `Ready` it is processed and deleted by the first start after the migration, with `InProgress` the start aborts
 ```
 
+**Social, notifications, avatars, collections, YouTube (Feedback I, D155, migration `AddFeedbackI`)**
+
+```
+User + AvatarFile? (file name below `/config/avatars`, deleted after the commit of a user deletion), NotificationPrefs? (JSON `{ "off": [kinds] }`, null = every kind on)
+Appearance + LogoFile?, LogoAspect? (server logo below `/config/avatars`, width / height)
+ServerSettings + YouTubeOAuthClientId?, YouTubeOAuthClientSecretEncrypted?, YouTubeApiKeyEncrypted? (Data Protection purposes `youtube-oauth`, `youtube-api-key`),
+                 PlexClientIdentifier? (set once on first use, conditional update), EpisodeAirCheckedThrough? (date the job `episode-air-check` covered)
+Invitation + PresetName?, PresetAvatarFile?, ImportSourceId? (FK `SET NULL`), SourceAccountKey? (Plex account the invitation takes over)
+Playlist + ImportKey? (source playlist of the own Plex import, unique `(UserId, ImportKey)` when set)
+Collection + Kind=Tmdb|Manual|Smart (existing rows Tmdb), OwnerUserId? (null = shared, FK `CASCADE`), LibraryId? (required for Manual/Smart, FK `CASCADE`),
+             FilterJson? (smart collection filter), CreatedAt?; the `TmdbId` unique index is filtered to `Kind = 'Tmdb'`, index `(LibraryId, OwnerUserId)`
+ItemCollection + Position? (manual order), AddedByUserId? (FK `SET NULL`)
+ItemReview (Id, UserId, ItemId, Text (1 to 4,000), CreatedAt, UpdatedAt)   one review per user and title (unique `(UserId, ItemId)`), index `(ItemId, CreatedAt)`;
+             both FKs `CASCADE`; purge participant `social`, merge keeps the newer review per user
+Recommendation (Id, FromUserId, ToUserId, Kind=Movie|Show, TmdbId, Note? (up to 500), AgeRating? (TMDB certification at creation), FromShelf (sent from a library item: hidden while the recipient sees no item of the title), CreatedAt, DismissedAt?)
+             one open recommendation per sender, recipient and title (unique `IX_Recommendation_OpenPerTitle` filtered `DismissedAt IS NULL`), index `(ToUserId, DismissedAt)`
+UserNotification (Id, UserId, Kind, DedupeKey, TargetItemId?, TargetLibraryId?, TargetKind?, TargetTmdbId?, TargetAgeRating?, PayloadJson, CreatedAt, ReadAt?, DeletedAt? (tombstone))
+             unique `(UserId, Kind, DedupeKey)`, index `(UserId, CreatedAt)`, indexes on the targets, no FK on the targets (a target may go away, the reader filters by visibility).
+             Kinds `NotificationKinds`: `recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`, `youtube-video`
+YouTubeChannel (Id, ChannelId unique, Title, ThumbUrl?, FeedETag?, FeedLastModified?, LastFetchedAt?, FailedRuns)
+YouTubeFollow (Id, UserId, LibraryId, YouTubeChannelId, CreatedAt)   unique `(UserId, LibraryId, YouTubeChannelId)`, all FKs `CASCADE`; a youtube library (handler `HasFolders` and `HasItems` false) holds only follows
+YouTubeVideo (Id, VideoId unique, YouTubeChannelId (FK `CASCADE`), Title, PublishedAt, ThumbUrl?, FetchedAt, Unavailable)
+YouTubeVideoState (Id, UserId, VideoId, WatchedAt?, PositionSeconds?)   unique `(UserId, VideoId)`, no FK on the video (videos leave the feed window)
+```
+
+User deletion removes reviews, recommendations sent and received, notifications, follows, video states and personal collections (`SocialUserDeletionStep`), sets `ItemCollection.AddedByUserId` null and deletes the avatar file after the commit. Library deletion removes the Manual and Smart collections of the library with their memberships and the follows in its final batch (`LibraryRowsPurgeParticipant`). Export parts: `reviews`, `recommendations`, `notifications` (prefs and entries), `collections`, `youTube`, `avatar`. Job kinds: `episode-air-check`, `youtube-feeds`, `anime-mapping`. Housekeeping steps (retention): `notifications` (per user the newest 500, nothing older than 90 days, tombstones included), `youtube` (`YouTubeVideo` rows not refreshed for 30 days, channels without follows, `youtube-video` notifications and video states whose video is gone), `avatars` (files below `/config/avatars` older than 1 h that no user, logo or invitation references).
+
 **Live TV (M6, D135, D136; details and binding contracts: [LIVE_TV.md](LIVE_TV.md) "Contracts for wave 0", migration `AddLiveTv`)**
 
 ```

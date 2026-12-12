@@ -1,3 +1,4 @@
+import { itemSlotProps } from '../item/slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -131,7 +132,7 @@ describe('AddToPlaylist', () => {
     render(
       <ServicesProvider services={services(() => json([]))}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          {compact ? <CardPlaylistAction card={item} /> : <PlaylistAction item={item as unknown as ItemDetail} />}
+          {compact ? <CardPlaylistAction card={item} /> : <PlaylistAction {...itemSlotProps({ ...item, externalIds: {} } as unknown as ItemDetail)} />}
         </QueryClientProvider>
       </ServicesProvider>,
     );

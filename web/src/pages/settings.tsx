@@ -9,6 +9,7 @@ import { languageName, languageOptions } from '../ui/languages';
 import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
 import type { components } from '../api/schema.gen';
 import { ListBones, Skeleton } from '../ui/Skeleton';
+import { IconButton } from '../ui/IconButton';
 
 const settingsKey = ['server-settings'] as const;
 
@@ -183,9 +184,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
         </select>
         <p id={`${id}-playback-hint`} className="hint">{t('admin.settings.liveTv.playbackHint')}</p>
       </fieldset>
-      <button type="submit" disabled={save.isPending || unchanged}>
-        {t('admin.settings.save')}
-      </button>
+      <IconButton icon="save" label={t('admin.settings.save')} submit disabled={save.isPending || unchanged} />
       <ErrorText error={save.error} />
       {done !== null && <Notice>{t(done === 'language' ? 'admin.settings.saved' : 'admin.settings.savedPlain')}</Notice>}
     </form>

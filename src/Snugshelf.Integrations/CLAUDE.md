@@ -39,3 +39,4 @@ Sonarr/Radarr integration (D20, several instances per kind with request targets 
 Moved verbatim from the root `CLAUDE.md` (2026-11-30, baseline rollout).
 
 - **\*arr (M1 wave 1, `m1-arr`):** `/integrations/arr`, webhook `/hooks/arr/{id}`, `IPathMapper`, `IArrDateAdded` in `src/Snugshelf.Integrations/Arr/`. Read `src/Snugshelf.Integrations/CLAUDE.md` before working there.
+- **YouTube library (Feedback I T12, D155):** follows, feed job, OAuth subscription import, retention, CSP: `YouTube/CLAUDE.md`.

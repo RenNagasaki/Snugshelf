@@ -36,6 +36,8 @@ public static class EventStreamEndpoints
         - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
         - `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.
         - `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.
+        - `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.
+        - `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.
         """;
 
     public static RouteGroupBuilder MapEventStreamEndpoints(this RouteGroupBuilder api)

@@ -43,7 +43,7 @@
       },
       "name": "Name",
       "serverName": "Anzeigename des Servers",
-      "blocks": "Bausteine der Startseite",
+      "blocks": "Bausteine von „Für dich“",
       "homeHero": "Große Bühne mit Empfehlung",
       "previewWeb": "Vorschau Web",
       "previewApp": "Vorschau App",
@@ -60,7 +60,16 @@
       "shareText": "Als Datei sichern oder das Design eines anderen Servers übernehmen. Ein importiertes Design bleibt ein Entwurf, bis du es veröffentlichst.",
       "export": "Exportieren",
       "import": "Importieren",
-      "importInvalid": "Diese Datei ist kein Snugshelf-Design oder stammt aus einer neueren Version."
+      "importInvalid": "Diese Datei ist kein Snugshelf-Design oder stammt aus einer neueren Version.",
+      "logo": {
+        "title": "Server-Logo",
+        "text": "Ersetzt das Zeichen oben links und auf der Anmeldeseite. Gilt sofort, ohne Veröffentlichen.",
+        "hint": "GIF, PNG oder JPEG, bis 10 MB, von quadratisch bis viermal so breit wie hoch.",
+        "choose": "Logo auswählen",
+        "cropTitle": "Server-Logo zuschneiden",
+        "remove": "Logo löschen",
+        "removeQuestion": "Server-Logo löschen? Dann steht wieder das Snugshelf-Zeichen da."
+      }
     }
   }
 }

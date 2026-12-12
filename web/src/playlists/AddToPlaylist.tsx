@@ -1,3 +1,4 @@
+import type { ItemDetail } from '../ui/items';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
@@ -102,9 +103,7 @@ function AddToPlaylistMenu({ itemId, title, compact }: { readonly itemId: string
           <form onSubmit={create} className="playlist-new">
             <label htmlFor={`${id}-name`}>{t('playlists.newName')}</label>
             <input id={`${id}-name`} value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
-            <button type="submit" disabled={actions.create.isPending || name.trim() === ''}>
-              {t('playlists.create')}
-            </button>
+            <IconButton icon="plus" label={t('playlists.create')} submit disabled={actions.create.isPending || name.trim() === ''} />
           </form>
           <ErrorText error={error} />
         </div>
@@ -120,6 +119,10 @@ function AddToPlaylistMenu({ itemId, title, compact }: { readonly itemId: string
 
 /** Knopf auf der Detailseite (Slot `actions` order 15). */
 export function PlaylistAction({ item }: ItemSlotProps) {
+  return item === undefined ? null : <PlaylistActionFor item={item} />;
+}
+
+function PlaylistActionFor({ item }: { readonly item: ItemDetail }) {
   const auth = useAuth();
   if (auth.status !== 'signedIn') return null;
   return <AddToPlaylistMenu itemId={item.id} title={item.title} compact={false} />;

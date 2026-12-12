@@ -4,6 +4,7 @@ import type { UserView } from '../api/client';
 import { ErrorText } from '../ui/forms';
 import { usePatchUser } from './api';
 import { keepQuotaPatch, limitValue } from './patches';
+import { IconButton } from '../ui/IconButton';
 
 /** Kontingent der Behalten-Markierungen (`MaxKeepMarks`, DELETION_RULES §Ausnahmen): 0 = unbegrenzt, Behalten verbieten geht nicht. */
 export function KeepQuotaSection({ user }: { readonly user: UserView }) {
@@ -41,9 +42,7 @@ export function KeepQuotaSection({ user }: { readonly user: UserView }) {
             {t('admin.users.keeps.hint')}
           </span>
         </div>
-        <button type="submit" disabled={pending}>
-          {t('admin.users.limits.save')}
-        </button>
+        <IconButton icon="save" label={t('admin.users.limits.save')} submit disabled={pending} />
         {invalid && (
           <p className="error" role="alert">
             {t('admin.users.limits.negative')}

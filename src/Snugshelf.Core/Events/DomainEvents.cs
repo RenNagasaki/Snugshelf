@@ -54,3 +54,18 @@ public sealed record ClipTagsChanged(IReadOnlyList<Guid> ItemIds) : IDomainEvent
 /// of the random home carousel (<c>Metadata/Home/FeaturedCandidateCache</c>).
 /// </summary>
 public sealed record LibraryAvailabilityChanged(Guid LibraryId) : IDomainEvent;
+
+/// <summary>
+/// A scan inserted new items in one batch (after its commit, D155). Re-scanned or reactivated items are not part of it.
+/// Subscriber: the <c>episode-on-shelf</c> notifications.
+/// </summary>
+public sealed record ItemsCreated(Guid LibraryId, IReadOnlyList<Guid> ItemIds) : IDomainEvent;
+
+/// <summary>
+/// A theme file (<c>theme.mp3|m4a|ogg</c>) appeared, changed or disappeared in the folder of these movies or in their
+/// collection folder (D155 (c)). Published by Scanning, Metadata re-applies only the theme of these items.
+/// </summary>
+public sealed record ThemeFilesChanged(Guid LibraryId, IReadOnlyList<Guid> ItemIds) : IDomainEvent;
+
+/// <summary>A media request turned <c>Available</c> (after the commit, D155). Subscriber: the <c>request-available</c> notification.</summary>
+public sealed record RequestBecameAvailable(Guid RequestId, Guid UserId, Snugshelf.Core.Entities.DiscoverKind Kind, string TmdbId, bool Is4K) : IDomainEvent;

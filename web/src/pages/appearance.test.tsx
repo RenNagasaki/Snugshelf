@@ -131,7 +131,7 @@ describe('AdminAppearancePage', () => {
   it('imports a file as a draft and rejects a foreign one', async () => {
     const puts = renderPage();
     await screen.findByRole('button', { name: 'Pink' });
-    const input = screen.getByLabelText<HTMLInputElement>('Import');
+    const input = screen.getByLabelText<HTMLInputElement>('Import', { selector: 'input' });
     const file = (text: string) => new File([text], 'design.json', { type: 'application/json' });
 
     fireEvent.change(input, { target: { files: [file('{"format":"other"}')] } });

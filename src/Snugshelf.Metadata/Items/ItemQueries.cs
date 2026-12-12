@@ -8,6 +8,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Metadata.Collections;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Items;
@@ -34,6 +35,22 @@ public static class ItemResolutions
     public static bool IsKnown(string value) => value is Sd or Hd or Uhd;
 }
 
+/// <summary>Roles of the person filter (D155): <see cref="Cast"/> = acting credits, <see cref="Director"/> = directing credits, none = either.</summary>
+public static class PersonRoles
+{
+    public const string Cast = "cast";
+    public const string Director = "director";
+
+    public static bool IsKnown(string value) => value is Cast or Director;
+
+    public static List<CreditKind> KindsOf(string? role) => role switch
+    {
+        Cast => [CreditKind.Actor],
+        Director => [CreditKind.Director],
+        _ => [CreditKind.Actor, CreditKind.Director],
+    };
+}
+
 /// <summary>
 /// Abfragen des Rasters (<c>GET /items</c>, <c>GET /items/facets</c>, Plan <c>m2-browse</c>): Filter, Sortierung mit
 /// Keyset-Cursor und Facetten. Liest Items nie selbst, sondern bekommt die lesbaren von <see cref="ItemService"/>
@@ -43,6 +60,9 @@ public static class ItemQueries
 {
     /// <summary>Buchstabe der A–Z-Leiste für alles, was nicht mit A bis Z beginnt (Ziffern, Zeichen, andere Schriften).</summary>
     public const string OtherLetter = "#";
+
+    /// <summary>At most this many <c>personId</c> values in one filter.</summary>
+    public const int MaxPersonFilters = 10;
 
     /// <summary>Items mit einer nicht entfernten Version und einer vorhandenen Datei (abspielbar, D122, D123).</summary>
     public static IQueryable<Item> WithPresentFile(SnugshelfDbContext db, IQueryable<Item> items)
@@ -59,6 +79,10 @@ public static class ItemQueries
         ArgumentNullException.ThrowIfNull(query);
         if (query.Resolution is { } resolution && !ItemResolutions.IsKnown(resolution))
             return $"Unknown resolution '{resolution}' (sd, hd, uhd).";
+        if (query.Role is { } role && !PersonRoles.IsKnown(role))
+            return $"Unknown role '{role}' (cast, director).";
+        if (query.PersonIds is { Count: > MaxPersonFilters })
+            return $"At most {MaxPersonFilters} personId values.";
         if (query.StartAt is { } startAt)
         {
             if (Letter(startAt) is null)
@@ -107,7 +131,25 @@ public static class ItemQueries
             items = items.Where(i => db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.Favorite) == favorite);
         if (query.Watchlist is { } watchlist)
             items = items.Where(i => db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.WatchlistAddedAt != null) == watchlist);
+        if (query.PersonIds is { Count: > 0 } personIds)
+        {
+            var kinds = PersonRoles.KindsOf(query.Role);
+            foreach (var personId in personIds.Distinct())
+                items = items.Where(i => db.Credits.Any(c => c.ItemId == i.Id && c.PersonId == personId && kinds.Contains(c.Kind)));
+        }
         return items;
+    }
+
+    /// <summary>
+    /// <see cref="Filter"/> plus the collection filter (<see cref="ItemQuery.CollectionId"/>, D155): members of a collection
+    /// the viewer sees (a smart one through its saved filter); an unknown or hidden collection matches nothing.
+    /// </summary>
+    public static async Task<IQueryable<Item>> FilterAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, ItemQuery query, CancellationToken cancellationToken)
+    {
+        var filtered = Filter(db, viewer, items, query);
+        return query.CollectionId is { } collectionId
+            ? await CollectionMembers.RestrictAsync(db, viewer, filtered, collectionId, null, cancellationToken).ConfigureAwait(false)
+            : filtered;
     }
 
     /// <summary>
@@ -280,16 +322,21 @@ public static class ItemQueries
     /// Facetten über dieselben Filter wie die Liste: Gesamtzahl, Genres, Tags, Collections und Jahre mit Anzahl (meiste zuerst bzw. neueste
     /// zuerst), Anfangsbuchstaben von <c>SortKey</c> (<see cref="OtherLetter"/> zuerst, dann A bis Z, nur mit Treffern).
     /// </summary>
-    public static async Task<ItemFacets> FacetsAsync(SnugshelfDbContext db, IQueryable<Item> filtered, CancellationToken cancellationToken)
+    public static async Task<ItemFacets> FacetsAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> filtered, ItemQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(query);
         var total = await filtered.CountAsync(cancellationToken).ConfigureAwait(false);
         var genres = await NamesAsync(filtered, db.ItemGenres.Join(db.Genres, l => l.GenreId, g => g.Id,
             (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
         var tags = await NamesAsync(filtered, db.ItemTags.Join(db.Tags, l => l.TagId, g => g.Id,
             (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
-        var collections = await NamesAsync(filtered, db.ItemCollections.Join(db.Collections, l => l.CollectionId, g => g.Id,
+        var rulesScope = query.FacetScope == ItemFacetScope.Rules;
+        var linked = await NamesAsync(filtered, db.ItemCollections.Join(CollectionAccess.Listed(db, viewer, rulesScope), l => l.CollectionId, g => g.Id,
             (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
+        var smart = await CollectionMembers.SmartCountsAsync(db, viewer, filtered, query.LibraryId, rulesScope, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<FacetCount> collections = [.. linked.Concat(smart).OrderByDescending(g => g.Count).ThenBy(g => g.Value, StringComparer.Ordinal)];
         var years = await filtered.Where(i => i.Year != null).GroupBy(i => i.Year!.Value).Select(g => new { Year = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var firsts = await filtered.GroupBy(i => i.SortKey.Substring(0, 1)).Select(g => new { First = g.Key, Count = g.Count() })

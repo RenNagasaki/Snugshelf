@@ -9,7 +9,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { PlayerPage } from '../pages/player';
-import { collectSlots, ItemSlotsContext, type ItemSlotProps } from '../item/slots';
+import { ItemSlotsContext, collectSlots, itemSlotProps, type ItemSlotProps } from '../item/slots';
 import { iconPaths } from '../ui/icons';
 import type { ItemCard, ItemDetail } from '../ui/items';
 import { CardPlayAction, PlayAction, isPlayable } from './PlayAction';
@@ -142,7 +142,7 @@ function renderRoutes(app: AppServices, path: string, content: (id: string) => R
 }
 
 const signedIn: AuthState = { status: 'signedIn', userId: 'u-1', role: 'user', deviceId: 'd-1' };
-const item = (kind: ItemDetail['kind']) => ({ id: 'item-1', title: 'Big Buck Bunny', kind }) as unknown as ItemDetail;
+const item = (kind: ItemDetail['kind']) => ({ id: 'item-1', title: 'Big Buck Bunny', externalIds: {}, kind }) as unknown as ItemDetail;
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
 
 describe('PlayAction und PlayerPage', () => {
@@ -155,12 +155,12 @@ describe('PlayAction und PlayerPage', () => {
   });
 
   it('Knopf verlinkt auf /play/$id, nicht abgemeldet', async () => {
-    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => <PlayAction item={item('movie')} />);
+    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('movie'))} />);
     expect((await screen.findByRole('link', { name: /Play/ })).getAttribute('href')).toBe('/play/item-1');
     cleanup();
     renderRoutes(services(() => json({}), { status: 'signedOut', revoked: false }), '/item/item-1', () => (
       <>
-        <PlayAction item={item('movie')} />
+        <PlayAction {...itemSlotProps(item('movie'))} />
         <span>loaded</span>
       </>
     ));
@@ -175,7 +175,7 @@ describe('PlayAction und PlayerPage', () => {
       requests.push(new URL(request.url).pathname);
       return Promise.resolve(answer);
     };
-    const router = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction item={item('show')} />);
+    const router = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('show'))} />);
     fireEvent.click(await screen.findByRole('button', { name: /Play/ }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/play/e-5');
@@ -184,7 +184,7 @@ describe('PlayAction und PlayerPage', () => {
     cleanup();
 
     answer = new Response(JSON.stringify({ code: 'item.nothing_to_play', status: 409, title: 'x' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
-    const second = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction item={item('season')} />);
+    const second = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('season'))} />);
     fireEvent.click(await screen.findByRole('button', { name: /Play/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('nothing to play');
     expect(second.state.location.pathname).toBe('/item/item-1');
@@ -243,7 +243,7 @@ describe('PlayAction und PlayerPage', () => {
     const back = await screen.findByRole('link', { name: 'Back to details' });
     expect(back.getAttribute('href')).toBe('/item/item-1');
     expect([back.className, back.textContent, back.getAttribute('data-tip'), back.getAttribute('data-tip-pos'), back.hasAttribute('title')]).toEqual(['icon-button player-icon player-back', '', 'Back to details', 'below', false]);
-    expect(back.querySelector('path')?.getAttribute('d')).toBe(iconPaths.previous);
+    expect(back.querySelector('path')?.getAttribute('d')).toBe(iconPaths.back);
     await screen.findByText('Playback: Direct Play');
     const decide = calls.find((c) => c.path === '/api/v1/playback/decide')?.body as Record<string, unknown>;
     expect(decide.itemId).toBe('item-1');
@@ -672,8 +672,8 @@ describe('Regal-Knöpfe und Qualität im Player (Designvorlage „Player“)', (
     subtitleBurned: false,
   });
 
-  function ShelfAction({ item: shown }: ItemSlotProps) {
-    return <button type="button">{`Shelve ${shown.title}`}</button>;
+  function ShelfAction({ title }: ItemSlotProps) {
+    return <button type="button">{`Shelve ${title.name ?? ''}`}</button>;
   }
 
   function renderWith(maxQuality: string | null, decide: (body: Record<string, unknown>) => Promise<Response>) {

@@ -9,6 +9,7 @@ import { TargetBadges } from '../integrations/TargetEditor';
 import { defaultWarnings, targetBadges } from '../integrations/targets';
 import { TestButton, TestResult, useConnectionTest } from '../integrations/TestResult';
 import { WebhookPanel, type IssuedSecret } from '../integrations/WebhookPanel';
+import { YouTubeSettingsCard } from '../integrations/YouTubeSettings';
 import { PageHeader, Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText, Notice } from '../ui/forms';
@@ -118,7 +119,7 @@ function DefaultBanners({ instances }: { readonly instances: readonly ArrInstanc
   );
 }
 
-/** Admin page `/admin/integrations`: Sonarr/Radarr instances, connection test, webhook secret (D20). */
+/** Admin page `/admin/integrations`: Sonarr/Radarr instances, connection test, webhook secret (D20); YouTube credentials (D155 (i)). */
 export function AdminIntegrationsPage() {
   const { t } = useTranslation();
   const instances = useArrInstances();
@@ -135,9 +136,7 @@ export function AdminIntegrationsPage() {
     setIssued(next);
   };
   const add = (
-    <button type="button" onClick={() => { edit('new'); }}>
-      {t('admin.integrations.add')}
-    </button>
+    <IconButton icon="plus" label={t('admin.integrations.add')} onClick={() => { edit('new'); }} />
   );
   return (
     <section className="integrations-page">
@@ -182,6 +181,7 @@ export function AdminIntegrationsPage() {
           </div>
         </>
       )}
+      <YouTubeSettingsCard />
     </section>
   );
 }

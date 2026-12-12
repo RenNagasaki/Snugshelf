@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -58,16 +59,19 @@ public static class LibraryScanEndpoints
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ScanStartRequest? request,
         IDbContextFactory<SnugshelfDbContext> contexts,
         IJobScheduler scheduler,
+        [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
         CancellationToken cancellationToken) =>
-        ToHttp(await ScanRequests.StartAsync(id, request, contexts, scheduler, cancellationToken));
+        ToHttp(await ScanRequests.StartAsync(id, request, contexts, scheduler, handlers, cancellationToken));
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> RefreshAsync(
-        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken) =>
-        ToHttp(await ScanRequests.RefreshAsync(id, contexts, scheduler, cancellationToken));
+        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        CancellationToken cancellationToken) =>
+        ToHttp(await ScanRequests.RefreshAsync(id, contexts, scheduler, handlers, cancellationToken));
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> TrickplayAsync(
-        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, CancellationToken cancellationToken) =>
-        ToHttp(await ScanRequests.TrickplayAsync(id, contexts, scheduler, cancellationToken));
+        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        CancellationToken cancellationToken) =>
+        ToHttp(await ScanRequests.TrickplayAsync(id, contexts, scheduler, handlers, cancellationToken));
 
     private static Results<Accepted<JobAccepted>, ProblemHttpResult> ToHttp(ScanStartResult result) =>
         result.JobId is { } jobId

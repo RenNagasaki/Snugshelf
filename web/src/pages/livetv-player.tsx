@@ -31,6 +31,7 @@ import { useErrorText } from '../ui/forms';
 import '../player/player.css';
 import '../ui/media.css';
 import '../livetv-player/page.css';
+import { IconButton as SharedIconButton } from '../ui/IconButton';
 
 /**
  * Live TV player (M6 wave 0d, unified with `/play/$id` by plan `unified-player`, D141): `POST /channels/{id}/play`, the
@@ -561,9 +562,7 @@ function PageNotice({ page, onRetry }: { readonly page: PageState; readonly onRe
   const errorText = useErrorText();
   const codeText = (code: string) => t(`errors.${code}`, { defaultValue: t('livetvPlayer.failed') });
   const retry = (
-    <button type="button" onClick={onRetry}>
-      {t('livetvPlayer.retry')}
-    </button>
+    <SharedIconButton icon="refresh" label={t('livetvPlayer.retry')} onClick={onRetry} />
   );
   switch (page.kind) {
     case 'playing':

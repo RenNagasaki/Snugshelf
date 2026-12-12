@@ -11,7 +11,7 @@ namespace Snugshelf.Streaming.Progress;
 /// Hub „Weiterschauen“ (Platz 10, Plan <c>m3-progress</c>, M-1): sichtbare Filme und Episoden mit Fortsetzen-Punkt
 /// (<c>PositionTicks &gt; 0</c>), nach <c>LastPlayedAt</c> absteigend (enthält <c>LastResumedAt</c>), dann Id. Ein gesehenes
 /// Item, das erneut über <c>ResumeMinSeconds</c> angespielt wird, steht ebenfalls darin (wie Plex). Index
-/// <c>UserItemState(UserId, LastPlayedAt)</c>.
+/// <c>UserItemState(UserId, LastPlayedAt)</c>. With <see cref="HomeContext.LibraryId"/> only items of that library.
 /// </summary>
 public sealed class ContinueWatchingHub : IHomeHub
 {
@@ -22,17 +22,19 @@ public sealed class ContinueWatchingHub : IHomeHub
     public async Task<IReadOnlyList<HomeHubResult>> GetAsync(SnugshelfDbContext db, ItemViewer viewer, HomeContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var items = await ItemsAsync(db, viewer, context.Limit, cancellationToken).ConfigureAwait(false);
+        var items = await ItemsAsync(db, viewer, context, cancellationToken).ConfigureAwait(false);
         return items.Count == 0 ? [] : [new HomeHubResult(Key, null, items)];
     }
 
     /// <summary>Die Items des Hubs in Reihenfolge (auch für „Nächste Folge“, das deren Serien auslässt).</summary>
-    public static async Task<IReadOnlyList<Guid>> ItemsAsync(SnugshelfDbContext db, ItemViewer viewer, int limit, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<Guid>> ItemsAsync(SnugshelfDbContext db, ItemViewer viewer, HomeContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(context);
         var userId = viewer.UserId;
-        var visible = db.VisibleItemsFor(viewer);
+        var limit = context.Limit;
+        var visible = context.InLibrary(db.VisibleItemsFor(viewer));
         return await (from s in db.UserItemStates.AsNoTracking()
                       join i in visible on s.ItemId equals i.Id
                       where s.UserId == userId && s.PositionTicks > 0 && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Episode)

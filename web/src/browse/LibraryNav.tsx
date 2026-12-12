@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import type { SidebarLink } from '../ui/sidebar/order';
-import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
+import { hasLibraryPage, libraryHome, useLibraries } from '../ui/libraries';
 import { browserStorage } from '../ui/storage';
 
 const idsKey = 'snugshelf-library-ids';
@@ -33,7 +33,7 @@ export const libraryKey = (id: string) => `library:${id}`;
 /** One sidebar link per visible library, libraries being deleted and clips libraries not; placeholders while loading. */
 export function useLibraryLinks(): SidebarLink[] {
   const libraries = useLibraries();
-  const visible = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
+  const visible = libraries.data?.filter((l) => l.deletingAt === null && hasLibraryPage(l));
   const ids = visible?.map((l) => l.id).join('\n');
   useEffect(() => {
     if (ids !== undefined) rememberLibraryIds(ids === '' ? [] : ids.split('\n'));
@@ -49,10 +49,19 @@ export function useLibraryLinks(): SidebarLink[] {
   return visible.map((l) => ({
     key: libraryKey(l.id),
     label: l.name,
-    link: (
-      <Link to="/library/$id" params={{ id: l.id }} search={{}}>
-        {l.name}
-      </Link>
-    ),
+    link: <LibraryLink library={l} />,
   }));
+}
+
+function LibraryLink({ library }: { readonly library: { readonly id: string; readonly name: string; readonly type: string } }) {
+  const home = libraryHome(library);
+  return home.to === '/youtube/$libraryId' ? (
+    <Link to={home.to} params={home.params}>
+      {library.name}
+    </Link>
+  ) : (
+    <Link to={home.to} params={home.params} search={{}}>
+      {library.name}
+    </Link>
+  );
 }

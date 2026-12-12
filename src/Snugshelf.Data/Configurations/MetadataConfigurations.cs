@@ -94,9 +94,17 @@ internal sealed class CollectionConfiguration : IEntityTypeConfiguration<Collect
         builder.Property(c => c.Name).HasMaxLength(Collection.MaxNameLength);
         builder.Property(c => c.NameKey).HasMaxLength(Collection.MaxNameLength);
         builder.Property(c => c.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(16);
+        builder.Property(c => c.FilterJson).HasMaxLength(Collection.MaxFilterJsonLength);
         builder.HasIndex(c => c.NameKey);
-        builder.HasIndex(c => c.TmdbId).IsUnique();
+        // TMDB id and name identify only TMDB/NFO collections (D155 (k)); manual and smart ones may share a name.
+        builder.HasIndex(c => c.TmdbId).IsUnique().HasFilter(TmdbKindFilter);
+        builder.HasIndex(c => new { c.LibraryId, c.OwnerUserId });
+        builder.HasOne<User>().WithMany().HasForeignKey(c => c.OwnerUserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Library>().WithMany().HasForeignKey(c => c.LibraryId).OnDelete(DeleteBehavior.Cascade);
     }
+
+    internal const string TmdbKindFilter = "\"Kind\" = 'Tmdb'";
 }
 
 internal sealed class ItemCollectionConfiguration : IEntityTypeConfiguration<ItemCollection>
@@ -108,5 +116,6 @@ internal sealed class ItemCollectionConfiguration : IEntityTypeConfiguration<Ite
         builder.HasIndex(x => x.CollectionId);
         builder.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Collection>().WithMany().HasForeignKey(x => x.CollectionId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AddedByUserId).OnDelete(DeleteBehavior.SetNull);
     }
 }

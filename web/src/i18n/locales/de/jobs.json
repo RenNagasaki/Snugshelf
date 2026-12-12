@@ -58,6 +58,19 @@
         "created": "Vorschaubilder erzeugt",
         "failed": "Vorschaubilder gescheitert",
         "skipped": "Übersprungen (ohne Laufzeit)"
+      },
+      "self": {
+        "watchlist-on-shelf": "Ins Merkregal gestellt",
+        "watchlist-wishes": "Als Wunsch vorgemerkt",
+        "watchlist-unchanged": "Merkregal: schon da",
+        "watchlist-skipped": "Merkregal: übersprungen (keine TMDB-ID)",
+        "watchlist-private": "Merkregal privat",
+        "playlists": "Playlists",
+        "playlist-entries": "Playlist-Einträge",
+        "playlist-unmatched": "Playlist-Einträge ohne Treffer",
+        "imported": "Übernommen",
+        "unchanged": "Unverändert",
+        "unmatched": "Nicht zugeordnet"
       }
     }
   },

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { arrManaged, countryName, countryOptions, draftFrom, isBrowsableLibrary, parseFolders, toggleAccess, toLibraryInput, type LibraryView } from './libraries';
+import {
+  arrManaged,
+  countryName,
+  countryOptions,
+  draftFrom,
+  hasLibraryPage,
+  isBrowsableLibrary,
+  libraryHome,
+  parseFolders,
+  toggleAccess,
+  toLibraryInput,
+  type LibraryView,
+} from './libraries';
 
 function library(extra: Partial<LibraryView> = {}): LibraryView {
   return {
@@ -114,6 +126,21 @@ describe('clips library form', () => {
     expect(isBrowsableLibrary({ type: 'clips' })).toBe(false);
     expect(isBrowsableLibrary({ type: 'movies' })).toBe(true);
     expect(isBrowsableLibrary({ type: 'shows' })).toBe(true);
+  });
+});
+
+describe('youtube library (D155)', () => {
+  it('saves without folders, scan schedule or language even when the draft still holds them', () => {
+    const draft = { ...draftFrom(undefined), name: ' Clips ', type: 'youtube', folders: '/media/a', scanSchedule: '0 4 * * *', language: 'de' };
+    const input = toLibraryInput(draft);
+    expect([input.folders, input.scanSchedule, input.settings]).toEqual([[], null, null]);
+  });
+
+  it('opens its channel feed, is not browsable and keeps its sidebar page', () => {
+    const youtube = library({ id: 'yt', type: 'youtube' });
+    expect(libraryHome(youtube)).toEqual({ to: '/youtube/$libraryId', params: { libraryId: 'yt' } });
+    expect(libraryHome(library({ id: 'm' }))).toEqual({ to: '/library/$id', params: { id: 'm' } });
+    expect([isBrowsableLibrary(youtube), hasLibraryPage(youtube), hasLibraryPage(library({ type: 'clips' }))]).toEqual([false, true, false]);
   });
 });
 

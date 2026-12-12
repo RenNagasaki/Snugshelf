@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UserView } from '../api/client';
 import { useAuth } from '../app/context';
+import { UserAvatar } from '../avatars/UserAvatar';
 import { PageHeader } from '../ui/blocks';
 import { formatDate } from '../ui/format';
 import { ErrorText } from '../ui/forms';
@@ -15,13 +15,12 @@ import { LimitsSection } from './LimitsSection';
 import { LiveTvSection } from './LiveTvSection';
 import { RequestsSection } from './RequestsSection';
 import './users.css';
+import { IconLink } from '../ui/IconButton';
 
 function BackLink() {
   const { t } = useTranslation();
   return (
-    <Link to="/admin/users" className="button">
-      {t('admin.users.detail.back')}
-    </Link>
+    <IconLink to="/admin/users" icon="back" label={t('admin.users.detail.back')} tipAlign="end" />
   );
 }
 
@@ -57,6 +56,7 @@ function UserDetail({ user }: { readonly user: UserView }) {
   return (
     <section className="user-detail">
       <PageHeader title={self ? `${user.name} (${t('admin.users.you')})` : user.name} actions={<BackLink />} />
+      <UserAvatar name={user.name} avatarUrl={user.avatarUrl} className="user-avatar-large" />
       <dl className="facts">
         <dt>{t('account.role')}</dt>
         <dd>{role}</dd>

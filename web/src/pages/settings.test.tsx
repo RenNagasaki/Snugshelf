@@ -9,7 +9,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
-import { CandidatePoster } from './metadata';
+import { CandidatePoster } from '../metadata/FixMatchDialog';
 import { AdminSettingsPage, liveTvCreatorsValues, liveTvPlaybackValues } from './settings';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -80,7 +80,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     const puts: unknown[] = [];
     renderWith(AdminSettingsPage, settingsApi(puts));
 
-    fireEvent.click(await screen.findByLabelText('Blurred background image on item pages and the home page'));
+    fireEvent.click(await screen.findByLabelText('Blurred background image on item pages and on “For you”'));
     fireEvent.change(screen.getByLabelText('Theme music volume: 50 %'), { target: { value: '30' } });
     fireEvent.click(screen.getByLabelText('Download theme music for shows automatically'));
     fireEvent.click(await screen.findByLabelText('Shows'));
@@ -160,9 +160,9 @@ describe('Server-Einstellungen (D120, D125)', () => {
     const ambient = await screen.findByLabelText<HTMLInputElement>('Background image across the whole app');
     expect(ambient.checked).toBe(false);
     expect(ambient.disabled).toBe(false);
-    fireEvent.click(screen.getByLabelText('Blurred background image on item pages and the home page'));
+    fireEvent.click(screen.getByLabelText('Blurred background image on item pages and on “For you”'));
     expect(ambient.disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText('Blurred background image on item pages and the home page'));
+    fireEvent.click(screen.getByLabelText('Blurred background image on item pages and on “For you”'));
     expect(ambient.disabled).toBe(false);
   });
 

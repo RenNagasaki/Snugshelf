@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/context';
@@ -14,6 +13,7 @@ import { AudioPins } from './AudioPins';
 import { BlockEditor, FillerSet, type EditorContext } from './ScheduleParts';
 import { fromView, move, newBlock, scheduleLimits, toView, validate, type ScheduleError } from './scheduleForm';
 import './schedule.css';
+import { IconButton, IconLink } from '../../ui/IconButton';
 
 /** Schedule editor `/livetv/channels/$id/schedule` (owner and admins). */
 export function ScheduleEditorPage({ id }: { readonly id: string }) {
@@ -30,9 +30,7 @@ export function ScheduleEditorPage({ id }: { readonly id: string }) {
         title={t('livetv.pages.schedule')}
         lead={channel.data?.name}
         actions={
-          <Link to="/livetv/channels/$id" params={{ id }} className="button">
-            {t('livetv.schedule.channelSettings')}
-          </Link>
+          <IconLink to="/livetv/channels/$id" params={{ id }} icon="edit" label={t('livetv.schedule.channelSettings')} tipAlign="end" />
         }
       />
       {screen ??
@@ -152,9 +150,7 @@ function ScheduleEditor({
           />
         ))}
         <div className="actions">
-          <button type="button" disabled={form.blocks.length >= scheduleLimits.maxBlocks} onClick={() => { setBlocks([...form.blocks, newBlock()]); }}>
-            {t('livetv.schedule.addBlock')}
-          </button>
+          <IconButton icon="plus" label={t('livetv.schedule.addBlock')} disabled={form.blocks.length >= scheduleLimits.maxBlocks} onClick={() => { setBlocks([...form.blocks, newBlock()]); }} />
         </div>
         {clientError !== null && (
           <p className="error" role="alert">
@@ -164,9 +160,7 @@ function ScheduleEditor({
         <ErrorText error={messages.unplaced} />
         {savedNotice && <Notice>{t('livetv.schedule.saved')}</Notice>}
         <div className="actions">
-          <button type="submit" disabled={put.isPending}>
-            {t('livetv.schedule.save')}
-          </button>
+          <IconButton icon="save" label={t('livetv.schedule.save')} submit disabled={put.isPending} />
         </div>
       </form>
       <AudioPins channelId={id} />

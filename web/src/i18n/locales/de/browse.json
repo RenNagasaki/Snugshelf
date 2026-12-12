@@ -13,7 +13,6 @@
     "reshuffle": "Neu mischen",
     "remaining_one": "noch {{count}} Min.",
     "remaining_other": "noch {{count}} Min.",
-    "continueMore": "Mehr zum Weiterschauen",
     "fresh": "Frisch eingeräumt",
     "carousel": "Karussell",
     "slide": "Folie",
@@ -32,7 +31,8 @@
       "continue-watching": "Griffbereit",
       "next-up": "Nächste Folge",
       "soon-deleted": "Bald gelöscht",
-      "watchlist": "Merkregal"
+      "watchlist": "Merkregal",
+      "unwatched": "Ungesehen"
     },
     "grid": {
       "filters": "Filter und Sortierung",
@@ -76,7 +76,7 @@
   },
   "sections": {
     "title": "Fächer",
-    "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf deiner Startseite stehen soll.",
+    "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf „Für dich“ stehen soll.",
     "heroOff": "In der Verwaltung für alle ausgeschaltet.",
     "carousel": {
       "mode": "Auswahl",
@@ -111,7 +111,34 @@
       "soon-deleted": {
         "label": "Bald gelöscht",
         "hint": "Titel, die eine Lösch-Regel bald entfernt"
+      },
+      "recommendations": {
+        "label": "Empfohlen für dich",
+        "hint": "Titel, die dir andere ans Herz legen"
+      },
+      "surprise": {
+        "label": "Überrasch mich",
+        "hint": "Ein zufälliger Titel nach deinen Filtern"
       }
+    }
+  },
+  "library": {
+    "tabs": {
+      "start": "Start",
+      "browse": "Stöbern",
+      "shelf": "Regal",
+      "collections": "Kollektionen",
+      "genres": "Genres"
+    },
+    "tabsLabel": "Bereiche von {{library}}",
+    "noDiscover": "Diese Bibliothek hat keinen Stöbern-Bereich.",
+    "genres": {
+      "title": "Genres",
+      "none": "Noch keine Genres in dieser Bibliothek.",
+      "count_one": "{{count}} Titel",
+      "count_other": "{{count}} Titel",
+      "decades": "Jahrzehnte",
+      "decade": "{{decade}}er"
     }
   }
 }

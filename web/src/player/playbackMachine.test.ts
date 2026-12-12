@@ -367,6 +367,28 @@ describe('PlaybackMachine: Spurwechsel und Verlassen', () => {
     expect(h.machine.quality).toBeNull();
   });
 
+  it('an output change decides again with sessionId and the position and reloads a new stream', async () => {
+    const transcode = decision({ mode: 'transcode', streamUrl: 'api/v1/stream/s-1/t/master.m3u8' });
+    const h = harness({ decides: [decision(), transcode] });
+    await h.machine.start();
+    h.setPosition(420_000_000);
+
+    await h.machine.changeOutput();
+
+    expect(h.calls.decide).toEqual([{}, { sessionId: 's-1', positionTicks: 420_000_000 }]);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/t/master.m3u8', startTicks: 420_000_000 });
+  });
+
+  it('an output change before the first decision or after leaving decides nothing', async () => {
+    const h = harness();
+    await h.machine.changeOutput();
+    expect(h.calls.decide).toEqual([]);
+    await h.machine.start();
+    await h.machine.leave();
+    await h.machine.changeOutput();
+    expect(h.calls.decide).toHaveLength(1);
+  });
+
   it('Qualitätswahl scheitert: wirft, alte Qualität und Wiedergabe bleiben', async () => {
     const h = harness({ decides: [decision(), apiError(429, 'playback.limit_reached'), decision()] });
     await h.machine.start();

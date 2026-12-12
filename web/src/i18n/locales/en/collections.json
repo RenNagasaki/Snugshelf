@@ -1,0 +1,111 @@
+{
+  "collections": {
+    "page": {
+      "title": "Collection",
+      "back": "Back to the shelf",
+      "rename": "Name",
+      "save": "Save",
+      "notFound": "Collection not found",
+      "notFoundLead": "This collection does not exist (any more), or it belongs to someone else.",
+      "home": "Go to “For you”",
+      "readOnly": "This collection comes from the metadata (TMDB or NFO) and cannot be changed here.",
+      "delete": "Delete collection",
+      "deleteQuestion": "Delete “{{name}}”? The titles stay on the shelf.",
+      "deleteConfirm": "Yes, delete",
+      "empty": "Nothing to see in this collection right now.",
+      "emptyManual": "This collection is empty. Add titles from their detail page or the selection on the shelf.",
+      "items": "Titles in {{name}}",
+      "up": "Move {{title}} forward",
+      "down": "Move {{title}} back",
+      "remove": "Take {{title}} out",
+      "more": "Load more"
+    },
+    "count_one": "{{count}} title",
+    "count_other": "{{count}} titles",
+    "kinds": {
+      "tmdb": "Automatic",
+      "manual": "Hand-picked",
+      "smart": "Smart"
+    },
+    "shared": "For everyone",
+    "personal": "Only for you",
+    "list": {
+      "label": "Collections",
+      "empty": "This shelf has no collections yet."
+    },
+    "create": {
+      "open": "New collection",
+      "title": "New collection",
+      "smartTitle": "Save filter as collection",
+      "smartHint": "The collection always shows every title that matches this filter right now.",
+      "name": "Name",
+      "shared": "For everyone with access to this shelf",
+      "submit": "Create collection"
+    },
+    "filter": {
+      "label": "Filter of the collection",
+      "genre": "Genre: {{genre}}",
+      "years": "Years {{from}} to {{to}}",
+      "yearsFrom": "From {{from}}",
+      "yearsTo": "Up to {{to}}",
+      "resolution": "Resolution: {{resolution}}",
+      "people": "With {{names}}",
+      "cast": "Cast: {{names}}",
+      "directors": "Directed by {{names}}"
+    },
+    "add": {
+      "titleOf": "Add {{title}} to a collection",
+      "none": "No collection you may change yet. Create one below.",
+      "newName": "New collection",
+      "create": "Create collection",
+      "added_one": "Added to {{collection}}.",
+      "added_other": "Added {{count}} titles to {{collection}}.",
+      "removed": "Taken out of {{collection}}."
+    },
+    "person": {
+      "label": "Person",
+      "placeholder": "Search a name",
+      "hits": "People found",
+      "pick": "{{name}} ({{count}})",
+      "none": "Nobody on this shelf has that name.",
+      "full": "At most {{count}} people.",
+      "chosen": "Chosen people",
+      "remove": "Take {{name}} out of the filter",
+      "role": "Role",
+      "roles": {
+        "any": "Cast or director",
+        "cast": "Cast",
+        "director": "Director"
+      },
+      "unknown": "Unknown person"
+    },
+    "grid": {
+      "saveFilter": "Save filter as collection",
+      "select": "Select",
+      "selection": "Selection",
+      "selected_one": "{{count}} title selected",
+      "selected_other": "{{count}} titles selected",
+      "addSelected_one": "Add {{count}} title to a collection",
+      "addSelected_other": "Add {{count}} titles to a collection",
+      "endSelection": "End selection",
+      "selectTitle": "Select {{title}}"
+    }
+  },
+  "errors": {
+    "collection": {
+      "not_found": "This collection does not exist (any more).",
+      "forbidden": "You may not do that: only admins create collections for everyone, guests create none.",
+      "read_only": "Automatic collections from TMDB or NFO cannot be changed.",
+      "not_manual": "A smart collection fills itself through its filter; you do not add titles to it by hand.",
+      "name_invalid": "The name needs 1 to 300 characters.",
+      "kind_invalid": "This kind of collection does not fit here.",
+      "filter_invalid": "The filter does not fit. Set at least a genre, years, a resolution or a person.",
+      "library_invalid": "Collections exist only on movie and show shelves.",
+      "wrong_library": "A collection holds only titles from its own shelf.",
+      "item_invalid": "A collection holds only movies and shows.",
+      "order_invalid": "The collection changed in the meantime. Reload the page.",
+      "too_large": "A collection holds at most 1,000 titles.",
+      "conflict": "The collection just changed. Try again."
+    }
+  }
+}

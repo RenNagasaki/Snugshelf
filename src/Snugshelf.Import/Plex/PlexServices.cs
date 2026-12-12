@@ -17,6 +17,12 @@ public static class PlexServices
         services.AddSingleton<PlexConnectionCache>();
         services.AddSingleton<PlexSource>();
         services.AddSingleton<IWatchHistorySource>(sp => sp.GetRequiredService<PlexSource>());
+        services.AddSingleton(PlexRetryPolicy.Default);
+        services.AddSingleton<PlexGuidCache>();
+        services.AddSingleton<PlexClientIdentity>();
+        services.AddSingleton<Watchlists.IWatchlistSource, PlexWatchlistSource>();
+        services.AddSingleton<Watchlists.ISourceAccountProfiles, PlexAccountProfiles>();
+        services.AddSingleton<SelfImport.ISelfImportSource, PlexSelfImportSource>();
         return services;
     }
 }

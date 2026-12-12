@@ -167,6 +167,20 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ChannelAudioPin> ChannelAudioPins => Set<ChannelAudioPin>();
 
+    public DbSet<ItemReview> ItemReviews => Set<ItemReview>();
+
+    public DbSet<Recommendation> Recommendations => Set<Recommendation>();
+
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+
+    public DbSet<YouTubeChannel> YouTubeChannels => Set<YouTubeChannel>();
+
+    public DbSet<YouTubeFollow> YouTubeFollows => Set<YouTubeFollow>();
+
+    public DbSet<YouTubeVideo> YouTubeVideos => Set<YouTubeVideo>();
+
+    public DbSet<YouTubeVideoState> YouTubeVideoStates => Set<YouTubeVideoState>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

@@ -79,6 +79,7 @@ public sealed partial class LibraryService(
     IRatingCountryCatalog ratingCountries,
     IItemVisibilityCache visibility,
     IEventBus events,
+    Settings.ServerSettingsSnapshot settingsSnapshot,
     TimeProvider time)
 {
     public const string NotFoundCode = "library.not_found";
@@ -95,6 +96,8 @@ public sealed partial class LibraryService(
     public const string BusyCode = "library.busy";
     public const string NotDeletingCode = "library.not_deleting";
     public const string SettingsInvalidCode = "library.settings_invalid";
+    public const string NoItemsCode = "library.no_items";
+    public const string FoldersNotAllowedCode = "library.folders_not_allowed";
 
     public async Task<IReadOnlyList<LibraryView>> ListAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken)
     {
@@ -135,6 +138,7 @@ public sealed partial class LibraryService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         // The non-admin view of an admin's API key lists every library (D138).
         visibility.InvalidateAll();
+        await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
         return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status201Created);
     }
 
@@ -251,6 +255,7 @@ public sealed partial class LibraryService(
                 // Nach dem Commit: Die Items der Bibliothek sind ab jetzt für niemanden sichtbar (Item-Teil des Caches).
                 visibility.InvalidateAll();
                 events.Publish(new LibraryAvailabilityChanged(id));
+                await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         var job = await scheduler.EnqueueAsync(new JobRequest(JobKinds.LibraryDelete, JobTargetTypes.Library, id), cancellationToken).ConfigureAwait(false);
@@ -285,8 +290,12 @@ public sealed partial class LibraryService(
         }
         visibility.InvalidateAll();
         events.Publish(new LibraryAvailabilityChanged(id));
-        await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,
-            new ScanJobParameters(Trigger: ScanTriggers.CancelDelete)), cancellationToken).ConfigureAwait(false);
+        await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
+        if (typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is not { HasItems: false })
+        {
+            await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,
+                new ScanJobParameters(Trigger: ScanTriggers.CancelDelete)), cancellationToken).ConfigureAwait(false);
+        }
         return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status200OK);
     }
 
@@ -341,10 +350,16 @@ public sealed partial class LibraryService(
         if (schedule is not null && !CronPlan.TryParse(schedule, out _, out _))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
 
-        if (input.Folders is not { Count: > 0 })
+        var handler = typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type);
+        if (schedule is not null && handler is { HasItems: false })
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "Libraries of this type are not scanned.");
+        var hasFolders = handler?.HasFolders ?? true;
+        if (!hasFolders && input.Folders is { Count: > 0 })
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, FoldersNotAllowedCode, "Libraries of this type have no folders.");
+        if (hasFolders && input.Folders is not { Count: > 0 })
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, FoldersRequiredCode, "A library needs at least one folder.");
         var paths = new List<string>();
-        foreach (var raw in input.Folders)
+        foreach (var raw in input.Folders ?? [])
         {
             if (LibraryPaths.Normalize(raw) is not { } path)
                 return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderInvalidCode, $"'{raw}' is not an absolute path.");

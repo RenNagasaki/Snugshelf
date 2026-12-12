@@ -203,7 +203,7 @@ public sealed class PartsTests
             ConcatInput: true, AudioSampleRate: 44_100);
         var text = string.Join(' ', HlsCommand.Build(job));
         Assert.Contains("-c:v copy", text, StringComparison.Ordinal);
-        Assert.Contains("-c:a aac -b:a 192000 -ac 2 -ar 44100", text, StringComparison.Ordinal);
+        Assert.Contains("-c:a aac -b:a 192000 -af pan=stereo|FL<FC+0.707*FL+0.5*SL+0.5*BL|FR<FC+0.707*FR+0.5*SR+0.5*BR -ar 44100", text, StringComparison.Ordinal);
         Assert.DoesNotContain("-ar", string.Join(' ', HlsCommand.Build(job with { AudioSampleRate = null })), StringComparison.Ordinal);
     }
 

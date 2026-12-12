@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChannels } from '../livetv/api';
@@ -9,6 +8,7 @@ import '../livetv/livetv.css';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { ListBones, Skeleton } from '../ui/Skeleton';
+import { IconLink } from '../ui/IconButton';
 
 /** Channel list `/livetv` (area `livetv`): channels with now and next, a link to the player per row. */
 export function LiveTvPage() {
@@ -25,9 +25,7 @@ export function LiveTvPage() {
         title={t('livetv.pages.list')}
         actions={
           canManage ? (
-            <Link to="/livetv/channels" className="button">
-              {t('livetv.list.manage')}
-            </Link>
+            <IconLink to="/livetv/channels" icon="sliders" label={t('livetv.list.manage')} tipAlign="end" />
           ) : undefined
         }
       />

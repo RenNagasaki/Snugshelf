@@ -23,8 +23,24 @@ export const discoverCategories = ['movies', 'shows', 'anime'] as const;
 export const discoverLists = ['trending', 'popular', 'nowPlaying', 'upcoming', 'topRated'] as const;
 export const animeKinds = ['show', 'movie'] as const;
 
+/** Lists only a library's Stoebern tab offers (D155): shows add on-the-air and airing-today, anime the current season. */
+export const libraryOnlyLists = ['onTheAir', 'airingToday', 'currentSeason'] as const;
+
 export type DiscoverCategory = (typeof discoverCategories)[number];
-export type DiscoverList = (typeof discoverLists)[number];
+export type DiscoverList = (typeof discoverLists)[number] | (typeof libraryOnlyLists)[number];
+
+/** Library types with a Stoebern tab; the other types have no Discover area. */
+export type DiscoverLibraryType = 'movies' | 'shows';
+
+/** Discover area of a library (D155): its kind, the anime switch picks the anime category. */
+export function libraryDiscoverArea(type: DiscoverLibraryType, anime: boolean) {
+  const kind: DiscoverKind = type === 'movies' ? 'movie' : 'show';
+  const category: DiscoverCategory = anime ? 'anime' : type;
+  const base: readonly DiscoverList[] =
+    type === 'shows' ? ['trending', 'popular', 'topRated', 'onTheAir', 'airingToday', 'upcoming'] : ['trending', 'popular', 'topRated', 'nowPlaying', 'upcoming'];
+  const lists: readonly DiscoverList[] = anime ? [...base, 'currentSeason'] : base;
+  return { category, kind, lists };
+}
 
 export type DiscoverSearch = { category?: DiscoverCategory; list?: DiscoverList; kind?: DiscoverKind };
 
@@ -35,13 +51,24 @@ function pick<T extends string>(values: readonly T[], value: unknown): T | undef
 /** `validateSearch` von `/discover`: nur bekannte Werte, Standards (Filme, Trends, Serien) fallen weg. */
 export function parseDiscoverSearch(search: Record<string, unknown>): DiscoverSearch {
   const category = pick(discoverCategories, search.category);
-  const list = pick(discoverLists, search.list);
+  const list = pick<DiscoverList>(discoverLists, search.list);
   const kind = pick(animeKinds, search.kind);
   return {
     ...(category === undefined || category === 'movies' ? {} : { category }),
     ...(list === undefined || list === 'trending' ? {} : { list }),
     ...(kind === undefined || kind === 'show' || category !== 'anime' ? {} : { kind }),
   };
+}
+
+export type LibraryBrowseSearch = { list?: DiscoverList };
+
+/**
+ * `validateSearch` of `/library/$id/browse` (D155): only known lists, the default (trends) drops out. Whether the
+ * library offers the list is decided by the tab, which falls back to trends.
+ */
+export function parseLibraryBrowseSearch(search: Record<string, unknown>): LibraryBrowseSearch {
+  const list = pick<DiscoverList>([...discoverLists, ...libraryOnlyLists], search.list);
+  return list === undefined || list === 'trending' ? {} : { list };
 }
 
 export const discoverKeys = {

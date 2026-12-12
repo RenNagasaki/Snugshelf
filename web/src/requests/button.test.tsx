@@ -1,3 +1,4 @@
+import { itemSlotProps } from '../item/slots';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
@@ -314,8 +315,28 @@ describe('item page slot', () => {
   });
   const slot = (detail: ItemDetail) =>
     function Page() {
-      return <ItemRequestAction item={detail} />;
+      return <ItemRequestAction {...itemSlotProps(detail)} />;
     };
+
+  it('offers a Discover title without a library item from its availability', async () => {
+    function Page() {
+      return <ItemRequestAction title={{ kind: 'movie', tmdbId: '603', name: 'The Matrix', availability: { standard: { state: 'available' }, uhd: { state: 'none' } } }} />;
+    }
+    renderWith(Page, { routes: { '/api/v1/users/me': both() } });
+    await openMenu('Request The Matrix');
+    expect(menuEntries().map((b) => b.textContent)).toEqual(['4K', 'Custom']);
+  });
+
+  it('shows no button for a title without a library item and without a TMDB id', async () => {
+    function Page() {
+      return <ItemRequestAction title={{ kind: 'movie', name: 'The Matrix' }} />;
+    }
+    const { calls } = renderWith(Page, { routes: { '/api/v1/users/me': both() } });
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === '/api/v1/users/me')).toBe(true);
+    });
+    expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
+  });
 
   it('offers a movie with a 1080p version in 4K and Custom, a show in all three', async () => {
     renderWith(slot(item({})), { routes: { '/api/v1/users/me': both() } });

@@ -4,8 +4,16 @@ using Snugshelf.Import.Matching;
 
 namespace Snugshelf.Import.Runs;
 
-/// <summary>Parameter von <c>import-run</c> (Ziel = <c>ImportSource</c>). Der Lauf legt seinen <c>ImportRun</c> beim Start an.</summary>
-public sealed record ImportRunJobParameters(bool DryRun = true, ImportRunTrigger Trigger = ImportRunTrigger.Manual);
+/// <summary>
+/// Parameter von <c>import-run</c> (Ziel = <c>ImportSource</c>). Der Lauf legt seinen <c>ImportRun</c> beim Start an.
+/// <see cref="Watchlist"/>: also import the watchlists of the mapped accounts (D155 (h), default on).
+/// <see cref="Self"/> set = a user's self-import (no <c>ImportRun</c>, target the source or none for the watchlist only).
+/// </summary>
+public sealed record ImportRunJobParameters(
+    bool DryRun = true,
+    ImportRunTrigger Trigger = ImportRunTrigger.Manual,
+    bool Watchlist = true,
+    SelfImport.SelfImportJobParameters? Self = null);
 
 /// <summary>Zeiten des Laufs und des Abgleichs, Tests setzen kürzere per DI (die letzte Registrierung gewinnt).</summary>
 public sealed class ImportRunOptions

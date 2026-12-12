@@ -1,0 +1,308 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Avatars;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
+using Snugshelf.Core.Notifications;
+using Snugshelf.Core.Users;
+using Snugshelf.Data.Items;
+
+namespace Snugshelf.Data.Social;
+
+/// <summary>
+/// The title of a recommendation: kind, TMDB id, display title and age rating stage. <see cref="OnShelf"/> = recommended
+/// from a library item, so a recipient must see a library item of that title; a Discover title only needs the age rating.
+/// </summary>
+public sealed record RecommendationTarget(DiscoverKind Kind, string TmdbId, string Title, int? AgeRating, bool OnShelf);
+
+/// <summary>A possible recipient; <see cref="AlreadyRecommended"/> = the caller's earlier recommendation of this title is still open.</summary>
+public sealed record RecommendationRecipientView(UserBrief User, bool AlreadyRecommended);
+
+/// <summary>Outcome per recipient: <see cref="Code"/> <c>null</c> = sent (with <see cref="RecommendationId"/>), else the refusal.</summary>
+public sealed record RecommendationSendResult(Guid UserId, string? Code, Guid? RecommendationId);
+
+/// <summary>Answer of <c>POST /recommendations</c>, one result per distinct recipient in request order.</summary>
+public sealed record RecommendationSendView(IReadOnlyList<RecommendationSendResult> Results);
+
+/// <summary>An open recommendation to the caller; <see cref="ItemId"/> = the library item the caller sees for it, else a Discover title.</summary>
+public sealed record RecommendationEntry(Guid Id, UserBrief From, string? Note, DateTimeOffset CreatedAt, DiscoverKind Kind, string TmdbId, Guid? ItemId);
+
+/// <summary>Payload keys of <c>recommendation</c> notifications.</summary>
+public static class RecommendationPayloadKeys
+{
+    public const string RecommendationId = "recommendationId";
+    public const string FromUserId = "fromUserId";
+    public const string FromName = "fromName";
+    public const string Title = "title";
+}
+
+/// <summary>
+/// Recommendations (D155 (g)): a user recommends a movie or show to users who can see it, with an optional note; at
+/// most one open recommendation per sender, recipient and title (filtered unique index). Read per recipient: only titles
+/// the recipient can still see, as the visible library item when there is one, else as the Discover title.
+/// </summary>
+public sealed class RecommendationService(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IItemVisibilityCache visibility,
+    INotificationPublisher notifications,
+    IUserAvatarUrls avatars,
+    TimeProvider time)
+{
+    public const int MaxRecipients = 50;
+
+    public const int MaxListed = 100;
+
+    private const int MaxPayloadTitle = 300;
+
+    /// <summary>Open rows read per list; titles the viewer no longer sees are skipped among them.</summary>
+    private const int MaxScanned = 500;
+
+    /// <summary>The title of a library item the sender sees: a movie or show with a TMDB id.</summary>
+    public async Task<SocialResult<RecommendationTarget>> ItemTargetAsync(ItemViewer sender, Guid itemId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var item = await db.VisibleItemsFor(sender).Where(i => i.Id == itemId)
+            .Select(i => new
+            {
+                i.Kind,
+                i.Title,
+                i.EffectiveAgeRating,
+                TmdbId = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == "tmdb").Select(e => e.Value).FirstOrDefault(),
+            })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (item is null)
+            return SocialResult<RecommendationTarget>.Fail(404, SocialErrors.ItemNotFound, "Item not found.");
+        if (item.Kind is not (ItemKind.Movie or ItemKind.Show))
+            return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationKindUnsupported, "Only movies and shows can be recommended.");
+        if (string.IsNullOrWhiteSpace(item.TmdbId))
+            return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationNoTmdbId, "The item has no TMDB id.");
+        var kind = item.Kind == ItemKind.Movie ? DiscoverKind.Movie : DiscoverKind.Show;
+        return SocialResult<RecommendationTarget>.Ok(new RecommendationTarget(kind, item.TmdbId.Trim(), item.Title, item.EffectiveAgeRating, true));
+    }
+
+    /// <summary>Every active user except the sender who can see the title, by name.</summary>
+    public async Task<IReadOnlyList<RecommendationRecipientView>> RecipientsAsync(ItemViewer sender, RecommendationTarget target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        ArgumentNullException.ThrowIfNull(target);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var eligible = await EligibleAsync(db, sender.UserId, target, cancellationToken).ConfigureAwait(false);
+        var open = await OpenFromAsync(db, sender.UserId, target, cancellationToken).ConfigureAwait(false);
+        return [.. eligible.Values.OrderBy(r => r.NameKey, StringComparer.Ordinal).ThenBy(r => r.Id)
+            .Select(r => new RecommendationRecipientView(new UserBrief(r.Id, r.Name, avatars.For(r.Id, r.AvatarFile)), open.Contains(r.Id)))];
+    }
+
+    /// <summary>
+    /// Recommends the title to every listed user. The note is trimmed (empty = none, at most
+    /// <see cref="Recommendation.MaxNoteLength"/>), 1 to <see cref="MaxRecipients"/> distinct users. A user who cannot see the
+    /// title, the sender and unknown users get <c>recommendation.recipient_invalid</c>, an open earlier recommendation
+    /// <c>recommendation.duplicate</c>; each new one notifies its recipient (dedupe <c>rec:&lt;id&gt;</c>).
+    /// </summary>
+    public async Task<SocialResult<RecommendationSendView>> SendAsync(ItemViewer sender, RecommendationTarget target, IReadOnlyList<Guid>? userIds, string? note,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        ArgumentNullException.ThrowIfNull(target);
+        var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed is { Length: > Recommendation.MaxNoteLength })
+            return SocialResult<RecommendationSendView>.Fail(400, SocialErrors.RecommendationNoteInvalid, $"The note holds at most {Recommendation.MaxNoteLength} characters.");
+        var recipients = userIds?.Distinct().ToList() ?? [];
+        if (recipients.Count is 0 or > MaxRecipients)
+            return SocialResult<RecommendationSendView>.Fail(400, SocialErrors.RecommendationTargetsInvalid, $"Recommend to 1 to {MaxRecipients} users.");
+
+        Dictionary<Guid, Candidate> eligible;
+        string senderName;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            eligible = await EligibleAsync(db, sender.UserId, target, cancellationToken).ConfigureAwait(false);
+            senderName = await db.Users.AsNoTracking().Where(u => u.Id == sender.UserId).Select(u => u.Name).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                ?? string.Empty;
+        }
+
+        var results = new List<RecommendationSendResult>();
+        foreach (var userId in recipients)
+        {
+            if (!eligible.TryGetValue(userId, out var candidate))
+            {
+                results.Add(new RecommendationSendResult(userId, SocialErrors.RecommendationRecipientInvalid, null));
+                continue;
+            }
+            var created = await InsertAsync(sender.UserId, userId, target, trimmed, cancellationToken).ConfigureAwait(false);
+            if (created is null)
+            {
+                results.Add(new RecommendationSendResult(userId, SocialErrors.RecommendationDuplicate, null));
+                continue;
+            }
+            await notifications.PublishAsync(new NotificationDraft(
+                userId,
+                NotificationKinds.Recommendation,
+                $"rec:{created.Id:D}",
+                new JsonObject
+                {
+                    [RecommendationPayloadKeys.RecommendationId] = created.Id.ToString("D"),
+                    [RecommendationPayloadKeys.FromUserId] = sender.UserId.ToString("D"),
+                    [RecommendationPayloadKeys.FromName] = senderName,
+                    [RecommendationPayloadKeys.Title] = target.Title.Length > MaxPayloadTitle ? target.Title[..MaxPayloadTitle] : target.Title,
+                },
+                TargetItemId: candidate.ItemId,
+                TargetLibraryId: null,
+                TargetKind: target.Kind,
+                TargetTmdbId: target.TmdbId,
+                TargetAgeRating: target.AgeRating), cancellationToken).ConfigureAwait(false);
+            results.Add(new RecommendationSendResult(userId, null, created.Id));
+        }
+        return SocialResult<RecommendationSendView>.Ok(new RecommendationSendView(results));
+    }
+
+    /// <summary>
+    /// The viewer's open recommendations the viewer can still see, newest first (at most <see cref="MaxListed"/>): a title
+    /// with a visible library item resolves to it; one sent from a library item is hidden without one, a Discover title is
+    /// shown within the viewer's age rating. With
+    /// <paramref name="libraryId"/> only titles whose visible item stands in that library.
+    /// </summary>
+    public async Task<IReadOnlyList<RecommendationEntry>> ListAsync(ItemViewer viewer, Guid? libraryId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await db.Recommendations.AsNoTracking().Where(r => r.ToUserId == viewer.UserId && r.DismissedAt == null)
+            .Join(db.Users.AsNoTracking(), r => r.FromUserId, u => u.Id, (r, u) => new { Row = r, u.Name, u.AvatarFile })
+            .OrderByDescending(r => r.Row.CreatedAt).ThenByDescending(r => r.Row.Id).Take(MaxScanned)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var local = await VisibleTitlesAsync(db, viewer, [.. rows.Select(r => (r.Row.Kind, r.Row.TmdbId))], cancellationToken).ConfigureAwait(false);
+
+        var result = new List<RecommendationEntry>();
+        foreach (var row in rows)
+        {
+            var items = local.GetValueOrDefault((row.Row.Kind, row.Row.TmdbId)) ?? [];
+            Guid? itemId;
+            if (libraryId is { } library)
+            {
+                var inLibrary = items.FirstOrDefault(i => i.LibraryId == library);
+                if (inLibrary.Id == Guid.Empty)
+                    continue;
+                itemId = inLibrary.Id;
+            }
+            else if (items.Count > 0)
+            {
+                itemId = items[0].Id;
+            }
+            else if (!row.Row.FromShelf && (viewer.IsAdmin || viewer.AllowsRating(row.Row.AgeRating)))
+            {
+                itemId = null;
+            }
+            else
+            {
+                continue;
+            }
+            result.Add(new RecommendationEntry(row.Row.Id, new UserBrief(row.Row.FromUserId, row.Name, avatars.For(row.Row.FromUserId, row.AvatarFile)),
+                row.Row.Note, row.Row.CreatedAt, row.Row.Kind, row.Row.TmdbId, itemId));
+            if (result.Count == MaxListed)
+                break;
+        }
+        return result;
+    }
+
+    /// <summary>Dismisses an own recommendation (again is fine); <c>false</c> = unknown or foreign.</summary>
+    public async Task<bool> DismissAsync(Guid userId, Guid recommendationId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (!await db.Recommendations.AnyAsync(r => r.Id == recommendationId && r.ToUserId == userId, cancellationToken).ConfigureAwait(false))
+            return false;
+        var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
+        await db.Recommendations.Where(r => r.Id == recommendationId && r.ToUserId == userId && r.DismissedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.DismissedAt, now), cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary><c>null</c> = an open recommendation of this sender, recipient and title exists (also one inserted in parallel).</summary>
+    private async Task<Recommendation?> InsertAsync(Guid fromUserId, Guid toUserId, RecommendationTarget target, string? note, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (await OpenExistsAsync(db, fromUserId, toUserId, target, cancellationToken).ConfigureAwait(false))
+            return null;
+        var row = new Recommendation
+        {
+            FromUserId = fromUserId,
+            ToUserId = toUserId,
+            Kind = target.Kind,
+            TmdbId = target.TmdbId,
+            Note = note,
+            AgeRating = target.AgeRating,
+            FromShelf = target.OnShelf,
+            CreatedAt = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow()),
+        };
+        db.Recommendations.Add(row);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return row;
+        }
+        catch (DbUpdateException)
+        {
+            await using var check = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            if (await OpenExistsAsync(check, fromUserId, toUserId, target, cancellationToken).ConfigureAwait(false))
+                return null;
+            throw;
+        }
+    }
+
+    private static Task<bool> OpenExistsAsync(SnugshelfDbContext db, Guid fromUserId, Guid toUserId, RecommendationTarget target, CancellationToken cancellationToken) =>
+        db.Recommendations.AnyAsync(r => r.FromUserId == fromUserId && r.ToUserId == toUserId && r.Kind == target.Kind && r.TmdbId == target.TmdbId
+            && r.DismissedAt == null, cancellationToken);
+
+    private static async Task<HashSet<Guid>> OpenFromAsync(SnugshelfDbContext db, Guid fromUserId, RecommendationTarget target, CancellationToken cancellationToken) =>
+        [.. await db.Recommendations.AsNoTracking()
+            .Where(r => r.FromUserId == fromUserId && r.Kind == target.Kind && r.TmdbId == target.TmdbId && r.DismissedAt == null)
+            .Select(r => r.ToUserId).ToListAsync(cancellationToken).ConfigureAwait(false)];
+
+    private sealed record Candidate(Guid Id, string Name, string NameKey, string? AvatarFile, Guid? ItemId);
+
+    /// <summary>Active users except the sender who can see the target, with the library item each one sees (when any).</summary>
+    private async Task<Dictionary<Guid, Candidate>> EligibleAsync(SnugshelfDbContext db, Guid senderId, RecommendationTarget target, CancellationToken cancellationToken)
+    {
+        var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem && !u.Disabled && u.Id != senderId)
+            .Select(u => new { u.Id, u.Name, u.NameKey, u.AvatarFile }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var itemKind = target.Kind == DiscoverKind.Movie ? ItemKind.Movie : ItemKind.Show;
+        var tmdbId = target.TmdbId;
+        // The system view (every library not being deleted); each user's own view is applied in memory below.
+        var items = await db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty))
+            .Where(i => i.ParentId == null && i.Kind == itemKind && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == "tmdb" && e.Value == tmdbId))
+            .OrderBy(i => i.Id).Select(i => new { i.Id, i.LibraryId, i.EffectiveAgeRating })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var result = new Dictionary<Guid, Candidate>();
+        foreach (var user in users)
+        {
+            if (await visibility.GetViewerAsync(user.Id, cancellationToken).ConfigureAwait(false) is not { } viewer)
+                continue;
+            var seen = items.FirstOrDefault(i => viewer.CanSee(i.LibraryId, i.EffectiveAgeRating));
+            var canSee = target.OnShelf ? seen is not null : viewer.IsAdmin || viewer.AllowsRating(target.AgeRating);
+            if (canSee)
+                result[user.Id] = new Candidate(user.Id, user.Name, user.NameKey, user.AvatarFile, seen?.Id);
+        }
+        return result;
+    }
+
+    /// <summary>Per (kind, TMDB id) the top-level movies and shows the viewer sees, by id.</summary>
+    private static async Task<Dictionary<(DiscoverKind, string), List<(Guid Id, Guid LibraryId)>>> VisibleTitlesAsync(SnugshelfDbContext db, ItemViewer viewer,
+        IReadOnlyList<(DiscoverKind Kind, string TmdbId)> titles, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<(DiscoverKind, string), List<(Guid, Guid)>>();
+        var tmdbIds = titles.Select(t => t.TmdbId).Distinct(StringComparer.Ordinal).ToList();
+        if (tmdbIds.Count == 0)
+            return result;
+        var rows = await db.VisibleItemsFor(viewer).Where(i => i.ParentId == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show))
+            .Join(db.ExternalIds.Where(e => e.Provider == "tmdb" && tmdbIds.Contains(e.Value)), i => i.Id, e => e.ItemId,
+                (i, e) => new { i.Id, i.Kind, i.LibraryId, e.Value })
+            .OrderBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var row in rows)
+        {
+            var key = (row.Kind == ItemKind.Movie ? DiscoverKind.Movie : DiscoverKind.Show, row.Value);
+            if (!result.TryGetValue(key, out var list))
+                result[key] = list = [];
+            list.Add((row.Id, row.LibraryId));
+        }
+        return result;
+    }
+}

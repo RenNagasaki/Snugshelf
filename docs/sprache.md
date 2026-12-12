@@ -25,36 +25,95 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 - Destructive things are not played down: `löschen`, `abmelden`, `Server neu starten`. `Herausnehmen` only where nothing is deleted.
 - If a shelf term is ambiguous, the clear word applies.
 - A label that joins a state and the action of a toggle separates them with a spaced en dash (`Behalten bis 31.12.2026 – nicht mehr behalten`), as the other sentence breaks in the locales do (D154).
-- **Icon buttons (D153).** An action shows only an icon when its symbol is unambiguous and it either repeats (one per
-  row, card or panel, or a pair like previous/next) or is a one-off control with a universal symbol (close, menu,
-  load more, download, copy). The text stays the accessible name and is the tooltip, word for word (verb plus object
-  for new names, e.g. `Filme bearbeiten` in the libraries table; existing names stay as they are, e.g. `Löschen` in the users
-  table). One meaning per symbol:
+- **Icon buttons (D153, tightened by Feedback I T15).** A control shows only an icon (`IconButton`, `IconLink`, for a
+  file choice `IconFileInput`) unless its action has no universally self-explanatory icon. The text stays the
+  accessible name and is the tooltip, word for word (verb plus object for new names, e.g. `Filme bearbeiten`;
+  existing names stay as they are, e.g. `Löschen` in the users table). Apply the first rule that matches:
+
+  1. Content rather than an action (title, name, channel, card, thumbnail, avatar, an option value of a segmented
+     choice, chip or menu, a search result row): outside the rule, as is.
+  2. The confirm step of a two-step action (`Ja, löschen`, `{name} endgültig löschen`): text.
+  3. A symbol in the table below has exactly this meaning: that icon.
+  4. Closes or cancels a dialog, form, panel or confirm step: `cross`. Declines a request, a device or a run: `ban`.
+  5. Creates a new object or adds a row or entry: `plus`. Accepts (approve, confirm, apply, done, take a candidate):
+     `check`. Stores a form as it is: `save`. Reloads, refreshes or retries: `refresh`. Reverts to a saved or earlier
+     state: `restore`. Expands or collapses an inline panel or list: `chevronDown` / `chevronUp` with
+     `aria-expanded`. Navigates back to the parent page: `back` (link). Searches or looks up: `search`. Exports or
+     imports a file: `download` / `upload`.
+  6. Two different actions of the same kind sit side by side: text.
+  7. The visible text shows a current value the user needs (player `Qualität: 1080p`): text.
+  8. Otherwise (domain verbs, role and account changes, first-run and sign-in steps, `Anfragen`): text.
+
+  One meaning per symbol (`cross` never deletes, `ban` only declines, `play` only starts playback, `previous` /
+  `next` only page, `back` only navigates back):
 
   | Symbol | Meaning |
   |---|---|
-  | `edit` | edit |
-  | `trash` | delete for good (first step of the two-step delete) |
-  | `cross` | take out of a list (`Herausnehmen`), remove from a field, decline, close |
-  | `up` / `down` | move |
-  | `previous` / `next` | page, image, carousel, time window |
-  | `refresh` | refresh or retry in a row |
-  | `lock` / `unlock` | lock, unlock |
-  | `restore` | restore |
-  | `chevronDown` / `chevronUp` | show more, load more / show less |
-  | `check` | approve |
-  | `stop` | stop playback |
-  | `download`, `copy`, `menu` | download, copy, open the menu |
+  | `airplay` | open the system AirPlay picker (drawn in the app's icon style, never Apple's artwork) |
+  | `archive` | archive (first step) |
+  | `back` | navigate back to the parent page |
+  | `ban` | decline (a request, a device sign-in, a cleanup run) |
+  | `bell` | open the notifications |
+  | `bookmark` | to-watch shelf |
   | `calendar` | schedule |
-  | `pause` / `play` | pause or resume the carousel |
-  | `details` | open the detail page of the shown title (home carousel, D154) |
-  | `shuffle` | draw a new random selection (home carousel, D154) |
+  | `check` | accept: approve, confirm, apply, done, mark read, take a candidate, watched |
+  | `checkAll` | mark everything read |
+  | `chevronDown` / `chevronUp` | show more, load more, open an inline panel / show less, close it |
+  | `collection` | add to a collection |
+  | `comment` | reviews (reserved) |
+  | `copy` | copy |
+  | `cross` | close, cancel, take out of a list (`Herausnehmen`), remove from a field, hide a recommendation |
+  | `details` | open the detail page of the shown title |
+  | `dice` | surprise me |
+  | `download` | download, export |
+  | `edit` | edit, change the current choice (source, output device) |
+  | `filter` | filter (reserved) |
+  | `grip` | drag handle |
+  | `heart` | top shelf |
+  | `keep` | keep |
+  | `list` | show the channel list |
+  | `lock` / `unlock` | lock, unlock a field or the admin lock |
+  | `menu` | open the menu |
+  | `next` / `previous` | page, image, carousel, time window |
+  | `pause` / `play` | pause / start or resume playback (titles, carousel rotation) |
+  | `person` | person or profile (reserved) |
+  | `playlist` | add to a playlist, the queue |
+  | `plus` | create a new object, add a row or entry, follow a channel |
+  | `refresh` | reload, refresh, retry |
+  | `restore` | restore, discard unsaved changes, reset |
+  | `save` | store the form as it is |
+  | `search` | search, look up |
+  | `select` | start selecting several titles |
+  | `send` | recommend |
+  | `shield` | protect (admin lock) |
+  | `shuffle` | draw a new random selection |
+  | `sliders` | manage channels |
+  | `speaker` | audio output device (reserved) |
+  | `start` | jump to the start of the program |
+  | `stop` | stop playback |
+  | `trash` | delete for good (first step of the two-step delete) |
+  | `up` / `down` | move |
+  | `upload` | import a file, choose a picture |
 
-  A button keeps its text when it is the primary action of a page or dialog (Play, Resume, Request, Play all),
-  submits or cancels a form (Save, Cancel), creates a new object (Add library, New rule), cancels a pending state,
-  confirms a step (`Ja, löschen`), sits inside a notice or alert (Reload, Try again), is a disclosure toggle with a
-  changing verb (Manage/Close) unless both states have their own unambiguous symbol (lock/unlock, pause/play,
-  more/less), or has no unambiguous symbol (Scan, Arm, Revoke, Make admin).
+  Keep text (no universally self-explanatory icon):
+
+  | Control | Reason |
+  |---|---|
+  | Confirm steps (`Ja, löschen`, `Ja, entfernen`, `Anfrage ablehnen`, `Neuen Server bestätigen`, `Ja, die Historie ist vollständig`, ...) | the step states the consequence |
+  | `Bedingung zu {group} hinzufügen` / `Gruppe zu {group} hinzufügen` (cleanup rule) | two additions side by side |
+  | `Clientschlüssel entfernen` / `API-Key entfernen` (YouTube settings) | two removals side by side |
+  | `Scharf schalten`, `Zurück in den Probelauf`, `Jetzt ausführen`, `Aufgabe starten`, `Import starten`, `Probelauf starten`, `Testen und hinzufügen`, `Reaktivieren`, `Sendeplan zurücksetzen` | domain verbs; `play` means playback |
+  | `Scannen`, `Vorschaubilder erzeugen`, `Korrigieren` (fix match), `Stattdessen eine ID eingeben`, `Bewusst ohne Treffer`, `Manuelle Zuordnung lösen` | domain verbs, no symbol |
+  | `Verbindung testen`, `Secret erneuern`, `Widerrufen`, `Reset-Code` | no universal symbol |
+  | `Sperren` / `Entsperren`, `Zum Admin machen` / `Zum Benutzer machen`, `Als neuen Benutzer einladen` / `Erneut einladen` | role and account changes |
+  | `Anmelden`, `Admin anlegen`, `Weiter`, `Konto anlegen`, `Passwort setzen`, `Passwort ändern`, `Bei Plex anmelden`, `Erneut anmelden`, `Von Plex abmelden`, `Abmelden`, `Abmelden auf allen Geräten` | sign-in, first-run and sign-out steps |
+  | `Anfragen` and the request menu entry `Eigene` | no universal request symbol |
+  | `Für alle Geräte veröffentlichen` (appearance) | no universal publish symbol |
+  | `Aus YouTube übernehmen` | imports subscriptions from an account, not a file |
+  | `{{count}} Kanälen folgen` (YouTube import) | the count matters before the click |
+  | `Keine Vor-Historie für {library} bestätigen`, `Lese-Lücken bestätigen`, `Eindeutige Vorschläge der Auswahl bestätigen`, `Auswahl als ohne Treffer markieren` | attestations and conditions; `check` would read as approve |
+  | `Aus Vorlage: {name}`, `Füllmaterial-Vorlagen`, `Tags für Füllmaterial`, `Audiospur` (per title), `Anderer Titel`, `Andere Serie`, `Jetzt` (guide), `Zurück zu Live`, `Stöbern gehen` (empty state) | names, sub-pages or a jump without a universal symbol |
+  | Player `Qualität: {quality}` | shows the current value |
 
 ## Glossary
 
@@ -64,7 +123,18 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Bibliothek | the same in administration (create, folders, scan) | Regal (in administration) |
 | Fach | a building block of the home page | Modul, Widget, Kachel |
 | `Fächer` | settings page for showing and hiding the sections of the home page (D154: in Settings, no header button) | Startseite anpassen, Module, `Regal umräumen` |
-| Für dich | the home page `/` in the sidebar | Start, Startseite (as a link name) |
+| `Für dich` | the page `/` (the home page): sidebar entry, page title and every mention in texts and docs (D155) | Start, Startseite (`Start` is only the library tab) |
+| Regale | heading of the main list of the sidebar; the pencil `Seitenleiste anpassen` sits at the end of its row (D155) | Bibliotheken, Navigation, `Menü` |
+| Start (library tab) | first tab of a library (`/library/$id`): its blocks of `Für dich` (carousel, Griffbereit, `Frisch eingeräumt`, `Nächste Folge`, `Bald gelöscht`) plus `Ungesehen` and `Überrasch mich`; never the page `/` | Startseite, `Übersicht` |
+| `Stöbern` (library tab) | tab `/library/$id/browse`: the `Stöbern` lists of the library's area (movies, shows, anime) | Entdecken, Discover |
+| Regal (library tab) | tab `/library/$id/shelf`: the library's recommendations on top, the grid with its filters below | Raster, Alle Titel, Bibliothek |
+| Kollektion / Kollektionen | a set of titles of one library, also the library tab: `Automatisch` (TMDB or NFO), `Von Hand` or `Smart` (a saved filter), `Für alle` (created by admins) or `Nur für dich` | Collection, Sammlung, Set, Liste |
+| `Überrasch mich` | block on `Für dich` and the library Start tab that opens a random title matching its filters (button `Los`) | Zufall, Zufallstitel, `Würfeln` |
+| Ungesehen | titles the user has not watched: row on the library Start tab, grid filter, `Nur Ungesehenes` | Ungeschaut, Neu |
+| `Aktuelle Season` | `Stöbern` list of anime libraries: the anime of the current season | Aktuelle Staffel (a `Staffel` belongs to one series), Saison |
+| Benachrichtigungen | the bell next to the profile, its panel and the settings section that switches each kind; `Hinweise` stay the admin notices | Mitteilungen, Hinweise, Nachrichten |
+| Empfehlung / `Empfehlen` | a title one user recommends to others, with an optional note; block `Empfohlen für dich` | Tipp, Vorschlag; not `Steht gleich daneben` (similar titles) |
+| Rezension | a user's text about a movie or series, shown with the author's stars | Kritik, Review, Kommentar |
 | Seitenleiste anpassen | pencil button of the sidebar, opens the reorder mode (D150) | Navigation bearbeiten, Menü sortieren |
 | Merkregal | own watchlist | Merkliste, Watchlist |
 | Lieblingsregal | own favorites | Favoriten, Favorit |
@@ -137,9 +207,9 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 Same image, same limits, brief and friendly, without "Please". Administration stays technical
 (Library, Scan, Metadata, User, Unmatched, Fix match). E2E searches for English texts: new names should not contain another
 link or button name as a substring (otherwise the test searches with `exact: true`).
-Icon buttons follow the rule in "Limits" (D153): the English name is the tooltip, word for word, verb plus object for
-new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, so E2E selectors do not change.
-`Take out` (cross) is not `Delete` (trash).
+Icon buttons follow the rule in "Limits" (D153, T15): the English name is the tooltip, word for word, verb plus object
+for new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, so E2E selectors do not change.
+`Take out` (cross) is not `Delete` (trash), `Cancel` (cross) is not `Decline` (ban).
 
 | German | English | Do not use |
 |---|---|---|
@@ -168,7 +238,18 @@ new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, so E2
 | Programmübersicht | Guide | EPG, TV listings |
 | Senderliste | Channel list | Channels overview |
 | Sender verwalten | Manage channels | |
-| Für dich | For you | Home, Start |
+| Für dich | For you | Home, Start, Home page (as a name) |
+| Regale (sidebar heading) | Shelves | Libraries, Navigation |
+| Start (library tab) | Start | Home, Overview |
+| `Stöbern` (library tab) | Browse | Discover |
+| Regal (library tab) | Shelf | Grid, All titles |
+| Kollektion / Kollektionen | collection / Collections (`Automatic`, `Hand-picked`, `Smart`, `For everyone`, `Only for you`) | set, list |
+| `Überrasch mich` | Surprise me (button `Go`) | Random, Shuffle |
+| Ungesehen | Unwatched (`Only unwatched`) | Unseen, New |
+| `Aktuelle Season` | Current season | Current series |
+| Benachrichtigungen | Notifications | Alerts, Messages, Notices (admin) |
+| Empfehlung / `Empfohlen für dich` | recommendation / Recommended for you (button `Recommend`) | suggestion, tip |
+| Rezension | review | comment, critique |
 | Seitenleiste anpassen | Customize sidebar | Edit menu |
 | Sendeplan | schedule | |
 | Sendungen (live player list) | Programs | Schedule |

@@ -53,9 +53,7 @@ function Suggestion({ id, disabled, onPick }: { readonly id: string; readonly di
   return (
     <li>
       <span>{name}</span>{' '}
-      <button type="button" disabled={disabled} aria-label={t('admin.import.items.confirmFor', { name })} onClick={() => { onPick(id); }}>
-        {t('admin.import.items.confirm')}
-      </button>
+      <IconButton icon="check" label={t('admin.import.items.confirmFor', { name })} disabled={disabled} onClick={() => { onPick(id); }} />
     </li>
   );
 }
@@ -119,7 +117,7 @@ function MatchPanel({
           <label htmlFor={searchId}>{t('admin.import.items.searchLabel')}</label>
           <input id={searchId} type="search" value={draft} minLength={2} maxLength={100} onChange={(e) => { setDraft(e.target.value); }} />
         </div>
-        <button type="submit">{t('admin.import.items.searchSubmit')}</button>
+        <IconButton icon="search" label={t('admin.import.items.searchSubmit')} submit />
       </form>
       <ErrorText error={search.error} />
       {search.data !== undefined && results.length === 0 && <p>{t('admin.import.items.noResults')}</p>}
@@ -130,9 +128,7 @@ function MatchPanel({
             return (
               <li key={r.id}>
                 <span>{result}</span>{' '}
-                <button type="button" disabled={busy} aria-label={t('admin.import.items.assignFor', { name: result })} onClick={() => { onAssign(r.id); }}>
-                  {t('admin.import.items.assign')}
-                </button>
+                <IconButton icon="check" label={t('admin.import.items.assignFor', { name: result })} disabled={busy} onClick={() => { onAssign(r.id); }} />
               </li>
             );
           })}
@@ -334,14 +330,7 @@ export function SourceItems({ source }: { readonly source: ImportSourceView }) {
                     <StatusCell row={row} error={entryErrors.get(row.id)} />
                     <td>{row.suggestions.length}</td>
                     <td className="actions">
-                      <button
-                        type="button"
-                        aria-expanded={row.id === open}
-                        aria-label={t(row.id === open ? 'admin.import.items.closeFor' : 'admin.import.items.matchFor', { name })}
-                        onClick={() => { setOpen(row.id === open ? null : row.id); }}
-                      >
-                        {row.id === open ? t('admin.import.items.closePanel') : t('admin.import.items.match')}
-                      </button>
+                      <IconButton icon={row.id === open ? 'chevronUp' : 'chevronDown'} label={t(row.id === open ? 'admin.import.items.closeFor' : 'admin.import.items.matchFor', { name })} aria-expanded={row.id === open} onClick={() => { setOpen(row.id === open ? null : row.id); }} />
                     </td>
                   </tr>
                 );
@@ -349,9 +338,7 @@ export function SourceItems({ source }: { readonly source: ImportSourceView }) {
             </tbody>
           </table>
           {list.hasNextPage && (
-            <button type="button" disabled={list.isFetchingNextPage} onClick={() => { void list.fetchNextPage(); }}>
-              {t('admin.import.items.more')}
-            </button>
+            <IconButton icon="chevronDown" label={t('admin.import.items.more')} disabled={list.isFetchingNextPage} onClick={() => { void list.fetchNextPage(); }} />
           )}
         </>
       )}

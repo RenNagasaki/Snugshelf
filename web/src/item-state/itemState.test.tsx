@@ -1,3 +1,4 @@
+import { itemSlotProps } from '../item/slots';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -48,7 +49,7 @@ function services(fetch: (request: Request) => Promise<Response>, auth: AuthStat
 
 const signedIn: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
-const detail = { id: 'item-1', kind: 'movie', title: 'Big Buck Bunny', userState: state } as unknown as ItemDetail;
+const detail = { id: 'item-1', kind: 'movie', title: 'Big Buck Bunny', externalIds: {}, userState: state } as unknown as ItemDetail;
 
 /** Rendert die Knöpfe mit dem Item aus dem Cache, damit die optimistische Anzeige sichtbar wird. */
 function renderDetail(fetch: (request: Request) => Promise<Response>, auth: AuthState = signedIn) {
@@ -56,7 +57,7 @@ function renderDetail(fetch: (request: Request) => Promise<Response>, auth: Auth
   client.setQueryData(itemKeys.detail('item-1'), detail);
   function FromCache() {
     const item = useQuery({ queryKey: itemKeys.detail('item-1'), queryFn: () => detail });
-    return item.data === undefined ? null : <ItemStateActions item={item.data} />;
+    return item.data === undefined ? null : <ItemStateActions {...itemSlotProps(item.data)} />;
   }
   render(
     <ServicesProvider services={services(fetch, auth)}>

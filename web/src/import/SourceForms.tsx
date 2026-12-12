@@ -71,9 +71,7 @@ export function SourceCreateForm({ onDone }: { readonly onDone: (created: Import
         <button type="submit" disabled={create.isPending}>
           {t('admin.import.createSubmit')}
         </button>
-        <button type="button" onClick={() => { onDone(null); }}>
-          {t('actions.cancel')}
-        </button>
+        <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { onDone(null); }} />
       </div>
     </form>
   );
@@ -97,9 +95,7 @@ function MappingRows({ rows, onChange }: { readonly rows: readonly MappingDraft[
           <IconButton icon="cross" tipAlign="end" label={t('admin.import.mappingRemove', { n: index + 1 })} onClick={() => { onChange(rows.filter((_, i) => i !== index)); }} />
         </div>
       ))}
-      <button type="button" onClick={() => { onChange([...rows, { from: '', to: '' }]); }}>
-        {t('admin.import.mappingAdd')}
-      </button>
+      <IconButton icon="plus" label={t('admin.import.mappingAdd')} onClick={() => { onChange([...rows, { from: '', to: '' }]); }} />
     </fieldset>
   );
 }
@@ -245,9 +241,7 @@ export function SourceSettings({ source, onSaved }: { readonly source: ImportSou
             {test.data?.instanceMatches === false && <span className="error">{t('admin.import.instanceChanged')}</span>}
           </div>
           <ErrorText error={test.error} />
-          <button type="button" onClick={() => void test.refetch()} disabled={test.isFetching}>
-            {t('admin.import.test')}
-          </button>
+          <IconButton icon="refresh" label={t('admin.import.test')} onClick={() => void test.refetch()} disabled={test.isFetching} />
           <Field label={t('admin.import.name')} value={draft.name} required onChange={(e) => { set({ name: e.target.value }); }} />
           <Field label={t('admin.import.url')} value={draft.url} required type="url" onChange={(e) => { set({ url: e.target.value }); }} />
           <Field label={t('admin.import.token')} value={draft.token} type="password" autoComplete="off" onChange={(e) => { set({ token: e.target.value }); }} />
@@ -295,15 +289,11 @@ export function SourceSettings({ source, onSaved }: { readonly source: ImportSou
           <button type="button" className="danger" onClick={() => { save.mutate(true); }}>
             {t('admin.import.acceptNewInstance')}
           </button>
-          <button type="button" onClick={() => { setMismatch(false); }}>
-            {t('actions.cancel')}
-          </button>
+          <IconButton icon="cross" label={t('actions.cancel')} onClick={() => { setMismatch(false); }} />
         </div>
       )}
       <div className="actions">
-        <button type="submit" disabled={save.isPending}>
-          {t('admin.import.save')}
-        </button>
+        <IconButton icon="save" label={t('admin.import.save')} submit disabled={save.isPending} />
       </div>
     </form>
   );

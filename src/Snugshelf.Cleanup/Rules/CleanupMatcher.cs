@@ -7,6 +7,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
+using Snugshelf.Data.Collections;
 
 namespace Snugshelf.Cleanup.Rules;
 
@@ -26,7 +27,9 @@ public sealed record CleanupEvaluated(CleanupUnit Unit, CleanupVerdict Verdict)
 /// <c>ItemVisibilityTests</c>), die Sicht je User kommt aus <see cref="IItemVisibilityCache"/>, nie je User eine Abfrage
 /// auf die Items. Abfragen wachsen mit der Zahl der Batches, nicht der Items (Lasttest). *arr (D145): one ownership snapshot
 /// per kind and call (movie and show monitored from its bulk call), Episoden über <c>GetEpisodesAsync</c>
-/// einmal je Serie, Staffeln über <c>GetMonitoredAsync</c> einmal je Instanz und Batch (Re-Review R-M5).
+/// einmal je Serie, Staffeln über <c>GetMonitoredAsync</c> einmal je Instanz und Batch (Re-Review R-M5). The
+/// <c>collection</c> condition (D155 (s)) sees TMDB/NFO and shared collections, never personal ones; shared smart
+/// collections named in the rule are evaluated once per call through <see cref="ISmartCollectionMembership"/>.
 /// </summary>
 public sealed class CleanupMatcher(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -38,7 +41,8 @@ public sealed class CleanupMatcher(
     ArrDependentRules arrRules,
     ILibraryVolumes volumes,
     SnugshelfSettings settings,
-    TimeProvider time) : ICleanupMatcher
+    TimeProvider time,
+    ISmartCollectionMembership smartCollections) : ICleanupMatcher
 {
     /// <summary>Einheiten je Batch der obersten Abfrage, zugleich Blockgröße jeder <c>Contains</c>-Liste (SQLite-Variablen).</summary>
     public const int BatchSize = 500;
@@ -95,11 +99,14 @@ public sealed class CleanupMatcher(
         var context = new CleanupEvaluationContext(rule, shape.Conditions, users, now, free);
         var active = sessions.Snapshot().Where(s => s.State == SessionState.Active).Select(s => s.ItemId).ToHashSet();
         var arrLookup = fields.Contains(CleanupConditionFields.InArrMonitored) ? new ArrLookup(ownership, arr, kindByLibrary) : null;
+        var smart = fields.Contains(CleanupConditionFields.Collection)
+            ? await SmartMembersAsync(db, shape.Conditions, liveLibraries, cancellationToken).ConfigureAwait(false)
+            : null;
 
         var result = new List<CleanupEvaluated>();
         await foreach (var batch in UnitBatchesAsync(db, rule.Scope, liveLibraries, itemIds, cancellationToken).ConfigureAwait(false))
         {
-            var loaded = await LoadBatchAsync(db, rule.Scope, batch, fields, users, now, rule.ActivePlaybackDays, cancellationToken).ConfigureAwait(false);
+            var loaded = await LoadBatchAsync(db, rule.Scope, batch, fields, users, now, rule.ActivePlaybackDays, smart, cancellationToken).ConfigureAwait(false);
             var keepExceptions = await keeps.FindAsync(db, [.. loaded.Units.Select(u => u.Item.Id).Distinct()], now, cancellationToken).ConfigureAwait(false);
             var arrStates = arrLookup is null
                 ? null
@@ -199,8 +206,44 @@ public sealed class CleanupMatcher(
         IReadOnlySet<Guid> Recent,
         IReadOnlyDictionary<Guid, ItemRow> Rows);
 
+    /// <summary>
+    /// Members of the shared smart collections of <paramref name="libraryIds"/> whose name a <c>collection</c> condition
+    /// names, as item id to the name keys (D155 (s)). Personal collections never take part.
+    /// </summary>
+    private async Task<Dictionary<Guid, HashSet<string>>> SmartMembersAsync(SnugshelfDbContext db, CleanupConditionNode conditions, List<Guid> libraryIds,
+        CancellationToken cancellationToken)
+    {
+        var keys = CollectionKeys(conditions).Distinct(StringComparer.Ordinal).ToList();
+        var result = new Dictionary<Guid, HashSet<string>>();
+        if (keys.Count == 0)
+            return result;
+        var named = await db.Collections.AsNoTracking()
+            .Where(c => c.Kind == CollectionKind.Smart && c.OwnerUserId == null && c.LibraryId != null && libraryIds.Contains(c.LibraryId.Value) && keys.Contains(c.NameKey))
+            .Select(c => new { c.Id, c.NameKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var collection in named)
+        {
+            foreach (var itemId in await smartCollections.MemberItemIdsAsync(db, collection.Id, cancellationToken).ConfigureAwait(false))
+            {
+                if (!result.TryGetValue(itemId, out var set))
+                    result[itemId] = set = new HashSet<string>(StringComparer.Ordinal);
+                set.Add(collection.NameKey);
+            }
+        }
+        return result;
+    }
+
+    private static IEnumerable<string> CollectionKeys(CleanupConditionNode node)
+    {
+        if (node.Children is { } children)
+            return children.SelectMany(CollectionKeys);
+        if (node.Field != CleanupConditionFields.Collection || node.Value is not { ValueKind: System.Text.Json.JsonValueKind.Array } value)
+            return [];
+        return [.. value.EnumerateArray().Where(e => e.ValueKind == System.Text.Json.JsonValueKind.String).Select(e => TextKeys.NameKey(e.GetString()!))];
+    }
+
     private static async Task<Batch> LoadBatchAsync(SnugshelfDbContext db, CleanupScope scope, List<ItemRow> unitRows, HashSet<string> fields,
-        IReadOnlyList<CleanupCountedUser> users, DateTimeOffset now, int activePlaybackDays, CancellationToken cancellationToken)
+        IReadOnlyList<CleanupCountedUser> users, DateTimeOffset now, int activePlaybackDays, Dictionary<Guid, HashSet<string>>? smart,
+        CancellationToken cancellationToken)
     {
         var rows = unitRows.ToDictionary(r => r.Id);
         // Vorfahren (Staffel → Serie), höchstens zwei Ebenen.
@@ -258,8 +301,24 @@ public sealed class CleanupMatcher(
             ? await NamesAsync(named, ids => from l in db.ItemTags where ids.Contains(l.ItemId) join t in db.Tags on l.TagId equals t.Id select new NameRow(l.ItemId, t.NameKey), cancellationToken).ConfigureAwait(false)
             : null;
         var collections = fields.Contains(CleanupConditionFields.Collection)
-            ? await NamesAsync(named, ids => from l in db.ItemCollections where ids.Contains(l.ItemId) join c in db.Collections on l.CollectionId equals c.Id select new NameRow(l.ItemId, c.NameKey), cancellationToken).ConfigureAwait(false)
+            ? await NamesAsync(named, ids => from l in db.ItemCollections
+                                             where ids.Contains(l.ItemId)
+                                             join c in db.Collections on l.CollectionId equals c.Id
+                                             where c.Kind == CollectionKind.Tmdb || c.OwnerUserId == null
+                                             select new NameRow(l.ItemId, c.NameKey), cancellationToken).ConfigureAwait(false)
             : null;
+        if (collections is not null && smart is { Count: > 0 })
+        {
+            foreach (var id in named)
+            {
+                if (!smart.TryGetValue(id, out var keys))
+                    continue;
+                var merged = new HashSet<string>(keys, StringComparer.Ordinal);
+                if (collections.TryGetValue(id, out var linked))
+                    merged.UnionWith(linked);
+                collections[id] = merged;
+            }
+        }
 
         DateTimeOffset? Reactivated(Guid id)
         {

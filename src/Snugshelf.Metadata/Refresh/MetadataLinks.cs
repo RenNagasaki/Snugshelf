@@ -125,16 +125,21 @@ public static class MetadataLinks
         if (name.Length > Collection.MaxNameLength)
             name = name[..Collection.MaxNameLength];
         var key = Key(name);
+        // Manual and smart collections (D155 (k)) share names freely; only TMDB/NFO rows are found and replaced here.
+        var tmdbCollections = db.Collections.Where(c => c.Kind == CollectionKind.Tmdb);
         var collection = (tmdbId is not null
-                ? await db.Collections.FirstOrDefaultAsync(c => c.TmdbId == tmdbId, cancellationToken).ConfigureAwait(false)
-                : await db.Collections.FirstOrDefaultAsync(c => c.NameKey == key, cancellationToken).ConfigureAwait(false))
-            ?? db.Collections.Local.FirstOrDefault(c => (tmdbId != null && c.TmdbId == tmdbId) || c.NameKey == key);
+                ? await tmdbCollections.FirstOrDefaultAsync(c => c.TmdbId == tmdbId, cancellationToken).ConfigureAwait(false)
+                : await tmdbCollections.FirstOrDefaultAsync(c => c.NameKey == key, cancellationToken).ConfigureAwait(false))
+            ?? db.Collections.Local.FirstOrDefault(c => c.Kind == CollectionKind.Tmdb && ((tmdbId != null && c.TmdbId == tmdbId) || c.NameKey == key));
         if (collection is null)
         {
-            collection = new Collection { Name = name, NameKey = key, TmdbId = tmdbId };
+            collection = new Collection { Name = name, NameKey = key, TmdbId = tmdbId, Kind = CollectionKind.Tmdb };
             db.Collections.Add(collection);
         }
-        var links = await db.ItemCollections.Where(l => l.ItemId == itemId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var links = await (from l in db.ItemCollections
+                           join c in tmdbCollections on l.CollectionId equals c.Id
+                           where l.ItemId == itemId
+                           select l).ToListAsync(cancellationToken).ConfigureAwait(false);
         db.ItemCollections.RemoveRange(links.Where(l => l.CollectionId != collection.Id));
         if (links.All(l => l.CollectionId != collection.Id))
             db.ItemCollections.Add(new ItemCollection { ItemId = itemId, CollectionId = collection.Id });

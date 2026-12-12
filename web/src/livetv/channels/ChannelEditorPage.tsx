@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useServices } from '../../app/context';
 import { PageHeader, Tag } from '../../ui/blocks';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorText, Notice } from '../../ui/forms';
-import { IconButton } from '../../ui/IconButton';
+import { IconButton, IconLink } from '../../ui/IconButton';
 import { imageUrl } from '../../ui/items';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import {
@@ -48,9 +48,7 @@ export function ChannelEditorPage({ id }: { readonly id?: string }) {
       <PageHeader
         title={id === undefined ? t('livetv.pages.channelNew') : t('livetv.pages.channel')}
         actions={
-          <Link to="/livetv/channels" className="button">
-            {t('livetv.channel.backToList')}
-          </Link>
+          <IconLink to="/livetv/channels" icon="back" label={t('livetv.channel.backToList')} tipAlign="end" />
         }
       />
       {id === undefined ? <CreateChannel /> : <EditChannel id={id} />}
@@ -107,9 +105,7 @@ function CreateChannel() {
       />
       <ErrorText error={messages.unplaced} />
       <div className="actions">
-        <button type="submit" disabled={create.isPending}>
-          {t('livetv.channel.create')}
-        </button>
+        <IconButton icon="plus" label={t('livetv.channel.create')} submit disabled={create.isPending} />
       </div>
     </form>
   );
@@ -210,9 +206,7 @@ function EditForm({
         <ErrorText error={messages.unplaced} />
         {savedNotice && <Notice>{t('livetv.channel.saved')}</Notice>}
         <div className="actions">
-          <button type="submit" disabled={patch.isPending || (!hasChanges(body) && validateChannel(form, 'edit') === null)}>
-            {t('livetv.channel.save')}
-          </button>
+          <IconButton icon="save" label={t('livetv.channel.save')} submit disabled={patch.isPending || (!hasChanges(body) && validateChannel(form, 'edit') === null)} />
         </div>
       </form>
       <Logo channel={live} />
@@ -315,6 +309,7 @@ function Danger({ id }: { readonly id: string }) {
           onConfirm={() => { reset.mutate(id); }}
         />
         <ConfirmButton
+          icon="trash"
           text={t('livetv.channel.delete')}
           question={t('livetv.channel.deleteQuestion')}
           confirmLabel={t('livetv.channel.deleteConfirm')}

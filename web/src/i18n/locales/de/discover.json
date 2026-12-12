@@ -29,6 +29,18 @@
       "topRated": {
         "movie": "Bestbewertet",
         "show": "Bestbewertet"
+      },
+      "onTheAir": {
+        "movie": "Läuft gerade",
+        "show": "Läuft gerade"
+      },
+      "airingToday": {
+        "movie": "Heute neu",
+        "show": "Heute neu"
+      },
+      "currentSeason": {
+        "movie": "Aktuelle Season",
+        "show": "Aktuelle Season"
       }
     },
     "kinds": {
@@ -78,7 +90,8 @@
       "nextImage": "Nächstes Bild",
       "close": "Schließen",
       "source": "Titel, Bilder und Besetzung von TMDB, Trailer von YouTube."
-    }
+    },
+    "sourceAnime": "Aktuelle Season von AniList, Titel und Poster von TMDB."
   },
   "errors": {
     "discover": {

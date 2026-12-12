@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '../ui/IconButton';
 
 /**
  * Bestätigung im UI statt `window.confirm`: Text und zwei Knöpfe an Ort und Stelle, der Fokus springt auf „Bestätigen“.
@@ -31,9 +32,7 @@ export function Confirm({
         <button ref={confirm} type="button" className="danger" disabled={busy} onClick={onConfirm}>
           {confirmLabel}
         </button>
-        <button type="button" disabled={busy} onClick={onCancel}>
-          {t('admin.cleanup.cancel')}
-        </button>
+        <IconButton icon="cross" label={t('admin.cleanup.cancel')} disabled={busy} onClick={onCancel} />
       </div>
     </div>
   );

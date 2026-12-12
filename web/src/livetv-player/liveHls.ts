@@ -1,6 +1,7 @@
 // Shared live HLS playback of a channel (l1 token, timeshift), filled by plan `m6-livehls`.
 import i18n from 'i18next';
 import type { components } from '../api/schema.gen';
+import { applyStoredOutput } from '../player/audioOutput';
 import { liveHlsConfig, loadLiveHls, type LiveHlsLike, type LiveHlsLoader, type LiveHlsModule, type LiveFragment, type LiveHlsTiming, type LiveLevelDetails } from '../player/hls';
 import { progressIntervalMs } from '../player/progress';
 import { imageUrl } from '../ui/items';
@@ -105,6 +106,8 @@ const defaultDependencies: LiveHlsDependencies = {
   createVideo: (container) => {
     const video = document.createElement('video');
     video.playsInline = true;
+    // The output device chosen in the player holds on Live TV too (D155).
+    void applyStoredOutput(video);
     container.append(video);
     return video;
   },

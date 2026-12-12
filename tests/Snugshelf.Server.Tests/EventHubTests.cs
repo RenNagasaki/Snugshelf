@@ -224,6 +224,8 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.RequestChanged, true, false)]
     [InlineData(ClientEventTypes.SidebarOrder, true, false)]
     [InlineData(ClientEventTypes.HomeCarousel, true, false)]
+    [InlineData(ClientEventTypes.Notification, true, false)]
+    [InlineData(ClientEventTypes.NotificationPrefs, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -356,6 +358,22 @@ public sealed class ItemEventVisibilityTests
         Assert.True(_visibility.CanSee(User, new HomeCarouselChangedEvent(User.UserId, "random", [])));
         Assert.False(_visibility.CanSee(Admin, new HomeCarouselChangedEvent(User.UserId, "random", [])));
         Assert.False(_visibility.CanSee(User, new HomeCarouselChangedEvent(Guid.CreateVersion7(), "newest", [])));
+    }
+
+    [Fact]
+    public void A_notification_goes_only_to_its_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new NotificationClientEvent(User.UserId, NotificationClientEvent.Created, Guid.CreateVersion7())));
+        Assert.False(_visibility.CanSee(Admin, new NotificationClientEvent(User.UserId, NotificationClientEvent.Created, Guid.CreateVersion7())));
+        Assert.False(_visibility.CanSee(User, new NotificationClientEvent(Guid.CreateVersion7(), NotificationClientEvent.ReadAll, null)));
+    }
+
+    [Fact]
+    public void The_notification_switches_go_only_to_their_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new NotificationPrefsClientEvent(User.UserId, ["episode-aired"])));
+        Assert.False(_visibility.CanSee(Admin, new NotificationPrefsClientEvent(User.UserId, [])));
+        Assert.False(_visibility.CanSee(User, new NotificationPrefsClientEvent(Guid.CreateVersion7(), [])));
     }
 }
 

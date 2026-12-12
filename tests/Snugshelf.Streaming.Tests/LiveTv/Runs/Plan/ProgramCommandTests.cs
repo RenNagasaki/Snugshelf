@@ -34,7 +34,9 @@ public sealed class ProgramCommandTests
 
     private const string Tail = "format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
 
-    private const string AudioChain = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,loudnorm=I=-23:TP=-2:LRA=11,aresample=48000,asetpts=STARTPTS+N/SR/TB,apad,asetpts=PTS+1024/48000/TB";
+    private const string Downmix = "pan=stereo|FL<FC+0.707*FL+0.5*SL+0.5*BL|FR<FC+0.707*FR+0.5*SR+0.5*BR";
+
+    private const string AudioChain = Downmix + ",aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,loudnorm=I=-23:TP=-2:LRA=11,aresample=48000,asetpts=STARTPTS+N/SR/TB,apad,asetpts=PTS+1024/48000/TB";
 
     private const string SilenceChain = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,asetpts=PTS+1024/48000/TB";
 
@@ -258,11 +260,11 @@ public sealed class ProgramCommandTests
     }
 
     [Fact]
-    public void Loudnorm_off_resamples_only()
+    public void Loudnorm_off_downmixes_and_resamples_only()
     {
         var result = Build(Program(), settings: new LiveTvSettings { Loudnorm = false });
 
-        Assert.Equal($"[0:1]{SilenceChain}[a]", AudioGraph(result));
+        Assert.Equal($"[0:1]{Downmix},{SilenceChain}[a]", AudioGraph(result));
     }
 
     private static readonly ProgramAudio English = new(1, "eng", true);

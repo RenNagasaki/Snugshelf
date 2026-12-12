@@ -13,7 +13,8 @@ test.describe.configure({ mode: 'serial' });
 const mediaPath = process.env.E2E_MEDIA_PATH ?? '';
 const library = 'Movies';
 const bob = { name: 'bob', password: 'bob password 1' };
-const unknownFilm = 'Nonexistent Snugshelf Test Film (1901)';
+const unknownTitle = 'Nonexistent Snugshelf Test Film';
+const unknownFilm = `${unknownTitle} (1901)`;
 
 // Eine Anmeldung für die ganze Datei: Login, Refresh und Einlösen zählen gegen das Limit `auth` (10 je Fenster und IP),
 // das die Ersteinrichtung schon zum Teil verbraucht.
@@ -126,29 +127,69 @@ test('Users list and detail page: no horizontal scroll at 390 px', async () => {
   await expect(page.getByRole('heading', { level: 2, name: 'Users' })).toBeVisible();
 });
 
-test('Fix-Match eines ungematchten Items per ID-Eingabe', async () => {
-  await openAdmin(page, 'Unmatched');
-  await expect(page.getByLabel('Library', { exact: true })).toHaveValue(/.+/);
-  const row = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: unknownFilm }) });
-  await expect(row).toBeVisible();
-  await expectNoAxeViolations(page);
-
-  await row.getByRole('button', { name: `Fix match for ${unknownFilm}` }).click();
-  const panel = page.getByRole('region', { name: `Fix match: ${unknownFilm}` });
-  // Ohne TMDB-Key (CI) 503 metadata.provider_unavailable → Eingabe einer ID. Mit Key zeigt die Suche Treffer.
+/** Fix match in the open dialog: without a TMDB key (CI) 503 metadata.provider_unavailable leaves the ID entry. */
+async function fixMatchById(name: string, id: string) {
+  const dialog = page.getByRole('dialog', { name: `Fix match: ${name}` });
   await expect(
-    panel.getByText('A metadata provider cannot be reached.').or(panel.getByRole('list', { name: 'Search results' })).or(panel.getByText('No results.')),
+    dialog.getByText('A metadata provider cannot be reached.').or(dialog.getByRole('list', { name: 'Search results' })).or(dialog.getByText('No results.')),
   ).toBeVisible();
-  const byId = panel.getByRole('form', { name: 'Match by ID' });
-  if (!(await byId.isVisible())) await panel.getByRole('button', { name: 'Enter an ID instead' }).click();
+  const byId = dialog.getByRole('form', { name: 'Match by ID' });
+  if (!(await byId.isVisible())) await dialog.getByRole('button', { name: 'Enter an ID instead' }).click();
   await expectNoAxeViolations(page);
   await byId.getByLabel('Provider').selectOption('tmdb');
-  await byId.getByLabel('ID', { exact: true }).fill('603');
+  await byId.getByLabel('ID', { exact: true }).fill(id);
   await byId.getByRole('button', { name: 'Apply ID' }).click();
+  await expect(page.getByText(`${name} matched, the metadata is being refreshed.`)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+}
 
-  await expect(page.getByText(`${unknownFilm} matched, the metadata is being refreshed.`)).toBeVisible();
-  await expect(page.getByRole('rowheader', { name: unknownFilm })).toHaveCount(0);
+const contentRow = (title: string) => page.getByRole('table', { name: 'Content' }).getByRole('row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+
+test('Content overview: unmatched filter, fix match per row, search, sort, row click (D155)', async () => {
+  // The former page /admin/unmatched leads to the overview with the filter on.
+  await page.goto('admin/unmatched');
+  await expect(page).toHaveURL(/admin\/content\?unmatched=true$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Content' })).toBeVisible();
+  await expect(page.getByLabel('Library', { exact: true })).toHaveValue(/.+/);
+  await expect(page.getByLabel('Unmatched only')).toBeChecked();
+  const unknown = contentRow(unknownTitle);
+  await expect(unknown).toContainText('Unmatched');
+  await expect(contentRow('Big Buck Bunny')).toHaveCount(0);
   await expectNoAxeViolations(page);
+
+  await unknown.getByRole('button', { name: `Fix match for ${unknownFilm}` }).click();
+  await fixMatchById(unknownFilm, '603');
+  await expect(unknown).toHaveCount(0);
+  await expect(page.getByText('All titles of this library are matched.')).toBeVisible();
+
+  await page.getByLabel('Unmatched only').uncheck();
+  await expect(contentRow(unknownTitle)).toContainText('Fixed by hand');
+  await expect(contentRow(unknownTitle).getByRole('cell').nth(3)).toHaveText('603');
+  await expect(contentRow('Big Buck Bunny')).toContainText('Matched');
+  await expect(contentRow('Big Buck Bunny').getByRole('cell').nth(3)).toHaveText('10378');
+
+  await page.getByRole('button', { name: 'Year', exact: true }).click();
+  await expect(page).toHaveURL(/sort=year/);
+  const titles = page.getByRole('table', { name: 'Content' }).getByRole('rowheader').getByRole('link');
+  await expect(titles).toHaveText([unknownTitle, 'Big Buck Bunny']);
+  await page.getByRole('button', { name: 'Year', exact: true }).click();
+  await expect(titles).toHaveText(['Big Buck Bunny', unknownTitle]);
+
+  await page.getByLabel('Search titles').fill('buck');
+  await expect(page).toHaveURL(/q=buck/);
+  await expect(titles).toHaveText(['Big Buck Bunny']);
+  await expectNoAxeViolations(page);
+
+  await contentRow('Big Buck Bunny').getByRole('cell').nth(1).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Big Buck Bunny' })).toBeVisible();
+});
+
+test('Fix match from the detail page (D155)', async () => {
+  // The previous test left the detail page of Big Buck Bunny open; its id comes from the path tag {tmdb-10378}.
+  await page.getByRole('button', { name: 'Fix match for Big Buck Bunny (2008)' }).click();
+  await fixMatchById('Big Buck Bunny (2008)', '10378');
+  await openAdmin(page, 'Content');
+  await expect(contentRow('Big Buck Bunny')).toContainText('Fixed by hand');
 });
 
 test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () => {

@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { addScannedLibrary, admin, apiSignInAdmin, createAdmin, expectNoAxeViolations, removeLibrary, signInForToken } from './helpers';
+import { addScannedLibrary, admin, apiSignInAdmin, createAdmin, expectNoAxeViolations, removeLibrary, signInForToken, submitPastRateLimit } from './helpers';
 
 /**
  * Admin-Seite Import gegen die echten Endpunkte (Nachzug M3.5, Review M-5): Quelle vom Typ `test` (D103, nur mit
@@ -168,4 +168,42 @@ test('Ausgeführter Lauf, dann manuelle Zuordnung: Vorschlag, Lösen, ohne Treff
   // Die Historie gehört dem zugeordneten User (Admin der Ersteinrichtung), nicht dem angemeldeten `import-admin`.
   const history = await page.request.get('api/v1/users/me/history', { headers: { authorization: await apiSignInAdmin(page.request) } });
   expect(JSON.stringify(await history.json())).toContain(target?.id ?? 'none');
+});
+
+test('Als neuen Nutzer einladen: Link öffnen, Name aus der Einladung, einlösen, Account zugeordnet (D155 (o))', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const invitee = { name: 'import-invitee', password: 'import invitee password 1' };
+  const account = page.getByLabel('User for admin');
+  // The account goes back to "skip" so the invitation is offered; the history imported for the admin stays.
+  await account.selectOption({ label: 'Skip' });
+  await page.getByRole('button', { name: 'Save mapping' }).click();
+  await expect(page.getByText('Mapping saved.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Invite admin as new user' }).click();
+  const result = page.getByRole('region', { name: 'New invitation' });
+  const link = await result.getByRole('textbox', { name: 'Link' }).inputValue();
+  expect(link).toContain('#/invite?code=');
+  await expect(page.getByText(/^Waiting for redemption/)).toBeVisible();
+
+  const inviteeContext = await browser.newContext({ locale: 'en-US' });
+  try {
+    const inviteePage = await inviteeContext.newPage();
+    await inviteePage.goto(link);
+    const name = inviteePage.getByLabel('User name');
+    await expect(name).toHaveValue('admin');
+    await expect(inviteePage.getByText('The name comes from the invitation. You can change it.')).toBeVisible();
+    // The preset name is taken by the admin of the first setup, so the invitee picks another one.
+    await name.fill(invitee.name);
+    await inviteePage.getByLabel('New password').fill(invitee.password);
+    await inviteePage.getByLabel('Repeat password').fill(invitee.password);
+    await submitPastRateLimit(inviteePage.getByRole('button', { name: 'Create account' }), inviteePage.getByRole('heading', { name: `Welcome, ${invitee.name}` }));
+  } finally {
+    await inviteeContext.close();
+  }
+
+  await page.reload();
+  await page.getByRole('button', { name: `Manage ${sourceName}` }).click();
+  await expect(account.locator('option:checked')).toHaveText(invitee.name);
+  await expect(page.getByRole('button', { name: 'Invite admin as new user' })).toBeHidden();
+  await expect(page.getByText(/^Waiting for redemption/)).toBeHidden();
 });
