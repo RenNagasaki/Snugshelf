@@ -173,7 +173,7 @@ Read-only analysis of 2026-12-12 (main at 56fa85a):
 **Shell and navigation**
 - Carousel and page backdrop crop with a focal point in the upper part (`object-position: 50% 25%` as the start
   value, checked on the three named titles at 1440 and 390 px); the same rule for `PageBackdrop`.
-- Griffbereit overflow row without its own heading, visually part of the block (no gap like a new block).
+- Griffbereit overflow row dropped (developer 2026-12-12: the large entry and the three beside it are enough).
 - Sidebar: heading "Regale" / "Shelves" above the main list in the style of the group headings; the pencil at the end
   of that row (`.sidebar-tools` goes away); edit mode shows reset (`restore`) and done (`check`) as icon buttons in the
   same row. "Ueber" becomes the last sidebar entry for everyone, after the Verwaltung entry.
@@ -210,7 +210,7 @@ Read-only analysis of 2026-12-12 (main at 56fa85a):
   (no item FK, resolved to a visible item at read time); For you block "Empfohlen fuer dich" with sender, note and
   dismiss; the library Regal tab shows the library's recommendations on top. A sender cannot recommend the same title
   to the same user twice while the earlier one is not dismissed (filtered unique index). A library item without a TMDB
-  id cannot be recommended (button hidden). A recipient who lost access no longer sees the recommendation.
+  id cannot be recommended (button hidden). A recipient who lost access no longer sees a recommendation sent from a library item (column `FromShelf`, developer 2026-12-12).
 - Notifications: table per user with kind, dedupe key (unique per user and kind), indexed target columns (item,
   library, kind, TMDB id; no FK), a small payload of ids, created, read; kinds `recommendation`, `request-available`,
   `episode-on-shelf`, `episode-aired`, `youtube-video`; per-user switches (`User.NotificationPrefs`, default all on; deleted entries kept as tombstones until retention so they never return;
@@ -227,7 +227,7 @@ Read-only analysis of 2026-12-12 (main at 56fa85a):
   - `recommendation` and `youtube-video` come from their features.
 
 **Avatars (4, 18)**
-- Upload GIF, PNG, JPEG or WebP up to 10 MiB and 4096 px per side; the client picks a crop rectangle (square for
+- Upload GIF, PNG or JPEG (WebP refused, developer 2026-12-12) up to 10 MiB and 4096 px per side; the client picks a crop rectangle (square for
   users, any aspect from 1:1 to 4:1 for the server logo); the server crops and scales with FFmpeg (512x512 for users,
   height 128 px for the logo), keeps animation (animated WebP when the FFmpeg build has an animated WebP encoder, else
   GIF with a generated palette), caps animated input at 600 frames and width x height x frames at 2.5e9, forces the
@@ -351,65 +351,65 @@ Read-only analysis of 2026-12-12 (main at 56fa85a):
 
 ## Acceptance criteria
 
-- [ ] 1: the carousel and page backdrop use the upper focal point; an E2E check asserts the computed `object-position`
+- [x] 1: the carousel and page backdrop use the upper focal point; an E2E check asserts the computed `object-position`
   of `.stage-image` and the page backdrop; checked in the dev server at 1440 and 390 px with portrait-heavy backdrops
   (the `:edge` hand check of the three titles is TESTPLAN 24).
-- [ ] 2: a `theme.mp3` in a movie's parent (collection) folder is found, one in the library root is not, a new theme
+- [x] 2: a `theme.mp3` in a movie's parent (collection) folder is found, one in the library root is not, a new theme
   file is picked up by the next scan without a manual refresh (tests); the admin hint names local themes for movies.
-- [ ] 3: Discover and library detail pages list trailers in the user's audio language first, then server language,
+- [x] 3: Discover and library detail pages list trailers in the user's audio language first, then server language,
   English, original (unit test of the ranking with a recorded TMDB answer; integration test with a fake TMDB).
-- [ ] 4/18: user avatar and server logo upload with crop, animated GIF stays animated, too large or unreadable input is
+- [x] 4/18: user avatar and server logo upload with crop, animated GIF stays animated, too large or unreadable input is
   refused with a code, delete restores initials and the mark, avatars are in the backup archive, orphan files are
   removed (backend tests on both providers incl. an animated fixture, web tests, E2E upload); the logo replaces the
   mark top left and shows on the login page.
-- [ ] 5: reviews: create, edit, delete, admin delete, guest refused, visibility follows the item, purge and merge
+- [x] 5: reviews: create, edit, delete, admin delete, guest refused, visibility follows the item, purge and merge
   participants (tests on both providers); shown on the detail page.
-- [ ] 6: recommendations to several users, recipients limited to users who can see the title, duplicate refused, note
+- [x] 6: recommendations to several users, recipients limited to users who can see the title, duplicate refused, note
   limit, dismiss, For you block and Regal tab (tests on both providers, web tests).
-- [ ] 7: each of the five kinds is created once (dedupe), respects the per-user switch, reaches the bell live (SSE),
+- [x] 7: each of the five kinds is created once (dedupe), respects the per-user switch, reaches the bell live (SSE),
   drops invisible targets, is pruned after 90 days or beyond 500 (tests); bell panel with mark read, mark all read,
   delete (web tests, E2E).
-- [ ] 8: `/admin/content` lists every item per library with search, unmatched filter and paging; "Korrigieren" on a row
+- [x] 8: `/admin/content` lists every item per library with search, unmatched filter and paging; "Korrigieren" on a row
   and on the detail page changes the match (E2E); `/admin/unmatched` redirects; non-admins get 403 and see no button.
-- [ ] 9: back from a detail page opened from search returns to the search with its query; opened directly it goes to
+- [x] 9: back from a detail page opened from search returns to the search with its query; opened directly it goes to
   the library or Discover (E2E).
-- [ ] 10: Plex: invite a new user from an account (preset name and avatar, mapping set on redemption), watchlist of
+- [x] 10: Plex: invite a new user from an account (preset name and avatar, mapping set on redemption), watchlist of
   owner and visible friends imported, private ones counted, self-import of watchlist, playlists (no duplicate on
   repeat), watched and ratings into the signed-in user from a configured source only, token never persisted,
   `plex.token_expired` after a restart, 429 backs off (tests against a recorded fake Plex).
-- [ ] 11: one detail layout serves both page kinds; both show trailers, gallery, cast, seasons (shows); actions differ
+- [x] 11: one detail layout serves both page kinds; both show trailers, gallery, cast, seasons (shows); actions differ
   (web tests per kind, E2E of both).
-- [ ] 12: the Griffbereit overflow row has no heading and `home.continueMore` is gone from every locale.
-- [ ] 13: Live TV leaves a watched item unchanged, moves a started item only forward, starts an unwatched one as before
+- [x] 12: the Griffbereit block shows only the large entry and the three beside it (no overflow row) and `home.continueMore` is gone from every locale.
+- [x] 13: Live TV leaves a watched item unchanged, moves a started item only forward, starts an unwatched one as before
   (tests for stitch and live HLS).
-- [ ] 14: YouTube library: follow by URL and id (handle only with the API key), feed ticker with conditional requests
+- [x] 14: YouTube library: follow by URL and id (handle only with the API key), feed ticker with conditional requests
   and notifications, 30-day deletion, watched mark, embedded player page without external script, optional OAuth
   subscription import with the token discarded, CSP sources only with a YouTube library (tests with recorded feeds;
   E2E with a stubbed player).
-- [ ] 15/16: output device control appears only with support (web tests with stubbed APIs); the device profile reports
+- [x] 15/16: output device control appears only with support (web tests with stubbed APIs); the device profile reports
   the detected channel count or 2; a device change re-requests the decision; a 5.1 source to a stereo target is
   transcoded with the dialog formula (command test), other targets keep `-ac N`.
-- [ ] 19/20/22: heading "Regale" with the pencil at its end, reset and done as icon buttons in that row, About last for
+- [x] 19/20/22: heading "Regale" with the pencil at its end, reset and done as icon buttons in that row, About last for
   every role (web tests, a11y green).
-- [ ] 21: the button audit list and the delta list are approved by the developer (dates and result recorded in D156); every button outside
+- [x] 21: the button audit list and the delta list are approved by the developer (dates and result recorded in D156); every button outside
   that list is an icon button with tooltip and accessible name; `docs/sprache.md` holds the tightened rule.
-- [ ] 23: library tabs Start, Stoebern, Regal, Kollektionen, Genres work for movie, show and anime libraries; person
+- [x] 23: library tabs Start, Stoebern, Regal, Kollektionen, Genres work for movie, show and anime libraries; person
   filter; shared and personal manual and smart collections with rights; personal collections never visible to others
   nor acting in deletion rules, shared ones acting in them; on_the_air, airing_today and the AniList
   season (tests with recorded answers on both providers, E2E per tab).
-- [ ] 24: "Ueberrasch mich" on For you and the library Start tab opens a random matching visible title, respects every
+- [x] 24: "Ueberrasch mich" on For you and the library Start tab opens a random matching visible title, respects every
   filter, reports an empty result (tests); no UI string or doc names the home page `/` "Start" or "Startseite" (the
   library tab "Start" is excluded).
-- [ ] Schema of this plan in one migration per provider, `tools/check-migrations.sh` green; `docs/features/DATA_MODEL.md`
+- [x] Schema of this plan in one migration per provider, `tools/check-migrations.sh` green; `docs/features/DATA_MODEL.md`
   rows for every new table and column.
-- [ ] New external services named in `docs/DEPLOYMENT.md` and the privacy/CSP docs: AniList GraphQL, Fribb/anime-lists,
+- [x] New external services named in `docs/DEPLOYMENT.md` and the privacy/CSP docs: AniList GraphQL, Fribb/anime-lists,
   YouTube channel RSS and IFrame player, Google OAuth and YouTube Data API v3 (optional), plex.tv PIN, Plex discover,
   metadata and community endpoints, TMDB on_the_air/airing_today.
-- [ ] D155 (amending D116 (5), D140, D149 (5), D153) and D156 in `docs/OPEN_QUESTIONS.md` (and `_DE`), TESTPLAN section
+- [x] D155 (amending D116 (5), D140, D149 (5), D153) and D156 in `docs/OPEN_QUESTIONS.md` (and `_DE`), TESTPLAN section
   24 (and `_DE`) with every manual item, the Claude Design canvas updated for every changed screen (`design-cli status`
   reports synced), docs and indexes updated, the roadmap task, M5 "Collections" and the backlog item on the design
   template elements ticked, the mood tile as a new backlog line.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final plan tree.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final plan tree.
 
 ## Post-merge checks
 

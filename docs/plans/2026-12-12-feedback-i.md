@@ -307,7 +307,7 @@ seams between parallel tasks: a task fills its own stubs and never edits the fil
 - Verify: tests both providers incl. the animated fixture (frame count > 1 after processing, checked with ffprobe), web
   tests, E2E, quick verify; record `ffmpeg -encoders` of the image's jellyfin-ffmpeg in `src/Snugshelf.Server/CLAUDE.md`.
 - Brief: `PUT /users/me/avatar` and `PUT /appearance/logo` (admin) take multipart file + crop rectangle (source pixels);
-  validate magic bytes (GIF, PNG, JPEG, WebP), <= 10 MiB, sides <= 4096, frames <= 600, width x height x frames <=
+  validate magic bytes (GIF, PNG, JPEG; WebP refused, developer 2026-12-12), <= 10 MiB, sides <= 4096, frames <= 600, width x height x frames <=
   2.5e9, crop inside the image, aspect 1:1 (+-1 px) for users, 1:1..4:1 for the logo; codes `avatar.*`
   (`avatar.unreadable` 422 when FFmpeg fails). FFmpeg: forced demuxer per type, `-protocol_whitelist file`, `crop`,
   `scale` to 512x512 or height 128, animated -> animated WebP when `libwebp_anim` is listed (probed once), else GIF via
@@ -390,7 +390,7 @@ seams between parallel tasks: a task fills its own stubs and never edits the fil
 - Brief: read `src/Snugshelf.Import/CLAUDE.md` and `docs/features/IMPORT.md` first. (a) Mapping action "Als neuen Nutzer
   einladen": creates an `Invitation` (role user, `PresetName` from the Plex title, `PresetAvatarFile` from the Plex thumb
   through `IAvatarStore`, `ImportSourceId` + `SourceAccountKey`) through `UserAdminService.InviteAsync` (no second
-  code path), returns the link once (copyable); `GET /auth/invite/{code}` (anonymous, rate limit `auth` plus the failed
+  code path), returns the link once (copyable); `POST /auth/invite/preview` with the code in the body (changed 2026-12-12: ARCHITECTURE keeps codes out of paths; anonymous, rate limit `auth` plus the failed
   attempt throttle, returns only `presetName` and an avatar flag, 400 `auth.code_invalid`) prefills the redeem form;
   redemption creates the user with the (changeable) name, copies the preset avatar to a `user-<id>-<sha8>` file, and
   sets `ImportAccountMap.UserId` only when it is still null; the mapping page shows "wartet auf Einloesung" until then
@@ -538,6 +538,71 @@ seams between parallel tasks: a task fills its own stubs and never edits the fil
 - Brief: apply the approved lists: every button outside the keep-text list becomes `IconButton`/`IconLink`, the text
   stays the accessible name and tooltip word for word; new symbols in `ui/icons.tsx`; the "Icon buttons" section of
   `docs/sprache.md` (rule, symbol table, keep-text list with reasons) and its `_DE` snapshot.
+
+## Approved icon decision table (checkpoint 1, developer 2026-12-12)
+
+Applies to every new button of waves 2 to 4 and to the T15 rollout; recorded in D156 in wave 5. Rule: a control shows
+only an icon (`IconButton` / `IconLink`; the text stays the accessible name and the tooltip, word for word) unless the
+action has no universally self-explanatory icon. Apply the first row that matches.
+
+| # | When the control ... | Form | Icon |
+|---|---|---|---|
+| 1 | shows content rather than an action (title, name, channel, card, thumbnail, avatar, option value of a segmented choice, chip or menu, search result row) | as is (outside the rule) | - |
+| 2 | is the confirm step of a two-step action (`Ja, loeschen`, `Delete {name} for good`) | text | - |
+| 3 | has a symbol in the symbol table with that exact meaning | icon | that symbol |
+| 4a | closes or cancels a dialog, form, panel or confirm step | icon | `cross` |
+| 4b | declines (a request, a device, a suggestion) | icon | `ban` (NEW, circle with a slash; so Cancel and Decline never share `cross`) |
+| 5 | creates a new object or adds a row/entry | icon | `plus` |
+| 6 | approves, confirms, applies, marks done or takes a suggested candidate (one meaning: accept) | icon | `check` |
+| 7 | stores a form as it is | icon | `save` (NEW, floppy disk) |
+| 8 | reloads, refreshes or retries | icon | `refresh` |
+| 9 | reverts to a saved or earlier state | icon | `restore` |
+| 10 | expands or collapses an inline panel or list | icon | `chevronDown` / `chevronUp` with `aria-expanded` |
+| 11 | navigates back to the parent page | icon (`IconLink`) | `back` |
+| 12 | searches or looks something up | icon | `search` (NEW) |
+| 13 | exports or imports a file | icon | `download` / `upload` (NEW) |
+| 14 | two different actions of the same kind sit side by side | text | - |
+| 15 | the visible text shows a current value the user needs (player "Quality: 1080p") | text (or text with icon as today) | - |
+| 16 | otherwise: no universal symbol (domain verbs, role and account changes incl. disable/enable account, first-run and sign-in steps, Request) | text | - |
+
+Answers to the open questions of the T6 audit: Q1 NEW `save`; Q2 primary Play / Play all icon-only `play`; Q3 sign-in
+pages text; Q4 player Quality as is, List/Programs and Audio & subtitles icon-only with the player's paths; Q5 NEW
+`list` for the channel list; Q6 Request stays text everywhere; Q7 declining gets its own symbol `ban`, Cancel stays
+`cross`; Q8 disable/enable account text for now; Q9 `check` is one meaning (accept); Q10 content controls outside the
+rule, confirm steps text. Further NEW symbols from the audit: `archive`, `start`. One meaning per symbol: `cross` never
+deletes (`trash`), `ban` only declines, `play` only starts playback, `previous`/`next` only page, `back` only navigates
+back. Avatar uploads: WebP refused (Q11, GIF is enough for animations).
+
+## Approved delta list (checkpoint 2, developer 2026-12-12)
+
+Source: delta audit of every control new or changed since `dcf9f6f` (97 controls; local file `T15-delta-audit.md` in
+the session share folder, not committed). Applies with the checkpoint 1 table; where both differ, this list wins.
+
+Keep text (new): "Als neuen Benutzer einladen" / "Erneut einladen" (import accounts), "Bei Plex anmelden",
+"Erneut anmelden", "Von Plex abmelden", "Import starten" (Plex self-import), "Clientschluessel entfernen" and
+"API-Key entfernen" (YouTube settings, two removals side by side), "Aus YouTube uebernehmen" (subscriptions, not a
+file), "{{count}} Kanaelen folgen" (the count matters before the click). Already approved: "Korrigieren",
+"Stattdessen eine ID eingeben".
+
+Icon decisions:
+- "Filter als Kollektion speichern": `save`.
+- "Auswaehlen" (grid select mode): NEW `select` (box with a check mark).
+- "AirPlay" (audio output menu): NEW `airplay`, drawn in the app's icon style (arcs over a triangle); never Apple's
+  artwork (SF Symbols are licensed for Apple platforms only; the repo is AGPL).
+- "Empfehlung ausblenden": `cross` (take out of a list), not `ban`.
+- YouTube "Folgen": `plus`. YouTube import close button: `check` while it says "Fertig", `cross` while it says
+  "Verwerfen".
+- "Alle gelesen" (bell): NEW `checkAll` (double check mark); the single row keeps `check`.
+- "Geraet waehlen" (audio output menu): `edit`, like "Quelle waehlen".
+- Avatar crop dialog: keep only the header close (`cross`), drop the footer "Abbrechen".
+- "Filter zuruecksetzen" (grid, a `<Link>`): `restore`.
+- Decline (row 4b) now uses `ban`: request deny (`requests/RequestList.tsx`), device "Deny" (`pages/devices.tsx`),
+  cleanup run "Discard" (`cleanup/Runs.tsx`).
+- Implementation notes: the avatar upload is a `<label>` for a file input, so it needs an icon label pattern rather
+  than `IconButton`; `detail/BackLink.tsx` needs `IconLink` to pass its `onClick` (history back).
+
+New symbols for `ui/icons.tsx` in total: `save`, `search`, `upload`, `archive`, `start`, `list`, `ban`, `select`,
+`airplay`, `checkAll`.
 
 ## Waves
 
