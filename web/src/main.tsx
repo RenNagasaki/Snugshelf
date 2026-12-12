@@ -7,6 +7,7 @@ import { bindHomeCarouselEvents } from './browse/carouselChoice';
 import { ServicesProvider, type AppServices } from './app/context';
 import { bindServerUpdate } from './app/serverUpdate';
 import { takeCodeFromLocation } from './auth/fragment';
+import { clearCacheOnSignOut } from './auth/signOutCache';
 import { AuthSession } from './auth/session';
 import { IndexedDbStore, MemoryStore } from './auth/storage';
 import { readRuntimeConfig } from './config/runtimeConfig';
@@ -49,9 +50,7 @@ bindSidebarEvents(events, queryClient);
 bindHomeCarouselEvents(events, queryClient);
 
 // Abgemeldet: nichts aus dem Cache eines anderen Users zeigen.
-session.subscribe(() => {
-  if (session.getState().status === 'signedOut') queryClient.clear();
-});
+clearCacheOnSignOut(session, queryClient);
 
 const router = createAppRouter(config.baseUrl, { queryClient, services });
 // Neue Server-Version: das neue Dokument beim nächsten Seitenwechsel, kein Reload mitten in der Seite (D128).

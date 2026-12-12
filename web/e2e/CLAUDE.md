@@ -34,6 +34,7 @@ Per-spec notes (projects, cases, pitfalls). General E2E rules: `web/CLAUDE.md`; 
 
 ## YouTube spec (Feedback I T12)
 - **Project** `<run>-youtube` (`youtubeSpec`) after `<run>-admin`. Creates a real `youtube` library so the served CSP is the real one; library answers, thumbnails and the player frame are stubbed in the browser and the stub player speaks the IFrame postMessage protocol. Cases: follow, watch (frame loads, watched via postMessage, frame unmounts on navigation), admin YouTube settings (secret never shown again), axe. Run: `npx playwright test --project=prefix-youtube`.
+- Runs next to `<run>-items`: its library comes and goes while `sidebar.spec.ts` saves and resets the order, so the reset case asserts only that no saved key names a link the client shows (reset keeps keys without a link).
 
 ## Library tabs spec (Feedback I T13)
 - **Project** `<run>-library-tabs` (`libraryTabsSpec`) after `<run>-items`; `<run>-browse` depends on it. It scans the browse fixture folders like `browse.spec.ts` (two libraries on the same folder give 409 `library.folder_overlap`) and, inside `<run>-items`, its libraries came and went under `sidebar.spec.ts`, whose reset then kept their keys. Run: `npx playwright test --project=prefix-library-tabs`.

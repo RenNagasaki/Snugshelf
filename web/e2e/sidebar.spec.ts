@@ -81,7 +81,10 @@ test('reset brings back the default order', async () => {
   await mainNav(page).getByRole('button', { name: 'Reset', exact: true }).click();
   await mainNav(page).getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await linkNames(page)).slice(0, 2)).toEqual(['For you', 'Browse']);
-  await expect.poll(savedOrder).toEqual([]);
+  // Reset keeps saved keys this client has no link for: libraries of parallel projects may come and go meanwhile.
+  const hrefs = (await mainNav(page).getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href') ?? ''))).join(' ');
+  const shownKeys = async () => (await savedOrder()).filter((key) => !key.startsWith('library:') || hrefs.includes(key.slice('library:'.length)));
+  await expect.poll(shownKeys).toEqual([]);
 });
 
 test('Devices and My requests are reached through Settings, not through the main list', async () => {
