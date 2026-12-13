@@ -22,6 +22,9 @@ namespace Snugshelf.Streaming.Playback;
 /// <see cref="IChannelProgramItems"/>, the version defaults to the program's, the channel decides the tracks
 /// (<see cref="StitchRules.ChannelTracks"/>) and the session opens through <see cref="ISessionTransitions"/> or, with
 /// <see cref="DecideRequest.PreloadFor"/>, through <see cref="IPreloadSessions"/>; series preferences are never read or written.
+/// With <see cref="DecideRequest.Fallback"/> (D157 (10)) the session's version is decided as a forced transcode; the marker
+/// <see cref="PlaybackDecision.Fallback"/> in the stored decision keeps every later <c>decide</c> with <c>sessionId</c> on that
+/// version a transcode.
 /// </summary>
 public sealed class DecideFlow(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -54,6 +57,9 @@ public sealed class DecideFlow(
             return Fail(400, PlaybackErrors.ProfileInvalid, "maxBitrate and positionTicks must not be negative.");
         if (request.SubtitleOff && request.SubtitleStreamId is not null)
             return Fail(400, PlaybackErrors.ProfileInvalid, "Send either subtitleStreamId or subtitleOff.");
+        if (request.Fallback is { } fallback
+            && (!Enum.IsDefined(fallback) || request.SessionId is null || request.ChannelId is not null || request.PreloadFor is not null))
+            return Fail(400, PlaybackErrors.FallbackInvalid, "fallback requires sessionId and neither channelId nor preloadFor.");
         if (request.PreloadFor is not null && (request.ChannelId is null || request.SessionId is not null))
             return Fail(409, PlaybackErrors.PreloadInvalid, "preloadFor requires channelId and no sessionId.");
 
@@ -83,10 +89,20 @@ public sealed class DecideFlow(
         if (item.Kind is not (ItemKind.Movie or ItemKind.Episode or ItemKind.Clip))
             return Fail(409, PlaybackErrors.NotPlayable, "Only movies, episodes and clips can be played.");
 
+        var requestedVersionId = request.MediaVersionId;
+        if (request is { Fallback: not null, SessionId: { } fallbackSession })
+        {
+            // A forced transcode continues the session's own version (D157 (10)); another version is another file.
+            var sessionVersion = await OpenSessionVersionAsync(db, fallbackSession, userId, deviceId, item.Id, cancellationToken).ConfigureAwait(false);
+            if (sessionVersion is null || (requestedVersionId is { } named && named != sessionVersion))
+                return Fail(409, PlaybackErrors.SessionNotReplaceable, "This session cannot be changed. Start a new playback without sessionId.");
+            requestedVersionId = sessionVersion;
+        }
+
         var versions = db.MediaVersions.AsNoTracking().Include(v => v.Files).ThenInclude(f => f.Streams)
             .Where(v => v.ItemId == item.Id && v.RemovedAt == null);
         MediaVersion? version;
-        if (request.MediaVersionId is { } versionId)
+        if (requestedVersionId is { } versionId)
         {
             version = await versions.SingleOrDefaultAsync(v => v.Id == versionId, cancellationToken).ConfigureAwait(false);
             if (version is null)
@@ -132,6 +148,8 @@ public sealed class DecideFlow(
         {
             var running = await SessionDecisionAsync(db, sessionId, userId, deviceId, item.Id, version.Id, cancellationToken).ConfigureAwait(false);
             input = WithSessionTracks(input, request, running, streams);
+            if ((request.Fallback ?? running?.Fallback) is { } forced)
+                input = input with { Fallback = forced };
         }
         var decision = decider.Decide(input);
         if (_factories.FirstOrDefault(f => f.Modes.Contains(decision.Mode)) is not { } factory)
@@ -189,6 +207,14 @@ public sealed class DecideFlow(
             .Select(s => s.Decision).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return PlaybackJson.ReadDecision(json);
     }
+
+    /// <summary>Version of the open normal session <paramref name="sessionId"/> of this user, device and item, otherwise <c>null</c>.</summary>
+    private static Task<Guid?> OpenSessionVersionAsync(SnugshelfDbContext db, Guid sessionId, Guid userId, Guid deviceId, Guid itemId,
+        CancellationToken cancellationToken) =>
+        db.PlaybackSessions.AsNoTracking()
+            .Where(s => s.Id == sessionId && s.EndedAt == null && s.UserId == userId && s.DeviceId == deviceId && s.ItemId == itemId
+                && s.Role == PlaybackSessionRole.Normal)
+            .Select(s => (Guid?)s.MediaVersionId).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Channel track rules (D-13 of <c>m6-stitch</c>, D143): a track the request names wins, every other one comes from the

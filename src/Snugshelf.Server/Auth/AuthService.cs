@@ -31,6 +31,10 @@ public sealed record AuthResult(AuthTokens? Tokens, int Status = StatusCodes.Sta
     public static AuthResult Fail(int status, string code, string title) => new(null, status, code, title);
 
     public static AuthResult Throttled(TimeSpan wait) => new(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many failed attempts. Try again later.", wait);
+
+    /// <summary>A sign-in that kept losing to concurrent changes of the user (D157 (9)): 503 with <c>Retry-After: 1</c>.</summary>
+    public static AuthResult SignInConflict() => new(null, StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable,
+        "The sign-in collided with a concurrent change of the account. Try again.", TimeSpan.FromSeconds(1));
 }
 
 /// <summary>Angaben des Clients zum Device beim Login (D56).</summary>
@@ -112,12 +116,17 @@ public sealed partial class AuthService(
             SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.Login, new JsonObject { ["deviceId"] = signedIn.Device.Id.ToString() }, user.Id, Ip: ip), now);
             try
             {
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await SaveSignInAsync(db, user, now, cancellationToken).ConfigureAwait(false);
             }
             catch (DbUpdateConcurrencyException) when (attempt < MaxLoginAttempts)
             {
-                // Ein paralleler Login desselben Users (oder eine Admin-Änderung) hat User oder Device gerade gespeichert.
+                // A rehash, a re-adoption of the same device, a new generation or a disable of the user came in between.
                 continue;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                LogSignInConflict(logger, user.Id, MaxLoginAttempts);
+                return AuthResult.SignInConflict();
             }
             // Neues Device: Der Cache-Eintrag des Users kennt es noch nicht.
             cache.Invalidate(user.Id);
@@ -142,8 +151,8 @@ public sealed partial class AuthService(
     /// <summary>
     /// Signs in a NEW device of <paramref name="user"/> inside the caller's context and transaction (login, device code
     /// redemption, D138): adds the device (platform <c>api-key</c> stored as <c>unknown</c>) and a new refresh token
-    /// family with the user's current generation, and sets only <c>LastLoginAt</c> and <c>LastActivityAt</c> of the user.
-    /// It neither saves nor audits: the caller writes its audit, commits, then calls <see cref="IUserAuthStateCache.Invalidate"/>
+    /// family with the user's current generation; the user entity stays unchanged. It neither saves nor audits: the caller
+    /// writes its audit, saves through <see cref="SaveSignInAsync"/>, then calls <see cref="IUserAuthStateCache.Invalidate"/>
     /// for the user (the cache entry does not know the device yet) and <see cref="IssueTokens"/>.
     /// </summary>
     public SignedInDevice SignInNewDevice(SnugshelfDbContext db, User user, DeviceInfo info, DateTimeOffset now)
@@ -176,9 +185,33 @@ public sealed partial class AuthService(
     {
         var (refreshToken, refreshRow) = NewRefreshToken(device.Id, Guid.CreateVersion7(), user.TokenGeneration, now);
         db.RefreshTokens.Add(refreshRow);
-        user.LastLoginAt = now;
-        user.LastActivityAt = now;
         return new SignedInDevice(device, refreshToken, refreshRow.ExpiresAt);
+    }
+
+    /// <summary>
+    /// Saves a sign-in (D157 (9)): the tracked changes and <c>LastLoginAt</c>/<c>LastActivityAt</c> of the user in one
+    /// transaction. The two times go through <c>ExecuteUpdate</c> without <c>Version</c> and only move forward, so
+    /// concurrent sign-ins of one user never conflict on the user row. A <see cref="DbUpdateConcurrencyException"/>
+    /// still comes from a tracked versioned row (rehash, re-adopted device, device code) that changed meanwhile, or
+    /// when the user was disabled or got a new generation since it was read (the new tokens would be dead at once).
+    /// </summary>
+    public static async Task SaveSignInAsync(SnugshelfDbContext db, User user, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(user);
+        var (userId, generation) = (user.Id, user.TokenGeneration);
+        var at = SnugshelfDbContext.TruncateToMicroseconds(now);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var stamped = await db.Users
+            .Where(u => u.Id == userId && u.TokenGeneration == generation && !u.Disabled)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.LastLoginAt, u => u.LastLoginAt == null || u.LastLoginAt < at ? at : u.LastLoginAt)
+                .SetProperty(u => u.LastActivityAt, u => u.LastActivityAt == null || u.LastActivityAt < at ? at : u.LastActivityAt),
+                cancellationToken).ConfigureAwait(false);
+        if (stamped == 0)
+            throw new DbUpdateConcurrencyException("The user was disabled or got a new token generation during the sign-in.");
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<AuthResult> RefreshAsync(string? refreshToken, IPAddress? address, CancellationToken cancellationToken)
@@ -394,6 +427,9 @@ public sealed partial class AuthService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token reuse for user {UserId}, device {DeviceId}: family revoked")]
     private static partial void LogRefreshReuse(ILogger logger, Guid userId, Guid deviceId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in of user {UserId} lost {Attempts} times to concurrent changes: answered 503")]
+    private static partial void LogSignInConflict(ILogger logger, Guid userId, int attempts);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Device revoked at {RevokedAt}, after the current time {Now}: clock jumped back, new device created")]
     private static partial void LogClockJump(ILogger logger, DateTimeOffset revokedAt, DateTimeOffset now);

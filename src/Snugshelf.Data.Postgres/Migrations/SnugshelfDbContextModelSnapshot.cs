@@ -3307,6 +3307,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset>("AccessChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("AmbientBackdropOff")
                         .HasColumnType("boolean");
 
@@ -3454,6 +3457,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            AccessChangedAt = new DateTimeOffset(new DateTime(2026, 11, 19, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             AmbientBackdropOff = false,
                             AutoApprove = false,
                             AutoApprove4K = false,
@@ -3505,6 +3509,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int?>("Rating")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
@@ -3523,6 +3530,8 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasIndex("ItemId", "Watched");
 
                     b.HasIndex("UserId", "LastPlayedAt");
+
+                    b.HasIndex("UserId", "UpdatedAt");
 
                     b.ToTable("UserItemState", (string)null);
                 });

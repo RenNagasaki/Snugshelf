@@ -486,9 +486,11 @@ public sealed partial class ImportRunJob(
                     var readSource = item.AddedAtSource;
                     var newAt = SnugshelfDbContext.TruncateToMicroseconds(at);
                     var newSource = source;
+                    // Past SaveChanges, so the statement stamps UpdatedAt itself (D157 (1)).
+                    var stamp = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
                     var updated = await db.Items.Where(i => i.Id == item.Id && i.AddedAt == readAt && i.AddedAtSource == readSource)
                         .ExecuteUpdateAsync(u => u.SetProperty(i => i.AddedAt, newAt).SetProperty(i => i.AddedAtSource, newSource)
-                            .SetProperty(i => i.Version, i => i.Version + 1), cancellationToken).ConfigureAwait(false);
+                            .SetProperty(i => i.UpdatedAt, stamp).SetProperty(i => i.Version, i => i.Version + 1), cancellationToken).ConfigureAwait(false);
                     if (updated == 0)
                         continue;
                 }

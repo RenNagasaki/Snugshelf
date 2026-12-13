@@ -37,6 +37,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             Locale = "en",
             IsSystem = true,
             CreatedAt = SystemUsers.SeededAt,
+            AccessChangedAt = SystemUsers.SeededAt,
         });
     }
 }

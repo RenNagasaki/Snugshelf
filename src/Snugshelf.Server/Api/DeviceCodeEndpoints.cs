@@ -33,11 +33,15 @@ public static class DeviceCodeEndpoints
             .WithSummary("Poll for the sign-in of a device code. 200 carries the token pair of the new device, exactly once.")
             .WithDescription("400 auth.device_code_pending: not approved yet. 400 auth.device_code_slow_down: polled before "
                 + "interval passed, add 5 seconds to the interval. 400 auth.device_code_denied: denied. "
-                + "400 auth.device_code_invalid: unknown, expired, already redeemed or the approval is no longer valid.")
+                + "400 auth.device_code_invalid: unknown, expired, already redeemed or the approval is no longer valid. "
+                + "503 server.unavailable with Retry-After: the redemption kept colliding with concurrent changes of the "
+                + "approver's account; the code stays approved, poll again at the interval.")
             .AllowAnonymous()
             .Produces<AuthTokens>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AddOpenApiOperationTransformer(AuthEndpoints.RetryAfterOn503Documented);
 
         const string UserCodeErrors = "400 auth.code_invalid: wrong, expired or already used code. 429 auth.too_many_attempts: "
             + "too many wrong codes. 403 auth.api_key_forbidden: called with an API key.";

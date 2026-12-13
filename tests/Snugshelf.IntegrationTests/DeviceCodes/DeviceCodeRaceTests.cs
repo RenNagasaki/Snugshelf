@@ -10,8 +10,8 @@ using static Snugshelf.IntegrationTests.DeviceCodes.DeviceCodeRig;
 namespace Snugshelf.IntegrationTests.DeviceCodes;
 
 /// <summary>
-/// Races of the device code flow (D138 decision 7): the second request runs inside the save of the first, after both
-/// have read the same <c>Version</c>. Both providers.
+/// Races of the device code flow (D138 decision 7): the second request runs inside the save of the first (before its
+/// write transaction), after both have read the same <c>Version</c>. Both providers.
 /// </summary>
 public sealed class DeviceCodeRaceTests(PostgresFixture postgres)
 {
@@ -113,7 +113,7 @@ public sealed class DeviceCodeRaceTests(PostgresFixture postgres)
         await using var rig = await DeviceCodeRig.StartAsync(kind, postgres);
         var started = await rig.StartCodeAsync();
         await rig.ApproveAsync(rig.AliceTokens.AccessToken, started.UserCode);
-        // Later than the sign-in of the rig, so the redemption changes the user (LastLoginAt) and holds its version.
+        // Later than the sign-in of the rig, so both sign-ins move LastLoginAt of the same user.
         rig.Host.Clock.Advance(TimeSpan.FromSeconds(1));
         HttpStatusCode? login = null;
         rig.Hook.Arm(SaveHook.IsRedemption, async () =>

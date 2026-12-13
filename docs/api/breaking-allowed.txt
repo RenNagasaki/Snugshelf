@@ -1,0 +1,3 @@
+# Intended breaking changes of /api/v1 for the next release (oasdiff --err-ignore, job openapi:breaking).
+# One line per change: <METHOD> <path> <oasdiff message as printed by the job> (reason: <why>).
+# The release notes name every entry; the file is emptied after the release. Large breaks go to /api/v2.

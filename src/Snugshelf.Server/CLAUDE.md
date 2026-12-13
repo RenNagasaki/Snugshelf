@@ -6,6 +6,7 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules: `src/CLAUDE.md`; check com
 | Area | File |
 |---|---|
 | Item API for users, item events, user state (`PUT /items/{id}/state`), search (`GET /search`, `Search/`, `Events/ItemEventPublisher`), Live TV routes (`Channel`/`Guide`/`FillerPreset`/`Clip` endpoints, settings `LiveTv`) | `Api/CLAUDE.md` |
+| ETags on every image list (endpoint table, exceptions, coverage test) and `POST /images/sign` (D157 (6), (7)) | `Api/etags.CLAUDE.md` |
 | Jobs: `housekeeping`, nightly chain, `db-maintenance`, `Job.Result`, `LibraryAccessService` | `Jobs/CLAUDE.md` |
 | Backup/restore | `Backup/CLAUDE.md` |
 | Appearance (D116): `AppearanceService`, single row, theme | `Appearance/CLAUDE.md` |

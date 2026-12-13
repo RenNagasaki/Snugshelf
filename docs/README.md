@@ -1,6 +1,6 @@
 # Snugshelf - documentation
 
-As of: 2026-12-09
+As of: 2026-12-13
 
 Documentation lives in the repo, derived from the code: every statement points to a file, and a change to the
 code updates its document in the same commit. The AI index is [../CLAUDE.md](../CLAUDE.md). German versions
@@ -26,6 +26,7 @@ code updates its document in the same commit. The AI index is [../CLAUDE.md](../
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions D1 to D133, open only Q7 (apps) | [OPEN_QUESTIONS_DE.md](OPEN_QUESTIONS_DE.md) |
 | [sprache.md](sprache.md) | Language of the interface: shelf imagery, glossary, limits (read before any new UI text) | [sprache_DE.md](sprache_DE.md) |
 | [api/openapi.json](api/openapi.json) | OpenAPI 3.1 of `/api/v1`, written by every Debug build | - |
+| [api/breaking-allowed.txt](api/breaking-allowed.txt) | Intended `/api/v1` breaks the CI job `openapi:breaking` lets pass (oasdiff ignore format, one line with reason each), emptied after a release (D157 (8)) | - |
 | [project.yml](project.yml) | Project portal profile | - |
 | [plans/](plans/) | Implementation plans (finished ones in `archive/`) | - |
 | [workpackages/](workpackages/) | Work packages (finished ones in `archive/`) | - |

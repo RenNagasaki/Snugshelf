@@ -51,10 +51,14 @@ public static class PlaybackErrors
     /// <summary>409: <c>decide</c> with <c>preloadFor</c> of an unknown, ended or another device's session (LIVE_TV, D136).</summary>
     public const string PreloadInvalid = "playback.preload_invalid";
 
+    /// <summary>400: <c>decide</c> with <c>fallback</c> but without <c>sessionId</c>, or with <c>channelId</c> or <c>preloadFor</c> (D157 (10)).</summary>
+    public const string FallbackInvalid = "playback.fallback_invalid";
+
     public static IReadOnlyList<string> All { get; } =
     [
         LimitReached, SessionNotReplaceable, SessionConflict, TranscodeSpace, SessionNotFound, SessionEnded, NotInSession,
         VersionNotFound, StreamNotFound, NotPlayable, ProfileInvalid, PartsUnavailable, PartsIncompatible, PreloadInvalid,
+        FallbackInvalid,
     ];
 }
 

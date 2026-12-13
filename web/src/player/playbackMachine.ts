@@ -5,6 +5,7 @@ import type { ProgressReporter, SessionView } from './progress';
 
 export type DecideResponse = components['schemas']['DecideResponse'];
 export type SessionEndReason = NonNullable<components['schemas']['SessionEndReason']>;
+export type PlaybackFallback = NonNullable<components['schemas']['PlaybackFallback']>;
 
 /** Was der Automat an `decide` übergibt (Profil, Item und UI-Sprache setzt der Aufrufer dazu). */
 export interface DecideInput {
@@ -15,6 +16,8 @@ export interface DecideInput {
   readonly subtitleOff?: boolean;
   /** Höchste Auflösung nur für diese Wiedergabe (`MaxQualities`, `deviceProfile.maxResolution`), fehlt = Original. */
   readonly maxResolution?: string;
+  /** Forced transcode of the running session after a decode error (D157 (10)), only with `sessionId`. */
+  readonly fallback?: PlaybackFallback;
 }
 
 /** Meldungen an den User (Texte `player.messages.<name>`). */
@@ -91,6 +94,10 @@ function decideMessage(error: unknown): PlayerMessage | undefined {
  *   `stopped` (auch Admin-Stopp) → Meldung, `revoked` → zur Anmeldung. 404 der Session wie `timeout`.
  * - `GET` scheitert selbst (Netz, Server weg) → Backoff bis 60 s, dann erneut `GET`.
  * Während ein Fehler läuft, zählen weitere nicht (WebKit stellt Tausende Requests je Sekunde).
+ * Decode error (`cause: 'decode'`, D157 (10)): in remux or direct play and the first time per session the flow above is
+ * skipped; `decide` with `sessionId`, the position and `fallback: 'decodeError'` continues the session as a transcode at that
+ * position. A 429 shows the limit or space message and its retry sends the fallback again. In transcode or a second time
+ * per session a decode error runs the flow above like `media`.
  */
 export class PlaybackMachine {
   private readonly timers: MachineTimers;
@@ -107,6 +114,10 @@ export class PlaybackMachine {
   private maxResolution: string | undefined;
   private pendingChanges = 0;
   private deferredFailure: MediaFailure | undefined;
+  /** Session that already sent its decode-error fallback (once per session). */
+  private fallbackSessionId: string | undefined;
+  /** The fallback was refused with a limit message; `retry` sends it again. */
+  private fallbackPending = false;
 
   constructor(private readonly deps: PlaybackMachineDeps) {
     this.timers = deps.timers ?? defaultTimers;
@@ -154,6 +165,10 @@ export class PlaybackMachine {
     if (this.view.kind !== 'playing') return;
     this.busy = true;
     this.lastPosition = this.deps.position();
+    if (failure.cause === 'decode' && this.canFallback(this.decision)) {
+      void this.fallback();
+      return;
+    }
     void this.recover(failure.status === 404);
   }
 
@@ -180,6 +195,10 @@ export class PlaybackMachine {
       return;
     }
     this.busy = true;
+    if (this.fallbackPending) {
+      await this.fallback();
+      return;
+    }
     await this.recover(false);
   }
 
@@ -279,6 +298,7 @@ export class PlaybackMachine {
   }
 
   private async begin(input: DecideInput): Promise<void> {
+    this.fallbackPending = false;
     try {
       const decision = await this.decide(input);
       if (this.left) return;
@@ -365,6 +385,40 @@ export class PlaybackMachine {
       this.refreshedUrls = false;
       void this.recover(false);
     });
+  }
+
+  private canFallback(decision: DecideResponse): boolean {
+    return (decision.mode === 'remux' || decision.mode === 'directPlay') && this.fallbackSessionId !== decision.sessionId;
+  }
+
+  /** Decode error: `decide` with `sessionId`, the last position and `fallback`, then load the transcode there (D157 (10)). */
+  private async fallback(): Promise<void> {
+    const decision = this.decision;
+    if (decision === undefined) return;
+    this.fallbackSessionId = decision.sessionId;
+    this.fallbackPending = true;
+    this.setView({ kind: 'recovering', decision });
+    let next: DecideResponse;
+    try {
+      next = await this.decide({ sessionId: decision.sessionId, positionTicks: this.lastPosition, fallback: 'decodeError' });
+    } catch (error) {
+      if (this.left) return;
+      const message = decideMessage(error);
+      if (message === 'limit' || message === 'transcodeSpace') {
+        this.halt(message);
+        return;
+      }
+      this.fallbackPending = false;
+      if (message === 'unavailable') {
+        this.halt(message);
+        return;
+      }
+      await this.recover(false);
+      return;
+    }
+    if (this.left) return;
+    this.fallbackPending = false;
+    await this.adopt(next, this.lastPosition);
   }
 
   /** `decide` mit `sessionId` für frische URLs (oder eine andere Version nach einem Grabstein). */

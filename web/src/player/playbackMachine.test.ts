@@ -506,3 +506,103 @@ describe('PlaybackMachine: pending track or quality change', () => {
     expect(h.last()).toMatchObject({ kind: 'playing', decision: { mode: 'transcode' } });
   });
 });
+
+describe('PlaybackMachine: decode error fallback (D157 (10))', () => {
+  const remux = decision({ mode: 'remux', streamUrl: 'api/v1/stream/s-1/r1/master.m3u8' });
+  const transcode = decision({ mode: 'transcode', reasons: ['client_decode_error'], streamUrl: 'api/v1/stream/s-1/t1/master.m3u8' });
+
+  it('the first decode error in remux sends one fallback decide at the position without the session check and loads the transcode there', async () => {
+    const h = harness({ decides: [remux, transcode] });
+    await h.machine.start();
+    h.setPosition(900_000_000);
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+
+    expect(h.calls.get).toEqual([]);
+    expect(h.calls.decide).toEqual([{}, { sessionId: 's-1', positionTicks: 900_000_000, fallback: 'decodeError' }]);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/t1/master.m3u8', startTicks: 900_000_000 });
+    expect(h.last()).toMatchObject({ kind: 'playing', decision: { mode: 'transcode' } });
+  });
+
+  it('a decode error in direct play falls back too and keeps the chosen quality', async () => {
+    const h = harness({ decides: [decision(), decision({ streamUrl: 'api/v1/files/f-1?st=b' }), transcode] });
+    await h.machine.start();
+    await h.machine.changeQuality('720p');
+    h.setPosition(5);
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 5, fallback: 'decodeError', maxResolution: '720p' });
+    expect(h.last()).toMatchObject({ kind: 'playing', decision: { mode: 'transcode' } });
+  });
+
+  it('a second decode error of the session, now transcoding, runs the flow D35 and sends no second fallback', async () => {
+    const h = harness({ decides: [remux, transcode], sessions: [session('active')] });
+    await h.machine.start();
+    h.setPosition(900_000_000);
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    h.setPosition(950_000_000);
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.decide.filter((d) => d.fallback !== undefined)).toHaveLength(1);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/t1/master.m3u8', startTicks: 950_000_000 });
+  });
+
+  it('a second decode error in the same session after the server kept remuxing runs the flow D35', async () => {
+    const h = harness({ decides: [remux, remux], sessions: [session('active')] });
+    await h.machine.start();
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.decide.filter((d) => d.fallback !== undefined)).toHaveLength(1);
+  });
+
+  it('a decode error during a pending track change is held back and replayed as the fallback when the old URL stays', async () => {
+    const change = pending();
+    const h = harness({ decides: [remux, change.promise, transcode] });
+    await h.machine.start();
+    h.setPosition(300_000_000);
+    const done = h.machine.changeTracks({ subtitleStreamId: 'sub-2' });
+    await settle();
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    expect(h.calls.decide).toHaveLength(2);
+
+    change.resolve({ ...remux, subtitleStreamId: 'sub-2' });
+    await done;
+    await settle();
+    expect(h.calls.get).toEqual([]);
+    expect(h.calls.decide.at(-1)).toEqual({ sessionId: 's-1', positionTicks: 300_000_000, fallback: 'decodeError' });
+    expect(h.last()).toMatchObject({ kind: 'playing', decision: { mode: 'transcode' } });
+  });
+
+  it('a 429 on the fallback shows the limit message and its retry sends the fallback again', async () => {
+    const h = harness({ decides: [remux, apiError(429, 'playback.limit_reached'), transcode] });
+    await h.machine.start();
+    h.setPosition(700_000_000);
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    expect(h.last()).toEqual({ kind: 'message', message: 'limit', canRetry: true });
+
+    await h.machine.retry();
+    expect(h.calls.get).toEqual([]);
+    expect(h.calls.decide.slice(1)).toEqual([
+      { sessionId: 's-1', positionTicks: 700_000_000, fallback: 'decodeError' },
+      { sessionId: 's-1', positionTicks: 700_000_000, fallback: 'decodeError' },
+    ]);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/t1/master.m3u8', startTicks: 700_000_000 });
+  });
+
+  it('a refused fallback without a message falls back to the flow D35', async () => {
+    const h = harness({ decides: [remux, apiError(409, 'playback.session_not_replaceable')], sessions: [session('active')] });
+    await h.machine.start();
+    h.machine.fail({ cause: 'decode' });
+    await settle();
+    expect(h.calls.get).toEqual(['s-1']);
+    expect(h.calls.load.at(-1)).toEqual({ url: 'api/v1/stream/s-1/r1/master.m3u8', startTicks: 0 });
+  });
+});

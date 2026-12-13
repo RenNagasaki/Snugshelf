@@ -15,6 +15,7 @@ function fakeVideo(options: { nativeHls?: boolean } = {}) {
     currentTime: 0,
     paused: true,
     ended: false,
+    error: null as { code: number } | null,
     play: vi.fn(() => {
       video.paused = false;
       return Promise.resolve();
@@ -41,7 +42,14 @@ function fakeVideo(options: { nativeHls?: boolean } = {}) {
 
 /** hls.js-Ersatz: zeichnet Aufrufe auf, `emit` löst `hlsError` aus. */
 function fakeHls(supported = true) {
-  const instances: { config: Partial<HlsConfig>; source?: string; stopped: number; destroyed: boolean; emit: (data: HlsErrorData) => void }[] = [];
+  const instances: {
+    config: Partial<HlsConfig>;
+    source?: string;
+    stopped: number;
+    recovered: number;
+    destroyed: boolean;
+    emit: (data: HlsErrorData) => void;
+  }[] = [];
   const module: HlsModule = {
     isSupported: () => supported,
     create: (config) => {
@@ -49,6 +57,7 @@ function fakeHls(supported = true) {
       const record: (typeof instances)[number] = {
         config,
         stopped: 0,
+        recovered: 0,
         destroyed: false,
         emit: (data) => {
           for (const l of listeners) l('hlsError', data);
@@ -62,6 +71,9 @@ function fakeHls(supported = true) {
         attachMedia: () => undefined,
         stopLoad: () => {
           record.stopped += 1;
+        },
+        recoverMediaError: () => {
+          record.recovered += 1;
         },
         destroy: () => {
           record.destroyed = true;
@@ -173,6 +185,52 @@ describe('MediaEngine', () => {
     await e.load({ url: '/f', mode: 'directPlay' }, 0);
     video.fire('error');
     expect(failures).toEqual([{ cause: 'media' }]);
+  });
+
+  it('a MEDIA_ERR_DECODE in direct play is reported as decode right away, another MediaError code as media', async () => {
+    const video = fakeVideo();
+    const { engine: e, failures } = engine(video);
+    await e.load({ url: '/f', mode: 'directPlay' }, 0);
+    video.error = { code: 3 };
+    video.fire('error');
+    expect(failures).toEqual([{ cause: 'decode' }]);
+
+    await e.load({ url: '/f', mode: 'directPlay' }, 0);
+    video.error = { code: 4 };
+    video.fire('error');
+    expect(failures).toEqual([{ cause: 'decode' }, { cause: 'media' }]);
+  });
+
+  it('hls.js: the first fatal mediaError runs recoverMediaError, the second one is reported as decode; a new source recovers again', async () => {
+    const video = fakeVideo();
+    const { engine: e, failures, hls } = engine(video);
+    await e.load({ url: '/r.m3u8', mode: 'remux' }, 20);
+    const first = hls.instances[0];
+    first?.emit({ details: 'mediaSourceRequiresReset', type: 'mediaError', fatal: true });
+    expect(first?.recovered).toBe(1);
+    expect(failures).toEqual([]);
+    first?.emit({ details: 'mediaSourceRequiresReset', type: 'mediaError', fatal: true });
+    expect(first?.recovered).toBe(1);
+    expect(failures).toEqual([{ cause: 'decode' }]);
+
+    await e.load({ url: '/r.m3u8', mode: 'remux' }, 20);
+    const second = hls.instances[1];
+    second?.emit({ details: 'bufferAppendError', type: 'mediaError', fatal: true });
+    expect(failures).toEqual([{ cause: 'decode' }]);
+    expect(second?.recovered).toBe(1);
+  });
+
+  it('hls.js: a MEDIA_ERR_DECODE of the element shares the one recovery with the fatal mediaError', async () => {
+    const video = fakeVideo();
+    const { engine: e, failures, hls } = engine(video);
+    await e.load({ url: '/r.m3u8', mode: 'remux' }, 0);
+    video.error = { code: 3 };
+    video.fire('error');
+    expect(hls.instances[0]?.recovered).toBe(1);
+    expect(failures).toEqual([]);
+    hls.instances[0]?.emit({ details: 'mediaSourceRequiresReset', type: 'mediaError', fatal: true });
+    expect(failures).toEqual([{ cause: 'decode' }]);
+    expect(hls.instances[0]?.recovered).toBe(1);
   });
 
   it('Stillstands-Wächter: erst nach playing, nach stallSeconds ohne Fortschritt, nicht in der Pause', async () => {

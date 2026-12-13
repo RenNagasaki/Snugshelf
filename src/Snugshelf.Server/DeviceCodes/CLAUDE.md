@@ -20,8 +20,10 @@ Rules: `src/CLAUDE.md`; host: `src/Snugshelf.Server/CLAUDE.md`. The work package
   `LastPolledAt` (only when the last poll is at least `Interval` old; 0 rows -> `slow_down`, nothing moves). It never
   touches `Version`, so polling never makes an approval fail. Then denied, pending, or redemption.
 - **Redemption:** `AuthService.SignInNewDevice` + `RedeemedAt`/`DeviceId` + audit `Login` (`Detail.deviceCode = true`)
-  in one `SaveChanges`. A concurrency conflict on the `DeviceCode` entry -> `device_code_invalid` (exactly once); any
-  other conflict (the approver's `User`, parallel login) -> fresh context, at most 3 attempts. The approver must
+  saved in one transaction by `AuthService.SaveSignInAsync` (the approver's `LastLoginAt` without `Version`, so a parallel
+  login never conflicts, D157 (9)). A concurrency conflict on the `DeviceCode` entry -> `device_code_invalid` (exactly
+  once); any other conflict -> fresh context, at most 3 attempts, then 503 `server.unavailable` with `Retry-After: 1`
+  (the code stays approved and open). The approver must
   still exist (`ApprovedBy` is nulled on user deletion), not be disabled or system, and have the generation stored at
   approval (`ApprovedUserGeneration`). After the commit `IUserAuthStateCache.Invalidate`, then `IssueTokens`.
 - **Lookup/approve/deny:** throttle asked first on `FailedAttemptKeys.DeviceCode(user, ip)` and
@@ -34,4 +36,5 @@ Rules: `src/CLAUDE.md`; host: `src/Snugshelf.Server/CLAUDE.md`. The work package
 ## Tests
 `tests/Snugshelf.IntegrationTests/DeviceCodes/` (both providers): `DeviceCodeFlowTests`, `DeviceCodeRaceTests`,
 `DeviceCodeRevocationTests`, `DeviceCodeThrottleTests`. `DeviceCodeRig` = `AuthHost` with alice, bob, root signed in
-and a `SaveHook` interceptor that runs a second request inside the save of the first (races deterministic, no sleeps).
+and a `SaveHook` interceptor that runs a second request inside the save of the first, at the start of its own transaction
+when it has one (sign-ins; SQLite would hold the write lock), else at the save (races deterministic, no sleeps).

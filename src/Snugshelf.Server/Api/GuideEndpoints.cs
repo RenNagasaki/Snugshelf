@@ -24,6 +24,7 @@ public static class GuideEndpoints
             .RequireAuthorization()
             .AddOpenApiOperationTransformer(ChannelIdsOptional)
             .Produces<IReadOnlyList<GuideChannel>>()
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
@@ -37,13 +38,13 @@ public static class GuideEndpoints
         return Task.CompletedTask;
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<GuideChannel>>, ProblemHttpResult>> GuideAsync(DateTimeOffset from, DateTimeOffset to,
-        [FromQuery] Guid[]? channelIds, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<IReadOnlyList<GuideChannel>>, StatusCodeHttpResult, ProblemHttpResult>> GuideAsync(DateTimeOffset from,
+        DateTimeOffset to, [FromQuery] Guid[]? channelIds, HttpContext context, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken)
     {
         if (await ChannelEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         // An absent channelIds binds as an empty array; empty means all visible channels.
         var result = await channels.GuideAsync(viewer, from, to, channelIds is { Length: > 0 } ? channelIds : null, cancellationToken);
-        return result.Succeeded ? TypedResults.Ok(result.Value!) : ChannelEndpoints.Problem(result);
+        return ChannelEndpoints.CachedOrProblem(context, result);
     }
 }

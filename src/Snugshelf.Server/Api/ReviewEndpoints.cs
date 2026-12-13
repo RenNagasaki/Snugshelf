@@ -26,6 +26,7 @@ public static class ReviewEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         reviews.MapGet("/", ListAsync)
             .WithName("listItemReviews")
+            .Produces(StatusCodes.Status304NotModified)
             .WithSummary("The reviews of a movie or show, newest first, each with the author, the author's own rating (0 to 100) and the dates. "
                 + "canWrite = the caller may write a review (not a guest, not disabled).")
             .WithDescription("404 item.not_found: unknown or not visible. 400 review.kind_unsupported: not a movie or show.")
@@ -57,12 +58,13 @@ public static class ReviewEndpoints
         return api;
     }
 
-    private static async Task<Results<Ok<ItemReviewList>, ProblemHttpResult>> ListAsync(
-        Guid id, ClaimsPrincipal user, ItemService items, ReviewService reviews, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<ItemReviewList>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService items, ReviewService reviews, CancellationToken cancellationToken)
     {
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        return Answer(await reviews.ListAsync(viewer, id, cancellationToken));
+        var result = await reviews.ListAsync(viewer, id, cancellationToken);
+        return result.Value is { } list ? ImageEtag.Cached(context, list) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
     private static async Task<Results<Ok<ItemReviewView>, ProblemHttpResult>> SaveAsync(

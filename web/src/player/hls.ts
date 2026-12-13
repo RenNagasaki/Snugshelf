@@ -8,6 +8,8 @@ export interface HlsLike {
   loadSource(url: string): void;
   attachMedia(media: HTMLMediaElement): void;
   stopLoad(): void;
+  /** Detach and re-attach the media element (new `MediaSource`), the documented recovery after a fatal media error. */
+  recoverMediaError(): void;
   destroy(): void;
   on(event: 'hlsError', listener: (event: 'hlsError', data: HlsErrorData) => void): void;
 }
@@ -16,6 +18,8 @@ export interface HlsLike {
 export interface HlsErrorData {
   /** `ErrorDetails` von hls.js als Text (z. B. `fragLoadError`). */
   readonly details: ErrorData['details'] | string;
+  /** `ErrorTypes` of hls.js as text (`networkError`, `mediaError`, ...). */
+  readonly type?: ErrorData['type'] | string;
   readonly fatal: boolean;
   readonly response?: Pick<LoaderResponse, 'code'> | undefined;
 }

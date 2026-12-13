@@ -32,6 +32,7 @@ public static class PlaylistEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         playlists.MapGet("/{id:guid}", GetAsync)
             .WithName("getPlaylist")
+            .Produces(StatusCodes.Status304NotModified)
             .WithSummary("A playlist with its entries as item cards in order. Entries the user cannot see right now are left out, not deleted.")
             .WithDescription("404 playlist.not_found (also for playlists of other users).")
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -87,11 +88,14 @@ public static class PlaylistEndpoints
         return result.Value is { } playlist ? TypedResults.Created($"playlists/{playlist.Id}", playlist) : Problem(result);
     }
 
-    private static async Task<Results<Ok<PlaylistView>, ProblemHttpResult>> GetAsync(
-        Guid id, ClaimsPrincipal user, ItemService items, PlaylistService service, CancellationToken cancellationToken) =>
-        await ViewerAsync(user, items, cancellationToken) is { } viewer
-            ? OkOrProblem(await service.GetAsync(viewer, id, cancellationToken))
-            : ApiProblem.NotSignedIn();
+    private static async Task<Results<Ok<PlaylistView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService items, PlaylistService service, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await service.GetAsync(viewer, id, cancellationToken);
+        return result.Value is { } playlist ? ImageEtag.Cached(context, playlist) : Problem(result);
+    }
 
     private static async Task<Results<Ok<PlaylistView>, ProblemHttpResult>> RenameAsync(
         Guid id, PlaylistRename input, ClaimsPrincipal user, ItemService items, PlaylistService service, CancellationToken cancellationToken) =>

@@ -477,13 +477,34 @@ test('Subtitles: ASS typesetting renders through libass', async ({ browserName }
 });
 
 // Last: an open-GOP seek lands next to leading pictures, the case the operator saw as "seeking does not work".
-test('Seek bar (open GOP): a click at 20 % and then left of the thumb at 5 % seeks there and keeps playing', async ({ browserName }, testInfo) => {
+test('Seek bar (open GOP): a click at 20 % and then left of the thumb at 5 % seeks there and keeps playing', async ({ browserName }) => {
   test.setTimeout(120_000);
-  // Known failure (2026-11-30, backlog): Chromium's software H.264 decoder rejects the MMCO after a non-IDR keyframe
-  // of open-GOP sources with B-pyramid; WebKit on Linux (CI) fails the same way. Chrome and WebKit on macOS play.
-  // test.fail alarms once it passes.
-  const softwareDecoder =
-    (browserName === 'chromium' && testInfo.project.use.channel === undefined) || (browserName === 'webkit' && process.platform === 'linux');
-  test.fail(softwareDecoder, 'Software H.264 decoder: open-GOP seek, see ROADMAP backlog');
-  await seekByClicks('openGopH264', browserName);
+  // Chromium's software H.264 decoder (and WebKit on Linux) rejects the MMCO after a non-IDR keyframe of open-GOP
+  // sources with B-pyramid; the player then asks once for a forced transcode of the session (D157 (10)).
+  // The body is read in a route: `request.postDataJSON()` comes back null in Chromium (livetv-livehls.spec.ts).
+  const fallbacks: { status: number; body: string }[] = [];
+  const decideRoute = '**/api/v1/playback/decide';
+  await page.route(decideRoute, async (route) => {
+    const body = route.request().postDataJSON() as { fallback?: string } | null;
+    if (body?.fallback !== 'decodeError') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    fallbacks.push({ status: response.status(), body: await response.text() });
+    await route.fulfill({ response });
+  });
+  try {
+    await seekByClicks('openGopH264', browserName);
+  } finally {
+    await page.unroute(decideRoute);
+  }
+  test.info().annotations.push({ type: 'fallback decides', description: String(fallbacks.length) });
+  expect(fallbacks.length, 'no decode error, or exactly one fallback decide').toBeLessThanOrEqual(1);
+  for (const answer of fallbacks) {
+    expect(answer.status, answer.body).toBe(200);
+    const decided = JSON.parse(answer.body) as { mode: string; reasons: string[] };
+    expect(decided.mode).toBe('transcode');
+    expect(decided.reasons).toContain('client_decode_error');
+  }
 });

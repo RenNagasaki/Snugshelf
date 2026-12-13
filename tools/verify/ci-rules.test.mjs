@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const YAML = createRequire(join(root, 'web', 'package.json'))('yaml');
 
-const TEST_JOBS = ['test:web', 'license:check', 'test:server:pg18', 'migrations:check', 'openapi:check', 'smoke:image', 'e2e', 'scan:trivy'];
+const TEST_JOBS = ['test:web', 'license:check', 'test:server:pg18', 'migrations:check', 'openapi:check', 'openapi:breaking', 'smoke:image', 'e2e', 'scan:trivy'];
 const GATED_STAGES = new Set(['mirror', 'publish', 'deploy', '.post']);
 const BACKEND_JOBS = ['test:server:pg18', 'migrations:check', 'openapi:check'];
 const INCLUDES = ['private/claude:tools/ci/privacy-gate.gitlab-ci.yml', 'private/claude:tools/ci/github-about.gitlab-ci.yml'];
@@ -92,8 +92,9 @@ license:check: { stage: test, script: [x] }
 test:server:pg18: { stage: test, script: [x] }
 migrations:check: { stage: test, script: [x] }
 openapi:check: { stage: test, script: [x] }
+openapi:breaking: { stage: test, script: [x] }
 .base: { stage: build }
-build:image: { extends: .base, needs: [test:web, license:check, test:server:pg18, migrations:check, openapi:check], script: [x] }
+build:image: { extends: .base, needs: [test:web, license:check, test:server:pg18, migrations:check, openapi:check, openapi:breaking], script: [x] }
 smoke:image: { stage: verify, needs: [build:image], script: [x] }
 e2e: { stage: verify, needs: [build:image], script: [x] }
 scan:trivy: { stage: verify, needs: [build:image], script: [x] }
@@ -189,4 +190,31 @@ test('build:image needs the backend jobs without optional, and no job skips by c
   for (const [name, def] of Object.entries(config)) {
     for (const rule of def?.rules ?? []) assert.equal(rule.changes, undefined, `${name} has a changes rule`);
   }
+});
+
+test('openapi:breaking blocks the chain in every pipeline and checks the pinned oasdiff before use, openapi:breaking:main never blocks', () => {
+  const gate = jobs['openapi:breaking'];
+  assert.ok(gate, 'job openapi:breaking missing');
+  assert.equal(gate.stage, 'test');
+  assert.deepEqual(needNames(gate), []);
+  assert.equal(gate.rules, undefined, 'openapi:breaking has rules: it must exist in every pipeline');
+  assert.ok(!gate.allow_failure, 'openapi:breaking must block');
+  assert.ok(!(gate.before_script ?? []).some((line) => String(line).includes('BACKEND_COVERED')), 'openapi:breaking must never short-circuit');
+  assert.equal(gate.variables.GIT_DEPTH, '0');
+  assert.match(gate.variables.OASDIFF_VERSION, /^\d+\.\d+\.\d+$/);
+  assert.match(gate.variables.OASDIFF_SHA256, /^[0-9a-f]{64}$/);
+  const checksum = gate.before_script.findIndex((line) => String(line).includes('sha256sum -c'));
+  const unpack = gate.before_script.findIndex((line) => String(line).startsWith('tar '));
+  assert.ok(checksum >= 0 && checksum < unpack, 'the oasdiff archive is unpacked before its checksum is checked');
+  assert.deepEqual(gate.script, ['node tools/ci/openapi-breaking.mjs release']);
+  const need = jobs['build:image'].needs.find((n) => (typeof n === 'string' ? n : n.job) === 'openapi:breaking');
+  assert.ok(need && (typeof need === 'string' || !need.optional), 'build:image does not need openapi:breaking without optional');
+
+  const main = jobs['openapi:breaking:main'];
+  assert.ok(main, 'job openapi:breaking:main missing');
+  assert.equal(main.allow_failure, true);
+  assert.deepEqual(main.rules, [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }]);
+  assert.deepEqual(main.script, ['node tools/ci/openapi-breaking.mjs parent']);
+  const dependents = Object.entries(jobs).filter(([, job]) => needNames(job).includes('openapi:breaking:main')).map(([name]) => name);
+  assert.deepEqual(dependents, [], 'no job may wait for the non-blocking openapi:breaking:main');
 });

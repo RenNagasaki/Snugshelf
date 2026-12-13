@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
@@ -16,7 +17,11 @@ public sealed record ImageResult(ImageFile? File, int Status, string? Code = nul
     public static ImageResult Fail(int status, string code, string message) => new(null, status, code, message);
 }
 
-public sealed record SignedImage(Guid Id, string Url);
+public sealed record SignedImage(
+    Guid Id,
+    string Url,
+    [property: Description("End of validity of url: the end of the image window after the one it was signed in (D17); fetch fresh URLs before it.")]
+    DateTimeOffset ExpiresAt);
 
 /// <summary>
 /// <c>GET /images/{id}</c> mit Bild-Token <c>st</c> statt Header (D17) und <c>POST /images/sign</c>. Prüft das Token gegen
@@ -32,6 +37,16 @@ public sealed class ImageService(
     public const string NotFoundCode = "image.not_found";
     public const string FormatInvalidCode = "image.format_invalid";
     public const string WidthInvalidCode = "image.width_invalid";
+
+    /// <summary>At most this many distinct ids per <c>POST /images/sign</c> (D157 (7)).</summary>
+    public const int MaxSignIds = 500;
+
+    /// <summary>More than <see cref="MaxSignIds"/> distinct ids: the caller answers 400 before any DB access.</summary>
+    public static bool TooManyToSign(IReadOnlyList<Guid> imageIds)
+    {
+        ArgumentNullException.ThrowIfNull(imageIds);
+        return imageIds.Count > MaxSignIds && imageIds.Distinct().Skip(MaxSignIds).Any();
+    }
 
     public async Task<ImageResult> GetAsync(Guid imageId, string? token, int? width, string? format, CancellationToken cancellationToken)
     {
@@ -85,7 +100,9 @@ public sealed class ImageService(
     public async Task<IReadOnlyList<SignedImage>> SignAsync(Guid userId, bool isAdmin, IReadOnlyList<Guid> imageIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(imageIds);
-        var ids = imageIds.Distinct().Take(500).ToList();
+        if (TooManyToSign(imageIds))
+            throw new ArgumentException($"At most {MaxSignIds} distinct image ids.", nameof(imageIds));
+        var ids = imageIds.Distinct().ToList();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var generation = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => (long?)u.TokenGeneration)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -102,7 +119,13 @@ public sealed class ImageService(
             var entries = await items.GetManyAsync([.. found.Select(i => i.ItemId)], cancellationToken).ConfigureAwait(false);
             visible = [.. found.Where(i => entries[i.ItemId].VisibleTo(viewer)).Select(i => i.Id)];
         }
-        return [.. visible.Select(id => new SignedImage(id, $"api/v1/images/{id}?st={Uri.EscapeDataString(signer.SignImage(userId, generation.Value, id))}"))];
+        return [.. visible.Select(id => Signed(userId, generation.Value, id))];
+    }
+
+    private SignedImage Signed(Guid userId, long generation, Guid imageId)
+    {
+        var token = signer.SignImage(userId, generation, imageId);
+        return new SignedImage(imageId, $"api/v1/images/{imageId}?st={Uri.EscapeDataString(token)}", signer.ReadImageToken(token)!.ExpiresAt);
     }
 
     /// <summary>Admins sehen alles (auch Bilder entfernter Items), User nach dem Eintrag des Items im Cache.</summary>

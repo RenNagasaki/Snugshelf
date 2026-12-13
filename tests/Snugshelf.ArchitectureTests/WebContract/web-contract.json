@@ -88,6 +88,7 @@
   },
   "playback": {
     "errors": [
+      "playback.fallback_invalid",
       "playback.limit_reached",
       "playback.not_in_session",
       "playback.not_playable",
@@ -114,6 +115,7 @@
       "audio_codec_unsupported",
       "audio_track_not_default",
       "bitrate_exceeded",
+      "client_decode_error",
       "container_unsupported",
       "hdr_tonemap",
       "max_quality",

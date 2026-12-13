@@ -16,6 +16,8 @@ namespace Snugshelf.Streaming.Decision;
 /// <see cref="PlaybackReasons.AudioTrackNotDefault"/> and keeps the choice (D133).</item>
 /// <item>Sonst Transcode: Video wird umkodiert (auch bei gleichem Codec über der Bitrate), einzubrennende Bild-Untertitel
 /// (<see cref="PlaybackDecision.Burn"/>), HDR → SDR per Tonemapping (<see cref="PlaybackDecision.VideoRange"/> <c>sdr</c>).</item>
+/// <item>Forced transcode (<see cref="PlaybackDecisionInput.Fallback"/>, D157 (10)): always transcode with video re-encoded,
+/// reason <see cref="PlaybackReasons.ClientDecodeError"/>, the marker carried into <see cref="PlaybackDecision.Fallback"/>.</item>
 /// </list>
 /// Begründungen nur aus <see cref="PlaybackReasons"/>, für die Anzeige. <c>m3-transcode</c> liest nur die Zielfelder.
 /// Rein rechnend, alle Eingaben lädt <c>DecideFlow</c>.
@@ -147,7 +149,11 @@ public sealed class PlaybackDecider : IPlaybackDecider
             audioOk = false;
         }
 
-        var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn && !partsDiffer;
+        var forced = input.Fallback is not null;
+        if (forced)
+            reasons.Add(PlaybackReasons.ClientDecodeError);
+
+        var videoOk = videoCodecOk && !tonemap && bitrateOk && resolutionOk && !burn && !partsDiffer && !forced;
         var mode = videoOk && containerOk && audioOk && !audioNotDefault && !multiPart ? PlaybackMode.DirectPlay : videoOk ? PlaybackMode.Remux : PlaybackMode.Transcode;
         string? targetAudio = audioCodec;
         int? audioChannels = audio?.Channels;
@@ -169,7 +175,7 @@ public sealed class PlaybackDecider : IPlaybackDecider
             _ => new PlaybackDecision(PlaybackMode.Transcode, Distinct(reasons), video?.Id, audio?.Id, subtitle?.Id, burn,
                 Container: MediaContainers.HlsFmp4, VideoCodec: VideoTarget(context.Server, profile), AudioCodec: targetAudio,
                 MaxBitrate: PlaybackLimits.Min(limit, version.Bitrate), Resolution: targetResolution, VideoCopy: false, AudioCopy: audioOk,
-                AudioChannels: audioChannels, VideoRange: tonemap ? VideoRanges.Sdr : sourceRange),
+                AudioChannels: audioChannels, VideoRange: tonemap ? VideoRanges.Sdr : sourceRange, Fallback: input.Fallback),
         };
     }
 

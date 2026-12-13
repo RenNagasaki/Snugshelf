@@ -32,6 +32,41 @@ The response contains mode, reason (for the admin dashboard: "transcode because:
 
 **Live TV channels (`m6-stitch`, M6):** `decide` takes `channelId` (decide the item of a program of a channel the caller sees, inside the program's decide window; the item is read without the library filter, the version defaults to the program's, the channel's audio and subtitle rules choose the tracks and series preferences are never written; 404 `channel.not_found` or `item.not_found`) and `preloadFor` (open the session of the next program as `Preloaded` next to the device's current channel session; requires `channelId` and no `sessionId`, otherwise 409 `playback.preload_invalid`). The OpenAPI descriptions of both fields name the rules and codes; the full rules are in [LIVE_TV.md](LIVE_TV.md) "Wave 2: client stitching (`m6-stitch`)". Without `channelId` nothing changes.
 
+### Decode error after a seek (D157 (10))
+
+A **forced transcode** is a transcode the client asked for although the decision engine would remux or play directly: `decide`
+with the `sessionId` of the running session and `fallback: "decodeError"`. It exists for players that cannot decode a stream the
+device profile claims to play, today the open-GOP seek above (Chromium's software H.264 decoder, WebKit on Linux).
+
+**Server rules:**
+- Only with `sessionId` of the caller's open normal session on the same device and item; without `sessionId`, with `channelId` or with
+  `preloadFor` 400 `playback.fallback_invalid` (live TV has no fallback). A foreign or ended session: 409 `playback.session_not_replaceable`.
+- The version is the session's `MediaVersionId`; a different `mediaVersionId` in the same request: the same 409.
+- The decision is mode transcode with video re-encoded, from `positionTicks`, with the tracks of the session kept (D133) and the caps of
+  the request (`maxBitrate`, `deviceProfile.maxResolution`, `MaxRemoteBitrate`, `maxQuality`) applied; reason `client_decode_error`
+  is added to the other reasons. Limits as for every switch to transcode (429 `playback.limit_reached` or `playback.transcode_space`,
+  D30); on 429 the session keeps its old mode.
+- The stored decision carries the marker `"fallback": "decodeError"` (`PlaybackDecision.Fallback`). Decisions that are not forced never
+  carry it (`PlaybackJson` omits nulls), so their serialized form and stream revision are unchanged, also for sessions restored after a
+  restart (D32). Every later `decide` with that `sessionId` for the same version (quality, track or output change, fresh URLs, also
+  after a restart) stays a forced transcode. A switch to another version inside the session decides normally (another file), and a new
+  session without `sessionId` starts normally; nothing is remembered beyond the session (per device or version, rejected in D157).
+
+**Client flow:** On a decode error while the session plays in remux or direct play, and only the first time per session, the client
+skips the session check and the same-URL retry of D35 and sends the fallback `decide` with its current position, then loads the new
+stream URL at that position and keeps playing. In transcode, or after the fallback was already used in this session, a decode error is
+handled like any other media error (D35: `GET /sessions/{id}`, same-URL retry, `decide` for fresh URLs). A 429 on the fallback shows the
+limit message; its retry sends the fallback again.
+- **WebUI:** the media engine reports `cause: 'decode'` for `MediaError.MEDIA_ERR_DECODE` of `<video>` and for a fatal hls.js error of
+  type `mediaError`; with hls.js it first runs one `recoverMediaError()` per loaded source and reports only the next one. The playback
+  machine sends the fallback; a decode error during a pending track or quality change is held back and replayed like other failures.
+- **ExoPlayer (Android, M5):** treat `PlaybackException.ERROR_CODE_DECODING_FAILED` and the related decoder errors
+  (`ERROR_CODE_DECODER_INIT_FAILED`, `ERROR_CODE_DECODER_QUERY_FAILED`, `ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES`,
+  `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED`) as a decode error; position from `player.currentPosition`.
+- **AVPlayer (iOS, M5):** an `AVPlayerItem` whose `status` becomes `.failed` with a decode error (`AVError.decodeFailed`, or
+  `AVFoundationErrorDomain` with an underlying VideoToolbox decode error) is a decode error; position from `currentTime()` before the
+  item failed.
+
 ## Transcoding
 
 - FFmpeg processes are managed by the `TranscodeManager`. There is one process per session. It writes HLS-fMP4 segments (6 s) to `/transcode/{sessionId}/`.
@@ -40,7 +75,7 @@ The response contains mode, reason (for the admin dashboard: "transcode because:
   - hlsenc adds `+frag_custom+dash+delay_moov`; with `dash` and a sidx, movenc sets the PTS of each later fragment's first sample to the end of the previous fragment, which with an open GOP hides the keyframe's own time. `skip_sidx` keeps the source times. Without an edit list (`use_editlist=0`): it held the CTS of a run's first packet, which differs between a start at 0 and a restart at an open-GOP keyframe, so fragments of two runs no longer fit one `init.mp4`. `avoid_negative_ts=disabled` keeps the 1 s offset.
   - fftools seeks one GOP early for B-frame sources whose demuxer cannot seek by PTS (Matroska `-ss 20.02` -> keyframe 18.018). The input seek of every copy run therefore aims halfway to the next keyframe (before only for concat), transcode seeks exactly.
   - **Pre-roll:** Matroska stores no DTS; after a seek libavformat guesses the DTS of the first reordered packets, and fftools then shifts the PTS of one leading picture in the run's first fragment. A copy run that starts at fragment k > 0 therefore writes from k-1 (`HlsCommand.FirstWrittenFragment`). FFmpeg writes into `/transcode/{sessionId}/run/` (emptied on every start), the monitor moves each finished fragment from k on into the session folder and deletes the pre-roll fragment, so it is never served and never replaces a correct fragment of an earlier run. Transcode needs no pre-roll.
-  - **Known limit (Chromium):** Chromium's software H.264 decoder fails after a seek to a non-IDR keyframe of open-GOP sources with B-pyramid (`PIPELINE_ERROR_DECODE`: the first P-frame refers to pictures before the keyframe). No container option or bitstream filter fixes it; Chrome with hardware decoding and WebKit play. Check: decode `init.mp4` plus one fragment with `ffmpeg -err_detect explode -xerror`. A transcode fallback is a backlog item.
+  - **Known limit (Chromium):** Chromium's software H.264 decoder fails after a seek to a non-IDR keyframe of open-GOP sources with B-pyramid (`PIPELINE_ERROR_DECODE`: the first P-frame refers to pictures before the keyframe). No container option or bitstream filter fixes it; Chrome with hardware decoding and WebKit play. Check: decode `init.mp4` plus one fragment with `ffmpeg -err_detect explode -xerror`. The client then continues the session as a forced transcode, see "Decode error after a seek (D157 (10))" above.
 - **Throttle implemented:** `-readrate 2` with an initial burst of `SegmentsAhead` segments, above that `SIGSTOP`/`SIGCONT` depending on the distance to the playback point (highest requested segment, without pause at least the reported position). Measured: a remux of a 40 s file is done after 0.03 s unthrottled, with a burst of 12 s there are 12 s ahead after 0.5 s, then 2 s of media time per second until the throttle stops it.
 - **Seek:** If the target is outside the finished range, FFmpeg is restarted with `-ss` and the segment number set accordingly. The master playlist format stays the same (VOD playlist with all segments, the segments arise on demand).
 - **Throttling:** If FFmpeg runs more than N segments ahead of the playback point, it is paused so that it does not produce load for nothing.

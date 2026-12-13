@@ -1,6 +1,7 @@
 {
   "errors": {
     "playback": {
+      "fallback_invalid": "Diese Wiedergabe lässt sich nicht auf Transcoding umstellen. Bitte neu starten.",
       "decoder_fallback": "Das Hardware-Dekodieren ist für eine Wiedergabe nicht gestartet. Diese Wiedergabe dekodiert in Software.",
       "encoder_fallback": "Der Hardware-Encoder ist für eine Wiedergabe nicht gestartet. Diese Wiedergabe kodiert in Software.",
       "hardware_unavailable": "Die eingestellte Hardware fürs Transkodieren ist nicht verfügbar. Es wird in Software transkodiert.",
@@ -36,7 +37,8 @@
       "unknown_codec": "Unbekannter Codec",
       "multi_part": "Film aus mehreren Dateien",
       "parts_differ": "Teile des Films unterschiedlich kodiert",
-      "audio_track_not_default": "Andere Audiospur als die Standardspur"
+      "audio_track_not_default": "Andere Audiospur als die Standardspur",
+      "client_decode_error": "Das Gerät konnte das Video nicht dekodieren"
     }
   },
   "player": {

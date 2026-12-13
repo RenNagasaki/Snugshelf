@@ -31,7 +31,8 @@ public static class ChannelEndpoints
         channels.MapGet("/", ListAsync)
             .WithName("listChannels")
             .WithSummary("Channels the user may see, by number, each with the running and the next content program.")
-            .Produces<IReadOnlyList<ChannelSummary>>();
+            .Produces<IReadOnlyList<ChannelSummary>>()
+            .Produces(StatusCodes.Status304NotModified);
         channels.MapPost("/", CreateAsync)
             .WithName("createChannel")
             .WithSummary("Create a channel. Without number the next free one, without timeZone LiveTv:DefaultTimeZone.")
@@ -46,6 +47,7 @@ public static class ChannelEndpoints
             .WithSummary("A channel with canEdit and its logo URL signed for the caller.")
             .WithDescription("404 channel.not_found (also for a channel the caller may not see).")
             .Produces<ChannelView>()
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         channels.MapPatch("/{id:guid}", UpdateAsync)
             .WithName("updateChannel")
@@ -178,10 +180,10 @@ public static class ChannelEndpoints
 
     private const string DirectoryCacheControl = "private, no-store";
 
-    private static async Task<Results<Ok<IReadOnlyList<ChannelSummary>>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<IReadOnlyList<ChannelSummary>>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
         await ViewerAsync(user, items, cancellationToken) is { } viewer
-            ? TypedResults.Ok(await channels.ListAsync(viewer, cancellationToken))
+            ? ImageEtag.Cached(context, await channels.ListAsync(viewer, cancellationToken))
             : ApiProblem.NotSignedIn();
 
     private static async Task<Results<Created<ChannelView>, ProblemHttpResult>> CreateAsync(
@@ -193,10 +195,10 @@ public static class ChannelEndpoints
         return result.Value is { } channel ? TypedResults.Created($"channels/{channel.Id}", channel) : Problem(result);
     }
 
-    private static async Task<Results<Ok<ChannelView>, ProblemHttpResult>> GetAsync(
-        Guid id, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<ChannelView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService items, ILiveTvChannels channels, CancellationToken cancellationToken) =>
         await ViewerAsync(user, items, cancellationToken) is { } viewer
-            ? OkOrProblem(await channels.GetAsync(viewer, id, cancellationToken))
+            ? CachedOrProblem(context, await channels.GetAsync(viewer, id, cancellationToken))
             : ApiProblem.NotSignedIn();
 
     private static async Task<Results<Ok<ChannelView>, ProblemHttpResult>> UpdateAsync(
@@ -317,6 +319,9 @@ public static class ChannelEndpoints
 
     private static Results<Ok<T>, ProblemHttpResult> OkOrProblem<T>(LiveTvResult<T> result) =>
         result.Succeeded ? TypedResults.Ok(result.Value!) : Problem(result);
+
+    internal static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> CachedOrProblem<T>(HttpContext context, LiveTvResult<T> result) =>
+        result.Succeeded ? ImageEtag.Cached(context, result.Value!) : Problem(result);
 
     /// <summary>The problem of a failed <see cref="LiveTvResult{T}"/>; a field path in the message goes to the extension <c>field</c>.</summary>
     internal static ProblemHttpResult Problem<T>(LiveTvResult<T> result)

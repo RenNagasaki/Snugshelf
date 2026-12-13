@@ -76,6 +76,8 @@ public sealed record SubtitleProfile(IReadOnlyList<string>? Text = null, bool Im
 /// <see cref="VideoRange"/> = Ziel-Dynamikumfang (<see cref="VideoRanges"/>, <c>sdr</c> bei HDR-Quelle heißt Tonemapping).
 /// <c>m3-transcode</c> liest nur diese Felder, nie <see cref="Reasons"/> (Anzeige-Codes). Ältere Zeilen ohne die Felder
 /// lesen sich mit den Standardwerten.
+/// <see cref="Fallback"/> marks a forced transcode (D157 (10)); it stays <c>null</c> otherwise, so unforced decisions serialize
+/// exactly as before and keep their stream revision (<see cref="PlaybackJson"/> omits nulls).
 /// </summary>
 public sealed record PlaybackDecision(
     PlaybackMode Mode,
@@ -92,7 +94,8 @@ public sealed record PlaybackDecision(
     bool VideoCopy = true,
     bool AudioCopy = true,
     int? AudioChannels = null,
-    string? VideoRange = null);
+    string? VideoRange = null,
+    PlaybackFallback? Fallback = null);
 
 /// <summary>Dynamikumfang eines Videos (Quelle in <c>MediaStream.VideoRange</c>, Ziel in <see cref="PlaybackDecision.VideoRange"/>).</summary>
 public static class VideoRanges
@@ -198,6 +201,7 @@ public static class PlaybackLimits
 /// der Client hat Untertitel ausdrücklich ausgeschaltet (Welle 0b, H-6), dann ist <see cref="SubtitleStreamId"/> leer.
 /// <see cref="AudioCarried"/>/<see cref="SubtitleCarried"/>: the value was not named by the request but kept from the running
 /// session (<c>decide</c> with <c>sessionId</c>, D133); it decides like a named track but is never a series preference.
+/// <see cref="Fallback"/>: forced transcode (D157 (10)), from the request or kept from the session's decision on the same version.
 /// </summary>
 public sealed record PlaybackDecisionInput(
     PlaybackContext Context,
@@ -207,7 +211,8 @@ public sealed record PlaybackDecisionInput(
     Guid? SubtitleStreamId,
     bool SubtitleOff = false,
     bool AudioCarried = false,
-    bool SubtitleCarried = false)
+    bool SubtitleCarried = false,
+    PlaybackFallback? Fallback = null)
 {
     /// <summary>Only what the request named, the input for <see cref="IPlaybackDecider.ShowPrefsFor"/>.</summary>
     public PlaybackDecisionInput Requested() => this with

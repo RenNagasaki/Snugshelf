@@ -29,7 +29,9 @@ public static class PlaybackEndpoints
             .WithDescription("With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). "
                 + "Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while "
                 + "they belong to the chosen version; kept tracks are never written as series preferences. "
-                + "400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. "
+                + "With sessionId and fallback=decodeError the session continues as a forced transcode of its version from positionTicks "
+                + "(reason client_decode_error); later decides with sessionId for that version stay transcode. "
+                + "400 playback.profile_invalid, playback.stream_not_found, playback.fallback_invalid. 404 item.not_found, playback.version_not_found. "
                 + "409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)

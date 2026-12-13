@@ -15,7 +15,8 @@ namespace Snugshelf.Server.Backup;
 
 /// <summary>
 /// Startschritt 9, Nachlauf einer Restore-Marke <c>Ready</c> (ARCHITECTURE §9, D52): in einer Transaktion alle
-/// <c>TokenGeneration</c>s erhöhen (außer <c>--keep-logins</c>), Sicherheits-Audit <c>DatabaseRestored</c>, alle Jobs in
+/// <c>TokenGeneration</c>s erhöhen (außer <c>--keep-logins</c>), <c>AccessChangedAt</c> aller User auf jetzt (D157 (4), Zahl im
+/// Audit unter <c>syncResetUsers</c>), Sicherheits-Audit <c>DatabaseRestored</c>, alle Jobs in
 /// <c>Queued</c> und <c>Running</c> auf <c>Interrupted</c> mit <c>db.restored</c>, Marke löschen. Nach dem Commit den
 /// Cache leeren und die <c>AdminNotice</c> anlegen. Fachliche Teile (Sessions schließen M3, Löschläufe anhalten M4)
 /// tragen Module als <see cref="IRestoreFollowUpStep"/> bei (D63): im selben Kontext und derselben Transaktion, nach den
@@ -61,6 +62,9 @@ public sealed partial class RestoreFollowUp(
                     .SetProperty(j => j.Error, JobErrors.DbRestored)
                     .SetProperty(j => j.FinishedAt, now), cancellationToken).ConfigureAwait(false);
 
+            // A restore rewinds data behind every client's sync point (D157 (4)).
+            var syncReset = await db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.AccessChangedAt, now), cancellationToken).ConfigureAwait(false);
+
             deleting = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt != null)
                 .OrderBy(l => l.Name).Select(l => l.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -81,6 +85,7 @@ public sealed partial class RestoreFollowUp(
                 ["preRestoreArchive"] = marker.PreRestoreArchive,
                 ["revokedUsers"] = revoked?.Users ?? 0,
                 ["interruptedJobs"] = interrupted,
+                ["syncResetUsers"] = syncReset,
                 ["steps"] = stepCounts,
             }), now);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

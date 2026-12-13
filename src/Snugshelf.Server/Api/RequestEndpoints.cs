@@ -17,6 +17,7 @@ public static class RequestEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         requests.MapGet("/", ListAsync)
             .WithName("listRequests")
+            .Produces(StatusCodes.Status304NotModified)
             .WithSummary("Requests, newest first, 50 per page: scope = mine|all (all only for admins), status = pending|approved|sent|available|declined|failed.")
             .WithDescription("400 request.invalid (unknown scope or status, page below 1), 403 media_request.forbidden (scope all without the admin role).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -29,6 +30,7 @@ public static class RequestEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
         requests.MapGet("/{id:guid}", GetAsync)
             .WithName("getRequest")
+            .Produces(StatusCodes.Status304NotModified)
             .WithSummary("One request. A foreign request answers 404 for users that are not admins.")
             .WithDescription("progress (0..1) while the *arr queue downloads a sent request; visibleToYou: the title is on the shelf in a library the requester can see; targetFallback: the chosen request target was deleted, sending uses the default of the quality without the overrides. 404 media_request.not_found.")
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -79,8 +81,8 @@ public static class RequestEndpoints
     private static ProblemHttpResult Problem<T>(RequestResult<T> result) =>
         ApiProblem.Create(result.Status, result.Code ?? ProblemCodes.BadRequest, result.Message ?? "Request failed.");
 
-    private static async Task<Results<Ok<RequestPage>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal user, IRequestService service, CancellationToken cancellationToken,
+    private static async Task<Results<Ok<RequestPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        HttpContext context, ClaimsPrincipal user, IRequestService service, CancellationToken cancellationToken,
         string? scope = null, string? status = null, int page = 1)
     {
         if (Actor(user) is not { } actor)
@@ -95,7 +97,7 @@ public static class RequestEndpoints
             filter = parsed;
         }
         var result = await service.ListAsync(actor, s, filter, page, cancellationToken);
-        return result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
+        return result.Value is { } value ? ImageEtag.Cached(context, value) : Problem(result);
     }
 
     private static async Task<Results<Ok<RequestOptions>, ProblemHttpResult>> OptionsAsync(
@@ -109,13 +111,13 @@ public static class RequestEndpoints
         return result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
     }
 
-    private static async Task<Results<Ok<RequestView>, ProblemHttpResult>> GetAsync(
-        Guid id, ClaimsPrincipal user, IRequestService service, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<RequestView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, IRequestService service, CancellationToken cancellationToken)
     {
         if (Actor(user) is not { } actor)
             return ApiProblem.NotSignedIn();
         var result = await service.GetAsync(actor, id, cancellationToken);
-        return result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
+        return result.Value is { } value ? ImageEtag.Cached(context, value) : Problem(result);
     }
 
     private static async Task<Results<Ok<RequestView>, ProblemHttpResult>> CreateAsync(

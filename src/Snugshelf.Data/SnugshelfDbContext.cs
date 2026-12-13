@@ -9,10 +9,14 @@ namespace Snugshelf.Data;
 /// Gemeinsames Modell beider Provider (DATABASE.md). Modell-Regeln: GUIDv7-Schlüssel (<see cref="Entity"/>),
 /// <see cref="DateTimeOffset"/> nur in UTC und auf Mikrosekunden gekürzt (Postgres speichert nicht feiner, sonst
 /// weicht der Wert im Speicher vom gelesenen ab), <see cref="IVersioned.Version"/> als Concurrency Token, das beim Speichern
-/// steigt. Keine Datenbank-Enums, keine Array-Spalten. Danach passt der Provider das Modell an.
+/// steigt. Keine Datenbank-Enums, keine Array-Spalten. Danach passt der Provider das Modell an. <paramref name="time"/> stamps
+/// <see cref="Item.UpdatedAt"/>, <see cref="UserItemState.UpdatedAt"/> and <see cref="User.AccessChangedAt"/> of new users at
+/// <c>SaveChanges</c> (D157 (1)), default <see cref="TimeProvider.System"/>.
 /// </summary>
-public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> options, IDatabaseProvider provider) : DbContext(options)
+public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> options, IDatabaseProvider provider, TimeProvider? time = null) : DbContext(options)
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
     public DbSet<DatabaseInfo> DatabaseInfo => Set<DatabaseInfo>();
 
     public DbSet<AdminNotice> AdminNotices => Set<AdminNotice>();
@@ -218,21 +222,59 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     private void PrepareForSave()
     {
+        var now = TruncateToMicroseconds(_time.GetUtcNow());
+        StampItemsOfChangedImages(now);
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified))
                 continue;
             if (entry.State == EntityState.Modified && entry.Entity is IVersioned versioned)
                 versioned.Version++;
-            if (entry.Entity is Item item)
-                ApplyTextKeys(item);
-            else if (entry.Entity is Person person)
-                ApplySearchKey(person);
+            switch (entry.Entity)
+            {
+                case Item item:
+                    ApplyTextKeys(item);
+                    item.UpdatedAt = now;
+                    break;
+                case Person person:
+                    ApplySearchKey(person);
+                    break;
+                case UserItemState state:
+                    state.UpdatedAt = now;
+                    break;
+                case CleanupCandidate candidate:
+                    candidate.ChangedAt = now;
+                    break;
+                case User user when entry.State == EntityState.Added:
+                    user.AccessChangedAt = now;
+                    break;
+            }
             foreach (var property in entry.Properties)
             {
                 if (property.CurrentValue is DateTimeOffset value && value.Ticks % TimeSpan.TicksPerMicrosecond != 0)
                     property.CurrentValue = TruncateToMicroseconds(value);
             }
+        }
+    }
+
+    /// <summary>
+    /// An image row has no change time of its own: a changed image moves <see cref="Item.UpdatedAt"/> of its tracked item, so
+    /// <c>updatedSince</c> sees a new poster (D157 (2)). The writers (refresh) always track the item they change images of.
+    /// </summary>
+    private void StampItemsOfChangedImages(DateTimeOffset now)
+    {
+        HashSet<Guid>? changed = null;
+        foreach (var entry in ChangeTracker.Entries<ItemImage>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                (changed ??= []).Add(entry.Entity.ItemId);
+        }
+        if (changed is null)
+            return;
+        foreach (var entry in ChangeTracker.Entries<Item>())
+        {
+            if (entry.State == EntityState.Unchanged && changed.Contains(entry.Entity.Id))
+                entry.Property(i => i.UpdatedAt).CurrentValue = now;
         }
     }
 

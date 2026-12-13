@@ -43,7 +43,23 @@ public sealed record DecideRequest(
     [property: Description("Client stitching: open the session as the preload of the next program for the current session with this id "
         + "(the caller's open normal session on the same device and channel). Requires channelId and no sessionId. "
         + "409 playback.preload_invalid otherwise.")]
-    Guid? PreloadFor = null);
+    Guid? PreloadFor = null,
+    [property: Description("Decode-error fallback (D157): the client could not decode the remux or direct-play stream of the session "
+        + "given by sessionId. The server continues that session as a forced transcode of the session's version from positionTicks, keeps "
+        + "its tracks, and later decides with sessionId for that version stay transcode. Requires sessionId of the caller's open session "
+        + "on this device and item; not with channelId or preloadFor: 400 playback.fallback_invalid. A foreign or ended session, or a "
+        + "mediaVersionId other than the session's: 409 playback.session_not_replaceable. 429 playback.limit_reached, "
+        + "playback.transcode_space like any switch to transcode.")]
+    PlaybackFallback? Fallback = null);
+
+/// <summary>
+/// Why a client asks <c>decide</c> for a forced transcode of its running session (D157 (10)). <see cref="DecodeError"/>: the
+/// player could not decode the remux or direct-play stream (open-GOP seek, PLAYBACK "Decode error after a seek").
+/// </summary>
+public enum PlaybackFallback
+{
+    DecodeError,
+}
 
 /// <summary>
 /// Antwort von <c>decide</c>: Session, Modus samt Begründungen (<see cref="PlaybackReasons"/>), signierte Stream-URL und

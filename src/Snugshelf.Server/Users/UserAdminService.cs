@@ -299,6 +299,7 @@ public sealed class UserAdminService(
             Action? committed = null;
             if (update.Role is { } role && user.Role != role)
             {
+                user.AccessChangedAt = time.GetUtcNow();
                 committed += (await revocation.ChangeRoleAsync(db, user, role, new SecurityAuditEntry(SecurityAuditKind.RoleChanged,
                     new JsonObject { ["from"] = AccessTokenService.RoleName(user.Role), ["to"] = AccessTokenService.RoleName(role) },
                     user.Id, actorId, ip), cancellationToken).ConfigureAwait(false)).Committed;
@@ -347,6 +348,9 @@ public sealed class UserAdminService(
         var applyRequests = RequestRightsChanges(user, update.Requests, detail);
         if (detail.Count == 0)
             return false;
+        // Visibility inputs: delta sync clients must walk again (D157 (4)).
+        if (maxAge != user.MaxAge || unrated != user.UnratedPolicy)
+            user.AccessChangedAt = time.GetUtcNow();
         user.MaxAge = maxAge;
         user.UnratedPolicy = unrated;
         user.MaxStreams = streams;

@@ -137,6 +137,13 @@ public sealed class User : Entity, IVersioned
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>
+    /// Last change of the visibility inputs (library access, <see cref="MaxAge"/>, <see cref="UnratedPolicy"/>,
+    /// <see cref="Role"/>) or a restore (D157 (4)): a delta request whose walk started before it answers 410
+    /// <c>sync.reset_required</c>. Set on insert by the context, on a change by the writer, for everyone by the restore follow-up.
+    /// </summary>
+    public DateTimeOffset AccessChangedAt { get; set; }
+
     public long Version { get; set; }
 
     /// <summary>Vergleichsform eines Namens: getrimmt, Unicode-Form C, Großbuchstaben (invariant).</summary>

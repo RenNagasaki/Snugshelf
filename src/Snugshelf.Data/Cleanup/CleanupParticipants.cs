@@ -165,7 +165,6 @@ public sealed class CleanupMergeParticipant(TimeProvider time) : IItemMergeParti
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(merge);
         var counters = new PurgeCounters();
-        var now = time.GetUtcNow();
         long candidates = 0, superseded = 0, marks = 0;
         foreach (var pair in merge.Pairs)
         {
@@ -178,11 +177,13 @@ public sealed class CleanupMergeParticipant(TimeProvider time) : IItemMergeParti
                 superseded += await db.CleanupCandidates.Where(c => c.Id == loser).ExecuteUpdateAsync(u => u
                     .SetProperty(c => c.State, CleanupCandidateState.Released)
                     .SetProperty(c => c.ReleasedReason, CleanupReleaseReasons.Superseded)
-                    .SetProperty(c => c.ChangedAt, now)
+                    .SetProperty(c => c.ChangedAt, SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow()))
                     .SetProperty(c => c.Version, c => c.Version + 1), cancellationToken).ConfigureAwait(false);
             }
+            // ChangedAt drives the delta sync of the target item's card (DeleteAt), so it moves with the item.
             candidates += await db.CleanupCandidates.Where(c => c.ItemId == pair.FromItemId).ExecuteUpdateAsync(u => u
                 .SetProperty(c => c.ItemId, pair.IntoItemId)
+                .SetProperty(c => c.ChangedAt, SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow()))
                 .SetProperty(c => c.Version, c => c.Version + 1), cancellationToken).ConfigureAwait(false);
 
             // Behalten-Markierungen: erst die Verlierer löschen, dann den Rest umhängen.

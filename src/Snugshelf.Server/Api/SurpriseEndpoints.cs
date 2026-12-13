@@ -29,13 +29,14 @@ public static class SurpriseEndpoints
             .RequireAuthorization()
             .Produces<ItemCard>()
             .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
 
-    private static async Task<Results<Ok<ItemCard>, NoContent, ProblemHttpResult>> SurpriseAsync(
-        ClaimsPrincipal user, ItemService items, SurpriseService surprise, IHomeSeedSource seeds, CancellationToken cancellationToken,
+    private static async Task<Results<Ok<ItemCard>, StatusCodeHttpResult, NoContent, ProblemHttpResult>> SurpriseAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService items, SurpriseService surprise, IHomeSeedSource seeds, CancellationToken cancellationToken,
         Guid? libraryId = null, string? genre = null, int? maxRuntime = null, int? maxAgeRating = null, bool? unwatched = null,
         double? minRating = null, int? seed = null)
     {
@@ -45,8 +46,13 @@ public static class SurpriseEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        return await surprise.PickAsync(viewer, filter, seed ?? seeds.Next(), cancellationToken) is { } card
-            ? TypedResults.Ok(card)
-            : TypedResults.NoContent();
+        if (await surprise.PickAsync(viewer, filter, seed ?? seeds.Next(), cancellationToken) is not { } card)
+            return TypedResults.NoContent();
+        return ImageEtag.OkOrNotModified(context, card).Result switch
+        {
+            Ok<ItemCard> ok => ok,
+            StatusCodeHttpResult notModified => notModified,
+            _ => throw new InvalidOperationException("Unexpected ETag result."),
+        };
     }
 }

@@ -255,11 +255,17 @@ public static class PlaybackReasons
     /// </summary>
     public const string AudioTrackNotDefault = "audio_track_not_default";
 
+    /// <summary>
+    /// The client could not decode the remux or direct-play stream and asked for a transcode (<c>fallback: decodeError</c>,
+    /// D157 (10)); forced transcode of the session's version.
+    /// </summary>
+    public const string ClientDecodeError = "client_decode_error";
+
     public static IReadOnlySet<string> All { get; } = new[]
     {
         ContainerUnsupported, VideoCodecUnsupported, AudioCodecUnsupported, AudioChannelsExceeded, BitrateExceeded,
         RemoteBitrateLimit, ResolutionExceeded, MaxQuality, SubtitleBurnIn, HdrTonemap, UnknownCodec, MultiPart, PartsDiffer,
-        AudioTrackNotDefault,
+        AudioTrackNotDefault, ClientDecodeError,
     }.ToFrozenSet(StringComparer.Ordinal);
 }
 

@@ -51,5 +51,6 @@ internal sealed class UserItemStateConfiguration : IEntityTypeConfiguration<User
         builder.HasOne<Item>().WithMany().HasForeignKey(s => s.ItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => new { s.UserId, s.LastPlayedAt });
         builder.HasIndex(s => new { s.ItemId, s.Watched });
+        builder.HasIndex(s => new { s.UserId, s.UpdatedAt });
     }
 }

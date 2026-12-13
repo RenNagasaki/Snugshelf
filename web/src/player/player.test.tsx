@@ -267,6 +267,48 @@ describe('PlayAction und PlayerPage', () => {
       ]);
     });
   });
+
+  it('a decode error in direct play sends one decide with sessionId, position and fallback decodeError', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const direct = {
+      sessionId: 's-1',
+      mode: 'directPlay',
+      reasons: [],
+      streamUrl: 'api/v1/files/f-1?st=tok',
+      subtitles: [],
+      startPositionTicks: 0,
+      audioTracks: [],
+      subtitleTracks: [],
+      audioStreamId: null,
+      subtitleStreamId: null,
+      subtitleBurned: false,
+    };
+    const fetch = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/system/info') return json({ stallSeconds: 10 });
+      if (path === '/api/v1/playback/decide') {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return json(bodies.length === 1 ? direct : { ...direct, mode: 'transcode', streamUrl: 'api/v1/stream/s-1/tok/t1/master.m3u8' });
+      }
+      if (path.startsWith('/api/v1/sessions/')) return json({ id: 's-1', itemId: 'item-1', mode: 'directPlay', state: 'active' });
+      return json(item('movie'));
+    };
+    const base = services(fetch, signedIn);
+    const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
+    renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={() => Promise.reject(new Error('no hls.js in jsdom'))} />);
+    await screen.findByText('Playback: Direct Play');
+    const video = document.querySelector('video');
+    if (video === null) throw new Error('no video');
+    video.currentTime = 42;
+    Object.defineProperty(video, 'error', { configurable: true, value: { code: 3 } });
+    video.dispatchEvent(new Event('error'));
+
+    await vi.waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
+    expect([bodies[1]?.itemId, bodies[1]?.sessionId, bodies[1]?.positionTicks, bodies[1]?.fallback]).toEqual(['item-1', 's-1', 420_000_000, 'decodeError']);
+    expect('fallback' in (bodies[0] ?? {})).toBe(false);
+  });
 });
 
 describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () => {

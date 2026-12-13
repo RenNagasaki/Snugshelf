@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -111,8 +112,12 @@ internal sealed class DeviceCodeRig : IAsyncDisposable
 
     public ValueTask DisposeAsync() => Host.DisposeAsync();
 
-    /// <summary>Runs <see cref="Arm"/>'s action once inside the next save that matches its filter, before it reaches the database.</summary>
-    internal sealed class SaveHook : SaveChangesInterceptor
+    /// <summary>
+    /// Runs <see cref="Arm"/>'s action once inside the next save that matches its filter, before it reaches the database:
+    /// at the start of the caller's own transaction around the save (sign-ins), else at the save itself. Inside an open
+    /// transaction the action's request would wait for the write lock of SQLite that the first request holds.
+    /// </summary>
+    internal sealed class SaveHook : SaveChangesInterceptor, IDbTransactionInterceptor
     {
         private (Func<DbContext, bool> Filter, Func<Task> Action)? _armed;
         private readonly Lock _sync = new();
@@ -140,10 +145,24 @@ internal sealed class DeviceCodeRig : IAsyncDisposable
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(eventData);
+            await RunIfArmedAsync(eventData.Context);
+            return result;
+        }
+
+        public async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(DbConnection connection,
+            TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(eventData);
+            await RunIfArmedAsync(eventData.Context);
+            return result;
+        }
+
+        private async Task RunIfArmedAsync(DbContext? context)
+        {
             Func<Task>? action = null;
             lock (_sync)
             {
-                if (_armed is { } armed && armed.Filter(eventData.Context!))
+                if (context is not null && _armed is { } armed && armed.Filter(context))
                 {
                     action = armed.Action;
                     _armed = null;
@@ -151,7 +170,6 @@ internal sealed class DeviceCodeRig : IAsyncDisposable
             }
             if (action is not null)
                 await action();
-            return result;
         }
     }
 }

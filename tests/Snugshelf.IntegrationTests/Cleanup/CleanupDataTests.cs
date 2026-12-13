@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -31,7 +32,8 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
 
     private static async Task<Fixture> StartAsync(DatabaseKind kind, PostgresFixture postgres)
     {
-        var host = await ItemHost.StartAsync(kind, postgres);
+        // Candidate stamps come from the context clock (D157): pin it to T0, the time the tests pass as "now".
+        var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<TimeProvider>(new FakeTimeProvider(T0)));
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
         await using var db = await host.ContextAsync();

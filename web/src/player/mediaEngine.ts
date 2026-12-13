@@ -6,6 +6,8 @@ export interface MediaElementLike {
   currentTime: number;
   readonly paused: boolean;
   readonly ended: boolean;
+  /** `MediaError` of the element (`code` 3 = `MEDIA_ERR_DECODE`). */
+  readonly error?: { readonly code: number } | null;
   play(): Promise<void>;
   load(): void;
   removeAttribute(name: string): void;
@@ -22,10 +24,14 @@ export interface MediaSourceSpec {
   readonly mode: PlaybackMode;
 }
 
-/** Ein Abspielfehler: `status` nur, wenn der Player ihn sieht (hls.js), sonst `undefined` (`MediaError`, Stillstand). */
+/**
+ * Ein Abspielfehler: `status` nur, wenn der Player ihn sieht (hls.js), sonst `undefined` (`MediaError`, Stillstand).
+ * `decode`: the browser could not decode the stream (`MEDIA_ERR_DECODE`, or a fatal hls.js media error after one
+ * `recoverMediaError`); the machine may ask for a transcode (D157 (10)).
+ */
 export interface MediaFailure {
   readonly status?: number;
-  readonly cause: 'http' | 'media' | 'stall' | 'unsupported';
+  readonly cause: 'http' | 'media' | 'decode' | 'stall' | 'unsupported';
 }
 
 export interface EngineTimers {
@@ -62,11 +68,16 @@ const defaultTimers: EngineTimers = {
 
 const hlsMime = 'application/vnd.apple.mpegurl';
 
+/** `MediaError.MEDIA_ERR_DECODE`. */
+const mediaErrDecode = 3;
+
 /**
  * Spielt eine Entscheidung von `decide` ab (PLAYBACK „Sieht der Player den HTTP-Status?“): Direct Play über `<video src>`,
  * Remux/Transcode über hls.js, wo `ManagedMediaSource`/`MediaSource` da ist (auch Safari/iOS), natives HLS nur ohne MSE.
  * Meldet den ersten Lade-Fehler mit 401/403/404/429 (`hls.stopLoad()`), jeden `MediaError`, jeden fatalen hls.js-Fehler
- * und den Stillstand (nicht pausiert, `currentTime` steht seit `stallSeconds`). Der Wächter läuft erst nach dem ersten
+ * und den Stillstand (nicht pausiert, `currentTime` steht seit `stallSeconds`). A decode error (`MEDIA_ERR_DECODE` or a
+ * fatal hls.js `mediaError`) is reported as `decode`; with hls.js only after one `recoverMediaError` per source failed.
+ * Der Wächter läuft erst nach dem ersten
  * `playing`, damit ein langsamer Start (Transcode) nicht als Stillstand gilt; WebKit meldet einen 401 beim Start als
  * `MediaError` (Code 4).
  */
@@ -78,6 +89,7 @@ export function createMediaEngine(options: MediaEngineOptions): MediaEngine {
   let current: MediaSourceSpec | undefined;
   let generation = 0;
   let failed = false;
+  let recovered = false;
   let armed = false;
   let lastTime = -1;
   let lastChange = timers.now();
@@ -88,8 +100,19 @@ export function createMediaEngine(options: MediaEngineOptions): MediaEngine {
     options.onFailure(failure);
   };
 
+  const decodeFailed = (gen: number) => {
+    if (gen !== generation || failed) return;
+    if (hls !== undefined && !recovered) {
+      recovered = true;
+      hls.recoverMediaError();
+      return;
+    }
+    fail({ cause: 'decode' }, gen);
+  };
+
   const onError = () => {
-    fail({ cause: 'media' }, generation);
+    if (video.error?.code === mediaErrDecode) decodeFailed(generation);
+    else fail({ cause: 'media' }, generation);
   };
   const onPlaying = () => {
     armed = true;
@@ -144,7 +167,10 @@ export function createMediaEngine(options: MediaEngineOptions): MediaEngine {
         fail({ cause: 'http', status }, gen);
         return;
       }
-      if (data.fatal) fail(status === undefined || status === 0 ? { cause: 'media' } : { cause: 'http', status }, gen);
+      if (!data.fatal) return;
+      if (status !== undefined && status !== 0) fail({ cause: 'http', status }, gen);
+      else if (data.type === 'mediaError') decodeFailed(gen);
+      else fail({ cause: 'media' }, gen);
     });
     instance.attachMedia(video as unknown as HTMLMediaElement);
     instance.loadSource(url);
@@ -156,6 +182,7 @@ export function createMediaEngine(options: MediaEngineOptions): MediaEngine {
       generation += 1;
       const gen = generation;
       failed = false;
+      recovered = false;
       armed = false;
       lastTime = -1;
       lastChange = timers.now();

@@ -35,7 +35,8 @@ public static class DatabaseProviders
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(sp => Create(sp.GetRequiredService<SnugshelfSettings>().Database));
         services.AddSingleton<IDbContextFactory<SnugshelfDbContext>>(sp =>
-            new SnugshelfDbContextFactory(sp.GetRequiredService<IDatabaseProvider>(), sp.GetRequiredService<ILoggerFactory>()));
+            new SnugshelfDbContextFactory(sp.GetRequiredService<IDatabaseProvider>(), sp.GetRequiredService<ILoggerFactory>(),
+                time: sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<DatabaseMigrator>();
         services.AddSingleton(sp => sp.GetRequiredService<IDatabaseProvider>().CreateInstanceLock());
         services.AddSingleton<IJobLock, InProcessJobLock>();

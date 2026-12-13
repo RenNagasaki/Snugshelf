@@ -3280,6 +3280,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("AccessChangedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("AmbientBackdropOff")
                         .HasColumnType("INTEGER");
 
@@ -3427,6 +3430,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-7000-8000-00000000de1e"),
+                            AccessChangedAt = 639306432000000000L,
                             AmbientBackdropOff = false,
                             AutoApprove = false,
                             AutoApprove4K = false,
@@ -3478,6 +3482,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int?>("Rating")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
@@ -3496,6 +3503,8 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasIndex("ItemId", "Watched");
 
                     b.HasIndex("UserId", "LastPlayedAt");
+
+                    b.HasIndex("UserId", "UpdatedAt");
 
                     b.ToTable("UserItemState", (string)null);
                 });

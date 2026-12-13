@@ -390,7 +390,7 @@ export interface paths {
         put?: never;
         /**
          * Decide direct play, remux or transcode, start or change the session and return signed stream and subtitle URLs.
-         * @description With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while they belong to the chosen version; kept tracks are never written as series preferences. 400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.
+         * @description With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while they belong to the chosen version; kept tracks are never written as series preferences. With sessionId and fallback=decodeError the session continues as a forced transcode of its version from positionTicks (reason client_decode_error); later decides with sessionId for that version stay transcode. 400 playback.profile_invalid, playback.stream_not_found, playback.fallback_invalid. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.
          */
         post: operations["decidePlayback"];
         delete?: never;
@@ -892,7 +892,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in with user name and password. Pass the stored deviceId to keep the device (D56). */
+        /**
+         * Sign in with user name and password. Pass the stored deviceId to keep the device (D56).
+         * @description 503 server.unavailable with Retry-After: the sign-in kept colliding with concurrent changes of the account; send it again after Retry-After seconds.
+         */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -1051,7 +1054,7 @@ export interface paths {
         put?: never;
         /**
          * Poll for the sign-in of a device code. 200 carries the token pair of the new device, exactly once.
-         * @description 400 auth.device_code_pending: not approved yet. 400 auth.device_code_slow_down: polled before interval passed, add 5 seconds to the interval. 400 auth.device_code_denied: denied. 400 auth.device_code_invalid: unknown, expired, already redeemed or the approval is no longer valid.
+         * @description 400 auth.device_code_pending: not approved yet. 400 auth.device_code_slow_down: polled before interval passed, add 5 seconds to the interval. 400 auth.device_code_denied: denied. 400 auth.device_code_invalid: unknown, expired, already redeemed or the approval is no longer valid. 503 server.unavailable with Retry-After: the redemption kept colliding with concurrent changes of the approver's account; the code stays approved, poll again at the interval.
          */
         post: operations["pollDeviceCode"];
         delete?: never;
@@ -1622,10 +1625,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).
-         * @description Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).
+         * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode. updatedSince for delta sync, ids for fetching known ids, header Snugshelf-Sync-Point. ETag over the content (signed image URLs, D17).
+         * @description Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince. ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).
          */
         get: operations["listItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ids of every item the user may see (same visibility and clip rule as listItems, no removed items), sorted by id, no paging. ETag over the content, 304 while nothing changed.
+         * @description For an offline cache (D157 (5)): delete cached items of the requested scope (libraryId, kind) whose id is missing, fetch listed ids the cache does not have through listItems with ids. 400 item.field_invalid (unknown kind).
+         */
+        get: operations["listItemIds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1686,7 +1709,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. ETag over the content. */
+        /**
+         * Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. updatedSince for delta sync, header Snugshelf-Sync-Point. ETag over the content.
+         * @description Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince. 404 item.not_found.
+         */
         get: operations["getItemChildren"];
         put?: never;
         post?: never;
@@ -1902,7 +1928,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fresh signed URLs for image IDs the user may see (apps with offline cache). Unknown or hidden IDs are left out. */
+        /**
+         * Fresh signed URLs for image IDs the user may see (apps with offline cache). Unknown or hidden IDs are left out.
+         * @description At most 500 distinct imageIds per call (repeats count once). expiresAt of each entry is the end of validity of its url (the end of the image window after the one it was signed in); sign again before it. 400 request.invalid: more than 500 distinct ids.
+         */
         post: operations["signImages"];
         delete?: never;
         options?: never;
@@ -5032,6 +5061,7 @@ export interface components {
              * @description Client stitching: open the session as the preload of the next program for the current session with this id (the caller's open normal session on the same device and channel). Requires channelId and no sessionId. 409 playback.preload_invalid otherwise.
              */
             preloadFor?: null | string;
+            fallback?: null | components["schemas"]["PlaybackFallback"];
         };
         DecideResponse: {
             /** Format: uuid */
@@ -5664,6 +5694,9 @@ export interface components {
             tags: components["schemas"]["FacetCount"][];
             collections: components["schemas"]["FacetCount"][];
         };
+        ItemIdList: {
+            ids: string[];
+        };
         ItemImageView: {
             /** Format: uuid */
             id: string;
@@ -6061,6 +6094,8 @@ export interface components {
             birthPlace?: null | string;
             knownFor?: null | string;
         };
+        /** @enum {unknown} */
+        PlaybackFallback: "decodeError" | null;
         PlaybackLanguageView: {
             code: string;
             bcp47: string;
@@ -6536,6 +6571,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             url: string;
+            /**
+             * Format: date-time
+             * @description End of validity of url: the end of the image window after the one it was signed in (D17); fetch fresh URLs before it.
+             */
+            expiresAt: string;
         };
         SmartCollectionFilter: {
             genre?: null | string;
@@ -7484,6 +7524,13 @@ export interface operations {
                     "application/json": components["schemas"]["ItemPage"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8239,6 +8286,13 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryPage"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8714,6 +8768,13 @@ export interface operations {
                     "application/json": components["schemas"]["GuideChannel"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9038,6 +9099,13 @@ export interface operations {
                     "application/json": components["schemas"]["CollectionView"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -9082,6 +9150,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PersonHit"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -9145,6 +9220,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9190,6 +9272,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AdminContentPage"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -9272,6 +9361,17 @@ export interface operations {
             /** @description Too Many Requests */
             429: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before sending the request again. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9609,6 +9709,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before sending the request again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     lookupDeviceCode: {
@@ -9885,6 +9996,13 @@ export interface operations {
                     "application/json": components["schemas"]["UserView"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -10100,6 +10218,13 @@ export interface operations {
                     "application/json": components["schemas"]["UserView"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -10139,6 +10264,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -11504,6 +11636,77 @@ export interface operations {
                 personId?: string[];
                 role?: string;
                 collectionId?: string;
+                ids?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk. */
+                    "Snugshelf-Sync-Point"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemCardPage"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    /** @description Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk. */
+                    "Snugshelf-Sync-Point"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listItemIds: {
+        parameters: {
+            query?: {
+                libraryId?: string;
+                kind?: string;
             };
             header?: never;
             path?: never;
@@ -11517,7 +11720,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemCardPage"];
+                    "application/json": components["schemas"]["ItemIdList"];
                 };
             };
             /** @description Not Modified */
@@ -11817,6 +12020,7 @@ export interface operations {
         parameters: {
             query?: {
                 includeRemoved?: boolean;
+                updatedSince?: string;
             };
             header?: never;
             path: {
@@ -11829,6 +12033,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    /** @description Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk. */
+                    "Snugshelf-Sync-Point"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11838,6 +12044,8 @@ export interface operations {
             /** @description Not Modified */
             304: {
                 headers: {
+                    /** @description Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk. */
+                    "Snugshelf-Sync-Point"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -11862,6 +12070,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Gone */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12005,6 +12222,13 @@ export interface operations {
                     "application/json": components["schemas"]["PreviewsView"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -12103,6 +12327,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ItemExtrasView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -12285,6 +12516,13 @@ export interface operations {
                     "application/json": components["schemas"]["MatchCandidate"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12453,6 +12691,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedImage"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -13097,6 +13344,13 @@ export interface operations {
                     "application/json": components["schemas"]["DiscoverView"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13146,6 +13400,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DiscoverTitleView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -13206,6 +13467,13 @@ export interface operations {
                     "application/json": components["schemas"]["DiscoverDetailsView"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13261,6 +13529,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DiscoverEntry"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -13393,6 +13668,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RequestPage"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -13570,6 +13852,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RequestView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -13937,6 +14226,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlaylistView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -16615,6 +16911,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChannelSummary"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -16705,6 +17008,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChannelView"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -18546,6 +18856,13 @@ export interface operations {
                     "application/json": components["schemas"]["ItemReviewList"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -18706,6 +19023,13 @@ export interface operations {
                     "application/json": components["schemas"]["RecommendationRecipientView"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -18763,6 +19087,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RecommendationView"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -19398,6 +19729,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CollectionPage"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

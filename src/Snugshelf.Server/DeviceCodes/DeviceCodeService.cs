@@ -150,7 +150,7 @@ public sealed partial class DeviceCodeService(
                 new JsonObject { ["deviceId"] = signedIn.Device.Id.ToString(), ["deviceCode"] = true }, user.Id, Ip: address?.ToString()), now);
             try
             {
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await AuthService.SaveSignInAsync(db, user, now, cancellationToken).ConfigureAwait(false);
             }
             catch (DbUpdateConcurrencyException e) when (e.Entries.Any(entry => entry.Entity is DeviceCode))
             {
@@ -160,6 +160,10 @@ public sealed partial class DeviceCodeService(
             catch (DbUpdateConcurrencyException) when (attempt < MaxRedeemAttempts)
             {
                 continue;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return AuthResult.SignInConflict();
             }
             cache.Invalidate(user.Id);
             return AuthResult.Ok(auth.IssueTokens(user, signedIn));

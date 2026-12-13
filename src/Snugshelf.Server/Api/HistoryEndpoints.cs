@@ -41,12 +41,14 @@ public static class HistoryEndpoints
             .WithDescription("Only items the user may see. 400 item.cursor_invalid, request.invalid (unknown origin).")
             .RequireAuthorization()
             .Produces<HistoryPage>()
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
 
-    private static async Task<Results<Ok<HistoryPage>, ProblemHttpResult>> ListAsync(ClaimsPrincipal user, ItemService items, IPlayHistory history,
+    private static async Task<Results<Ok<HistoryPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(HttpContext context, ClaimsPrincipal user,
+        ItemService items, IPlayHistory history,
         string? cursor, int? limit, string? origin, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId
@@ -61,6 +63,6 @@ public static class HistoryEndpoints
         // Der Join in der Abfrage hat schon gefiltert, die Karten filtern noch einmal (z. B. gerade unsichtbar geworden).
         var entries = rows.Where(r => cards.ContainsKey(r.ItemId))
             .Select(r => new HistoryEntry(r.EventId, r.PlayedAt, r.Origin, cards[r.ItemId])).ToList();
-        return TypedResults.Ok(new HistoryPage(entries, page.NextCursor));
+        return ImageEtag.Cached(context, new HistoryPage(entries, page.NextCursor));
     }
 }

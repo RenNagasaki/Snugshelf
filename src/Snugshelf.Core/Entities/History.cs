@@ -77,5 +77,11 @@ public sealed class UserItemState : IVersioned
     /// <summary>Auf der Merkliste seit (D122), <c>null</c> = nicht auf der Merkliste.</summary>
     public DateTimeOffset? WatchlistAddedAt { get; set; }
 
+    /// <summary>
+    /// Last save of the row (any column), stamped by the context from its clock at <c>SaveChanges</c> (D157 (1));
+    /// <c>updatedSince</c> of <c>GET /items</c> filters on it per caller.
+    /// </summary>
+    public DateTimeOffset UpdatedAt { get; set; }
+
     public long Version { get; set; }
 }

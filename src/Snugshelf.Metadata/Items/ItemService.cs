@@ -134,7 +134,8 @@ public enum ItemSort
 /// selbst (D127, Seiten „Favoriten“ und „Merkliste“). <see cref="PersonIds"/> (D155): titles credited with every listed
 /// person, in <see cref="Role"/> (<c>cast</c>, <c>director</c>, none = either). <see cref="CollectionId"/>: members of a
 /// collection the viewer sees. <see cref="FacetScope"/> only for facets: <see cref="ItemFacetScope.Rules"/> lists TMDB/NFO and
-/// shared collections only (rule editor suggestions, D155 (s)).
+/// shared collections only (rule editor suggestions, D155 (s)). <see cref="UpdatedSince"/>: delta filter
+/// (<see cref="ItemQueries.ChangedSince"/>, D157); <see cref="Ids"/>: only these items (at most <see cref="ItemService.MaxLimit"/>).
 /// </summary>
 public sealed record ItemQuery(
     Guid? LibraryId,
@@ -157,7 +158,8 @@ public sealed record ItemQuery(
     IReadOnlyList<Guid>? PersonIds = null,
     string? Role = null,
     Guid? CollectionId = null,
-    ItemFacetScope FacetScope = ItemFacetScope.Grid);
+    ItemFacetScope FacetScope = ItemFacetScope.Grid,
+    IReadOnlyList<Guid>? Ids = null);
 
 /// <summary>Which collections <c>GET /items/facets</c> lists (D155 (s)).</summary>
 public enum ItemFacetScope
@@ -266,6 +268,8 @@ public sealed partial class ItemService(
         if (ItemQueries.Validate(query) is { } invalid)
             return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (await ResetRequiredAsync(db, viewer, query.UpdatedSince, cancellationToken).ConfigureAwait(false))
+            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status410Gone, SyncResetRequiredCode, SyncResetRequiredMessage);
         var found = await PageAsync(db, viewer, query, unmatchedOnly: false, cancellationToken).ConfigureAwait(false);
         if (found.Page is not { } page)
             return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, CursorInvalidCode, "The cursor is not valid.");
@@ -291,6 +295,8 @@ public sealed partial class ItemService(
         var limit = Math.Clamp(query.Limit ?? DefaultLimit, 1, MaxLimit);
         var items = await ItemQueries.FilterAsync(db, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query, cancellationToken)
             .ConfigureAwait(false);
+        if (query.UpdatedSince is { } since)
+            items = ItemQueries.ChangedSince(db, viewer, items, db.Items.AsNoTracking(), since);
         if (unmatchedOnly)
         {
             var providers = MetadataRefresher.IdentityProviderNames.ToList();
@@ -321,16 +327,26 @@ public sealed partial class ItemService(
         return item is null ? null : (await ViewsAsync(db, viewer, [item], withCredits: true, cancellationToken).ConfigureAwait(false))[0];
     }
 
-    /// <summary>Kinder eines Items (Staffeln, Episoden), nach Nummer. Entfernte nur für Admins mit <paramref name="includeRemoved"/>.</summary>
-    public async Task<IReadOnlyList<ItemCard>?> ChildrenAsync(ItemViewer viewer, Guid id, bool includeRemoved, CancellationToken cancellationToken)
+    /// <summary>
+    /// Kinder eines Items (Staffeln, Episoden), nach Nummer. Entfernte nur für Admins mit <paramref name="includeRemoved"/>.
+    /// <paramref name="updatedSince"/>: only children whose card may have changed (<see cref="ItemQueries.ChangedSince"/>), 410 like
+    /// <see cref="ListAsync"/>; unknown or hidden parent 404.
+    /// </summary>
+    public async Task<ItemResult<IReadOnlyList<ItemCard>>> ChildrenAsync(ItemViewer viewer, Guid id, bool includeRemoved, DateTimeOffset? updatedSince,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        // Reset first: an access change that hides the parent must still tell the walk to restart.
+        if (await ResetRequiredAsync(db, viewer, updatedSince, cancellationToken).ConfigureAwait(false))
+            return ItemResult<IReadOnlyList<ItemCard>>.Fail(StatusCodes.Status410Gone, SyncResetRequiredCode, SyncResetRequiredMessage);
         if (!await Readable(db, viewer, includeRemoved: true).AnyAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false))
-            return null;
-        var children = await Readable(db, viewer, viewer.IsAdmin && includeRemoved).Where(i => i.ParentId == id)
-            .OrderBy(i => i.IndexNumber).ThenBy(i => i.SortKey).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return await CardsAsync(db, viewer, children, cancellationToken).ConfigureAwait(false);
+            return ItemResult<IReadOnlyList<ItemCard>>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
+        var children = Readable(db, viewer, viewer.IsAdmin && includeRemoved).Where(i => i.ParentId == id);
+        if (updatedSince is { } since)
+            children = ItemQueries.ChangedSince(db, viewer, children, db.Items.AsNoTracking(), since);
+        var ordered = await children.OrderBy(i => i.IndexNumber).ThenBy(i => i.SortKey).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ItemResult<IReadOnlyList<ItemCard>>(await CardsAsync(db, viewer, ordered, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
     }
 
     /// <summary>Karten in der Reihenfolge von <paramref name="itemIds"/>, nur sichtbare (für <c>/home</c> und <c>/search</c> im Host).</summary>

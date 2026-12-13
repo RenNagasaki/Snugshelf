@@ -79,6 +79,7 @@ public static class UserEndpoints
             .WithName("getOwnUser")
             .WithSummary("The signed-in user.")
             .RequireAuthorization()
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapPut("", UpdateMeAsync)
             .WithName("updateOwnUser")
@@ -120,9 +121,11 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
         users.MapGet("/", ListAsync)
             .WithName("listUsers")
-            .WithSummary("All users without system users.");
+            .WithSummary("All users without system users.")
+            .Produces(StatusCodes.Status304NotModified);
         users.MapGet("/{id:guid}", GetAsync)
             .WithName("getUser")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         users.MapPost("/invite", InviteAsync)
             .WithName("inviteUser")
@@ -172,10 +175,10 @@ public static class UserEndpoints
         return AuthEndpoints.ToResult(context, result);
     }
 
-    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetMeAsync(ClaimsPrincipal user, UserAdminService users, ItemService items,
-        CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<UserView>, StatusCodeHttpResult, ProblemHttpResult>> GetMeAsync(HttpContext context, ClaimsPrincipal user,
+        UserAdminService users, ItemService items, CancellationToken cancellationToken) =>
         await OwnViewerAsync(user, items, cancellationToken) is { } viewer && await users.GetOwnAsync(viewer.UserId, viewer, cancellationToken) is { } view
-            ? TypedResults.Ok(view)
+            ? ImageEtag.Cached(context, view)
             : ApiProblem.NotSignedIn();
 
     private static async Task<Results<Ok<UserView>, ProblemHttpResult>> UpdateMeAsync(OwnUserUpdateRequest request, ClaimsPrincipal user,
@@ -211,12 +214,14 @@ public static class UserEndpoints
         return result.Value is { } order ? TypedResults.Ok(new SidebarOrderView(order)) : Problem(result);
     }
 
-    private static async Task<Ok<IReadOnlyList<UserView>>> ListAsync(UserAdminService users, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await users.ListAsync(cancellationToken));
+    private static async Task<Results<Ok<IReadOnlyList<UserView>>, StatusCodeHttpResult>> ListAsync(HttpContext context, UserAdminService users,
+        CancellationToken cancellationToken) =>
+        ImageEtag.OkOrNotModified(context, await users.ListAsync(cancellationToken));
 
-    private static async Task<Results<Ok<UserView>, ProblemHttpResult>> GetAsync(Guid id, UserAdminService users, CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<UserView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(Guid id, HttpContext context, UserAdminService users,
+        CancellationToken cancellationToken) =>
         await users.GetAsync(id, cancellationToken) is { } view
-            ? TypedResults.Ok(view)
+            ? ImageEtag.Cached(context, view)
             : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.UserNotFound, "User not found.");
 
     private static async Task<Results<Created<InvitationCreated>, ProblemHttpResult>> InviteAsync(

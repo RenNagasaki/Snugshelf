@@ -40,6 +40,7 @@ public static class RecommendationEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapGet("/recipients", RecipientsAsync)
             .WithName("listRecommendationRecipients")
+            .Produces(StatusCodes.Status304NotModified)
             .WithSummary("Users the caller can recommend a title to, by name: active users except the caller who can see it. For a library item (itemId) "
                 + "they must see a library item of that title, for a Discover title (kind, tmdbId) its age rating must fit them. "
                 + "alreadyRecommended = the caller's earlier recommendation to that user is still open.")
@@ -63,6 +64,7 @@ public static class RecommendationEndpoints
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         group.MapGet("/", ListAsync)
             .WithName("listRecommendations")
+            .Produces(StatusCodes.Status304NotModified)
             .WithSummary($"The caller's open recommendations, newest first, at most {RecommendationService.MaxListed}: only titles the caller can still see, "
                 + "as the visible library item (item) when there is one, else as the Discover title within the caller's age rating. "
                 + "libraryId = only titles whose visible library item stands in that library.");
@@ -74,8 +76,8 @@ public static class RecommendationEndpoints
         return api;
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<RecommendationRecipientView>>, ProblemHttpResult>> RecipientsAsync(
-        ClaimsPrincipal user, ItemService items, DiscoverService discover, RecommendationService recommendations, CancellationToken cancellationToken,
+    private static async Task<Results<Ok<IReadOnlyList<RecommendationRecipientView>>, StatusCodeHttpResult, ProblemHttpResult>> RecipientsAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService items, DiscoverService discover, RecommendationService recommendations, CancellationToken cancellationToken,
         Guid? itemId = null, string? kind = null, string? tmdbId = null)
     {
         if (await ReviewEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
@@ -83,7 +85,7 @@ public static class RecommendationEndpoints
         var target = await TargetAsync(viewer, itemId, kind, tmdbId, discover, recommendations, cancellationToken);
         if (target.Value is not { } resolved)
             return ApiProblem.Create(target.Status, target.Code!, target.Message!);
-        return TypedResults.Ok(await recommendations.RecipientsAsync(viewer, resolved, cancellationToken));
+        return ImageEtag.Cached(context, await recommendations.RecipientsAsync(viewer, resolved, cancellationToken));
     }
 
     private static async Task<Results<Ok<RecommendationSendView>, ProblemHttpResult>> SendAsync(
@@ -99,8 +101,8 @@ public static class RecommendationEndpoints
         return result.Value is { } sent ? TypedResults.Ok(sent) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<RecommendationView>>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal user, ItemService items, DiscoverService discover, IDiscoverTitles titles, RecommendationService recommendations,
+    private static async Task<Results<Ok<IReadOnlyList<RecommendationView>>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService items, DiscoverService discover, IDiscoverTitles titles, RecommendationService recommendations,
         CancellationToken cancellationToken, Guid? libraryId = null)
     {
         if (await ReviewEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
@@ -120,7 +122,7 @@ public static class RecommendationEndpoints
             });
         var annotated = await discover.AnnotateAsync(viewer, [.. fetched.OfType<TmdbDiscoverItem>()], cancellationToken);
         var discoverEntries = annotated.ToDictionary(e => (e.Kind, e.TmdbId));
-        return TypedResults.Ok<IReadOnlyList<RecommendationView>>([.. entries.Select(e => new RecommendationView(
+        return ImageEtag.Cached<IReadOnlyList<RecommendationView>>(context, [.. entries.Select(e => new RecommendationView(
             e.Id, e.From, e.Note, e.CreatedAt, e.Kind, e.TmdbId,
             e.ItemId is { } id ? cards.GetValueOrDefault(id) : null,
             e.ItemId is null ? discoverEntries.GetValueOrDefault((e.Kind, e.TmdbId)) : null))]);

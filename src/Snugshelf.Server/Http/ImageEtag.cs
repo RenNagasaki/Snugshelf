@@ -15,17 +15,23 @@ namespace Snugshelf.Server.Http;
 public static class ImageEtag
 {
     /// <summary>200 mit <c>ETag</c>, oder 304, wenn der Client denselben Stand hat.</summary>
-    public static Results<Ok<T>, StatusCodeHttpResult> OkOrNotModified<T>(HttpContext context, T value)
+    public static Results<Ok<T>, StatusCodeHttpResult> OkOrNotModified<T>(HttpContext context, T value) =>
+        NotModified(context, value) ? TypedResults.StatusCode(StatusCodes.Status304NotModified) : TypedResults.Ok(value);
+
+    /// <summary><see cref="OkOrNotModified{T}"/> for handlers that can also answer with a problem.</summary>
+    public static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> Cached<T>(HttpContext context, T value) =>
+        NotModified(context, value) ? TypedResults.StatusCode(StatusCodes.Status304NotModified) : TypedResults.Ok(value);
+
+    /// <summary>Sets <c>ETag</c> and <c>Cache-Control</c>; true when <c>If-None-Match</c> names the same state.</summary>
+    private static bool NotModified<T>(HttpContext context, T value)
     {
         ArgumentNullException.ThrowIfNull(context);
         var options = context.RequestServices.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
         var tag = Compute(JsonSerializer.SerializeToUtf8Bytes(value, options));
         context.Response.Headers.ETag = tag;
         context.Response.Headers.CacheControl = "private, no-cache";
-        if (EntityTagHeaderValue.TryParseList([.. context.Request.Headers.IfNoneMatch.OfType<string>()], out var sent)
-            && sent.Any(t => t.Tag.Equals(tag, StringComparison.Ordinal) || t.Tag.Equals("*", StringComparison.Ordinal)))
-            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        return TypedResults.Ok(value);
+        return EntityTagHeaderValue.TryParseList([.. context.Request.Headers.IfNoneMatch.OfType<string>()], out var sent)
+            && sent.Any(t => t.Tag.Equals(tag, StringComparison.Ordinal) || t.Tag.Equals("*", StringComparison.Ordinal));
     }
 
     /// <summary>Starkes <c>ETag</c> aus 128 Bit SHA-256 des Inhalts.</summary>

@@ -326,6 +326,10 @@ Who reads and writes what from the rollout on. There is no Snugshelf "old" (empt
 | GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |
 | Snugshelf new -> newer (`:edge`) | DB schema | migration at start, backup beforehand | `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` | Every green `main` state goes live unchecked, a migration can afterwards be reversed only by restore. An older image against a newer schema aborts (`StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`, section 1, not yet run on the state). Rolling back = pin the old digest + `db restore` of the backup from before the migration |
 | Snugshelf <-> own clients | - | - | - | Only the WebUI from the same image, no mixed state between client and server version |
+| WebUI tab on the old bundle -> new server (D157) | `decide` without `fallback`, item lists without `updatedSince` | progress, `decide` as before | all API changes of plan `app-api-prerequisites` are additive (`openapi:breaking` against the previous state, section 25); `PlaybackFlowTests` (unchanged `decide` without `fallback`) | Until it reloads, a decode error after a seek runs the old D35 flow (error message, no forced transcode); reload the tab after the deploy |
+| Sessions restored across the deploy (D32, D157 (10)) | stored decision JSON of the old image | - | `StreamRevisionKeyTests` (an old decision JSON round-trips to the same text and revision), `DecodeFallbackTests` (an unforced stored decision keeps its revision across a restart) | None expected: unforced decisions serialize byte for byte as before, so running streams keep their URLs |
+| Native app with delta sync -> server after a rollback (D157 (4)) | `updatedSince`, `Snugshelf-Sync-Point` | - | `SyncResetTests` (410 after `db restore`), `StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` | An older image refuses the schema of `AddAppSyncTimestamps`, so a rollback is pin + restore; the restore follow-up sets `AccessChangedAt` of every user, every client gets 410 once and walks fully |
+| App without `updatedSince` support -> new server | `GET /items`, `/children`, image lists | - | `SyncResetTests` (200 without `updatedSince`), `ImageEtagCoverageTests` (200 without `If-None-Match`) | None: new header, 304 only on `If-None-Match`, `expiresAt` is an added field |
 
 ## 17. Quick request (plan `requests-quick-menu`)
 
@@ -490,3 +494,26 @@ taken before the migration.
 - [ ] By hand on `:edge`: library tabs on the real libraries: Start, Stoebern, Regal, Kollektionen, Genres; an anime library shows "Aktuelle Season", "Laeuft gerade" and "Heute neu" with plausible titles (deferred by the developer 2026-12-13, not run yet)
 - [ ] By hand on `:edge`: a real request becoming available and a new episode of a watchlisted show (aired and on the shelf) arrive in the notification box; switching a kind off stops it (deferred by the developer 2026-12-13, not run yet)
 - [ ] By hand on `:edge`: icon buttons review: every icon button has a tooltip with its name, works by keyboard (focus visible, Enter and Space), the new symbols are understandable; the buttons on the approved keep-text list still show text (deferred by the developer 2026-12-13, not run yet)
+
+## 25. App API prerequisites (plan `app-api-prerequisites`, D157)
+
+What goes live on `:edge`: migration `AddAppSyncTimestamps` on both providers (new columns `UserItemState.UpdatedAt`
+with index `(UserId, UpdatedAt)` and `User.AccessChangedAt`, backfilled; after going live only reversible by a restore);
+commit-time stamps of `Item.UpdatedAt`, `UserItemState.UpdatedAt` and `CleanupCandidate.ChangedAt`; `updatedSince` on
+`GET /items/{id}/children`, header `Snugshelf-Sync-Point`, 410 `sync.reset_required`, `GET /items/ids`, `GET /items?ids=`;
+ETags and 304 on every JSON list with signed image URLs; `expiresAt` and the 500-id limit (400) of `POST /images/sign`;
+concurrent sign-ins and device-code redemptions never answer 500 (503 with `Retry-After: 1` after the retries); `decide`
+with `fallback: decodeError` and the WebUI's forced transcode after a decode error; the blocking CI job
+`openapi:breaking` (oasdiff) in front of `build:image`, and `openapi:breaking:main` (non-blocking).
+Mixed states: rows in "Mixed states in parallel operation" (old WebUI tab, restored sessions, rollback via restore, apps
+without delta sync).
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddAppSyncTimestamps` applied on both providers in `test:server:pg18` and the SQLite run; `Sync/AppSyncMigrationTests` (backfill values incl. the seeded system user) green
+- [ ] Delta sync: `Sync/DeltaSyncTests` (change matrix, images, sync point on 200 and 304, scan lag, cleanup run committing late) green on both providers
+- [ ] Reset signal: `Sync/SyncResetTests` (access, `MaxAge`, `UnratedPolicy`, role, a walk started 30 s before the change, no second 410, `db restore`) green on both providers
+- [ ] Id list: `Sync/ItemIdsTests` (sorted visible ids, removal, purge, access loss, 304, `ids` filter 500/501) green on both providers
+- [ ] ETags and image signing: `Etags/ImageEtagCoverageTests` (every route with signed URLs from the OpenAPI document, 304, new ETag after the window, seed rule), `Metadata/ImageSignTests` (`expiresAt`, 400 above 500 ids) green on both providers
+- [ ] Concurrent sign-ins: `Auth/ConcurrentLoginTests` (6 concurrent logins, a device-code redemption among concurrent logins, the same device twice, a persistent conflict -> 503 with `Retry-After: 1`, a login racing `logout-all`) and `DeviceCodes/DeviceCodeRaceTests` green on both providers
+- [ ] Decode fallback: `Playback/DecodeFallbackTests`, `Streaming.Tests` `ForcedTranscodeTests` and `StreamRevisionKeyTests`, web player machine and engine tests, E2E "Seek bar (open GOP)" without `test.fail` in Chromium and Linux WebKit (job `e2e`)
+- [ ] Breaking-change check: `tools/verify/openapi-breaking.test.mjs`, `tools/verify/ci-rules.test.mjs` green; the first `openapi:breaking` run prints "no release tag yet, nothing to compare" and passes
+- [ ] By hand on `:edge`: seek far into an open-GOP file in Chrome with software decoding (hardware acceleration off) and in Safari: playback continues past the target, at most one switch to transcode, no error message

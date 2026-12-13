@@ -708,6 +708,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -1161,7 +1164,7 @@
           "Playback"
         ],
         "summary": "Decide direct play, remux or transcode, start or change the session and return signed stream and subtitle URLs.",
-        "description": "With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while they belong to the chosen version; kept tracks are never written as series preferences. 400 playback.profile_invalid, playback.stream_not_found. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.",
+        "description": "With sessionId the session keeps its ID and token and gets a new decision (track or quality change, fresh URLs). Tracks the request does not name (audio, subtitle, subtitleOff) are kept from the session given by sessionId while they belong to the chosen version; kept tracks are never written as series preferences. With sessionId and fallback=decodeError the session continues as a forced transcode of its version from positionTicks (reason client_decode_error); later decides with sessionId for that version stay transcode. 400 playback.profile_invalid, playback.stream_not_found, playback.fallback_invalid. 404 item.not_found, playback.version_not_found. 409 playback.not_playable, playback.parts_unavailable, playback.parts_incompatible, playback.session_not_replaceable, playback.session_conflict. 429 playback.limit_reached, playback.transcode_space.",
         "operationId": "decidePlayback",
         "requestBody": {
           "content": {
@@ -1704,6 +1707,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "400": {
             "description": "Bad Request",
@@ -2364,6 +2370,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -2844,6 +2853,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -2936,6 +2948,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "400": {
             "description": "Bad Request",
@@ -3064,6 +3079,9 @@
           "204": {
             "description": "No Content"
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -3168,6 +3186,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -3217,6 +3238,7 @@
           "Auth"
         ],
         "summary": "Sign in with user name and password. Pass the stored deviceId to keep the device (D56).",
+        "description": "503 server.unavailable with Retry-After: the sign-in kept colliding with concurrent changes of the account; send it again after Retry-After seconds.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -3261,6 +3283,24 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before sending the request again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3611,7 +3651,7 @@
           "Auth"
         ],
         "summary": "Poll for the sign-in of a device code. 200 carries the token pair of the new device, exactly once.",
-        "description": "400 auth.device_code_pending: not approved yet. 400 auth.device_code_slow_down: polled before interval passed, add 5 seconds to the interval. 400 auth.device_code_denied: denied. 400 auth.device_code_invalid: unknown, expired, already redeemed or the approval is no longer valid.",
+        "description": "400 auth.device_code_pending: not approved yet. 400 auth.device_code_slow_down: polled before interval passed, add 5 seconds to the interval. 400 auth.device_code_denied: denied. 400 auth.device_code_invalid: unknown, expired, already redeemed or the approval is no longer valid. 503 server.unavailable with Retry-After: the redemption kept colliding with concurrent changes of the approver's account; the code stays approved, poll again at the interval.",
         "operationId": "pollDeviceCode",
         "requestBody": {
           "content": {
@@ -3646,6 +3686,24 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before sending the request again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3983,6 +4041,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -4274,6 +4335,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       }
@@ -4325,6 +4389,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -6000,8 +6067,8 @@
         "tags": [
           "Items"
         ],
-        "summary": "Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).",
-        "description": "Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).",
+        "summary": "Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode. updatedSince for delta sync, ids for fetching known ids, header Snugshelf-Sync-Point. ETag over the content (signed image URLs, D17).",
+        "description": "Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince. ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).",
         "operationId": "listItems",
         "parameters": [
           {
@@ -6166,6 +6233,117 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Snugshelf-Sync-Point": {
+                "description": "Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCardPage"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified",
+            "headers": {
+              "Snugshelf-Sync-Point": {
+                "description": "Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/ids": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "Ids of every item the user may see (same visibility and clip rule as listItems, no removed items), sorted by id, no paging. ETag over the content, 304 while nothing changed.",
+        "description": "For an offline cache (D157 (5)): delete cached items of the requested scope (libraryId, kind) whose id is missing, fetch listed ids the cache does not have through listItems with ids. 400 item.field_invalid (unknown kind).",
+        "operationId": "listItemIds",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6194,7 +6372,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ItemCardPage"
+                  "$ref": "#/components/schemas/ItemIdList"
                 }
               }
             }
@@ -6626,7 +6804,8 @@
         "tags": [
           "Items"
         ],
-        "summary": "Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. ETag over the content.",
+        "summary": "Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. updatedSince for delta sync, header Snugshelf-Sync-Point. ETag over the content.",
+        "description": "Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince. 404 item.not_found.",
         "operationId": "getItemChildren",
         "parameters": [
           {
@@ -6643,6 +6822,14 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "updatedSince",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -6669,6 +6856,15 @@
           },
           "200": {
             "description": "OK",
+            "headers": {
+              "Snugshelf-Sync-Point": {
+                "description": "Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -6681,10 +6877,29 @@
             }
           },
           "304": {
-            "description": "Not Modified"
+            "description": "Not Modified",
+            "headers": {
+              "Snugshelf-Sync-Point": {
+                "description": "Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6885,6 +7100,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -7020,6 +7238,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -7271,6 +7492,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -7461,6 +7685,7 @@
           "Images"
         ],
         "summary": "Fresh signed URLs for image IDs the user may see (apps with offline cache). Unknown or hidden IDs are left out.",
+        "description": "At most 500 distinct imageIds per call (repeats count once). expiresAt of each entry is the end of validity of its url (the end of the image window after the one it was signed in); sign again before it. 400 request.invalid: more than 500 distinct ids.",
         "operationId": "signImages",
         "requestBody": {
           "content": {
@@ -7482,6 +7707,16 @@
                   "items": {
                     "$ref": "#/components/schemas/SignedImage"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -8314,6 +8549,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -8383,6 +8621,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "400": {
             "description": "Bad Request",
@@ -8464,6 +8705,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -8527,6 +8771,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       },
@@ -8710,6 +8957,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "400": {
             "description": "Bad Request",
@@ -8932,6 +9182,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -9392,6 +9645,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -12862,6 +13118,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       },
@@ -12975,6 +13234,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -15450,6 +15712,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -15672,6 +15937,9 @@
               }
             }
           },
+          "304": {
+            "description": "Not Modified"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -15821,6 +16089,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       }
@@ -16614,6 +16885,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "400": {
             "description": "Bad Request",
@@ -21831,6 +22105,17 @@
             ],
             "description": "Client stitching: open the session as the preload of the next program for the current session with this id (the caller's open normal session on the same device and channel). Requires channelId and no sessionId. 409 playback.preload_invalid otherwise.",
             "format": "uuid"
+          },
+          "fallback": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Decode-error fallback (D157): the client could not decode the remux or direct-play stream of the session given by sessionId. The server continues that session as a forced transcode of the session's version from positionTicks, keeps its tracks, and later decides with sessionId for that version stay transcode. Requires sessionId of the caller's open session on this device and item; not with channelId or preloadFor: 400 playback.fallback_invalid. A foreign or ended session, or a mediaVersionId other than the session's: 409 playback.session_not_replaceable. 429 playback.limit_reached, playback.transcode_space like any switch to transcode.",
+                "$ref": "#/components/schemas/PlaybackFallback"
+              }
+            ]
           }
         }
       },
@@ -24597,6 +24882,21 @@
           }
         }
       },
+      "ItemIdList": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "ItemImageView": {
         "required": [
           "id",
@@ -26353,6 +26653,12 @@
             ]
           }
         }
+      },
+      "PlaybackFallback": {
+        "enum": [
+          "decodeError",
+          null
+        ]
       },
       "PlaybackLanguageView": {
         "required": [
@@ -28497,7 +28803,8 @@
       "SignedImage": {
         "required": [
           "id",
-          "url"
+          "url",
+          "expiresAt"
         ],
         "type": "object",
         "properties": {
@@ -28507,6 +28814,11 @@
           },
           "url": {
             "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "End of validity of url: the end of the image window after the one it was signed in (D17); fetch fresh URLs before it.",
+            "format": "date-time"
           }
         }
       },

@@ -47,6 +47,7 @@ export function decideBody(itemId: string, uiLanguage: string, input: DecideInpu
     ...(input.positionTicks === undefined ? {} : { positionTicks: input.positionTicks }),
     ...(input.audioStreamId === undefined ? {} : { audioStreamId: input.audioStreamId }),
     ...(input.subtitleStreamId === undefined ? {} : { subtitleStreamId: input.subtitleStreamId }),
+    ...(input.fallback === undefined ? {} : { fallback: input.fallback }),
   };
 }
 

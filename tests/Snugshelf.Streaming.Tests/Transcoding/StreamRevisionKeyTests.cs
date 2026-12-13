@@ -82,6 +82,35 @@ public sealed class StreamRevisionKeyTests
     public void Revision_without_a_file_has_no_file() =>
         Assert.Null(StreamRevision.FileOf(StreamRevision.Of(Remux) + "/", Remux));
 
+    // Written by the code before the forced-transcode marker (D157 (10)); stored sessions keep this text and its revision.
+    private const string StoredRemuxJson = "{\"mode\":\"remux\",\"reasons\":[\"container_unsupported\"],"
+        + "\"videoStreamId\":\"00000000-0000-0000-0000-000000000001\",\"audioStreamId\":\"00000000-0000-0000-0000-000000000002\","
+        + "\"burn\":false,\"container\":\"hls-fmp4\",\"videoCodec\":\"h264\",\"audioCodec\":\"aac\",\"resolution\":\"1080p\","
+        + "\"videoCopy\":true,\"audioCopy\":true}";
+
+    [Fact]
+    public void A_stored_decision_without_the_forced_marker_keeps_its_text_and_revision()
+    {
+        var stored = PlaybackJson.ReadDecision(StoredRemuxJson)!;
+
+        Assert.Null(stored.Fallback);
+        Assert.Equal(Remux, stored with { Reasons = Remux.Reasons });
+        Assert.Equal(StoredRemuxJson, PlaybackJson.Serialize(stored));
+        Assert.Equal(StoredRemuxJson, StreamRevision.DecisionKey(stored));
+        Assert.Equal("16e578556b0c", StreamRevision.Of(stored));
+    }
+
+    [Fact]
+    public void The_forced_marker_is_part_of_key_and_revision()
+    {
+        var forced = Remux with { Mode = PlaybackMode.Transcode, VideoCopy = false, Fallback = PlaybackFallback.DecodeError };
+        var unforced = forced with { Fallback = null };
+
+        Assert.EndsWith(",\"fallback\":\"decodeError\"}", StreamRevision.DecisionKey(forced), StringComparison.Ordinal);
+        Assert.NotEqual(StreamRevision.Of(unforced), StreamRevision.Of(forced));
+        Assert.Equal(PlaybackFallback.DecodeError, PlaybackJson.ReadDecision(PlaybackJson.Serialize(forced))!.Fallback);
+    }
+
     [Fact]
     public void Old_revision_after_an_audio_change_has_no_file()
     {

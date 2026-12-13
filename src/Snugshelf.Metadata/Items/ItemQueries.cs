@@ -111,8 +111,11 @@ public static class ItemQueries
             items = items.Where(i => i.Kind == kind);
         if (query.ParentId is { } parentId)
             items = items.Where(i => i.ParentId == parentId);
-        if (query.UpdatedSince is { } since)
-            items = items.Where(i => i.UpdatedAt > since);
+        if (query.Ids is { Count: > 0 } ids)
+        {
+            var wanted = ids.Distinct().ToList();
+            items = items.Where(i => wanted.Contains(i.Id));
+        }
         if (!string.IsNullOrWhiteSpace(query.Genre))
         {
             var genreKey = MetadataLinks.Key(query.Genre);
@@ -138,6 +141,33 @@ public static class ItemQueries
                 items = items.Where(i => db.Credits.Any(c => c.ItemId == i.Id && c.PersonId == personId && kinds.Contains(c.Kind)));
         }
         return items;
+    }
+
+    /// <summary>
+    /// Delta filter of <c>updatedSince</c> (D157 (2)): every item whose card may have changed for the viewer after
+    /// <paramref name="since"/>. Sources: the item's own <c>UpdatedAt</c> (images move it, <c>SnugshelfDbContext</c>), the
+    /// viewer's <c>UserItemState.UpdatedAt</c>, for a season its episodes and for a show its seasons and their episodes (the
+    /// same two, also hidden or removed ones, because <c>UnwatchedCount</c> and the visible set depend on them), the show of a
+    /// season or episode (show title) and a changed cleanup candidate (<c>DeleteAt</c>). <paramref name="all"/> are the
+    /// item rows without any visibility filter, from a direct reader (<c>ItemService</c>).
+    /// </summary>
+    public static IQueryable<Item> ChangedSince(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, IQueryable<Item> all, DateTimeOffset since)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(all);
+        var userId = viewer.UserId;
+        var states = db.UserItemStates.Where(s => s.UserId == userId && s.UpdatedAt > since);
+        var candidates = db.CleanupCandidates.Where(c => c.ChangedAt > since);
+        var changed = all.Where(c => c.UpdatedAt > since || states.Any(s => s.ItemId == c.Id));
+        return items.Where(i => i.UpdatedAt > since
+            || states.Any(s => s.ItemId == i.Id)
+            || candidates.Any(c => c.ItemId == i.Id)
+            || (i.Kind == ItemKind.Season && (changed.Any(e => e.ParentId == i.Id) || all.Any(p => p.Id == i.ParentId && p.UpdatedAt > since)))
+            || (i.Kind == ItemKind.Show && (changed.Any(s => s.ParentId == i.Id)
+                || all.Any(s => s.ParentId == i.Id && changed.Any(e => e.ParentId == s.Id))))
+            || (i.Kind == ItemKind.Episode && all.Any(s => s.Id == i.ParentId && all.Any(p => p.Id == s.ParentId && p.UpdatedAt > since))));
     }
 
     /// <summary>

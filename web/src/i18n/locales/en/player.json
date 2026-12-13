@@ -1,6 +1,7 @@
 {
   "errors": {
     "playback": {
+      "fallback_invalid": "This playback cannot switch to transcoding. Start it again.",
       "decoder_fallback": "Hardware decoding failed to start for a playback. That playback decodes in software.",
       "encoder_fallback": "The hardware encoder failed to start for a playback. That playback uses software encoding.",
       "hardware_unavailable": "The configured transcoding hardware is not available. Transcoding uses software instead.",
@@ -36,7 +37,8 @@
       "unknown_codec": "Unknown codec",
       "multi_part": "Movie made of several files",
       "parts_differ": "Parts of the movie encoded differently",
-      "audio_track_not_default": "Audio track other than the default"
+      "audio_track_not_default": "Audio track other than the default",
+      "client_decode_error": "The device could not decode the video"
     }
   },
   "player": {

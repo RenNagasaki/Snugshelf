@@ -28,6 +28,7 @@ public static class CollectionEndpoints
             .WithSummary("Collections of a library, by name: TMDB/NFO collections with a title the user sees there, the library's shared collections and the user's own personal ones (manual or smart). itemCount and preview (up to 4 cards) count only titles the user sees.")
             .WithDescription("itemId: manual collections report containsItem for that title. 404 library.not_found (unknown, not accessible or being deleted).")
             .RequireAuthorization()
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
         api.MapGet("/libraries/{id:guid}/people", PeopleAsync)
@@ -37,6 +38,7 @@ public static class CollectionEndpoints
             .WithDescription("400 item.field_invalid (no query and no ids, query length, unknown role, too many ids). 404 library.not_found.")
             .AddOpenApiOperationTransformer(IdsOptional)
             .RequireAuthorization()
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -48,6 +50,7 @@ public static class CollectionEndpoints
             .WithName("getCollection")
             .WithSummary("A collection with a page of the titles the user sees, in the collection's order (manual: as arranged, TMDB/NFO: by year, smart: by title, its filter evaluated now). cursor from nextCursor, limit 1 to 500 (default 100). libraryId narrows a TMDB/NFO collection to one library.")
             .WithDescription("400 item.cursor_invalid. 404 collection.not_found (unknown, another user's personal collection, a library without access, or a TMDB/NFO collection without a visible title).")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
         collections.MapPost("/", CreateAsync)
@@ -85,23 +88,24 @@ public static class CollectionEndpoints
         return api;
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<CollectionView>>, ProblemHttpResult>> ListAsync(
-        Guid id, Guid? itemId, ClaimsPrincipal user, ItemService items, CollectionService service, CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<IReadOnlyList<CollectionView>>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        Guid id, Guid? itemId, HttpContext context, ClaimsPrincipal user, ItemService items, CollectionService service, CancellationToken cancellationToken) =>
         await ViewerAsync(user, items, cancellationToken) is { } viewer
-            ? OkOrProblem(await service.ListAsync(viewer, id, itemId, cancellationToken))
+            ? CachedOrProblem(context, await service.ListAsync(viewer, id, itemId, cancellationToken))
             : ApiProblem.NotSignedIn();
 
-    private static async Task<Results<Ok<IReadOnlyList<PersonHit>>, ProblemHttpResult>> PeopleAsync(
-        Guid id, string? query, [FromQuery] Guid[]? ids, string? role, int? limit, ClaimsPrincipal user, ItemService items, LibraryPeopleService service,
+    private static async Task<Results<Ok<IReadOnlyList<PersonHit>>, StatusCodeHttpResult, ProblemHttpResult>> PeopleAsync(
+        Guid id, string? query, [FromQuery] Guid[]? ids, string? role, int? limit, HttpContext context, ClaimsPrincipal user, ItemService items,
+        LibraryPeopleService service, CancellationToken cancellationToken) =>
+        await ViewerAsync(user, items, cancellationToken) is { } viewer
+            ? CachedOrProblem(context, await service.SearchAsync(viewer, id, query, ids is { Length: > 0 } ? ids : null, role, limit, cancellationToken))
+            : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<CollectionPage>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
+        Guid id, Guid? libraryId, string? cursor, int? limit, HttpContext context, ClaimsPrincipal user, ItemService items, CollectionService service,
         CancellationToken cancellationToken) =>
         await ViewerAsync(user, items, cancellationToken) is { } viewer
-            ? OkOrProblem(await service.SearchAsync(viewer, id, query, ids is { Length: > 0 } ? ids : null, role, limit, cancellationToken))
-            : ApiProblem.NotSignedIn();
-
-    private static async Task<Results<Ok<CollectionPage>, ProblemHttpResult>> GetAsync(
-        Guid id, Guid? libraryId, string? cursor, int? limit, ClaimsPrincipal user, ItemService items, CollectionService service, CancellationToken cancellationToken) =>
-        await ViewerAsync(user, items, cancellationToken) is { } viewer
-            ? OkOrProblem(await service.GetAsync(viewer, id, libraryId, cursor, limit, cancellationToken))
+            ? CachedOrProblem(context, await service.GetAsync(viewer, id, libraryId, cursor, limit, cancellationToken))
             : ApiProblem.NotSignedIn();
 
     private static async Task<Results<Created<CollectionView>, ProblemHttpResult>> CreateAsync(
@@ -144,6 +148,9 @@ public static class CollectionEndpoints
 
     private static Results<Ok<T>, ProblemHttpResult> OkOrProblem<T>(ItemResult<T> result) =>
         result.Code is null ? TypedResults.Ok(result.Value!) : Problem(result);
+
+    private static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> CachedOrProblem<T>(HttpContext context, ItemResult<T> result) =>
+        result.Code is null ? ImageEtag.Cached(context, result.Value!) : Problem(result);
 
     private static ProblemHttpResult Problem<T>(ItemResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Message!);
 

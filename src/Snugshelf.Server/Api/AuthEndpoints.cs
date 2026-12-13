@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -40,11 +42,14 @@ public static class AuthEndpoints
         auth.MapPost("/login", LoginAsync)
             .WithName("login")
             .WithSummary("Sign in with user name and password. Pass the stored deviceId to keep the device (D56).")
+            .WithDescription("503 server.unavailable with Retry-After: the sign-in kept colliding with concurrent changes of the account; send it again after Retry-After seconds.")
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.Auth)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AddOpenApiOperationTransformer(RetryAfterOn503Documented);
         auth.MapPost("/refresh", RefreshAsync)
             .WithName("refresh")
             .WithSummary("Rotate the refresh token. Within the reuse interval the same successor comes back (D29).")
@@ -186,7 +191,21 @@ public static class AuthEndpoints
             return TypedResults.Ok(tokens);
         }
         if (result.RetryAfter is { } wait)
-            return ThrottledProblem.Create(context, wait);
+            ApiProblem.SetRetryAfter(context.Response, wait);
         return ApiProblem.Create(result.Status, result.Code!, result.Title!);
+    }
+
+    internal static Task RetryAfterOn503Documented(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (operation.Responses?.TryGetValue("503", out var response) == true && response is OpenApiResponse concrete)
+        {
+            concrete.Headers ??= new Dictionary<string, IOpenApiHeader>();
+            concrete.Headers["Retry-After"] = new OpenApiHeader
+            {
+                Description = "Seconds to wait before sending the request again.",
+                Schema = new OpenApiSchema { Type = JsonSchemaType.Integer },
+            };
+        }
+        return Task.CompletedTask;
     }
 }

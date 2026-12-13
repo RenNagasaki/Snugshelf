@@ -19,6 +19,7 @@ public static class AdminContentEndpoints
             .WithName("listAdminContent")
             .WithSummary("Admin content overview (D155): movies and shows that are not removed, of one library (libraryId) or of all, with poster, title, year, match state, TMDB id and added date. Fix a row with POST /items/{id}/match.")
             .WithDescription("matchState: unmatched (no tmdb, imdb or tvdb id), matched (id from the scan or the refresh), manual (fix-match, external ids locked). query searches the folded titles (title, original and sort title). unmatched=true keeps only unmatched rows. sort = title|year|matchState|tmdbId|addedAt (default title), desc; rows without a value come last in both directions. page from 1, pageSize 1 to 200 (default 50); total counts every matching row. 400 item.field_invalid. 404 library.not_found.")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -26,8 +27,8 @@ public static class AdminContentEndpoints
         return api;
     }
 
-    private static async Task<Results<Ok<AdminContentPage>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal user, AdminContentService service, Guid? libraryId, string? query, bool? unmatched, string? sort, bool? desc, int? page,
+    private static async Task<Results<Ok<AdminContentPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
+        HttpContext context, ClaimsPrincipal user, AdminContentService service, Guid? libraryId, string? query, bool? unmatched, string? sort, bool? desc, int? page,
         int? pageSize, CancellationToken cancellationToken)
     {
         var parsedSort = AdminContentSort.Title;
@@ -35,6 +36,6 @@ public static class AdminContentEndpoints
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.");
         var request = new AdminContentQuery(libraryId, query, unmatched ?? false, parsedSort, desc ?? false, page ?? 1, pageSize ?? AdminContentService.DefaultPageSize);
         var result = await service.ListAsync(SnugshelfClaims.UserId(user) ?? Guid.Empty, request, cancellationToken);
-        return result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } value ? ImageEtag.Cached(context, value) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 }

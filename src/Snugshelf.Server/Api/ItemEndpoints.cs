@@ -35,16 +35,24 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
         items.MapGet("/", ListAsync)
             .WithName("listItems")
-            .WithSummary("Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode, updatedSince for delta sync. ETag over the content (signed image URLs, D17).")
-            .AddOpenApiOperationTransformer(PersonIdsOptional)
-            .WithDescription("Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt).")
+            .WithSummary("Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode. updatedSince for delta sync, ids for fetching known ids, header Snugshelf-Sync-Point. ETag over the content (signed image URLs, D17).")
+            .AddOpenApiOperationTransformer(ArrayQueriesOptional)
+            .AddOpenApiOperationTransformer(SyncPointHeaderDocumented)
+            .WithDescription(DeltaSyncDescription + " ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).")
+            .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status410Gone);
+        items.MapGet("/ids", IdsAsync)
+            .WithName("listItemIds")
+            .WithSummary("Ids of every item the user may see (same visibility and clip rule as listItems, no removed items), sorted by id, no paging. ETag over the content, 304 while nothing changed.")
+            .WithDescription("For an offline cache (D157 (5)): delete cached items of the requested scope (libraryId, kind) whose id is missing, fetch listed ids the cache does not have through listItems with ids. 400 item.field_invalid (unknown kind).")
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/facets", FacetsAsync)
             .WithName("getItemFacets")
             .WithSummary("Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
             .WithDescription("collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.")
-            .AddOpenApiOperationTransformer(PersonIdsOptional)
+            .AddOpenApiOperationTransformer(ArrayQueriesOptional)
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/{id:guid}", GetAsync)
             .WithName("getItem")
@@ -53,9 +61,12 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapGet("/{id:guid}/children", ChildrenAsync)
             .WithName("getItemChildren")
-            .WithSummary("Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. ETag over the content.")
+            .WithSummary("Seasons of a show or episodes of a season as item cards, by number. includeRemoved only for admins. updatedSince for delta sync, header Snugshelf-Sync-Point. ETag over the content.")
+            .WithDescription(DeltaSyncDescription + " 404 item.not_found.")
+            .AddOpenApiOperationTransformer(SyncPointHeaderDocumented)
             .Produces(StatusCodes.Status304NotModified)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone);
         items.MapGet("/{id:guid}/play-target", PlayTargetAsync)
             .WithName("getPlayTarget")
             .WithSummary("What Play starts (D122): a movie or episode itself, for a show or season the first unwatched episode with a file (specials only without other episodes), all watched = the first again.")
@@ -75,6 +86,7 @@ public static class ItemEndpoints
             .WithName("getItemPreviews")
             .WithSummary("Signed URLs of the preview frames (trickplay, D126) of a movie or episode in playback order, from the best version. Empty for shows, seasons and items without frames yet.")
             .WithDescription("404 item.not_found (unknown or not visible).")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapGet("/{id:guid}/previews/{n:int}", PreviewAsync)
             .WithName("getItemPreview")
@@ -88,6 +100,7 @@ public static class ItemEndpoints
             .WithName("getItemExtras")
             .WithSummary("TMDB extras of a movie or show for its detail page (D155): trailers, gallery and the TMDB rating through the item's TMDB id.")
             .WithDescription("trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from TMDB. Empty (200) for seasons and episodes, without a TMDB id, without a TMDB key or when TMDB fails. TMDB data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapPatch("/{id:guid}", PatchAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
@@ -116,6 +129,7 @@ public static class ItemEndpoints
             .WithName("listMatchCandidates")
             .WithSummary("Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, in the metadata language (English without a translation), with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
             .WithDescription("400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).")
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
@@ -133,6 +147,7 @@ public static class ItemEndpoints
             .WithName("listUnmatchedItems")
             .WithSummary("Top-level items of the library without tmdb, imdb or tvdb ID, for fix-match.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
+            .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -162,17 +177,25 @@ public static class ItemEndpoints
         images.MapPost("/sign", SignAsync)
             .WithName("signImages")
             .WithSummary("Fresh signed URLs for image IDs the user may see (apps with offline cache). Unknown or hidden IDs are left out.")
+            .WithDescription($"At most {ImageService.MaxSignIds} distinct imageIds per call (repeats count once). expiresAt of each entry is the end of "
+                + "validity of its url (the end of the image window after the one it was signed in); sign again before it. 400 request.invalid: more than "
+                + $"{ImageService.MaxSignIds} distinct ids.")
             .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         return api;
     }
 
     private static async Task<Results<Ok<ItemCardPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
-        HttpContext context, ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre,
+        HttpContext context, ClaimsPrincipal user, ItemService service, TimeProvider time, Guid? libraryId, string? kind, Guid? parentId, string? genre,
         DateTimeOffset? updatedSince, bool? includeRemoved, string? cursor, int? limit, int? yearFrom, int? yearTo, bool? watched,
         string? resolution, string? sort, bool? desc, string? startAt, bool? favorite, bool? watchlist, [FromQuery] Guid[]? personId, string? role,
-        Guid? collectionId, CancellationToken cancellationToken)
+        Guid? collectionId, [FromQuery] Guid[]? ids, CancellationToken cancellationToken)
     {
+        var syncPoint = ItemService.SyncPoint(time.GetUtcNow());
+        var wantedIds = ids is { Length: > 0 } ? ids.Distinct().ToList() : null;
+        if (wantedIds is { Count: > ItemService.MaxLimit })
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ItemService.MaxLimit} ids.");
         if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
         if (!TryParseEnum<ItemSort>(sort, out var parsedSort))
@@ -181,9 +204,19 @@ public static class ItemEndpoints
             return ApiProblem.NotSignedIn();
         var query = new ItemQuery(libraryId, parsedKind, parentId, genre, updatedSince, includeRemoved ?? false, cursor, limit,
             yearFrom, yearTo, watched, resolution, parsedSort ?? ItemSort.Title, desc ?? false, startAt, favorite, watchlist,
-            personId is { Length: > 0 } ? personId : null, role, collectionId);
+            personId is { Length: > 0 } ? personId : null, role, collectionId, Ids: wantedIds);
         var result = await service.ListAsync(viewer, query, cancellationToken);
-        return result.Value is { } page ? Cached(context, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } page ? Synced(context, syncPoint, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
+
+    private static async Task<Results<Ok<ItemIdList>, StatusCodeHttpResult, ProblemHttpResult>> IdsAsync(
+        HttpContext context, ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, CancellationToken cancellationToken)
+    {
+        if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+        if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Cached(context, await service.IdsAsync(viewer, libraryId, parsedKind, cancellationToken));
     }
 
     private static async Task<Results<Ok<ItemFacets>, ProblemHttpResult>> FacetsAsync(
@@ -203,9 +236,12 @@ public static class ItemEndpoints
         return result.Value is { } facets ? TypedResults.Ok(facets) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
-    private static async Task<Results<Ok<ItemPage>, ProblemHttpResult>> UnmatchedAsync(
-        Guid id, ClaimsPrincipal user, ItemService service, string? cursor, int? limit, CancellationToken cancellationToken) =>
-        Page(await service.UnmatchedAsync(UserId(user), id, cursor, limit, cancellationToken));
+    private static async Task<Results<Ok<ItemPage>, StatusCodeHttpResult, ProblemHttpResult>> UnmatchedAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, string? cursor, int? limit, CancellationToken cancellationToken)
+    {
+        var result = await service.UnmatchedAsync(UserId(user), id, cursor, limit, cancellationToken);
+        return result.Value is { } page ? Cached(context, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
 
     private static async Task<Results<Ok<ItemView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
         Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>
@@ -214,10 +250,15 @@ public static class ItemEndpoints
             : NotFound();
 
     private static async Task<Results<Ok<IReadOnlyList<ItemCard>>, StatusCodeHttpResult, ProblemHttpResult>> ChildrenAsync(
-        Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, bool? includeRemoved, CancellationToken cancellationToken) =>
-        await ViewerAsync(user, service, cancellationToken) is { } viewer && await service.ChildrenAsync(viewer, id, includeRemoved ?? false, cancellationToken) is { } children
-            ? Cached(context, children)
-            : NotFound();
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, TimeProvider time, bool? includeRemoved, DateTimeOffset? updatedSince,
+        CancellationToken cancellationToken)
+    {
+        var syncPoint = ItemService.SyncPoint(time.GetUtcNow());
+        if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
+            return NotFound();
+        var result = await service.ChildrenAsync(viewer, id, includeRemoved ?? false, updatedSince, cancellationToken);
+        return result.Value is { } children ? Synced(context, syncPoint, children) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    }
 
     private static async Task<Results<Ok<PlayTargetView>, ProblemHttpResult>> PlayTargetAsync(
         Guid id, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
@@ -240,12 +281,47 @@ public static class ItemEndpoints
             _ => throw new InvalidOperationException("Unexpected ETag result."),
         };
 
+    /// <summary>
+    /// Like <see cref="Cached{T}"/> with the header <see cref="SyncPointHeader"/> (D157 (3)), set first so a 304 carries it too.
+    /// Body and <c>ETag</c> stay independent of the clock.
+    /// </summary>
+    private static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> Synced<T>(HttpContext context, DateTimeOffset syncPoint, T value)
+    {
+        context.Response.Headers[SyncPointHeader] = syncPoint.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", CultureInfo.InvariantCulture);
+        return Cached(context, value);
+    }
+
+    /// <summary>Response header of the delta-sync endpoints: server time before the query minus the overlap (RFC 3339, UTC).</summary>
+    public const string SyncPointHeader = "Snugshelf-Sync-Point";
+
+    private const string DeltaSyncDescription = "Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince.";
+
+    private static Task SyncPointHeaderDocumented(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        foreach (var status in new[] { "200", "304" })
+        {
+            if (operation.Responses?.TryGetValue(status, out var response) == true && response is OpenApiResponse concrete)
+            {
+                concrete.Headers ??= new Dictionary<string, IOpenApiHeader>();
+                concrete.Headers[SyncPointHeader] = new OpenApiHeader
+                {
+                    Description = "Server time before the query minus 60 s (RFC 3339, UTC). Send it as updatedSince of the next walk.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
+                };
+            }
+        }
+        return Task.CompletedTask;
+    }
+
     /// <summary>Leer = <c>null</c>, sonst nur bekannte Namen (ohne Zahlen, die <c>Enum.TryParse</c> auch nähme).</summary>
     // The request delegate generator marks a nullable array query parameter as required; binding still accepts it absent.
-    private static Task PersonIdsOptional(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    private static Task ArrayQueriesOptional(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
-        if (operation.Parameters?.FirstOrDefault(p => p.Name == "personId") is OpenApiParameter personId)
-            personId.Required = false;
+        foreach (var parameter in operation.Parameters ?? [])
+        {
+            if (parameter is OpenApiParameter { Name: "personId" or "ids" } optional)
+                optional.Required = false;
+        }
         return Task.CompletedTask;
     }
 
@@ -276,11 +352,11 @@ public static class ItemEndpoints
         Guid id, ItemMatchInput input, ItemService service, CancellationToken cancellationToken) =>
         Accepted(await service.MatchAsync(id, input, cancellationToken));
 
-    private static async Task<Results<Ok<IReadOnlyList<MatchCandidate>>, ProblemHttpResult>> MatchCandidatesAsync(
-        Guid id, string? query, int? year, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<IReadOnlyList<MatchCandidate>>, StatusCodeHttpResult, ProblemHttpResult>> MatchCandidatesAsync(
+        Guid id, string? query, int? year, HttpContext context, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
     {
         var result = await service.MatchCandidatesAsync(id, UserId(user), query, year, cancellationToken);
-        return result.Value is { } candidates ? TypedResults.Ok(candidates) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } candidates ? Cached(context, candidates) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> PurgeAsync(
@@ -310,17 +386,17 @@ public static class ItemEndpoints
         return TypedResults.PhysicalFile(file.Path, file.ContentType, enableRangeProcessing: true);
     }
 
-    private static async Task<Results<Ok<ItemExtrasView>, ProblemHttpResult>> ExtrasAsync(
-        Guid id, ClaimsPrincipal user, ItemService service, ItemExtrasService extras, CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<ItemExtrasView>, StatusCodeHttpResult, ProblemHttpResult>> ExtrasAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, ItemExtrasService extras, CancellationToken cancellationToken) =>
         await ViewerAsync(user, service, cancellationToken) is { } viewer && await extras.GetAsync(viewer, id, cancellationToken) is { } view
-            ? TypedResults.Ok(view)
+            ? Cached(context, view)
             : NotFound();
 
-    private static async Task<Results<Ok<Core.Playback.PreviewsView>, ProblemHttpResult>> PreviewsAsync(
-        Guid id, ClaimsPrincipal user, TrickplayService previews, CancellationToken cancellationToken) =>
+    private static async Task<Results<Ok<Core.Playback.PreviewsView>, StatusCodeHttpResult, ProblemHttpResult>> PreviewsAsync(
+        Guid id, HttpContext context, ClaimsPrincipal user, TrickplayService previews, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId
             && await previews.ListAsync(userId, SnugshelfClaims.IsAdmin(user), id, cancellationToken) is { } view
-            ? TypedResults.Ok(view)
+            ? Cached(context, view)
             : NotFound();
 
     private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> PreviewAsync(
@@ -352,14 +428,16 @@ public static class ItemEndpoints
         return TypedResults.File(poster.Bytes, poster.ContentType);
     }
 
-    private static async Task<Ok<IReadOnlyList<SignedImage>>> SignAsync(
-        ImageSignRequest request, ClaimsPrincipal user, ImageService images, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await images.SignAsync(UserId(user), SnugshelfClaims.IsAdmin(user), request.ImageIds ?? [], cancellationToken));
+    private static async Task<Results<Ok<IReadOnlyList<SignedImage>>, ProblemHttpResult>> SignAsync(
+        ImageSignRequest request, ClaimsPrincipal user, ImageService images, CancellationToken cancellationToken)
+    {
+        var ids = request.ImageIds ?? [];
+        if (ImageService.TooManyToSign(ids))
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ImageService.MaxSignIds} distinct image ids.");
+        return TypedResults.Ok(await images.SignAsync(UserId(user), SnugshelfClaims.IsAdmin(user), ids, cancellationToken));
+    }
 
     private static Guid UserId(ClaimsPrincipal user) => SnugshelfClaims.UserId(user) ?? Guid.Empty;
-
-    private static Results<Ok<ItemPage>, ProblemHttpResult> Page(ItemResult<ItemPage> result) =>
-        result.Value is { } page ? TypedResults.Ok(page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
 
     private static Results<Accepted<JobAccepted>, ProblemHttpResult> Accepted(ItemResult<Core.Jobs.JobEnqueueResult> result) =>
         result.Value is { } job

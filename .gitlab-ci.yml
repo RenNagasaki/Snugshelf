@@ -337,6 +337,34 @@ migrations:check:
     - dotnet restore Snugshelf.slnx --locked-mode
     - ./tools/check-migrations.sh
 
+# Breaking changes of /api/v1 against the newest v* tag (D157 (8), DEPLOYMENT "Publishing (D23)"); intended breaks are
+# listed in docs/api/breaking-allowed.txt. Full history and every tag, so `git describe` finds the release.
+openapi:breaking:
+  stage: test
+  image: node:24-bookworm
+  needs: []
+  variables:
+    GIT_DEPTH: "0"
+    GIT_FETCH_EXTRA_FLAGS: "--tags --prune --quiet"
+    OASDIFF_VERSION: "1.43.0"
+    OASDIFF_SHA256: "bbea2c3c731e5f68fca65d459a239cc8cd55b2e9a0b67322c001c0c2d1ffb4c5"
+  before_script:
+    - curl -fsSL -o /tmp/oasdiff.tar.gz "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+    - echo "${OASDIFF_SHA256}  /tmp/oasdiff.tar.gz" | sha256sum -c -
+    - tar -xzf /tmp/oasdiff.tar.gz -C /usr/local/bin oasdiff
+    - oasdiff --version
+  script:
+    - node tools/ci/openapi-breaking.mjs release
+
+# The same check against the previous state of the default branch: reports breaks between releases, never blocks.
+openapi:breaking:main:
+  extends: openapi:breaking
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  allow_failure: true
+  script:
+    - node tools/ci/openapi-breaking.mjs parent
+
 # --- build ---------------------------------------------------------------------------------------------------------
 build:image:
   stage: build
@@ -347,6 +375,7 @@ build:image:
     - test:server:pg18
     - migrations:check
     - openapi:check
+    - openapi:breaking
   timeout: 40m   # gemessen ~4,5 min mit Cache, ohne Cache baut arm64 unter QEMU deutlich länger
   script:
     - docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64   # nur für die RUN-Schritte der arm64-Runtime-Stufe
