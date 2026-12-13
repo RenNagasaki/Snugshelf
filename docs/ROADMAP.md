@@ -415,7 +415,10 @@ Request titles from Discover into Sonarr/Radarr the way Seerr does, with a stand
 **Exit criteria:** A title whose files lie in two instances of the same kind (standard and 4K) is resolved to the right instance per file in every consumer (test). A request goes to the default target of the chosen quality, or waits for approval without the auto-approve right (test).
 
 ## Afterwards (own planning rounds)
-- Apps: iOS/macOS (SwiftUI, AVPlayer), Android/Android TV (Kotlin, Media3/ExoPlayer). Alternatively a shared Flutter codebase (see Q7). Apple apps show requests without download state and never name Sonarr/Radarr (D147).
+- Server-driven views (D158): format, building block catalogue, versioning and fallbacks of the view description, planned together with the addon architecture.
+- Apple app (D158): one SwiftUI app for iOS, iPadOS, macOS and tvOS on the server-driven views, AVPlayer, typeset subtitles through libass, no admin area. Shows requests without download state and never names Sonarr/Radarr (D147).
+- WebUI rebuilt on the server-driven views (D158).
+- Android/Android TV app (Kotlin, Media3/ExoPlayer) on the same views (D158), after the Apple app.
 - New library types in this order: audiobooks (feature scope of audiobookshelf, including import) -> podcasts -> music -> comics/manga -> e-books.
 - More import sources: Jellyfin/Emby, Tautulli, Trakt, file (format of the data export).
 - Addon architecture (own milestone, developer finding 17 of 2026-12-12): library types, metadata providers, request backends, import sources and notification channels as first-party addons, backend only, their UI described as form fields; later also deletion actions, rule conditions, external sources, subtitle providers, auth, scrobbling, home blocks, Live TV sources and metadata export.

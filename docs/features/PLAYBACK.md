@@ -60,10 +60,10 @@ limit message; its retry sends the fallback again.
 - **WebUI:** the media engine reports `cause: 'decode'` for `MediaError.MEDIA_ERR_DECODE` of `<video>` and for a fatal hls.js error of
   type `mediaError`; with hls.js it first runs one `recoverMediaError()` per loaded source and reports only the next one. The playback
   machine sends the fallback; a decode error during a pending track or quality change is held back and replayed like other failures.
-- **ExoPlayer (Android, M5):** treat `PlaybackException.ERROR_CODE_DECODING_FAILED` and the related decoder errors
+- **ExoPlayer (Android app, later, D158):** treat `PlaybackException.ERROR_CODE_DECODING_FAILED` and the related decoder errors
   (`ERROR_CODE_DECODER_INIT_FAILED`, `ERROR_CODE_DECODER_QUERY_FAILED`, `ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES`,
   `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED`) as a decode error; position from `player.currentPosition`.
-- **AVPlayer (iOS, M5):** an `AVPlayerItem` whose `status` becomes `.failed` with a decode error (`AVError.decodeFailed`, or
+- **AVPlayer (Apple app, D158):** an `AVPlayerItem` whose `status` becomes `.failed` with a decode error (`AVError.decodeFailed`, or
   `AVFoundationErrorDomain` with an underlying VideoToolbox decode error) is a decode error; position from `currentTime()` before the
   item failed.
 
@@ -168,7 +168,7 @@ Exit criterion M3 "transcode start < 3 s with NVENC on the reference hardware". 
 
 **Rendering in the WebUI (D133):** The player draws text subtitles in its own overlay above the control bar instead of the browser's native rendering, so they never sit under the controls. The chosen track is `hidden` (cues still arrive via `cuechange`), all others `disabled`; only in picture-in-picture and native iOS fullscreen, where the overlay is not visible, the chosen track is `showing`. Font size scales with the player width.
 
-**Typeset subtitles (D134):** A track that `/info` reports as typeset (ASS/SSA source, or SRT with positions or colors; not when non-Latin text has no attached font) is drawn by libass in the browser (JASSUB, WebAssembly) on a canvas over the video picture, with the authored fonts, colors, positions, rotation and karaoke; it is not raised above the control bar. Fonts come from the MKV attachments (named fonts loaded when libass needs them). Until JASSUB is ready, and on any failure, the overlay above draws the WebVTT cues. `deviceProfile.subtitles.text` has no effect on the ASS delivery; native apps can use `assUrl`/`infoUrl` from `decide` with their own libass.
+**Typeset subtitles (D134):** A track that `/info` reports as typeset (ASS/SSA source, or SRT with positions or colors; not when non-Latin text has no attached font) is drawn by libass in the browser (JASSUB, WebAssembly) on a canvas over the video picture, with the authored fonts, colors, positions, rotation and karaoke; it is not raised above the control bar. Fonts come from the MKV attachments (named fonts loaded when libass needs them). Until JASSUB is ready, and on any failure, the overlay above draws the WebVTT cues. `deviceProfile.subtitles.text` has no effect on the ASS delivery; native apps can use `assUrl`/`infoUrl` from `decide` with their own libass, and the Apple app does (D158).
 
 ## Track selection
 
@@ -229,7 +229,7 @@ Test `tools/spikes/m3-player-status.mjs`: own server, scenarios 401/403/404/429/
 | **hls.js** (the same in Chrome, Firefox and WebKit) | yes, `Hls.Events.ERROR` with `data.response.code` for manifest, level playlist, fragment and init segment, plus `data.networkDetails` | Manifest: fatal immediately. Fragment and init segment: 4 attempts (after 0, 1, 3, 7 s) with non-fatal `fragLoadError`, afterwards **no** fatal error, but a stall (`bufferStalledError`, non-fatal). The same for 401, 403, 404, 429 and 5xx. A one-time 429 is healed by the second attempt. According to the source code (`retryForHttpStatus`) 4xx would not be retried, measured it is retried (falling back to another variant, with only one variant the same) and never fatal. |
 | **`<video>` progressive** | no: `MediaError` has only `code` and `message` (MDN), `message` is inconsistent (Firefox at start "401: Unauthorized", Chrome "Format error", WebKit empty) | Start with 401: code 4 everywhere. In the middle of playback: Chrome and Firefox code 2 after 3 requests. **WebKit reports no error** and keeps asking in a circle (around 12,500 requests in 12 s), the picture stands still. |
 | **`<video>` with native HLS** (Chrome, WebKit) | no | Chrome: code 4 (`DEMUXER_ERROR_COULD_NOT_PARSE`). WebKit: on 401 code 3, on 429 **no error**, stall. |
-| **AVPlayer** (iOS/tvOS) | according to the documentation in the error log (`AVPlayerItemErrorLogEvent.errorStatusCode`, notification `newErrorLogEntryNotification`). Apple does not say explicitly that the HTTP status is there | not evidenced, check with the app (M5) |
+| **AVPlayer** (iOS/tvOS) | according to the documentation in the error log (`AVPlayerItemErrorLogEvent.errorStatusCode`, notification `newErrorLogEntryNotification`). Apple does not say explicitly that the HTTP status is there | not evidenced, check with the Apple app (D158) |
 | **ExoPlayer/Media3** | yes, `HttpDataSource.InvalidResponseCodeException.responseCode` as the cause of the `PlaybackException` (`ERROR_CODE_IO_BAD_HTTP_STATUS`), every attempt already via `onLoadError` | `DefaultLoadErrorHandlingPolicy` retries every status (interval up to 3 s), fatal after the 4th failure (~ 6 s). Falling back to another track only on 403/404/410/416/500/503 |
 
 **Consequences for the flow after a playback error (ARCHITECTURE section 7, D35):**
@@ -237,7 +237,7 @@ Test `tools/spikes/m3-player-status.mjs`: own server, scenarios 401/403/404/429/
 2. **Stall guard for every player:** Because WebKit (progressive and native HLS) reports no error at all on 401/429, a playback error is also: not paused, but `currentTime` has stood still for 10 s. Then the same flow (`GET /sessions/{id}`).
 3. **Safari/iOS take hls.js instead of native HLS,** where `ManagedMediaSource` or `MediaSource` exists (iOS from 17.1), so that the status is visible. Native HLS only as a fallback without MSE, then only the guard applies.
 4. **Server:** A rejected media request costs only the check in memory (`ISessionLiveness`), no DB access and no log per request (WebKit makes thousands per second). The server logs rejected media requests of a session at most once per minute.
-5. **Apps (M5):** ExoPlayer gets its own `LoadErrorHandlingPolicy` that makes 401, 403 and 429 fatal immediately, AVPlayer observes the error log. Check both on real devices.
+5. **Apps (D158):** ExoPlayer gets its own `LoadErrorHandlingPolicy` that makes 401, 403 and 429 fatal immediately, AVPlayer observes the error log. Check both on real devices.
 
 ### Progress while paused and screen awake
 
