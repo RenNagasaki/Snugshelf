@@ -527,5 +527,5 @@ participants (purge, library deletion, merge, user deletion). Mixed states: none
 columns); the previous image refuses to start on the newer schema (D50), a rollback needs the restore of the pre-migration
 backup (DATABASE "Migrations").
 
-- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddM8Wave1Schema` applied on both providers in `test:server:pg18` and the SQLite run; `Addons/AddonSchemaTests` (uniqueness per scope, scope CHECK, lowercase id, purge, library deletion, merge, user deletion, `UserBlock`, round trips, audit kind length, Down/Up) green on both providers
-- [ ] Contract baseline: `Addons.Abstractions.Tests/BaselineTests` (requested `[10.0.0, )`, version 1.0.0, no forbidden references) and `ArchitectureTests` (layering row, abstractions namespaces) green
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `AddM8Wave1Schema` applied on both providers in `test:server:pg18` and the SQLite run; `Addons/AddonSchemaTests` (uniqueness per scope, scope CHECK, lowercase id, purge, library deletion, merge, user deletion, `UserBlock`, round trips, audit kind length, Down/Up) green on both providers (CI origin/main 2026-12-14, commit d695180)
+- [x] Contract baseline: `Addons.Abstractions.Tests/BaselineTests` (requested `[10.0.0, )`, version 1.0.0, no forbidden references) and `ArchitectureTests` (layering row, abstractions namespaces) green (CI origin/main 2026-12-14, commit d695180)
