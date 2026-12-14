@@ -18,8 +18,9 @@ public interface IEventVisibility
 /// Item-Events (<see cref="IItemClientEvent"/>, ab M2) prüft <see cref="CanSeeItem"/> über den Sichtbarkeits-Cache mit
 /// denselben Regeln wie <c>VisibleItemsFor</c>. Ein neuer Item-Typ bekommt seine Regel als
 /// <c>ClientEventTypes.X =&gt; clientEvent is IItemClientEvent item &amp;&amp; CanSeeItem(subscriber, item)</c>.
+/// Types without a rule here (addon types) go to <see cref="IClientEventRuleSource"/>.
 /// </summary>
-public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibility
+public sealed class EventVisibility(IItemVisibilityCache items, IClientEventRuleSource extraRules) : IEventVisibility
 {
     public bool CanSee(EventSubscriber subscriber, IClientEvent clientEvent)
     {
@@ -48,7 +49,7 @@ public sealed class EventVisibility(IItemVisibilityCache items) : IEventVisibili
             ClientEventTypes.NotificationPrefs => clientEvent is NotificationPrefsClientEvent prefs ? prefs.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.RequestChanged => subscriber.IsAdmin || (clientEvent is RequestChangedClientEvent request && request.UserId == subscriber.UserId),
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
-            _ => false,
+            _ => extraRules.CanSee(subscriber.UserId, subscriber.IsAdmin, clientEvent),
         };
     }
 

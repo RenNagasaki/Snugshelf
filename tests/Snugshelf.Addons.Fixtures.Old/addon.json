@@ -1,0 +1,13 @@
+{
+  "id": "org.example.old",
+  "version": "1.0.0",
+  "contract": ">=1.0 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Fixtures.Old.dll", "type": "Snugshelf.Addons.Fixtures.ConflictAddon" },
+  "publisher": "Example",
+  "license": "AGPL-3.0-or-later",
+  "source": "https://example.org/fixtures/old",
+  "names": { "en": "Conflict fixture Old", "de": "Konflikt-Fixture Old" },
+  "contributes": { "endpoints": ["GET info"] },
+  "storeSchemaVersion": 0
+}

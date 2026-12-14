@@ -120,6 +120,9 @@ public static class SettingsValidator
         v.Range("Backup:KeepCount", s.Backup.KeepCount, 1, 1000);
         v.Required("Backup:Path", s.Backup.Path);
 
+        // Addons
+        v.Range("Addons:StoreLimitMiB", s.Addons.StoreLimitMiB, AddonsSettings.MinStoreLimitMiB, AddonsSettings.MaxStoreLimitMiB);
+
         // Metrics, Smtp
         v.Networks("Metrics:AllowedNetworks", s.Metrics.AllowedNetworks);
         if (s.Smtp.Port is { } smtpPort)

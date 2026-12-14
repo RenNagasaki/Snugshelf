@@ -1,0 +1,13 @@
+{
+  "id": "org.example.throws",
+  "version": "1.0.0",
+  "contract": ">=1.0 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Fixtures.Throws.dll", "type": "Snugshelf.Addons.Fixtures.Throws.ThrowsAddon" },
+  "publisher": "Example",
+  "license": "AGPL-3.0-or-later",
+  "source": "https://example.org/fixtures/throws",
+  "names": { "en": "Throwing fixture" },
+  "contributes": { "endpoints": ["GET info"], "jobs": ["never"] },
+  "storeSchemaVersion": 0
+}

@@ -529,6 +529,7 @@ public sealed class UserAdminService(
                 change.Committed();
                 foreach (var afterCommit in context.AfterCommit)
                     afterCommit.Committed();
+                events.Publish(new UserDeleted(user.Id));
             });
         }, cancellationToken).ConfigureAwait(false);
         return result.Code is null ? UserResult<bool>.Ok(true) : UserResult<bool>.Fail(result.Status, result.Code, result.Title!);

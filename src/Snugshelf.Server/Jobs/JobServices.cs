@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data.Housekeeping;
 using Snugshelf.Server.Jobs.Housekeeping;
@@ -15,6 +16,7 @@ public static class JobServices
     public static IServiceCollection AddSnugshelfJobs(this IServiceCollection services)
     {
         services.AddSingleton<Startup.StartupCompletion>();
+        services.TryAddSingleton<IJobKindCatalog>(CoreJobKindCatalog.Instance);
         services.AddSingleton<JobScheduler>();
         services.AddSingleton<IJobScheduler>(sp => sp.GetRequiredService<JobScheduler>());
         services.AddHostedService(sp => sp.GetRequiredService<JobScheduler>());

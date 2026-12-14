@@ -529,3 +529,38 @@ backup (DATABASE "Migrations").
 
 - [x] Migration on a populated DB: `tools/check-migrations.sh` green, `AddM8Wave1Schema` applied on both providers in `test:server:pg18` and the SQLite run; `Addons/AddonSchemaTests` (uniqueness per scope, scope CHECK, lowercase id, purge, library deletion, merge, user deletion, `UserBlock`, round trips, audit kind length, Down/Up) green on both providers (CI origin/main 2026-12-14, commit d695180)
 - [x] Contract baseline: `Addons.Abstractions.Tests/BaselineTests` (requested `[10.0.0, )`, version 1.0.0, no forbidden references) and `ArchitectureTests` (layering row, abstractions namespaces) green (CI origin/main 2026-12-14, commit d695180)
+
+## 27. M8 wave 1: addon contract and loader (plan `m8-addon-loader`, D161)
+
+Goes live with `:edge`: migration `AddAddonLoaderColumns` (Postgres widens `Job.Kind` from 64 to 200 and
+`AdminNotice.Code` from 100 to 200, both providers add `AddonState.RestorePending`), the addon contract 1.0.0, the
+loader in start step 8a, the host registries, the addon store, the admin API `GET /addons`, `PUT /addons/{id}/enabled`,
+`GET /addons/{id}/openapi.json` and `POST /admin/restart` (setting `Server:AllowRestart`, default true). Without an
+`AddonState` row nothing loads: until the installation plan no image path creates one, so in operation the loader finds
+no addon and the admin API lists none.
+
+Mixed states:
+- Image old, schema new: the previous image refuses to start on the newer schema (D50, exit code 65); a rollback needs
+  the restore of the pre-migration backup (DATABASE "Migrations"), which also brings back the old `Job` and
+  `AdminNotice` column widths.
+- Image new, schema old: the start migrates first (backup before the migration), so the new image never runs on the old
+  schema.
+- Clients: `/api/v1` answers of existing endpoints do not change (`openapi:breaking`); the new admin routes are
+  additive, the WebUI has no addon page yet.
+- `POST /admin/restart` is live from this image on: with the compose examples (`restart: unless-stopped`) and in
+  Kubernetes the server comes back; an operator without a restart policy must set `Server:AllowRestart=false`
+  (DEPLOYMENT "Restart policy").
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddAddonLoaderColumns` applied on both providers; `Addons/HostCatalogTests.Wider_job_kind_and_notice_code_and_RestorePending_round_trip` and `Down_returns_to_the_previous_migration_keeping_addon_rows_and_up_again_starts_with_RestorePending_false` green on both providers
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` green on this commit; rollback only by restore of the pre-migration backup (by hand, not checkable in operation without a rollback)
+- [ ] Load checks refuse exactly the failing addon and the server starts: `Addons/LoaderTests` (manifest rules, reserved id, store schema higher, settings, throwing `Configure`, newer shared assembly, missing folder, disabled row, unknown folder) and `LoaderContributionTests.A_refused_contribution_fails_only_that_addon`
+- [ ] Load context: `Addons/LoadContextTests.Two_addons_with_conflicting_library_versions_each_run_their_own_on_the_host_contract`
+- [ ] Contract boundary: `ArchitectureTests/AddonContractTests` (no host assembly or type in the abstractions or a fixture, the leaky fixture is found)
+- [ ] Registries: `Addons/RegistryTests` (job, timer, lock band, client event rule, audit kind, setting from `settings.json` and env, home hub visibility, health degraded keeps ready 200, start-up slot, meter name)
+- [ ] Store: `Addons/AddonStoreTests` (scopes, versions, literal prefix, 256 KiB in bytes, total in characters without secrets, rollback, upgrade) and `SecretsTests`
+- [ ] Core transactions: `Addons/AddonStoreLifecycleTests` (purge, library deletion, user deletion and merge callbacks, a throwing callback rolls back with `addon.failed` naming the addon, export part `addons`)
+- [ ] Restore follow-up: `Addons/RegistryRestoreTests` and `HostCatalogTests.A_restore_runs_the_steps_of_loaded_addons_once_and_marks_every_other_addon_RestorePending`
+- [ ] Admin API and OpenAPI: `Addons/EndpointAdminTests` (list, enable and disable with audit and `restartPending`, 404/400, admins only, availability) and `Addons/EndpointTests` (addon document, host document without addon endpoints, policies, prefixed problem codes, image ETag 304)
+- [ ] Restart: `Addons/RestartTests` (202 with audit and exit code 0, 403 wrong password, 409 `feature.unavailable`, 409 `server.busy`, users refused)
+- [ ] Restart in the target operation: after `POST /admin/restart` the container comes back by its restart policy (by hand, right after the rollout)
+- [ ] Host collection with addons loaded: `Database/HostCollectionTests` green on both providers

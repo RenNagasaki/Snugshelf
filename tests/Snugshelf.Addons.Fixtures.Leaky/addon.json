@@ -1,0 +1,13 @@
+{
+  "id": "org.example.leaky",
+  "version": "1.0.0",
+  "contract": ">=1.0 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Fixtures.Leaky.dll", "type": "Snugshelf.Addons.Fixtures.Leaky.LeakyAddon" },
+  "publisher": "Example",
+  "license": "AGPL-3.0-or-later",
+  "source": "https://example.org/fixtures/leaky",
+  "names": { "en": "Leaky fixture" },
+  "contributes": {},
+  "storeSchemaVersion": 0
+}

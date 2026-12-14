@@ -65,6 +65,12 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
 
     private IDbContextFactory<SnugshelfDbContext> Contexts => _services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
 
+    // Resolved per call: the addon loader fills the catalog in start step 8a, after the scheduler exists.
+    private IJobKindCatalog Kinds => _services.GetRequiredService<IJobKindCatalog>();
+
+    private IJobHandler? Handler(string kind) =>
+        _handlers.Value.TryGetValue(kind, out var handler) ? handler : Kinds.AddonHandler(kind);
+
     internal static IReadOnlyDictionary<string, IJobHandler> IndexHandlers(IEnumerable<IJobHandler> handlers)
     {
         var byKind = new Dictionary<string, IJobHandler>(StringComparer.Ordinal);
@@ -79,12 +85,12 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
     }
 
     /// <summary>Gibt es für die Art einen Handler? <c>POST /jobs</c> antwortet sonst mit 409.</summary>
-    public bool CanRun(string kind) => _handlers.Value.ContainsKey(kind);
+    public bool CanRun(string kind) => Handler(kind) is not null;
 
     public async Task<JobEnqueueResult> EnqueueAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!JobKinds.All.Contains(request.Kind))
+        if (!Kinds.IsKnown(request.Kind))
             throw new ArgumentException($"Unknown job kind '{request.Kind}'.", nameof(request));
         using (JsonDocument.Parse(request.Parameters))
         {
@@ -324,7 +330,7 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
         string? error = null;
         try
         {
-            if (!_handlers.Value.TryGetValue(job.Kind, out var handler))
+            if (Handler(job.Kind) is not { } handler)
                 throw new JobFailedException(JobErrors.NoHandler, $"No handler for job kind '{job.Kind}'.");
             LogStarted(_logger, job.Kind, job.Id);
             await handler.RunAsync(context, stoppingToken).ConfigureAwait(false);

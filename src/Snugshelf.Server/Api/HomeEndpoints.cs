@@ -11,9 +11,10 @@ namespace Snugshelf.Server.Api;
 
 /// <summary>
 /// Ein Hub der Startseite: Titel übersetzt der Client über <c>browse.hubs.&lt;key&gt;</c> (mit Bibliotheksname).
-/// <see cref="Mode"/> only on <c>featured</c>: <c>newest</c> or <c>random</c> (D152).
+/// <see cref="Mode"/> only on <c>featured</c>: <c>newest</c> or <c>random</c> (D152). <see cref="Title"/> only on addon hubs
+/// (key <c>&lt;addonId&gt;:&lt;name&gt;</c>): the addon's title in the request language; clients show it instead of a translation.
 /// </summary>
-public sealed record HomeHubView(string Key, Guid? LibraryId, IReadOnlyList<ItemCard> Items, string? Mode = null);
+public sealed record HomeHubView(string Key, Guid? LibraryId, IReadOnlyList<ItemCard> Items, string? Mode = null, string? Title = null);
 
 public sealed record HomeView(IReadOnlyList<HomeHubView> Hubs);
 
@@ -40,7 +41,8 @@ public static class HomeEndpoints
                 + "Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of "
                 + "another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds "
                 + "the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while "
-                + "one visible episode is unwatched); watchlist ignores libraryId.")
+                + "one visible episode is unwatched); watchlist ignores libraryId. Hubs of addons have the key <addonId>:<name> and a title in the request language "
+                + "(Accept-Language, en or de, English otherwise); core hubs have no title.")
             .RequireAuthorization()
             .Produces<HomeView>()
             .Produces(StatusCodes.Status304NotModified)
@@ -55,7 +57,7 @@ public static class HomeEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await service.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var home = new HomeContext(time.GetUtcNow(), HubLimit, seed ?? seeds.Next(), libraryId);
+        var home = new HomeContext(time.GetUtcNow(), HubLimit, seed ?? seeds.Next(), libraryId, Addons.Http.RequestLanguage.From(context.Request));
         var results = new List<HomeHubResult>();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {
@@ -64,7 +66,7 @@ public static class HomeEndpoints
         }
         var cards = (await service.CardsAsync(viewer, [.. results.SelectMany(r => r.ItemIds)], cancellationToken)).ToDictionary(c => c.Id);
         var view = new HomeView([.. results
-            .Select(r => new HomeHubView(r.Key, r.LibraryId, [.. r.ItemIds.Distinct().Where(cards.ContainsKey).Select(id => cards[id])], r.Mode))
+            .Select(r => new HomeHubView(r.Key, r.LibraryId, [.. r.ItemIds.Distinct().Where(cards.ContainsKey).Select(id => cards[id])], r.Mode, r.Title))
             .Where(h => h.Items.Count > 0)]);
         return ImageEtag.OkOrNotModified(context, view).Result switch
         {

@@ -19,7 +19,7 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
     public void Configure(EntityTypeBuilder<Job> builder)
     {
         builder.ToTable("Job");
-        builder.Property(j => j.Kind).HasMaxLength(64);
+        builder.Property(j => j.Kind).HasMaxLength(JobKinds.MaxLength);
         builder.Property(j => j.State).HasConversion<string>().HasMaxLength(32);
         builder.Property(j => j.TargetType).HasMaxLength(32);
         builder.Property(j => j.Parameters).HasMaxLength(100_000);

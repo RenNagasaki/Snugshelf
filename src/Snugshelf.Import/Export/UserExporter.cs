@@ -321,7 +321,7 @@ public sealed class UserExporter
         [
             .. rows.OrderBy(a => a.At).ThenBy(a => a.Id).Select(a => new JsonObject
             {
-                ["kind"] = a.Kind.ToString(),
+                ["kind"] = a.Kind.Value,
                 ["at"] = a.At,
                 ["user"] = Party(a.UserId, userId),
                 ["actor"] = Party(a.ActorId, userId),

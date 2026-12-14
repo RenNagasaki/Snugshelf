@@ -374,6 +374,81 @@
         }
       }
     },
+    "/api/v1/admin/restart": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Restart the server: answers 202, then stops in order with exit code 0; the container's restart policy (unless-stopped or always) starts it again. Needed after enabling or disabling an addon.",
+        "description": "403 auth.invalid_credentials: the password is wrong. 409 feature.unavailable: Server:AllowRestart is false. 409 server.busy: a backup job is running.",
+        "operationId": "restartServer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/rating-countries": {
       "get": {
         "tags": [
@@ -833,7 +908,7 @@
           "Home"
         ],
         "summary": "For you hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.",
-        "description": "The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code. libraryId (library Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while one visible episode is unwatched); watchlist ignores libraryId.",
+        "description": "The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code. libraryId (library Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while one visible episode is unwatched); watchlist ignores libraryId. Hubs of addons have the key <addonId>:<name> and a title in the request language (Accept-Language, en or de, English otherwise); core hubs have no title.",
         "operationId": "getHome",
         "parameters": [
           {
@@ -5304,6 +5379,191 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons": {
+      "get": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Every installed addon with its load status, manifest data and whether a restart is allowed or pending.",
+        "operationId": "listAddons",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonListView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}/enabled": {
+      "put": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Enable or disable an addon. Takes effect at the next start (restartPending); writes the audit entry AddonEnabled or AddonDisabled.",
+        "description": "400 request.invalid: enabled is missing. 404 addon.not_found: no addon with this id is installed.",
+        "operationId": "setAddonEnabled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAddonEnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}/openapi.json": {
+      "get": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "The OpenAPI document of a loaded addon's endpoints below /api/v1/addons/{id}/.",
+        "description": "404 addon.not_found: the addon is unknown or not loaded in this start.",
+        "operationId": "getAddonOpenApi",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonObject"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18563,6 +18823,136 @@
           null
         ]
       },
+      "AddonListView": {
+        "required": [
+          "restartAllowed",
+          "restartPending",
+          "addons"
+        ],
+        "type": "object",
+        "properties": {
+          "restartAllowed": {
+            "type": "boolean"
+          },
+          "restartPending": {
+            "type": "boolean"
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonView"
+            }
+          }
+        }
+      },
+      "AddonStatus": {
+        "enum": [
+          "loaded",
+          "failed",
+          "disabled",
+          "missing"
+        ]
+      },
+      "AddonView": {
+        "required": [
+          "id",
+          "version",
+          "status",
+          "reason",
+          "enabled",
+          "restartPending",
+          "names",
+          "publisher",
+          "license",
+          "source",
+          "contributes",
+          "contract",
+          "cspSources",
+          "engines",
+          "meters"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AddonStatus"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "restartPending": {
+            "type": "boolean"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "publisher": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "license": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "contract": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cspSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "engines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "AdminContentPage": {
         "required": [
           "items",
@@ -23411,6 +23801,12 @@
               "null",
               "string"
             ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -28052,6 +28448,20 @@
           }
         }
       },
+      "RestartRequest": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReviewInput": {
         "required": [
           "text"
@@ -28698,6 +29108,20 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "SetAddonEnabledRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -30476,6 +30900,9 @@
       "name": "Events"
     },
     {
+      "name": "Admin"
+    },
+    {
       "name": "Libraries"
     },
     {
@@ -30497,9 +30924,6 @@
       "name": "Media"
     },
     {
-      "name": "Admin"
-    },
-    {
       "name": "Users"
     },
     {
@@ -30519,6 +30943,9 @@
     },
     {
       "name": "Devices"
+    },
+    {
+      "name": "Addons"
     },
     {
       "name": "Images"

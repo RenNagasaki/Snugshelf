@@ -47,6 +47,14 @@ public sealed class BaselineTests
     }
 
     [Fact]
+    public void Contract_version_constant_matches_the_assembly_version()
+    {
+        var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+
+        Assert.Equal(("1.0.0", "1.0.0"), (ContractInfo.Version, informational));
+    }
+
+    [Fact]
     public void References_no_server_data_or_web_assembly()
     {
         string[] forbidden = ["Snugshelf.", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "Npgsql", "Microsoft.Data.Sqlite"];

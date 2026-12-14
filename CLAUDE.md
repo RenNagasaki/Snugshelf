@@ -24,7 +24,7 @@ As of: 2026-12-14
 | `src/Snugshelf.Import` | Watch history import, sources (Plex first), matching | `src/Snugshelf.Import/CLAUDE.md` |
 | `src/Snugshelf.LibraryTypes.Video` | Library type handlers (movies, series, clips, YouTube), anime settings validator | `src/Snugshelf.LibraryTypes.Video/CLAUDE.md` |
 | `src/Snugshelf.Addons.Abstractions` | Addon contract (D159, D160), own version 1.0.0, Microsoft.Extensions baseline 10.0.0, no solution reference | `src/Snugshelf.Addons.Abstractions/CLAUDE.md` |
-| `src/Snugshelf.Server` | ASP.NET host: DI, endpoints, auth, SSE, jobs, backup, CLI, WebUI files | `src/Snugshelf.Server/CLAUDE.md` |
+| `src/Snugshelf.Server` | ASP.NET host: DI, endpoints, auth, SSE, jobs, backup, CLI, WebUI files, addon loader | `src/Snugshelf.Server/CLAUDE.md` |
 | `web` | React WebUI, built into `src/Snugshelf.Server/wwwroot` | `web/CLAUDE.md` |
 | `tests/Snugshelf.ArchitectureTests` | Project graph, namespace and raw SQL rules | `tests/CLAUDE.md` |
 | `tests/Snugshelf.IntegrationTests` | Host-level tests on both databases, benchmarks | `tests/CLAUDE.md` |
@@ -41,6 +41,7 @@ As of: 2026-12-14
 | `tests/Snugshelf.LibraryTypes.Video.Tests` | Unit tests of the video library types | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Abstractions.Tests` | Baseline tests of the addon contract (lock file, version, references) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Server.Tests` | Unit tests of the host | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.*` | Fixture addons (`Full`, `Old`, `New`, `Throws`, `Future`, `Leaky`) and their shared props in `.Shared`; built and loaded by the addon tests, no tests themselves | `tests/CLAUDE.md` |
 
 ## Commands
 

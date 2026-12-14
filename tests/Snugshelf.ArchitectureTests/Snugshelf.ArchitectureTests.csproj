@@ -6,10 +6,23 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Fixture addons (plan m8-addon-loader T7): build order only, scanned as metadata and never loaded; their output
+         folders land in the generated AddonFixturePaths (namespace Snugshelf.ArchitectureTests.Addons). -->
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Old/Snugshelf.Addons.Fixtures.Old.csproj" AddonFixture="Old" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.New/Snugshelf.Addons.Fixtures.New.csproj" AddonFixture="New" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Full/Snugshelf.Addons.Fixtures.Full.csproj" AddonFixture="Full" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Throws/Snugshelf.Addons.Fixtures.Throws.csproj" AddonFixture="Throws" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Future/Snugshelf.Addons.Fixtures.Future.csproj" AddonFixture="Future" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Leaky/Snugshelf.Addons.Fixtures.Leaky.csproj" AddonFixture="Leaky" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="NetArchTest.Rules" />
     <PackageReference Include="Mono.Cecil" />
     <!-- Nur für die Gegenprobe (Violations/), die absichtlich gegen die Regeln verstößt. -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
+
+  <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixturePaths.targets" />
 
 </Project>

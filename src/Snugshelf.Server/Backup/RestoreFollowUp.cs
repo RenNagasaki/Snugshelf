@@ -22,6 +22,8 @@ namespace Snugshelf.Server.Backup;
 /// tragen Module als <see cref="IRestoreFollowUpStep"/> bei (D63): im selben Kontext und derselben Transaktion, nach den
 /// eigenen Teilen, vor dem Löschen der Marke, ihr Zähler im Audit unter <c>steps</c>. Läuft vor Schritt 10, also auch
 /// vor dem Scheduler (Schritt 15).
+/// After the module steps: the steps of the addons loaded in step 8a (<see cref="IAddonRestoreStepSource"/>); every other
+/// addon gets <c>RestorePending</c> (count in the audit under <c>restorePendingAddons</c>).
 /// </summary>
 public sealed partial class RestoreFollowUp(
     IDatabaseProvider provider,
@@ -29,6 +31,7 @@ public sealed partial class RestoreFollowUp(
     AuthRevocation revocation,
     IAdminNotices notices,
     IEnumerable<IRestoreFollowUpStep> steps,
+    IEnumerable<IAddonRestoreStepSource> addonSteps,
     ISessionRegistry sessions,
     TimeProvider time,
     ILogger<RestoreFollowUp> logger)
@@ -78,6 +81,21 @@ public sealed partial class RestoreFollowUp(
                     afterCommit.Add(effect);
             }
 
+            var loadedAddons = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var source in addonSteps)
+            {
+                loadedAddons.UnionWith(source.LoadedAddonIds);
+                foreach (var step in source.Steps)
+                {
+                    var result = await step.RunAsync(db, context, cancellationToken).ConfigureAwait(false);
+                    stepCounts[step.Name] = result.Affected;
+                    if (result.AfterCommit is { } effect)
+                        afterCommit.Add(effect);
+                }
+            }
+            var pendingAddons = await db.AddonStates.Where(a => !loadedAddons.Contains(a.AddonId))
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.RestorePending, true), cancellationToken).ConfigureAwait(false);
+
             SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.DatabaseRestored, new JsonObject
             {
                 ["archivedAt"] = marker.ArchivedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
@@ -86,6 +104,7 @@ public sealed partial class RestoreFollowUp(
                 ["revokedUsers"] = revoked?.Users ?? 0,
                 ["interruptedJobs"] = interrupted,
                 ["syncResetUsers"] = syncReset,
+                ["restorePendingAddons"] = pendingAddons,
                 ["steps"] = stepCounts,
             }), now);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

@@ -1,0 +1,26 @@
+<Project>
+  <!-- Common shape of the fixture addons (plan 2026-12-14-m8-addon-loader T5): a library built for dynamic loading,
+       no test framework, the contract from the host only. Imported by every tests/Snugshelf.Addons.Fixtures.*/*.csproj. -->
+  <PropertyGroup>
+    <IsTestProject>false</IsTestProject>
+    <OutputType>Library</OutputType>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Remove="xunit.v3" />
+    <Using Remove="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The host provides the contract from its default load context; PrivateAssets keeps the fixtures' packages out of
+         the projects that reference them for build order. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj"
+                      Private="false" ExcludeAssets="runtime" PrivateAssets="all"
+                      Condition="'$(AddonFixtureAbstractions)' != 'false'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="addon.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

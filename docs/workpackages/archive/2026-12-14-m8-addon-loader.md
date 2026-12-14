@@ -110,7 +110,8 @@ effect without shell access. Wave 2 (first-party addons, installation) then buil
      (later `UpdatedAt`), `custom` (addon callback); an addon exception rolls the core operation back and raises notice
      `addon.failed` naming the addon; a synchronous request (user deletion) answers 409 `addon.failed` with the addon id
      in `detail` (an exception handler in the host), the jobs `item-purge` and `library-delete` fail with code
-     `addon.failed` and `Job.Result.addonId`;
+     `addon.failed`, a message naming the addon and notice `addon.failed` scoped to the addon (`Job.Result` stays
+     counters only, developer decision 2026-12-14);
    - D63 steps: housekeeping and restore follow-up steps through host adapters; restore follow-up: step 9 runs the
      follow-up steps of the addons loaded in step 8a inside its transaction and sets `AddonState.RestorePending` for
      every row not loaded (new column of this plan's migration); the loader runs a pending addon's follow-up steps
@@ -158,25 +159,25 @@ WebUI rebuild; Feedback J; D130; D131.
 
 ## Acceptance criteria
 
-- [ ] Contract: the types of scope items 1 and 2 exist in `Snugshelf.Addons.Abstractions` outside `Views/`;
+- [x] Contract: the types of scope items 1 and 2 exist in `Snugshelf.Addons.Abstractions` outside `Views/`;
   `ContractInfo.Version` is 1.0.0; `BaselineTests` stay green (no new package); the architecture test (spike scan
   shape: transitive metadata references and public signatures) finds no EF Core, ASP.NET Core, provider or
   `Snugshelf.*` type other than the abstractions in the contract and in every fixture addon, and finds the `Leaky`
   fixture (negative control).
-- [ ] Load context: two fixture addons with different assembly versions of the conflict library load next to each
+- [x] Load context: two fixture addons with different assembly versions of the conflict library load next to each
   other, each endpoint reports its own library version, and both report the host's `Snugshelf.Addons.Abstractions`
   (same MVID, default load context) (host-level test).
-- [ ] Load checks: each rule of "manifest valid" (one test per rule), duplicate id, contract range, `minServerVersion`,
+- [x] Load checks: each rule of "manifest valid" (one test per rule), id differing from its folder or row (unit test; a duplicate id cannot occur, the `AddonState` key), contract range, `minServerVersion`,
   license, store schema higher, newer shared assembly reference (reason names assembly and both versions),
   `Configure` exception, a local name longer than 64 or outside the pattern, collision of a job kind, client event type, endpoint pattern and lock key, a contribution
   missing from `contributes`, a client event type without a rule, a timer interval out of range, an invalid setting
   value and a reserved endpoint segment each set exactly that addon to `failed` with a readable reason and notice
   `addon.load_failed`; the server starts, the other fixture addon is `loaded`, and none of the failed addon's job
   kinds, timers, endpoints, hubs or event types is registered (host-level tests, one per check).
-- [ ] State: a row without its folder becomes `missing`, a disabled row `disabled` and is not loaded, an unknown
+- [x] State: a row without its folder becomes `missing`, a disabled row `disabled` and is not loaded, an unknown
   folder raises `addon.folder_without_state` and `packages` or dot folders do not; a loaded addon refreshes `Names`,
   `Publisher` and `License` (host-level tests).
-- [ ] Registries: the `Full` fixture's job runs through its handler, its timer runs once per interval with a
+- [x] Registries: the `Full` fixture's job runs through its handler, its timer runs once per interval with a
   `FakeTimeProvider` (once after a clock jump), its lock key orders after every core key and an unregistered `addon:`
   key is refused, its client event reaches exactly the subscribers its rule allows, its subscriptions receive
   `ItemPurged`, `LibraryDeleted` and `UserDeleted` once after the commit and not on rollback, a throwing subscriber
@@ -186,39 +187,39 @@ WebUI rebuild; Feedback J; D130; D131.
   `Degraded`, its start-up step runs in the addon slot, its meter is listed as `<addonId>.<name>`, a processed restore
   marker runs a loaded addon's follow-up step in step 9 exactly once, and a disabled addon's at the first start after
   it is enabled again (host-level tests).
-- [ ] Secrets: a secret written by a fixture endpoint reads back, the raw `AddonData` row differs from the value, the
+- [x] Secrets: a secret written by a fixture endpoint reads back, the raw `AddonData` row differs from the value, the
   secret is absent from `IAddonStore` lists, from the export and from the store limit sum, and another addon cannot read
   it (host-level test, both providers).
-- [ ] Store: per scope write, read, list (a key containing `%`), delete and `Version` conflict; 256 KiB value limit
+- [x] Store: per scope write, read, list (a key containing `%`), delete and `Version` conflict; 256 KiB value limit
   and the per addon limit answer `addon.store_limit` through a fixture endpoint; purge, library deletion and user
   deletion remove the scoped rows; merge follows `keep-target`, `keep-newer` and `custom` per key; user-scoped rows
   appear in `GET /users/me/export` under `addons`; a lower stored schema version runs the upgrade once and stores the
   new version, a failing upgrade rolls back and fails only that addon (integration tests, both providers).
-- [ ] Transactions: an addon purge callback that throws rolls the purge back, the job fails with `addon.failed` and
-  `Job.Result.addonId` and notice `addon.failed` is raised; an addon user deletion callback that throws keeps the user and the
+- [x] Transactions: an addon purge callback that throws rolls the purge back, the job fails with `addon.failed` and a
+  message naming the addon, and notice `addon.failed` scoped to the addon is raised; an addon user deletion callback that throws keeps the user and the
   request answers 409 `addon.failed` (integration tests).
-- [ ] Endpoints: `GET /addons` (with `restartAllowed`), `PUT /addons/{id}/enabled` (audit, next start, 404),
+- [x] Endpoints: `GET /addons` (with `restartAllowed`), `PUT /addons/{id}/enabled` (audit, next start, 404),
   `GET /addons/{id}/openapi.json` (admin, the fixture's endpoints with schemas, 404 for an unknown or not loaded
   addon), a fixture endpoint with policy `admin` refuses a user and with `api` serves one, problem codes carry
   `<addonId>.`, an image result answers 304 on a matching ETag; `IAddonAvailability` lists loaded enabled addons only;
   the committed `docs/api/openapi.json` contains the new core endpoints and no fixture endpoint; `openapi:breaking`
   passes (only additions) (host-level tests, `tools/export-openapi.sh`, `npm run api:check`).
-- [ ] Restart: wrong password 403, `Server:AllowRestart=false` 409 `feature.unavailable`, running backup 409
+- [x] Restart: wrong password 403, `Server:AllowRestart=false` 409 `feature.unavailable`, running backup 409
   `server.busy`, otherwise 202, audit `ServerRestarted` and an ordered stop with exit code 0 (host-level test with an
   injected lifetime).
-- [ ] Audit kinds: core kinds keep their stored names (no data change); the export shows the kind text of a core and
+- [x] Audit kinds: core kinds keep their stored names (no data change); the export shows the kind text of a core and
   an addon kind, and housekeeping truncates a `LoginFailed` row and leaves an addon-kind row (integration, both
   providers).
-- [ ] Migration of this plan (`Job.Kind` 200, `AdminNotice.Code` 200, `AddonState.RestorePending`) for both providers, `tools/check-migrations.sh`
+- [x] Migration of this plan (`Job.Kind` 200, `AdminNotice.Code` 200, `AddonState.RestorePending`) for both providers, `tools/check-migrations.sh`
   green, no `ef_temp_` in the `Up` scripts, Down/Up test.
-- [ ] Docs: ADDONS.md (2.1 contract as built incl. HTTP and health types, 3 registries as built, 4.1 manifest rules
+- [x] Docs: ADDONS.md (2.1 contract as built incl. HTTP and health types, 3 registries as built, 4.1 manifest rules
   and `contributes` keys, 4.2 step 8a and checks, 6.2 store limits and merge policies, 10 endpoints and restart), ARCHITECTURE
   sections 3, 7 (domain events) and 9 (step 8a, slot, lock band, settings `Server:AllowRestart`,
   `Addons:StoreLimitMiB`, `Addons:<id>:<name>` with the env limitation), DEPLOYMENT.md restart policy, D161 in
   OPEN_QUESTIONS, TESTPLAN section 27 (with the mixed state: an older image refuses the newer schema, D50), DATA_MODEL
   rows, `src/Snugshelf.Server/CLAUDE.md` and `src/Snugshelf.Data/CLAUDE.md` sections,
   `src/Snugshelf.Addons.Abstractions/CLAUDE.md`, root `CLAUDE.md` unit rows for the fixture projects, roadmap tick.
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` on exactly the final tree; the integration namespaces `Addons`,
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` on exactly the final tree; the integration namespaces `Addons`,
   `Purge`, `Libraries`, `Users`, `Housekeeping`, `Import`, `Auth`, `Database` green on the Docker host on the final tree.
 
 ## Post-merge checks

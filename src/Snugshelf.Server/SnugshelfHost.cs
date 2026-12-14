@@ -22,6 +22,9 @@ using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
 using Snugshelf.Metadata.Surprise;
 using Snugshelf.Scanning;
+using Snugshelf.Server.Addons.Api;
+using Snugshelf.Server.Addons.Hosting;
+using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Settings;
@@ -41,6 +44,7 @@ using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Logging;
 using Snugshelf.Server.Monitoring;
 using Snugshelf.Server.Playback;
+using Snugshelf.Server.Restart;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
 using Snugshelf.Server.Web;
@@ -125,6 +129,11 @@ public static class SnugshelfHost
         services.AddSingleton<IScheduledTimer, SessionTimeoutTimer>();
         services.AddSingleton<MediaSessionFilter>();
 
+        // Addons (M8): loader in start step 8a, registries and the core's adapters (ADDONS.md 3, 4).
+        services.AddSnugshelfAddons();
+        services.AddSnugshelfAddonAdmin();
+        services.AddSnugshelfRestart();
+
         services.AddSnugshelfMonitoring();
         services.AddSingleton<ISystemInfo, SystemInfo>();
         services.AddSingleton<IThirdPartyLicenses>(_ => new ThirdPartyLicenses(AppContext.BaseDirectory));
@@ -186,6 +195,8 @@ public static class SnugshelfHost
         api.MapApiKeyEndpoints();
         api.MapDeviceEndpoints();
         api.MapAdminKeyEndpoints();
+        api.MapRestartEndpoints();
+        api.MapAddonAdminEndpoints();
         api.MapJobEndpoints();
         api.MapLibraryEndpoints();
         api.MapLibraryAccessEndpoints();
@@ -242,6 +253,8 @@ public static class SnugshelfHost
         api.MapSurpriseEndpoints();
         api.MapAdminContentEndpoints();
         api.MapSelfImportEndpoints();
+        // Addon endpoints below /api/v1/addons/<id>/, present once the registries are sealed (start step 15).
+        app.MapSnugshelfAddons();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);
         app.MapSnugshelfSpa();
 

@@ -4,3 +4,21 @@
 - Own version: 1.0.0, never the server's (`TreatAsLocalProperty` keeps `/p:Version` out). Raise it only by the contract rules of ADDONS.md.
 - References nothing of the solution. Microsoft.Extensions packages at the baseline 10.0.0 through `VersionOverride` in the csproj, never the server's current version (an addon built against it must run on every newer server). `tests/Snugshelf.Addons.Abstractions.Tests/BaselineTests` checks the lock file, the version and the references; `ArchitectureTests` keep EF Core, ASP.NET Core, the providers and every `Snugshelf.*` namespace out.
 - Ownership in M8 wave 1: `Views/` (document model of VIEWS.md) belongs to the Server views plan, everything else to the "Addon contract and loader" plan.
+- `ContractInfo.Version` (const, 1.0.0) must equal the assembly version; `BaselineTests` checks both.
+
+## Layout (one namespace per folder, `Snugshelf.Addons.Abstractions.<Folder>`)
+
+| Folder | Holds |
+|---|---|
+| root | `IAddon` (entry point), `AddonContext` (id, version, folder, logging, clock), `AddonNames` (local name rule `^[a-z0-9][a-z0-9-]{0,63}$`, the host prefixes `<addonId>:`), `IAddonNotices`, `ContractInfo` |
+| `Building/` | `IAddonBuilder`: `Services` plus one method group per registry of ADDONS.md 3; implemented by the host, which validates everything after `Configure` |
+| `Jobs/` | job handler and context, `AddonJobFailedException`, `IAddonTimer`, `IAddonJobScheduler`, `AddonLockKey` (keys `addon:<rank>:<addonId>:<name>[:<suffix>]`, band 100..199), `IAddonLocks` |
+| `Events/` | client events (`AddonSubscriber`, `IAddonClientEvents`), domain event records (`AddonItemPurged`, `AddonLibraryDeleted`, `AddonUserDeleted`, `AddonItemIdentityChanged`) and `IAddonEventHandler<T>` |
+| `Store/` | `IAddonStore` over `AddonData` (`AddonStoreTarget` per scope, typed results, never throws for limit or conflict), `IAddonStoreUpgrade`, merge policy and callback, lifecycle callback records (user deletion, purge, merge), `IAddonExportPart` |
+| `Settings/` | `IAddonSettings` |
+| `Security/` | `IAddonAudit`, `IAddonSecrets`, `AddonCspDirective` |
+| `Http/` | endpoint abstraction without ASP.NET types: `AddonRequest`, `AddonResult` (closed set of sealed results), policies, rate limits, `IAddonEndpointBuilder` (OpenAPI types), `IAddonHttpClients` |
+| `Items/` | `IItemQuery`, `ILibraryQuery` (limit 500), `AddonViewer`, `ItemSummary`, `LibrarySummary`, `IAddonHomeHub` |
+| `Lifecycle/` | D63 steps: housekeeping (result `More`), restore follow-up, start-up |
+| `Health/` | `IAddonHealthCheck`, `AddonHealthResult` (`Healthy` or `Degraded`, never unhealthy) |
+| `Views/` | document model of VIEWS.md (Server views plan) |

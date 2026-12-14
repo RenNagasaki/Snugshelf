@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Security;
 
 namespace Snugshelf.Data.Configurations;
 
@@ -108,12 +109,12 @@ internal sealed class DeviceCodeConfiguration : IEntityTypeConfiguration<DeviceC
 internal sealed class SecurityAuditConfiguration : IEntityTypeConfiguration<SecurityAudit>
 {
     // Room for addon audit kinds "<addonId>:<name>" (ADDONS.md 3, addon ids up to 100 characters).
-    internal const int MaxKindLength = 200;
+    internal const int MaxKindLength = SecurityAuditKind.MaxLength;
 
     public void Configure(EntityTypeBuilder<SecurityAudit> builder)
     {
         builder.ToTable("SecurityAudit");
-        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(MaxKindLength);
+        builder.Property(a => a.Kind).HasConversion(k => k.Value, s => SecurityAuditKind.From(s)).HasMaxLength(MaxKindLength);
         builder.Property(a => a.Ip).HasMaxLength(64);
         builder.Property(a => a.Detail).HasMaxLength(8000);
         // Aufbewahrung und IP-Kürzung (housekeeping) laufen über At, Auskunft und Export über UserId.

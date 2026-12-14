@@ -9,6 +9,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Events;
 using Snugshelf.Server.Jobs;
 
@@ -95,6 +96,12 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
             """{"off":["episode-aired","youtube-video"]}"""),
     };
 
+    /// <summary>Addon types are <c>&lt;addonId&gt;:&lt;name&gt;</c>, not constants of <see cref="ClientEventTypes"/>; the payload goes out unchanged.</summary>
+    private static readonly (IClientEvent Event, string Type, string Data) AddonCase = (
+        new AddonClientEvent("org.example.full:ping", System.Text.Json.JsonDocument.Parse("""{"targetUserId":"0193a1b2-0000-7000-8000-00000000000a","n":3}""").RootElement),
+        "org.example.full:ping",
+        """{"targetUserId":"0193a1b2-0000-7000-8000-00000000000a","n":3}""");
+
     public static TheoryData<string> Types => [.. Cases.Keys];
 
     private string Format(IClientEvent clientEvent) =>
@@ -115,6 +122,12 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
             .Select(f => (string)f.GetRawConstantValue()!);
 
     [Fact]
+    public void Formats_an_addon_event_with_its_namespaced_type_and_payload()
+    {
+        Assert.Equal($"id: {EventId}\nevent: {AddonCase.Type}\ndata: {AddonCase.Data}\n\n", Format(AddonCase.Event));
+    }
+
+    [Fact]
     public void Every_client_event_type_has_a_case()
     {
         Assert.Equal(AllTypes().Order(StringComparer.Ordinal), Cases.Keys.Order(StringComparer.Ordinal));
@@ -129,7 +142,7 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
     [Fact]
     public void Every_client_event_class_has_a_case()
     {
-        var covered = Cases.Values.Select(c => c.Event.GetType()).ToHashSet();
+        var covered = Cases.Values.Select(c => c.Event.GetType()).Append(AddonCase.Event.GetType()).ToHashSet();
         var server = typeof(EventStreamEndpoints).Assembly;
         var classes = server.GetReferencedAssemblies()
             .Where(a => a.Name!.StartsWith("Snugshelf.", StringComparison.Ordinal))

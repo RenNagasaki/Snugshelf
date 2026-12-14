@@ -52,7 +52,7 @@ public static class KeysCommand
         services.AddLogging();
         services.AddSingleton(SettingsLoader.Load(configuration));
         services.AddSingleton(time);
-        services.AddSingleton<IJobLock, InProcessJobLock>();
+        services.AddSingleton<IJobLock>(new InProcessJobLock(EmptyAddonLockCatalog.Instance));
         services.AddSnugshelfKeys();
         // Dieselben Folgen einer neuen Generation wie im Host (IGenerationRaisedStep, D81 B-5).
         services.AddSnugshelfGenerationSteps();

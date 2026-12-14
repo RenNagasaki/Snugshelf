@@ -10,6 +10,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Fixture addons (plan m8-addon-loader T5): build order only, never loaded into the test context; their output
+         folders land in the generated AddonFixturePaths (namespace Snugshelf.IntegrationTests.Addons). -->
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Old/Snugshelf.Addons.Fixtures.Old.csproj" AddonFixture="Old" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.New/Snugshelf.Addons.Fixtures.New.csproj" AddonFixture="New" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Full/Snugshelf.Addons.Fixtures.Full.csproj" AddonFixture="Full" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Throws/Snugshelf.Addons.Fixtures.Throws.csproj" AddonFixture="Throws" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.Future/Snugshelf.Addons.Fixtures.Future.csproj" AddonFixture="Future" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
@@ -30,5 +40,7 @@
   <ItemGroup>
     <None Include="../fixtures/plex/**/*" LinkBase="fixtures/plex" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixturePaths.targets" />
 
 </Project>

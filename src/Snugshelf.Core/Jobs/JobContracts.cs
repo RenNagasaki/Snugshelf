@@ -35,6 +35,10 @@ public static class JobKinds
     /// <summary>Daily refresh of the anime id mapping (Fribb/anime-lists, D155 (j)).</summary>
     public const string AnimeMapping = "anime-mapping";
 
+    /// <summary>Column length of <see cref="Job.Kind"/>: room for addon kinds <c>&lt;addonId&gt;:&lt;name&gt;</c> (ADDONS.md 3).</summary>
+    public const int MaxLength = 200;
+
+    /// <summary>The core kinds. Addon kinds of a host instance come from <see cref="IJobKindCatalog"/>.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
@@ -86,6 +90,30 @@ public static class JobKinds
             [Trickplay] = Playback.TrickplayJobParameters.MergeJson,
             [ChannelSchedule] = LiveTv.ChannelScheduleJobParameters.MergeJson,
         };
+}
+
+/// <summary>
+/// Job kinds one host instance runs (ADDONS.md 3): the core kinds of <see cref="JobKinds.All"/> plus the kinds addons
+/// registered as <c>&lt;addonId&gt;:&lt;name&gt;</c> with their handlers. Through DI; without addons
+/// <see cref="CoreJobKindCatalog"/>.
+/// </summary>
+public interface IJobKindCatalog
+{
+    /// <summary>A core kind or an addon kind registered in this host instance.</summary>
+    bool IsKnown(string kind);
+
+    /// <summary>The handler of a registered addon kind, <c>null</c> for core and unknown kinds (core handlers come from DI).</summary>
+    IJobHandler? AddonHandler(string kind);
+}
+
+/// <summary>The catalog of a host without addons: exactly the core kinds.</summary>
+public sealed class CoreJobKindCatalog : IJobKindCatalog
+{
+    public static CoreJobKindCatalog Instance { get; } = new();
+
+    public bool IsKnown(string kind) => kind is not null && JobKinds.All.Contains(kind);
+
+    public IJobHandler? AddonHandler(string kind) => null;
 }
 
 /// <summary>Werte für <see cref="Job.TargetType"/>.</summary>

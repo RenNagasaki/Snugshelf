@@ -52,6 +52,10 @@ public static partial class StartupSequence
             return ExitCodes.KeysUnusable;
         }
 
+        // 8a) Load addons (ADDONS.md 4.2): after the keys (secrets), before step 9, which runs the loaded addons'
+        // restore follow-up steps. A failing addon is marked failed and never stops the start.
+        await services.GetRequiredService<Addons.Loading.IAddonLoader>().LoadAsync(cancellationToken).ConfigureAwait(false);
+
         // 9) Nachlauf einer Restore-Marke Ready (D52), in einer Transaktion, vor allen weiteren Schritten.
         await services.GetRequiredService<RestoreFollowUp>().RunAsync(cancellationToken).ConfigureAwait(false);
 
@@ -80,7 +84,9 @@ public static partial class StartupSequence
             return ExitCodes.CertificateUnusable;
         }
 
-        // 15) Job-Scheduler und Timer starten mit dem Host, der Scheduler wartet auf dieses Signal.
+        // 15) Job-Scheduler und Timer starten mit dem Host, der Scheduler wartet auf dieses Signal. The addon registries
+        // are sealed first, so every addon endpoint, job kind and timer is fixed before any of them runs.
+        services.GetRequiredService<Addons.Registries.AddonRegistry>().Seal();
         services.GetRequiredService<StartupCompletion>().MarkCompleted();
         return ExitCodes.Ok;
     }

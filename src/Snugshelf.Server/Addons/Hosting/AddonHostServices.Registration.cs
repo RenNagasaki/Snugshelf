@@ -1,0 +1,53 @@
+using Snugshelf.Core.Data;
+using Snugshelf.Core.Events;
+using Snugshelf.Core.Jobs;
+using Snugshelf.Data.Addons;
+using Snugshelf.Data.Home;
+using Snugshelf.Data.Lifecycle;
+using Snugshelf.Server.Addons.Http;
+using Snugshelf.Server.Addons.Loading;
+using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Health;
+
+namespace Snugshelf.Server.Addons.Hosting;
+
+public static class AddonHostRegistration
+{
+    /// <summary>
+    /// The addon host: loader (start step 8a), registries and every adapter the core asks. The catalogs are added
+    /// unconditionally, so they win over the empty defaults the core registers with <c>TryAdd</c>, in either order.
+    /// </summary>
+    public static IServiceCollection AddSnugshelfAddons(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddHttpClient();
+        services.AddSingleton<AddonRegistry>();
+        services.AddSingleton<AddonFailureGuard>();
+        services.AddSingleton<AddonEventDispatcher>();
+        services.AddSingleton<IAddonServiceProviderFactory, AddonServiceProviderFactory>();
+        services.AddSingleton<IAddonSignatureCheck, ConfirmedSignatureCheck>();
+        services.AddSingleton<IAddonLoader, AddonLoader>();
+        services.AddSingleton<IAddonAvailability, AddonAvailability>();
+
+        services.AddSingleton<IJobKindCatalog, AddonJobKindCatalog>();
+        services.AddSingleton<IAddonLockCatalog, AddonLockCatalog>();
+        services.AddSingleton<IClientEventRuleSource, AddonClientEventRules>();
+        services.AddSingleton<IAddonMergePolicies, AddonMergePolicies>();
+        services.AddSingleton<IAddonLifecycleCallbacks, AddonLifecycleCallbacks>();
+        services.AddSingleton<IAddonExportParts, AddonExportParts>();
+        services.AddSingleton<IAddonRestoreStepSource, AddonRestoreSteps>();
+        services.AddSingleton<IStartupStep, AddonStartupSteps>();
+        services.AddSingleton<IHousekeepingStep, AddonHousekeepingSteps>();
+        services.AddSingleton<IHomeHub, AddonHomeHubs>();
+        services.AddHealthChecks().AddCheck<AddonsHealthCheck>(AddonsHealthCheck.Name, tags: [HealthEndpoints.ReadyTag]);
+
+        services.AddSingleton<AddonTimers>();
+        services.AddHostedService(sp => sp.GetRequiredService<AddonTimers>());
+        services.AddSingleton<IShutdownStep, AddonShutdownStep>();
+
+        services.AddSingleton<AddonEndpointInvoker>();
+        services.AddSingleton<AddonEndpointDataSource>();
+        services.AddExceptionHandler<AddonFailureExceptionHandler>();
+        return services;
+    }
+}

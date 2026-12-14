@@ -48,6 +48,7 @@ AdminNotice (Id, Severity, Code, Scope, Message, Count, CreatedAt, LastSeenAt, A
             Admin notices, deduplicated by (Code, Scope): repetitions raise Count/LastSeenAt,
             an acknowledged notice reopens only when it occurs again. `Severity` = Info|Warning|Error (as text),
             `Scope` empty = the whole server (never `null`, otherwise the unique index on (Code, Scope) does not apply). Every change sends SSE `notice` (M0 T7)
+            `Code` at most 200 characters (D161, migration `AddAddonLoaderColumns`, Postgres widened it from 100) for addon codes `<addonId>.<code>`; loader codes `addon.*` scope = addon id
 PlaybackSession (Id, UserId, DeviceId, ItemId, MediaVersionId, Mode=DirectPlay|Remux|Transcode|Live, Decision (JSON), IsRemote, PositionTicks, StartedAt,
                  LastStreamedAt, PausedSince?, EndedAt?, EndReason?=Stopped|Timeout|Replaced|Revoked|Advanced, ChannelId?, ViewerId?, Role=Normal|Live|Preloaded, Version)
                  M3 wave 0a (D80): FKs `UserId`, `DeviceId`, `ItemId`, `MediaVersionId` each `RESTRICT`, track IDs only in `Decision` (without FK, `MediaStream` is dropped with
@@ -179,6 +180,7 @@ ArrLibraryEntry (Id, ArrInstanceId, EntryId, Kind=Movie|Show, TmdbId?, TvdbId?, 
 Job (Id, Kind, State=Queued|WaitingForApproval|Running|Succeeded|Failed|Interrupted, TargetType?, TargetId?, Parameters JSON, CreatedAt, Progress, StartedAt?, FinishedAt?, Error?, Result JSON?)
              **M1 wave 0 (D62):** `Progress` 0 to 1 (throttled: SSE `job` at most once per second, DB every 5 s and at the end), `Error` = stable code (`jobs.no_handler`, `jobs.shutdown`, `jobs.restarted` from start step 10, `jobs.unexpected_error` or the code of the handler). At most 4 jobs at a time, fixed. `Parameters` appear in no API.
              **`Result` (D65, M1 wave 0b):** counters of the run as a JSON object (`{"admin-notices": 12}`, keys kebab-case or `<module>.<counter>`, at most 100), reported via `IJobContext.SetResult` (the last call counts), written with the final state, also with `Failed`/`Interrupted`. Appears in `/jobs` and in SSE `job`. The handler additionally writes to the log itself.
+             **`Kind` (D161):** at most 200 characters (`JobKinds.MaxLength`), core kinds plus addon kinds `<addonId>:<name>` from the addon job registry (migration `AddAddonLoaderColumns`; Postgres widened it from 64). `Result` stays counters for addon jobs too (integer counters only); a job that an addon callback fails ends with `Error` = `addon.failed` and a message naming the addon (ADDONS section 6.2).
              `TargetType`/`TargetId` are the filtered column (e.g. `Library`/Id for `scan` and `library-delete`, `Item`/Id for `item-purge` and `metadata-refresh`), filtering never happens in the JSON.
              `Parameters` holds everything the job needs to resume (item list of `import-rematch`, result of a manual assignment, partial scan folder).
              At most 100,000 characters (Postgres rejects longer ones, SQLite does not). Item lists of `metadata-refresh` and `import-rematch` carry at most `JobParameterLimits.MaxIds` (2,000) IDs, above that they become the whole library (2026-11-27: before, merging failed after ~2,400 IDs, `ItemsScanned` of large scans was lost). `metadata-refresh` after a scan names only top-level items.
@@ -333,7 +335,9 @@ the neutral tables are the target of the M8 refactor plan, until then the module
 ```
 AddonState (Id, AddonId (unique, at most 100, CHECK lowercase), InstalledVersion, PendingVersion?, Enabled, Status=loaded|failed|disabled|missing,
             Reason?, TrustedPublisherKey?, InstalledByUserId? (FK SET NULL), StoreSchemaVersion, Names? (JSON of the manifest's `names`), Publisher?, License?,
-            CreatedAt, UpdatedAt, Version)
+            RestorePending, CreatedAt, UpdatedAt, Version)
+            `RestorePending` (D161, migration `AddAddonLoaderColumns`): a restore follow-up ran while the addon was not loaded; the loader runs its
+            restore follow-up steps after its next load and clears the flag (ADDONS section 6.2). `StoreSchemaVersion` is written only by the store upgrade runner
             `InstalledVersion` names the folder `/config/addons/<id>/<version>/` that loads; display data of the last loaded manifest stays for a missing addon
 AddonData (Id, AddonId, Scope=global|library|item|user|user-item, LibraryId?, ItemId?, UserId?, Key (at most 200), Value (JSON text), UpdatedAt, Version)
             CHECK `CK_AddonData_ScopeIds` (exactly the ids of the scope); one filtered unique index per scope on (AddonId, scope ids, Key)
@@ -347,11 +351,17 @@ SecurityAudit.Kind   at most 200 characters (addon audit kinds `<addonId>:<name>
 ```
 
 - **Lifecycle (`Data/Addons`, module `addons`):** purge deletes `item` and `user-item` rows of every batch's items and
-  the `library` rows in the final `library-delete` batch; merge `keep-target` (a source row whose addon, scope, user and
-  key exist at the target is dropped, the others move; the loader adds `keep-newer` and `custom`); user deletion
-  removes `user` and `user-item` rows and nulls `InstalledByUserId` (`AddonUserDeletionStep`), `UserBlock` rows go in
-  both directions with `SocialUserDeletionStep`. Export parts of `AddonData` (loader) and `UserBlock` (server views)
-  follow with those plans.
+  the `library` rows in the final `library-delete` batch, then every addon's purge callback runs in the batch
+  transaction; merge decides a source row whose addon, scope, user and key exist at the target by the addon's merge
+  policy for the key (`keep-target` by default, `keep-newer`, `custom`), the other source rows move, then the addons'
+  merge callbacks run; user deletion removes `user` and `user-item` rows and nulls `InstalledByUserId`
+  (`AddonUserDeletionStep`, order 40), then the addons' callbacks run (`AddonCallbackUserDeletionStep`, order 41).
+  An addon exception rolls the operation back (`addon.failed`). `UserBlock` rows go in both directions with
+  `SocialUserDeletionStep`. The export part `addons` (scope `full`) holds the user's `user` and `user-item` rows; the
+  `UserBlock` export part follows with the server views plan.
+- **Reserved rows (D161):** keys starting with `$` belong to the host; `global` rows `$secret:<name>` hold an addon's
+  encrypted secrets and are never listed, exported or counted against `Addons:StoreLimitMiB` (which counts characters
+  of the JSON values; one value at most 256 KiB in UTF-8 bytes).
 - **Module tables become neutral tables:** `ArrInstance` -> `ExternalService`, `ArrRequestTarget` ->
   `ExternalServiceTarget`, `ArrLibraryEntry` -> `ExternalHolding`, `ArrUnmonitorPending` -> `ExternalPendingAction`,
   the YouTube tables -> `FeedSource`, `FeedFollow`, `FeedEntry`, `FeedEntryState`; TMDB title ids of `MediaRequest`,

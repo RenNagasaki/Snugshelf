@@ -115,6 +115,12 @@ public sealed class AddonState : Entity, IVersioned
     /// <summary>Schema version of the addon's stored <c>AddonData</c> rows (ADDONS.md 6.2).</summary>
     public int StoreSchemaVersion { get; set; }
 
+    /// <summary>
+    /// A restore follow-up (start step 9) ran while this addon was not loaded: its restore follow-up steps run right
+    /// after its next load, then the loader clears the flag.
+    /// </summary>
+    public bool RestorePending { get; set; }
+
     /// <summary>The manifest's <c>names</c> as a JSON object by language.</summary>
     public string? Names { get; set; }
 

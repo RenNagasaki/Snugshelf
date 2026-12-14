@@ -47,16 +47,8 @@ public sealed class KeyRotationService(
 
         var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        // Frisch lesen: Der Handelnde kann gerade gesperrt oder herabgestuft worden sein.
-        var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorId, cancellationToken).ConfigureAwait(false);
-        if (actor is not { Role: UserRole.Admin, Disabled: false, IsSystem: false })
-            return KeyRotationOutcome.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The signed-in admin is no longer an active admin.");
-
-        var check = throttle.VerifyPassword(hasher, actor, password, address);
-        if (check.RetryAfter is { } wait)
-            return new KeyRotationOutcome(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many failed attempts. Try again later.", wait);
-        if (!check.Valid)
-            return KeyRotationOutcome.Fail(StatusCodes.Status403Forbidden, ProblemCodes.InvalidCredentials, "The password is wrong.");
+        if (await AdminConfirmation.ConfirmAsync(db, throttle, hasher, actorId, password, address, cancellationToken).ConfigureAwait(false) is { } refused)
+            return new KeyRotationOutcome(null, refused.Status, refused.Code, refused.Title, refused.RetryAfter);
 
         var rotated = await keys.RotateAsync(KeyRotationMode.Immediate, cancellationToken).ConfigureAwait(false);
 

@@ -69,3 +69,34 @@ public sealed record ThemeFilesChanged(Guid LibraryId, IReadOnlyList<Guid> ItemI
 
 /// <summary>A media request turned <c>Available</c> (after the commit, D155). Subscriber: the <c>request-available</c> notification.</summary>
 public sealed record RequestBecameAvailable(Guid RequestId, Guid UserId, Snugshelf.Core.Entities.DiscoverKind Kind, string TmdbId, bool Is4K) : IDomainEvent;
+
+/// <summary>
+/// Items were hard deleted (after the commit of their batch): <c>item-purge</c> or one batch of <c>library-delete</c>.
+/// Published by <c>ItemPurger</c> once per committed batch with items, never on rollback. Subscribers: addons (ADDONS.md 3).
+/// </summary>
+public sealed record ItemPurged(IReadOnlyList<Guid> ItemIds, Guid LibraryId) : IDomainEvent;
+
+/// <summary>A library is gone (after the commit of the final <c>library-delete</c> batch). Subscribers: addons (ADDONS.md 3).</summary>
+public sealed record LibraryDeleted(Guid LibraryId) : IDomainEvent;
+
+/// <summary>A user was deleted (after the commit of the deletion, ARCHITECTURE section 7). Subscribers: addons (ADDONS.md 3).</summary>
+public sealed record UserDeleted(Guid UserId) : IDomainEvent;
+
+/// <summary>
+/// Visibility rules of client event types that are not core types (ADDONS.md 3): addon types <c>&lt;addonId&gt;:&lt;name&gt;</c>.
+/// <c>EventVisibility</c> asks it for every type it has no own rule for; an unknown type stays invisible. Without addons
+/// <see cref="NoClientEventRules"/>.
+/// </summary>
+public interface IClientEventRuleSource
+{
+    /// <summary>Whether the subscriber sees the event; <c>false</c> for a type without a registered rule.</summary>
+    bool CanSee(Guid userId, bool isAdmin, IClientEvent clientEvent);
+}
+
+/// <summary>The rule source of a host without addons: no extra type is visible.</summary>
+public sealed class NoClientEventRules : IClientEventRuleSource
+{
+    public static NoClientEventRules Instance { get; } = new();
+
+    public bool CanSee(Guid userId, bool isAdmin, IClientEvent clientEvent) => false;
+}

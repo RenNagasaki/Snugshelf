@@ -1,0 +1,85 @@
+using System.Collections.Immutable;
+using Microsoft.Extensions.Primitives;
+using Snugshelf.Server.Addons.Hosting;
+
+namespace Snugshelf.Server.Addons.Registries;
+
+/// <summary>
+/// The host registries of the addons loaded in start step 8a (ADDONS.md 3): open while the loader commits addons in id
+/// order, sealed before step 15 marks the start complete. Every catalog the core asks (jobs, locks, client events,
+/// merge policies, lifecycle callbacks, export parts, steps, hubs, health, endpoints) reads the committed addons here.
+/// </summary>
+public sealed class AddonRegistry : IAsyncDisposable
+{
+    private readonly Lock _gate = new();
+    private readonly CancellationTokenSource _sealed = new();
+    private ImmutableArray<LoadedAddon> _addons = [];
+    private ImmutableDictionary<string, bool> _enabledAtStart = ImmutableDictionary<string, bool>.Empty;
+    private int _disposed;
+
+    /// <summary>The loaded addons in addon id order.</summary>
+    public IReadOnlyList<LoadedAddon> Addons => _addons;
+
+    public bool IsSealed => _sealed.IsCancellationRequested;
+
+    /// <summary>Fires when the registries are sealed (the addon endpoints appear then).</summary>
+    public IChangeToken SealedToken => new CancellationChangeToken(_sealed.Token);
+
+    /// <summary><c>AddonState.Enabled</c> of every row as the loader read it at this start (for <c>restartPending</c>).</summary>
+    public IReadOnlyDictionary<string, bool> EnabledAtStart => _enabledAtStart;
+
+    public LoadedAddon? Find(string addonId) => _addons.FirstOrDefault(a => string.Equals(a.Id, addonId, StringComparison.Ordinal));
+
+    public void SetEnabledAtStart(IReadOnlyDictionary<string, bool> enabled)
+    {
+        ArgumentNullException.ThrowIfNull(enabled);
+        lock (_gate)
+        {
+            ThrowIfSealed();
+            _enabledAtStart = enabled.ToImmutableDictionary(StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Takes over a fully checked addon; only before <see cref="Seal"/>.</summary>
+    public void Commit(LoadedAddon addon)
+    {
+        ArgumentNullException.ThrowIfNull(addon);
+        lock (_gate)
+        {
+            ThrowIfSealed();
+            if (Find(addon.Id) is not null)
+                throw new InvalidOperationException($"Addon {addon.Id} is already loaded.");
+            _addons = [.. _addons.Add(addon).OrderBy(a => a.Id, StringComparer.Ordinal)];
+        }
+    }
+
+    public void Seal()
+    {
+        lock (_gate)
+        {
+            if (!_sealed.IsCancellationRequested)
+                _sealed.Cancel();
+        }
+    }
+
+    private void ThrowIfSealed()
+    {
+        if (_sealed.IsCancellationRequested)
+            throw new InvalidOperationException("The addon registries are sealed; addons load only in start step 8a.");
+    }
+
+    /// <summary>Disposes every loaded addon (idempotent; the shutdown step calls it before the container does).</summary>
+    public async ValueTask DisposeAddonsAsync()
+    {
+        foreach (var addon in _addons)
+            await addon.DisposeAsync().ConfigureAwait(false);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        await DisposeAddonsAsync().ConfigureAwait(false);
+        _sealed.Dispose();
+    }
+}

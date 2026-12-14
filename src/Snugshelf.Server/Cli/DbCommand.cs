@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Data;
 using Snugshelf.Data;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Backup;
@@ -172,7 +173,7 @@ public sealed class CliDatabaseContext(
     public SnugshelfSettings Settings => settings;
 
     /// <summary>Dieselbe Logik wie der Job (D55). Locks sind in-process, im CLI-Prozess also nur eigene.</summary>
-    public BackupService Backups { get; } = new(provider, migrator, new InProcessJobLock(), settings, new SystemInfo(), TimeProvider.System);
+    public BackupService Backups { get; } = new(provider, migrator, new InProcessJobLock(EmptyAddonLockCatalog.Instance), settings, new SystemInfo(), TimeProvider.System);
 
     public RestoreService Restore(TextWriter output, TextWriter error) =>
         new(provider, contexts, migrator, Backups, lockFile, TimeProvider.System, new TextWriterStartupReporter(output, error));

@@ -3,7 +3,10 @@
 > Status: 2026-12-14, binding for every M8 plan (decision D159, [OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md)).
 > Companion: [VIEWS.md](VIEWS.md) (the view description addons contribute to). Target design: the code follows it in
 > the M8 plans "Addon contract and loader", "Addon installation and updates" and "Neutral core tables and first-party
-> addons" (ROADMAP M8).
+> addons" (ROADMAP M8). **Built (M8 wave 1, D161):** the contract (2.1), the host registries (3), manifest and loading
+> (4.1, 4.2), enable and disable (4.3), the addon store (6.2) and the endpoints with the admin API and the restart
+> (10); sections marked "as built" describe the code. Installation (7), the extension points of 1.1 and 9.2, views,
+> forms and translations (5) follow in the later plans.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -56,6 +59,21 @@ sources, metadata export.
   helper with the addon's code prefix, the image result helper that applies the ETag rule.
 - Never exposed: `SnugshelfDbContext` and any EF Core type, raw SQL, host internals (auth services, key material,
   session registry, the backup), other addons' services.
+- **As built (contract 1.0.0, D161 (2)):** `IAddon.Configure(IAddonBuilder)` on a public class with a public
+  parameterless constructor; `AddonContext` (id, version, folder, logger factory, `TimeProvider`). The addon's own
+  service provider resolves these host services: `IAddonStore`, `IAddonSecrets` (encrypted with the server's Data
+  Protection keys under a purpose per addon), `IAddonSettings`, `IAddonJobScheduler` (only the addon's own job kinds),
+  `IAddonLocks`, `IAddonClientEvents`, `IAddonAudit`, `IAddonNotices` (local code, stored as `<addonId>.<code>`,
+  severity Warning, scope = addon id), `IAddonHttpClients` (framework `HttpClient` from the host's pooled handlers,
+  one logical name per client, kept apart per addon), `IItemQuery` and `ILibraryQuery` (viewer semantics of
+  `VisibleItemsFor`, never removed items, at most 500 per result), `TimeProvider` and logging. Health uses the own
+  types `IAddonHealthCheck` and `AddonHealthResult` (`Healthy` or `Degraded`), HTTP the own endpoint abstraction of
+  section 10 (`AddonRequest`, `AddonResult`, no ASP.NET type), so the shared list stays the measured one of 4.2.
+  `IHttpClientFactory` and HealthChecks are not exposed. `INotificationPublisher`, addon translations and the item
+  writer for library types come with the first-party addons plan (D161 (7)). Local names (job, timer, lock, event,
+  audit kind, setting, hub, health check, meter, client name, notice code) match `^[a-z0-9][a-z0-9-]{0,63}$`; the host
+  prefixes them with the addon id. One namespace per folder: `Building`, `Jobs`, `Events`, `Store`, `Settings`,
+  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, plus `Views` of the server views plan.
 - Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
   by the server views code; the rest of the assembly is the addon contract. The assembly carries its own version
   (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
@@ -114,6 +132,34 @@ by addon id).
 | Home hubs | `IHomeHub` on `IItemQuery` | order values from the addon band 100..199 |
 | Health and metrics | readiness contribution (never blocks the server's readiness, shows as degraded) and meters prefixed with the addon id | |
 
+**As built (M8 wave 1, D161 (4)).** The builder has one method group per row. The host validates every registration
+after `Configure` returns and commits the addon to the registries only when every check passed (section 4.2); the
+registries are sealed before start step 15, so nothing changes while the server runs. Because every name carries the
+addon id, a collision can only happen inside one addon (registered twice refuses it); library types, routes and root
+navigation keys are not registered in wave 1.
+
+| Registry | As built |
+|---|---|
+| Jobs | `AddJob<THandler>(name)`, kind `<addonId>:<name>` (`Job.Kind` up to 200 characters); the job context accepts integer counters only for `Job.Result`; `AddonJobFailedException` ends the job with code `<addonId>.<code>` |
+| Timers | `AddTimer<THandler>(name, interval)`, interval 1 minute to 24 hours, one host loop per timer on the injected `TimeProvider` from start step 15 (first run one interval after the start, after a clock jump one run, no catching up); no cron |
+| Locks | `AddLock(name, rank)` with rank 100..199; key `addon:<rank>:<addonId>:<name>[:<suffix>]`, `JobLockKeys.Rank` reads the rank from the key, `InProcessJobLock` refuses an `addon:` key whose name and rank are not registered |
+| Client events | `AddClientEvent(name, rule)` over `AddonSubscriber(UserId, IsAdmin)` and the JSON payload; the loader calls every rule once with an empty payload and refuses the addon when it throws; at runtime a throwing rule counts as false; an unknown type stays invisible |
+| Domain events | `OnItemPurged` (once per committed purge batch), `OnLibraryDeleted` (after the final `library-delete` batch), `OnUserDeleted` (after the deletion's commit), `OnItemIdentityChanged`; delivered one after another through a queue, each handler in its own scope; deliveries still queued at shutdown are dropped |
+| Security audit kinds | `AddAuditKind(name)`, stored as `<addonId>:<name>` (at most 200 characters); written only through `IAddonAudit` |
+| Settings | `AddSetting<T>(name, default, validate)` with `T` one of string, bool, int, long, double, `TimeSpan`; read from the section `Addons:<addonId>` of `settings.json` and `SNUGSHELF__Addons__<addonId>__<name>` (also `_FILE`); the validator also checks the default; an invalid value refuses only this addon. Shells cannot export the dotted names, so the env form works through container env or `_FILE` only. Forms come with wave 3 |
+| CSP sources | `AddCspSource(directive, host)` for `frame-src`, `img-src`, `media-src`, `connect-src`, host syntax only (optional `*.` and port, no scheme or path); validated and listed in `GET /addons`, not yet applied (applied with the addon pages of the WebUI rebuild) |
+| Export parts | the user's `user` and `user-item` store rows appear under the export key `addons` (scope `full`) as `{ "<addonId>": { "user": {...}, "userItem": [...], "<part>": ... } }`; `AddExportPart<T>()` adds a part, `user` and `userItem` are reserved part names; secrets never appear |
+| User deletion, purge, merge | store rows follow section 6.2; `OnStoreUserDeleted`, `OnStoreItemPurge`, `OnStoreItemMerge` run inside the core transaction with a store bound to it (user deletion step order 41, after the store rows went in order 40); `SetMergePolicy(prefix, policy)` per key prefix |
+| D63 steps | housekeeping: one host step `addons` (order 1000) runs one batch of one addon step per call inside a savepoint, a failing step is rolled back to the savepoint, reported and skipped, and the run fails at its end; restore follow-up: in start step 9 (section 6.2); start-up: one host step in `StartupSlots.Addons` (20) runs the addon steps by addon id then step name, a failing step is logged, raises a notice and the start continues |
+| Home hubs | `AddHomeHub<T>(name, order, titles)`, order 100..199, title per language with `en` required; one host hub (order 100) asks every addon hub in order, keys `<addonId>:<name>`, title from `Accept-Language` (`en`, `de`, fallback `en`); the hub returns item ids, the host filters them by visibility and the request's library and trims them |
+| Health and metrics | `AddHealthCheck<T>(name)`: one host check `addons` (ready tag) runs every addon check with a 2 s timeout, an exception or timeout reports degraded, never unhealthy; `AddMeter(name)` returns `<addonId>.<name>` for the addon's own `Meter`, listed in `GET /addons`; there is no metrics export |
+| Endpoints | `MapGet`, `MapPost`, `MapPut`, `MapDelete` (section 10) |
+
+Failures of addon code outside core transactions (event handlers, rules, timers, steps) are caught, logged with the
+addon id and raise at most one notice `addon.handler_failed` per addon and hour (scope = addon id). Failures inside core
+transactions follow section 6.2. `IAddonAvailability.ForAsync(<contributes key>)` (host-only) lists the addons loaded in
+this start that are still enabled in the database and list the key; the rules of section 9.2 build on it.
+
 ## 4. Package, manifest and loading
 
 ### 4.1 Package and manifest
@@ -144,6 +190,19 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
 - `contributes` is informative for the admin UI and the repository; what counts is what `Configure` registers. A
   registration outside `contributes` refuses the addon (no hidden contributions).
 - `engines`: native engines the addon's views need; the admin UI shows which clients can use them.
+- **Rules as built (check "manifest valid", D161):** a JSON object; `id` matches `^[a-z0-9]+(\.[a-z0-9-]+)+$`, at most
+  100 characters, equal to the `AddonState` row and the folder name, and not `snugshelf.*` for an addon loaded from
+  `/config/addons`; `version` equal to `InstalledVersion`; `contract` present (range syntax in 4.2);
+  `minServerVersion` a version when present; `entry.assembly` a plain file name present in the folder, `entry.type` a
+  public `IAddon` with a public parameterless constructor; `names.en` present; `storeSchemaVersion` an integer of at
+  least 0, default 0; `names`, `descriptions` objects of texts by language.
+- **`contributes` keys:** every value is an array of strings; unknown keys refuse the addon. Checked keys: `jobs`,
+  `timers`, `locks`, `clientEvents`, `auditKinds`, `settings`, `hubs`, `healthChecks` and `steps` (local names; steps of
+  all three D63 kinds by their `Name`), `endpoints` (`"<METHOD> <pattern>"`, for example `"GET items/{id}"`) and `csp`
+  (`"<directive> <host>"`, for example `"img-src images.example.org"`). Every registration under a checked key must be
+  listed; the manifest may list more. `libraryTypes`, `engines` and `routes` are accepted and shown, but nothing
+  registers them in wave 1. Meters, merge policies, the store upgrade, export parts, domain event subscriptions and
+  store callbacks need no entry.
 
 ### 4.2 Loading
 
@@ -197,12 +256,48 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   (the extracted layout of section 7.3, `<version>` = `InstalledVersion`); a folder without a row is ignored and raises
   an admin notice. The signature state check is an interface the installation plan fills; until then a row counts as
   confirmed.
+- **Loading as built (start step 8a, D161 (1)):** after the keys are loaded (secrets need them) and before the restore
+  follow-up of step 9. The loader reads every `AddonState` row in id order: a disabled row becomes `disabled` (not
+  loaded), a row without its folder `missing` (no notice), and every enabled row runs these checks in this order,
+  each refusing exactly that addon:
+  1. signature state (`IAddonSignatureCheck`);
+  2. manifest valid (4.1);
+  3. id not loaded already;
+  4. contract range: space separated bounds `>=a.b[.c]` (inclusive) and `<a[.b[.c]]` (exclusive), each at most once,
+     against `ContractInfo.Version`; versions compare by semantic version precedence (`0.1.0-dev` < `0.1.0`);
+  5. `minServerVersion` against the server version;
+  6. license on the allowlist of section 8;
+  7. stored store schema version not higher than the manifest's;
+  8. shared assembly versions: no assembly of the addon references a shared assembly in a higher version than the
+     host carries; read from metadata before anything loads, the reason names the assembly, the referenced and the
+     host version;
+  9. the own load context resolves the entry assembly and the entry type;
+  10. `Configure` without exception;
+  11. setting values valid;
+  12. contributions valid (section 3 rules, `contributes` of 4.1);
+  13. the store upgrade (6.2);
+  14. pending restore follow-up steps (6.2), when the row is marked `RestorePending`.
+
+  Registrations collect in a staging registry and reach the host registries only after the last check; a failure
+  discards them, disposes the addon's service provider and unloads its load context. A failed addon gets
+  `Status = failed`, the readable `Reason` and the admin notice `addon.load_failed` (severity Error, scope = addon id),
+  and the server starts without it. A loaded addon gets `Status = loaded` and refreshed `Names`, `Publisher`,
+  `License`. A folder below `/config/addons` without a row raises `addon.folder_without_state` (Warning, scope = folder
+  name); `packages` and folders starting with `.` are skipped. At shutdown (after the jobs) timers and event
+  deliveries stop, then every addon's service provider is disposed and its load context unloaded.
+- **Known limit:** a load context is not collected while `System.Text.Json` caches hold addon types (the type info
+  cache of `JsonSerializerOptions.Default`). Without unloading at runtime this has no effect in operation; addons
+  should use their own `JsonSerializerOptions` instance.
 
 ### 4.3 Enable, disable, remove
 
 - Every addon, first-party included, can be disabled by an admin (decision 11). Disabled addons are not loaded; their
   data stays.
 - What a disabled addon means for the core is fixed per extension point in section 9.2.
+- **As built:** `PUT /api/v1/addons/{id}/enabled` sets `AddonState.Enabled` for the next start (section 10); the addon
+  keeps running until then, but `IAddonAvailability` no longer counts it. `GET /api/v1/addons` reports
+  `restartPending` while any `Enabled` value differs from this start (a row created after the start counts when it is
+  enabled).
 - **Remove** deletes the package at the next start and keeps its data (store rows and neutral table rows) marked as
   belonging to a missing addon; the admin deletes the data explicitly ("Delete data", a job, security audit entry).
   Reinstalling the same id finds its data again.
@@ -276,6 +371,38 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   it the same way (D55 `pre-restore` included), so a restore brings back the addon set of its time. An addon present
   in the archive's state but missing as a package is marked `missing`; its restore follow-up steps run when it is
   installed again.
+
+**As built (M8 wave 1, D161):**
+
+- **Keys and values:** keys 1 to 200 characters; keys starting with `$` are reserved for the host and refused for
+  addons. A value is at most 256 KiB in UTF-8 bytes. `ListAsync` lists by literal key prefix in key order, at most 500
+  per page, continued after a key.
+- **Total limit:** `Addons:StoreLimitMiB` (default 512, 1 to 1,048,576) counts the **characters** of the stored JSON
+  values, not UTF-8 bytes (no provider measures bytes without raw SQL), summed inside the write transaction; under
+  concurrent writes one value of overshoot is possible. Secrets do not count.
+- **Results, not exceptions:** a write over a limit returns `addon.store_limit` (an endpoint passes it on with
+  `AddonResult.StoreLimit()`, 409 with the addon id in `detail`), a version mismatch `addon.store_conflict`.
+  Optimistic writes: `expectedVersion` `null` writes unconditionally, a version writes only over a row with exactly
+  that `Version`, `AddonStoreVersions.Absent` (-1) only creates. An invalid key or target is a programming error.
+- **Secrets:** `IAddonSecrets` keeps the ciphertext in a `global` row with key `$secret:<name>`; such rows are never
+  listed, exported or counted.
+- **Merge as built:** `SetMergePolicy(keyPrefix, policy)` for `item` and `user-item` keys; the longest matching prefix
+  wins, keys without one keep the target. The policy decides only for a key present at both items: `KeepTarget`
+  (default), `KeepNewer` (later `UpdatedAt`, the target's on a tie), `Custom` (the addon's callback returns the value
+  the target keeps). A key only at the source moves to the target.
+- **Failures inside core transactions:** an exception of an addon callback, merge policy, export part or store upgrade
+  rolls the core operation back. A synchronous request (for example a user deletion) answers 409 `addon.failed` with
+  the addon id in `detail`; the jobs `item-purge` and `library-delete` fail with code `addon.failed` (the addon is named in
+  the server log and the notice); the admin notice `addon.failed` is scoped to the addon id. `Job.Result` stays counters only.
+- **Schema versions as built:** stored equal = nothing; stored 0 without an upgrade = the manifest version is stored;
+  stored lower with an upgrade = `IAddonStoreUpgrade` runs in one transaction, then the manifest version is stored;
+  stored higher than the manifest, or stored lower but above 0 without an upgrade, refuses the addon and never
+  overwrites the stored version.
+- **Restore follow-up as built:** start step 9 runs the restore follow-up steps of the addons loaded in step 8a inside
+  its transaction and sets `AddonState.RestorePending` on every row not loaded (audit detail `restorePendingAddons`).
+  At a later start the loader runs a pending addon's steps right after its load, in one transaction with clearing the
+  flag, with the context of the latest `DatabaseRestored` audit entry; a failing step fails that addon's load.
+  Archiving `/config/addons` in the backup comes with the installation plan.
 
 ### 6.3 Neutral core tables (target of the refactor plan)
 
@@ -420,6 +547,38 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   compatibility promise.
 - A `GET` that returns signed image URLs must answer through the contract's image result helper (ETag rule of D157
   (6)); first-party endpoints are covered by the existing table test.
+
+**As built (M8 wave 1, D161 (2), (3)):**
+
+- **Addon endpoints:** `MapGet`, `MapPost`, `MapPut`, `MapDelete` with a relative pattern (route parameters in
+  braces) under `/api/v1/addons/<addonId>/`, a policy (`Api`, `Admin`, `Interactive`) and a named rate limiter (`Api`,
+  `Auth`, `Media`, `Hooks`, `Search`, limits from `Http:RateLimits`). A first segment `openapi.json` or `enabled` is
+  reserved for the host (those host routes also take precedence in routing); two patterns that match the same
+  requests refuse the addon. The handler gets an `AddonRequest` and returns an `AddonResult`: JSON with a status,
+  a bare status, 204, a problem with a local code (answered as `<addonId>.<code>`, status 400 to 599),
+  `StoreLimit()` (409 `addon.store_limit`, `detail` = addon id) or an image whose ETag the host computes from the
+  given inputs (a hash over the addon id and the length-prefixed inputs; a matching `If-None-Match` answers 304). A
+  handler that throws answers 500 `server.internal_error` with the addon id in `detail`; an invalid JSON body answers
+  400 `request.invalid`. Endpoints exist only after the registries are sealed and are left out of the host's
+  `openapi.json`; how first-party addons keep their legacy paths in it is designed in wave 2. Problem texts are not
+  localized yet (wave 2).
+- **`GET /api/v1/addons`** (`listAddons`, admin): `{ restartAllowed, restartPending, addons[] }`; per addon id,
+  version, status, reason, enabled, `restartPending`, names, publisher, license, source, contributes, contract range,
+  CSP sources, engines and meters. An addon that is not loaded shows the manifest data when its folder is readable;
+  meters only for loaded addons.
+- **`PUT /api/v1/addons/{id}/enabled`** (`setAddonEnabled`, admin, body `{ enabled }`): 200 with the addon view;
+  takes effect at the next start; audit `AddonEnabled` or `AddonDisabled`, the same value again writes no audit;
+  404 `addon.not_found` for an unknown id.
+- **`GET /api/v1/addons/{id}/openapi.json`** (`getAddonOpenApi`, admin): OpenAPI 3.1.1 built from the addon's endpoint
+  descriptors with the host's JSON options, paths from the server root, `x-snugshelf-policy` and
+  `x-snugshelf-rate-limit` per operation, no `operationId`, a `default` response when the addon declared none; 404
+  `addon.not_found` for an unknown or not loaded addon.
+- **`POST /api/v1/admin/restart`** (`restartServer`, admin, rate limit `auth`, body `{ password }`): checks in this
+  order: password present (400), `Server:AllowRestart` (409 `feature.unavailable`), the caller still an active admin
+  (401 `auth.token_revoked`) and the password (403 `auth.invalid_credentials`, throttled with 429
+  `auth.too_many_attempts`), no running `backup` job (409
+  `server.busy`); then audit `ServerRestarted`, 202, and after the response an ordered stop with exit code 0. The
+  container's restart policy starts the server again (DEPLOYMENT.md "Restart policy").
 
 ## 11. Required tests (for the M8 plans)
 

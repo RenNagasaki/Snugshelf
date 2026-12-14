@@ -1,3 +1,4 @@
+using Snugshelf.Core.Data;
 using Snugshelf.Data;
 
 namespace Snugshelf.Data.Tests;
@@ -45,5 +46,43 @@ public class InProcessJobLockTests
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locks.AcquireAsync("trash", cts.Token));
+    }
+
+    private sealed class OneLockCatalog(string addonId, string name, int rank) : IAddonLockCatalog
+    {
+        public bool IsRegistered(string id, string lockName, int lockRank) => id == addonId && lockName == name && lockRank == rank;
+    }
+
+    [Fact]
+    public async Task A_registered_addon_key_locks_like_a_core_key_suffix_included()
+    {
+        var locks = new InProcessJobLock(new OneLockCatalog("org.example.full", "sync", 150));
+        var key = JobLockKeys.Addon(150, "org.example.full", "sync", "a");
+
+        await using var held = await locks.AcquireAsync(key, Ct);
+
+        Assert.Null(await locks.TryAcquireAsync(key, Ct));
+        await using var other = await locks.TryAcquireAsync(JobLockKeys.Addon(150, "org.example.full", "sync", "b"), Ct);
+        Assert.NotNull(other);
+    }
+
+    [Theory]
+    [InlineData("addon:150:org.example.full:other")]
+    [InlineData("addon:151:org.example.full:sync")]
+    [InlineData("addon:150:org.example.other:sync")]
+    public async Task An_addon_key_not_registered_with_that_name_and_rank_is_refused(string key)
+    {
+        var locks = new InProcessJobLock(new OneLockCatalog("org.example.full", "sync", 150));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => locks.AcquireAsync(key, Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => locks.TryAcquireAsync(key, Ct));
+    }
+
+    [Fact]
+    public async Task Without_addons_every_addon_key_is_refused()
+    {
+        var locks = new InProcessJobLock();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => locks.AcquireAsync(JobLockKeys.Addon(150, "org.example.full", "sync"), Ct));
     }
 }

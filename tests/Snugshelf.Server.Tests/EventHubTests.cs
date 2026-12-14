@@ -23,7 +23,7 @@ public sealed class EventHubTests : IDisposable
     public EventHubTests() => _hub = CreateHub("1.0.0+abc", bufferCapacity: 3, connectionCapacity: 4);
 
     private EventHub CreateHub(string version, int bufferCapacity, int connectionCapacity) =>
-        new(_bus, new EventVisibility(new FakeItemVisibilityCache()), new SystemInfo(), NullLogger<EventHub>.Instance, version, bufferCapacity, connectionCapacity);
+        new(_bus, new EventVisibility(new FakeItemVisibilityCache(), NoClientEventRules.Instance), new SystemInfo(), NullLogger<EventHub>.Instance, version, bufferCapacity, connectionCapacity);
 
     private static AdminNoticeChanged Notice(string code) => new(new AdminNoticeView(
         Guid.CreateVersion7(), AdminNoticeSeverity.Info, code, string.Empty, "m", 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, null));
@@ -191,7 +191,7 @@ public sealed class EventVisibilityTests
     private readonly FakeItemVisibilityCache _items = new();
     private readonly EventVisibility _visibility;
 
-    public EventVisibilityTests() => _visibility = new EventVisibility(_items);
+    public EventVisibilityTests() => _visibility = new EventVisibility(_items, NoClientEventRules.Instance);
 
     private sealed record Probe(string EventType) : IClientEvent
     {
@@ -257,12 +257,76 @@ public sealed class EventVisibilityTests
     }
 }
 
+/// <summary>Addon event types (ADDONS.md 3): no core rule, so the rule source decides; unregistered types reach nobody.</summary>
+public sealed class AddonEventVisibilityTests
+{
+    private const string Registered = "org.example.full:ping";
+    private const string Unregistered = "org.example.other:ping";
+
+    private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
+    private static readonly EventSubscriber Owner = new(Guid.CreateVersion7(), IsAdmin: false);
+    private static readonly EventSubscriber Other = new(Guid.CreateVersion7(), IsAdmin: false);
+
+    private sealed record AddonEvent(string EventType, Guid OwnerId) : IClientEvent
+    {
+        public object Data => System.Text.Json.JsonSerializer.SerializeToElement(new { ownerId = OwnerId, count = 3 });
+    }
+
+    private sealed class OwnerOnlyRules : IClientEventRuleSource
+    {
+        public bool CanSee(Guid userId, bool isAdmin, IClientEvent clientEvent) =>
+            clientEvent is AddonEvent { EventType: Registered } e && e.OwnerId == userId;
+    }
+
+    [Fact]
+    public void Without_a_rule_source_an_addon_type_reaches_nobody_not_even_admins()
+    {
+        var visibility = new EventVisibility(new FakeItemVisibilityCache(), NoClientEventRules.Instance);
+        var clientEvent = new AddonEvent(Registered, Owner.UserId);
+
+        Assert.False(visibility.CanSee(Admin, clientEvent));
+        Assert.False(visibility.CanSee(Owner, clientEvent));
+    }
+
+    [Fact]
+    public void The_rule_source_decides_for_its_type_and_an_unregistered_type_stays_invisible()
+    {
+        var visibility = new EventVisibility(new FakeItemVisibilityCache(), new OwnerOnlyRules());
+
+        Assert.True(visibility.CanSee(Owner, new AddonEvent(Registered, Owner.UserId)));
+        Assert.False(visibility.CanSee(Other, new AddonEvent(Registered, Owner.UserId)));
+        Assert.False(visibility.CanSee(Admin, new AddonEvent(Registered, Owner.UserId)));
+        Assert.False(visibility.CanSee(Owner, new AddonEvent(Unregistered, Owner.UserId)));
+    }
+
+    [Fact]
+    public void Core_types_keep_their_own_rule_whatever_the_rule_source_says()
+    {
+        var visibility = new EventVisibility(new FakeItemVisibilityCache(), new AlwaysRules());
+
+        Assert.False(visibility.CanSee(Owner, new AddonEvent(ClientEventTypes.Job, Owner.UserId)));
+    }
+
+    [Fact]
+    public void An_addon_event_is_written_like_a_core_event()
+    {
+        var text = EventStreamEndpoints.Format(new OutgoingEvent("7", new AddonEvent(Registered, Guid.Empty)), new System.Text.Json.JsonSerializerOptions());
+
+        Assert.Equal("id: 7\nevent: org.example.full:ping\ndata: {\"ownerId\":\"00000000-0000-0000-0000-000000000000\",\"count\":3}\n\n", text);
+    }
+
+    private sealed class AlwaysRules : IClientEventRuleSource
+    {
+        public bool CanSee(Guid userId, bool isAdmin, IClientEvent clientEvent) => true;
+    }
+}
+
 public sealed class PlaybackEventVisibilityTests
 {
     private static readonly EventSubscriber Admin = new(Guid.CreateVersion7(), IsAdmin: true);
     private static readonly EventSubscriber Owner = new(Guid.CreateVersion7(), IsAdmin: false);
     private static readonly EventSubscriber Other = new(Guid.CreateVersion7(), IsAdmin: false);
-    private readonly EventVisibility _visibility = new(new FakeItemVisibilityCache());
+    private readonly EventVisibility _visibility = new(new FakeItemVisibilityCache(), NoClientEventRules.Instance);
 
     [Fact]
     public void Session_events_go_to_the_owner_and_admins()
@@ -312,7 +376,7 @@ public sealed class ItemEventVisibilityTests
     private readonly FakeItemVisibilityCache _items = new();
     private readonly EventVisibility _visibility;
 
-    public ItemEventVisibilityTests() => _visibility = new EventVisibility(_items);
+    public ItemEventVisibilityTests() => _visibility = new EventVisibility(_items, NoClientEventRules.Instance);
 
     [Fact]
     public void Item_and_merged_events_follow_access_and_age_rating()
@@ -384,7 +448,7 @@ public sealed class CleanupEventVisibilityTests
     private readonly FakeItemVisibilityCache _items = new();
     private readonly EventVisibility _visibility;
 
-    public CleanupEventVisibilityTests() => _visibility = new EventVisibility(_items);
+    public CleanupEventVisibilityTests() => _visibility = new EventVisibility(_items, NoClientEventRules.Instance);
 
     [Fact]
     public void Candidate_events_follow_item_access_and_carry_no_user()
@@ -427,7 +491,7 @@ public sealed class ChannelEventVisibilityTests
 
     public ChannelEventVisibilityTests()
     {
-        _visibility = new EventVisibility(_items);
+        _visibility = new EventVisibility(_items, NoClientEventRules.Instance);
         foreach (var user in new[] { Owner, Member, Stranger })
             _items.Viewers[user.UserId] = new ItemViewer(user.UserId, false, new HashSet<Guid> { Movies }, null, UnratedPolicy.Show);
         _items.Viewers[Admin.UserId] = ItemViewer.Admin(Admin.UserId);

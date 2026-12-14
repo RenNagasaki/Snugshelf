@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
@@ -132,6 +133,7 @@ public static class EventStreamEndpoints
     public static IServiceCollection AddSnugshelfEvents(this IServiceCollection services)
     {
         services.AddSingleton<IEventBus, InProcessEventBus>();
+        services.TryAddSingleton<IClientEventRuleSource>(NoClientEventRules.Instance);
         services.AddSingleton<IEventVisibility, EventVisibility>();
         services.AddSingleton<EventHub>();
         services.AddSingleton<ItemEventPublisher>();

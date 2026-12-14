@@ -5,6 +5,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
+using Snugshelf.Data.Addons;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Playlists;
@@ -12,7 +13,7 @@ using Snugshelf.Data.Playlists;
 namespace Snugshelf.Data.Items;
 
 /// <summary>Job <c>item-purge</c> (Ziel = Item, D53). Eine Ablehnung im Job beendet ihn mit <c>Failed</c> und ihrem Code.</summary>
-public sealed class ItemPurgeJobHandler(IItemPurger purger) : IJobHandler
+public sealed class ItemPurgeJobHandler(IItemPurger purger, IAdminNotices notices) : IJobHandler
 {
     public string Kind => JobKinds.ItemPurge;
 
@@ -21,12 +22,28 @@ public sealed class ItemPurgeJobHandler(IItemPurger purger) : IJobHandler
         ArgumentNullException.ThrowIfNull(context);
         var itemId = context.TargetId ?? throw new JobFailedException(JobErrorsInvalid, "item-purge needs an item.");
         var parameters = context.ReadParameters<ItemPurgeJobParameters>();
-        var result = await purger.PurgeItemAsync(itemId, parameters.ActorId, cancellationToken).ConfigureAwait(false);
+        PurgeResult result;
+        try
+        {
+            result = await purger.PurgeItemAsync(itemId, parameters.ActorId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AddonFailureException e)
+        {
+            throw await AddonFailedAsync(notices, e, $"Purging item {itemId}").ConfigureAwait(false);
+        }
         if (result.Refusal is { } refusal)
             throw new JobFailedException(refusal.Code, refusal.Message);
     }
 
     internal const string JobErrorsInvalid = "jobs.invalid_parameters";
+
+    /// <summary>Notice <c>addon.failed</c> scoped to the addon, then the job failure with that code (work package scope item 4).</summary>
+    internal static async Task<JobFailedException> AddonFailedAsync(IAdminNotices notices, AddonFailureException failure, string operation)
+    {
+        var message = $"{operation} failed in addon {failure.AddonId}: {failure.InnerException?.Message}. The operation was rolled back.";
+        await notices.RaiseAsync(AdminNoticeSeverity.Error, AddonStoreErrors.Failed, failure.AddonId, message, CancellationToken.None).ConfigureAwait(false);
+        return new JobFailedException(AddonStoreErrors.Failed, message);
+    }
 }
 
 /// <summary>
@@ -52,6 +69,10 @@ public sealed class LibraryDeleteJobHandler(IItemPurger purger, IAdminNotices no
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (AddonFailureException e)
+        {
+            throw await ItemPurgeJobHandler.AddonFailedAsync(notices, e, $"Deleting library {libraryId}").ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Jeder Fehler eines Batches wird zum Hinweis für den Admin, der Job endet mit Failed.
         catch (Exception e)
@@ -136,9 +157,8 @@ public static class ItemPurgeServices
         services.AddSingleton<IItemMergeParticipant, ReviewMergeParticipant>();
         services.AddSingleton<IItemMergeParticipant, CollectionMergeParticipant>();
         services.AddSingleton<IItemPurgeParticipant, Libraries.LibraryRowsPurgeParticipant>();
-        // Addon store (D160): item and library rows of purged items, keep-target on merge.
-        services.AddSingleton<IItemPurgeParticipant, Addons.AddonDataPurgeParticipant>();
-        services.AddSingleton<IItemMergeParticipant, Addons.AddonDataMergeParticipant>();
+        // Addon store (D160, D161): scoped rows on purge, merge policies, addon callbacks, export part, store services.
+        services.AddSnugshelfAddonData();
         services.AddSingleton<Export.IUserExportPart, Export.ReviewExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.RecommendationExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.NotificationExportPart>();

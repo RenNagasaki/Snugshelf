@@ -137,6 +137,15 @@ restarting, or an admin installs it in the WebUI from a URL or from a repository
 (`https`; no repository is built in). Package downloads go out from the server like the other external services
 ([features/ADDONS.md](features/ADDONS.md) section 7).
 
+**Restart policy (D161):** enabling or disabling an addon takes effect at the next start. An admin restarts the server
+with `POST /api/v1/admin/restart` (admin password, refused with 409 `server.busy` while a backup
+runs); the server stops in order and ends with exit code 0, so the container must be restarted by its restart policy:
+`restart: unless-stopped` (as in both compose examples) or `always`. `on-failure` does not restart on exit code 0, and
+without a restart policy the server stays stopped. In Kubernetes the default `restartPolicy: Always` of a Deployment
+fits. Operators whose orchestration cannot restart the container set `SNUGSHELF__Server__AllowRestart=false`; the
+endpoint then answers 409 `feature.unavailable` and `GET /api/v1/addons` reports `restartAllowed: false`, so a client
+can say that the operator has to restart the server.
+
 **Backup:** The server backs up DB, `/config/keys`, `/config/addons` (installed addon packages, D159) and `/config/avatars` (user avatars, invitation pictures and the server logo, D155; `db restore` swaps the folder only when the archive holds avatar files, so an older archive keeps the current files) together to `/config/backups` at night ([features/DATABASE.md](features/DATABASE.md), the nightly chain comes with M1 wave 2; until then it backs up before every migration, via the job `backup` through `POST /api/v1/jobs` and via CLI). With the server stopped `snugshelf db backup` pulls the same archive (D55). Archives are named `backup-<UTC-Zeitpunkt>.snugshelf-backup` or `pre-restore-<UTC-Zeitpunkt>.snugshelf-backup`, files `0600`. The operator additionally copies these archives to another medium. A backup on the same volume does not protect against its failure. Because the archives contain the key ring, `SNUGSHELF__Backup__Passphrase_FILE` should be set beforehand (ARCHITECTURE section 9).
 
 **CLI with the server stopped (GAP-7):** `db backup`, `db restore`, `db upgrade` and `keys rotate --now` need the server stopped, otherwise they end with 75 (start lock). compose: `docker compose stop snugshelf`, then `docker compose run --rm --no-deps snugshelf snugshelf db backup` (`--no-deps`, so that compose does not start or rebuild Postgres again; Postgres itself keeps running), afterwards `docker compose start snugshelf`. An archive from outside is put into the `/config` volume beforehand (e.g. to `/config/backups`) and the path inside the container is given. Kubernetes: scale the deployment to `replicas: 0`, start a one-off pod with the same image, the same volumes, environment variables and secrets (`command: ["snugshelf", "db", "restore", "/config/backups/<archiv>"]`, `restartPolicy: Never`), wait for its end, back to `replicas: 1`.

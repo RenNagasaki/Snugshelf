@@ -165,6 +165,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the server: answers 202, then stops in order with exit code 0; the container's restart policy (unless-stopped or always) starts it again. Needed after enabling or disabling an addon.
+         * @description 403 auth.invalid_credentials: the password is wrong. 409 feature.unavailable: Server:AllowRestart is false. 409 server.busy: a backup job is running.
+         */
+        post: operations["restartServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/libraries/rating-countries": {
         parameters: {
             query?: never;
@@ -288,7 +308,7 @@ export interface paths {
         };
         /**
          * For you hubs (recently added per library; continue watching and next episode with M3, leaving soon with M4) as item cards. ETag over the content.
-         * @description The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code. libraryId (library Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while one visible episode is unwatched); watchlist ignores libraryId.
+         * @description The carousel hub featured carries mode (newest or random, the user's homeCarousel choice, D152). seed (any int32) drives the random selection: the same seed gives the same selection as long as the candidates do not change; without seed the server draws one per call. The newest mode ignores seed. A seed that is no int32 gets the framework's 400 without code. libraryId (library Start tab, D155) limits featured, recently-added, continue-watching, next-up and soon-deleted to that library (an item of another library never appears; a library the user cannot see, a clips or YouTube library gives no hubs from them) and adds the hub unwatched (visible unwatched movies and shows of the library in the seeded order, at most 20; a show counts while one visible episode is unwatched); watchlist ignores libraryId. Hubs of addons have the key <addonId>:<name> and a title in the request language (Accept-Language, en or de, English otherwise); core hubs have no title.
          */
         get: operations["getHome"];
         put?: never;
@@ -1488,6 +1508,63 @@ export interface paths {
          * @description 403 auth.invalid_credentials: the password is wrong. Without revokeLogins clients refresh after auth.token_revoked.
          */
         post: operations["rotateKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every installed addon with its load status, manifest data and whether a restart is allowed or pending. */
+        get: operations["listAddons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable an addon. Takes effect at the next start (restartPending); writes the audit entry AddonEnabled or AddonDisabled.
+         * @description 400 request.invalid: enabled is missing. 404 addon.not_found: no addon with this id is installed.
+         */
+        put: operations["setAddonEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}/openapi.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OpenAPI document of a loaded addon's endpoints below /api/v1/addons/{id}/.
+         * @description 404 addon.not_found: the addon is unknown or not loaded in this start.
+         */
+        get: operations["getAddonOpenApi"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4281,6 +4358,34 @@ export interface components {
         };
         /** @enum {unknown} */
         AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
+        AddonListView: {
+            restartAllowed: boolean;
+            restartPending: boolean;
+            addons: components["schemas"]["AddonView"][];
+        };
+        /** @enum {unknown} */
+        AddonStatus: "loaded" | "failed" | "disabled" | "missing";
+        AddonView: {
+            id: string;
+            version: string;
+            status: components["schemas"]["AddonStatus"];
+            reason: null | string;
+            enabled: boolean;
+            restartPending: boolean;
+            names: {
+                [key: string]: string;
+            };
+            publisher: null | string;
+            license: null | string;
+            source: null | string;
+            contributes: {
+                [key: string]: string[];
+            };
+            contract: null | string;
+            cspSources: string[];
+            engines: string[];
+            meters: string[];
+        };
         AdminContentPage: {
             items: components["schemas"]["AdminContentRow"][];
             /** Format: int32 */
@@ -5353,6 +5458,7 @@ export interface components {
             libraryId: null | string;
             items: components["schemas"]["ItemCard"][];
             mode?: null | string;
+            title?: null | string;
         };
         HomeView: {
             hubs: components["schemas"]["HomeHubView"][];
@@ -6401,6 +6507,9 @@ export interface components {
             gpuUnavailable: null | string;
             samples: components["schemas"]["ResourceSample"][];
         };
+        RestartRequest: {
+            password: null | string;
+        };
         ReviewInput: {
             text: null | string;
         };
@@ -6546,6 +6655,9 @@ export interface components {
             state: components["schemas"]["SessionState"];
             endReason?: null | components["schemas"]["SessionEndReason"];
             blockedBy?: null | string;
+        };
+        SetAddonEnabledRequest: {
+            enabled: null | boolean;
         };
         SetupRequest: {
             setupToken: null | string;
@@ -7267,6 +7379,73 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    restartServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestartRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11017,6 +11196,155 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAddons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonListView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setAddonEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAddonEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAddonOpenApi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonObject"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

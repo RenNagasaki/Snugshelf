@@ -152,7 +152,7 @@ step("tools: test", "node", ["--test", "tools/licenses/*.test.mjs", "tools/verif
 // --- .NET-Tests -------------------------------------------------------------
 if (quick) {
   const projects = fs.readdirSync(path.join(root, "tests"))
-    .filter((name) => name !== integrationProject && fs.existsSync(path.join(root, "tests", name, `${name}.csproj`)))
+    .filter((name) => name !== integrationProject && name.endsWith("Tests") && fs.existsSync(path.join(root, "tests", name, `${name}.csproj`)))
     .sort();
   for (const name of projects) {
     step(`dotnet: test ${name} (quick)`, "dotnet", ["test", "--project", path.join("tests", name), "--no-build",

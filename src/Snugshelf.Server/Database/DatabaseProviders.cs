@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
@@ -39,7 +40,8 @@ public static class DatabaseProviders
                 time: sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<DatabaseMigrator>();
         services.AddSingleton(sp => sp.GetRequiredService<IDatabaseProvider>().CreateInstanceLock());
-        services.AddSingleton<IJobLock, InProcessJobLock>();
+        services.TryAddSingleton<IAddonLockCatalog>(EmptyAddonLockCatalog.Instance);
+        services.AddSingleton<IJobLock>(sp => new InProcessJobLock(sp.GetRequiredService<IAddonLockCatalog>()));
         services.AddSingleton(sp => new ProviderLockFile(sp.GetRequiredService<SnugshelfSettings>().Paths.Config));
         services.AddSingleton<InstanceLockHolder>();
         services.AddSingleton<ProcessExitCode>();

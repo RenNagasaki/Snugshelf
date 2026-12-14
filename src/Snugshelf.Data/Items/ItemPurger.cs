@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Metadata;
@@ -16,6 +17,8 @@ namespace Snugshelf.Data.Items;
 /// Harte Löschung (D53, D60, D61). Löscht von den Blättern zur Wurzel, ruft je Batch alle
 /// <see cref="IItemPurgeParticipant"/>s in derselben Transaktion und löscht die Bilddateien erst nach dem Commit.
 /// Ebenfalls nach dem Commit je Batch: beendete und gelöschte Sessions ans Register (D81, B-4).
+/// Also after each commit: domain event <see cref="ItemPurged"/> per batch with items, and <see cref="LibraryDeleted"/>
+/// after the final <c>library-delete</c> batch.
 /// Bestandteile (externe IDs, Bilder, Metadaten-Zuordnungen, Versionen, Dateien, Spuren) gehen per FK <c>CASCADE</c> mit.
 /// <para>Locks: <c>scan:{lib}</c> und <c>cleanup-run</c>, bei <c>library-delete</c> dazu <c>trash</c>, über alle Batches.
 /// Dazu die Schlüssel der Teilnehmer (<see cref="IItemPurgeParticipant.LockKeysAsync"/>, ab M3.5 <c>import-source:{id}</c>).</para>
@@ -27,6 +30,7 @@ public sealed partial class ItemPurger(
     IImageFiles images,
     ISessionRegistry sessions,
     IChannelScheduleRequests channelRequests,
+    IEventBus events,
     ILogger<ItemPurger> logger,
     TimeProvider time) : IItemPurger
 {
@@ -119,6 +123,7 @@ public sealed partial class ItemPurger(
         sessions.ApplyEnded(db.SessionEndings.Drain());
         await RequestChannelRebuildsAsync(db).ConfigureAwait(false);
         images.Delete(paths);
+        events.Publish(new ItemPurged(batch.ItemIds, libraryId));
         return new PurgeResult(null, counters);
     }
 
@@ -175,6 +180,7 @@ public sealed partial class ItemPurger(
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 sessions.ApplyEnded(db.SessionEndings.Drain());
                 await RequestChannelRebuildsAsync(db).ConfigureAwait(false);
+                events.Publish(new LibraryDeleted(libraryId));
                 progress(1d);
                 return new PurgeResult(null, counters);
             }
@@ -185,6 +191,7 @@ public sealed partial class ItemPurger(
             sessions.ApplyEnded(db.SessionEndings.Drain());
             await RequestChannelRebuildsAsync(db).ConfigureAwait(false);
             images.Delete(paths);
+            events.Publish(new ItemPurged(ids, libraryId));
             deleted += ids.Count;
             progress(total == 0 ? 1d : Math.Min(0.99, (double)deleted / total));
         }

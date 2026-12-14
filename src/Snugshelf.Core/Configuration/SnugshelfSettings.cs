@@ -28,6 +28,7 @@ public sealed class SnugshelfSettings
     public SmtpSettings Smtp { get; set; } = new();
     public AuditSettings Audit { get; set; } = new();
     public LoggingSettings Logging { get; set; } = new();
+    public AddonsSettings Addons { get; set; } = new();
 }
 
 public sealed class HttpSettings
@@ -104,6 +105,12 @@ public sealed class ServerSettings
 {
     /// <summary>IANA-Name. Leer heißt: aus <c>TZ</c>, sonst UTC.</summary>
     public string? TimeZone { get; set; }
+
+    /// <summary>
+    /// Whether an admin may restart the server through <c>POST /admin/restart</c> (ADDONS.md 10); the container's restart
+    /// policy must bring it back (DEPLOYMENT).
+    /// </summary>
+    public bool AllowRestart { get; set; } = true;
 }
 
 public sealed class AuthSettings
@@ -229,6 +236,19 @@ public sealed class BackupSettings
     public int KeepCount { get; set; } = 14;
     public string Path { get; set; } = "/config/backups";
     public string? Passphrase { get; set; }
+}
+
+/// <summary>
+/// Addon host settings (ADDONS.md 6.2). The addons' own settings live below <c>Addons:&lt;addonId&gt;:&lt;name&gt;</c> and are
+/// read by the addon loader, not bound here.
+/// </summary>
+public sealed class AddonsSettings
+{
+    public const int MinStoreLimitMiB = 1;
+    public const int MaxStoreLimitMiB = 1_048_576;
+
+    /// <summary>Total size of one addon's store values in MiB (characters of the stored JSON).</summary>
+    public int StoreLimitMiB { get; set; } = 512;
 }
 
 public sealed class MetricsSettings

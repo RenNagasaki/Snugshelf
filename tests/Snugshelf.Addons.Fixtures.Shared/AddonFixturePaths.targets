@@ -1,0 +1,26 @@
+<Project>
+  <!-- Writes AddonFixturePaths.g.cs: one constant per ProjectReference with AddonFixture="<Name>" metadata, holding the
+       fixture's output folder (with a trailing separator), which tests copy as /config/addons/<id>/<version>/.
+       Namespace: $(AddonFixturePathsNamespace), default <RootNamespace>.Addons. -->
+  <Target Name="WriteAddonFixturePaths" BeforeTargets="CoreCompile" DependsOnTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <AddonFixturePathsNamespace Condition="'$(AddonFixturePathsNamespace)' == ''">$(RootNamespace).Addons</AddonFixturePathsNamespace>
+      <_AddonFixturePathsFile>$(IntermediateOutputPath)AddonFixturePaths.g.cs</_AddonFixturePathsFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_AddonFixtureProject Include="@(ProjectReference)" Condition="'%(ProjectReference.AddonFixture)' != ''" />
+    </ItemGroup>
+    <MSBuild Projects="@(_AddonFixtureProject)" Targets="GetTargetPath" BuildInParallel="$(BuildInParallel)">
+      <Output TaskParameter="TargetOutputs" ItemName="_AddonFixtureTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <_AddonFixturePathLine Include="@(_AddonFixtureTargetPath->'    public const string %(AddonFixture) = @&quot;%(RootDir)%(Directory)&quot;%3B')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_AddonFixturePathsFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// &lt;auto-generated /&gt;;namespace $(AddonFixturePathsNamespace)%3B;internal static class AddonFixturePaths;{;@(_AddonFixturePathLine);}" />
+    <ItemGroup>
+      <Compile Include="$(_AddonFixturePathsFile)" />
+      <FileWrites Include="$(_AddonFixturePathsFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

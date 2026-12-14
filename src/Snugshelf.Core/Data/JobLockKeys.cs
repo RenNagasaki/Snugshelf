@@ -53,10 +53,58 @@ public static class JobLockKeys
     public static string ArrRequest(DiscoverKind kind, string tmdbId) =>
         ArrRequestPrefix + (kind == DiscoverKind.Movie ? "movie" : "show") + ":" + tmdbId;
 
+    private const string AddonPrefix = "addon:";
+
+    /// <summary>Lowest rank of the addon band (ADDONS.md 3), above every core rank.</summary>
+    public const int AddonRankMin = 100;
+
+    /// <summary>Highest rank of the addon band.</summary>
+    public const int AddonRankMax = 199;
+
+    /// <summary>
+    /// Key of an addon lock: <c>addon:&lt;rank&gt;:&lt;addonId&gt;:&lt;name&gt;[:&lt;suffix&gt;]</c>. The rank travels in the
+    /// key, so <see cref="Rank"/> needs no registry; <c>InProcessJobLock</c> checks name and rank against
+    /// <see cref="IAddonLockCatalog"/>.
+    /// </summary>
+    public static string Addon(int rank, string addonId, string name, string? suffix = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(rank, AddonRankMin);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rank, AddonRankMax);
+        ArgumentException.ThrowIfNullOrEmpty(addonId);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        if (addonId.Contains(':', StringComparison.Ordinal) || name.Contains(':', StringComparison.Ordinal))
+            throw new ArgumentException("Addon id and lock name must not contain ':'.", nameof(name));
+        var key = AddonPrefix + rank.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + addonId + ":" + name;
+        return suffix is null ? key : key + ":" + suffix;
+    }
+
+    /// <summary>
+    /// Reads an addon key built by <see cref="Addon"/>. <c>false</c> for a key without the <c>addon:</c> prefix; a key
+    /// with the prefix but without rank, id or name, or with a rank outside 100..199, is a programming error.
+    /// </summary>
+    public static bool TryParseAddon(string key, out int rank, out string addonId, out string name)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        rank = 0;
+        addonId = name = string.Empty;
+        if (!key.StartsWith(AddonPrefix, StringComparison.Ordinal))
+            return false;
+        var parts = key.Split(':', 5);
+        if (parts.Length < 4 || parts[2].Length == 0 || parts[3].Length == 0
+            || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out rank)
+            || rank < AddonRankMin || rank > AddonRankMax)
+            throw new ArgumentException($"Addon lock key '{key}' is not 'addon:<rank 100..199>:<addonId>:<name>[:<suffix>]'.", nameof(key));
+        addonId = parts[2];
+        name = parts[3];
+        return true;
+    }
+
     /// <summary>Rang eines Schlüssels. Unbekannte Schlüssel sind ein Programmierfehler.</summary>
     public static int Rank(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (TryParseAddon(key, out var addonRank, out _, out _))
+            return addonRank;
         return key switch
         {
             Backup => 10,
@@ -80,6 +128,23 @@ public static class JobLockKeys
         var byRank = Rank(a).CompareTo(Rank(b));
         return byRank != 0 ? byRank : string.CompareOrdinal(a, b);
     }
+}
+
+/// <summary>
+/// Lock names and ranks addons registered in this host instance (ADDONS.md 3). <c>InProcessJobLock</c> refuses an
+/// <c>addon:</c> key whose name and rank are not registered. Without addons <see cref="EmptyAddonLockCatalog"/>.
+/// </summary>
+public interface IAddonLockCatalog
+{
+    bool IsRegistered(string addonId, string name, int rank);
+}
+
+/// <summary>The catalog of a host without addons: no addon lock is registered.</summary>
+public sealed class EmptyAddonLockCatalog : IAddonLockCatalog
+{
+    public static EmptyAddonLockCatalog Instance { get; } = new();
+
+    public bool IsRegistered(string addonId, string name, int rank) => false;
 }
 
 public static class JobLockExtensions
