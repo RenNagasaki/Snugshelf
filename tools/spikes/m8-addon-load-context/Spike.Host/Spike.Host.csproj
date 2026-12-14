@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Spike.Addons.Abstractions/Spike.Addons.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Snugshelf.Data/Snugshelf.Data.csproj" />
+    <ProjectReference Include="../../../../src/Snugshelf.Data.Sqlite/Snugshelf.Data.Sqlite.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+  </ItemGroup>
+</Project>

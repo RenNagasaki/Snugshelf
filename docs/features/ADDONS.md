@@ -149,6 +149,35 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   framework, `Snugshelf.Addons.Abstractions`, `Microsoft.Extensions.*` abstractions and `System.Text.Json`. Everything
   else resolves privately per addon, so two addons may carry different versions of a library. A spike (M8, before the
   loader) proves this with a conflicting package version.
+- **Spike result (2026-12-14, `tools/spikes/m8-addon-load-context.md`): every claim above holds on .NET 10.** With a
+  stand-in abstractions assembly, an `AssemblyLoadContext` per addon and an `AssemblyDependencyResolver` on the
+  addon's main dll, one addon ran Newtonsoft.Json 12.0.0.0 and another its own 13.0.0.0 next to the host's 13.0.0.0;
+  the contract types stayed the host's (one abstractions instance). An addon built against Microsoft.Extensions 9.0.0
+  ran on the host's 10.0.0.0 with `IOptions<T>` and `JsonSerializerOptions` keeping their type identity. Two addons
+  read items through a query interface implemented by the host with `VisibleItemsFor` on `SnugshelfDbContext`, and no
+  EF or `Snugshelf.Data` type crossed the contract (transitive reference scan, public signature scan, load log; a
+  leaky fixture was caught). Consequences for the loader plan:
+  - The shared list is a fixed name list, measured: `Snugshelf.Addons.Abstractions`,
+    `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Options`,
+    `Microsoft.Extensions.Primitives`, `Microsoft.Extensions.Logging.Abstractions` (listed, not exercised) and
+    `System.Text.Json`, plus the framework. Options and Primitives are not named `*.Abstractions` but carry contract
+    types (`IOptions<T>`, `StringValues`), so "`Microsoft.Extensions.*` abstractions" means this list.
+  - Without its own context an addon silently gets the host's higher version of a private library (12.0.0.0 reference,
+    13.0.0.0 loaded, no error), so the own context is mandatory for every addon, first-party included.
+  - Shared assemblies unify upward (9.0 reference, 10.0 loaded); a newer reference than the host's fails (next item,
+    measured for the abstractions assembly). So `Snugshelf.Addons.Abstractions` declares the lowest supported
+    Microsoft.Extensions version, never the server's current one, so addons built against it run on newer servers.
+  - An addon built against a newer shared assembly than the host carries fails when its types load
+    (`ReflectionTypeLoadException` with a `FileNotFoundException` for the requested version), before `Configure`, and
+    leaves the other addons intact, but the error names neither the addon nor the version gap in a readable way (the
+    requested version is only inside the exception's file name). Measured for the abstractions
+    assembly; for `Microsoft.Extensions.*` it is a conclusion from the same default-context rule. The loader plan
+    decides whether a load check compares the addon's referenced shared versions (assembly metadata) with the host's
+    and refuses with a readable reason.
+  - Each addon loads its own copy of a private library even when the host has the same version (measured with
+    Newtonsoft.Json; memory per addon).
+  - The scan shape (transitive metadata references, public signatures, load log, with a leaky fixture as negative
+    control) is the template for the architecture test of section 11.
 - Load checks, in order: manifest valid, id unique, contract range, `minServerVersion`, license, signature state
   (section 7), store schema (section 6.2), `Configure` without exception, no collision (section 3). A failing check
   marks the addon `failed` with the reason in the core table `AddonState`, raises an admin notice and the server starts
