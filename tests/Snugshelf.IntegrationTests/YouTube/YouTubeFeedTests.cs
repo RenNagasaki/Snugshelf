@@ -87,7 +87,7 @@ public sealed class YouTubeFeedTests(PostgresFixture postgres)
         Assert.Equal(["AAAAAAAAAA1", "AAAAAAAAAA9"], await VideoIdsAsync(host));
         await using var check = await host.ContextAsync();
         var rows = await check.UserNotifications.AsNoTracking().ToListAsync(Ct);
-        Assert.Equal([both, one], rows.Select(r => r.UserId).Order());
+        Assert.Equal(new[] { both, one }.Order(), rows.Select(r => r.UserId).Order());
         Assert.All(rows, r => Assert.Equal((NotificationKinds.YouTubeVideo, "yt:AAAAAAAAAA9", (Guid?)library.Id), (r.Kind, r.DedupeKey, r.TargetLibraryId)));
         Assert.All(rows, r => Assert.Equal("""{"videoId":"AAAAAAAAAA9","channelId":"UCaaaaaaaaaaaaaaaaaaaaaa"}""", r.PayloadJson));
         Assert.Equal(("Werkstatt neu", "Regal bauen (neu)"),
