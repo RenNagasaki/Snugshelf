@@ -136,7 +136,7 @@ async function play(medium: Medium, mode: Mode): Promise<Decided> {
   expect(response.status(), await response.text()).toBe(200);
   const decision = (await response.json()) as Decided;
   expect(decision.mode).toBe(mode);
-  const label = { directPlay: 'Direct Play', remux: 'Remux', transcode: 'Transcode' }[mode];
+  const label = { directPlay: 'original file', remux: 'full quality, repackaged', transcode: 'converted' }[mode];
   await expect(page.locator('.player-mode')).toContainText(`Playback: ${label}`);
   // Autoplay mit Ton darf scheitern (Player ohne `muted`): stumm schalten und starten, das erlaubt jeder Browser.
   await video(medium).evaluate(async (v: HTMLVideoElement) => {
