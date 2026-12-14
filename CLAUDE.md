@@ -41,13 +41,17 @@ As of: 2026-12-14
 | `tests/Snugshelf.LibraryTypes.Video.Tests` | Unit tests of the video library types | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Abstractions.Tests` | Baseline tests of the addon contract (lock file, version, references) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Server.Tests` | Unit tests of the host | `tests/CLAUDE.md` |
-| `tests/Snugshelf.Addons.Fixtures.*` | Fixture addons (`Full`, `Old`, `New`, `Throws`, `Future`, `Leaky`) and their shared props in `.Shared`; built and loaded by the addon tests, no tests themselves | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.Full` | Fixture addon: one contribution of every registry, endpoints the addon tests drive | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.Old` | Fixture addon: conflict library Humanizer.Core 2.8.26 (load-context test) | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.New` | Fixture addon: conflict library Humanizer.Core 2.14.1 (load-context test) | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.Throws` | Fixture addon: `Configure` throws (load refusal) | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.Future` | Fixture addon: built against Microsoft.Extensions.Options 11.0.0 (shared assembly check) | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.Leaky` | Fixture addon referencing `Snugshelf.Data`, negative control of the architecture test, never loaded | `tests/CLAUDE.md` |
 
 ## Commands
 
 - `node .claude/verify.js`: the one check (build without warnings, web checks, migrations check, all .NET tests, Playwright E2E); `VERIFY_LEVEL=quick` skips `Snugshelf.IntegrationTests` and E2E. Needs Docker (exit 3 without it). Details: `tests/CLAUDE.md`.
-- .NET tests run on Microsoft.Testing.Platform only: `dotnet test --solution Snugshelf.slnx` (`--project <path>` for one).
-- Web (`cd web`): `npm run lint`, `typecheck`, `test`, `build`, `api:check`, `e2e`.
+- .NET tests run on Microsoft.Testing.Platform only: `dotnet test --solution Snugshelf.slnx` (`--project <path>` for one). Web (`cd web`): `npm run lint`, `typecheck`, `test`, `build`, `api:check`, `e2e`.
 - Model change: `tools/add-migration.sh <Name>` (both providers); scripts and CI: `tools/CLAUDE.md`.
 - Qualified CI (2026-12-01): the origin/main pipeline replaces the local full run, locally `VERIFY_LEVEL=quick` is enough (verify-guard denies a local full run). It holds because every `verify.js` full step has a CI job, the backend skips only on a green record of exactly these backend files, and every mirror/publish/deploy job needs the whole test chain (`tools/verify/ci-rules.test.mjs`; mapping in `docs/DEPLOYMENT.md` "Coverage of the full check").
 
@@ -56,10 +60,8 @@ ci-verify: full
 ## Conventions
 
 - Core rules (API-first, D16 product not homelab, names D5, IDs not paths, both DB providers): `src/CLAUDE.md`, read before any feature work.
-- Live TV (M6): `docs/features/LIVE_TV.md` "Contracts for wave 0" (with D136 "Wave 0 decisions") is binding for every M6 plan; read it before touching channels, schedules, fillers, clips, chapters or live sessions.
-- Server-driven views and addons (M8): `docs/features/VIEWS.md` and `docs/features/ADDONS.md` (D159) are binding for every M8 plan and every client; read them before touching views, the catalogue, the addon contract or the neutral tables.
-- UI texts in German and English, wording per `docs/sprache.md`; every new string in every locale under `web/src/i18n/locales/`.
-- English in every file; `<name>_DE.md` files are German snapshots of 2026-11-30, the English file is the source.
+- Live TV (M6): `docs/features/LIVE_TV.md` "Contracts for wave 0" (with D136 "Wave 0 decisions") is binding for every M6 plan; read it before touching channels, schedules, fillers, clips, chapters or live sessions. Server-driven views and addons (M8): `docs/features/VIEWS.md` and `docs/features/ADDONS.md` (D159) are binding for every M8 plan and every client; read them before touching views, the catalogue, the addon contract or the neutral tables.
+- UI texts in German and English, wording per `docs/sprache.md`; every new string in every locale under `web/src/i18n/locales/`. English in every file; `<name>_DE.md` files are German snapshots of 2026-11-30, the English file is the source.
 - Release check: every green `main` goes live via `:edge`; git-guard reports the test plan status for tags, migrations (after going live only reversible by a restore), `Dockerfile` and `.gitlab-ci.yml` (`publish:edge`, `deploy:trigger`).
 
 release-check: testplan=docs/release/TESTPLAN.md live=src/Snugshelf.Data.*/Migrations/*.cs,Dockerfile,.gitlab-ci.yml
