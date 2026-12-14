@@ -14,7 +14,10 @@ Product decisions: D135 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md); milesto
 - **Schedule:** ErsatzTV-style semantics. Blocks per weekday and time of day hold ordered entries. Each entry has a
   source, an order and a play mode. Positions per source persist across rounds. Round start times are optional.
   The schedule is deterministic for a channel seed.
-- **Fillers:** come from the new library type `clips`. Filler roles are pre-, mid- and post-roll, tail padding,
+- **Fillers:** come from the new library type `clips` (since D159 part of the first-party addon `snugshelf.video`;
+  Live TV asks the capability "filler-capable kinds", and while that addon is disabled channels run without fillers
+  with an admin notice, [ADDONS.md](ADDONS.md) section 9.2). The guide, the channel list and the editors for channel
+  owners are server-driven views ([VIEWS.md](VIEWS.md) section 8.2). Filler roles are pre-, mid- and post-roll, tail padding,
   fallback and channel ident. A channel can also have a logo overlay.
 - **Playback:** two modes, chosen per server default and overridable per channel. Client stitching plays normal
   sessions one after another. Live HLS is one shared FFmpeg stream per channel and profile.

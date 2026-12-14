@@ -323,3 +323,19 @@ ClipTag (ItemId, Tag, Source=Folder|Manual)   key (ItemId, Tag), index Tag, `Ite
 **Progress is generic.** For time-based media `PositionTicks` counts, for books and comics a `Locator` (page or EPUB CFI). So the same pair of endpoints fits every type.
 
 **IDs:** GUIDv7 (sortable by time). Exception (M6, D136): `ChannelProgram.Id` and `MediaChapter.Id` are `long` identity (cache tables with ordered inserts). This is good for pagination and delta sync.
+
+## Addons and neutral tables (D159, target of M8)
+
+Target design, carried out by the M8 refactor plan with migrations for both providers; until then the tables above
+apply. Binding text: [ADDONS.md](ADDONS.md) section 6.
+
+- **New core tables:** `ClientCatalogue` (catalogue hash, document, `CreatedAt`, `LastUsedAt`; no user reference,
+  housekeeping removes entries unused for 180 days), `AddonState` (addon id, installed and pending version, enabled,
+  status, reason, trusted key, installed by), `AddonData` (addon store: addon id, scope, scope ids, key, JSON value,
+  `UpdatedAt`, `Version`; purge, merge, user deletion and export follow the scope).
+- **Module tables become neutral tables:** `ArrInstance` -> `ExternalService`, `ArrRequestTarget` ->
+  `ExternalServiceTarget`, `ArrLibraryEntry` -> `ExternalHolding`, `ArrUnmonitorPending` -> `ExternalPendingAction`,
+  the YouTube tables -> `FeedSource`, `FeedFollow`, `FeedEntry`, `FeedEntryState`; TMDB title ids of `MediaRequest`,
+  `WatchlistWish` and `Recommendation` -> catalogue ids; `ItemKind` -> kind strings registered by library types;
+  module columns of `ServerSettings` move into the addon store. The import tables stay as they are.
+- New tables of addons never exist: addons store only in core structures and `AddonData` (no addon migrations).

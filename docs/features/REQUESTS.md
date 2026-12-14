@@ -236,7 +236,13 @@ arrives (App Store review, guideline 5.2.3):
 | request status `Declined` | declined |
 | request status `Failed` | failed, with a generic text instead of `failureCode` |
 
-The API is unchanged: it keeps `downloading`, the progress and the *arr details; the app maps the values itself. The
+**Store policy on the server (D159 (7)):** the app does not map these values itself. It reports store policy `apple`
+in its catalogue, and the server applies the table above to every view document and to every raw operation called
+with that catalogue hash (`Snugshelf-Catalogue`): `progress`, `failureCode` and every request target
+field `null`, quality state `downloading`/`partial` sent as `requested`/`available`, the request `status` value kept
+with the D147 text in `labels.status`, no text naming Sonarr, Radarr or "*arr" or saying "download" ([VIEWS.md](VIEWS.md) section 6.4). An admin
+in the app gets the user view of requests. Without the header the API is unchanged: it keeps `downloading`, the
+progress and the *arr details. The
 WebUI shows `downloading` as "being added" ("Wird hinzugefügt"), never as "downloading".
 
 ## Release consequence

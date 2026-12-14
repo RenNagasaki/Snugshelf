@@ -16,6 +16,10 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 
 ## Limits
 
+- **Server-localized texts (D159):** view documents, labels of typed values and problem `detail` are written by the
+  server and follow this file like the WebUI texts. Addon translations follow it too; first-party addon texts are
+  checked by the same tests, third-party addons are asked to follow it in the addon documentation.
+
 - **Administration (admin area) is worded technically.** There it says `Bibliothek`, `Scan`, `Metadaten`, `Aufgabe`,
   `Verwaltung`. The shelf imagery applies only in the interface for users (home page, shelves, detail pages, lists).
 - Technical and security terms stay literal: `Transcoding`, `Netzwerk`, `Port`, `HTTPS`, `Passwort`, `Zwei-Faktor`, `Audio`,

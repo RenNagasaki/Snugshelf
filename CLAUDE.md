@@ -1,7 +1,7 @@
 # CLAUDE.md: Snugshelf
 <!-- developer-index: v1 -->
 
-As of: 2026-12-12
+As of: 2026-12-14
 
 - Product: self-hosted media server with WebUI (alternative to Plex), one type per library, phase 1 movies and series; API-first, deletion rules with exceptions, built-in import of the watch history; license AGPL-3.0 (`LICENSE.md`).
 - Users: operators who run the Docker image and the people they invite (admins, users, guests); later native apps via `/api/v1`.
@@ -54,6 +54,7 @@ ci-verify: full
 
 - Core rules (API-first, D16 product not homelab, names D5, IDs not paths, both DB providers): `src/CLAUDE.md`, read before any feature work.
 - Live TV (M6): `docs/features/LIVE_TV.md` "Contracts for wave 0" (with D136 "Wave 0 decisions") is binding for every M6 plan; read it before touching channels, schedules, fillers, clips, chapters or live sessions.
+- Server-driven views and addons (M8): `docs/features/VIEWS.md` and `docs/features/ADDONS.md` (D159) are binding for every M8 plan and every client; read them before touching views, the catalogue, the addon contract or the neutral tables.
 - UI texts in German and English, wording per `docs/sprache.md`; every new string in every locale under `web/src/i18n/locales/`.
 - English in every file; `<name>_DE.md` files are German snapshots of 2026-11-30, the English file is the source.
 - Release check: every green `main` goes live via `:edge`; git-guard reports the test plan status for tags, migrations (after going live only reversible by a restore), `Dockerfile` and `.gitlab-ci.yml` (`publish:edge`, `deploy:trigger`).
