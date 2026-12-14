@@ -174,7 +174,7 @@ describe('Admin „Aktivität“', () => {
     renderWith(fetch, <AdminDashboardPage />, listeners);
     expect(await screen.findByRole('rowheader', { name: 'Show · S01E02 · Pilot' })).toBeDefined();
     expect(screen.getByText('bob (remote)')).toBeDefined();
-    expect(screen.getByText('Transcode (Subtitles burned in)')).toBeDefined();
+    expect(screen.getByText('Transcode (subtitles drawn into the picture)')).toBeDefined();
     expect(screen.getByText('1:02:03')).toBeDefined();
     expect(await screen.findByText('not run yet')).toBeDefined();
     rows = [];

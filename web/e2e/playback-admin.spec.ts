@@ -119,7 +119,7 @@ test('Aktivität: leer, mit einer Session, Stoppen per DELETE', async () => {
   await page.reload();
   const row = page.getByRole('row', { name: /Player Show · S01E01 · Pilot/ });
   await expect(row).toBeVisible();
-  await expect(row).toContainText('Transcode (Video codec not supported)');
+  await expect(row).toContainText("Transcode (this device can't play the video format)");
   await expect(row).toContainText('10:00 (paused)');
   await expect(row).toContainText('libx264');
   await expectNoAxeViolations(page);

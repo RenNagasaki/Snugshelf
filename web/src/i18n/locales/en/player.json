@@ -24,21 +24,21 @@
   },
   "playback": {
     "reasons": {
-      "container_unsupported": "Container not supported",
-      "video_codec_unsupported": "Video codec not supported",
-      "audio_codec_unsupported": "Audio codec not supported",
-      "audio_channels_exceeded": "Too many audio channels",
-      "bitrate_exceeded": "Bitrate too high",
-      "remote_bitrate_limit": "Bitrate limit for remote playback",
-      "resolution_exceeded": "Resolution too high",
-      "max_quality": "Quality limit from the preferences",
-      "subtitle_burn_in": "Subtitles burned in",
-      "hdr_tonemap": "HDR converted to SDR",
-      "unknown_codec": "Unknown codec",
-      "multi_part": "Movie made of several files",
-      "parts_differ": "Parts of the movie encoded differently",
-      "audio_track_not_default": "Audio track other than the default",
-      "client_decode_error": "The device could not decode the video"
+      "container_unsupported": "this device can't play the file format directly",
+      "video_codec_unsupported": "this device can't play the video format",
+      "audio_codec_unsupported": "this device can't play the audio format",
+      "audio_channels_exceeded": "more audio channels than the device supports",
+      "bitrate_exceeded": "data rate too high for the device",
+      "remote_bitrate_limit": "data rate limited away from home",
+      "resolution_exceeded": "resolution too high for the device",
+      "max_quality": "quality limited in your preferences",
+      "subtitle_burn_in": "subtitles drawn into the picture",
+      "hdr_tonemap": "HDR adjusted to the display",
+      "unknown_codec": "unknown file format",
+      "multi_part": "movie made of several files",
+      "parts_differ": "parts of the movie have different formats",
+      "audio_track_not_default": "different audio track chosen",
+      "client_decode_error": "the device couldn't play the video"
     }
   },
   "player": {
@@ -49,9 +49,9 @@
     "retry": "Try again",
     "mode": "Playback: {{mode}}",
     "modes": {
-      "directPlay": "Direct Play",
-      "remux": "Remux",
-      "transcode": "Transcode",
+      "directPlay": "original file",
+      "remux": "full quality, repackaged",
+      "transcode": "converted",
       "live": "Live"
     },
     "status": {

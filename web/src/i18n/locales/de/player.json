@@ -24,21 +24,21 @@
   },
   "playback": {
     "reasons": {
-      "container_unsupported": "Container nicht unterstützt",
-      "video_codec_unsupported": "Video-Codec nicht unterstützt",
-      "audio_codec_unsupported": "Audio-Codec nicht unterstützt",
-      "audio_channels_exceeded": "Zu viele Audiokanäle",
-      "bitrate_exceeded": "Bitrate zu hoch",
-      "remote_bitrate_limit": "Bitrate-Grenze für Wiedergabe von außen",
-      "resolution_exceeded": "Auflösung zu hoch",
-      "max_quality": "Qualitätsgrenze aus den Einstellungen",
-      "subtitle_burn_in": "Untertitel eingebrannt",
-      "hdr_tonemap": "HDR in SDR umgewandelt",
-      "unknown_codec": "Unbekannter Codec",
-      "multi_part": "Film aus mehreren Dateien",
-      "parts_differ": "Teile des Films unterschiedlich kodiert",
-      "audio_track_not_default": "Andere Audiospur als die Standardspur",
-      "client_decode_error": "Das Gerät konnte das Video nicht dekodieren"
+      "container_unsupported": "Dateiformat spielt dieses Gerät nicht direkt ab",
+      "video_codec_unsupported": "Gerät kann das Videoformat nicht abspielen",
+      "audio_codec_unsupported": "Gerät kann das Audioformat nicht abspielen",
+      "audio_channels_exceeded": "mehr Audiokanäle, als das Gerät kann",
+      "bitrate_exceeded": "Datenrate zu hoch für das Gerät",
+      "remote_bitrate_limit": "Datenrate unterwegs begrenzt",
+      "resolution_exceeded": "Auflösung zu hoch für das Gerät",
+      "max_quality": "Qualität in deinen Einstellungen begrenzt",
+      "subtitle_burn_in": "Untertitel ins Bild eingefügt",
+      "hdr_tonemap": "HDR an das Display angepasst",
+      "unknown_codec": "Format der Datei unbekannt",
+      "multi_part": "Film besteht aus mehreren Dateien",
+      "parts_differ": "Teile des Films haben verschiedene Formate",
+      "audio_track_not_default": "andere Audiospur gewählt",
+      "client_decode_error": "Gerät konnte das Video nicht abspielen"
     }
   },
   "player": {
@@ -49,9 +49,9 @@
     "retry": "Erneut versuchen",
     "mode": "Wiedergabe: {{mode}}",
     "modes": {
-      "directPlay": "Direct Play",
-      "remux": "Remux",
-      "transcode": "Transcode",
+      "directPlay": "Originaldatei",
+      "remux": "volle Qualität, neu verpackt",
+      "transcode": "umgewandelt",
       "live": "Live"
     },
     "status": {

@@ -244,7 +244,7 @@ describe('PlayAction und PlayerPage', () => {
     expect(back.getAttribute('href')).toBe('/item/item-1');
     expect([back.className, back.textContent, back.getAttribute('data-tip'), back.getAttribute('data-tip-pos'), back.hasAttribute('title')]).toEqual(['icon-button player-icon player-back', '', 'Back to details', 'below', false]);
     expect(back.querySelector('path')?.getAttribute('d')).toBe(iconPaths.back);
-    await screen.findByText('Playback: Direct Play');
+    await screen.findByText('Playback: original file');
     const decide = calls.find((c) => c.path === '/api/v1/playback/decide')?.body as Record<string, unknown>;
     expect(decide.itemId).toBe('item-1');
     expect(decide.uiLanguage).toBe('en');
@@ -296,7 +296,7 @@ describe('PlayAction und PlayerPage', () => {
     const base = services(fetch, signedIn);
     const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
     renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={() => Promise.reject(new Error('no hls.js in jsdom'))} />);
-    await screen.findByText('Playback: Direct Play');
+    await screen.findByText('Playback: original file');
     const video = document.querySelector('video');
     if (video === null) throw new Error('no video');
     video.currentTime = 42;
@@ -423,7 +423,7 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     renderPlayer(item('movie'));
     const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
     // Nach dem Laden versucht die Engine selbst zu starten (Autoplay), gezählt wird ab da.
-    await screen.findByText('Playback: Direct Play');
+    await screen.findByText('Playback: original file');
     await waitFor(() => {
       expect(play).toHaveBeenCalled();
     });
@@ -562,7 +562,7 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
     try {
       renderPlayer(item('movie'));
       const stage = await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
-      await screen.findByText('Playback: Direct Play');
+      await screen.findByText('Playback: original file');
       const track = await waitFor(() => {
         const found = document.querySelector('track');
         expect(found).not.toBeNull();
@@ -599,7 +599,7 @@ describe('Bedienung und Ansichten des Players (Designvorlage „Player“)', () 
   it('Film ohne Playlist: kein Knopf für den nächsten Titel, kein „Up next“', async () => {
     renderPlayer(item('movie'));
     await screen.findByRole('region', { name: 'Player: Big Buck Bunny' });
-    await screen.findByText('Playback: Direct Play');
+    await screen.findByText('Playback: original file');
     expect(screen.queryByRole('button', { name: /^Up next/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Season|Playlist)$/ })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
@@ -776,7 +776,7 @@ describe('Regal-Knöpfe und Qualität im Player (Designvorlage „Player“)', (
     fireEvent.change(select, { target: { value: '480p' } });
     expect((await screen.findByRole('alert')).textContent).toContain('playback limit');
     expect(screen.getByRole('button', { name: 'Quality: Original' })).toBeDefined();
-    expect(screen.getByText('Playback: Direct Play')).toBeDefined();
+    expect(screen.getByText('Playback: original file')).toBeDefined();
   });
 });
 
