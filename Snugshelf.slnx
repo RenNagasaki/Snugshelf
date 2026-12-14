@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
     <Project Path="src/Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
     <Project Path="src/Snugshelf.Core/Snugshelf.Core.csproj" />
     <Project Path="src/Snugshelf.Data.Postgres/Snugshelf.Data.Postgres.csproj" />
@@ -14,6 +15,7 @@
     <Project Path="src/Snugshelf.Streaming/Snugshelf.Streaming.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Snugshelf.Addons.Abstractions.Tests/Snugshelf.Addons.Abstractions.Tests.csproj" />
     <Project Path="tests/Snugshelf.ArchitectureTests/Snugshelf.ArchitectureTests.csproj" />
     <Project Path="tests/Snugshelf.Cleanup.Tests/Snugshelf.Cleanup.Tests.csproj" />
     <Project Path="tests/Snugshelf.Core.Tests/Snugshelf.Core.Tests.csproj" />

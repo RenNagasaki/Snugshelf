@@ -55,6 +55,7 @@ public static class CoreUserDeletionSteps
         new Playlists.WatchlistWishUserDeletionStep(),
         new Requests.RequestUserDeletionStep(),
         new SocialUserDeletionStep(),
+        new Addons.AddonUserDeletionStep(),
     ];
 
     /// <summary>

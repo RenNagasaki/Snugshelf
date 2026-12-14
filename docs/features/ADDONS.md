@@ -56,6 +56,11 @@ sources, metadata export.
   helper with the addon's code prefix, the image result helper that applies the ETag rule.
 - Never exposed: `SnugshelfDbContext` and any EF Core type, raw SQL, host internals (auth services, key material,
   session registry, the backup), other addons' services.
+- Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
+  by the server views code; the rest of the assembly is the addon contract. The assembly carries its own version
+  (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
+  `Snugshelf.Addons.Abstractions.Tests`; an architecture test keeps EF Core, ASP.NET Core, the providers and every
+  `Snugshelf.*` project out of it.
 - **Compatibility:** an addon names the contract range it was built against (`>=1.3 <2`). The server provides one
   contract version; an addon outside the range is not loaded (section 4.2). Minor versions only add; a major version
   is a break and the server supports the previous major for at least 12 months (like the view format, VIEWS.md 7.1).
@@ -183,8 +188,15 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   marks the addon `failed` with the reason in the core table `AddonState`, raises an admin notice and the server starts
   without it. A first-party addon that fails stops the start only when a core feature cannot run without it; none can
   (section 9.2).
-- `AddonState` (core table): addon id, installed version, pending version, enabled, status (`loaded`, `failed`,
-  `disabled`, `missing`), reason, trusted publisher key, installed by, timestamps. Both providers, part of the backup.
+- `AddonState` (core table, since the M8 wave 1 schema step, D160): addon id, installed version, pending version,
+  enabled, status (`loaded`, `failed`, `disabled`, `missing`), reason, trusted publisher key, installed by, the schema
+  version of the stored `AddonData` (`StoreSchemaVersion`, section 6.2), display data of the last loaded manifest
+  (`names`, publisher, license, so a missing addon still shows its name), timestamps. Both providers, part of the
+  backup.
+- **Load source in M8 wave 1 (D160):** an addon with an `AddonState` row loads from `/config/addons/<id>/<version>/`
+  (the extracted layout of section 7.3, `<version>` = `InstalledVersion`); a folder without a row is ignored and raises
+  an admin notice. The signature state check is an interface the installation plan fills; until then a row counts as
+  confirmed.
 
 ### 4.3 Enable, disable, remove
 
@@ -251,7 +263,8 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 (default 512) in total; a write over the limit fails with a problem the addon passes on.
 
 - **Purge:** rows with an item scope of a purged item are deleted in the purge transaction; library scope rows with the
-  library.
+  library. The item and library references cascade as well (D160), so an addon store write racing a purge or merge
+  never fails the job; a write for an item that is already gone fails for the addon.
 - **Merge:** per key the addon declares `keep-target`, `keep-newer` or `custom` (its merge participant decides inside
   the merge transaction); default `keep-target`.
 - **User deletion and export:** user-scoped rows are deleted with the user and exported in the addon's export part.

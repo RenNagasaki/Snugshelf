@@ -136,6 +136,9 @@ public static class ItemPurgeServices
         services.AddSingleton<IItemMergeParticipant, ReviewMergeParticipant>();
         services.AddSingleton<IItemMergeParticipant, CollectionMergeParticipant>();
         services.AddSingleton<IItemPurgeParticipant, Libraries.LibraryRowsPurgeParticipant>();
+        // Addon store (D160): item and library rows of purged items, keep-target on merge.
+        services.AddSingleton<IItemPurgeParticipant, Addons.AddonDataPurgeParticipant>();
+        services.AddSingleton<IItemMergeParticipant, Addons.AddonDataMergeParticipant>();
         services.AddSingleton<Export.IUserExportPart, Export.ReviewExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.RecommendationExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.NotificationExportPart>();

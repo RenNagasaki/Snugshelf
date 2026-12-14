@@ -73,6 +73,12 @@ public sealed class User : Entity, IVersioned
     /// </summary>
     public string? SidebarOrder { get; set; }
 
+    /// <summary>
+    /// Own sections (shelves) as JSON (VIEWS.md 8.3 <c>settings/sections</c>), <c>null</c> = none; format and checks
+    /// belong to the server views code.
+    /// </summary>
+    public string? Sections { get; set; }
+
     /// <summary>Home carousel shows a seeded random selection instead of the newest titles (D152, API <c>homeCarousel.mode</c>).</summary>
     public bool HomeCarouselRandom { get; set; }
 

@@ -22,6 +22,13 @@
     <!-- Transitive pin via JsonWebTokens: 10.0.0 to 10.0.15 carry GHSA-jhxf-6qff-p2jg (NU1903). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
+  <ItemGroup Label="Addons">
+    <!-- Track the version EF Core and ASP.NET resolve (transitive pinning). Snugshelf.Addons.Abstractions requests the
+         contract baseline 10.0.0 through VersionOverride (D160), so addons built against it run on newer servers. -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+  </ItemGroup>
   <ItemGroup Label="Metadaten">
     <!-- Bilder-Cache (M1, ARCHITECTURE §5): Größen, WebP/JPEG, BlurHash. SkiaSharp (MIT) mit Skia ohne Systemabhängigkeiten
          (läuft im aspnet-Image). ImageSharp verworfen: 3.x mit offenen Advisories, 4.x verlangt einen Lizenzschlüssel. -->

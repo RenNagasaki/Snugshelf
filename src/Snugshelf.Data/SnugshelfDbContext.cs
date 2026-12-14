@@ -185,6 +185,14 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<YouTubeVideoState> YouTubeVideoStates => Set<YouTubeVideoState>();
 
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+
+    public DbSet<AddonState> AddonStates => Set<AddonState>();
+
+    public DbSet<AddonData> AddonData => Set<AddonData>();
+
+    public DbSet<ClientCatalogue> ClientCatalogues => Set<ClientCatalogue>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

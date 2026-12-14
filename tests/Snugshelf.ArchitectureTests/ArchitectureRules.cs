@@ -29,6 +29,19 @@ public static class ArchitectureRules
         .. Layering.Modules,
     ];
 
+    /// <summary>ADDONS.md 2.1 "Never exposed": no EF Core, web host, provider or solution type crosses the addon contract.</summary>
+    public static readonly string[] AbstractionsForbiddenNamespaces =
+    [
+        "Microsoft.EntityFrameworkCore",
+        "Microsoft.AspNetCore",
+        "Npgsql",
+        "Microsoft.Data.Sqlite",
+        Layering.Core,
+        Layering.Data,
+        Layering.Server,
+        .. Layering.Modules,
+    ];
+
     public static Assembly Load(string project) => Assembly.LoadFrom(AssemblyPath(project));
 
     public static string AssemblyPath(string project) => Path.Combine(AppContext.BaseDirectory, project + ".dll");

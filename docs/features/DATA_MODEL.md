@@ -326,13 +326,32 @@ ClipTag (ItemId, Tag, Source=Folder|Manual)   key (ItemId, Tag), index Tag, `Ite
 
 ## Addons and neutral tables (D159, target of M8)
 
-Target design, carried out by the M8 refactor plan with migrations for both providers; until then the tables above
-apply. Binding text: [ADDONS.md](ADDONS.md) section 6.
+The core tables below exist since the M8 wave 1 schema step (D160, migration `AddM8Wave1Schema`, both providers);
+the neutral tables are the target of the M8 refactor plan, until then the module tables above apply. Binding text:
+[ADDONS.md](ADDONS.md) section 6.
 
-- **New core tables:** `ClientCatalogue` (catalogue hash, document, `CreatedAt`, `LastUsedAt`; no user reference,
-  housekeeping removes entries unused for 180 days), `AddonState` (addon id, installed and pending version, enabled,
-  status, reason, trusted key, installed by), `AddonData` (addon store: addon id, scope, scope ids, key, JSON value,
-  `UpdatedAt`, `Version`; purge, merge, user deletion and export follow the scope).
+```
+AddonState (Id, AddonId (unique, at most 100, CHECK lowercase), InstalledVersion, PendingVersion?, Enabled, Status=loaded|failed|disabled|missing,
+            Reason?, TrustedPublisherKey?, InstalledByUserId? (FK SET NULL), StoreSchemaVersion, Names? (JSON of the manifest's `names`), Publisher?, License?,
+            CreatedAt, UpdatedAt, Version)
+            `InstalledVersion` names the folder `/config/addons/<id>/<version>/` that loads; display data of the last loaded manifest stays for a missing addon
+AddonData (Id, AddonId, Scope=global|library|item|user|user-item, LibraryId?, ItemId?, UserId?, Key (at most 200), Value (JSON text), UpdatedAt, Version)
+            CHECK `CK_AddonData_ScopeIds` (exactly the ids of the scope); one filtered unique index per scope on (AddonId, scope ids, Key)
+            (`IX_AddonData_Global`, `_Library`, `_Item`, `_User`, `_UserItem`); `ItemId`, `LibraryId` CASCADE (a store write racing a purge or merge never
+            fails the job), `UserId` RESTRICT; enum values stored in the spec spelling
+ClientCatalogue (Id, Hash (unique, 64 lowercase hex), Document (normalized JSON), CreatedAt, LastUsedAt)   VIEWS.md 6.2, no user reference
+UserBlock (Id, BlockerUserId, BlockedUserId, CreatedAt)   VIEWS.md 8.2, unique `IX_UserBlock_Pair`, CHECK `CK_UserBlock_NotSelf`, both FKs RESTRICT
+User + Sections? (JSON of the own sections, VIEWS.md 8.3; format and checks belong to the server views code)
+ServerSettings + AdminContact? (at most 500, the contact line of VIEWS.md 8.2)
+SecurityAudit.Kind   at most 200 characters (addon audit kinds `<addonId>:<name>`)
+```
+
+- **Lifecycle (`Data/Addons`, module `addons`):** purge deletes `item` and `user-item` rows of every batch's items and
+  the `library` rows in the final `library-delete` batch; merge `keep-target` (a source row whose addon, scope, user and
+  key exist at the target is dropped, the others move; the loader adds `keep-newer` and `custom`); user deletion
+  removes `user` and `user-item` rows and nulls `InstalledByUserId` (`AddonUserDeletionStep`), `UserBlock` rows go in
+  both directions with `SocialUserDeletionStep`. Export parts of `AddonData` (loader) and `UserBlock` (server views)
+  follow with those plans.
 - **Module tables become neutral tables:** `ArrInstance` -> `ExternalService`, `ArrRequestTarget` ->
   `ExternalServiceTarget`, `ArrLibraryEntry` -> `ExternalHolding`, `ArrUnmonitorPending` -> `ExternalPendingAction`,
   the YouTube tables -> `FeedSource`, `FeedFollow`, `FeedEntry`, `FeedEntryState`; TMDB title ids of `MediaRequest`,

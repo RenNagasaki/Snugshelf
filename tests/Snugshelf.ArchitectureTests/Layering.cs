@@ -3,7 +3,8 @@ namespace Snugshelf.ArchitectureTests;
 /// <summary>
 /// Erlaubte Projektreferenzen laut ARCHITECTURE §3:
 /// Server → {Fachmodule} → Data → Core, Data.Postgres/Data.Sqlite → Data, und nur der Server
-/// referenziert die beiden Provider. Fachmodule kennen einander nicht.
+/// referenziert die beiden Provider. Fachmodule kennen einander nicht. The addon contract references nothing of the
+/// solution; in M8 wave 1 only the server references it (D160).
 /// </summary>
 public static class Layering
 {
@@ -12,6 +13,7 @@ public static class Layering
     public const string DataPostgres = "Snugshelf.Data.Postgres";
     public const string DataSqlite = "Snugshelf.Data.Sqlite";
     public const string Server = "Snugshelf.Server";
+    public const string AddonsAbstractions = "Snugshelf.Addons.Abstractions";
 
     public static readonly IReadOnlyList<string> Modules =
     [
@@ -26,7 +28,7 @@ public static class Layering
 
     /// <summary>Alle Projekte unter src/, die die Regeln kennen. Ein neues Projekt muss hier eingeordnet werden.</summary>
     public static IReadOnlyList<string> AllProjects { get; } =
-        [Core, Data, DataPostgres, DataSqlite, .. Modules, Server];
+        [Core, Data, DataPostgres, DataSqlite, .. Modules, Server, AddonsAbstractions];
 
     /// <summary>Projekte, in denen Raw SQL erlaubt ist (DATABASE.md, „Regel“).</summary>
     public static IReadOnlySet<string> RawSqlAllowed { get; } = new HashSet<string>(StringComparer.Ordinal) { DataPostgres, DataSqlite };
@@ -35,7 +37,7 @@ public static class Layering
     public static IReadOnlySet<string> AllowedReferences(string project)
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal);
-        if (project == Core)
+        if (project is Core or AddonsAbstractions)
         {
             return allowed;
         }
@@ -50,7 +52,7 @@ public static class Layering
         }
         else if (project == Server)
         {
-            allowed.UnionWith([.. Modules, Data, Core, DataPostgres, DataSqlite]);
+            allowed.UnionWith([.. Modules, Data, Core, DataPostgres, DataSqlite, AddonsAbstractions]);
         }
 
         return allowed;

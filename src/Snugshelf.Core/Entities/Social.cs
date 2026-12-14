@@ -47,3 +47,16 @@ public sealed class Recommendation : Entity
 
     public DateTimeOffset? DismissedAt { get; set; }
 }
+
+/// <summary>
+/// One user blocking another (VIEWS.md 8.2, guideline 1.2): the blocker no longer sees the blocked user's reviews and
+/// recommendations. At most one row per pair, never the user themselves.
+/// </summary>
+public sealed class UserBlock : Entity
+{
+    public Guid BlockerUserId { get; set; }
+
+    public Guid BlockedUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}

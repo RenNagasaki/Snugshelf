@@ -55,6 +55,11 @@ public sealed class ServerSettings : Entity, IVersioned
 
     public const int MaxPlexClientIdentifierLength = 100;
 
+    public const int MaxAdminContactLength = 500;
+
+    /// <summary>Contact line shown in the settings of every client (VIEWS.md 8.2), <c>null</c> = none.</summary>
+    public string? AdminContact { get; set; }
+
     /// <summary>Embedded YouTube trailers on Discover detail pages, default on. Off = no <c>frame-src</c> in the CSP.</summary>
     public bool TrailerEmbedEnabled { get; set; } = true;
 

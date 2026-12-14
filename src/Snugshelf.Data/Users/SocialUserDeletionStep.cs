@@ -5,14 +5,14 @@ using Snugshelf.Core.Entities;
 namespace Snugshelf.Data.Users;
 
 /// <summary>
-/// Deletion table (ARCHITECTURE section 7, D37, D155): reviews, recommendations sent and received, notifications,
-/// YouTube follows and watched state and personal collections go with the user; <c>ItemCollection.AddedByUserId</c>
-/// of shared collections is nulled (the membership stays).
+/// Deletion table (ARCHITECTURE section 7, D37, D155, D160): reviews, recommendations sent and received, notifications,
+/// YouTube follows and watched state, personal collections and blocks in both directions go with the user;
+/// <c>ItemCollection.AddedByUserId</c> of shared collections is nulled (the membership stays).
 /// </summary>
 internal sealed class SocialUserDeletionStep : IUserDeletionStep
 {
     public IReadOnlyList<string> Tables { get; } =
-        ["ItemReview", "Recommendation", "UserNotification", "YouTubeFollow", "YouTubeVideoState", "Collection", "ItemCollection"];
+        ["ItemReview", "Recommendation", "UserNotification", "YouTubeFollow", "YouTubeVideoState", "Collection", "ItemCollection", "UserBlock"];
 
     public int Order => 40;
 
@@ -26,6 +26,7 @@ internal sealed class SocialUserDeletionStep : IUserDeletionStep
         await db.UserNotifications.Where(n => n.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.YouTubeFollows.Where(f => f.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.YouTubeVideoStates.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.UserBlocks.Where(b => b.BlockerUserId == userId || b.BlockedUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var personal = db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Tmdb).Select(c => c.Id);
         await db.ItemCollections.Where(m => personal.Contains(m.CollectionId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Tmdb).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

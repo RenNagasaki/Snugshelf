@@ -56,12 +56,25 @@ public class GuardSelfTests
         Assert.Contains(typeof(Violations.DeliberateRawSql).FullName!, failing);
     }
 
+    [Fact]
+    public void Abstractions_rule_finds_deliberate_ef_core_dependency()
+    {
+        var types = Types.InAssembly(typeof(Violations.DeliberateRawSql).Assembly)
+            .That().ResideInNamespace(ViolationsNamespace);
+
+        var failing = ArchitectureRules.TypesDependingOn(types, ArchitectureRules.AbstractionsForbiddenNamespaces);
+
+        Assert.Contains(typeof(Violations.DeliberateRawSql).FullName!, failing);
+    }
+
     [Theory]
     [InlineData(Layering.Core, Layering.Data)]
     [InlineData(Layering.Data, Layering.DataPostgres)]
     [InlineData("Snugshelf.Import", "Snugshelf.Streaming")]
     [InlineData("Snugshelf.Cleanup", Layering.Server)]
     [InlineData("Snugshelf.Scanning", Layering.DataSqlite)]
+    [InlineData(Layering.AddonsAbstractions, Layering.Core)]
+    [InlineData("Snugshelf.Metadata", Layering.AddonsAbstractions)]
     public void Layering_flags_a_forbidden_reference(string from, string to)
     {
         var graph = RepoPaths.SourceProjectGraph().ToDictionary(kv => kv.Key, kv => kv.Value);

@@ -45,6 +45,7 @@ flowchart LR
   Modules --> Data[Snugshelf.Data]
   Server --> Data
   Data --> Core[Snugshelf.Core]
+  Server --> Abstractions[Snugshelf.Addons.Abstractions]
   Data --> DB[(PostgreSQL or SQLite)]
   Modules -->|TMDB| Ext[External systems]
   Modules -->|Sonarr/Radarr| Ext
@@ -62,6 +63,7 @@ flowchart LR
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
 - **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timers `request-sync` and `arr-library-sync`, D148).
 - **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
+- **Addon contract** (`src/Snugshelf.Addons.Abstractions/`): the contract addons build against (D159, created by D160), own version, no reference into the solution; tables `AddonState`/`AddonData` in Data.
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
 - **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.

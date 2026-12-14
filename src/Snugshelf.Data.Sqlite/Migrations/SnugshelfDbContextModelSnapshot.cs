@@ -17,6 +17,156 @@ namespace Snugshelf.Data.Sqlite.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonData", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AddonId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LibraryId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("LibraryId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "AddonId", "Key" }, "IX_AddonData_Global")
+                        .IsUnique()
+                        .HasFilter("\"Scope\" = 'global'");
+
+                    b.HasIndex(new[] { "AddonId", "ItemId", "Key" }, "IX_AddonData_Item")
+                        .IsUnique()
+                        .HasFilter("\"Scope\" = 'item'");
+
+                    b.HasIndex(new[] { "AddonId", "LibraryId", "Key" }, "IX_AddonData_Library")
+                        .IsUnique()
+                        .HasFilter("\"Scope\" = 'library'");
+
+                    b.HasIndex(new[] { "AddonId", "UserId", "Key" }, "IX_AddonData_User")
+                        .IsUnique()
+                        .HasFilter("\"Scope\" = 'user'");
+
+                    b.HasIndex(new[] { "AddonId", "UserId", "ItemId", "Key" }, "IX_AddonData_UserItem")
+                        .IsUnique()
+                        .HasFilter("\"Scope\" = 'user-item'");
+
+                    b.ToTable("AddonData", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AddonData_ScopeIds", "(\"Scope\" = 'global' AND \"LibraryId\" IS NULL AND \"ItemId\" IS NULL AND \"UserId\" IS NULL) OR (\"Scope\" = 'library' AND \"LibraryId\" IS NOT NULL AND \"ItemId\" IS NULL AND \"UserId\" IS NULL) OR (\"Scope\" = 'item' AND \"LibraryId\" IS NULL AND \"ItemId\" IS NOT NULL AND \"UserId\" IS NULL) OR (\"Scope\" = 'user' AND \"LibraryId\" IS NULL AND \"ItemId\" IS NULL AND \"UserId\" IS NOT NULL) OR (\"Scope\" = 'user-item' AND \"LibraryId\" IS NULL AND \"ItemId\" IS NOT NULL AND \"UserId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AddonId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("InstalledByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InstalledVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("License")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Names")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PendingVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Publisher")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("StoreSchemaVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TrustedPublisherKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstalledByUserId");
+
+                    b.HasIndex(new[] { "AddonId" }, "IX_AddonState_AddonId")
+                        .IsUnique();
+
+                    b.ToTable("AddonState", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AddonState_LowercaseId", "\"AddonId\" = lower(\"AddonId\")");
+                        });
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.AdminNotice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1042,6 +1192,36 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasKey("RunId", "ItemId");
 
                     b.ToTable("CleanupRunItem", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ClientCatalogue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastUsedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastUsedAt");
+
+                    b.HasIndex(new[] { "Hash" }, "IX_ClientCatalogue_Hash")
+                        .IsUnique();
+
+                    b.ToTable("ClientCatalogue", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.ClipTag", b =>
@@ -3055,7 +3235,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(40)
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("UserId")
@@ -3079,6 +3259,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
             modelBuilder.Entity("Snugshelf.Core.Entities.ServerSettings", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AdminContact")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("AmbientBackdropEnabled")
@@ -3395,6 +3579,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Sections")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("ShowQuotaDays")
                         .HasColumnType("INTEGER");
 
@@ -3453,6 +3640,33 @@ namespace Snugshelf.Data.Sqlite.Migrations
                             TokenGeneration = 0L,
                             UnratedPolicy = "Hide",
                             Version = 0L
+                        });
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.UserBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BlockedUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BlockerUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockedUserId");
+
+                    b.HasIndex(new[] { "BlockerUserId", "BlockedUserId" }, "IX_UserBlock_Pair")
+                        .IsUnique();
+
+                    b.ToTable("UserBlock", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserBlock_NotSelf", "\"BlockerUserId\" <> \"BlockedUserId\"");
                         });
                 });
 
@@ -3797,6 +4011,32 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("YouTubeVideoState", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonData", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Snugshelf.Core.Entities.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonState", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("InstalledByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.ApiKey", b =>
@@ -4585,6 +4825,21 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasOne("Snugshelf.Core.Entities.LibraryFolder", null)
                         .WithMany()
                         .HasForeignKey("LibraryFolderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.UserBlock", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

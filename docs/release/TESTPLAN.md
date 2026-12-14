@@ -517,3 +517,15 @@ without delta sync).
 - [x] Decode fallback: `Playback/DecodeFallbackTests`, `Streaming.Tests` `ForcedTranscodeTests` and `StreamRevisionKeyTests`, web player machine and engine tests, E2E "Seek bar (open GOP)" without `test.fail` in Chromium and Linux WebKit (job `e2e`) (CI origin/main 2026-12-13, commit 23e443b)
 - [x] Breaking-change check: `tools/verify/openapi-breaking.test.mjs`, `tools/verify/ci-rules.test.mjs` green; the first `openapi:breaking` run prints "no release tag yet, nothing to compare" and passes (CI origin/main 2026-12-13, commit 23e443b)
 - [ ] By hand on `:edge`: seek far into an open-GOP file in Chrome with software decoding (hardware acceleration off) and in Safari: playback continues past the target, at most one switch to transcode, no error message
+
+## 26. M8 wave 1 schema (plan `m8-wave1-schema`, D160)
+
+Goes live with `:edge`: migration `AddM8Wave1Schema` (new tables `AddonState`, `AddonData`, `ClientCatalogue`,
+`UserBlock`, new columns `User.Sections` and `ServerSettings.AdminContact`, `SecurityAudit.Kind` widened to 200) and
+the empty project `Snugshelf.Addons.Abstractions`. Nothing reads or writes the new tables yet except the lifecycle
+participants (purge, library deletion, merge, user deletion). Mixed states: none in operation (no reader of the new
+columns); the previous image refuses to start on the newer schema (D50), a rollback needs the restore of the pre-migration
+backup (DATABASE "Migrations").
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddM8Wave1Schema` applied on both providers in `test:server:pg18` and the SQLite run; `Addons/AddonSchemaTests` (uniqueness per scope, scope CHECK, lowercase id, purge, library deletion, merge, user deletion, `UserBlock`, round trips, audit kind length, Down/Up) green on both providers
+- [ ] Contract baseline: `Addons.Abstractions.Tests/BaselineTests` (requested `[10.0.0, )`, version 1.0.0, no forbidden references) and `ArchitectureTests` (layering row, abstractions namespaces) green

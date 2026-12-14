@@ -106,3 +106,15 @@ internal sealed class YouTubeVideoStateConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(s => new { s.UserId, s.VideoId }).IsUnique();
     }
 }
+
+internal sealed class UserBlockConfiguration : IEntityTypeConfiguration<UserBlock>
+{
+    public void Configure(EntityTypeBuilder<UserBlock> builder)
+    {
+        builder.ToTable("UserBlock", t => t.HasCheckConstraint("CK_UserBlock_NotSelf", "\"BlockerUserId\" <> \"BlockedUserId\""));
+        builder.HasOne<User>().WithMany().HasForeignKey(b => b.BlockerUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(b => b.BlockedUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(b => new { b.BlockerUserId, b.BlockedUserId }, "IX_UserBlock_Pair").IsUnique();
+        builder.HasIndex(b => b.BlockedUserId);
+    }
+}

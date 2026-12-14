@@ -23,6 +23,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PlaybackPrefs).HasMaxLength(2000);
         // No max length: up to 200 keys of 100 characters (D150) exceed any useful fixed bound.
         builder.Property(u => u.SidebarOrder);
+        // No max length: the server views code bounds the section list it accepts.
+        builder.Property(u => u.Sections);
         builder.Property(u => u.HomeCarouselLibraryIds).HasGuidListConversion(2000);
         builder.Property(u => u.AvatarFile).HasMaxLength(User.MaxAvatarFileLength);
         builder.Property(u => u.NotificationPrefs).HasMaxLength(2000);
@@ -105,10 +107,13 @@ internal sealed class DeviceCodeConfiguration : IEntityTypeConfiguration<DeviceC
 
 internal sealed class SecurityAuditConfiguration : IEntityTypeConfiguration<SecurityAudit>
 {
+    // Room for addon audit kinds "<addonId>:<name>" (ADDONS.md 3, addon ids up to 100 characters).
+    internal const int MaxKindLength = 200;
+
     public void Configure(EntityTypeBuilder<SecurityAudit> builder)
     {
         builder.ToTable("SecurityAudit");
-        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(40);
+        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(MaxKindLength);
         builder.Property(a => a.Ip).HasMaxLength(64);
         builder.Property(a => a.Detail).HasMaxLength(8000);
         // Aufbewahrung und IP-Kürzung (housekeeping) laufen über At, Auskunft und Export über UserId.

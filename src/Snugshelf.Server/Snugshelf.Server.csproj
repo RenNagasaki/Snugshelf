@@ -37,6 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
     <ProjectReference Include="../Snugshelf.Scanning/Snugshelf.Scanning.csproj" />
     <ProjectReference Include="../Snugshelf.Metadata/Snugshelf.Metadata.csproj" />
     <ProjectReference Include="../Snugshelf.Streaming/Snugshelf.Streaming.csproj" />

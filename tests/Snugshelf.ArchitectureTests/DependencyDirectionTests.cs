@@ -28,6 +28,14 @@ public class DependencyDirectionTests
         Assert.Empty(ArchitectureRules.TypesDependingOn(types, ArchitectureRules.CoreForbiddenNamespaces));
     }
 
+    [Fact]
+    public void Addon_abstractions_expose_no_infrastructure_or_solution_type()
+    {
+        var types = Types.InAssembly(ArchitectureRules.Load(Layering.AddonsAbstractions));
+
+        Assert.Empty(ArchitectureRules.TypesDependingOn(types, ArchitectureRules.AbstractionsForbiddenNamespaces));
+    }
+
     public static TheoryData<string> ProjectsWithoutProviderAccess()
     {
         var data = new TheoryData<string>();
