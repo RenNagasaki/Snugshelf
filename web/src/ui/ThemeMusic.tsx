@@ -97,9 +97,18 @@ function requestTheme(url: string): () => void {
   };
 }
 
+/** URL without the token `st`; the remaining `v` names the selected variant (D162). */
+function themeIdentity(url: string): string {
+  const [path = '', query = ''] = url.split('?', 2);
+  const params = new URLSearchParams(query);
+  params.delete('st');
+  params.sort();
+  return `${path}?${params.toString()}`;
+}
+
 /** Dieselbe Datei, auch wenn das Token in der URL neu ist. */
 function sameTheme(a: string, b: string): boolean {
-  return a.split('?')[0] === b.split('?')[0];
+  return themeIdentity(a) === themeIdentity(b);
 }
 
 /** Titelmelodie eines Items (D125): meldet sie beim `ThemeMusicHost` an, der sie abspielt. Ohne `url` nichts. */

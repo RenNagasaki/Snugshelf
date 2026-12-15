@@ -1,6 +1,7 @@
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Metadata;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Lifecycle;
@@ -39,6 +40,7 @@ public static class AddonHostRegistration
         services.AddSingleton<IStartupStep, AddonStartupSteps>();
         services.AddSingleton<IHousekeepingStep, AddonHousekeepingSteps>();
         services.AddSingleton<IHomeHub, AddonHomeHubs>();
+        services.AddSingleton<IThemeSourceProvider, AddonThemeSources>();
         services.AddHealthChecks().AddCheck<AddonsHealthCheck>(AddonsHealthCheck.Name, tags: [HealthEndpoints.ReadyTag]);
 
         services.AddSingleton<AddonTimers>();

@@ -345,7 +345,7 @@
           "Events"
         ],
         "summary": "Server-Sent Events stream. Authorization header only, resume with Last-Event-ID.",
-        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.\n- `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.\n- `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.\n- `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.\n- `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.\n- `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.",
+        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.\n- `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.\n- `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.\n- `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.\n- `user-language`: the own user language changed (language: de, en or null = server default; effectiveLanguage: the UI language that applies). The own user only, not admins.\n- `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.\n- `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.\n- `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.",
         "operationId": "getEvents",
         "responses": {
           "200": {
@@ -1222,6 +1222,98 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/people/{id}/photo": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Photo of a person from the image cache in a fixed width (160, 320, 640, 1280, 1920, others round up; never wider than the stored original), format webp (default) or jpeg (avif is served as webp). Use photoUrl as given, needs st, no header. A photo not in the cache yet is fetched from TMDB once.",
+        "description": "401 media.token_invalid, media.token_expired. 400 image.width_invalid, image.format_invalid. 404 person.not_found: unknown person or no credit on an item the user sees; image.not_found: the person has no photo. 502 metadata.provider_unavailable: TMDB did not deliver the photo (remembered for 10 minutes per photo).",
+        "operationId": "getPersonPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "w",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "st",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4103,7 +4195,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "The signed-in user.",
+        "summary": "The signed-in user. Only here: language (D162, de, en or null = server default) and effectiveLanguage, the UI language that applies.",
         "operationId": "getOwnUser",
         "responses": {
           "200": {
@@ -4271,6 +4363,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeCarouselChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/language": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Set the own user language (D162): de, en, or null = the server default (the base of the server's metadata language when it is a UI language, otherwise en). It drives the WebUI language. Returns the stored and the effective language; the event user-language carries both to the user's other clients; GET /users/me returns them as language and effectiveLanguage.",
+        "description": "400 request.invalid: missing body or a language other than de, en or null.",
+        "operationId": "setOwnLanguage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UserLanguageUpdate"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserLanguageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/theme-language": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Set the own theme option (D162): ownLanguage true = prefer theme music in the own user language, false (default) = the original language first. Item views then carry the themeUrl of the variant the option selects; the event theme-language tells the user's other clients; GET /users/me returns it as themeOwnLanguage.",
+        "description": "400 request.invalid: missing body or ownLanguage.",
+        "operationId": "setOwnThemeLanguage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ThemeLanguageUpdate"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeLanguageView"
                 }
               }
             }
@@ -29560,6 +29768,28 @@
           }
         }
       },
+      "ThemeLanguageUpdate": {
+        "type": "object",
+        "properties": {
+          "ownLanguage": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "ThemeLanguageView": {
+        "required": [
+          "ownLanguage"
+        ],
+        "type": "object",
+        "properties": {
+          "ownLanguage": {
+            "type": "boolean"
+          }
+        }
+      },
       "ThirdPartyLicensesResponse": {
         "required": [
           "notices",
@@ -30116,6 +30346,35 @@
           }
         }
       },
+      "UserLanguageUpdate": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UserLanguageView": {
+        "required": [
+          "language",
+          "effectiveLanguage"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectiveLanguage": {
+            "type": "string"
+          }
+        }
+      },
       "UserPatchRequest": {
         "type": "object",
         "properties": {
@@ -30511,6 +30770,24 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectiveLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "themeOwnLanguage": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }

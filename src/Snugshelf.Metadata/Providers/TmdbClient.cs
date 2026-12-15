@@ -192,6 +192,7 @@ public sealed partial class TmdbClient
             Summary = text.Get("overview", Str(json, "overview")),
             ReleaseDate = DateOf(Str(json, isShow ? "first_air_date" : "release_date")),
             Rating = Rating(json),
+            OriginalLanguage = UiLanguages.ToIso6391(Str(json, "original_language")),
         };
         record.Year = record.ReleaseDate?.Year;
         if (isShow)

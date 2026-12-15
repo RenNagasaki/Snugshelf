@@ -154,8 +154,10 @@ public sealed class TrickplayTests(PostgresFixture postgres)
         var removedWithTheme = await host.AddItemAsync(library.Id, ItemKind.Show, "Gone show", removedAt: DateTimeOffset.UtcNow);
         await using (var context = await host.ContextAsync())
         {
-            await context.Items.Where(i => i.Id == withTheme.Id).ExecuteUpdateAsync(u => u.SetProperty(i => i.ThemeSource, ThemeSource.Downloaded).SetProperty(i => i.ThemePath, "1.mp3"), Ct);
-            await context.Items.Where(i => i.Id == removedWithTheme.Id).ExecuteUpdateAsync(u => u.SetProperty(i => i.ThemeSource, ThemeSource.Downloaded).SetProperty(i => i.ThemePath, "3.mp3"), Ct);
+            context.ItemThemes.AddRange(
+                new ItemTheme { ItemId = withTheme.Id, State = ThemeState.Downloaded, SourceName = ItemTheme.TvThemesSourceName, Path = "1.mp3", UpdatedAt = DateTimeOffset.UtcNow },
+                new ItemTheme { ItemId = removedWithTheme.Id, State = ThemeState.Downloaded, SourceName = ItemTheme.TvThemesSourceName, Path = "3.mp3", UpdatedAt = DateTimeOffset.UtcNow });
+            await context.SaveChangesAsync(Ct);
         }
 
         var steps = host.Host.Services.GetServices<IHousekeepingStep>().ToList();

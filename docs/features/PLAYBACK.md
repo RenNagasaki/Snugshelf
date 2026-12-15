@@ -164,7 +164,7 @@ Exit criterion M3 "transcode start < 3 s with NVENC on the reference hardware". 
 |---|---|
 | SRT, ASS, MicroDVD/SubViewer (`.sub` with text, D89), embedded text subs | on the fly to **WebVTT** (`/subtitles/{streamId}.vtt`) and **ASS** (`/subtitles/{streamId}.ass`) in one ffmpeg run (D134), drawn by the WebUI player itself (below). `/subtitles/{streamId}/info` says whether the track is typeset and lists the font attachments of the version (`/subtitles/{streamId}/fonts/{sha256}`). External files that are not UTF-8 are read with the code page of the track language. MicroDVD counts in frames: frame rate from the header line of the file, otherwise that of the video (`MediaStream.FrameRate`), otherwise 23.976 |
 | PGS, VobSub (image) | **burn in** (forces transcode), notice in the UI |
-| Forced subs | on automatically if the audio language matches the UI language (UI language = `uiLanguage` from `decide`, otherwise `User.Locale`, D82) |
+| Forced subs | on automatically if the audio language matches the UI language (UI language = `uiLanguage` from `decide`, otherwise the effective user language `UiLanguages.Effective` of `User.Locale` and the server `MetadataLanguage`, D82, D162) |
 
 **Rendering in the WebUI (D133):** The player draws text subtitles in its own overlay above the control bar instead of the browser's native rendering, so they never sit under the controls. The chosen track is `hidden` (cues still arrive via `cuechange`), all others `disabled`; only in picture-in-picture and native iOS fullscreen, where the overlay is not visible, the chosen track is `showing`. Font size scales with the player width.
 

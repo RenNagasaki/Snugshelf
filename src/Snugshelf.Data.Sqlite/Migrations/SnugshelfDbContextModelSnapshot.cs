@@ -1994,6 +1994,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(520)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OriginalLanguage")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OriginalTitle")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -2041,20 +2045,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<string>("Summary")
                         .HasMaxLength(20000)
                         .HasColumnType("TEXT");
-
-                    b.Property<string>("ThemePath")
-                        .HasMaxLength(2048)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("ThemeSize")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ThemeSource")
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("ThemeUpdatedAt")
-                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -2194,6 +2184,56 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasIndex("TagId");
 
                     b.ToTable("ItemTag", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemTheme", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("ItemId", "SourceName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ItemTheme_NoLanguage")
+                        .HasFilter("\"Language\" IS NULL");
+
+                    b.HasIndex("ItemId", "Language", "SourceName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ItemTheme_Language")
+                        .HasFilter("\"Language\" IS NOT NULL");
+
+                    b.ToTable("ItemTheme", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Job", b =>
@@ -2780,6 +2820,14 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.Property<string>("NameKey")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoBlurHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoPath")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
@@ -3529,7 +3577,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Locale")
-                        .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
@@ -3597,6 +3644,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<bool>("ThemeMusicMuted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("ThemeOwnLanguage")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("TokenGeneration")
                         .HasColumnType("INTEGER");
 
@@ -3634,12 +3684,12 @@ namespace Snugshelf.Data.Sqlite.Migrations
                             HomeCarouselRandom = false,
                             IsGuest = false,
                             IsSystem = true,
-                            Locale = "en",
                             Name = "deleted",
                             NameKey = "system:deleted",
                             PasswordHash = "",
                             Role = "User",
                             ThemeMusicMuted = false,
+                            ThemeOwnLanguage = false,
                             TokenGeneration = 0L,
                             UnratedPolicy = "Hide",
                             Version = 0L
@@ -4562,6 +4612,15 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasOne("Snugshelf.Core.Entities.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemTheme", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

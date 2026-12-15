@@ -7,12 +7,14 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
 using Snugshelf.Data.Users;
+using Snugshelf.Metadata;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -29,6 +31,9 @@ namespace Snugshelf.Server.Users;
 /// <see cref="AmbientBackdrop"/> (D151) like <see cref="ThemeMusic"/> only for <c>/users/me</c>.
 /// <see cref="HomeCarousel"/> (D152) only for <c>/users/me</c>, with the libraries the user sees right now.
 /// <see cref="AvatarUrl"/> (D155): the signed avatar URL, <c>null</c> = initials.
+/// <see cref="Language"/> and <see cref="EffectiveLanguage"/> (D162) only for <c>/users/me</c>: the stored user language
+/// (<c>null</c> = server default) and the UI language that applies (<see cref="UiLanguages.Effective"/>).
+/// <see cref="ThemeOwnLanguage"/> (D162) only for <c>/users/me</c>: prefer theme music in the user language.
 /// </summary>
 public sealed record UserView(
     Guid Id,
@@ -59,7 +64,10 @@ public sealed record UserView(
     IReadOnlyList<string>? SidebarOrder = null,
     bool? AmbientBackdrop = null,
     HomeCarouselChoice? HomeCarousel = null,
-    string? AvatarUrl = null)
+    string? AvatarUrl = null,
+    string? Language = null,
+    string? EffectiveLanguage = null,
+    bool? ThemeOwnLanguage = null)
 {
     public static UserView From(User user, bool withPlaybackPrefs = false, HomeCarouselChoice? homeCarousel = null)
     {
@@ -73,7 +81,8 @@ public sealed record UserView(
             RequestQuota.Of(user.MovieQuotaLimit, user.MovieQuotaDays), RequestQuota.Of(user.ShowQuotaLimit, user.ShowQuotaDays),
             withPlaybackPrefs ? SidebarOrderRules.Read(user.SidebarOrder) : null,
             withPlaybackPrefs ? !user.AmbientBackdropOff : null,
-            homeCarousel);
+            homeCarousel,
+            ThemeOwnLanguage: withPlaybackPrefs ? user.ThemeOwnLanguage : null);
     }
 }
 
@@ -91,6 +100,12 @@ public sealed record HomeCarouselChoice(string Mode, IReadOnlyList<Guid> Library
         return new(user.HomeCarouselRandom ? HomeCarouselModes.Random : HomeCarouselModes.Newest, [.. user.HomeCarouselLibraryIds.Where(selectable.Contains)]);
     }
 }
+
+/// <summary>The own user language (D162): <see cref="Language"/> <c>de</c>, <c>en</c> or <c>null</c> = server default, and the UI language that applies.</summary>
+public sealed record UserLanguageView(string? Language, string EffectiveLanguage);
+
+/// <summary>The own theme option (D162): <see cref="OwnLanguage"/> = prefer theme music in the user language, off = original language first.</summary>
+public sealed record ThemeLanguageView(bool OwnLanguage);
 
 /// <summary>
 /// Änderung durch einen Admin (<c>PATCH /users/{id}</c>), <c>null</c> = unverändert. <see cref="ClearMaxAge"/> entfernt die
@@ -421,7 +436,15 @@ public sealed class UserAdminService(
     private async Task<UserView> OwnViewAsync(SnugshelfDbContext db, User user, ItemViewer viewer, CancellationToken cancellationToken)
     {
         var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
-        return View(user, withPlaybackPrefs: true, HomeCarouselChoice.Of(user, selectable));
+        var language = await LanguageViewAsync(db, user.Locale, cancellationToken).ConfigureAwait(false);
+        return View(user, withPlaybackPrefs: true, HomeCarouselChoice.Of(user, selectable))
+            with { Language = language.Language, EffectiveLanguage = language.EffectiveLanguage };
+    }
+
+    private static async Task<UserLanguageView> LanguageViewAsync(SnugshelfDbContext db, string? stored, CancellationToken cancellationToken)
+    {
+        var server = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
+        return new UserLanguageView(UiLanguages.IsSupported(stored) ? stored : null, UiLanguages.Effective(stored, server));
     }
 
     /// <summary>
@@ -497,6 +520,43 @@ public sealed class UserAdminService(
         var choice = new HomeCarouselChoice(mode!, ids);
         events.Publish(new HomeCarouselChangedEvent(userId, choice.Mode, choice.LibraryIds));
         return UserResult<HomeCarouselChoice>.Ok(choice);
+    }
+
+    /// <summary>
+    /// <c>PUT /users/me/language</c> (D162): store the own user language, <paramref name="language"/> one of
+    /// <see cref="UiLanguages.Supported"/> or <c>null</c> = server default; anything else -> 400 <c>request.invalid</c>. After
+    /// the commit the event <c>user-language</c> carries the stored and the effective language.
+    /// </summary>
+    public async Task<UserResult<UserLanguageView>> SetOwnLanguageAsync(Guid userId, string? language, CancellationToken cancellationToken)
+    {
+        if (language is not null && !UiLanguages.IsSupported(language))
+            return UserResult<UserLanguageView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
+                $"language must be one of {string.Join(", ", UiLanguages.Supported)} or null.");
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<UserLanguageView>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+        user.Locale = language;
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var view = await LanguageViewAsync(db, language, cancellationToken).ConfigureAwait(false);
+        events.Publish(new UserLanguageChangedEvent(userId, view.Language, view.EffectiveLanguage));
+        return UserResult<UserLanguageView>.Ok(view);
+    }
+
+    /// <summary>
+    /// <c>PUT /users/me/theme-language</c> (D162): store the own theme option. After the commit the event
+    /// <c>theme-language</c> tells the user's other clients to refetch item views (their <c>themeUrl</c> changes).
+    /// </summary>
+    public async Task<UserResult<ThemeLanguageView>> SetOwnThemeLanguageAsync(Guid userId, bool ownLanguage, CancellationToken cancellationToken)
+    {
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<ThemeLanguageView>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+        user.ThemeOwnLanguage = ownLanguage;
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        events.Publish(new ThemeLanguageChangedEvent(userId, ownLanguage));
+        return UserResult<ThemeLanguageView>.Ok(new ThemeLanguageView(ownLanguage));
     }
 
     /// <summary>Wie in der API (camelCase).</summary>

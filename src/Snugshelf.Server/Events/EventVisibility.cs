@@ -45,6 +45,8 @@ public sealed class EventVisibility(IItemVisibilityCache items, IClientEventRule
                 : subscriber.IsAdmin,
             ClientEventTypes.SidebarOrder => clientEvent is SidebarOrderChangedEvent order ? order.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.HomeCarousel => clientEvent is HomeCarouselChangedEvent carousel ? carousel.UserId == subscriber.UserId : subscriber.IsAdmin,
+            ClientEventTypes.UserLanguage => clientEvent is UserLanguageChangedEvent language ? language.UserId == subscriber.UserId : subscriber.IsAdmin,
+            ClientEventTypes.ThemeLanguage => clientEvent is ThemeLanguageChangedEvent theme ? theme.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.Notification => clientEvent is NotificationClientEvent notification ? notification.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.NotificationPrefs => clientEvent is NotificationPrefsClientEvent prefs ? prefs.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.RequestChanged => subscriber.IsAdmin || (clientEvent is RequestChangedClientEvent request && request.UserId == subscriber.UserId),

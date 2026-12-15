@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, openAdmin, openUser, saved, signIn, submitPastRateLimit } from './helpers';
+import { admin, expectNoAxeViolations, openAdmin, openUser, saved, signInForToken, submitPastRateLimit } from './helpers';
 
 /**
  * M1 Welle 2.1 (Plan `m1-web-admin`): Bibliothek anlegen, Scan starten (Fortschritt erscheint auf der Aufgaben-Seite
@@ -20,13 +20,20 @@ const unknownFilm = `${unknownTitle} (1901)`;
 // das die Ersteinrichtung schon zum Teil verbraucht.
 let context: BrowserContext;
 let page: Page;
+let authorization = '';
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(150_000);
   context = await browser.newContext({ locale: 'en-US' });
   page = await context.newPage();
-  await signIn(page, admin.name, admin.password);
+  authorization = await signInForToken(page, admin.name, admin.password);
 });
+
+/** Own user language of the setup admin (D162): null follows the server's metadata language, `en` keeps the English UI. */
+async function setOwnLanguage(language: 'en' | null) {
+  const response = await page.request.put('api/v1/users/me/language', { headers: { authorization }, data: { language } });
+  expect(response.status()).toBe(200);
+}
 
 test.afterAll(async () => {
   await context.close();
@@ -193,6 +200,8 @@ test('Fix match from the detail page (D155)', async () => {
 });
 
 test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () => {
+  // With de-DE as server language an unset admin would get the German UI on the next GET /users/me.
+  await setOwnLanguage('en');
   await openAdmin(page, 'Server settings');
   const server = page.getByLabel('Metadata language');
   await expect(server).toHaveValue('en-US');
@@ -220,4 +229,5 @@ test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () 
   await openAdmin(page, 'Server settings');
   await page.getByLabel('Metadata language').selectOption('en-US');
   await saved(page, () => page.getByRole('button', { name: 'Save' }).click());
+  await setOwnLanguage(null);
 });

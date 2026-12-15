@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data;
+using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Providers;
 
 namespace Snugshelf.Metadata.Refresh;
@@ -83,16 +84,26 @@ public static class MetadataLinks
             db.ItemTags.Add(new ItemTag { ItemId = itemId, TagId = id });
     }
 
-    /// <summary>Ersetzt alle Credits des Items. <paramref name="people"/> merkt sich neue Personen über Items eines Laufs hinweg.</summary>
+    /// <summary>At most this many credits per item are stored, by <see cref="CreditRecord.Order"/>.</summary>
+    public const int MaxCredits = 200;
+
+    /// <summary>The credits <see cref="SetCreditsAsync"/> stores, in its order.</summary>
+    public static IEnumerable<CreditRecord> Stored(IEnumerable<CreditRecord> credits) => credits.OrderBy(c => c.Order).Take(MaxCredits);
+
+    /// <summary>
+    /// Ersetzt alle Credits des Items. <paramref name="people"/> merkt sich neue Personen über Items eines Laufs hinweg.
+    /// <paramref name="photos"/>: stored photos by profile path (D162); a person whose photo file belongs to another path loses it.
+    /// </summary>
     public static async Task SetCreditsAsync(
-        SnugshelfDbContext db, Guid itemId, IReadOnlyList<CreditRecord> credits, Dictionary<string, Person> people, CancellationToken cancellationToken)
+        SnugshelfDbContext db, Guid itemId, IReadOnlyList<CreditRecord> credits, Dictionary<string, Person> people,
+        IReadOnlyDictionary<string, StoredImage>? photos, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(credits);
         ArgumentNullException.ThrowIfNull(people);
         await db.Credits.Where(c => c.ItemId == itemId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var order = 0;
-        foreach (var credit in credits.OrderBy(c => c.Order).Take(200))
+        foreach (var credit in Stored(credits))
         {
             var name = credit.Name.Length > Person.MaxNameLength ? credit.Name[..Person.MaxNameLength] : credit.Name;
             var tmdbId = credit.TmdbId is { Length: > 0 and <= ExternalId.MaxValueLength } id ? id : null;
@@ -112,8 +123,25 @@ public static class MetadataLinks
             }
             if (credit.ProfilePath is { Length: > 0 and <= Person.MaxProfilePathLength } photo && person.ProfilePath != photo)
                 person.ProfilePath = photo;
+            SetPhoto(person, photos);
             var role = credit.Role is { Length: > Credit.MaxRoleLength } r ? r[..Credit.MaxRoleLength] : credit.Role;
             db.Credits.Add(new Credit { ItemId = itemId, PersonId = person.Id, Kind = credit.Kind, Role = role, Order = order++ });
+        }
+    }
+
+    private static void SetPhoto(Person person, IReadOnlyDictionary<string, StoredImage>? photos)
+    {
+        if (person.ProfilePath is not { } path)
+            return;
+        if (photos is not null && photos.TryGetValue(path, out var stored))
+        {
+            person.PhotoPath = stored.Path;
+            person.PhotoBlurHash = stored.BlurHash;
+        }
+        else if (person.PhotoPath is not null && person.PhotoPath != ImageStore.PersonPhotoPathFor(path))
+        {
+            person.PhotoPath = null;
+            person.PhotoBlurHash = null;
         }
     }
 

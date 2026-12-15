@@ -1,0 +1,8 @@
+# CLAUDE.md: addon host (`Snugshelf.Server/Addons`)
+
+Moved verbatim from `src/Snugshelf.Server/CLAUDE.md` "Addons" (2026-12-15, size budget). Read that file first; behaviour: `docs/features/ADDONS.md` "as built" (D161, D162).
+
+- `Addons/Loading/AddonLoader` is start step 8a; `Hosting/AddonBuilder` stages registrations, `Registries/AddonRegistry` commits them after every check and is sealed before step 15. New check or registry: keep the staging rule (a refused addon leaves nothing registered) and add a `contributes` key in `AddonContributes`.
+- Addon code runs only inside `AddonFailureGuard` (outside core transactions) or `AddonFailureException.GuardAsync` (inside: rollback, 409 `addon.failed` via `AddonFailureExceptionHandler`).
+- Admin API `Addons/Api`, restart `Restart/` (exit code 0). Tests: `IntegrationTests/Addons`, fixtures `tests/CLAUDE.md`.
+- **Theme sources (contract 1.1.0, D162):** `AddonBuilder.AddThemeSource<T>(name)` stages an `AddonThemeSourceRegistration` (key `themeSources`, listed in `AddonContributionValidator`). `Registries/AddonThemeSources` is the core `IThemeSourceProvider` (registered in `Hosting/AddonHostServices.Registration`): built-in `Metadata/Themes/TvThemesSource` first, then the sources of addons `IAddonAvailability.ForAsync("themeSources")` returns, by addon id and registration order, named `<addonId>:<name>`; asked per refresh run, so a disabled addon drops out without a restart. Each call maps the contract types 1:1, runs in `AddonFailureGuard` with `Timeout` 10 s (`WaitAsync` also ends a source that ignores its token); failure or timeout throws `ThemeSourceFailedException`, which keeps the source's rows. Tests `IntegrationTests/Addons/ThemeSourceTests`, `LoaderContributionTests`.

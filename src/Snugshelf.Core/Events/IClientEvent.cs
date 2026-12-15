@@ -80,6 +80,12 @@ public static class ClientEventTypes
     /// <summary>The own home carousel choice changed (D152), other tabs and devices follow. Only the own user.</summary>
     public const string HomeCarousel = "home-carousel";
 
+    /// <summary>The own user language changed (D162), other tabs and devices switch the UI language. Only the own user.</summary>
+    public const string UserLanguage = "user-language";
+
+    /// <summary>The own theme option changed (D162), other tabs and devices refetch item views. Only the own user.</summary>
+    public const string ThemeLanguage = "theme-language";
+
     /// <summary>The own notification box changed (D155): created, read, read-all or deleted. Only the own user.</summary>
     public const string Notification = "notification";
 

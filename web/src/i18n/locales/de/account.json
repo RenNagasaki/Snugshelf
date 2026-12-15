@@ -11,6 +11,14 @@
     "logoutAll": "Abmelden auf allen Geräten",
     "logoutAllText": "Beendet alle Anmeldungen dieses Kontos, auch hier.",
     "logoutAllConfirm": "Ja, überall abmelden",
+    "language": {
+      "title": "Sprache",
+      "server": "Server-Standard",
+      "names": {
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
     "export": {
       "title": "Daten exportieren",
       "text": "Lädt deine Historie als JSON-Datei herunter: Gesehen-Status, Fortschritt, Bewertungen und Wiedergaben, auch übernommene ohne Treffer. Ohne Dateipfade und ohne Daten anderer.",
@@ -48,7 +56,9 @@
     },
     "theme": {
       "title": "Titelmelodie",
-      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
+      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen",
+      "ownLanguage": "Titelmelodie in meiner Sprache bevorzugen",
+      "ownLanguageHint": "An: zuerst die Fassung in deiner Sprache, wenn es eine gibt. Aus: zuerst die Originalsprache."
     },
     "backdrop": {
       "title": "Hintergrundbild",

@@ -88,6 +88,21 @@ describe('ThemeMusicHost', () => {
     expect(FakeAudio.created[0]?.paused).toBe(false);
   });
 
+  it('keeps the variant across a fresh token and switches when the selected variant v changes (D162)', async () => {
+    const view = render(<Page><ItemThemeMusic url="api/v1/items/show/theme?st=a&v=t1-100" /></Page>);
+    await settle();
+    view.rerender(<Page><ItemThemeMusic url="api/v1/items/show/theme?st=b&v=t1-100" /></Page>);
+    await settle();
+    expect(FakeAudio.created).toHaveLength(1);
+
+    view.rerender(<Page><ItemThemeMusic url="api/v1/items/show/theme?st=c&v=t2-200" /></Page>);
+    await settle();
+    expect(FakeAudio.created.map((a) => a.src)).toEqual([
+      '/base/api/v1/items/show/theme?st=a&v=t1-100',
+      '/base/api/v1/items/show/theme?st=c&v=t2-200',
+    ]);
+  });
+
   it('switches to another theme and stops after the linger time without any theme', async () => {
     const view = render(<Page><ItemThemeMusic url="api/v1/items/a/theme?st=x" /></Page>);
     await settle();

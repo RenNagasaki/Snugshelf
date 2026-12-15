@@ -62,6 +62,12 @@ public sealed record SidebarOrderView(IReadOnlyList<string> Order);
 /// <summary>Body of <c>PUT /users/me/home-carousel</c> (D152): <c>mode</c> required, missing <c>libraryIds</c> = <c>[]</c>.</summary>
 public sealed record HomeCarouselUpdate(string? Mode = null, IReadOnlyList<Guid>? LibraryIds = null);
 
+/// <summary>Body of <c>PUT /users/me/language</c> (D162): <c>de</c>, <c>en</c>, or <c>null</c> or left out = server default.</summary>
+public sealed record UserLanguageUpdate(string? Language = null);
+
+/// <summary>Body of <c>PUT /users/me/theme-language</c> (D162): <c>ownLanguage</c> required.</summary>
+public sealed record ThemeLanguageUpdate(bool? OwnLanguage = null);
+
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
 /// <summary>
@@ -77,7 +83,7 @@ public static class UserEndpoints
         var me = api.MapGroup("/users/me").WithTags("Account");
         me.MapGet("", GetMeAsync)
             .WithName("getOwnUser")
-            .WithSummary("The signed-in user.")
+            .WithSummary("The signed-in user. Only here: language (D162, de, en or null = server default) and effectiveLanguage, the UI language that applies.")
             .RequireAuthorization()
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -102,6 +108,24 @@ public static class UserEndpoints
                 + "set). Returns the stored choice; the event home-carousel carries it to the user's other clients; GET /users/me returns it as homeCarousel.")
             .WithDescription("400 request.invalid: missing body or mode, a mode other than newest or random, more than 50 distinct libraries or a library "
                 + "the caller cannot pick. A malformed library id gets the framework's 400 without code.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapPut("/language", SetLanguageAsync)
+            .WithName("setOwnLanguage")
+            .WithSummary("Set the own user language (D162): de, en, or null = the server default (the base of the server's metadata language when it is "
+                + "a UI language, otherwise en). It drives the WebUI language. Returns the stored and the effective language; the event user-language "
+                + "carries both to the user's other clients; GET /users/me returns them as language and effectiveLanguage.")
+            .WithDescription("400 request.invalid: missing body or a language other than de, en or null.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapPut("/theme-language", SetThemeLanguageAsync)
+            .WithName("setOwnThemeLanguage")
+            .WithSummary("Set the own theme option (D162): ownLanguage true = prefer theme music in the own user language, false (default) = the "
+                + "original language first. Item views then carry the themeUrl of the variant the option selects; the event theme-language tells the "
+                + "user's other clients; GET /users/me returns it as themeOwnLanguage.")
+            .WithDescription("400 request.invalid: missing body or ownLanguage.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -198,6 +222,30 @@ public static class UserEndpoints
             return ApiProblem.NotSignedIn();
         var result = await users.SetOwnHomeCarouselAsync(viewer.UserId, viewer, request?.Mode, request?.LibraryIds, cancellationToken);
         return result.Value is { } choice ? TypedResults.Ok(choice) : Problem(result);
+    }
+
+    private static async Task<Results<Ok<UserLanguageView>, ProblemHttpResult>> SetLanguageAsync(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UserLanguageUpdate? request, ClaimsPrincipal user,
+        UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        if (request is null)
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The body is missing.");
+        var result = await users.SetOwnLanguageAsync(userId, request.Language, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
+    }
+
+    private static async Task<Results<Ok<ThemeLanguageView>, ProblemHttpResult>> SetThemeLanguageAsync(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ThemeLanguageUpdate? request, ClaimsPrincipal user,
+        UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        if (request?.OwnLanguage is not { } ownLanguage)
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "ownLanguage is required.");
+        var result = await users.SetOwnThemeLanguageAsync(userId, ownLanguage, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
 
     /// <summary>The caller's item view exactly like <c>GET /home</c>: an API key without admin rights sees what <c>/home</c> shows it.</summary>

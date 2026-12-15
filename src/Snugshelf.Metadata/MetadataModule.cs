@@ -38,8 +38,11 @@ public static class MetadataModule
         services.AddSingleton<IImageFiles>(sp => sp.GetRequiredService<ImageStore>());
         services.AddSingleton<ImageService>();
         services.AddSingleton<CandidatePosters>();
+        services.AddSingleton<PersonPhotoFiles>();
+        services.AddSingleton<People.PersonPhotoService>();
         services.AddSingleton<IHousekeepingStep, OrphanMetadataStep>();
         services.AddSingleton<IHousekeepingStep, ThemeCacheStep>();
+        services.AddSingleton<IHousekeepingStep, PersonPhotoStep>();
         services.AddSingleton<SafeDownloader>();
         services.AddSingleton<ITmdbClientProvider, TmdbClientProvider>();
         services.AddSingleton<MetadataRefresher>();

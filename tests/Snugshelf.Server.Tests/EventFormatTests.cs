@@ -88,6 +88,12 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.HomeCarousel] = (
             new HomeCarouselChangedEvent(A, "random", [B, A]),
             """{"mode":"random","libraryIds":["0193a1b2-0000-7000-8000-00000000000b","0193a1b2-0000-7000-8000-00000000000a"]}"""),
+        [ClientEventTypes.UserLanguage] = (
+            new UserLanguageChangedEvent(A, null, "de"),
+            """{"language":null,"effectiveLanguage":"de"}"""),
+        [ClientEventTypes.ThemeLanguage] = (
+            new ThemeLanguageChangedEvent(A, true),
+            """{"ownLanguage":true}"""),
         [ClientEventTypes.Notification] = (
             new NotificationClientEvent(A, NotificationClientEvent.Created, B),
             """{"change":"created","notificationId":"0193a1b2-0000-7000-8000-00000000000b"}"""),

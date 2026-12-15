@@ -564,3 +564,40 @@ Mixed states:
 - [ ] Restart: `Addons/RestartTests` (202 with audit and exit code 0, 403 wrong password, 409 `feature.unavailable`, 409 `server.busy`, users refused)
 - [ ] Restart in the target operation: after `POST /admin/restart` the container comes back by its restart policy (by hand, right after the rollout)
 - [ ] Host collection with addons loaded: `Database/HostCollectionTests` green on both providers
+
+## 28. People photos, user language and theme music languages (plan `people-theme-languages`, D162)
+
+Goes live with `:edge`: migration `AddPeopleThemeLanguages` (new table `ItemTheme` replaces the theme columns of
+`Item`, new columns `Item.OriginalLanguage`, `Person.PhotoPath`, `Person.PhotoBlurHash`, `User.ThemeOwnLanguage`,
+`User.Locale` nullable and set to `null` for every user; after going live only reversible by a restore), the addon
+contract 1.1.0 (theme sources), person photos cached in `{Paths:Cache}/images/people` with the route
+`GET /people/{id}/photo` and the housekeeping step `person-photos`, the original language from TMDB on the next refresh,
+`PUT /users/me/language` and `PUT /users/me/theme-language` with the events `user-language` and `theme-language`, theme
+music per language (local `theme.<ll>.<ext>` files, tvthemes as the built-in source) selected per user, and the account
+page with the language select and the theme option.
+
+Mixed states:
+- Image old, schema new: the previous image refuses to start on the newer schema (D50, exit code 65); a rollback needs
+  the restore of the pre-migration backup (DATABASE "Migrations"), which also brings back the theme columns and the old
+  `Locale` values.
+- Image new, schema old: the start migrates first (backup before the migration), so the new image never runs on the old
+  schema.
+- Open WebUI tab of the old image after the rollout: it keeps the old `themeUrl` without `v`; it still plays, because the
+  route is unchanged and selects the variant for the token's user at request time. Its photo URLs still point to the
+  `/images/tmdb/` pass-through, which keeps working; a reload brings the new URLs.
+- Apps and other clients: every `/api/v1` change is additive (`openapi:breaking`); a client must treat a changed `v` in
+  `themeUrl` as a new file. Users without a stored language see the UI in the base of the server's `MetadataLanguage`
+  when it is `de` or `en`, otherwise `en`; signed out the WebUI follows the browser language.
+- Person photos and original languages fill in on the next metadata refresh of a title; until then the photo route
+  fetches a missing photo once on the first request.
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddPeopleThemeLanguages` applied on both providers; `Migrations/PeopleThemeLanguagesMigrationTests` (moved theme rows keep source, path, size and time, every `Locale` null, a second row of the same source and language refused, Down) green on both providers
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` green on this commit; rollback only by restore of the pre-migration backup (by hand, not checkable in operation without a rollback)
+- [ ] Lifecycle: `Purge/ItemThemeParticipantTests` (purge removes the item's rows, merge drops the source's rows and keeps the target's) green on both providers
+- [ ] User language: `Users/UserLanguageTests` (stored, reset and returned; 400 for other values and a missing body; event to the own user only; admin lists without language; invited user unset, export with the stored value; effective language from the server language; `decide` without `uiLanguage` uses the effective language for forced subtitles), `Core.Tests/UiLanguagesTests`, `Server.Tests/EventFormatTests` and `EventHubTests`, web `i18n/userLanguage.test.ts` and `pages/account.test.tsx`, E2E `admin.spec.ts` (setup admin stores `en` before the D120 case)
+- [ ] Person photos: `Metadata/PersonPhotoTests` (prefetch outside the transaction, changed path, no download for a stored path, guest stars only through the route, widths and formats, token and visibility, single download for parallel requests and the 10 min failure memory, refetch after a lost file), `Metadata/CastTests`, `Housekeeping/PersonPhotoStepTests`, `Metadata.Tests/ImageStoreTests` green on both providers
+- [ ] Original language: `Metadata/OriginalLanguageTests` (ISO 639-1 only, no `ItemIdentityChanged`, a refresh without it keeps it), `Metadata.Tests/TmdbClientTests` green on both providers
+- [ ] Theme languages and selection: `Metadata/ThemeTests` (one row per language, the scan sees an added language file, a local language row suppresses downloads of that language, `ThemeDownload` off removes downloaded rows, the route serves the variant each user selects and `v` follows the option and the file), `Metadata.Tests/ThemeSelectionTests`, `ThemeFilesTests`, `Scanning.Tests/ThemeFileDetectionTests` green on both providers
+- [ ] Theme sources (contract 1.1.0): `Addons/ThemeSourceTests` (addon source for movies and shows, throwing source keeps its rows, a disabled addon loses them without a restart, longest addon id and source name fit), `Addons/LoaderContributionTests` (unlisted theme source refused), `Addons.Abstractions.Tests/BaselineTests` (version 1.1.0) green
+- [ ] Theme option: `Users/ThemeLanguageTests` (stored and returned, 400 without a value, event to the own user only, admin lists without the option), web `pages/account.test.tsx` (switch disabled while theme music is off, payload, event, invalidation) and `ui/ThemeMusic.test.tsx` (another `v` is another file)
+- [ ] By hand on `:edge` after the rollout: a German and an English test account each see the UI in their account language; on a title with local theme variants (for example `theme.mp3` and `theme.de.mp3`) the theme option changes the played variant

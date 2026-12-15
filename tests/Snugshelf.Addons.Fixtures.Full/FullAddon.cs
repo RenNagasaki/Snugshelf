@@ -30,6 +30,7 @@ public sealed class FullAddon : IAddon
     public const string NewerPrefix = "newer:";
     public const string CustomPrefix = "custom:";
     public const string CspHost = "images.example.org";
+    public const string ThemeSource = "themes";
 
     public void Configure(IAddonBuilder builder)
     {
@@ -69,6 +70,7 @@ public sealed class FullAddon : IAddon
         });
         builder.AddHealthCheck<StatusHealthCheck>(HealthCheck);
         builder.Services.AddSingleton(new FullMetrics(builder.AddMeter(Meter)));
+        builder.AddThemeSource<FullThemeSource>(ThemeSource);
 
         FullEndpoints.Map(builder);
     }

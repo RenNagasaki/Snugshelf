@@ -9,7 +9,7 @@ namespace Snugshelf.Core.Playback;
 /// <see cref="AudioStreamId"/>/<see cref="SubtitleStreamId"/> sind eine ausdrückliche Wahl, bei Episoden wird sie für die
 /// Serie gemerkt. <see cref="MaxBitrate"/> in bit/s, zusätzlich zum Profil. Welle 0b: <see cref="SubtitleOff"/> schaltet
 /// Untertitel ausdrücklich aus (H-6, nicht zusammen mit <see cref="SubtitleStreamId"/>), <see cref="UiLanguage"/> (BCP 47)
-/// ist die Sprache der Oberfläche für Forced-Subs (B-5, sonst <c>User.Locale</c>).
+/// ist die Sprache der Oberfläche für Forced-Subs (B-5, sonst <c>UiLanguages.Effective</c> mit <c>User.Locale</c>, D162).
 /// </summary>
 /// <param name="ChannelId">
 /// Client stitching (M6): decide the item of a program of this channel. The channel must be visible to the caller, else 404

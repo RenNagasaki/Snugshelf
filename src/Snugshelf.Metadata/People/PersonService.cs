@@ -34,7 +34,8 @@ public sealed record PersonView(
 /// Namen passen, wenn jedes Suchwort (<see cref="SearchTerms.Split"/>) ein Wort des Namens beginnt (<c>Person.SearchKey</c>).
 /// </summary>
 public sealed partial class PersonService(
-    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, ITmdbClientProvider tmdb, DiscoverService discover,
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, PersonPhotoService photos, ITmdbClientProvider tmdb,
+    DiscoverService discover,
     TimeProvider time, ILogger<PersonService> logger)
 {
     /// <summary>So lange gelten Biografie und Lebensdaten, danach fragt die nächste Personenseite TMDB erneut (D127).</summary>
@@ -81,7 +82,7 @@ public sealed partial class PersonService(
             found.AddRange(await db.People.AsNoTracking().Where(p => chunk.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false));
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return [.. found.OrderByDescending(p => counts[p.Id]).ThenBy(p => p.SearchKey, StringComparer.Ordinal).ThenBy(p => p.Id).Take(limit)
-            .Select(p => new PersonHit(p.Id, p.Name, posters.ProfileUrlFor(viewer.UserId, generation, p.ProfilePath), counts[p.Id]))];
+            .Select(p => new PersonHit(p.Id, p.Name, photos.UrlFor(viewer.UserId, generation, p.Id, p.ProfilePath, p.PhotoPath), counts[p.Id]))];
     }
 
     public async Task<ItemResult<PersonView>> GetAsync(ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
@@ -97,7 +98,7 @@ public sealed partial class PersonService(
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         person = await WithDetailsAsync(db, person, cancellationToken).ConfigureAwait(false);
         return new ItemResult<PersonView>(
-            new PersonView(person.Id, person.Name, posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath), cards,
+            new PersonView(person.Id, person.Name, PhotoUrl(viewer, generation, person, cards.Count > 0), cards,
                 person.Biography, person.BirthDate, person.DeathDate, person.BirthPlace, person.KnownFor), StatusCodes.Status200OK);
     }
 
@@ -173,6 +174,12 @@ public sealed partial class PersonService(
         return (person, order.OrderBy(i => i.Year is null).ThenByDescending(i => i.Year).ThenBy(i => i.SortKey, StringComparer.Ordinal).ThenBy(i => i.Id)
             .Select(i => i.Id).ToList());
     }
+
+    /// <summary>The library photo with a visible credit (D162), else the TMDB pass-through of a Discover-only person (D149).</summary>
+    private string? PhotoUrl(ItemViewer viewer, long generation, Person person, bool credited) =>
+        credited
+            ? photos.UrlFor(viewer.UserId, generation, person.Id, person.ProfilePath, person.PhotoPath)
+            : posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath);
 
     private static bool IsDiscoverPerson(Person person) => person.TmdbId is not null && person.DiscoverSeenAt is not null;
 

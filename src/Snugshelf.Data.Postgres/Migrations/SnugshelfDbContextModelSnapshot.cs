@@ -2004,6 +2004,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(520)
                         .HasColumnType("character varying(520)");
 
+                    b.Property<string>("OriginalLanguage")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
                     b.Property<string>("OriginalTitle")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -2057,20 +2061,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<string>("Summary")
                         .HasMaxLength(20000)
                         .HasColumnType("character varying(20000)");
-
-                    b.Property<string>("ThemePath")
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
-
-                    b.Property<long?>("ThemeSize")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("ThemeSource")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.Property<DateTimeOffset?>("ThemeUpdatedAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -2219,6 +2209,56 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasIndex("TagId");
 
                     b.ToTable("ItemTag", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemTheme", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<long?>("Size")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("ItemId", "SourceName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ItemTheme_NoLanguage")
+                        .HasFilter("\"Language\" IS NULL");
+
+                    b.HasIndex("ItemId", "Language", "SourceName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ItemTheme_Language")
+                        .HasFilter("\"Language\" IS NOT NULL");
+
+                    b.ToTable("ItemTheme", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Job", b =>
@@ -2807,6 +2847,14 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.Property<string>("NameKey")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PhotoBlurHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("PhotoPath")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -3556,7 +3604,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Locale")
-                        .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
@@ -3624,6 +3671,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<bool>("ThemeMusicMuted")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ThemeOwnLanguage")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("TokenGeneration")
                         .HasColumnType("bigint");
 
@@ -3661,12 +3711,12 @@ namespace Snugshelf.Data.Postgres.Migrations
                             HomeCarouselRandom = false,
                             IsGuest = false,
                             IsSystem = true,
-                            Locale = "en",
                             Name = "deleted",
                             NameKey = "system:deleted",
                             PasswordHash = "",
                             Role = "User",
                             ThemeMusicMuted = false,
+                            ThemeOwnLanguage = false,
                             TokenGeneration = 0L,
                             UnratedPolicy = "Hide",
                             Version = 0L
@@ -4589,6 +4639,15 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasOne("Snugshelf.Core.Entities.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ItemTheme", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

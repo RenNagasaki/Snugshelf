@@ -42,7 +42,7 @@ public sealed class BaselineTests
         var assembly = typeof(ContractInfo).Assembly;
 
         Assert.Equal(
-            (new Version(1, 0, 0, 0), "1.0.0"),
+            (new Version(1, 1, 0, 0), "1.1.0"),
             (assembly.GetName().Version, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]));
     }
 
@@ -51,7 +51,7 @@ public sealed class BaselineTests
     {
         var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
-        Assert.Equal(("1.0.0", "1.0.0"), (ContractInfo.Version, informational));
+        Assert.Equal(("1.1.0", "1.1.0"), (ContractInfo.Version, informational));
     }
 
     [Fact]

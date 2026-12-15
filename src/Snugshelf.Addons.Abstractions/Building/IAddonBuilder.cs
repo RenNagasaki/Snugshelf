@@ -8,6 +8,7 @@ using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
+using Snugshelf.Addons.Abstractions.Themes;
 
 namespace Snugshelf.Addons.Abstractions.Building;
 
@@ -119,6 +120,13 @@ public interface IAddonBuilder
 
     /// <summary>Registers a meter and returns its full name <c>&lt;addonId&gt;.&lt;name&gt;</c> for <c>new Meter(...)</c>.</summary>
     string AddMeter(string name);
+
+    /// <summary>
+    /// A theme music source <c>&lt;addonId&gt;:&lt;name&gt;</c> for movies and shows (contract 1.1.0), listed in
+    /// <c>contributes.themeSources</c>. Sources are asked by addon id, then in registration order, after the built-in ones.
+    /// </summary>
+    void AddThemeSource<T>(string name)
+        where T : class, IThemeSource;
 
     /// <summary>
     /// <c>GET /api/v1/addons/&lt;addonId&gt;/&lt;pattern&gt;</c>. <paramref name="pattern"/> is relative (route parameters

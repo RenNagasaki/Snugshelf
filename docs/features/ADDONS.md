@@ -32,6 +32,7 @@ point** (a contract kind an addon can fill), **core** (everything that is not an
 | Import source | `IWatchHistorySource` (D22, D40, D90, D91) and the self-import flow | Plex |
 | Notification transport | delivery of notification box entries over another transport (mail, push) | none yet; the box itself is core |
 | Feed source | external channels with entries users follow and watch through an embedded engine (D155 (i)) | YouTube |
+| Theme source | theme music candidates (URL, ISO 639-1 language or unknown, audio media type) for a movie or show; the host downloads, filters by language and selects per user (contract 1.1.0, D162; amends D155 (c): addon sources may serve movies) | tvthemes (built-in source `snugshelf:tvthemes`, shows only, first in order) |
 
 Per addon, beside its extension points: views and sections (section 5), settings forms, translations, jobs and
 timers, home hubs, notification kinds, D63 steps, purge, merge, user deletion and export handling of its data, client
@@ -73,7 +74,13 @@ sources, metadata export.
   writer for library types come with the first-party addons plan (D161 (7)). Local names (job, timer, lock, event,
   audit kind, setting, hub, health check, meter, client name, notice code) match `^[a-z0-9][a-z0-9-]{0,63}$`; the host
   prefixes them with the addon id. One namespace per folder: `Building`, `Jobs`, `Events`, `Store`, `Settings`,
-  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, plus `Views` of the server views plan.
+  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, `Themes` (1.1.0), plus `Views` of the server views plan.
+- **As built (contract 1.1.0, D162, minor = additive):** namespace `Themes` with `IThemeSource.FindAsync(ThemeQuery,
+  CancellationToken)`, `ThemeQuery(ContentKind, Title, Year, ExternalIds, OriginalLanguage)` (`ThemeContentKind.Movie`
+  `movie` or `Series` `series`; external ids such as `tmdb`, `tvdb`, `imdb`; original language ISO 639-1 or `null`),
+  `ThemeCandidate(Url, Language, MediaType)` (absolute http(s) URL, ISO 639-1 or `null`, `audio/mpeg`, `audio/mp4` or
+  `audio/ogg`) and `IAddonBuilder.AddThemeSource<T>(name)`. `ContractInfo.Version` and the assembly version are
+  1.1.0; the fixture `Snugshelf.Addons.Fixtures.Full` requires `>=1.1`.
 - Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
   by the server views code; the rest of the assembly is the addon contract. The assembly carries its own version
   (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
@@ -154,6 +161,7 @@ navigation keys are not registered in wave 1.
 | Home hubs | `AddHomeHub<T>(name, order, titles)`, order 100..199, title per language with `en` required; one host hub (order 100) asks every addon hub in order, keys `<addonId>:<name>`, title from `Accept-Language` (`en`, `de`, fallback `en`); the hub returns item ids, the host filters them by visibility and the request's library and trims them |
 | Health and metrics | `AddHealthCheck<T>(name)`: one host check `addons` (ready tag) runs every addon check with a 2 s timeout, an exception or timeout reports degraded, never unhealthy; `AddMeter(name)` returns `<addonId>.<name>` for the addon's own `Meter`, listed in `GET /addons`; there is no metrics export |
 | Endpoints | `MapGet`, `MapPost`, `MapPut`, `MapDelete` (section 10) |
+| Theme sources | `AddThemeSource<T>(name)` (contract 1.1.0, D162), stored source name `<addonId>:<name>` (`ItemTheme.SourceName`, at most 200 characters); the host adapter `AddonThemeSources` implements the core `IThemeSourceProvider`: built-in `snugshelf:tvthemes` first, then addon sources by addon id and registration order. A metadata refresh run (only with `ThemeDownload` on) asks each source once per movie or show outside core transactions, inside `AddonFailureGuard` with a 10 s limit; an exception or the limit keeps the source's rows, an empty answer removes them. The host keeps per language at most one candidate whose language is `null`, the original language or a UI language and for which no local file of that language exists, downloads it (10 MiB, media type checked) to `{Paths:Cache}/themes/<sha256(source+url)[..16]>.<ext>` and selects the variant per user (D162) |
 
 Failures of addon code outside core transactions (event handlers, rules, timers, steps) are caught, logged with the
 addon id and raise at most one notice `addon.handler_failed` per addon and hour (scope = addon id). Failures inside core
@@ -197,7 +205,8 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   public `IAddon` with a public parameterless constructor; `names.en` present; `storeSchemaVersion` an integer of at
   least 0, default 0; `names`, `descriptions` objects of texts by language.
 - **`contributes` keys:** every value is an array of strings; unknown keys refuse the addon. Checked keys: `jobs`,
-  `timers`, `locks`, `clientEvents`, `auditKinds`, `settings`, `hubs`, `healthChecks` and `steps` (local names; steps of
+  `timers`, `locks`, `clientEvents`, `auditKinds`, `settings`, `hubs`, `healthChecks`, `themeSources` (contract 1.1.0,
+  D162) and `steps` (local names; steps of
   all three D63 kinds by their `Name`), `endpoints` (`"<METHOD> <pattern>"`, for example `"GET items/{id}"`) and `csp`
   (`"<directive> <host>"`, for example `"img-src images.example.org"`). Every registration under a checked key must be
   listed; the manifest may list more. `libraryTypes`, `engines` and `routes` are accepted and shown, but nothing
@@ -533,6 +542,7 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 | Live TV fillers | Live TV asks the capability "filler-capable kinds"; without the video addon no kind is filler-capable: channels run without fillers and an admin notice names them |
 | Import without its source | archived sources stay archived; runs are refused; matched events stay (D44) |
 | Feed source (YouTube) | follows, entries and states stay; feeds are not fetched; the library is hidden as above |
+| Theme sources (D162, as built) | sources follow `IAddonAvailability` when a refresh run starts, no restart needed: from the next refresh of a movie or show a disabled addon's sources are not asked and their `ItemTheme` rows of that item are removed; local and `snugshelf:tvthemes` rows stay; until then the stored rows keep playing |
 
 ## 10. Endpoints
 
@@ -591,5 +601,10 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 - Install: hash mismatch, bad signature, untrusted key, zip slip entry, oversize, interrupted extraction, rollback after
   a failing start.
 - Transactions: an addon participant that throws rolls the purge back and names the addon.
+- Theme sources (D162, as built in `IntegrationTests/Addons/ThemeSourceTests`, `LoaderContributionTests`,
+  `Addons.Abstractions.Tests/BaselineTests`): contract 1.1.0 equals the assembly version; a theme source registered
+  without `themeSources` in the manifest refuses the addon; the `Fixtures.Full` source serves a movie and a show whose
+  candidate is downloaded and selectable; a throwing source keeps its rows and the refresh succeeds; a disabled addon's
+  rows are gone after the next refresh; a 100-character addon id with a 64-character name fits `SourceName`.
 - First-party addons: the existing test suites keep passing through the contract only (architecture test: no
   first-party addon project references `Snugshelf.Data` or `SnugshelfDbContext`).

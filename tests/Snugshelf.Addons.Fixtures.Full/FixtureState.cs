@@ -20,6 +20,7 @@ public static class FixtureState
     public const string FailPurge = "fail-purge";
     public const string FailMerge = "fail-merge";
     public const string FailUpgrade = "fail-upgrade";
+    public const string ThemeThrows = "theme-throws";
 
     /// <summary><c>throw-&lt;event&gt;</c> makes the subscription to that event throw (<c>item-purged</c>, ...).</summary>
     public static string ThrowOn(string eventName) => "throw-" + eventName;

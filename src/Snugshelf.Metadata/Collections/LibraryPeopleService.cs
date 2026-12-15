@@ -18,7 +18,7 @@ namespace Snugshelf.Metadata.Collections;
 /// asked for (<see cref="PersonRoles"/>), counted per title. A name matches when every search word starts a word of it
 /// (<c>Person.SearchKey</c>, like the person search). <c>ids</c> instead of a query names the people of chips already chosen.
 /// </summary>
-public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> contexts, CandidatePosters posters)
+public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> contexts, PersonPhotoService photos)
 {
     public const int MinQueryLength = 2;
     public const int MaxQueryLength = 100;
@@ -76,7 +76,7 @@ public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> c
         var take = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
         return new ItemResult<IReadOnlyList<PersonHit>>(
             [.. found.OrderByDescending(p => counts.GetValueOrDefault(p.Id)).ThenBy(p => p.SearchKey, StringComparer.Ordinal).ThenBy(p => p.Id).Take(take)
-                .Select(p => new PersonHit(p.Id, p.Name, posters.ProfileUrlFor(viewer.UserId, generation, p.ProfilePath), counts.GetValueOrDefault(p.Id)))],
+                .Select(p => new PersonHit(p.Id, p.Name, photos.UrlFor(viewer.UserId, generation, p.Id, p.ProfilePath, p.PhotoPath), counts.GetValueOrDefault(p.Id)))],
             StatusCodes.Status200OK);
     }
 

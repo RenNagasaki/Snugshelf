@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
+import { bindThemeLanguageEvents } from './account/themeLanguage';
 import { createApiClient } from './api/client';
 import { bindHomeCarouselEvents } from './browse/carouselChoice';
 import { ServicesProvider, type AppServices } from './app/context';
@@ -13,6 +14,7 @@ import { IndexedDbStore, MemoryStore } from './auth/storage';
 import { readRuntimeConfig } from './config/runtimeConfig';
 import { EventHub, EventTypes } from './events/eventHub';
 import { initI18n } from './i18n';
+import { bindUserLanguage } from './i18n/userLanguage';
 import { createAppRouter } from './router';
 import { applyAppearance, readCachedAppearance } from './ui/appearance';
 import { bindItemEvents } from './ui/items';
@@ -48,6 +50,7 @@ events.subscribe((event) => {
 bindItemEvents(events, queryClient);
 bindSidebarEvents(events, queryClient);
 bindHomeCarouselEvents(events, queryClient);
+bindThemeLanguageEvents(events, queryClient);
 
 // Abgemeldet: nichts aus dem Cache eines anderen Users zeigen.
 clearCacheOnSignOut(session, queryClient);
@@ -63,6 +66,7 @@ if (rootElement === null) throw new Error('#root fehlt in index.html');
 
 void initI18n().then((i18n) => {
   document.documentElement.lang = i18n.language;
+  bindUserLanguage({ i18n, client: queryClient, api, session, events, preferred: navigator.languages, root: document.documentElement });
   void session.init();
   events.start();
   createRoot(rootElement).render(

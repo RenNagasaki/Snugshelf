@@ -60,6 +60,7 @@ public static partial class AddonContributionValidator
         Names("home hub", contributions.Hubs.Select(h => h.Name));
         Names("health check", contributions.HealthChecks.Select(h => h.Name));
         Names("meter", contributions.Meters);
+        Names("theme source", contributions.ThemeSources.Select(t => t.Name));
 
         foreach (var timer in contributions.Timers)
         {
@@ -119,6 +120,7 @@ public static partial class AddonContributionValidator
         Listed(manifest, AddonContributes.Steps,
             [.. named.HousekeepingSteps.Select(s => s.Name), .. named.RestoreFollowUpSteps.Select(s => s.Name), .. named.StartupSteps.Select(s => s.Name)]);
         Listed(manifest, AddonContributes.HealthChecks, contributions.HealthChecks.Select(h => h.Name));
+        Listed(manifest, AddonContributes.ThemeSources, contributions.ThemeSources.Select(t => t.Name));
         return named;
     }
 

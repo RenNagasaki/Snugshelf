@@ -53,6 +53,8 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<ItemImage> ItemImages => Set<ItemImage>();
 
+    public DbSet<ItemTheme> ItemThemes => Set<ItemTheme>();
+
     public DbSet<MediaVersion> MediaVersions => Set<MediaVersion>();
 
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
@@ -268,11 +270,17 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
     /// <summary>
     /// An image row has no change time of its own: a changed image moves <see cref="Item.UpdatedAt"/> of its tracked item, so
     /// <c>updatedSince</c> sees a new poster (D157 (2)). The writers (refresh) always track the item they change images of.
+    /// A changed <see cref="ItemTheme"/> row does the same, as the theme columns on the item did before D162.
     /// </summary>
     private void StampItemsOfChangedImages(DateTimeOffset now)
     {
         HashSet<Guid>? changed = null;
         foreach (var entry in ChangeTracker.Entries<ItemImage>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                (changed ??= []).Add(entry.Entity.ItemId);
+        }
+        foreach (var entry in ChangeTracker.Entries<ItemTheme>())
         {
             if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
                 (changed ??= []).Add(entry.Entity.ItemId);

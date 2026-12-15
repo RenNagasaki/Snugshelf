@@ -39,13 +39,14 @@ public static class AddonContributes
     public const string Endpoints = "endpoints";
     public const string Steps = "steps";
     public const string HealthChecks = "healthChecks";
+    public const string ThemeSources = "themeSources";
     public const string LibraryTypes = "libraryTypes";
     public const string Engines = "engines";
     public const string Routes = "routes";
 
     /// <summary>Keys whose registrations the loader checks against the manifest.</summary>
     public static IReadOnlyList<string> Checked { get; } =
-        [Jobs, Timers, Locks, ClientEvents, AuditKinds, Settings, Csp, Hubs, Endpoints, Steps, HealthChecks];
+        [Jobs, Timers, Locks, ClientEvents, AuditKinds, Settings, Csp, Hubs, Endpoints, Steps, HealthChecks, ThemeSources];
 
     /// <summary>Keys accepted and shown, but not registered through the builder in wave 1.</summary>
     public static IReadOnlyList<string> Informative { get; } = [LibraryTypes, Engines, Routes];

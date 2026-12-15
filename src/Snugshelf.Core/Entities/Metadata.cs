@@ -92,6 +92,15 @@ public sealed class Person : Entity
 
     /// <summary>Last time a Discover details page listed this person, at most one write a day; <c>null</c> = never.</summary>
     public DateTimeOffset? DiscoverSeenAt { get; set; }
+
+    public const int MaxPhotoPathLength = 200;
+
+    public const int MaxPhotoBlurHashLength = 128;
+
+    /// <summary>Photo in the image cache, content-addressed by <see cref="ProfilePath"/> (D162), relative to the image store root <c>{Paths:Cache}/images</c>.</summary>
+    public string? PhotoPath { get; set; }
+
+    public string? PhotoBlurHash { get; set; }
 }
 
 /// <summary>Mitwirkung einer Person an einem Item. Je Item sortiert nach <see cref="Order"/>.</summary>

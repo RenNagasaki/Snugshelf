@@ -37,7 +37,6 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             NameKey = SystemUsers.DeletedNameKey,
             PasswordHash = string.Empty,
             Role = UserRole.User,
-            Locale = "en",
             IsSystem = true,
             CreatedAt = SystemUsers.SeededAt,
             AccessChangedAt = SystemUsers.SeededAt,

@@ -3,6 +3,7 @@ using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
 using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Jobs;
+using Snugshelf.Addons.Abstractions.Themes;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -37,6 +38,8 @@ public sealed class LoaderContributionTests(PostgresFixture postgres)
             (typeof(LongTimerAddon), "timer 'tick': interval 1.01:00:00 is outside 00:01:00..1.00:00:00."),
             (typeof(OpenApiSegmentAddon), "endpoint 'GET openapi.json': the first segment 'openapi.json' is reserved for the host."),
             (typeof(EnabledSegmentAddon), "endpoint 'PUT enabled/{value}': the first segment 'enabled' is reserved for the host."),
+            (typeof(UnlistedThemeSourceAddon), "'tunes' is registered but not listed in contributes.themeSources."),
+            (typeof(OffPatternThemeSourceAddon), "theme source 'Tunes': the name does not match"),
         };
         var data = new TheoryData<DatabaseKind, string, string>();
         foreach (var kind in (DatabaseKind[])[DatabaseKind.Postgres, DatabaseKind.Sqlite])
@@ -153,6 +156,22 @@ public sealed class OpenApiSegmentAddon : IAddon
 public sealed class EnabledSegmentAddon : IAddon
 {
     public void Configure(IAddonBuilder builder) => builder.MapPut("enabled/{value}", AddonEndpointPolicy.Admin, AddonRateLimit.Api, NoEndpoint.Handle);
+}
+
+public sealed class UnlistedThemeSourceAddon : IAddon
+{
+    public void Configure(IAddonBuilder builder) => builder.AddThemeSource<NoThemeSource>("tunes");
+}
+
+public sealed class OffPatternThemeSourceAddon : IAddon
+{
+    public void Configure(IAddonBuilder builder) => builder.AddThemeSource<NoThemeSource>("Tunes");
+}
+
+public sealed class NoThemeSource : IThemeSource
+{
+    public Task<IReadOnlyList<ThemeCandidate>> FindAsync(ThemeQuery query, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ThemeCandidate>>([]);
 }
 
 public sealed class NoJob : IAddonJobHandler

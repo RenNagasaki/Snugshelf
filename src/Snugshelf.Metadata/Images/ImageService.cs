@@ -50,38 +50,18 @@ public sealed class ImageService(
 
     public async Task<ImageResult> GetAsync(Guid imageId, string? token, int? width, string? format, CancellationToken cancellationToken)
     {
-        if (width is <= 0 or > 10000)
-            return ImageResult.Fail(StatusCodes.Status400BadRequest, WidthInvalidCode, "w is one of 160, 320, 640, 1280, 1920 (other values round up).");
-        // AVIF kann ImageSharp nicht schreiben: Wer avif verlangt, bekommt WebP (Content-Type sagt es).
-        ImageOutputFormat? output = format?.Trim().ToLowerInvariant() switch
-        {
-            null or "" or "webp" or "avif" => ImageOutputFormat.Webp,
-            "jpeg" or "jpg" => ImageOutputFormat.Jpeg,
-            _ => null,
-        };
-        if (output is not { } chosen)
-            return ImageResult.Fail(StatusCodes.Status400BadRequest, FormatInvalidCode, "format is webp, jpeg or avif.");
-        if (signer.ReadImageToken(token) is not { } info)
-            return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
+        if (ImageRequests.Invalid(width, format, out var chosen) is { } invalid)
+            return invalid;
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var user = await db.Users.AsNoTracking().Where(u => u.Id == info.UserId)
-            .Select(u => new { u.TokenGeneration, u.Disabled, u.Role }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (user is null || user.Disabled)
-            return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
-        switch (signer.VerifyImage(token, imageId, user.TokenGeneration))
-        {
-            case MediaTokenStatus.Valid:
-                break;
-            case MediaTokenStatus.Expired:
-                return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenExpiredCode, "The image token has expired, fetch fresh URLs.");
-            default:
-                return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
-        }
+        var (user, failure) = await ImageRequests.UserAsync(db, signer, token, generation => signer.VerifyImage(token, imageId, generation), cancellationToken)
+            .ConfigureAwait(false);
+        if (user is null)
+            return failure!;
 
-        var viewer = user.Role == UserRole.Admin ? ItemViewer.Admin(info.UserId) : await visibility.GetViewerAsync(info.UserId, cancellationToken).ConfigureAwait(false);
+        var viewer = user.Role == UserRole.Admin ? ItemViewer.Admin(user.UserId) : await visibility.GetViewerAsync(user.UserId, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
-            return ImageResult.Fail(StatusCodes.Status401Unauthorized, TokenInvalidCode, "Missing or invalid image token.");
+            return ImageRequests.Invalid();
         var image = await db.ItemImages.AsNoTracking().Where(i => i.Id == imageId).Select(i => new { i.ItemId, i.Path })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (image is null || !await VisibleAsync(viewer, image.ItemId, cancellationToken).ConfigureAwait(false))
@@ -91,9 +71,8 @@ public sealed class ImageService(
         var file = await store.GetSizedAsync(path, normalized, chosen, cancellationToken).ConfigureAwait(false);
         if (file is null)
             return ImageResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Image not found.");
-        var contentType = chosen == ImageOutputFormat.Jpeg ? "image/jpeg" : "image/webp";
         var etag = $"\"{imageId:N}-{System.IO.Path.GetFileName(path)}-{normalized}-{chosen.ToString().ToLowerInvariant()}\"";
-        return new ImageResult(new ImageFile(file, contentType, etag, info.ExpiresAt), StatusCodes.Status200OK);
+        return new ImageResult(new ImageFile(file, ImageRequests.ContentType(chosen), etag, user.ExpiresAt), StatusCodes.Status200OK);
     }
 
     /// <summary>Frische URLs für sichtbare Bilder (Apps mit Offline-Cache). Unbekannte und unsichtbare IDs fehlen in der Antwort.</summary>

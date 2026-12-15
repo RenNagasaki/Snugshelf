@@ -191,6 +191,48 @@ public sealed class TmdbClientTests
         Assert.Null((await client.GetAsync(false, "1", "en-US", "US", Ct))!.SeriesStatus);
     }
 
+    [Theory]
+    [InlineData("\"ja\"", "ja")]
+    [InlineData("\"DE\"", "de")]
+    [InlineData("\"xx\"", null)]
+    [InlineData("\"cn\"", null)]
+    [InlineData("\"jpn\"", null)]
+    [InlineData("\"\"", null)]
+    [InlineData("null", null)]
+    public async Task Details_carry_the_original_language_as_iso_639_1_never_as_an_external_id(string value, string? expected)
+    {
+        var (client, handler, _) = Create();
+        handler.On("/3/tv/1", $$"""{"id":1,"name":"Ranma","original_language":{{value}}}""");
+
+        var record = (await client.GetAsync(true, "1", "en-US", "US", Ct))!;
+
+        Assert.Equal(expected, record.OriginalLanguage);
+        Assert.Equal(["tmdb"], record.ExternalIds.Keys);
+    }
+
+    [Fact]
+    public async Task Details_without_an_original_language_leave_it_unknown()
+    {
+        var (client, handler, _) = Create();
+        handler.On("/3/movie/1", """{"id":1,"title":"Ok"}""");
+
+        Assert.Null((await client.GetAsync(false, "1", "en-US", "US", Ct))!.OriginalLanguage);
+    }
+
+    [Fact]
+    public void Original_language_survives_clone_and_the_first_source_wins()
+    {
+        var tmdb = new MetadataRecord { OriginalLanguage = "ja" };
+        var nfo = new MetadataRecord();
+        nfo.FillFrom(tmdb);
+        var other = new MetadataRecord { OriginalLanguage = "en" };
+        other.FillFrom(tmdb);
+
+        Assert.Equal("ja", tmdb.Clone().OriginalLanguage);
+        Assert.Equal("ja", nfo.OriginalLanguage);
+        Assert.Equal("en", other.OriginalLanguage);
+    }
+
     [Fact]
     public async Task Find_maps_imdb_to_tmdb()
     {

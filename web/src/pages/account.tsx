@@ -7,10 +7,13 @@ import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { AvatarSection } from '../account/AvatarSection';
 import { NotificationPrefsSection } from '../account/NotificationPrefsSection';
+import { applyThemeLanguage, parseThemeLanguage } from '../account/themeLanguage';
 import { LanguageSelect } from '../player/languages';
 import { maxQualities } from '../player/quality';
 import { ErrorText, Field, Notice, usePasswordPair } from '../ui/forms';
 import { useMe } from '../ui/me';
+import { parseUserLanguage, writeUserLanguage } from '../i18n/userLanguage';
+import { supportedLanguages, type SupportedLanguage } from '../i18n';
 import { usePresentation } from '../ui/presentation';
 import { PasswordFields } from './auth';
 import './account.css';
@@ -45,7 +48,47 @@ function useSaveOwnSwitch(prefs: PlaybackPrefs | null | undefined) {
   return { save, error };
 }
 
-function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
+/**
+ * Theme option (D162) through `PUT /users/me/theme-language`: on = the variant in the user language first, off = the
+ * original language first. Shows the wanted value while saving and the stored one again after an error.
+ */
+function ThemeLanguagePreference({ ownLanguage, themeMusicOn }: { readonly ownLanguage: boolean; readonly themeMusicOn: boolean }) {
+  const { t } = useTranslation();
+  const { api } = useServices();
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const save = (value: boolean) => {
+    setError(null);
+    setPending(value);
+    void (async () => {
+      try {
+        const stored = parseThemeLanguage(unwrap(await api.PUT('/api/v1/users/me/theme-language', { body: { ownLanguage: value } })));
+        if (stored !== null) applyThemeLanguage(queryClient, stored);
+      } catch (e: unknown) {
+        setError(e);
+      } finally {
+        setPending(null);
+      }
+    })();
+  };
+
+  return (
+    <>
+      <Switch
+        label={t('account.theme.ownLanguage')}
+        hint={t('account.theme.ownLanguageHint')}
+        checked={pending ?? ownLanguage}
+        disabled={!themeMusicOn || pending !== null}
+        onChange={save}
+      />
+      <ErrorText error={error} />
+    </>
+  );
+}
+
+function ThemeMusicPreference({ on, ownLanguage, prefs }: { readonly on: boolean; readonly ownLanguage: boolean; readonly prefs: PlaybackPrefs | null | undefined }) {
   const { t } = useTranslation();
   const { save, error } = useSaveOwnSwitch(prefs);
   return (
@@ -59,6 +102,7 @@ function ThemeMusicPreference({ on, prefs }: { readonly on: boolean; readonly pr
         }}
       />
       <ErrorText error={error} />
+      <ThemeLanguagePreference ownLanguage={ownLanguage} themeMusicOn={on} />
     </div>
   );
 }
@@ -84,6 +128,59 @@ function AmbientBackdropPreference({ on, prefs }: { readonly on: boolean; readon
           save({ ambientBackdrop });
         }}
       />
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+/**
+ * Own user language (D162) through `PUT /users/me/language`: empty = server default. The answer goes into `/users/me`,
+ * from where the UI switches at once (`i18n/userLanguage.ts`).
+ */
+function LanguagePreference({ language }: { readonly language: string | null | undefined }) {
+  const { t } = useTranslation();
+  const { api } = useServices();
+  const queryClient = useQueryClient();
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const save = (value: SupportedLanguage | null) => {
+    setError(null);
+    setBusy(true);
+    void (async () => {
+      try {
+        const stored = parseUserLanguage(unwrap(await api.PUT('/api/v1/users/me/language', { body: { language: value } })));
+        if (stored !== null) writeUserLanguage(queryClient, stored);
+      } catch (e: unknown) {
+        setError(e);
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  return (
+    <div className="card">
+      <h3 id={`${id}-title`}>{t('account.language.title')}</h3>
+      <div className="field">
+        <select
+          aria-labelledby={`${id}-title`}
+          value={language ?? ''}
+          disabled={busy}
+          onChange={(e) => {
+            const value = e.target.value;
+            save(supportedLanguages.find((l) => l === value) ?? null);
+          }}
+        >
+          <option value="">{t('account.language.server')}</option>
+          {supportedLanguages.map((l) => (
+            <option key={l} value={l}>
+              {t(`account.language.names.${l}`)}
+            </option>
+          ))}
+        </select>
+      </div>
       <ErrorText error={error} />
     </div>
   );
@@ -279,6 +376,7 @@ export function AccountPage() {
             </dl>
           </Card>
         )}
+        {me.data && <LanguagePreference language={me.data.language} />}
         <AvatarSection />
         <form className="card" onSubmit={changePassword}>
           <h3>{t('account.password')}</h3>
@@ -313,7 +411,9 @@ export function AccountPage() {
           {t('account.sections.playback')}
         </h3>
         {me.data && <PlaybackPreferences key={me.data.id} prefs={me.data.playbackPrefs} />}
-        {me.data && <ThemeMusicPreference on={me.data.themeMusic !== false} prefs={me.data.playbackPrefs} />}
+        {me.data && (
+          <ThemeMusicPreference on={me.data.themeMusic !== false} ownLanguage={me.data.themeOwnLanguage === true} prefs={me.data.playbackPrefs} />
+        )}
         {me.data && <AmbientBackdropPreference on={me.data.ambientBackdrop !== false} prefs={me.data.playbackPrefs} />}
         <NotificationPrefsSection />
       </section>

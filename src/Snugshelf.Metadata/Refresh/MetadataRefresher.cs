@@ -76,10 +76,12 @@ public sealed partial class MetadataRefresher(
     ITmdbClientProvider tmdb,
     SafeDownloader downloader,
     ImageStore images,
+    PersonPhotoFiles personPhotos,
     AgeRatingTables ageRatings,
     IEnumerable<ILibraryTypeHandler> handlers,
     IEnumerable<IItemMergeParticipant> participants,
     ThemeFiles themes,
+    IThemeSourceProvider themeSources,
     SnugshelfSettings settings,
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
@@ -149,9 +151,14 @@ public sealed partial class MetadataRefresher(
         var server = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
         var themeDownload = await db.ServerSettings.AsNoTracking().Where(s => s.Id == Core.Entities.ServerSettings.SingletonId).Select(s => s.ThemeDownload)
             .SingleAsync(cancellationToken).ConfigureAwait(false);
+        // Asked once in the prefetch and replayed in the transaction, so both passes use the same sources.
+        var sources = themeDownload
+            ? await remote.GetAsync(RemoteCalls.CacheKey("theme-sources"), prefetch, () => themeSources.SourcesAsync(cancellationToken)).ConfigureAwait(false)
+            : [];
         return new Run(db, library, settings, LibrarySettingKeys.LanguageOf(settings, server), time.GetUtcNow(), request, remote, prefetch)
         {
             ThemeDownload = themeDownload,
+            ThemeSources = sources,
         };
     }
 
@@ -213,6 +220,9 @@ public sealed partial class MetadataRefresher(
         /// <summary>Server-Einstellung <c>ThemeDownload</c> (D125), je Lauf gelesen.</summary>
         public bool ThemeDownload { get; init; }
 
+        /// <summary>The theme sources in query order, read once per run (empty without <see cref="ThemeDownload"/>).</summary>
+        public IReadOnlyList<ThemeSourceEntry> ThemeSources { get; init; } = [];
+
         /// <summary>Root folders of the library, read on the first movie theme lookup of the run.</summary>
         public List<string>? LibraryFolders { get; set; }
     }
@@ -232,14 +242,15 @@ public sealed partial class MetadataRefresher(
             return;
         if (remote is not null)
             record.FillFrom(remote);
+        var themeQuery = ThemeQueryOf(item, record, locked, wanted);
         await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
-        await ApplyThemeAsync(run, item, await MovieThemeFoldersAsync(run, file, cancellationToken).ConfigureAwait(false), wanted, cancellationToken)
-            .ConfigureAwait(false);
+        await ApplyThemeAsync(run, item, await MovieThemeFoldersAsync(run, file, cancellationToken).ConfigureAwait(false),
+            themeQuery, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Re-applies only the theme of these movies (D155 (c), after <c>ThemeFilesChanged</c>), loaded tracked into the
-    /// caller's context; at most <see cref="MetadataRefreshJobHandler.IdChunk"/> ids per call. Returns the movies whose
+    /// Re-applies only the local theme rows of these movies (D155 (c), D162, after <c>ThemeFilesChanged</c>, no source is
+    /// asked), loaded tracked into the caller's context; at most <see cref="MetadataRefreshJobHandler.IdChunk"/> ids per call. Returns the movies whose
     /// theme changed. Other kinds and removed items are skipped: a show's theme can come from the network.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> ReapplyMovieThemesAsync(SnugshelfDbContext db, Library library, IReadOnlyCollection<Guid> movieIds, CancellationToken cancellationToken)
@@ -258,16 +269,12 @@ public sealed partial class MetadataRefresher(
         var changed = new List<Guid>();
         foreach (var movie in targets)
         {
-            var before = (movie.ThemeSource, movie.ThemePath, movie.ThemeSize);
             var folders = await MovieThemeFoldersAsync(run, files.GetValueOrDefault(movie.Id), cancellationToken).ConfigureAwait(false);
-            await ApplyThemeAsync(run, movie, folders, EmptyIds, cancellationToken).ConfigureAwait(false);
-            if (before != (movie.ThemeSource, movie.ThemePath, movie.ThemeSize))
+            if (await ApplyThemeAsync(run, movie, folders, null, cancellationToken).ConfigureAwait(false))
                 changed.Add(movie.Id);
         }
         return changed;
     }
-
-    private static readonly IReadOnlyDictionary<string, string> EmptyIds = new Dictionary<string, string>(StringComparer.Ordinal);
 
     private static async Task<IReadOnlyList<string>> MovieThemeFoldersAsync(Run run, string? firstFile, CancellationToken cancellationToken)
     {
@@ -310,8 +317,9 @@ public sealed partial class MetadataRefresher(
             return;
         if (remote is not null)
             record.FillFrom(remote);
+        var themeQuery = ThemeQueryOf(show, record, locked, wanted);
         await ApplyAsync(run, show, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
-        await ApplyThemeAsync(run, show, showFolder is null ? [] : [showFolder], wanted, cancellationToken).ConfigureAwait(false);
+        await ApplyThemeAsync(run, show, showFolder is null ? [] : [showFolder], themeQuery, cancellationToken).ConfigureAwait(false);
 
         var ordering = EpisodeOrderings.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson));
         var showTmdb = wanted.GetValueOrDefault("tmdb");
@@ -497,6 +505,8 @@ public sealed partial class MetadataRefresher(
         {
             // Vorlauf: nur die Bilder laden und ablegen, geschrieben wird in der Transaktion.
             await ApplyImagesAsync(run, item, record.Images, cancellationToken).ConfigureAwait(false);
+            if (record.Credits.Count > 0)
+                await PersonPhotosAsync(run, item, record.Credits, cancellationToken).ConfigureAwait(false);
             return;
         }
         var db = run.Db;
@@ -528,6 +538,8 @@ public sealed partial class MetadataRefresher(
             item.Runtime = runtime;
         if (item.Kind == ItemKind.Show && record.SeriesStatus is { } seriesStatus)
             item.SeriesStatus = seriesStatus;
+        if (record.OriginalLanguage is { } originalLanguage)
+            item.OriginalLanguage = originalLanguage;
         item.UpdatedAt = run.Now;
 
         if (Free(LockedFields.Genres) && record.Genres.Count > 0)
@@ -535,51 +547,16 @@ public sealed partial class MetadataRefresher(
         if (Free(LockedFields.Tags) && record.Tags.Count > 0)
             await MetadataLinks.SetTagsAsync(db, item.Id, record.Tags, cancellationToken).ConfigureAwait(false);
         if (record.Credits.Count > 0)
-            await MetadataLinks.SetCreditsAsync(db, item.Id, record.Credits, run.People, cancellationToken).ConfigureAwait(false);
+        {
+            var photos = await PersonPhotosAsync(run, item, record.Credits, cancellationToken).ConfigureAwait(false);
+            await MetadataLinks.SetCreditsAsync(db, item.Id, record.Credits, run.People, photos, cancellationToken).ConfigureAwait(false);
+        }
         if (record.CollectionName is { } collection)
             await MetadataLinks.SetCollectionAsync(db, item.Id, collection, record.CollectionTmdbId, cancellationToken).ConfigureAwait(false);
 
         if (await MetadataLinks.SetExternalIdsAsync(db, item.Id, before, wanted, cancellationToken).ConfigureAwait(false))
             run.Changed.Add(item.Id);
         await ApplyImagesAsync(run, item, record.Images, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Titelmusik eines Films oder einer Serie (D125): lokale Datei in <paramref name="folders"/> (in dieser Reihenfolge) vor Download. Download nur für Serien mit
-    /// TVDB-ID bei <c>ThemeDownload</c>, über den Zwischenspeicher der Netzabrufe (Vorlauf lädt, die Transaktion liest nur).
-    /// Ein gescheiterter Download bleibt als <see cref="ThemeSource.Missing"/> für diesen Dateinamen stehen und wird nur bei
-    /// einem ausdrücklichen Refresh erneut versucht. Ohne Treffer und ohne Download verschwindet eine frühere Titelmusik.
-    /// </summary>
-    private async Task ApplyThemeAsync(Run run, Item item, IReadOnlyList<string> folders, IReadOnlyDictionary<string, string> wanted, CancellationToken cancellationToken)
-    {
-        if (ThemeFiles.FindLocal(folders) is { } local)
-        {
-            SetTheme(run, item, ThemeSource.Local, local.Path, local.Size);
-            return;
-        }
-        var name = item.Kind == ItemKind.Show && run.ThemeDownload ? ThemeFiles.DownloadNameFor(wanted.GetValueOrDefault("tvdb")) : null;
-        if (name is null)
-        {
-            if (item.ThemeSource is not null)
-                SetTheme(run, item, null, null, null);
-            return;
-        }
-        if (item.ThemeSource == ThemeSource.Downloaded && item.ThemePath == name && themes.DownloadExists(name))
-            return;
-        if (item.ThemeSource == ThemeSource.Missing && item.ThemePath == name && !run.Request.Explicit)
-            return;
-        var size = await CallAsync(run, RemoteCalls.CacheKey("theme", name), () => themes.DownloadAsync(name, cancellationToken)).ConfigureAwait(false);
-        SetTheme(run, item, size is null ? ThemeSource.Missing : ThemeSource.Downloaded, name, size);
-    }
-
-    private static void SetTheme(Run run, Item item, ThemeSource? source, string? path, long? size)
-    {
-        if (run.Prefetch || (item.ThemeSource == source && item.ThemePath == path && item.ThemeSize == size))
-            return;
-        item.ThemeSource = source;
-        item.ThemePath = path;
-        item.ThemeSize = size;
-        item.ThemeUpdatedAt = run.Now;
     }
 
     /// <summary>
@@ -634,6 +611,65 @@ public sealed partial class MetadataRefresher(
                 }
                 break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Photos of the stored credits of a movie or show (D162), by profile path: a file already in the cache costs no network
+    /// call, a missing one is downloaded (TMDB <see cref="PersonPhotoFiles.TmdbSize"/>). Episode guest stars and crew get
+    /// none here, the photo route fetches them lazily. Through <see cref="RemoteCalls"/>, so the transaction only reads.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, StoredImage>?> PersonPhotosAsync(
+        Run run, Item item, IReadOnlyList<CreditRecord> credits, CancellationToken cancellationToken)
+    {
+        if (item.Kind is not (ItemKind.Movie or ItemKind.Show))
+            return null;
+        var paths = MetadataLinks.Stored(credits).Select(c => c.ProfilePath).Where(PersonPhotoFiles.IsProfilePath).OfType<string>()
+            .Distinct(StringComparer.Ordinal).ToList();
+        var photos = new Dictionary<string, StoredImage>(StringComparer.Ordinal);
+        Dictionary<string, string>? known = null;
+        foreach (var path in paths)
+        {
+            var stored = await CallAsync(run, RemoteCalls.CacheKey("person-photo", path), async () =>
+            {
+                known ??= await KnownPhotosAsync(run.Db, credits, cancellationToken).ConfigureAwait(false);
+                return await StorePersonPhotoAsync(path, known.GetValueOrDefault(path), cancellationToken).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+            if (stored is not null)
+                photos[path] = stored;
+        }
+        return photos;
+    }
+
+    /// <summary>BlurHash per profile path of the credited people whose photo is already stored, so a present file is not decoded again.</summary>
+    private static async Task<Dictionary<string, string>> KnownPhotosAsync(
+        SnugshelfDbContext db, IReadOnlyList<CreditRecord> credits, CancellationToken cancellationToken)
+    {
+        var tmdbIds = MetadataLinks.Stored(credits).Select(c => c.TmdbId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var known = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var chunk in tmdbIds.Chunk(MetadataRefreshJobHandler.IdChunk))
+        {
+            var rows = await db.People.AsNoTracking()
+                .Where(p => p.TmdbId != null && chunk.Contains(p.TmdbId) && p.ProfilePath != null && p.PhotoPath != null && p.PhotoBlurHash != null)
+                .Select(p => new { p.ProfilePath, p.PhotoPath, p.PhotoBlurHash }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var row in rows.Where(r => r.PhotoPath == ImageStore.PersonPhotoPathFor(r.ProfilePath!)))
+                known.TryAdd(row.ProfilePath!, row.PhotoBlurHash!);
+        }
+        return known;
+    }
+
+    private async Task<StoredImage?> StorePersonPhotoAsync(string profilePath, string? knownBlurHash, CancellationToken cancellationToken)
+    {
+        if (await personPhotos.CachedAsync(profilePath, knownBlurHash, cancellationToken).ConfigureAwait(false) is { } cached)
+            return cached;
+        try
+        {
+            return await personPhotos.DownloadAsync(profilePath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DownloadRejectedException e)
+        {
+            LogImageSkipped(logger, profilePath, e.Message);
+            return null;
         }
     }
 

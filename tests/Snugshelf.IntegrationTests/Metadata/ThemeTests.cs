@@ -13,6 +13,7 @@ using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Themes;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Settings;
+using Snugshelf.Server.Users;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -158,24 +159,24 @@ public sealed class ThemeTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
         var (library, show, season, episode) = await ShowAsync(host);
         await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
-        async Task<(ThemeSource?, string?, int)> ThemeAndRequestsAsync()
+        async Task<(ThemeState?, string?, int)> ThemeAndRequestsAsync()
         {
             var (source, path) = await ThemeAsync(host, show.Id);
             return (source, path, themeRequests);
         }
 
         await host.RefreshItemAsync(show.Id);
-        Assert.Equal(((ThemeSource?)ThemeSource.Missing, "121361.mp3", 1), await ThemeAndRequestsAsync());
+        Assert.Equal(((ThemeState?)ThemeState.Missing, "121361.mp3", 1), await ThemeAndRequestsAsync());
         Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}"))).ThemeUrl);
 
         // Jetzt gäbe es die Datei, ein Refresh der Bibliothek fragt aber nicht erneut.
         web.Bytes("/121361.mp3", Tune, "audio/mpeg");
         var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/libraries/{library.Id}/refresh"), HttpStatusCode.Accepted);
         await host.WaitForJobAsync(accepted.JobId);
-        Assert.Equal(((ThemeSource?)ThemeSource.Missing, "121361.mp3", 1), await ThemeAndRequestsAsync());
+        Assert.Equal(((ThemeState?)ThemeState.Missing, "121361.mp3", 1), await ThemeAndRequestsAsync());
 
         await host.RefreshItemAsync(show.Id);
-        Assert.Equal(((ThemeSource?)ThemeSource.Downloaded, "121361.mp3", 2), await ThemeAndRequestsAsync());
+        Assert.Equal(((ThemeState?)ThemeState.Downloaded, "121361.mp3", 2), await ThemeAndRequestsAsync());
         var cached = host.Host.Services.GetRequiredService<ThemeFiles>().DownloadPath("121361.mp3");
         Assert.Equal(Tune, await File.ReadAllBytesAsync(cached, Ct));
 
@@ -202,7 +203,7 @@ public sealed class ThemeTests(PostgresFixture postgres)
         await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
 
         await host.RefreshItemAsync(show.Id);
-        Assert.Equal(ThemeSource.Local, (await ThemeAsync(host, show.Id)).Item1);
+        Assert.Equal(ThemeState.Local, (await ThemeAsync(host, show.Id)).Item1);
         Assert.Equal(0, web.Calls);
         var url = (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{episode.Id}"))).ThemeUrl;
         var response = await host.Client.GetAsync("/" + url, Ct);
@@ -231,8 +232,8 @@ public sealed class ThemeTests(PostgresFixture postgres)
         await host.RefreshItemAsync(pirates.Id);
         await host.RefreshItemAsync(heat.Id);
 
-        Assert.Equal(((ThemeSource?)ThemeSource.Local, collectionTheme), await ThemeAsync(host, pirates.Id));
-        Assert.Equal(((ThemeSource?)null, (string?)null), await ThemeAsync(host, heat.Id));
+        Assert.Equal(((ThemeState?)ThemeState.Local, collectionTheme), await ThemeAsync(host, pirates.Id));
+        Assert.Equal(((ThemeState?)null, (string?)null), await ThemeAsync(host, heat.Id));
         Assert.StartsWith($"api/v1/items/{pirates.Id}/theme?st=",
             (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{pirates.Id}"))).ThemeUrl, StringComparison.Ordinal);
     }
@@ -295,6 +296,173 @@ public sealed class ThemeTests(PostgresFixture postgres)
         Assert.Equal(refreshJobs, await RefreshJobCountAsync(h));
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Local_theme_files_give_one_row_per_language_and_the_scan_sees_an_added_language(DatabaseKind kind)
+    {
+        await using var h = await Scanning.ScanHarness.StartAsync(kind, postgres);
+        var events = new System.Collections.Concurrent.ConcurrentQueue<Snugshelf.Core.Events.ThemeFilesChanged>();
+        using var subscription = h.Host.Services.GetRequiredService<Snugshelf.Core.Events.IEventBus>()
+            .Subscribe<Snugshelf.Core.Events.ThemeFilesChanged>(events.Enqueue);
+        var root = h.Folder("movies");
+        var file = Scanning.ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
+        var folder = Path.Combine(root, "Heat (1995)");
+        var plain = Path.Combine(folder, "theme.mp3");
+        await File.WriteAllBytesAsync(plain, Tune, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "theme.deu.mp3"), Tune, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "theme.xx.mp3"), Tune, Ct);
+        var library = await h.CreateLibraryAsync(Snugshelf.Core.Libraries.LibraryTypeNames.Movies, root);
+        await h.ScanAsync(library.Id);
+        await WaitForRefreshesAsync(h);
+        var heat = await MovieOfAsync(h, file);
+        Assert.Equal([((string?)null, plain, (long?)Tune.Length)], await LocalRowsAsync(h, heat));
+        Assert.Empty(events);
+
+        var german = Path.Combine(folder, "theme.de.mp3");
+        await File.WriteAllBytesAsync(german, [.. Tune, 1, 2], Ct);
+        await h.ScanAsync(library.Id);
+
+        Assert.Equal([heat], Assert.Single(events).ItemIds);
+        await WaitForLocalRowsAsync(h, heat, [(null, plain, Tune.Length), ("de", german, Tune.Length + 2)]);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_local_language_row_suppresses_downloads_of_that_language_and_download_off_removes_downloaded_rows(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Bytes("/121361.mp3", Tune, "audio/mpeg");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        var (_, show, _, _) = await ShowAsync(host);
+        var showFolder = Path.Combine(host.Folder("shows"), "Game of Thrones (2011)");
+        var german = Path.Combine(showFolder, "theme.de.mp3");
+        await File.WriteAllBytesAsync(german, Tune, Ct);
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
+
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(
+            [(ItemTheme.LocalSourceName, "de", ThemeState.Local, german), (ItemTheme.TvThemesSourceName, (string?)null, ThemeState.Downloaded, "121361.mp3")],
+            await RowsAsync(host, show.Id));
+        Assert.Equal(1, web.Calls);
+
+        // A local file without language suppresses the language-less tvthemes download.
+        var plain = Path.Combine(showFolder, "theme.mp3");
+        await File.WriteAllBytesAsync(plain, Tune, Ct);
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(
+            [(ItemTheme.LocalSourceName, (string?)null, ThemeState.Local, plain), (ItemTheme.LocalSourceName, "de", ThemeState.Local, german)],
+            await RowsAsync(host, show.Id));
+
+        // Gone again: the cached download comes back without a request.
+        File.Delete(plain);
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal(
+            [(ItemTheme.LocalSourceName, "de", ThemeState.Local, german), (ItemTheme.TvThemesSourceName, (string?)null, ThemeState.Downloaded, "121361.mp3")],
+            await RowsAsync(host, show.Id));
+        Assert.Equal(1, web.Calls);
+
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = false }));
+        await host.RefreshItemAsync(show.Id);
+        Assert.Equal([(ItemTheme.LocalSourceName, "de", ThemeState.Local, german)], await RowsAsync(host, show.Id));
+        Assert.Equal(1, web.Calls);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_route_serves_the_variant_each_user_selects_and_v_follows_the_option_and_the_file(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        var root = host.Folder("movies");
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, root);
+        var folder = Path.Combine(root, "Ranma (1989)");
+        Directory.CreateDirectory(folder);
+        byte[] japanese = [.. Tune, 0x01], plain = [.. Tune, 0x02, 0x02], german = [.. Tune, 0x03, 0x03, 0x03];
+        await File.WriteAllBytesAsync(Path.Combine(folder, "theme.ja.mp3"), japanese, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "theme.mp3"), plain, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "theme.de.ogg"), german, Ct);
+        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Ranma", file: Path.Combine(folder, "Ranma.mkv"));
+        await using (var context = await host.ContextAsync())
+            await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalLanguage, "ja"), Ct);
+        await host.RefreshItemAsync(movie.Id);
+        var deUser = await BrowseSeed.UserAsync(host, library.Id);
+        var enUser = await BrowseSeed.UserAsync(host, library.Id);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/users/me/language", new { language = "de" }, deUser)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/users/me/language", new { language = "en" }, enUser)).StatusCode);
+        async Task<string> UrlAsync(Guid user) =>
+            (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}", userId: user))).ThemeUrl!;
+        async Task<byte[]> PlayAsync(string url) => await (await host.Client.GetAsync("/" + url, Ct)).Content.ReadAsByteArrayAsync(Ct);
+        async Task<string> VersionOfAsync(string? language)
+        {
+            await using var context = await host.ContextAsync();
+            var row = await context.ItemThemes.AsNoTracking().SingleAsync(t => t.ItemId == movie.Id && t.Language == language, Ct);
+            return row.Id.ToString("N") + "-" + row.UpdatedAt.ToUnixTimeMilliseconds();
+        }
+
+        // Option off: the original language first, for both users.
+        var offUrl = await UrlAsync(deUser);
+        Assert.EndsWith("&v=" + await VersionOfAsync("ja"), offUrl, StringComparison.Ordinal);
+        Assert.Equal(japanese, await PlayAsync(offUrl));
+        Assert.Equal(japanese, await PlayAsync(await UrlAsync(enUser)));
+
+        // Option on: the German user hears German, the old URL too (selected at request time); English has no variant.
+        Assert.Equal(new ThemeLanguageView(true), await host.ReadAsync<ThemeLanguageView>(
+            await host.SendAsync(HttpMethod.Put, "/users/me/theme-language", new { ownLanguage = true }, deUser)));
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/users/me/theme-language", new { ownLanguage = true }, enUser)).StatusCode);
+        var onUrl = await UrlAsync(deUser);
+        Assert.EndsWith("&v=" + await VersionOfAsync("de"), onUrl, StringComparison.Ordinal);
+        Assert.NotEqual(offUrl, onUrl);
+        Assert.Equal(german, await PlayAsync(onUrl));
+        Assert.Equal(german, await PlayAsync(offUrl));
+        Assert.Equal(japanese, await PlayAsync(await UrlAsync(enUser)));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/" + onUrl);
+        request.Headers.Range = new RangeHeaderValue(1, 3);
+        var partial = await host.Client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+        Assert.Equal("audio/ogg", partial.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(german[1..4], await partial.Content.ReadAsByteArrayAsync(Ct));
+
+        // A changed local file changes v.
+        byte[] changed = [.. german, 0x04];
+        await File.WriteAllBytesAsync(Path.Combine(folder, "theme.de.ogg"), changed, Ct);
+        await host.RefreshItemAsync(movie.Id);
+        var changedUrl = await UrlAsync(deUser);
+        Assert.NotEqual(onUrl, changedUrl);
+        Assert.EndsWith("&v=" + await VersionOfAsync("de"), changedUrl, StringComparison.Ordinal);
+        Assert.Equal(changed, await PlayAsync(changedUrl));
+
+        // Theme music off on the server: no URL, the route answers 404.
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeMusicEnabled = false }));
+        Assert.Null((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}", userId: deUser))).ThemeUrl);
+        var off = await host.Client.GetAsync("/" + changedUrl, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+        Assert.Equal(ThemeService.NotFoundCode, await ItemHost.CodeAsync(off));
+    }
+
+    private static async Task<List<(string? Language, string Path, long? Size)>> LocalRowsAsync(Scanning.ScanHarness h, Guid itemId)
+    {
+        await using var context = await h.ContextAsync();
+        return [.. (await context.ItemThemes.AsNoTracking().Where(t => t.ItemId == itemId && t.SourceName == ItemTheme.LocalSourceName).ToListAsync(Ct))
+            .OrderBy(t => t.Language is not null).ThenBy(t => t.Language, StringComparer.Ordinal).Select(t => (t.Language, t.Path, t.Size))];
+    }
+
+    private static async Task WaitForLocalRowsAsync(Scanning.ScanHarness h, Guid itemId, List<(string? Language, string Path, long? Size)> expected)
+    {
+        var deadline = DateTime.UtcNow + ItemHost.Wait;
+        while (!(await LocalRowsAsync(h, itemId)).SequenceEqual(expected))
+        {
+            if (DateTime.UtcNow > deadline)
+                Assert.Equal(expected, await LocalRowsAsync(h, itemId));
+            await Task.Delay(20, Ct);
+        }
+    }
+
+    private static async Task<List<(string SourceName, string? Language, ThemeState State, string Path)>> RowsAsync(ItemHost host, Guid itemId)
+    {
+        await using var context = await host.ContextAsync();
+        return [.. (await context.ItemThemes.AsNoTracking().Where(t => t.ItemId == itemId).ToListAsync(Ct))
+            .OrderBy(t => t.SourceName, StringComparer.Ordinal).ThenBy(t => t.Language is not null).ThenBy(t => t.Language, StringComparer.Ordinal)
+            .Select(t => (t.SourceName, t.Language, t.State, t.Path))];
+    }
+
     private static async Task<Guid> MovieOfAsync(Scanning.ScanHarness h, string file)
     {
         await using var context = await h.ContextAsync();
@@ -305,8 +473,8 @@ public sealed class ThemeTests(PostgresFixture postgres)
     private static async Task<(string? Path, DateTimeOffset? UpdatedAt)> StoredThemeAsync(Scanning.ScanHarness h, Guid itemId)
     {
         await using var context = await h.ContextAsync();
-        var row = await context.Items.AsNoTracking().Where(i => i.Id == itemId).Select(i => new { i.ThemePath, i.ThemeUpdatedAt }).SingleAsync(Ct);
-        return (row.ThemePath, row.ThemeUpdatedAt);
+        var row = await context.ItemThemes.AsNoTracking().SingleOrDefaultAsync(t => t.ItemId == itemId && t.Language == null, Ct);
+        return (row?.Path, row?.UpdatedAt);
     }
 
     private static async Task<int> RefreshJobCountAsync(Scanning.ScanHarness h)
@@ -341,11 +509,12 @@ public sealed class ThemeTests(PostgresFixture postgres)
         }
     }
 
-    private static async Task<(ThemeSource?, string?)> ThemeAsync(ItemHost host, Guid itemId)
+    private static async Task<(ThemeState?, string?)> ThemeAsync(ItemHost host, Guid itemId)
     {
         await using var context = await host.ContextAsync();
-        var row = await context.Items.AsNoTracking().Where(i => i.Id == itemId).Select(i => new { i.ThemeSource, i.ThemePath }).SingleAsync(Ct);
-        return (row.ThemeSource, row.ThemePath);
+        var rows = await context.ItemThemes.AsNoTracking().Where(t => t.ItemId == itemId).ToListAsync(Ct);
+        Assert.True(rows.Count <= 1, $"Expected at most one theme row, found {rows.Count}");
+        return (rows.SingleOrDefault()?.State, rows.SingleOrDefault()?.Path);
     }
 
     private static async Task<(Snugshelf.Server.Libraries.LibraryView Library, Item Show, Item Season, Item Episode)> ShowAsync(ItemHost host)

@@ -41,6 +41,9 @@ public sealed record AddonHubRegistration(string Name, Type HubType, int Order, 
 
 public sealed record AddonHealthCheckRegistration(string Name, Type CheckType);
 
+/// <summary>A theme source (contract 1.1.0): <see cref="SourceType"/> implements <c>IThemeSource</c>.</summary>
+public sealed record AddonThemeSourceRegistration(string Name, Type SourceType);
+
 /// <summary>A declared JSON response of an endpoint for the addon's OpenAPI document.</summary>
 public sealed record AddonEndpointResponse(int StatusCode, Type Type);
 
@@ -131,4 +134,7 @@ public sealed class AddonContributions
     public List<string> Meters { get; } = [];
 
     public List<AddonEndpointDescriptor> Endpoints { get; } = [];
+
+    /// <summary>Theme sources in registration order (the query order inside the addon).</summary>
+    public List<AddonThemeSourceRegistration> ThemeSources { get; } = [];
 }

@@ -11,6 +11,14 @@
     "logoutAll": "Sign out on all devices",
     "logoutAllText": "Ends every sign-in of this account, including this one.",
     "logoutAllConfirm": "Yes, sign out everywhere",
+    "language": {
+      "title": "Language",
+      "server": "Server default",
+      "names": {
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
     "export": {
       "title": "Export data",
       "text": "Downloads your history as a JSON file: watched state, progress, ratings and plays, imported ones without a match included. No file paths and nothing about other people.",
@@ -48,7 +56,9 @@
     },
     "theme": {
       "title": "Theme music",
-      "label": "Play theme music quietly on movie and show pages"
+      "label": "Play theme music quietly on movie and show pages",
+      "ownLanguage": "Prefer theme music in my language",
+      "ownLanguageHint": "On: the version in your language first, if there is one. Off: the original language first."
     },
     "backdrop": {
       "title": "Background image",

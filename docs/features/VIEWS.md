@@ -648,7 +648,7 @@ target; the client sees neither):
 
 ### 9.1 Language
 
-The server resolves one language per request: the user's language setting, else the first supported language of
+The server resolves one language per request: the user's language setting (`User.Locale`, `de`, `en` or unset, D162), else the first supported language of
 `Accept-Language`, else the server's default language (DE and EN today). Documents carry `lang`. All texts in
 documents (titles, labels, button texts, help, empty states, accessible names, problem `detail`) come in that
 language. Wording follows [sprache.md](../sprache.md); addon texts follow it too and come from the addon's

@@ -224,6 +224,8 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.RequestChanged, true, false)]
     [InlineData(ClientEventTypes.SidebarOrder, true, false)]
     [InlineData(ClientEventTypes.HomeCarousel, true, false)]
+    [InlineData(ClientEventTypes.UserLanguage, true, false)]
+    [InlineData(ClientEventTypes.ThemeLanguage, true, false)]
     [InlineData(ClientEventTypes.Notification, true, false)]
     [InlineData(ClientEventTypes.NotificationPrefs, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
@@ -422,6 +424,22 @@ public sealed class ItemEventVisibilityTests
         Assert.True(_visibility.CanSee(User, new HomeCarouselChangedEvent(User.UserId, "random", [])));
         Assert.False(_visibility.CanSee(Admin, new HomeCarouselChangedEvent(User.UserId, "random", [])));
         Assert.False(_visibility.CanSee(User, new HomeCarouselChangedEvent(Guid.CreateVersion7(), "newest", [])));
+    }
+
+    [Fact]
+    public void The_user_language_goes_only_to_its_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new UserLanguageChangedEvent(User.UserId, "de", "de")));
+        Assert.False(_visibility.CanSee(Admin, new UserLanguageChangedEvent(User.UserId, "de", "de")));
+        Assert.False(_visibility.CanSee(User, new UserLanguageChangedEvent(Guid.CreateVersion7(), null, "en")));
+    }
+
+    [Fact]
+    public void The_theme_option_goes_only_to_its_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new ThemeLanguageChangedEvent(User.UserId, true)));
+        Assert.False(_visibility.CanSee(Admin, new ThemeLanguageChangedEvent(User.UserId, true)));
+        Assert.False(_visibility.CanSee(User, new ThemeLanguageChangedEvent(Guid.CreateVersion7(), false)));
     }
 
     [Fact]

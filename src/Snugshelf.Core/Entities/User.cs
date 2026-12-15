@@ -31,7 +31,8 @@ public sealed class User : Entity, IVersioned
 
     public UserRole Role { get; set; }
 
-    public string Locale { get; set; } = "en";
+    /// <summary>User language (<c>UiLanguages.Supported</c>), <c>null</c> = unset, see <c>UiLanguages.Effective</c> (D162).</summary>
+    public string? Locale { get; set; }
 
     public bool IsGuest { get; set; }
 
@@ -67,6 +68,9 @@ public sealed class User : Entity, IVersioned
     /// inverted like <see cref="ThemeMusicMuted"/>, so existing and new rows need no DB default <c>true</c>.
     /// </summary>
     public bool AmbientBackdropOff { get; set; }
+
+    /// <summary>Theme music in the user language first instead of the original language (D162).</summary>
+    public bool ThemeOwnLanguage { get; set; }
 
     /// <summary>
     /// Own sidebar order as a JSON array of client-defined keys (D150), <c>null</c> = the client's default order.

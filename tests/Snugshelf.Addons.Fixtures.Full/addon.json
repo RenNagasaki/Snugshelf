@@ -1,7 +1,7 @@
 {
   "id": "org.example.full",
   "version": "1.2.0",
-  "contract": ">=1.0 <2",
+  "contract": ">=1.1 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Full.dll", "type": "Snugshelf.Addons.Fixtures.Full.FullAddon" },
   "publisher": "Example",
@@ -20,6 +20,7 @@
     "hubs": ["newest"],
     "steps": ["trim", "after-restore", "warm-up"],
     "healthChecks": ["status"],
+    "themeSources": ["themes"],
     "endpoints": [
       "GET store/{scope}",
       "GET store/{scope}/{key}",

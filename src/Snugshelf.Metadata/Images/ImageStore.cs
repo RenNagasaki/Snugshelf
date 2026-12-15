@@ -41,40 +41,81 @@ public sealed partial class ImageStore(SnugshelfSettings settings, ILogger<Image
     public static string RelativePathFor(Guid itemId, ImageKind kind, string sourceKey)
     {
         ArgumentNullException.ThrowIfNull(sourceKey);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sourceKey)))[..16];
-        return $"{itemId:N}/{kind.ToString().ToLowerInvariant()}-{hash}";
+        return $"{itemId:N}/{kind.ToString().ToLowerInvariant()}-{Hash(sourceKey)}";
     }
 
     public bool Exists(string relativePath) => File.Exists(FullPath(relativePath));
 
     /// <summary>Prüft, dass <paramref name="data"/> ein Bild ist, und speichert es als Original. <c>null</c>, wenn nicht lesbar.</summary>
-    public async Task<StoredImage?> StoreAsync(Guid itemId, ImageKind kind, string sourceKey, byte[] data, CancellationToken cancellationToken)
+    public Task<StoredImage?> StoreAsync(Guid itemId, ImageKind kind, string sourceKey, byte[] data, CancellationToken cancellationToken) =>
+        StoreAtAsync(RelativePathFor(itemId, kind, sourceKey), sourceKey, data, cancellationToken);
+
+    /// <summary>
+    /// Content-addressed photo of a person (D162): the same TMDB <paramref name="profilePath"/> is the same file for every
+    /// person row, so a second title or person with that path downloads nothing.
+    /// </summary>
+    public static string PersonPhotoPathFor(string profilePath)
+    {
+        ArgumentNullException.ThrowIfNull(profilePath);
+        return $"{PeopleFolder}/{Hash(profilePath)}";
+    }
+
+    /// <summary>Folder of the person photos below <see cref="Root"/>, also below <see cref="SizesFolder"/>.</summary>
+    public const string PeopleFolder = "people";
+
+    /// <summary>Folder of the sized copies below <see cref="Root"/>: <c>sizes/{original}-{width}.{webp|jpg}</c>.</summary>
+    public const string SizesFolder = "sizes";
+
+    /// <summary>Like <see cref="StoreAsync"/> at <see cref="PersonPhotoPathFor"/>; <c>null</c> when not readable.</summary>
+    public Task<StoredImage?> StorePersonPhotoAsync(string profilePath, byte[] data, CancellationToken cancellationToken) =>
+        StoreAtAsync(PersonPhotoPathFor(profilePath), profilePath, data, cancellationToken);
+
+    /// <summary>BlurHash of an original already in the cache; <c>null</c> when it is missing or not readable.</summary>
+    public async Task<string?> BlurHashOfAsync(string relativePath, CancellationToken cancellationToken)
+    {
+        byte[] data;
+        try
+        {
+            data = await File.ReadAllBytesAsync(FullPath(relativePath), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        return Encode(data, relativePath);
+    }
+
+    private async Task<StoredImage?> StoreAtAsync(string relative, string source, byte[] data, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(data);
-        string blurHash;
+        if (Encode(data, source) is not { } blurHash)
+            return null;
+        await WriteAtomicAsync(FullPath(relative), data, cancellationToken).ConfigureAwait(false);
+        return new StoredImage(relative, blurHash);
+    }
+
+    /// <summary>BlurHash of <paramref name="data"/>, <c>null</c> when it is no image or too large to decode.</summary>
+    private string? Encode(byte[] data, string source)
+    {
         using (var codec = SKCodec.Create(new SKMemoryStream(data)))
         {
             if (codec is null || (long)codec.Info.Width * codec.Info.Height > MaxSourcePixels)
             {
-                LogUnreadable(logger, sourceKey);
+                LogUnreadable(logger, source);
                 return null;
             }
         }
-        using (var image = SKBitmap.Decode(data))
+        using var image = SKBitmap.Decode(data);
+        if (image is null)
         {
-            if (image is null)
-            {
-                LogUnreadable(logger, sourceKey);
-                return null;
-            }
-            using var small = Resize(image, BlurHashWidth);
-            blurHash = BlurHash.Encode(small);
+            LogUnreadable(logger, source);
+            return null;
         }
-
-        var relative = RelativePathFor(itemId, kind, sourceKey);
-        await WriteAtomicAsync(FullPath(relative), data, cancellationToken).ConfigureAwait(false);
-        return new StoredImage(relative, blurHash);
+        using var small = Resize(image, BlurHashWidth);
+        return BlurHash.Encode(small);
     }
+
+    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)))[..16];
 
     /// <summary>Datei in der festen Breite (nie größer als die Quelle) und im Format, erzeugt beim ersten Abruf. <c>null</c>, wenn das Original fehlt.</summary>
     public async Task<string?> GetSizedAsync(string relativePath, int width, ImageOutputFormat format, CancellationToken cancellationToken)
@@ -83,7 +124,7 @@ public sealed partial class ImageStore(SnugshelfSettings settings, ILogger<Image
         if (!File.Exists(original))
             return null;
         var extension = format == ImageOutputFormat.Jpeg ? "jpg" : "webp";
-        var sized = FullPath(Path.Combine("sizes", $"{relativePath}-{NormalizeWidth(width)}.{extension}"));
+        var sized = FullPath(Path.Combine(SizesFolder, $"{relativePath}-{NormalizeWidth(width)}.{extension}"));
         if (File.Exists(sized))
             return sized;
 
@@ -109,7 +150,7 @@ public sealed partial class ImageStore(SnugshelfSettings settings, ILogger<Image
                 var original = FullPath(relative);
                 if (File.Exists(original))
                     File.Delete(original);
-                var sized = FullPath(Path.Combine("sizes", relative));
+                var sized = FullPath(Path.Combine(SizesFolder, relative));
                 var folder = Path.GetDirectoryName(sized);
                 if (folder is not null && Directory.Exists(folder))
                 {

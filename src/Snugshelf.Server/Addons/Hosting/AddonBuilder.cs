@@ -10,6 +10,7 @@ using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
+using Snugshelf.Addons.Abstractions.Themes;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
@@ -147,6 +148,12 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
     {
         Contributions.Meters.Add(name);
         return Context.Id + "." + name;
+    }
+
+    public void AddThemeSource<T>(string name) where T : class, IThemeSource
+    {
+        Contributions.ThemeSources.Add(new AddonThemeSourceRegistration(name, typeof(T)));
+        Services.TryAddTransient<T>();
     }
 
     public IAddonEndpointBuilder MapGet(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler) =>

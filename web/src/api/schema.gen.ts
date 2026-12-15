@@ -153,6 +153,8 @@ export interface paths {
          *     - `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.
          *     - `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.
          *     - `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.
+         *     - `user-language`: the own user language changed (language: de, en or null = server default; effectiveLanguage: the UI language that applies). The own user only, not admins.
+         *     - `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.
          *     - `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.
          *     - `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.
          */
@@ -391,6 +393,26 @@ export interface paths {
          * @description 404 person.not_found by the rule of getPerson. 503 metadata.provider_unavailable: TMDB not configured or not reachable.
          */
         get: operations["getPersonTitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Photo of a person from the image cache in a fixed width (160, 320, 640, 1280, 1920, others round up; never wider than the stored original), format webp (default) or jpeg (avif is served as webp). Use photoUrl as given, needs st, no header. A photo not in the cache yet is fetched from TMDB once.
+         * @description 401 media.token_invalid, media.token_expired. 400 image.width_invalid, image.format_invalid. 404 person.not_found: unknown person or no credit on an item the user sees; image.not_found: the person has no photo. 502 metadata.provider_unavailable: TMDB did not deliver the photo (remembered for 10 minutes per photo).
+         */
+        get: operations["getPersonPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1184,7 +1206,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The signed-in user. */
+        /** The signed-in user. Only here: language (D162, de, en or null = server default) and effectiveLanguage, the UI language that applies. */
         get: operations["getOwnUser"];
         /**
          * Replace the own playback preferences (audio and subtitle language as ISO 639-2/B or BCP 47, subtitle mode, max quality). themeMusic (default true) plays theme music on detail pages, ambientBackdrop (default true) shows the app-wide backdrop following the home carousel; each left out = unchanged.
@@ -1231,6 +1253,46 @@ export interface paths {
          * @description 400 request.invalid: missing body or mode, a mode other than newest or random, more than 50 distinct libraries or a library the caller cannot pick. A malformed library id gets the framework's 400 without code.
          */
         put: operations["setOwnHomeCarousel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the own user language (D162): de, en, or null = the server default (the base of the server's metadata language when it is a UI language, otherwise en). It drives the WebUI language. Returns the stored and the effective language; the event user-language carries both to the user's other clients; GET /users/me returns them as language and effectiveLanguage.
+         * @description 400 request.invalid: missing body or a language other than de, en or null.
+         */
+        put: operations["setOwnLanguage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/theme-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the own theme option (D162): ownLanguage true = prefer theme music in the own user language, false (default) = the original language first. Item views then carry the themeUrl of the variant the option selects; the event theme-language tells the user's other clients; GET /users/me returns it as themeOwnLanguage.
+         * @description 400 request.invalid: missing body or ownLanguage.
+         */
+        put: operations["setOwnThemeLanguage"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6764,6 +6826,12 @@ export interface components {
              */
             stallSeconds: number | string;
         };
+        ThemeLanguageUpdate: {
+            ownLanguage?: null | boolean;
+        };
+        ThemeLanguageView: {
+            ownLanguage: boolean;
+        };
         ThirdPartyLicensesResponse: {
             notices: null | string;
             programs: components["schemas"]["BundledProgram"][];
@@ -6882,6 +6950,13 @@ export interface components {
             name: string;
             locale: null | string;
         };
+        UserLanguageUpdate: {
+            language?: null | string;
+        };
+        UserLanguageView: {
+            language: null | string;
+            effectiveLanguage: string;
+        };
         UserPatchRequest: {
             role?: null | string;
             /** Format: int32 */
@@ -6969,6 +7044,9 @@ export interface components {
             ambientBackdrop?: null | boolean;
             homeCarousel?: null | components["schemas"]["HomeCarouselChoice"];
             avatarUrl?: null | string;
+            language?: null | string;
+            effectiveLanguage?: null | string;
+            themeOwnLanguage?: null | boolean;
         };
         VideoCodecProfile: {
             codec: string;
@@ -8044,6 +8122,66 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getPersonPhoto: {
+        parameters: {
+            query?: {
+                w?: number | string;
+                format?: string;
+                st?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10297,6 +10435,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeCarouselChoice"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["UserLanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserLanguageView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnThemeLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ThemeLanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeLanguageView"];
                 };
             };
             /** @description Bad Request */

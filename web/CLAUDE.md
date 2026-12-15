@@ -30,7 +30,7 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules (also cross-cutting): `src/
 | Area | File |
 |---|---|
 | Appearance, tokens in `styles.css`, look, narrow width (D116) | `src/appearance/CLAUDE.md` |
-| Search page and account page (track preferences, theme music) | `src/pages/CLAUDE.md` |
+| Search and account page (track prefs, theme music, user language) | `src/pages/CLAUDE.md` |
 | User state (M2 wave 1, plan `m2-state`) | `src/item-state/CLAUDE.md` |
 | Metadata editor (M2 wave 2, plan `m2-metadata-editor`) | `src/item-edit/CLAUDE.md` |
 | Playback (M3 wave 0c, player, activity and limits M3 wave 2) | `src/player/CLAUDE.md` |

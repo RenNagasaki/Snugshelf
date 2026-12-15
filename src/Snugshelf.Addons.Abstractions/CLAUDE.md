@@ -1,10 +1,10 @@
 # CLAUDE.md: `Snugshelf.Addons.Abstractions`
 
 - The addon contract (D159, binding text `docs/features/ADDONS.md`; created empty by D160). License AGPL-3.0 like the repo.
-- Own version: 1.0.0, never the server's (`TreatAsLocalProperty` keeps `/p:Version` out). Raise it only by the contract rules of ADDONS.md.
+- Own version: 1.1.0 (1.1.0 added theme sources, D162), never the server's (`TreatAsLocalProperty` keeps `/p:Version` out). Raise it only by the contract rules of ADDONS.md.
 - References nothing of the solution. Microsoft.Extensions packages at the baseline 10.0.0 through `VersionOverride` in the csproj, never the server's current version (an addon built against it must run on every newer server). `tests/Snugshelf.Addons.Abstractions.Tests/BaselineTests` checks the lock file, the version and the references; `ArchitectureTests` keep EF Core, ASP.NET Core, the providers and every `Snugshelf.*` namespace out.
 - Ownership in M8 wave 1: `Views/` (document model of VIEWS.md) belongs to the Server views plan, everything else to the "Addon contract and loader" plan.
-- `ContractInfo.Version` (const, 1.0.0) must equal the assembly version; `BaselineTests` checks both.
+- `ContractInfo.Version` (const, 1.1.0) must equal the assembly version; `BaselineTests` checks both.
 
 ## Layout (one namespace per folder, `Snugshelf.Addons.Abstractions.<Folder>`)
 
@@ -21,4 +21,5 @@
 | `Items/` | `IItemQuery`, `ILibraryQuery` (limit 500), `AddonViewer`, `ItemSummary`, `LibrarySummary`, `IAddonHomeHub` |
 | `Lifecycle/` | D63 steps: housekeeping (result `More`), restore follow-up, start-up |
 | `Health/` | `IAddonHealthCheck`, `AddonHealthResult` (`Healthy` or `Degraded`, never unhealthy) |
+| `Themes/` | `IThemeSource` (contract 1.1.0, `AddThemeSource<T>(name)`, manifest `contributes.themeSources`): `ThemeQuery` (`movie`/`series`, title, year, external IDs, original language) to `ThemeCandidate` (URL, ISO 639-1 language or null, audio media type); the host downloads, filters by language and caps each call at 10 s |
 | `Views/` | document model of VIEWS.md (Server views plan) |

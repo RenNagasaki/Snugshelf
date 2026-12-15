@@ -394,7 +394,7 @@ public sealed partial class LibraryScanner(
                 }
             }
             await CommitAsync(cancellationToken).ConfigureAwait(false);
-            PublishThemeChanges();
+            await PublishThemeChangesAsync(cancellationToken).ConfigureAwait(false);
             var tombstones = await ApplyTombstonesAsync(cancellationToken).ConfigureAwait(false);
             progress(1);
             return new ScanSummary(_new.Count - _skipped, _changed.Count, _missing.Count, _reappeared, removed, reactivated, _skipped)
@@ -405,12 +405,19 @@ public sealed partial class LibraryScanner(
         }
 
         /// <summary>
-        /// <see cref="ThemeFilesChanged"/> for movies not refreshed by this run whose theme file in their folder or
-        /// collection folder appeared, changed or disappeared (D155 (c), rule in <see cref="ThemeFileDetection"/>).
+        /// <see cref="ThemeFilesChanged"/> for movies not refreshed by this run whose theme files of any language in their
+        /// folder or collection folder appeared, changed or disappeared (D155 (c), D162, rule in <see cref="ThemeFileDetection"/>).
         /// </summary>
-        private void PublishThemeChanges()
+        private async Task PublishThemeChangesAsync(CancellationToken cancellationToken)
         {
             var versionsOf = _versions.Values.Where(v => v.RemovedAt is null).ToLookup(v => v.ItemId);
+            var libraryId = library.Id;
+            var localThemes = (await db.ItemThemes.AsNoTracking()
+                    .Where(t => t.SourceName == ItemTheme.LocalSourceName && t.State == ThemeState.Local
+                        && db.Items.Any(i => i.Id == t.ItemId && i.LibraryId == libraryId && i.Kind == ItemKind.Movie))
+                    .Select(t => new { t.ItemId, t.Language, t.Path, t.Size })
+                    .ToListAsync(cancellationToken).ConfigureAwait(false))
+                .ToLookup(t => t.ItemId, t => new StoredLocalTheme(t.Language, t.Path, t.Size));
             var movies = new List<MovieThemeState>();
             foreach (var item in _items.Values)
             {
@@ -420,8 +427,7 @@ public sealed partial class LibraryScanner(
                     .OrderBy(f => f.MissingSince is not null).ThenBy(f => f.Path, StringComparer.Ordinal).FirstOrDefault();
                 if (first is null)
                     continue;
-                var stored = item.ThemeSource == ThemeSource.Local ? item.ThemePath : null;
-                movies.Add(new MovieThemeState(item.Id, first.Path, stored, stored is null ? null : item.ThemeSize));
+                movies.Add(new MovieThemeState(item.Id, first.Path, [.. localThemes[item.Id]]));
             }
             if (movies.Count == 0)
                 return;

@@ -136,7 +136,8 @@ public sealed class DecideFlow(
         }
 
         var maxBitrate = PlaybackLimits.Min(request.MaxBitrate, request.DeviceProfile.MaxBitrate);
-        var uiLanguage = PlaybackLanguages.Normalize(request.UiLanguage) ?? PlaybackLanguages.Normalize(user.Locale);
+        var uiLanguage = PlaybackLanguages.Normalize(request.UiLanguage)
+            ?? PlaybackLanguages.Normalize(UiLanguages.Effective(user.Locale, await ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false)));
         var prefs = PlaybackJson.ReadPrefs(user.PlaybackPrefs);
         if (program is not null)
             prefs = new PlaybackPrefs(MaxQuality: prefs.MaxQuality);
@@ -263,6 +264,9 @@ public sealed class DecideFlow(
     private static TrackOption Track(MediaStream stream, bool image) =>
         new(stream.Id, PlaybackLanguages.ToBcp47(stream.Language), stream.Title, MediaCodecNames.FromProbe(stream.Type, stream.Codec),
             stream.Channels, stream.IsForced, stream.IsDefault, image);
+
+    private static Task<string> ServerLanguageAsync(SnugshelfDbContext db, CancellationToken cancellationToken) =>
+        db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.SingletonId).Select(s => s.MetadataLanguage).SingleAsync(cancellationToken);
 
     /// <summary>Episode → Staffel → Serie (ARCHITECTURE §1), ohne Sichtbarkeitsprüfung: das Episoden-Item war sichtbar.</summary>
     private static async Task<Guid?> ShowIdAsync(SnugshelfDbContext db, Guid? seasonId, CancellationToken cancellationToken)

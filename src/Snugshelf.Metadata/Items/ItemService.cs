@@ -234,6 +234,7 @@ public sealed partial class ItemService(
     IItemVisibilityCache visibility,
     IItemCleanupInfo cleanup,
     Themes.ThemeService themes,
+    People.PersonPhotoService photos,
     TimeProvider time)
 {
     public const int MaxCandidates = 20;
@@ -795,9 +796,9 @@ public sealed partial class ItemService(
                           join p in db.People on c.PersonId equals p.Id
                           where ids.Contains(c.ItemId)
                           orderby c.Order
-                          select new { c.ItemId, c.PersonId, p.Name, p.ProfilePath, c.Kind, c.Role })
+                          select new { c.ItemId, c.PersonId, p.Name, p.ProfilePath, p.PhotoPath, c.Kind, c.Role })
             .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var byItem = rows.ToLookup(r => r.ItemId, r => new ItemCreditView(r.Name, r.Kind, r.Role, r.PersonId, posters.ProfileUrlFor(viewer.UserId, generation, r.ProfilePath)));
+        var byItem = rows.ToLookup(r => r.ItemId, r => new ItemCreditView(r.Name, r.Kind, r.Role, r.PersonId, photos.UrlFor(viewer.UserId, generation, r.PersonId, r.ProfilePath, r.PhotoPath)));
         var result = new Dictionary<Guid, List<ItemCreditView>>();
         foreach (var item in items)
         {
@@ -840,7 +841,10 @@ public sealed partial class ItemService(
         return result;
     }
 
-    /// <summary>Titelmusik je Item (D125): Film und Serie die eigene, Staffel und Episode die der Serie.</summary>
+    /// <summary>
+    /// Titelmusik je Item (D125): Film und Serie die eigene, Staffel und Episode die der Serie. The URL names the variant the
+    /// caller hears (D162, <see cref="ItemViewerContext"/> loaded once here) in its <c>v</c> value.
+    /// </summary>
     private async Task<Dictionary<Guid, string>> ThemeUrlsAsync(
         SnugshelfDbContext db, ItemViewer viewer, long generation, IReadOnlyList<Item> items, CancellationToken cancellationToken)
     {
@@ -851,18 +855,24 @@ public sealed partial class ItemService(
             return result;
         var showOf = await ShowsOfAsync(db, viewer, items.Where(i => i.Kind is ItemKind.Season or ItemKind.Episode).ToList(), cancellationToken).ConfigureAwait(false);
         var showIds = showOf.Values.Distinct().ToList();
-        HashSet<Guid> playableShows = showIds.Count == 0
+        var readableShows = showIds.Count == 0
             ? []
-            : (await Readable(db, viewer, includeRemoved: viewer.IsAdmin).Where(i => showIds.Contains(i.Id))
-                .Select(i => new { i.Id, i.ThemeSource }).ToListAsync(cancellationToken).ConfigureAwait(false))
-                .Where(i => Themes.ThemeService.Playable(i.ThemeSource)).Select(i => i.Id).ToHashSet();
+            : await Readable(db, viewer, includeRemoved: viewer.IsAdmin).Where(i => showIds.Contains(i.Id))
+                .Select(i => new { i.Id, i.OriginalLanguage }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var owners = new Dictionary<Guid, string?>();
+        foreach (var item in items.Where(i => i.Kind is ItemKind.Movie or ItemKind.Show))
+            owners[item.Id] = item.OriginalLanguage;
+        foreach (var show in readableShows)
+            owners[show.Id] = show.OriginalLanguage;
+        if (owners.Count == 0)
+            return result;
+        var context = await ItemViewerContexts.LoadAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
+        var selected = await themes.SelectedAsync(db, owners, context, cancellationToken).ConfigureAwait(false);
         foreach (var item in items)
         {
-            Guid? owner = item.Kind is ItemKind.Movie or ItemKind.Show
-                ? (Themes.ThemeService.Playable(item.ThemeSource) ? item.Id : null)
-                : showOf.TryGetValue(item.Id, out var showId) && playableShows.Contains(showId) ? showId : null;
-            if (owner is { } id)
-                result[item.Id] = themes.UrlFor(viewer.UserId, generation, id);
+            var owner = item.Kind is ItemKind.Movie or ItemKind.Show ? item.Id : showOf.TryGetValue(item.Id, out var showId) ? showId : (Guid?)null;
+            if (owner is { } id && selected.TryGetValue(id, out var theme))
+                result[item.Id] = themes.UrlFor(viewer.UserId, generation, id, theme);
         }
         return result;
     }

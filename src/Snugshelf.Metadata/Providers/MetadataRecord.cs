@@ -56,6 +56,12 @@ public sealed class MetadataRecord
     /// <summary>Nur Serien, aus TMDB <c>status</c> (<see cref="TmdbClient.SeriesStatusOf"/>, Lösch-Regeln, M4).</summary>
     public SeriesStatus? SeriesStatus { get; set; }
 
+    /// <summary>
+    /// TMDB <c>original_language</c> as ISO 639-1 (<c>UiLanguages.ToIso6391</c>), <c>null</c> = unknown. Not an external
+    /// ID on purpose: it never changes the identity of an item (D162).
+    /// </summary>
+    public string? OriginalLanguage { get; set; }
+
     /// <summary>Unabhängige Kopie (Listen neu, Einträge sind unveränderlich), z. B. für den Zwischenspeicher der Netzabrufe.</summary>
     public MetadataRecord Clone()
     {
@@ -94,5 +100,6 @@ public sealed class MetadataRecord
         Season ??= other.Season;
         Episode ??= other.Episode;
         SeriesStatus ??= other.SeriesStatus;
+        OriginalLanguage ??= other.OriginalLanguage;
     }
 }

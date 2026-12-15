@@ -39,7 +39,7 @@ public sealed class CastTests(PostgresFixture postgres)
     public async Task Episode_lists_the_show_cast_then_new_guest_stars_then_its_crew_with_photos(DatabaseKind kind)
     {
         var photo = FakeWeb.Png(10, 15, SKColors.Green);
-        var web = new FakeWeb().Json("/3/tv/1399", ShowJson).Json("/3/tv/1399/season/1", SeasonJson).Bytes("/t/p/w185/emilia.jpg", photo);
+        var web = new FakeWeb().Json("/3/tv/1399", ShowJson).Json("/3/tv/1399/season/1", SeasonJson).Bytes("/t/p/h632/emilia.jpg", photo);
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var (library, show, episode) = await ShowAsync(host);
         await host.RefreshItemAsync(show.Id);
@@ -55,17 +55,18 @@ public sealed class CastTests(PostgresFixture postgres)
             [("Emilia Clarke", CreditKind.Actor), ("Kit Harington", CreditKind.Actor), ("Sean Bean", CreditKind.Actor), ("Tim Van Patten", CreditKind.Director)],
             credits.Select(c => (c.Name, c.Kind)));
         Assert.Equal(showView.Credits![1].PersonId, credits[1].PersonId);
-        Assert.StartsWith("api/v1/images/tmdb/emilia.jpg?st=", credits[0].PhotoUrl, StringComparison.Ordinal);
-        Assert.StartsWith("api/v1/images/tmdb/sean.jpg?st=", credits[2].PhotoUrl, StringComparison.Ordinal);
+        Assert.StartsWith($"api/v1/people/{credits[0].PersonId}/photo?st=", credits[0].PhotoUrl, StringComparison.Ordinal);
+        Assert.StartsWith($"api/v1/people/{credits[2].PersonId}/photo?st=", credits[2].PhotoUrl, StringComparison.Ordinal);
         Assert.Null(credits[1].PhotoUrl);
         Assert.Null(credits[3].PhotoUrl);
 
         // Ein User (kein Admin) lädt das Foto über Snugshelf, nur mit dem Token aus der URL.
-        var response = await host.Client.GetAsync("/" + credits[0].PhotoUrl, Ct);
+        var response = await host.Client.GetAsync("/" + credits[0].PhotoUrl + "&format=jpeg", Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(photo, await response.Content.ReadAsByteArrayAsync(Ct));
-        // Ein Foto-Token öffnet nicht den Kandidaten-Weg für andere Pfade.
-        var other = await host.Client.GetAsync("/" + credits[0].PhotoUrl!.Replace("emilia.jpg", "sean.jpg", StringComparison.Ordinal), Ct);
+        using (var decoded = SKBitmap.Decode(await response.Content.ReadAsByteArrayAsync(Ct)))
+            Assert.Equal((10, 15), (decoded.Width, decoded.Height));
+        // A photo token opens only the photo of the person it was signed for.
+        var other = await host.Client.GetAsync("/" + credits[0].PhotoUrl!.Replace(credits[0].PersonId.ToString(), credits[2].PersonId.ToString(), StringComparison.Ordinal), Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, other.StatusCode);
     }
 
@@ -82,8 +83,11 @@ public sealed class CastTests(PostgresFixture postgres)
         await host.RefreshItemAsync(show.Id);
 
         var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}"));
-        Assert.StartsWith("api/v1/images/tmdb/emilia2.jpg?st=", view.Credits![0].PhotoUrl, StringComparison.Ordinal);
-        Assert.StartsWith("api/v1/images/tmdb/kit.jpg?st=", view.Credits![1].PhotoUrl, StringComparison.Ordinal);
+        Assert.StartsWith($"api/v1/people/{view.Credits![0].PersonId}/photo?st=", view.Credits![0].PhotoUrl, StringComparison.Ordinal);
+        Assert.StartsWith($"api/v1/people/{view.Credits![1].PersonId}/photo?st=", view.Credits![1].PhotoUrl, StringComparison.Ordinal);
+        await using var db = await host.ContextAsync();
+        var paths = await db.People.Where(p => p.TmdbId == "1" || p.TmdbId == "2").OrderBy(p => p.TmdbId).Select(p => p.ProfilePath).ToListAsync(Ct);
+        Assert.Equal(["/emilia2.jpg", "/kit.jpg"], paths);
     }
 
     [Theory]
@@ -103,7 +107,7 @@ public sealed class CastTests(PostgresFixture postgres)
         // Der Admin sieht auch die verborgene Bibliothek: John Wick zählt mit, „Keanu Hidden“ erscheint.
         var admin = await SearchAsync(host, "keanu");
         Assert.Equal([("Keanu Reeves", 3), ("Keanu Hidden", 1)], admin.People.Select(p => (p.Name, p.ItemCount)));
-        Assert.StartsWith("api/v1/images/tmdb/hidden.jpg?st=", admin.People[1].PhotoUrl, StringComparison.Ordinal);
+        Assert.StartsWith($"api/v1/people/{seed.Hidden}/photo?st=", admin.People[1].PhotoUrl, StringComparison.Ordinal);
 
         // Jedes Wort ist Präfix eines Wortes im Namen, Reihenfolge und Akzente egal; mitten im Wort zählt nicht.
         Assert.Equal(["Keanu Reeves"], (await SearchAsync(host, "rééves ke", seed.User)).People.Select(p => p.Name));

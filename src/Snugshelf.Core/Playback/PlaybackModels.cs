@@ -160,7 +160,7 @@ public sealed record TranscodeCapabilities(
 /// Alles, was <c>DecideFlow</c> vor dem Decider lädt (D81, B-8): User und Device frisch aus der DB, <see cref="IsRemote"/>
 /// über <c>Http:TrustedProxies</c>/<c>Http:LocalNetworks</c>, <see cref="RequestedMaxBitrate"/> = min(Profil, Anfrage),
 /// Präferenzen des Users und der Serie, Fähigkeiten des Servers. <c>MaxRemoteBitrate</c> wendet der Decider an.
-/// <see cref="UiLanguage"/> (ISO 639-2/B) für Forced-Subs: <c>uiLanguage</c> aus <c>decide</c>, sonst <c>User.Locale</c>
+/// <see cref="UiLanguage"/> (ISO 639-2/B) für Forced-Subs: <c>uiLanguage</c> aus <c>decide</c>, sonst <c>UiLanguages.Effective</c> mit <c>User.Locale</c>
 /// (Welle 0b, B-5).
 /// </summary>
 public sealed record PlaybackContext(

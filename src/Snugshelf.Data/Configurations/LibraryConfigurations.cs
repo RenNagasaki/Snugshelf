@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Metadata;
 
 namespace Snugshelf.Data.Configurations;
 
@@ -66,14 +67,32 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.ExtraJson).HasMaxLength(20000);
         builder.Property(i => i.SeriesStatus).HasConversion<string>().HasMaxLength(16);
         builder.Property(i => i.MatchQuery).HasMaxLength(Item.MaxMatchQueryLength);
-        builder.Property(i => i.ThemeSource).HasConversion<string>().HasMaxLength(16);
-        builder.Property(i => i.ThemePath).HasMaxLength(MediaFile.MaxPathLength);
+        builder.Property(i => i.OriginalLanguage).HasMaxLength(UiLanguages.MaxCodeLength);
         builder.HasOne<Library>().WithMany().HasForeignKey(i => i.LibraryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ParentId).OnDelete(DeleteBehavior.Restrict);
         // Sortierung `title`, Cursor und A–Z laufen auf SortKey (M2 Welle 0a), Id als letzter Teil des Keysets.
         builder.HasIndex(i => new { i.LibraryId, i.Kind, i.SortKey, i.Id });
         builder.HasIndex(i => new { i.LibraryId, i.Kind, i.AddedAt });
         builder.HasIndex(i => new { i.ParentId, i.IndexNumber });
+    }
+}
+
+internal sealed class ItemThemeConfiguration : IEntityTypeConfiguration<ItemTheme>
+{
+    public void Configure(EntityTypeBuilder<ItemTheme> builder)
+    {
+        builder.ToTable("ItemTheme");
+        builder.Property(t => t.Language).HasMaxLength(UiLanguages.MaxCodeLength);
+        builder.Property(t => t.State).HasConversion<string>().HasMaxLength(16);
+        builder.Property(t => t.SourceName).HasMaxLength(ItemTheme.MaxSourceNameLength);
+        builder.Property(t => t.Path).HasMaxLength(MediaFile.MaxPathLength);
+        builder.HasOne<Item>().WithMany().HasForeignKey(t => t.ItemId).OnDelete(DeleteBehavior.Cascade);
+        // The filtered indexes below serve no plain ItemId lookup (cascade, purge, refresh).
+        builder.HasIndex(t => t.ItemId);
+        builder.HasIndex(t => new { t.ItemId, t.SourceName }).IsUnique().HasFilter("\"Language\" IS NULL")
+            .HasDatabaseName("IX_ItemTheme_NoLanguage");
+        builder.HasIndex(t => new { t.ItemId, t.Language, t.SourceName }).IsUnique().HasFilter("\"Language\" IS NOT NULL")
+            .HasDatabaseName("IX_ItemTheme_Language");
     }
 }
 

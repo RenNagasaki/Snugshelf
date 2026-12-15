@@ -157,6 +157,9 @@ public static class ItemPurgeServices
         services.AddSingleton<IItemMergeParticipant, ReviewMergeParticipant>();
         services.AddSingleton<IItemMergeParticipant, CollectionMergeParticipant>();
         services.AddSingleton<IItemPurgeParticipant, Libraries.LibraryRowsPurgeParticipant>();
+        // Theme music variants (D162): rows of purged items go, a merge drops the source's rows.
+        services.AddSingleton<IItemPurgeParticipant, ItemThemePurgeParticipant>();
+        services.AddSingleton<IItemMergeParticipant, ItemThemeMergeParticipant>();
         // Addon store (D160, D161): scoped rows on purge, merge policies, addon callbacks, export part, store services.
         services.AddSnugshelfAddonData();
         services.AddSingleton<Export.IUserExportPart, Export.ReviewExportPart>();
