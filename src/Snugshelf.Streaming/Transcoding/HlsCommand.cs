@@ -78,6 +78,14 @@ public static class HlsCommand
     /// </summary>
     public const string SegmentOptions = "movflags=+frag_discont+skip_sidx:use_editlist=0:avoid_negative_ts=disabled";
 
+    /// <summary>
+    /// Audio bitstream filter that drops packets before source time 0: the AAC priming packet (1024 samples) of a source
+    /// or of the AAC encoder. Without an edit list (<see cref="SegmentOptions"/>) it was buffered 21 ms before the first
+    /// picture, a start gap hls.js skips by a seek that WebKit sometimes never completes (measured 2026-12-15). An output
+    /// <c>-ss 0</c> would also drop the first video GOP of B-frame sources (negative DTS); restart runs stay byte-identical.
+    /// </summary>
+    public const string DropPrimingFilter = "noise=drop=lt(pts\\,0)";
+
     /// <summary>Dateiname eines Fragments.</summary>
     public static string FragmentFile(int fragment) => $"f{fragment.ToString("D6", CultureInfo.InvariantCulture)}.m4s";
 
@@ -168,7 +176,10 @@ public static class HlsCommand
                 args.AddRange(["-tag:v", "hvc1"]);
         }
         if (job.AudioIndex is not null)
+        {
             args.AddRange(AudioEncoding(job.Decision, job.AudioSampleRate));
+            args.AddRange(["-bsf:a", DropPrimingFilter]);
+        }
 
         args.AddRange(["-output_ts_offset", TimestampOffset.ToString("0.###", inv), "-max_muxing_queue_size", "2048",
             "-f", "hls", "-hls_time", job.VideoIndex is null ? HlsPlan.SegmentSeconds.ToString(inv) : "0",
