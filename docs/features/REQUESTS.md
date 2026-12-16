@@ -245,6 +245,25 @@ in the app gets the user view of requests. Without the header the API is unchang
 progress and the *arr details. The
 WebUI shows `downloading` as "being added" ("Wird hinzugefügt"), never as "downloading".
 
+**As built (M8 server views, D163):**
+
+- **Raw 409 scope:** only the enriched raw operations (among them `listRequests`, `getRequest`, `createRequest`,
+  `approveRequest`, `declineRequest`, `retryRequest`, `discover`, `discoverTitle`, `discoverTitleDetails`,
+  `listWishes`) answer an unknown catalogue hash with 409 `catalogue.unknown`; every other operation ignores the
+  header, so a stale hash never locks the app out of sign-in, images, streams or events.
+- **Admin field rule:** independent of the store policy, `targetId`, `targetName`, `qualityProfileId`,
+  `rootFolderPath` and `tags` are `null` and `targetFallback` is `false` unless the user is an admin AND the catalogue
+  reports the admin capability, in view documents and in raw operations with the header. An admin in the Apple app
+  (which never reports the capability) therefore sees no request targets on any policy; without the header nothing
+  changes. Under `apple` `targetFallback` is `false` too (a boolean, not `null`), and `RequestView` has no estimated
+  completion field.
+- **Cancel in `view.actions`:** with the header every `RequestView` carries `view.actions.cancel`
+  (`{ url }` of `cancelRequest`) exactly when the caller may cancel it now: an own request in `Pending` or `Failed`, or
+  any request for an admin in a client with the admin capability. The `requests` view binds its cancel button to it
+  (confirm, then refresh) ([VIEWS.md](VIEWS.md) section 4.4).
+- In the request sheet of the views the advanced fields (target, profile, root folder, tags) are admin-only and hidden
+  under `apple`, so a non-admin with `canRequestAdvanced` sees none of them in a described view.
+
 ## Release consequence
 
 The migration `AddMediaRequests` goes live with the next green `main` on `:edge`. It adds the table and the user

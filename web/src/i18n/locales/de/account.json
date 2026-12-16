@@ -73,6 +73,14 @@
       "playback": "Wiedergabe",
       "data": "Deine Daten"
     },
-    "keepsNav": "Behalten-Markierungen"
+    "keepsNav": "Behalten-Markierungen",
+    "blocked": {
+      "title": "Blockierte Personen",
+      "hint": "Von blockierten Personen siehst du keine Rezensionen und Empfehlungen. Sie erfahren davon nichts.",
+      "empty": "Du hast niemanden blockiert.",
+      "unblock": "Blockierung aufheben",
+      "unblockLabel": "Blockierung von {{name}} aufheben"
+    },
+    "contact": "Kontakt zu den Admins:"
   }
 }

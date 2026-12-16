@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Notices;
 using Snugshelf.Core.Users;
 using Snugshelf.Data.Items;
 
@@ -15,9 +16,10 @@ public sealed record ItemReviewList(IReadOnlyList<ItemReviewView> Items, bool Ca
 
 /// <summary>
 /// Reviews (D155 (f)): one per user and movie or show; visible to everyone who sees the title, written by users that are
-/// neither guests nor disabled, edited and deleted by the author, deleted by admins.
+/// neither guests nor disabled, edited and deleted by the author, deleted by admins. Reviews of users the viewer blocked
+/// are hidden for the viewer (<see cref="SocialBlocks"/>), and others can report a review to the admins.
 /// </summary>
-public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts, IUserAvatarUrls avatars, TimeProvider time)
+public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts, IUserAvatarUrls avatars, IAdminNotices notices, TimeProvider time)
 {
     public async Task<SocialResult<ItemReviewList>> ListAsync(ItemViewer viewer, Guid itemId, CancellationToken cancellationToken)
     {
@@ -25,7 +27,7 @@ public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await CheckItemAsync(db, viewer, itemId, cancellationToken).ConfigureAwait(false) is { } problem)
             return SocialResult<ItemReviewList>.Fail(problem.Status, problem.Code!, problem.Message!);
-        var rows = await db.ItemReviews.AsNoTracking().Where(r => r.ItemId == itemId)
+        var rows = await SocialBlocks.ReviewsFor(db, viewer.UserId).Where(r => r.ItemId == itemId)
             .Join(db.Users.AsNoTracking(), r => r.UserId, u => u.Id, (r, u) => new { Review = r, u.Name, u.AvatarFile })
             .OrderByDescending(r => r.Review.CreatedAt).ThenByDescending(r => r.Review.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -81,6 +83,29 @@ public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts
             return SocialResult<bool>.Fail(problem.Status, problem.Code!, problem.Message!);
         var deleted = await db.ItemReviews.Where(r => r.ItemId == itemId && r.UserId == viewer.UserId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         return deleted > 0 ? SocialResult<bool>.Ok(true) : NotFound<bool>();
+    }
+
+    /// <summary>
+    /// Reports a foreign review the viewer sees to the admins (<see cref="ContentReports"/>). Own review: 400
+    /// <c>social.report_own</c>; unknown, on a title the viewer does not see or by a user the viewer blocked: 404.
+    /// </summary>
+    public async Task<SocialResult<bool>> ReportAsync(ItemViewer viewer, Guid reviewId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var review = await db.ItemReviews.AsNoTracking().Where(r => r.Id == reviewId).Select(r => new { r.UserId, r.ItemId, r.Text })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (review is null)
+            return NotFound<bool>();
+        if (review.UserId == viewer.UserId)
+            return SocialResult<bool>.Fail(400, SocialErrors.ReportOwn, "You cannot report your own review.");
+        var visible = await SocialBlocks.ReviewsFor(db, viewer.UserId)
+            .AnyAsync(r => r.Id == reviewId && db.VisibleItemsFor(viewer).Any(i => i.Id == r.ItemId), cancellationToken).ConfigureAwait(false);
+        if (!visible)
+            return NotFound<bool>();
+        await ContentReports.RaiseAsync(notices, db, $"review:{reviewId:D}", $"review {reviewId:D} of item {review.ItemId:D}", viewer.UserId, review.UserId,
+            review.Text, cancellationToken).ConfigureAwait(false);
+        return SocialResult<bool>.Ok(true);
     }
 
     /// <summary>Admin deletion of any review.</summary>

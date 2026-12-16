@@ -49,8 +49,8 @@ public sealed class HttpSettings
 }
 
 /// <summary>
-/// Grenzen der Rate-Limit-Policies je festem Fenster von einer Minute (D69, ARCHITECTURE §11). Anheben ist für
-/// viele User hinter einer IP gedacht (NAT, Firmennetz, Neuanmeldung aller nach einem Restore).
+/// Grenzen der Rate-Limit-Policies je festem Fenster von einer Minute, <see cref="Report"/> je Stunde (D69, ARCHITECTURE
+/// §11). Anheben ist für viele User hinter einer IP gedacht (NAT, Firmennetz, Neuanmeldung aller nach einem Restore).
 /// </summary>
 public sealed class RateLimitSettings
 {
@@ -64,9 +64,12 @@ public sealed class RateLimitSettings
     public RateLimitPolicySettings Hooks { get; set; } = new() { PermitLimit = 60 };
     public RateLimitPolicySettings Search { get; set; } = new() { PermitLimit = 120 };
 
+    /// <summary>Reports of reviews and recommendation notes per user and hour (VIEWS.md 8.2).</summary>
+    public RateLimitPolicySettings Report { get; set; } = new() { PermitLimit = 10 };
+
     /// <summary>Alle Policies mit dem Namen ihres Abschnitts, für Prüfung und Meldungen.</summary>
     public IEnumerable<(string Name, RateLimitPolicySettings Policy)> ByName() =>
-        [(nameof(Auth), Auth), (nameof(Api), Api), (nameof(Media), Media), (nameof(Hooks), Hooks), (nameof(Search), Search)];
+        [(nameof(Auth), Auth), (nameof(Api), Api), (nameof(Media), Media), (nameof(Hooks), Hooks), (nameof(Search), Search), (nameof(Report), Report)];
 }
 
 public sealed class RateLimitPolicySettings

@@ -21,6 +21,8 @@
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
     <!-- Transitive pin via JsonWebTokens: 10.0.0 to 10.0.15 carry GHSA-jhxf-6qff-p2jg (NU1903). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Server texts (M8, VIEWS.md 9): ICU MessageFormat with CLDR plural rules, MIT (nuspec without license, exceptions.json). -->
+    <PackageVersion Include="MessageFormat" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup Label="Addons">
     <!-- Track the version EF Core and ASP.NET resolve (transitive pinning). Snugshelf.Addons.Abstractions requests the

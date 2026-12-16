@@ -94,6 +94,37 @@ public sealed class UserExportPartTests(PostgresFixture postgres)
         Assert.DoesNotContain(new string('a', 64), after.ToJsonString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Own_blocks_are_in_the_full_export_with_the_other_users_id_only(DatabaseKind kind)
+    {
+        await using var h = await ImportHarness.StartAsync(kind, postgres);
+        var anna = await h.AddUserAsync("anna", h.LibraryId);
+        var ben = await h.AddUserAsync("ben", h.LibraryId);
+        var carl = await h.AddUserAsync("carl", h.LibraryId);
+        var t0 = ImportHarness.T0;
+        await using (var db = await h.Host.ContextAsync())
+        {
+            db.UserBlocks.AddRange(
+                new UserBlock { BlockerUserId = anna, BlockedUserId = carl, CreatedAt = t0.AddHours(2) },
+                new UserBlock { BlockerUserId = anna, BlockedUserId = ben, CreatedAt = t0 },
+                new UserBlock { BlockerUserId = ben, BlockedUserId = anna, CreatedAt = t0.AddHours(1) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using var response = await h.Host.SendAsync(HttpMethod.Get, "/users/me/export?scope=full", userId: anna);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        var history = JsonNode.Parse(await (await h.Host.SendAsync(HttpMethod.Get, "/users/me/export", userId: anna)).Content.ReadAsStringAsync(Ct))!.AsObject();
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        var blocks = JsonNode.Parse(text)!["blocks"]!.AsArray();
+        Assert.All(blocks, b => Assert.Equal(["otherUserId", "createdAt"], b!.AsObject().Select(property => property.Key)));
+        Assert.Equal([ben, carl], blocks.Select(b => b!["otherUserId"]!.GetValue<Guid>()));
+        Assert.Equal([t0, t0.AddHours(2)], blocks.Select(b => DateTimeOffset.Parse(b!["createdAt"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.False(history.ContainsKey("blocks"));
+        Assert.DoesNotContain("\"carl\"", blocks.ToJsonString(), StringComparison.Ordinal);
+    }
+
     private static async Task<JsonArray> ApiKeysAsync(ImportHarness h, Guid user)
     {
         using var response = await h.Host.SendAsync(HttpMethod.Get, "/users/me/export?scope=full", userId: user);

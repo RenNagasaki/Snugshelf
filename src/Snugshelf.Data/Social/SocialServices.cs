@@ -10,6 +10,7 @@ public static class SocialServices
     {
         services.AddSingleton<ReviewService>();
         services.AddSingleton<RecommendationService>();
+        services.AddSingleton<UserBlockService>();
         services.AddSingleton<INotificationDetailSource, RecommendationDetails>();
         return services;
     }

@@ -76,7 +76,7 @@
   },
   "sections": {
     "title": "Fächer",
-    "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf „Für dich“ stehen soll.",
+    "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf „Für dich“ stehen soll und in welcher Reihenfolge.",
     "heroOff": "In der Verwaltung für alle ausgeschaltet.",
     "carousel": {
       "mode": "Auswahl",
@@ -120,7 +120,10 @@
         "label": "Überrasch mich",
         "hint": "Ein zufälliger Titel nach deinen Filtern"
       }
-    }
+    },
+    "moveUp": "{{label}} nach oben",
+    "moveDown": "{{label}} nach unten",
+    "position": "{{label}}, Platz {{position}} von {{count}}"
   },
   "library": {
     "tabs": {

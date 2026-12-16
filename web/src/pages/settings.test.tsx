@@ -39,7 +39,7 @@ afterEach(() => {
 
 const savedView = {
   metadataLanguage: 'en-US', updatedAt: null, backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-  liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
+  liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true, adminContact: null as string | null,
 };
 
 function settingsApi(puts: unknown[], stored: typeof savedView = savedView) {
@@ -70,7 +70,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
     fireEvent.click(save);
 
     await waitFor(() => {
-      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true }]);
+      expect(puts).toEqual([{ metadataLanguage: 'de-DE', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true, adminContact: '' }]);
     });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved. Existing metadata changes after “Refresh metadata” on the libraries page.');
     expect(screen.getByLabelText<HTMLSelectElement>('Metadata language').value).toBe('de-DE');
@@ -90,7 +90,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: false, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 30, themeDownload: true, featuredLibraryIds: ['lib-b'],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true, adminContact: '',
         },
       ]);
     });
@@ -120,7 +120,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: false,
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: false, adminContact: '',
         },
       ]);
     });
@@ -148,7 +148,7 @@ describe('Server-Einstellungen (D120, D125)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: false, themeMusicEnabled: true, themeVolume: 50, themeDownload: false,
-          featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true,
+          featuredLibraryIds: [], liveTvCreators: 'admins', liveTvDefaultPlayback: 'clientStitching', trailerEmbedEnabled: true, adminContact: '',
         },
       ]);
     });
@@ -170,6 +170,30 @@ describe('Server-Einstellungen (D120, D125)', () => {
     renderWith(AdminSettingsPage, settingsApi([]));
     fireEvent.click(await screen.findByLabelText('Play theme music on movie and show pages'));
     expect(screen.getByLabelText<HTMLInputElement>('Theme music volume: 50 %').disabled).toBe(true);
+  });
+});
+
+describe('Admin contact (VIEWS.md 8.2)', () => {
+  it('shows the stored contact, refuses more than 500 characters and saves the new one', async () => {
+    const puts: unknown[] = [];
+    renderWith(AdminSettingsPage, settingsApi(puts, { ...savedView, adminContact: 'old@example.org' }));
+
+    const field = await screen.findByLabelText<HTMLInputElement>('Admin contact');
+    expect(field.value).toBe('old@example.org');
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+
+    fireEvent.change(field, { target: { value: ` ${'c'.repeat(501)} ` } });
+    expect(screen.getByText(/501 of 500 characters/)).toBeDefined();
+    expect(save.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: ` ${'c'.repeat(500)} ` } });
+    expect(save.disabled).toBe(false);
+    fireEvent.change(field, { target: { value: '  ' } });
+    fireEvent.click(save);
+
+    await waitFor(() => {
+      expect(puts).toEqual([expect.objectContaining({ adminContact: '  ' })]);
+    });
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Saved.');
   });
 });
 
@@ -207,7 +231,7 @@ describe('Live TV server settings (M6)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true,
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true, adminContact: '',
         },
       ]);
     });
@@ -226,7 +250,7 @@ describe('Live TV server settings (M6)', () => {
       expect(puts).toEqual([
         {
           metadataLanguage: 'en-US', backdropEnabled: true, ambientBackdropEnabled: true, themeMusicEnabled: true, themeVolume: 50, themeDownload: false, featuredLibraryIds: [],
-          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true,
+          liveTvCreators: 'admins', liveTvDefaultPlayback: 'liveHls', trailerEmbedEnabled: true, adminContact: '',
         },
       ]);
     });

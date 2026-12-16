@@ -9,4 +9,8 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Snugshelf.Addons.Abstractions.Tests/Views/ViewExamples.cs" Link="Shared/ViewExamples.cs" />
+  </ItemGroup>
+
 </Project>

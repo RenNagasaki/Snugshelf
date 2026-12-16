@@ -76,7 +76,7 @@
   },
   "sections": {
     "title": "Sections",
-    "lead": "Each section is its own block. Pick what goes on “For you”.",
+    "lead": "Each section is its own block. Pick what goes on “For you” and in which order.",
     "heroOff": "Turned off for everyone in the admin settings.",
     "carousel": {
       "mode": "Selection",
@@ -120,7 +120,10 @@
         "label": "Surprise me",
         "hint": "A random title that fits your filters"
       }
-    }
+    },
+    "moveUp": "Move {{label}} up",
+    "moveDown": "Move {{label}} down",
+    "position": "{{label}}, position {{position}} of {{count}}"
   },
   "library": {
     "tabs": {

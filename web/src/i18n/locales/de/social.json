@@ -41,6 +41,23 @@
       "dismiss": "Empfehlung von {{title}} ausblenden",
       "unknownTitle": "Ein Titel",
       "open": "{{title}} öffnen"
+    },
+    "moderation": {
+      "report": "Melden",
+      "reportLabel": {
+        "review": "Rezension von {{name}} melden",
+        "note": "Notiz von {{name}} melden"
+      },
+      "reportQuestion": {
+        "review": "Diese Rezension den Admins melden?",
+        "note": "Diese Notiz den Admins melden?"
+      },
+      "reportConfirm": "Ja, melden",
+      "reported": "Gemeldet. Die Admins sehen es sich an.",
+      "block": "Person blockieren",
+      "blockLabel": "{{name}} blockieren",
+      "blockQuestion": "{{name}} blockieren? Du siehst dann keine Rezensionen und Empfehlungen von {{name}} mehr.",
+      "blockConfirm": "Ja, blockieren"
     }
   },
   "errors": {
@@ -58,6 +75,14 @@
       "targets_invalid": "Wähle 1 bis 50 Personen.",
       "duplicate": "Diese Person hat deine Empfehlung schon.",
       "recipient_invalid": "Diese Person kann den Titel nicht sehen."
+    },
+    "social": {
+      "report_own": "Eigene Inhalte kannst du nicht melden.",
+      "block_self": "Dich selbst kannst du nicht blockieren.",
+      "block_unknown_user": "Diese Person gibt es nicht mehr."
+    },
+    "content": {
+      "reported": "Ein Inhalt wurde gemeldet"
     }
   }
 }

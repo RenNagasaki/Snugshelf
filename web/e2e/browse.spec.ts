@@ -233,3 +233,43 @@ test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await crumbs.getByRole('link', { name: 'Gamma Browse' }).click();
   await expect(page.getByRole('region', { name: 'Seasons' })).toBeVisible();
 });
+
+test('Fächer: eine verschobene Reihenfolge liegt auf dem Server und übersteht das Neuladen', async () => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const before = (await (await api.get('api/v1/users/me/home-shelves', { headers })).json()) as { shelves: unknown[] };
+  const order = () => page.locator('[data-shelf]').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.shelf ?? ''));
+  try {
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Sections', exact: true }).click();
+    const up = page.getByRole('button', { name: 'Move Surprise me up' });
+    await expect(up).toBeEnabled();
+    const initial = await order();
+    const at = initial.indexOf('surprise');
+    expect(at).toBeGreaterThan(0);
+    const expected = [...initial];
+    [expected[at - 1], expected[at]] = [initial[at] ?? '', initial[at - 1] ?? ''];
+
+    const stored = page.waitForResponse((r) => r.url().endsWith('/users/me/home-shelves') && r.request().method() === 'PUT');
+    await up.click();
+    expect((await stored).status()).toBe(200);
+    expect(await order()).toEqual(expected);
+    await expect(page.getByRole('button', { name: 'Move Surprise me up' })).toBeFocused();
+    await expectNoAxeViolations(page);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Move Surprise me up' })).toBeEnabled();
+    expect(await order()).toEqual(expected);
+
+    if (expected.indexOf('surprise') < expected.indexOf('recently-added')) {
+      await page.getByRole('banner').getByRole('link', { name: 'Back to app' }).click();
+      await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'For you', exact: true }).click();
+      const surprise = page.getByRole('region', { name: 'Surprise me' });
+      const fresh = page.getByRole('region', { name: 'Fresh on the shelf' });
+      await expect(surprise).toBeVisible();
+      await expect(fresh).toBeVisible();
+      expect((await surprise.boundingBox())?.y ?? 0).toBeLessThan((await fresh.boundingBox())?.y ?? 0);
+    }
+  } finally {
+    await api.put('api/v1/users/me/home-shelves', { headers, data: { shelves: before.shelves } });
+  }
+});

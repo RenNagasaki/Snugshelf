@@ -182,11 +182,13 @@ public sealed class RateLimitTests
     public void Every_policy_has_a_limit()
     {
         var options = new RateLimitOptions();
-        var windows = new[] { options.Auth, options.Api, options.Media, options.Hooks, options.Search };
+        var windows = new[] { options.Auth, options.Api, options.Media, options.Hooks, options.Search, options.Report };
 
         Assert.Equal(RateLimitPolicies.All.Count, windows.Length);
         Assert.All(windows, w => Assert.True(w.PermitLimit > 0));
         Assert.True(options.Auth.PermitLimit < options.Api.PermitLimit, "auth is the strict policy");
+        Assert.Equal((10, TimeSpan.FromHours(1)), (options.Report.PermitLimit, options.Report.Window));
+        Assert.All(new[] { options.Auth, options.Api, options.Media, options.Hooks, options.Search }, w => Assert.Equal(TimeSpan.FromMinutes(1), w.Window));
     }
 
     [Fact]

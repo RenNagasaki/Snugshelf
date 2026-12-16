@@ -27,12 +27,10 @@ public sealed record RecommendationView(Guid Id, UserBrief From, string? Note, D
 
 /// <summary>
 /// Recommendations between users (D155 (g)): possible recipients of a title, sending to several users at once, the own
-/// open recommendations (For you, a library's Regal tab) and dismissing them. Every signed-in user.
+/// open recommendations (For you, a library's Regal tab), dismissing and reporting them (VIEWS.md 8.2). Every signed-in user.
 /// </summary>
 public static class RecommendationEndpoints
 {
-    private const int MaxParallelTitles = 4;
-
     public static RouteGroupBuilder MapRecommendationEndpoints(this RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
@@ -67,13 +65,33 @@ public static class RecommendationEndpoints
             .Produces(StatusCodes.Status304NotModified)
             .WithSummary($"The caller's open recommendations, newest first, at most {RecommendationService.MaxListed}: only titles the caller can still see, "
                 + "as the visible library item (item) when there is one, else as the Discover title within the caller's age rating. "
-                + "libraryId = only titles whose visible library item stands in that library.");
+                + "libraryId = only titles whose visible library item stands in that library. Recommendations from users the caller blocked are left out.");
         group.MapPost("/{id:guid}/dismiss", DismissAsync)
             .WithName("dismissRecommendation")
             .WithSummary("Dismiss an own recommendation; it no longer shows, and its sender may recommend the title again.")
             .WithDescription("404 recommendation.not_found: unknown or not addressed to the caller.")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapPost("/{id:guid}/report", ReportAsync)
+            .RequireRateLimiting(RateLimitPolicies.Report)
+            .WithName("reportRecommendation")
+            .WithSummary("Report the note of a recommendation to the caller to the admins: one admin notice content.reported per recommendation "
+                + "(scope recommendation:<id>) with the note, the reporter and the sender; a repeated report counts the notice up. "
+                + "Rate-limit policy report: 10 reports per user and hour, shared with reportItemReview.")
+            .WithDescription("400 social.report_own: sent by the caller. 404 recommendation.not_found: unknown, addressed to someone else, dismissed, "
+                + "from a user the caller blocked or of a title the caller no longer sees. 429 request.rate_limited: too many reports.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
         return api;
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> ReportAsync(
+        Guid id, ClaimsPrincipal user, ItemService items, RecommendationService recommendations, CancellationToken cancellationToken)
+    {
+        if (await ReviewEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await recommendations.ReportAsync(viewer, id, cancellationToken);
+        return result.Code is null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code, result.Message!);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<RecommendationRecipientView>>, StatusCodeHttpResult, ProblemHttpResult>> RecipientsAsync(
@@ -102,30 +120,12 @@ public static class RecommendationEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<RecommendationView>>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
-        HttpContext context, ClaimsPrincipal user, ItemService items, DiscoverService discover, IDiscoverTitles titles, RecommendationService recommendations,
+        HttpContext context, ClaimsPrincipal user, ItemService items, RecommendationReader reader,
         CancellationToken cancellationToken, Guid? libraryId = null)
     {
         if (await ReviewEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var entries = await recommendations.ListAsync(viewer, libraryId, cancellationToken);
-        var cards = (await items.CardsAsync(viewer, [.. entries.Select(e => e.ItemId).OfType<Guid>()], cancellationToken)).ToDictionary(c => c.Id);
-        var discoverOnly = entries.Where(e => e.ItemId is null).Select(e => (e.Kind, e.TmdbId)).Distinct().ToList();
-        var fetched = new TmdbDiscoverItem?[discoverOnly.Count];
-        await Parallel.ForEachAsync(Enumerable.Range(0, discoverOnly.Count),
-            new ParallelOptions { MaxDegreeOfParallelism = MaxParallelTitles, CancellationToken = cancellationToken },
-            async (index, token) =>
-            {
-                var (titleKind, titleId) = discoverOnly[index];
-                var title = await titles.GetTitleAsync(titleKind, titleId, false, token);
-                if (title.Value is { } t)
-                    fetched[index] = new TmdbDiscoverItem(titleKind, titleId, t.Title, t.Year, t.Overview, t.PosterPath, null);
-            });
-        var annotated = await discover.AnnotateAsync(viewer, [.. fetched.OfType<TmdbDiscoverItem>()], cancellationToken);
-        var discoverEntries = annotated.ToDictionary(e => (e.Kind, e.TmdbId));
-        return ImageEtag.Cached<IReadOnlyList<RecommendationView>>(context, [.. entries.Select(e => new RecommendationView(
-            e.Id, e.From, e.Note, e.CreatedAt, e.Kind, e.TmdbId,
-            e.ItemId is { } id ? cards.GetValueOrDefault(id) : null,
-            e.ItemId is null ? discoverEntries.GetValueOrDefault((e.Kind, e.TmdbId)) : null))]);
+        return ImageEtag.Cached(context, await reader.ReadAsync(viewer, libraryId, cancellationToken));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DismissAsync(

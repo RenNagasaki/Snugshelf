@@ -24,7 +24,10 @@ public static class RateLimitPolicies
     /// <summary>Sofortsuche, je User bzw. IP.</summary>
     public const string Search = "search";
 
-    public static readonly IReadOnlyList<string> All = [Auth, Api, Media, Hooks, Search];
+    /// <summary>Reports of reviews and recommendation notes (VIEWS.md 8.2), per user, with a window of one hour.</summary>
+    public const string Report = "report";
+
+    public static readonly IReadOnlyList<string> All = [Auth, Api, Media, Hooks, Search, Report];
 }
 
 /// <summary>Ein festes Fenster: höchstens <see cref="PermitLimit"/> Requests je <see cref="Window"/> und Partition.</summary>
@@ -37,7 +40,8 @@ public sealed class RateLimitWindow
 
 /// <summary>
 /// Grenzen der Policies. Standard und Einstellung: <c>Http:RateLimits:&lt;Policy&gt;:PermitLimit</c> (D69, §9), die
-/// Standardwerte stehen nur in <see cref="RateLimitSettings"/>. Das Fenster bleibt fest bei einer Minute.
+/// Standardwerte stehen nur in <see cref="RateLimitSettings"/>. Das Fenster bleibt fest bei einer Minute, nur
+/// <see cref="Report"/> zählt je Stunde.
 /// Tests setzen die Werte weiterhin per <c>services.Configure</c> (nach der Einstellung, also mit Vorrang).
 /// </summary>
 public sealed class RateLimitOptions
@@ -56,6 +60,9 @@ public sealed class RateLimitOptions
     /// <summary>Sofortsuche: ein Request je Tastendruck nach kurzer Pause im Client.</summary>
     public RateLimitWindow Search { get; set; } = new() { PermitLimit = Defaults.Search.PermitLimit };
 
+    /// <summary>A report raises an admin notice; an hour keeps a flood of reports from one user small.</summary>
+    public RateLimitWindow Report { get; set; } = new() { PermitLimit = Defaults.Report.PermitLimit, Window = TimeSpan.FromHours(1) };
+
     /// <summary>Übernimmt die Grenzen aus den Einstellungen.</summary>
     internal void Apply(RateLimitSettings settings)
     {
@@ -64,6 +71,7 @@ public sealed class RateLimitOptions
         Media.PermitLimit = settings.Media.PermitLimit;
         Hooks.PermitLimit = settings.Hooks.PermitLimit;
         Search.PermitLimit = settings.Search.PermitLimit;
+        Report.PermitLimit = settings.Report.PermitLimit;
     }
 }
 
@@ -123,6 +131,7 @@ public sealed class SnugshelfRateLimiter : IAsyncDisposable, IDisposable
             [RateLimitPolicies.Media] = Fixed(SnugshelfRateLimiting.UserOrAddress, l.Media),
             [RateLimitPolicies.Hooks] = Fixed(SnugshelfRateLimiting.Address, l.Hooks),
             [RateLimitPolicies.Search] = Fixed(SnugshelfRateLimiting.UserOrAddress, l.Search),
+            [RateLimitPolicies.Report] = Fixed(SnugshelfRateLimiting.UserOrAddress, l.Report),
         };
     }
 

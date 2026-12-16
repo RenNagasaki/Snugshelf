@@ -74,15 +74,28 @@ sources, metadata export.
   writer for library types come with the first-party addons plan (D161 (7)). Local names (job, timer, lock, event,
   audit kind, setting, hub, health check, meter, client name, notice code) match `^[a-z0-9][a-z0-9-]{0,63}$`; the host
   prefixes them with the addon id. One namespace per folder: `Building`, `Jobs`, `Events`, `Store`, `Settings`,
-  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, `Themes` (1.1.0), plus `Views` of the server views plan.
+  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, `Themes` (1.1.0), plus `Views` (1.2.0) of the server views plan.
 - **As built (contract 1.1.0, D162, minor = additive):** namespace `Themes` with `IThemeSource.FindAsync(ThemeQuery,
   CancellationToken)`, `ThemeQuery(ContentKind, Title, Year, ExternalIds, OriginalLanguage)` (`ThemeContentKind.Movie`
   `movie` or `Series` `series`; external ids such as `tmdb`, `tvdb`, `imdb`; original language ISO 639-1 or `null`),
   `ThemeCandidate(Url, Language, MediaType)` (absolute http(s) URL, ISO 639-1 or `null`, `audio/mpeg`, `audio/mp4` or
   `audio/ogg`) and `IAddonBuilder.AddThemeSource<T>(name)`. `ContractInfo.Version` and the assembly version are
   1.1.0; the fixture `Snugshelf.Addons.Fixtures.Full` requires `>=1.1`.
+- **As built (contract 1.2.0, M8 server views, D163, minor = additive):** namespace `Views` with the document model of
+  VIEWS.md 4 and 5 as immutable records: `ViewDocument` (`ViewKind` `page`/`tabs`/`form`/`sheet`, `ViewAppearance`,
+  `ViewImage`), `ViewSection` (`SectionA11y`, `SectionFocus`), `SectionData` (`Items` as a JSON array or `Item` as a
+  JSON object, never both) with `DataSource`, `Block` (`BlockA11y` with `Decorative`), `ValueMap` (ordered props,
+  params and body; unknown members kept), `PropValue` = literal or `Binding` (`{ "$bind": path }`; a literal object
+  with `$bind` is refused), `BindingPath` (1 to 8 segments of `[A-Za-z0-9_]+`), the sealed action set with the
+  discriminator `type` and `CallThen` (`refresh`, `navigate`, `replace`, `back`, `toast`), `FieldProps` and
+  `FormBlocks` (fields as `children`, values as prop `values`, submit as `action`), and `ViewJson` (the
+  `JsonSerializerOptions`: camelCase, nulls omitted except `redirect`, `appearance.backdrop`, `source.next` and
+  `source.etag`). System.Text.Json only, no new package. `ContractInfo.Version` and the assembly version are 1.2.0;
+  the fixture `Snugshelf.Addons.Fixtures.Full` still requires `>=1.1`. The resolver, the block catalogue v1 and the
+  binding-position rules stay in the host (`src/Snugshelf.Server/Views/Resolution/`); an addon builds unresolved
+  documents and the host resolves them (VIEWS.md 6.4).
 - Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
-  by the server views code; the rest of the assembly is the addon contract. The assembly carries its own version
+  by the server views code (contract 1.2.0, D163); the rest of the assembly is the addon contract. The assembly carries its own version
   (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
   `Snugshelf.Addons.Abstractions.Tests`; an architecture test keeps EF Core, ASP.NET Core, the providers and every
   `Snugshelf.*` project out of it.
@@ -331,6 +344,25 @@ A library type owns the views of its items and libraries: it answers `item/{id}`
 or replace library tabs. The core provides the default views (detail header, children list, actions from the
 playable role, the generic grid tab); a type replaces only what it needs. Clips, movies and shows of the video addon
 use exactly this mechanism, so the core views carry no video terms.
+
+**Pre-contract seams (M8 wave 1, D163):** until wave 2 brings `IViewContributor`, the host uses three internal
+interfaces in `src/Snugshelf.Server/Views/Engine/`, which wave 2 replaces with the contract:
+
+- `IViewRoute` (`Pattern`, `BuildAsync`, optional `BuildSectionAsync`): one route of the route table (literals,
+  `{name}`, `{name:guid}`, a last `{*name}`; more literals win, two routes of the same shape refuse the start).
+- `IItemViewBuilder` (`CanBuild(ItemKind)`): answers `item/{id}` for its kinds; the host owns the route and dispatches
+  to the first builder that accepts the kind, else to the core default (`DefaultItemViewBuilder`: header over
+  `getItem`, play action when the item has a version, children list over `getItemChildren`).
+- `ILibraryViewBuilder` (`CanBuild(libraryType)`): answers `library/{id}` and its sub-routes (`SubRoute`, `null` for
+  the library itself; an unknown sub-route answers 404); default `DefaultLibraryViewBuilder` (a `posterGrid` over
+  `listItems`, no sub-routes).
+
+The video builders (movie, show, season, episode and clip in `Views/Kinds/Video/`, the tabbed shelf builder for movie,
+show and clip libraries in `Views/Kinds/Library/`) and the YouTube library builder (`Views/Kinds/YouTube/`, with the
+watched toggle over `view.actions.watched`/`unwatched`) are host builders that move into `snugshelf.video` and
+`snugshelf.youtube` in wave 2. Because every core library type has a host builder, `DefaultLibraryViewBuilder` is
+reached only by addon library types today and has no host test through a real library yet; a test with a fixture
+addon library type belongs to wave 2.
 
 ### 5.3 Engines
 
@@ -601,6 +633,9 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 - Install: hash mismatch, bad signature, untrusted key, zip slip entry, oversize, interrupted extraction, rollback after
   a failing start.
 - Transactions: an addon participant that throws rolls the purge back and names the addon.
+- View document model (contract 1.2.0, D163, `Addons.Abstractions.Tests/Views`, `BaselineTests`): the VIEWS.md 8.4
+  examples round trip, every action type keeps its discriminator, binding path rules (8 segments accepted, 9, `a-b` and
+  empty refused), unknown props preserved, `decorative` round trip; contract 1.2.0 equals the assembly version.
 - Theme sources (D162, as built in `IntegrationTests/Addons/ThemeSourceTests`, `LoaderContributionTests`,
   `Addons.Abstractions.Tests/BaselineTests`): contract 1.1.0 equals the assembly version; a theme source registered
   without `themeSources` in the manifest refuses the addon; the `Fixtures.Full` source serves a movie and a show whose

@@ -61,6 +61,26 @@ public sealed class RecommendationExportPart : IUserExportPart
     }
 }
 
+/// <summary>Data export <c>blocks</c>: the users this user blocked, the other user only as id, like <c>recommendations</c>.</summary>
+public sealed class UserBlockExportPart : IUserExportPart
+{
+    public string Key => "blocks";
+
+    public UserExportPartScope Scope => UserExportPartScope.Full;
+
+    public async Task<JsonNode> ExportAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var rows = await db.UserBlocks.AsNoTracking().Where(b => b.BlockerUserId == userId).OrderBy(b => b.CreatedAt).ThenBy(b => b.Id)
+            .Select(b => new { b.BlockedUserId, b.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new JsonArray([.. rows.Select(r => (JsonNode?)new JsonObject
+        {
+            ["otherUserId"] = r.BlockedUserId,
+            ["createdAt"] = ReviewExportPart.Time(r.CreatedAt),
+        })]);
+    }
+}
+
 /// <summary>Data export <c>notifications</c>: the switches and every entry that is not a tombstone.</summary>
 public sealed class NotificationExportPart : IUserExportPart
 {

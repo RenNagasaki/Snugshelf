@@ -14,7 +14,7 @@
         "tags": [
           "System"
         ],
-        "summary": "Server version, minimum client version, license, source code link and whether first-time setup is open.",
+        "summary": "Server version, minimum client version, license, source code link, whether first-time setup is open and the served view formats.",
         "operationId": "getSystemInfo",
         "responses": {
           "200": {
@@ -140,7 +140,7 @@
           "Server settings"
         ],
         "summary": "Settings of the server that admins change at runtime.",
-        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once (movies never download: they play a local theme.mp3, theme.m4a or theme.ogg in the movie folder or its collection folder, not in a library root folder, picked up by the next scan), featuredLibraryIds limits the featured hub to these libraries (empty = all); it is the default set of both carousel modes, a user's own homeCarousel.libraryIds (D152) overrides it for that user. liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.",
+        "description": "metadataLanguage: TMDB language for libraries without their own (Library.Settings.Language), default en-US. backdropEnabled (default true) and themeMusicEnabled (default true) switch backdrops and theme music on detail pages, ambientBackdropEnabled (default true) shows the backdrop of the home carousel behind the whole app, only effective with backdropEnabled, themeVolume 0 to 100 (default 50), themeDownload (default false) downloads theme music for shows with a TVDB id once (movies never download: they play a local theme.mp3, theme.m4a or theme.ogg in the movie folder or its collection folder, not in a library root folder, picked up by the next scan), featuredLibraryIds limits the featured hub to these libraries (empty = all); it is the default set of both carousel modes, a user's own homeCarousel.libraryIds (D152) overrides it for that user. liveTvCreators (admins, adminsAndAllowed; default admins) says who besides admins may create Live TV channels (adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) is the playback of channels with playback default. trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it. adminContact (default null) is the contact line every signed-in user reads through getServerContact, e.g. a mail address or a note.",
         "operationId": "getServerSettings",
         "responses": {
           "200": {
@@ -180,7 +180,7 @@
           "Server settings"
         ],
         "summary": "Replace the server settings.",
-        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text. Fields other than metadataLanguage may be left out and keep their value. A change does not refresh metadata, run a library refresh for that.",
+        "description": "400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text, an adminContact over 500 characters after trimming. Fields other than metadataLanguage may be left out and keep their value; adminContact is trimmed and an empty text removes it. A change does not refresh metadata, run a library refresh for that.",
         "operationId": "replaceServerSettings",
         "requestBody": {
           "content": {
@@ -251,6 +251,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PresentationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/server/contact": {
+      "get": {
+        "tags": [
+          "Server settings"
+        ],
+        "summary": "The admin contact an admin set in the server settings (adminContact), null = none. Clients show it as a contact line in the own settings.",
+        "operationId": "getServerContact",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerContactView"
                 }
               }
             }
@@ -345,7 +376,7 @@
           "Events"
         ],
         "summary": "Server-Sent Events stream. Authorization header only, resume with Last-Event-ID.",
-        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.\n- `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.\n- `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.\n- `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.\n- `user-language`: the own user language changed (language: de, en or null = server default; effectiveLanguage: the UI language that applies). The own user only, not admins.\n- `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.\n- `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.\n- `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.",
+        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.\n- `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.\n- `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.\n- `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.\n- `user-language`: the own user language changed (language: de, en or null = server default; effectiveLanguage: the UI language that applies). The own user only, not admins.\n- `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.\n- `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.\n- `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.\n- `home-shelves`: the own home shelves changed (shelves: the ordered { key, on } list as GET /users/me/home-shelves returns it). The own user only, not admins.\n- `user-blocks`: the own blocks changed (userId: the other user, blocked: true after a block, false after an unblock); reload blocks, reviews, recommendations and notifications. The own user only, not admins.",
         "operationId": "getEvents",
         "responses": {
           "200": {
@@ -930,6 +961,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -948,6 +987,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1059,6 +1108,14 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1104,6 +1161,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1124,6 +1191,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1160,6 +1235,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1180,6 +1265,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1222,6 +1315,16 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1314,6 +1417,93 @@
           },
           "502": {
             "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/{id}/similar": {
+      "get": {
+        "tags": [
+          "Items"
+        ],
+        "summary": "Library titles similar to a movie or show: the TMDB recommendations of the item's TMDB id (first page) that the user sees on a shelf as item cards of the same kind, without the item itself, one card per TMDB id, in TMDB order, at most 20. ETag over the content.",
+        "description": "Empty (200) for seasons, episodes, clips and items without a TMDB id. TMDB answers are cached for 30 minutes per title and server language. 404 item.not_found (unknown or not visible). 503 metadata.provider_unavailable: TMDB not configured or not reachable.",
+        "operationId": "getSimilarItems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemCard"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1862,6 +2052,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1890,6 +2088,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2146,6 +2354,16 @@
         ],
         "summary": "Own keep marks (also expired), only on items the user may see.",
         "operationId": "listMyKeeps",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2162,6 +2380,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2248,6 +2476,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2521,6 +2757,14 @@
                 "format": "uuid"
               }
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2552,6 +2796,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2929,6 +3183,72 @@
         }
       }
     },
+    "/api/v1/reviews/{id}/report": {
+      "post": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Report a review by another user to the admins: one admin notice content.reported per review (scope review:<id>) with the text, the reporter and the author; a repeated report counts the notice up. Rate-limit policy report: 10 reports per user and hour (Http:RateLimits:Report).",
+        "description": "400 social.report_own: the caller's own review. 404 review.not_found: unknown, on a title the caller does not see or by a user the caller blocked. 429 request.rate_limited: too many reports.",
+        "operationId": "reportItemReview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{id}/avatar": {
       "get": {
         "tags": [
@@ -3004,6 +3324,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3035,6 +3363,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3100,6 +3438,14 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3141,6 +3487,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3230,6 +3586,14 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3261,6 +3625,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3388,6 +3762,78 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/catalogues": {
+      "post": {
+        "tags": [
+          "Views"
+        ],
+        "summary": "Registers what the client can draw and run (view formats, blocks, engines, icons, capabilities) and answers its hash: 201 when new, 200 when known.",
+        "description": "The server normalizes the catalogue (entries sorted, versions sorted, duplicates removed) and answers the lowercase hex SHA-256 of the normalized JSON; send it as the Snugshelf-Catalogue header on view requests. Register at start, after an app update, after viewFormats in getSystemInfo changed and after 409 catalogue.unknown. Any signed-in user, API keys too; a Snugshelf-Catalogue header on this request is ignored. Checks in this order: 400 request.invalid for a body over 65536 bytes, over 500 block or 50 engine entries, malformed JSON, an unknown platform, input or storePolicy; 406 view.format_unsupported with minClientVersion when no format in formats is served; 400 catalogue.primitives_missing with the missing primitive names in errors.blocks.",
+        "operationId": "registerCatalogue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientCatalogueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCatalogueRegistered"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCatalogueRegistered"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Not Acceptable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4332,6 +4778,96 @@
         }
       }
     },
+    "/api/v1/users/me/home-shelves": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The own home shelves (sections of the home page) in their order: the stored list including keys this server does not know (clients ignore keys they do not know), then every known key missing from it in default order and switched on. Known keys in default order: featured, continue-watching, recommendations, recently-added, surprise, next-up, watchlist, soon-deleted. stored is false while the user never stored a list; shelves then is the default order, all on.",
+        "operationId": "getOwnHomeShelves",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeShelvesView"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Replace the own home shelves with an ordered list of { key, on }: at most 64 entries, each key 1 to 100 characters of a-z, 0-9, ':' and '-', no duplicates, on required. Unknown keys are stored and returned. Returns the shelves like getOwnHomeShelves; the event home-shelves carries them to the user's other clients.",
+        "description": "400 request.invalid: missing body or list, more than 64 entries, a malformed or duplicate key, an entry without on.",
+        "operationId": "setOwnHomeShelves",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HomeShelvesInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeShelvesView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me/home-carousel": {
       "put": {
         "tags": [
@@ -5118,6 +5654,16 @@
         "summary": "The own API keys that are not deleted, oldest first. valid is false after a sign-out on all devices, a password change, a disable or a revoked device: such a key can only be deleted. lastUsedAt is the last activity of the key's device, recorded at most once per hour.",
         "description": "403 auth.api_key_forbidden: called with an API key.",
         "operationId": "listApiKeys",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -5148,6 +5694,16 @@
                   "items": {
                     "$ref": "#/components/schemas/ApiKeyView"
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -5289,6 +5845,16 @@
         "summary": "The own devices, including the devices of API keys that are not deleted. current marks the calling device, apiKeyId an API key device. lastSeenAt is recorded at most once per hour.",
         "description": "403 auth.api_key_forbidden: called with an API key.",
         "operationId": "listOwnDevices",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -5319,6 +5885,16 @@
                   "items": {
                     "$ref": "#/components/schemas/DeviceView"
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -6712,6 +7288,14 @@
                 "format": "uuid"
               }
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6778,6 +7362,16 @@
           },
           "410": {
             "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7039,6 +7633,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7084,6 +7686,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -7102,6 +7714,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -7299,6 +7919,14 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7368,6 +7996,16 @@
           },
           "410": {
             "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8994,6 +9632,14 @@
               "format": "int32",
               "default": 1
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9039,6 +9685,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -9064,6 +9720,14 @@
             "name": "tmdbId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
             "schema": {
               "type": "string"
             }
@@ -9122,6 +9786,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -9147,6 +9821,14 @@
             "name": "tmdbId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
             "schema": {
               "type": "string"
             }
@@ -9205,6 +9887,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -9216,6 +9908,16 @@
         ],
         "summary": "Own watchlist entries for titles that are in no visible library, newest first. A title that arrived in a library becomes the watchlist mark of its item (keeping the time) and leaves this list.",
         "operationId": "listWishes",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -9242,6 +9944,16 @@
           },
           "304": {
             "description": "Not Modified"
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -9252,6 +9964,16 @@
         "summary": "Put a TMDB title on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from TMDB is stored. Again keeps the time.",
         "description": "400 discover.id_invalid, 404 discover.not_found (TMDB does not know it), 503 metadata.provider_unavailable.",
         "operationId": "addWish",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9305,6 +10027,16 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9403,6 +10135,14 @@
               "format": "int32",
               "default": 1
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9448,6 +10188,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -9458,6 +10208,16 @@
         "summary": "Request a TMDB title in standard or 4K. Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.",
         "description": "Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found; 409 media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target, media_request.target_invalid; 503 metadata.provider_unavailable.",
         "operationId": "createRequest",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9628,6 +10388,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9656,6 +10424,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9737,6 +10515,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -9831,6 +10617,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -9924,6 +10718,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9987,6 +10789,16 @@
         ],
         "summary": "Own playlists, last changed first. entryCount counts only entries the user can currently see.",
         "operationId": "listPlaylists",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -10010,6 +10822,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -10020,6 +10842,16 @@
         "summary": "Create a playlist (D123). name 1-100 characters after trimming. itemIds optional: movies and episodes as they are, a show or season becomes its visible episodes with a file in (season, episode) order, specials last; items already in the list are skipped.",
         "description": "400 request.invalid (name), playlist.too_large (more than 1000 entries). 404 item.not_found (unknown or invisible item).",
         "operationId": "createPlaylist",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -10070,6 +10902,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -10090,6 +10932,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -10126,6 +10976,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -10144,6 +11004,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -10271,6 +11139,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -10419,6 +11295,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -13563,6 +14447,16 @@
         ],
         "summary": "Channels the user may see, by number, each with the running and the next content program.",
         "operationId": "listChannels",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -13589,6 +14483,16 @@
           },
           "304": {
             "description": "Not Modified"
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -13599,6 +14503,16 @@
         "summary": "Create a channel. Without number the next free one, without timeZone LiveTv:DefaultTimeZone.",
         "description": "400 request.invalid. 403 channel.create_forbidden (not an admin and not allowed by liveTvCreators and canCreateChannels). 409 channel.number_taken.",
         "operationId": "createChannel",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -13680,6 +14594,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -13715,6 +14637,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -13733,6 +14665,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -14316,6 +15256,14 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -14351,6 +15299,16 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16145,7 +17103,7 @@
         "tags": [
           "Reviews"
         ],
-        "summary": "The reviews of a movie or show, newest first, each with the author, the author's own rating (0 to 100) and the dates. canWrite = the caller may write a review (not a guest, not disabled).",
+        "summary": "The reviews of a movie or show, newest first, each with the author, the author's own rating (0 to 100) and the dates. canWrite = the caller may write a review (not a guest, not disabled). Reviews by users the caller blocked are left out.",
         "description": "404 item.not_found: unknown or not visible. 400 review.kind_unsupported: not a movie or show.",
         "operationId": "listItemReviews",
         "parameters": [
@@ -16156,6 +17114,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -16202,6 +17168,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -16222,6 +17198,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -16284,6 +17268,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16522,7 +17516,7 @@
         "tags": [
           "Recommendations"
         ],
-        "summary": "The caller's open recommendations, newest first, at most 100: only titles the caller can still see, as the visible library item (item) when there is one, else as the Discover title within the caller's age rating. libraryId = only titles whose visible library item stands in that library.",
+        "summary": "The caller's open recommendations, newest first, at most 100: only titles the caller can still see, as the visible library item (item) when there is one, else as the Discover title within the caller's age rating. libraryId = only titles whose visible library item stands in that library. Recommendations from users the caller blocked are left out.",
         "operationId": "listRecommendations",
         "parameters": [
           {
@@ -16531,6 +17525,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -16560,6 +17562,16 @@
           },
           "304": {
             "description": "Not Modified"
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -16610,6 +17622,215 @@
         }
       }
     },
+    "/api/v1/recommendations/{id}/report": {
+      "post": {
+        "tags": [
+          "Recommendations"
+        ],
+        "summary": "Report the note of a recommendation to the caller to the admins: one admin notice content.reported per recommendation (scope recommendation:<id>) with the note, the reporter and the sender; a repeated report counts the notice up. Rate-limit policy report: 10 reports per user and hour, shared with reportItemReview.",
+        "description": "400 social.report_own: sent by the caller. 404 recommendation.not_found: unknown, addressed to someone else, dismissed, from a user the caller blocked or of a title the caller no longer sees. 429 request.rate_limited: too many reports.",
+        "operationId": "reportRecommendation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/blocks": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The users the caller blocked, by name, each with the time of the block.",
+        "operationId": "listOwnBlocks",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BlockedUserView"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/blocks/{userId}": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Block a user: their reviews (and their share of review lists) and recommendations, including notifications of earlier recommendations, are hidden for the caller; a new recommendation from them is stored but notifies nobody. Blocking again is fine. The event user-blocks reaches the caller's other clients.",
+        "description": "400 social.block_self: the caller. 404 social.block_unknown_user: unknown user.",
+        "operationId": "blockUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Unblock a user: their reviews, open recommendations and notifications show again (dismissed or deleted ones stay gone). No block is fine. The event user-blocks reaches the caller's other clients.",
+        "operationId": "unblockUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "tags": [
@@ -16637,6 +17858,14 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16662,6 +17891,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17331,6 +18570,14 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -17376,6 +18623,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -17394,6 +18651,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -17543,6 +18808,16 @@
         "summary": "Create a manual or smart collection in a movie or show library. shared = true (admins only) makes it visible to everyone with access to the library, else it is personal and only its owner sees it. name 1 to 300 characters after trimming. A smart collection needs filter (genre, yearFrom, yearTo, resolution, personIds with role; at least one); a manual one takes optional itemIds as first titles.",
         "description": "400 collection.name_invalid, collection.kind_invalid, collection.filter_invalid, collection.library_invalid, collection.wrong_library, collection.item_invalid, collection.too_large (more than 1000 titles). 403 collection.forbidden (shared without admin, guests). 404 library.not_found, item.not_found.",
         "operationId": "createCollection",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -17603,6 +18878,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -17623,6 +18908,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -17876,6 +19169,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -17908,6 +19209,16 @@
                   "items": {
                     "$ref": "#/components/schemas/YouTubeChannelView"
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -18089,6 +19400,14 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -18131,6 +19450,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -18157,6 +19486,14 @@
             "name": "videoId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
             "schema": {
               "type": "string"
             }
@@ -18192,6 +19529,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -18218,6 +19565,14 @@
             "name": "videoId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
             "schema": {
               "type": "string"
             }
@@ -18272,6 +19627,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18906,10 +20271,323 @@
           }
         }
       }
+    },
+    "/api/v1/views/root": {
+      "get": {
+        "tags": [
+          "Views"
+        ],
+        "summary": "The root navigation of the signed-in user (VIEWS.md 8.1) as a view document resolved for the client's catalogue.",
+        "description": "400 view.catalogue_required: no Snugshelf-Catalogue header. 400 request.invalid: route missing or a query parameter other than route (the route's own query belongs inside the route value, URL-encoded as one value). 404 view.not_found: unknown or malformed route, or a resource you may not see (never 403). 406 view.format_unsupported with minClientVersion: no served format major is in the catalogue. 409 catalogue.unknown: register the catalogue again (registerCatalogue) and retry once. ETag over the resolved document, the request language and the catalogue hash (image window included through the signed URLs); 304 on If-None-Match; Vary: Accept-Language, Snugshelf-Catalogue; Cache-Control: private, no-cache.",
+        "operationId": "getRootView",
+        "parameters": [
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Not Acceptable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views": {
+      "get": {
+        "tags": [
+          "Views"
+        ],
+        "summary": "One view document resolved for the client's catalogue. route is the whole route of a navigate action including its own query (surprise?seed=1).",
+        "description": "400 view.catalogue_required: no Snugshelf-Catalogue header. 400 request.invalid: route missing or a query parameter other than route (the route's own query belongs inside the route value, URL-encoded as one value). 404 view.not_found: unknown or malformed route, or a resource you may not see (never 403). 406 view.format_unsupported with minClientVersion: no served format major is in the catalogue. 409 catalogue.unknown: register the catalogue again (registerCatalogue) and retry once. ETag over the resolved document, the request language and the catalogue hash (image window included through the signed URLs); 304 on If-None-Match; Vary: Accept-Language, Snugshelf-Catalogue; Cache-Control: private, no-cache.",
+        "operationId": "getView",
+        "parameters": [
+          {
+            "name": "route",
+            "in": "query",
+            "description": "The route of the view, including its own query, URL-encoded as one value (library/0193.../shelf?sort=title).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Not Acceptable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views/sections/{sectionId}": {
+      "get": {
+        "tags": [
+          "Views"
+        ],
+        "summary": "One section of the view of route again (refresh after an action or a stale event), with the same document rules. 404 view.not_found also when the view has no such section or the section has no entries and no empty block any more.",
+        "description": "400 view.catalogue_required: no Snugshelf-Catalogue header. 400 request.invalid: route missing or a query parameter other than route (the route's own query belongs inside the route value, URL-encoded as one value). 404 view.not_found: unknown or malformed route, or a resource you may not see (never 403). 406 view.format_unsupported with minClientVersion: no served format major is in the catalogue. 409 catalogue.unknown: register the catalogue again (registerCatalogue) and retry once. ETag over the resolved document, the request language and the catalogue hash (image window included through the signed URLs); 304 on If-None-Match; Vary: Accept-Language, Snugshelf-Catalogue; Cache-Control: private, no-cache.",
+        "operationId": "getViewSection",
+        "parameters": [
+          {
+            "name": "sectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "description": "The route of the view, including its own query, URL-encoded as one value (library/0193.../shelf?sort=title).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewSection"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Not Acceptable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActionConfirm": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "destructive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "ActivityView": {
         "required": [
           "sessionId",
@@ -19469,6 +21147,16 @@
           },
           "valid": {
             "type": "boolean"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -20337,6 +22025,135 @@
           }
         }
       },
+      "BindingPath": {
+        "pattern": "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+){0,7}$",
+        "type": "string",
+        "description": "A dot path into the bound entry, 1 to 8 segments."
+      },
+      "Block": {
+        "required": [
+          "type",
+          "v"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "v": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "props": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueMap"
+              }
+            ]
+          },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            }
+          },
+          "item": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Block"
+              }
+            ]
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViewAction"
+              }
+            ]
+          },
+          "a11y": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BlockA11y"
+              }
+            ]
+          }
+        }
+      },
+      "BlockA11y": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decorative": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "BlockedUserView": {
+        "required": [
+          "user",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserBrief"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
+          }
+        }
+      },
       "BundledProgram": {
         "required": [
           "name",
@@ -20356,6 +22173,170 @@
             "type": "string"
           },
           "sourceUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "CallAction": {
+        "required": [
+          "operation",
+          "method",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueMap"
+              }
+            ]
+          },
+          "then": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CallThen"
+              }
+            ]
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "CallThen": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CallThenRefreshThen"
+          },
+          {
+            "$ref": "#/components/schemas/CallThenNavigateThen"
+          },
+          {
+            "$ref": "#/components/schemas/CallThenReplaceThen"
+          },
+          {
+            "$ref": "#/components/schemas/CallThenBackThen"
+          },
+          {
+            "$ref": "#/components/schemas/CallThenToastThen"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "refresh": "#/components/schemas/CallThenRefreshThen",
+            "navigate": "#/components/schemas/CallThenNavigateThen",
+            "replace": "#/components/schemas/CallThenReplaceThen",
+            "back": "#/components/schemas/CallThenBackThen",
+            "toast": "#/components/schemas/CallThenToastThen"
+          }
+        }
+      },
+      "CallThenBackThen": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "back"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "CallThenNavigateThen": {
+        "required": [
+          "route"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "navigate"
+            ],
+            "type": "string"
+          },
+          "route": {
+            "$ref": "#/components/schemas/PropValue"
+          }
+        }
+      },
+      "CallThenRefreshThen": {
+        "required": [
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "refresh"
+            ],
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CallThenReplaceThen": {
+        "required": [
+          "route"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "replace"
+            ],
+            "type": "string"
+          },
+          "route": {
+            "$ref": "#/components/schemas/PropValue"
+          }
+        }
+      },
+      "CallThenToastThen": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "toast"
+            ],
+            "type": "string"
+          },
+          "text": {
             "type": "string"
           }
         }
@@ -21063,6 +23044,16 @@
           },
           "canEdit": {
             "type": "boolean"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -21215,6 +23206,16 @@
           },
           "canEdit": {
             "type": "boolean"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -22231,6 +24232,177 @@
           }
         }
       },
+      "ClientCatalogueRegistered": {
+        "required": [
+          "hash"
+        ],
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          }
+        }
+      },
+      "ClientCatalogueRequest": {
+        "required": [
+          "client",
+          "formats",
+          "blocks",
+          "capabilities"
+        ],
+        "type": "object",
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/ClientCatalogueRequestClient"
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientCatalogueRequestBlock"
+            }
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/ClientCatalogueRequestCapabilities"
+          },
+          "engines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ClientCatalogueRequestEngine"
+            }
+          },
+          "icons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ClientCatalogueRequestBlock": {
+        "required": [
+          "type",
+          "v"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "v": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "ClientCatalogueRequestCapabilities": {
+        "required": [
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "webEngine": {
+            "type": "boolean",
+            "default": false
+          },
+          "admin": {
+            "type": "boolean",
+            "default": false
+          },
+          "storePolicy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ClientCatalogueRequestClient": {
+        "required": [
+          "name",
+          "version",
+          "platform"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          }
+        }
+      },
+      "ClientCatalogueRequestEngine": {
+        "required": [
+          "type",
+          "v"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "v": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "features": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ClipPage": {
         "required": [
           "items",
@@ -22582,6 +24754,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -22606,6 +24788,33 @@
           "writer",
           "producer"
         ]
+      },
+      "DataSource": {
+        "required": [
+          "operation",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "DayOfWeek": {
         "enum": [
@@ -23045,6 +25254,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23079,6 +25298,16 @@
               "null",
               "string"
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23240,6 +25469,16 @@
           },
           "availability": {
             "$ref": "#/components/schemas/Availability"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23322,6 +25561,16 @@
                 "$ref": "#/components/schemas/Availability"
               }
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23415,6 +25664,16 @@
           },
           "uhd": {
             "$ref": "#/components/schemas/QualityState"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23485,6 +25744,16 @@
           },
           "rights": {
             "$ref": "#/components/schemas/RequestRightsView"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23862,6 +26131,16 @@
             "items": {
               "$ref": "#/components/schemas/ProgramView"
             }
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -23916,6 +26195,16 @@
           },
           "item": {
             "$ref": "#/components/schemas/ItemCard"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -24015,6 +26304,70 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "HomeShelf": {
+        "required": [
+          "key",
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HomeShelfInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "on": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "HomeShelvesInput": {
+        "type": "object",
+        "properties": {
+          "shelves": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HomeShelfInput"
+            }
+          }
+        }
+      },
+      "HomeShelvesView": {
+        "required": [
+          "stored",
+          "shelves"
+        ],
+        "type": "object",
+        "properties": {
+          "stored": {
+            "type": "boolean"
+          },
+          "shelves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeShelf"
+            }
           }
         }
       },
@@ -25337,6 +27690,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -25392,6 +27755,16 @@
               "null",
               "string"
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -25751,6 +28124,16 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -26022,6 +28405,16 @@
               "null",
               "string"
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -26192,6 +28585,9 @@
           }
         }
       },
+      "JsonArray": {
+        "type": "array"
+      },
       "JsonElement": { },
       "JsonObject": {
         "type": "object"
@@ -26277,6 +28673,16 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -26917,6 +29323,76 @@
           null
         ]
       },
+      "ModelAction": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          }
+        },
+        "description": "A per-entry call target: url is the full /api/v1 URL of the operation the action name stands for, body the JSON body that operation needs for this entry (absent when it takes none)."
+      },
+      "ModelView": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "progress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "poster": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backdrop": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ModelAction"
+            }
+          },
+          "webUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Presentation values of an enriched model (VIEWS.md 4.4); absent values are left out. poster and backdrop are signed image URLs, webUrl the absolute web page of the entry outside this server (a YouTube video), the hand-off target of a client without the engine. actions: per-entry call targets by name, present only when the caller may perform them now; left out when empty."
+      },
       "NotificationPage": {
         "required": [
           "items",
@@ -27066,6 +29542,16 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27102,6 +29588,16 @@
                 "$ref": "#/components/schemas/ProgramView"
               }
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27193,6 +29689,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27255,6 +29761,16 @@
               "null",
               "string"
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27358,6 +29874,16 @@
           },
           "item": {
             "$ref": "#/components/schemas/ItemCard"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27447,6 +29973,16 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27484,6 +30020,16 @@
             "items": {
               "$ref": "#/components/schemas/PlaylistEntryView"
             }
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27658,6 +30204,16 @@
               "string"
             ],
             "format": "int64"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -27680,6 +30236,35 @@
             "type": "boolean"
           }
         }
+      },
+      "PropValue": {
+        "oneOf": [
+          {
+            "required": [
+              "$bind"
+            ],
+            "type": "object",
+            "properties": {
+              "$bind": {
+                "pattern": "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+){0,7}$",
+                "type": "string",
+                "description": "A dot path into the bound entry, 1 to 8 segments."
+              }
+            },
+            "additionalProperties": false,
+            "description": "A binding to a value of the bound entry."
+          },
+          {
+            "not": {
+              "required": [
+                "$bind"
+              ],
+              "type": "object"
+            },
+            "description": "A literal: any JSON value but an object with $bind."
+          }
+        ],
+        "description": "A literal JSON value or a binding { \"$bind\": path }."
       },
       "QualityAvailability": {
         "required": [
@@ -27893,6 +30478,16 @@
                 "$ref": "#/components/schemas/DiscoverEntry"
               }
             ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -28464,6 +31059,16 @@
               "string"
             ],
             "format": "int64"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -28951,6 +31556,68 @@
           }
         }
       },
+      "SectionA11y": {
+        "type": "object",
+        "properties": {
+          "heading": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SectionData": {
+        "required": [
+          "model"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "description": "An entry of the schema model names."
+            },
+            "description": "The first page of entries (at most 60), each of the schema model names plus labels and view."
+          },
+          "item": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DataSource"
+              }
+            ]
+          }
+        }
+      },
+      "SectionFocus": {
+        "enum": [
+          "initial",
+          null
+        ]
+      },
       "SelfImportJobView": {
         "required": [
           "jobId",
@@ -29126,6 +31793,20 @@
           }
         }
       },
+      "ServerContactView": {
+        "required": [
+          "contact"
+        ],
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ServerSettingsUpdate": {
         "required": [
           "metadataLanguage"
@@ -29195,6 +31876,12 @@
               "null",
               "boolean"
             ]
+          },
+          "adminContact": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -29210,7 +31897,8 @@
           "liveTvCreators",
           "liveTvDefaultPlayback",
           "trailerEmbedEnabled",
-          "ambientBackdropEnabled"
+          "ambientBackdropEnabled",
+          "adminContact"
         ],
         "type": "object",
         "properties": {
@@ -29259,6 +31947,12 @@
           },
           "ambientBackdropEnabled": {
             "type": "boolean"
+          },
+          "adminContact": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -29765,6 +32459,20 @@
             ],
             "format": "int32",
             "default": 10
+          },
+          "viewFormats": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         }
       },
@@ -30792,6 +33500,13 @@
           }
         }
       },
+      "ValueMap": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/PropValue"
+        },
+        "description": "Names to prop values (literal JSON or a binding), in document order."
+      },
       "VideoCodecProfile": {
         "required": [
           "codec"
@@ -30833,6 +33548,558 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "ViewAction": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ViewActionNavigateAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionPresentAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionBackAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionCallAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionToggleAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionSubmitAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionEngineAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionOpenUrlAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionHandoffAction"
+          },
+          {
+            "$ref": "#/components/schemas/ViewActionRefreshAction"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "navigate": "#/components/schemas/ViewActionNavigateAction",
+            "present": "#/components/schemas/ViewActionPresentAction",
+            "back": "#/components/schemas/ViewActionBackAction",
+            "call": "#/components/schemas/ViewActionCallAction",
+            "toggle": "#/components/schemas/ViewActionToggleAction",
+            "submit": "#/components/schemas/ViewActionSubmitAction",
+            "engine": "#/components/schemas/ViewActionEngineAction",
+            "openUrl": "#/components/schemas/ViewActionOpenUrlAction",
+            "handoff": "#/components/schemas/ViewActionHandoffAction",
+            "refresh": "#/components/schemas/ViewActionRefreshAction"
+          }
+        }
+      },
+      "ViewActionBackAction": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "back"
+            ],
+            "type": "string"
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionCallAction": {
+        "required": [
+          "operation",
+          "method",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "call"
+            ],
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueMap"
+              }
+            ]
+          },
+          "then": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CallThen"
+              }
+            ]
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionEngineAction": {
+        "required": [
+          "engine"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "engine"
+            ],
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ValueMap"
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionHandoffAction": {
+        "required": [
+          "url",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "handoff"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "label": {
+            "type": "string"
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionNavigateAction": {
+        "required": [
+          "route"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "navigate"
+            ],
+            "type": "string"
+          },
+          "route": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "replace": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionOpenUrlAction": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "openUrl"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionPresentAction": {
+        "required": [
+          "route"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "present"
+            ],
+            "type": "string"
+          },
+          "route": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionRefreshAction": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "refresh"
+            ],
+            "type": "string"
+          },
+          "sections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionSubmitAction": {
+        "required": [
+          "operation",
+          "method",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "submit"
+            ],
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "$ref": "#/components/schemas/PropValue"
+          },
+          "then": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CallThen"
+              }
+            ]
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewActionToggleAction": {
+        "required": [
+          "bind",
+          "on",
+          "off"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "toggle"
+            ],
+            "type": "string"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/BindingPath"
+          },
+          "on": {
+            "$ref": "#/components/schemas/CallAction"
+          },
+          "off": {
+            "$ref": "#/components/schemas/CallAction"
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionConfirm"
+              }
+            ]
+          }
+        }
+      },
+      "ViewAppearance": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backdrop": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViewImage"
+              }
+            ]
+          }
+        }
+      },
+      "ViewDocument": {
+        "required": [
+          "format",
+          "route",
+          "lang",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "route": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lang": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ViewKind"
+          },
+          "redirect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/ViewAppearance"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewSection"
+            }
+          },
+          "toolbar": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            }
+          }
+        }
+      },
+      "ViewImage": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "ViewKind": {
+        "enum": [
+          "page",
+          "tabs",
+          "form",
+          "sheet"
+        ]
+      },
+      "ViewSection": {
+        "required": [
+          "id",
+          "block"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "block": {
+            "$ref": "#/components/schemas/Block"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SectionData"
+              }
+            ]
+          },
+          "staleOn": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "empty": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Block"
+              }
+            ]
+          },
+          "a11y": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SectionA11y"
+              }
+            ]
+          },
+          "focus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SectionFocus"
+              }
+            ]
           }
         }
       },
@@ -30895,6 +34162,16 @@
           },
           "feedFailing": {
             "type": "boolean"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       },
@@ -31152,6 +34429,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
           }
         }
       }
@@ -31217,6 +34504,9 @@
     },
     {
       "name": "Collections"
+    },
+    {
+      "name": "Views"
     },
     {
       "name": "Devices"

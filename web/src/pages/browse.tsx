@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
@@ -7,14 +7,14 @@ import { shelfLibraries } from '../browse/carouselChoice';
 import { ContinueWatching, FreshShelf, HomeCarousel } from '../browse/HomeBlocks';
 import { RecommendationsBlock } from '../social/RecommendationsBlock';
 import { SurpriseBlock } from '../surprise/SurpriseBlock';
-import { continueCards, featuredCards, featuredKey, featuredMode, freshHubs, homeShape, namedHubs, otherHubs, readHomeShape, rememberHomeShape } from '../browse/home';
+import { continueCards, featuredCards, featuredKey, featuredMode, freshHubs, homeShape, namedHubs, readHomeShape, rememberHomeShape } from '../browse/home';
 import { HomeSkeleton } from '../browse/HomeSkeleton';
 import { HomeHubs } from '../browse/HomeHubs';
 import { redrawHomeSeed } from '../browse/homeSeed';
 import { homeQuery } from '../browse/queries';
 import { LibraryStartTab } from '../library/LibraryStartTab';
 import type { GridSearch } from '../browse/gridState';
-import { recommendationsKey, shelfHubs, isShelfOn, surpriseKey, useShelves } from '../browse/shelves';
+import { defaultShelves, homeOrder, hubsOf, isShelfOn, shelfHubs, unshelvedHubs, useHomeShelves, type ShelfKey } from '../browse/shelves';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
 import { useLibraries } from '../ui/libraries';
@@ -25,7 +25,8 @@ import '../browse/browse.css';
 /**
  * Startseite (Vorlage „Startseite“, D116, D129): Begrüßung, dann die Fächer, jedes eine eigene Komponente: Karussell
  * „Neu auf deinem Regal“ (abschaltbar im Erscheinungsbild für alle, D121), Griffbereit, „Frisch eingeräumt“ je Bibliothek,
- * die übrigen Hubs als Reihen. Welche Fächer stehen, wählt jede Person unter `/sections` (`browse/shelves.ts`).
+ * die übrigen Hubs als Reihen. Welche Fächer in welcher Reihenfolge stehen, wählt jede Person unter `/sections`
+ * (`browse/shelves.ts`, gespeichert auf dem Server).
  */
 export function BrowseHomePage() {
   const { t } = useTranslation();
@@ -36,13 +37,14 @@ export function BrowseHomePage() {
   const home = useQuery(homeQuery(api));
   const visible = useMemo(() => shelfLibraries(libraries.data ?? []), [libraries.data]);
   const names = useMemo(() => new Map(visible.map((l) => [l.id, l.name])), [visible]);
-  const shelves = useShelves(me.data?.id);
-  const loaded = home.data !== undefined && libraries.data !== undefined;
+  const own = useHomeShelves(me.data?.id);
+  const shelves = own.shelves ?? (me.isError ? defaultShelves.shelves : undefined);
+  const loaded = home.data !== undefined && libraries.data !== undefined && shelves !== undefined;
   const hubs = useMemo(
-    () => (loaded ? namedHubs(shelfHubs(home.data.hubs, shelves.choice), names) : []),
-    [loaded, home.data, shelves.choice, names],
+    () => (loaded ? namedHubs(shelfHubs(home.data.hubs, shelves), names) : []),
+    [loaded, home.data, shelves, names],
   );
-  const homeHero = (appearance.data?.homeHero ?? readCachedAppearance().homeHero) && isShelfOn(shelves.choice, featuredKey);
+  const homeHero = (appearance.data?.homeHero ?? readCachedAppearance().homeHero) && (shelves === undefined || isShelfOn(shelves, featuredKey));
   const featured = homeHero ? featuredCards(hubs) : [];
   useEffect(() => {
     if (loaded) rememberHomeShape(homeShape(hubs, homeHero));
@@ -56,19 +58,31 @@ export function BrowseHomePage() {
   useEffect(() => {
     if (noCarousel) forgetHomeBackdrop();
   }, [noCarousel]);
+  const block = (key: ShelfKey): ReactNode => {
+    switch (key) {
+      case 'featured':
+        return <HomeCarousel key={key} cards={featured} mode={featuredMode(hubs)} onReshuffle={reshuffle} />;
+      case 'continue-watching':
+        return <ContinueWatching key={key} cards={continueCards(hubs)} />;
+      case 'recommendations':
+        return <RecommendationsBlock key={key} />;
+      case 'recently-added':
+        return <FreshShelf key={key} hubs={freshHubs(hubs)} libraries={names} />;
+      case 'surprise':
+        return <SurpriseBlock key={key} />;
+      default:
+        return <HomeHubs key={key} hubs={hubsOf(hubs, key)} libraries={names} />;
+    }
+  };
   return (
     <div className="home">
       <h2 className="home-welcome">{t('home.welcome', { name: me.data?.name ?? '' })}</h2>
       {libraries.isSuccess && visible.length === 0 && <p>{t('home.empty')}</p>}
       {home.isError && <ErrorText error={home.error} />}
       {libraries.isError && <ErrorText error={libraries.error} />}
-      {(home.isPending || libraries.isPending) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
-      <HomeCarousel cards={featured} mode={featuredMode(hubs)} onReshuffle={reshuffle} />
-      <ContinueWatching cards={continueCards(hubs)} />
-      {isShelfOn(shelves.choice, recommendationsKey) && <RecommendationsBlock />}
-      <FreshShelf hubs={freshHubs(hubs)} libraries={names} />
-      {isShelfOn(shelves.choice, surpriseKey) && <SurpriseBlock />}
-      <HomeHubs hubs={otherHubs(hubs)} libraries={names} />
+      {(home.isPending || libraries.isPending || shelves === undefined) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
+      {shelves !== undefined && homeOrder(shelves).map(block)}
+      <HomeHubs hubs={unshelvedHubs(hubs)} libraries={names} />
     </div>
   );
 }

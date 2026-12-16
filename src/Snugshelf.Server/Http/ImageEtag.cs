@@ -30,8 +30,43 @@ public static class ImageEtag
         var tag = Compute(JsonSerializer.SerializeToUtf8Bytes(value, options));
         context.Response.Headers.ETag = tag;
         context.Response.Headers.CacheControl = "private, no-cache";
-        return EntityTagHeaderValue.TryParseList([.. context.Request.Headers.IfNoneMatch.OfType<string>()], out var sent)
-            && sent.Any(t => t.Tag.Equals(tag, StringComparison.Ordinal) || t.Tag.Equals("*", StringComparison.Ordinal));
+        return Matches(context, tag);
+    }
+
+    /// <summary>
+    /// 200 with the already serialized JSON <paramref name="body"/>, or 304. The <c>ETag</c> covers the body and
+    /// <paramref name="extra"/> (view documents and enriched raw answers: language and catalogue hash), so an equal body
+    /// for another language or catalogue never revalidates. The image window stays covered through the signed URLs in the body.
+    /// </summary>
+    public static IResult OkOrNotModified(HttpContext context, ReadOnlyMemory<byte> body, string extra)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(extra);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(body.Span);
+        hash.AppendData([0]);
+        hash.AppendData(System.Text.Encoding.UTF8.GetBytes(extra));
+        var tag = "\"" + Convert.ToHexStringLower(hash.GetHashAndReset())[..32] + "\"";
+        context.Response.Headers.ETag = tag;
+        context.Response.Headers.CacheControl = "private, no-cache";
+        return Matches(context, tag) ? TypedResults.StatusCode(StatusCodes.Status304NotModified) : Json(body);
+    }
+
+    /// <summary>Writes already serialized JSON with the status the response already has (200 unless a result set another).</summary>
+    public static IResult Json(ReadOnlyMemory<byte> body) => new JsonBodyResult(body);
+
+    private static bool Matches(HttpContext context, string tag) =>
+        EntityTagHeaderValue.TryParseList([.. context.Request.Headers.IfNoneMatch.OfType<string>()], out var sent)
+        && sent.Any(t => t.Tag.Equals(tag, StringComparison.Ordinal) || t.Tag.Equals("*", StringComparison.Ordinal));
+
+    private sealed class JsonBodyResult(ReadOnlyMemory<byte> body) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.ContentType = "application/json; charset=utf-8";
+            httpContext.Response.ContentLength = body.Length;
+            await httpContext.Response.Body.WriteAsync(body, httpContext.RequestAborted).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Starkes <c>ETag</c> aus 128 Bit SHA-256 des Inhalts.</summary>

@@ -241,4 +241,29 @@ describe('NotificationBell (D155)', () => {
     const link = await screen.findByRole('link', { name: 'Dark: season 2, episode 3 has aired.' });
     expect(link.getAttribute('href')).toBe('/discover/show/95396');
   });
+
+  it('reports and blocks the sender of a recommendation, other kinds have no such actions', async () => {
+    const recommendation = entry('n1', 'recommendation', {
+      title: 'Heat',
+      target: { itemId: 'item-1', libraryId: null, kind: 'movie', tmdbId: '949' },
+      details: { recommendationId: 'rec-1', fromUserId: 'anna', fromName: 'Anna', note: 'Rude note.' },
+    });
+    const { calls } = renderBell({ items: [recommendation, entry('n2', 'request-available', { title: 'Alien' })], unread: 2 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' });
+    const [first, second] = within(panel).getAllByRole('listitem');
+    if (first === undefined || second === undefined) throw new Error('rows missing');
+    expect(within(second).queryByRole('button', { name: /Report|Block/ })).toBeNull();
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Report note by Anna' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Yes, report' }));
+    await within(first).findByText('Reported. The admins will take a look.');
+    fireEvent.click(within(first).getByRole('button', { name: 'Block Anna' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Yes, block' }));
+
+    await waitFor(() => {
+      expect(writes(calls)).toEqual(['POST /api/v1/recommendations/rec-1/report', 'PUT /api/v1/users/me/blocks/anna']);
+    });
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy();
+  });
 });

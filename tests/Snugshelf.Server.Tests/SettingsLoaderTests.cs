@@ -68,7 +68,7 @@ public sealed class SettingsLoaderTests : IDisposable
     public void Rate_limits_default_to_the_table_and_are_settable_per_policy()
     {
         var defaults = Load([]).Settings!.Http.RateLimits;
-        Assert.Equal([10, 300, 3000, 60, 120], defaults.ByName().Select(p => p.Policy.PermitLimit));
+        Assert.Equal([10, 300, 3000, 60, 120, 10], defaults.ByName().Select(p => p.Policy.PermitLimit));
 
         // Gleicher Schlüssel wie SNUGSHELF__Http__RateLimits__Api__PermitLimit bzw. "Http": { "RateLimits": … } in settings.json.
         var result = Load(new() { ["Http:RateLimits:Api:PermitLimit"] = "5000", ["Http:RateLimits:Auth:PermitLimit"] = "50" });
@@ -85,6 +85,7 @@ public sealed class SettingsLoaderTests : IDisposable
     [InlineData("Media", "1000001")]
     [InlineData("Hooks", "0")]
     [InlineData("Search", "0")]
+    [InlineData("Report", "1000001")]
     public void Rate_limit_out_of_range_is_an_error(string policy, string value)
     {
         var key = $"Http:RateLimits:{policy}:PermitLimit";

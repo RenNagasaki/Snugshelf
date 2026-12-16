@@ -5,6 +5,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Social;
 
 namespace Snugshelf.Data.Notifications;
 
@@ -31,6 +32,7 @@ public sealed record NotificationPrefsView(IReadOnlyList<string> Off, IReadOnlyL
 /// Reading and changing the own notification box (D155). Every query starts at <see cref="Visible"/>: a target item
 /// outside <c>VisibleItemsFor(viewer)</c>, a target library without access or being deleted, or a Discover target above
 /// the viewer's age limit is neither listed nor counted; tombstones (<see cref="UserNotification.DeletedAt"/>) never are.
+/// Recommendations from users the viewer blocked are hidden the same way (<see cref="SocialBlocks.HideBlockedAsync"/>).
 /// Changes publish <c>notification</c> after the commit, prefs <c>notification-prefs</c>.
 /// </summary>
 public sealed class NotificationService(
@@ -80,7 +82,7 @@ public sealed class NotificationService(
                 return null;
         }
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var visible = Visible(db, viewer);
+        var visible = await SocialBlocks.HideBlockedAsync(Visible(db, viewer), db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         var unread = await visible.CountAsync(n => n.ReadAt == null, cancellationToken).ConfigureAwait(false);
         var page = visible;
         if (cursor is { } c)

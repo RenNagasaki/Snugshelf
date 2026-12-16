@@ -28,12 +28,19 @@
     <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
   </ItemGroup>
 
+  <!-- Server texts (VIEWS.md 9): embedded, read by Localization/ServerTextCatalogue, never published as files. -->
+  <ItemGroup>
+    <Content Remove="Localization/Texts/**/*.json" />
+    <EmbeddedResource Include="Localization/Texts/**/*.json" LogicalName="ServerTexts/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+    <PackageReference Include="MessageFormat" />
   </ItemGroup>
 
   <ItemGroup>

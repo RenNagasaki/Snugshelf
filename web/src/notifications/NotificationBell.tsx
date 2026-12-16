@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ContentActions } from '../social/ContentActions';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { useDisclosure } from '../ui/disclosure';
 import { ErrorText } from '../ui/forms';
@@ -82,6 +83,7 @@ function GroupRow({ group, now }: { readonly group: NotificationGroup; readonly 
         <time className="notification-time" dateTime={group.newest.createdAt}>
           {relativeTime(group.newest.createdAt, now, i18n.language)}
         </time>
+        <RecommendationActions group={group} />
       </div>
       {!group.read && <IconButton icon="check" label={t('notifications.markRead')} tipAlign="end" disabled={markRead.isPending} onClick={open} />}
       <ConfirmButton
@@ -95,6 +97,20 @@ function GroupRow({ group, now }: { readonly group: NotificationGroup; readonly 
         }}
       />
     </li>
+  );
+}
+
+/** Report and block on a recommendation from another user (VIEWS.md 8.2); other kinds have no author. */
+function RecommendationActions({ group }: { readonly group: NotificationGroup }) {
+  const { t } = useTranslation();
+  const { recommendationId, fromUserId, fromName } = group.newest.details;
+  if (group.kind !== 'recommendation' || recommendationId === undefined || fromUserId === undefined) return null;
+  return (
+    <ContentActions
+      target={{ kind: 'recommendation', id: recommendationId }}
+      authorId={fromUserId}
+      authorName={fromName ?? t('notifications.unknownSender')}
+    />
   );
 }
 

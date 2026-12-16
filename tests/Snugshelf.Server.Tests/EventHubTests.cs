@@ -6,6 +6,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
+using Snugshelf.Core.Users;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Events;
 
@@ -228,6 +229,8 @@ public sealed class EventVisibilityTests
     [InlineData(ClientEventTypes.ThemeLanguage, true, false)]
     [InlineData(ClientEventTypes.Notification, true, false)]
     [InlineData(ClientEventTypes.NotificationPrefs, true, false)]
+    [InlineData(ClientEventTypes.HomeShelves, true, false)]
+    [InlineData(ClientEventTypes.UserBlocks, true, false)]
     public void Recipients_per_type(string type, bool admin, bool user)
     {
         Assert.Equal(admin, _visibility.CanSee(Admin, new Probe(type)));
@@ -435,6 +438,14 @@ public sealed class ItemEventVisibilityTests
     }
 
     [Fact]
+    public void The_home_shelves_go_only_to_their_user_not_to_admins()
+    {
+        Assert.True(_visibility.CanSee(User, new HomeShelvesChangedEvent(User.UserId, [new("featured", false)])));
+        Assert.False(_visibility.CanSee(Admin, new HomeShelvesChangedEvent(User.UserId, [new("featured", false)])));
+        Assert.False(_visibility.CanSee(User, new HomeShelvesChangedEvent(Guid.CreateVersion7(), [])));
+    }
+
+    [Fact]
     public void The_theme_option_goes_only_to_its_user_not_to_admins()
     {
         Assert.True(_visibility.CanSee(User, new ThemeLanguageChangedEvent(User.UserId, true)));
@@ -456,6 +467,15 @@ public sealed class ItemEventVisibilityTests
         Assert.True(_visibility.CanSee(User, new NotificationPrefsClientEvent(User.UserId, ["episode-aired"])));
         Assert.False(_visibility.CanSee(Admin, new NotificationPrefsClientEvent(User.UserId, [])));
         Assert.False(_visibility.CanSee(User, new NotificationPrefsClientEvent(Guid.CreateVersion7(), [])));
+    }
+
+    [Fact]
+    public void A_block_change_goes_only_to_the_blocker_not_to_admins_or_the_blocked_user()
+    {
+        var blocked = Guid.CreateVersion7();
+        Assert.True(_visibility.CanSee(User, new UserBlocksChangedEvent(User.UserId, blocked, true)));
+        Assert.False(_visibility.CanSee(Admin, new UserBlocksChangedEvent(User.UserId, blocked, true)));
+        Assert.False(_visibility.CanSee(User, new UserBlocksChangedEvent(Guid.CreateVersion7(), User.UserId, true)));
     }
 }
 

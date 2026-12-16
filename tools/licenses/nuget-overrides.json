@@ -1,0 +1,9 @@
+[
+  {
+    "Id": "MessageFormat",
+    "Version": "8.0.0",
+    "License": "MIT",
+    "Authors": "Jeff Hansen",
+    "ProjectUrl": "https://github.com/jeffijoe/messageformat.net"
+  }
+]

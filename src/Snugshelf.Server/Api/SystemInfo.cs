@@ -9,7 +9,9 @@ namespace Snugshelf.Server.Api;
 /// <param name="SourceUrl">Quellcode dieser Version (AGPL §13).</param>
 /// <param name="SetupRequired">Es gibt noch keinen Admin, <c>POST /setup</c> ist mit dem Setup-Token offen (D18).</param>
 /// <summary><c>GET /system/info</c>. <see cref="StallSeconds"/>: Stillstands-Wächter der Player (<c>Playback:StallSeconds</c>, D81).</summary>
-public sealed record SystemInfoResponse(string Version, string MinClientVersion, string License, string SourceUrl, bool SetupRequired, int StallSeconds = 10);
+/// <param name="ViewFormats">View format majors the server serves (VIEWS.md 7.1); a client registers its catalogue again when they change.</param>
+public sealed record SystemInfoResponse(
+    string Version, string MinClientVersion, string License, string SourceUrl, bool SetupRequired, int StallSeconds = 10, IReadOnlyList<int>? ViewFormats = null);
 
 public interface ISystemInfo
 {

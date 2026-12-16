@@ -285,3 +285,96 @@ describe('RecommendationsBlock', () => {
     expect(calls.filter((c) => c.method === 'GET').length).toBe(before + 1);
   });
 });
+
+describe('Report and block (VIEWS.md 8.2)', () => {
+  it('offers report and block on foreign reviews only and reports after the confirm step', async () => {
+    const list = { items: [review('r1', 'ben', 'Ben', 'Rude.'), review('r2', 'me', 'Me', 'Mine.')], canWrite: true };
+    const { calls } = renderWith(<ItemReviews item={heat} title={{ kind: 'movie', itemId: 'item-1' }} />, (call) => {
+      if (call.method === 'GET') return json(list);
+      if (call.method === 'POST' && call.path === '/api/v1/reviews/r1/report') return json(null, 204);
+      return undefined;
+    });
+
+    const own = (await screen.findByText('Mine.')).closest('li');
+    const foreign = screen.getByText('Rude.').closest('li');
+    if (own === null || foreign === null) throw new Error('review row missing');
+    expect(within(own).queryByRole('button', { name: /Report|Block/ })).toBeNull();
+
+    fireEvent.click(within(foreign).getByRole('button', { name: 'Report review by Ben' }));
+    expect(within(foreign).getByText('Report this review to the admins?')).toBeTruthy();
+    expect(writes(calls)).toEqual([]);
+    fireEvent.click(within(foreign).getByRole('button', { name: 'Yes, report' }));
+
+    expect((await within(foreign).findByRole('status')).textContent).toBe('Reported. The admins will take a look.');
+    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/reviews/r1/report', body: null }]);
+  });
+
+  it('shows the error of a refused report', async () => {
+    renderWith(<ItemReviews item={heat} title={{ kind: 'movie', itemId: 'item-1' }} />, (call) => {
+      if (call.method === 'GET') return json({ items: [review('r1', 'ben', 'Ben', 'Rude.')], canWrite: true });
+      if (call.method === 'POST') return json({ status: 429, code: 'request.rate_limited', title: 'x' }, 429);
+      return undefined;
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Report review by Ben' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, report' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Too many requests at once. Wait a moment and try again.');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('blocks the author of a review and reloads the reviews without them', async () => {
+    const list = { items: [review('r1', 'ben', 'Ben', 'Rude.'), review('r3', 'cleo', 'Cleo', 'Nice.')], canWrite: true };
+    const { calls } = renderWith(<ItemReviews item={heat} title={{ kind: 'movie', itemId: 'item-1' }} />, (call) => {
+      if (call.method === 'GET') return json(list);
+      if (call.method === 'PUT' && call.path === '/api/v1/users/me/blocks/ben') {
+        list.items = list.items.filter((r) => r.author.id !== 'ben');
+        return json(null, 204);
+      }
+      return undefined;
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Block Ben' }));
+    expect(screen.getByText('Block Ben? You will no longer see reviews and recommendations from Ben.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, block' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Rude.')).toBeNull();
+    });
+    expect(screen.getByText('Nice.')).toBeTruthy();
+    expect(writes(calls)).toEqual([{ method: 'PUT', path: '/api/v1/users/me/blocks/ben', body: null }]);
+  });
+
+  it('reports and blocks from a recommendation and reloads on user-blocks', async () => {
+    let open: Recommendation[] = [
+      {
+        id: 'rec-1', from: { id: 'anna', name: 'Anna', avatarUrl: null }, note: 'Rude note.', createdAt: '2026-12-10T10:00:00Z', kind: 'movie', tmdbId: '603',
+        item: null, title: { kind: 'movie', tmdbId: '603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false },
+      },
+    ];
+    const { calls, emit } = renderWith(<RecommendationsBlock />, (call) => {
+      if (call.method === 'GET') return json(open);
+      if (call.method === 'POST' && call.path === '/api/v1/recommendations/rec-1/report') return json(null, 204);
+      if (call.method === 'PUT' && call.path === '/api/v1/users/me/blocks/anna') return json(null, 204);
+      return undefined;
+    });
+
+    const section = await screen.findByRole('region', { name: 'Recommended for you' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Report note by Anna' }));
+    expect(within(section).getByText('Report this note to the admins?')).toBeTruthy();
+    fireEvent.click(within(section).getByRole('button', { name: 'Yes, report' }));
+    await within(section).findByRole('status');
+    fireEvent.click(within(section).getByRole('button', { name: 'Block Anna' }));
+    fireEvent.click(within(section).getByRole('button', { name: 'Yes, block' }));
+
+    await waitFor(() => {
+      expect(writes(calls)).toEqual([
+        { method: 'POST', path: '/api/v1/recommendations/rec-1/report', body: null },
+        { method: 'PUT', path: '/api/v1/users/me/blocks/anna', body: null },
+      ]);
+    });
+    open = [];
+    emit('user-blocks');
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
+    });
+  });
+});

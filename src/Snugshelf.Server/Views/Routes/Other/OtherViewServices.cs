@@ -1,0 +1,36 @@
+using Snugshelf.Server.Views.Engine;
+using Snugshelf.Server.Views.Kinds.YouTube;
+
+namespace Snugshelf.Server.Views.Routes.Other;
+
+/// <summary>The routes of Live TV, link, about and the own settings, and the YouTube library page (plan T11).</summary>
+public static class OtherViewServices
+{
+    public static IServiceCollection AddOtherViews(this IServiceCollection services)
+    {
+        services.AddSingleton<WebUiPages>();
+        services.AddSingleton<IViewRoute, LiveTvViewRoute>();
+        services.AddSingleton<IViewRoute, LiveTvGuideViewRoute>();
+        services.AddSingleton<IViewRoute, LiveTvChannelsViewRoute>();
+        services.AddSingleton<IViewRoute, ChannelEditorViewRoute>();
+        services.AddSingleton<IViewRoute, ChannelScheduleViewRoute>();
+        services.AddSingleton<IViewRoute, LinkViewRoute>();
+        services.AddSingleton<IViewRoute, AboutViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsAccountViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsSectionsViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsPlaybackViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsLanguagesViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsNotificationsViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsAppearanceViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsHomeViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsSidebarViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsDevicesViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsApiKeysViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsSelfImportViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsBlockedViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsExportViewRoute>();
+        services.AddSingleton<ILibraryViewBuilder, YouTubeLibraryViewBuilder>();
+        return services;
+    }
+}

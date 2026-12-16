@@ -1,0 +1,16 @@
+{
+  "view.search": "Suche",
+  "view.play": "Abspielen",
+  "view.children": "Inhalt",
+  "view.root.home": "Für dich",
+  "view.root.discover": "Stöbern",
+  "view.root.livetv": "Live-TV",
+  "view.root.watchlist": "Merkregal",
+  "view.root.favorites": "Lieblingsregal",
+  "view.root.playlists": "Playlists",
+  "view.root.notifications": "Benachrichtigungen",
+  "view.root.notifications_unread": "{count, plural, one {Benachrichtigungen, {n} ungelesen} other {Benachrichtigungen, {n} ungelesen}}",
+  "view.root.settings": "Einstellungen",
+  "view.root.about": "Über",
+  "view.root.admin": "Verwaltung"
+}

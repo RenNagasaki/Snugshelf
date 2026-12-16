@@ -6,6 +6,8 @@ import { unwrap } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { AvatarSection } from '../account/AvatarSection';
+import { BlockedUsersSection } from '../account/BlockedUsersSection';
+import { ContactLine } from '../account/ContactLine';
 import { NotificationPrefsSection } from '../account/NotificationPrefsSection';
 import { applyThemeLanguage, parseThemeLanguage } from '../account/themeLanguage';
 import { LanguageSelect } from '../player/languages';
@@ -374,6 +376,7 @@ export function AccountPage() {
               <dt>{t('account.role')}</dt>
               <dd>{t(`roles.${me.data.role}`)}</dd>
             </dl>
+            <ContactLine />
           </Card>
         )}
         {me.data && <LanguagePreference language={me.data.language} />}
@@ -405,6 +408,7 @@ export function AccountPage() {
           )}
           <ErrorText error={allError} />
         </div>
+        <BlockedUsersSection />
       </section>
       <section id="playback" className="settings-section" aria-labelledby="account-playback">
         <h3 id="account-playback" className="sr-only">

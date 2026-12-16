@@ -41,6 +41,8 @@ public static class EventStreamEndpoints
         - `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.
         - `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.
         - `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.
+        - `home-shelves`: the own home shelves changed (shelves: the ordered { key, on } list as GET /users/me/home-shelves returns it). The own user only, not admins.
+        - `user-blocks`: the own blocks changed (userId: the other user, blocked: true after a block, false after an unblock); reload blocks, reviews, recommendations and notifications. The own user only, not admins.
         """;
 
     public static RouteGroupBuilder MapEventStreamEndpoints(this RouteGroupBuilder api)

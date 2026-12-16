@@ -23,10 +23,13 @@ type ServerSettings = components['schemas']['ServerSettingsView'];
 export const liveTvCreatorsValues = ['admins', 'adminsAndAllowed'] as const;
 export const liveTvPlaybackValues = ['clientStitching', 'liveHls'] as const;
 
+/** Server limit `ServerSettings.MaxAdminContactLength`, counted after trimming. */
+export const maxAdminContactLength = 500;
+
 /**
  * `/admin/settings` (D120, D125): Sprache der Metadaten (wirkt erst nach „Metadaten aktualisieren“), unscharfer
  * Hintergrund (app-wide part D151), Titelmelodie mit Lautstärke und automatischem Download, Trailer einbetten (D149), Bibliotheken des
- * Karussells (leer = alle).
+ * Karussells (leer = alle), the admin contact every user sees in the own settings (VIEWS.md 8.2, empty = none).
  */
 export function AdminSettingsPage() {
   const { t } = useTranslation();
@@ -62,6 +65,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     liveTvCreators: saved.liveTvCreators,
     liveTvDefaultPlayback: saved.liveTvDefaultPlayback,
     trailerEmbedEnabled: saved.trailerEmbedEnabled,
+    adminContact: saved.adminContact ?? '',
   });
   const [done, setDone] = useState<'language' | 'plain' | null>(null);
   const change = (patch: Partial<typeof form>) => {
@@ -91,7 +95,9 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     sameIds(form.featuredLibraryIds, saved.featuredLibraryIds) &&
     form.liveTvCreators === saved.liveTvCreators &&
     form.liveTvDefaultPlayback === saved.liveTvDefaultPlayback &&
-    form.trailerEmbedEnabled === saved.trailerEmbedEnabled;
+    form.trailerEmbedEnabled === saved.trailerEmbedEnabled &&
+    form.adminContact.trim() === (saved.adminContact ?? '');
+  const contactLength = form.adminContact.trim().length;
   const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
   return (
     <form onSubmit={submit} aria-label={t('admin.settings.title')}>
@@ -184,7 +190,26 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
         </select>
         <p id={`${id}-playback-hint`} className="hint">{t('admin.settings.liveTv.playbackHint')}</p>
       </fieldset>
-      <IconButton icon="save" label={t('admin.settings.save')} submit disabled={save.isPending || unchanged} />
+      <div className="field">
+        <label htmlFor={`${id}-contact`}>{t('admin.settings.adminContact')}</label>
+        <input
+          id={`${id}-contact`}
+          type="text"
+          maxLength={maxAdminContactLength + 100}
+          aria-describedby={`${id}-contact-hint`}
+          value={form.adminContact}
+          onChange={(e) => { change({ adminContact: e.target.value }); }}
+        />
+        <p id={`${id}-contact-hint`} className="hint">
+          {t('admin.settings.adminContactHint', { count: contactLength, max: maxAdminContactLength })}
+        </p>
+      </div>
+      <IconButton
+        icon="save"
+        label={t('admin.settings.save')}
+        submit
+        disabled={save.isPending || unchanged || contactLength > maxAdminContactLength}
+      />
       <ErrorText error={save.error} />
       {done !== null && <Notice>{t(done === 'language' ? 'admin.settings.saved' : 'admin.settings.savedPlain')}</Notice>}
     </form>

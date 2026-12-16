@@ -41,12 +41,18 @@ using Snugshelf.Server.Http;
 using Snugshelf.Server.Jobs;
 using Snugshelf.Server.Keys;
 using Snugshelf.Server.Libraries;
+using Snugshelf.Server.Localization;
 using Snugshelf.Server.Logging;
 using Snugshelf.Server.Monitoring;
 using Snugshelf.Server.Playback;
 using Snugshelf.Server.Restart;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
+using Snugshelf.Server.Views.Catalogue;
+using Snugshelf.Server.Views.Engine;
+using Snugshelf.Server.Views.Enrichment;
+using Snugshelf.Server.Views.Routes.Items;
+using Snugshelf.Server.Views.Routes.Other;
 using Snugshelf.Server.Web;
 using Snugshelf.Streaming;
 
@@ -135,6 +141,16 @@ public static class SnugshelfHost
         services.AddSnugshelfRestart();
 
         services.AddSnugshelfMonitoring();
+        services.AddSnugshelfLocalization();
+        services.AddSnugshelfClientCatalogues();
+        services.AddSnugshelfModelEnrichment(OpenApiDocument);
+        services.AddSingleton<HomeHubReader>();
+        services.AddSingleton<RecommendationReader>();
+        services.AddSingleton<SearchReader>();
+        services.AddSnugshelfViewEngine(OpenApiDocument);
+        Views.Routes.Browse.BrowseViewServices.AddBrowseViews(services);
+        services.AddSnugshelfItemViews();
+        services.AddOtherViews();
         services.AddSingleton<ISystemInfo, SystemInfo>();
         services.AddSingleton<IThirdPartyLicenses>(_ => new ThirdPartyLicenses(AppContext.BaseDirectory));
         // Enums als camelCase-Text, in der API wie im Event-Stream.
@@ -184,9 +200,11 @@ public static class SnugshelfHost
         app.MapSnugshelfHealth();
 
         var api = app.MapGroup(ApiPrefix).RequireRateLimiting(RateLimitPolicies.Api);
+        api.AddModelEnrichment();
         api.MapSystemEndpoints();
         api.MapAppearanceEndpoints();
         api.MapServerSettingsEndpoints();
+        api.MapServerContactEndpoints();
         api.MapAuthEndpoints();
         api.MapDeviceCodeEndpoints();
         api.MapEventStreamEndpoints();
@@ -211,6 +229,7 @@ public static class SnugshelfHost
         api.MapItemStateEndpoints();
         api.MapSearchEndpoints();
         api.MapPersonEndpoints();
+        api.MapSimilarEndpoints();
         api.MapDiscoverEndpoints();
         api.MapRequestEndpoints();
         api.MapPlaylistEndpoints();
@@ -246,6 +265,7 @@ public static class SnugshelfHost
         api.MapIptvEndpoints();
         api.MapReviewEndpoints();
         api.MapRecommendationEndpoints();
+        api.MapUserBlockEndpoints();
         api.MapNotificationEndpoints();
         api.MapAvatarEndpoints();
         api.MapCollectionEndpoints();
@@ -253,6 +273,8 @@ public static class SnugshelfHost
         api.MapSurpriseEndpoints();
         api.MapAdminContentEndpoints();
         api.MapSelfImportEndpoints();
+        api.MapClientCatalogueEndpoints();
+        api.MapViewEndpoints();
         // Addon endpoints below /api/v1/addons/<id>/, present once the registries are sealed (start step 15).
         app.MapSnugshelfAddons();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);

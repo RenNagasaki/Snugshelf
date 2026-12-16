@@ -11,6 +11,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
+using Snugshelf.Core.Users;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
 using Snugshelf.Data.Users;
@@ -488,6 +489,35 @@ public sealed class UserAdminService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         events.Publish(new SidebarOrderChangedEvent(userId, keys));
         return UserResult<IReadOnlyList<string>>.Ok(keys);
+    }
+
+    /// <summary><c>GET /users/me/home-shelves</c>: the own home shelves, <c>null</c> for an unknown user.</summary>
+    public async Task<HomeShelvesView?> GetOwnHomeShelvesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem, cancellationToken).ConfigureAwait(false);
+        return user is null ? null : HomeShelfRules.Resolve(user);
+    }
+
+    /// <summary>
+    /// <c>PUT /users/me/home-shelves</c>: replace the own home shelves with <paramref name="shelves"/> in their order.
+    /// Invalid entries -> 400 <c>request.invalid</c> (<see cref="HomeShelfRules.Validate"/>). After the commit the event
+    /// <c>home-shelves</c> carries the resolved list.
+    /// </summary>
+    public async Task<UserResult<HomeShelvesView>> SetOwnHomeShelvesAsync(Guid userId, IReadOnlyList<HomeShelfInput?>? shelves, CancellationToken cancellationToken)
+    {
+        if (HomeShelfRules.Validate(shelves) is { } error)
+            return UserResult<HomeShelvesView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error);
+        IReadOnlyList<HomeShelf> list = [.. shelves!.Select(s => new HomeShelf(s!.Key!, s.On!.Value))];
+        await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+            return UserResult<HomeShelvesView>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
+        user.Sections = HomeShelfRules.Serialize(list);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var view = HomeShelfRules.Resolve(list);
+        events.Publish(new HomeShelvesChangedEvent(userId, view.Shelves));
+        return UserResult<HomeShelvesView>.Ok(view);
     }
 
     /// <summary>

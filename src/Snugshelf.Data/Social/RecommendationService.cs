@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Notices;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Users;
 using Snugshelf.Data.Items;
@@ -39,13 +40,16 @@ public static class RecommendationPayloadKeys
 /// <summary>
 /// Recommendations (D155 (g)): a user recommends a movie or show to users who can see it, with an optional note; at
 /// most one open recommendation per sender, recipient and title (filtered unique index). Read per recipient: only titles
-/// the recipient can still see, as the visible library item when there is one, else as the Discover title.
+/// the recipient can still see, as the visible library item when there is one, else as the Discover title. Rows from a
+/// sender the recipient blocked are stored but hidden and notify nobody (<see cref="SocialBlocks"/>); a recipient can
+/// report a note to the admins.
 /// </summary>
 public sealed class RecommendationService(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IItemVisibilityCache visibility,
     INotificationPublisher notifications,
     IUserAvatarUrls avatars,
+    IAdminNotices notices,
     TimeProvider time)
 {
     public const int MaxRecipients = 50;
@@ -56,6 +60,9 @@ public sealed class RecommendationService(
 
     /// <summary>Open rows read per list; titles the viewer no longer sees are skipped among them.</summary>
     private const int MaxScanned = 500;
+
+    /// <summary>Dedupe key of the <c>recommendation</c> notification of a row.</summary>
+    public static string DedupeKey(Guid recommendationId) => $"rec:{recommendationId:D}";
 
     /// <summary>The title of a library item the sender sees: a movie or show with a TMDB id.</summary>
     public async Task<SocialResult<RecommendationTarget>> ItemTargetAsync(ItemViewer sender, Guid itemId, CancellationToken cancellationToken)
@@ -97,7 +104,8 @@ public sealed class RecommendationService(
     /// Recommends the title to every listed user. The note is trimmed (empty = none, at most
     /// <see cref="Recommendation.MaxNoteLength"/>), 1 to <see cref="MaxRecipients"/> distinct users. A user who cannot see the
     /// title, the sender and unknown users get <c>recommendation.recipient_invalid</c>, an open earlier recommendation
-    /// <c>recommendation.duplicate</c>; each new one notifies its recipient (dedupe <c>rec:&lt;id&gt;</c>).
+    /// <c>recommendation.duplicate</c>; each new one notifies its recipient (dedupe <c>rec:&lt;id&gt;</c>) unless the
+    /// recipient blocked the sender (the row is stored, the result does not tell the sender).
     /// </summary>
     public async Task<SocialResult<RecommendationSendView>> SendAsync(ItemViewer sender, RecommendationTarget target, IReadOnlyList<Guid>? userIds, string? note,
         CancellationToken cancellationToken)
@@ -134,10 +142,13 @@ public sealed class RecommendationService(
                 results.Add(new RecommendationSendResult(userId, SocialErrors.RecommendationDuplicate, null));
                 continue;
             }
+            results.Add(new RecommendationSendResult(userId, null, created.Id));
+            if (await BlockedByAsync(userId, sender.UserId, cancellationToken).ConfigureAwait(false))
+                continue;
             await notifications.PublishAsync(new NotificationDraft(
                 userId,
                 NotificationKinds.Recommendation,
-                $"rec:{created.Id:D}",
+                DedupeKey(created.Id),
                 new JsonObject
                 {
                     [RecommendationPayloadKeys.RecommendationId] = created.Id.ToString("D"),
@@ -150,7 +161,6 @@ public sealed class RecommendationService(
                 TargetKind: target.Kind,
                 TargetTmdbId: target.TmdbId,
                 TargetAgeRating: target.AgeRating), cancellationToken).ConfigureAwait(false);
-            results.Add(new RecommendationSendResult(userId, null, created.Id));
         }
         return SocialResult<RecommendationSendView>.Ok(new RecommendationSendView(results));
     }
@@ -158,14 +168,14 @@ public sealed class RecommendationService(
     /// <summary>
     /// The viewer's open recommendations the viewer can still see, newest first (at most <see cref="MaxListed"/>): a title
     /// with a visible library item resolves to it; one sent from a library item is hidden without one, a Discover title is
-    /// shown within the viewer's age rating. With
+    /// shown within the viewer's age rating; rows from users the viewer blocked are left out. With
     /// <paramref name="libraryId"/> only titles whose visible item stands in that library.
     /// </summary>
     public async Task<IReadOnlyList<RecommendationEntry>> ListAsync(ItemViewer viewer, Guid? libraryId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var rows = await db.Recommendations.AsNoTracking().Where(r => r.ToUserId == viewer.UserId && r.DismissedAt == null)
+        var rows = await SocialBlocks.RecommendationsFor(db, viewer.UserId).Where(r => r.DismissedAt == null)
             .Join(db.Users.AsNoTracking(), r => r.FromUserId, u => u.Id, (r, u) => new { Row = r, u.Name, u.AvatarFile })
             .OrderByDescending(r => r.Row.CreatedAt).ThenByDescending(r => r.Row.Id).Take(MaxScanned)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -174,33 +184,43 @@ public sealed class RecommendationService(
         var result = new List<RecommendationEntry>();
         foreach (var row in rows)
         {
-            var items = local.GetValueOrDefault((row.Row.Kind, row.Row.TmdbId)) ?? [];
-            Guid? itemId;
-            if (libraryId is { } library)
-            {
-                var inLibrary = items.FirstOrDefault(i => i.LibraryId == library);
-                if (inLibrary.Id == Guid.Empty)
-                    continue;
-                itemId = inLibrary.Id;
-            }
-            else if (items.Count > 0)
-            {
-                itemId = items[0].Id;
-            }
-            else if (!row.Row.FromShelf && (viewer.IsAdmin || viewer.AllowsRating(row.Row.AgeRating)))
-            {
-                itemId = null;
-            }
-            else
-            {
+            if (!TryResolve(viewer, row.Row, local, libraryId, out var itemId))
                 continue;
-            }
             result.Add(new RecommendationEntry(row.Row.Id, new UserBrief(row.Row.FromUserId, row.Name, avatars.For(row.Row.FromUserId, row.AvatarFile)),
                 row.Row.Note, row.Row.CreatedAt, row.Row.Kind, row.Row.TmdbId, itemId));
             if (result.Count == MaxListed)
                 break;
         }
         return result;
+    }
+
+    /// <summary>
+    /// Reports the note of a recommendation the viewer sees to the admins (<see cref="ContentReports"/>). Sent by the
+    /// viewer: 400 <c>social.report_own</c>; unknown, addressed to someone else, dismissed, from a blocked sender or of a
+    /// title the viewer no longer sees: 404.
+    /// </summary>
+    public async Task<SocialResult<bool>> ReportAsync(ItemViewer viewer, Guid recommendationId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var row = await db.Recommendations.AsNoTracking().SingleOrDefaultAsync(r => r.Id == recommendationId, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+            return NotFound();
+        if (row.FromUserId == viewer.UserId)
+            return SocialResult<bool>.Fail(400, SocialErrors.ReportOwn, "You cannot report your own recommendation.");
+        var shown = await SocialBlocks.RecommendationsFor(db, viewer.UserId).AnyAsync(r => r.Id == recommendationId && r.DismissedAt == null, cancellationToken)
+            .ConfigureAwait(false);
+        if (!shown)
+            return NotFound();
+        var local = await VisibleTitlesAsync(db, viewer, [(row.Kind, row.TmdbId)], cancellationToken).ConfigureAwait(false);
+        if (!TryResolve(viewer, row, local, null, out _))
+            return NotFound();
+        await ContentReports.RaiseAsync(notices, db, $"recommendation:{recommendationId:D}",
+            $"the note of recommendation {recommendationId:D} ({(row.Kind == DiscoverKind.Movie ? "movie" : "show")} TMDB {row.TmdbId})", viewer.UserId, row.FromUserId,
+            row.Note, cancellationToken).ConfigureAwait(false);
+        return SocialResult<bool>.Ok(true);
+
+        static SocialResult<bool> NotFound() => SocialResult<bool>.Fail(404, SocialErrors.RecommendationNotFound, "Recommendation not found.");
     }
 
     /// <summary>Dismisses an own recommendation (again is fine); <c>false</c> = unknown or foreign.</summary>
@@ -213,6 +233,37 @@ public sealed class RecommendationService(
         await db.Recommendations.Where(r => r.Id == recommendationId && r.ToUserId == userId && r.DismissedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.DismissedAt, now), cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>
+    /// Whether the viewer sees the row and as which item: a visible library item of the title (in <paramref name="libraryId"/>
+    /// when given), else a Discover title not sent from the shelf within the viewer's age rating.
+    /// </summary>
+    private static bool TryResolve(ItemViewer viewer, Recommendation row, Dictionary<(DiscoverKind, string), List<(Guid Id, Guid LibraryId)>> local, Guid? libraryId,
+        out Guid? itemId)
+    {
+        var items = local.GetValueOrDefault((row.Kind, row.TmdbId)) ?? [];
+        itemId = null;
+        if (libraryId is { } library)
+        {
+            var inLibrary = items.FirstOrDefault(i => i.LibraryId == library);
+            if (inLibrary.Id == Guid.Empty)
+                return false;
+            itemId = inLibrary.Id;
+            return true;
+        }
+        if (items.Count > 0)
+        {
+            itemId = items[0].Id;
+            return true;
+        }
+        return !row.FromShelf && (viewer.IsAdmin || viewer.AllowsRating(row.AgeRating));
+    }
+
+    private async Task<bool> BlockedByAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await SocialBlocks.BlocksAsync(db, blockerId, blockedId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><c>null</c> = an open recommendation of this sender, recipient and title exists (also one inserted in parallel).</summary>

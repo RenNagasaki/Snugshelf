@@ -36,7 +36,9 @@
           "liveHls": "Live-HLS"
         },
         "playbackHint": "Client-Stitching: Jedes Gerät spielt die Sendungen nacheinander als normale Wiedergabe. Live-HLS: Der Server erzeugt je Sender einen gemeinsamen Livestream. Ein Sender kann davon abweichen."
-      }
+      },
+      "adminContact": "Admin-Kontakt",
+      "adminContactHint": "Steht für alle Benutzer in ihren Einstellungen, z. B. eine Mail-Adresse. Leer = keiner. {{count}} von {{max}} Zeichen."
     }
   }
 }

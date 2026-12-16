@@ -8,7 +8,10 @@ public sealed record SocialResult<T>(T? Value, int Status, string? Code = null, 
     public static SocialResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
 }
 
-/// <summary>Problem codes of reviews and recommendations (D155 (f), (g)); texts under <c>errors.review</c> and <c>errors.recommendation</c>.</summary>
+/// <summary>
+/// Problem codes of reviews, recommendations, reports and blocks (D155 (f), (g), VIEWS.md 8.2); texts under
+/// <c>errors.review</c>, <c>errors.recommendation</c> and <c>errors.social</c>.
+/// </summary>
 public static class SocialErrors
 {
     public const string ItemNotFound = "item.not_found";
@@ -23,4 +26,10 @@ public static class SocialErrors
     public const string RecommendationTargetsInvalid = "recommendation.targets_invalid";
     public const string RecommendationDuplicate = "recommendation.duplicate";
     public const string RecommendationRecipientInvalid = "recommendation.recipient_invalid";
+    public const string ReportOwn = "social.report_own";
+    public const string BlockSelf = "social.block_self";
+    public const string BlockUnknownUser = "social.block_unknown_user";
+
+    /// <summary>Code of the admin notice a report raises (scope <c>review:&lt;id&gt;</c> or <c>recommendation:&lt;id&gt;</c>).</summary>
+    public const string ContentReported = "content.reported";
 }

@@ -182,6 +182,24 @@ public sealed class SecurityHeaderTests
     }
 
     [Fact]
+    public async Task Cors_lets_a_view_client_send_its_catalogue_and_read_etag_and_vary()
+    {
+        using var factory = new PublicAccessFactory(new Dictionary<string, string?> { ["Http:CorsOrigins"] = AllowedOrigin });
+        using var client = factory.CreateClient();
+
+        using var preflight = await PreflightAsync(client, AllowedOrigin, "authorization, snugshelf-catalogue, if-none-match");
+        using var request = new HttpRequestMessage(HttpMethod.Get, Info);
+        request.Headers.Add("Origin", AllowedOrigin);
+        using var response = await client.SendAsync(request, Ct);
+
+        var allowed = preflight.Headers.GetValues("Access-Control-Allow-Headers").SelectMany(v => v.Split(',', StringSplitOptions.TrimEntries));
+        Assert.Contains("Snugshelf-Catalogue", allowed, StringComparer.OrdinalIgnoreCase);
+        var exposed = response.Headers.GetValues("Access-Control-Expose-Headers").SelectMany(v => v.Split(',', StringSplitOptions.TrimEntries)).ToList();
+        Assert.Contains("ETag", exposed, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("Vary", exposed, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Without_cors_origins_no_cross_origin_access()
     {
         using var factory = new PublicAccessFactory();
@@ -205,12 +223,12 @@ public sealed class SecurityHeaderTests
         Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy + "; frame-src " + YouTube, SnugshelfSecurity.ContentSecurityPolicyWithTrailers);
     }
 
-    private static async Task<HttpResponseMessage> PreflightAsync(HttpClient client, string origin)
+    private static async Task<HttpResponseMessage> PreflightAsync(HttpClient client, string origin, string headers = "authorization")
     {
         using var request = new HttpRequestMessage(HttpMethod.Options, Info);
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", "GET");
-        request.Headers.Add("Access-Control-Request-Headers", "authorization");
+        request.Headers.Add("Access-Control-Request-Headers", headers);
         return await client.SendAsync(request, Ct);
     }
 

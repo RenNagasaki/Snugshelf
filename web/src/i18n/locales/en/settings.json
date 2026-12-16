@@ -36,7 +36,9 @@
           "liveHls": "Live HLS"
         },
         "playbackHint": "Client stitching: each device plays the programs one after another as normal playback. Live HLS: the server produces one shared live stream per channel. A channel can override this."
-      }
+      },
+      "adminContact": "Admin contact",
+      "adminContactHint": "Shown to every user in their settings, e.g. a mail address. Empty = none. {{count}} of {{max}} characters."
     }
   }
 }

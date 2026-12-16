@@ -41,6 +41,23 @@
       "dismiss": "Hide recommendation of {{title}}",
       "unknownTitle": "A title",
       "open": "Open {{title}}"
+    },
+    "moderation": {
+      "report": "Report",
+      "reportLabel": {
+        "review": "Report review by {{name}}",
+        "note": "Report note by {{name}}"
+      },
+      "reportQuestion": {
+        "review": "Report this review to the admins?",
+        "note": "Report this note to the admins?"
+      },
+      "reportConfirm": "Yes, report",
+      "reported": "Reported. The admins will take a look.",
+      "block": "Block user",
+      "blockLabel": "Block {{name}}",
+      "blockQuestion": "Block {{name}}? You will no longer see reviews and recommendations from {{name}}.",
+      "blockConfirm": "Yes, block"
     }
   },
   "errors": {
@@ -58,6 +75,14 @@
       "targets_invalid": "Choose 1 to 50 people.",
       "duplicate": "This person already has your recommendation.",
       "recipient_invalid": "This person cannot see the title."
+    },
+    "social": {
+      "report_own": "You cannot report your own content.",
+      "block_self": "You cannot block yourself.",
+      "block_unknown_user": "This person no longer exists."
+    },
+    "content": {
+      "reported": "Content was reported"
     }
   }
 }

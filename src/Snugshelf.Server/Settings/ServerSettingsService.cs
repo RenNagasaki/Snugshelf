@@ -11,7 +11,8 @@ namespace Snugshelf.Server.Settings;
 /// Serverweite Einstellungen aus der DB (D120, D125). <see cref="FeaturedLibraryIds"/> leer = alle Bibliotheken, gelöschte
 /// Bibliotheken fallen beim Lesen heraus. <see cref="LiveTvCreators"/> (<c>admins</c>, <c>adminsAndAllowed</c>) and
 /// <see cref="LiveTvDefaultPlayback"/> (<c>clientStitching</c>, <c>liveHls</c>) are camelCase texts like the other enum texts.
-/// <see cref="AmbientBackdropEnabled"/> (D151) is only effective with <see cref="BackdropEnabled"/>.
+/// <see cref="AmbientBackdropEnabled"/> (D151) is only effective with <see cref="BackdropEnabled"/>. <see cref="AdminContact"/>
+/// (VIEWS.md 8.2) is the contact line signed-in users read through <c>GET /server/contact</c>, <c>null</c> = none.
 /// </summary>
 public sealed record ServerSettingsView(
     string MetadataLanguage,
@@ -24,11 +25,12 @@ public sealed record ServerSettingsView(
     string LiveTvCreators,
     string LiveTvDefaultPlayback,
     bool TrailerEmbedEnabled,
-    bool AmbientBackdropEnabled);
+    bool AmbientBackdropEnabled,
+    string? AdminContact);
 
 /// <summary>
 /// Ersetzt die Einstellungen. <c>metadataLanguage</c> ist ein Tag wie <c>de</c> oder <c>de-DE</c>. Die Felder aus D125 dürfen
-/// fehlen (<c>null</c>), dann bleibt der gespeicherte Wert.
+/// fehlen (<c>null</c>), dann bleibt der gespeicherte Wert. <c>adminContact</c> is trimmed, an empty text removes it.
 /// </summary>
 public sealed record ServerSettingsUpdate(
     string MetadataLanguage,
@@ -40,7 +42,8 @@ public sealed record ServerSettingsUpdate(
     string? LiveTvCreators = null,
     string? LiveTvDefaultPlayback = null,
     bool? TrailerEmbedEnabled = null,
-    bool? AmbientBackdropEnabled = null);
+    bool? AmbientBackdropEnabled = null,
+    string? AdminContact = null);
 
 /// <summary>
 /// What every signed-in client needs for detail pages (D125, <c>GET /playback/presentation</c>) and for the app-wide
@@ -48,6 +51,9 @@ public sealed record ServerSettingsUpdate(
 /// </summary>
 public sealed record PresentationSettings(bool BackdropEnabled, bool ThemeMusicEnabled, int ThemeVolume, bool TrailerEmbedEnabled = true,
     bool AmbientBackdropEnabled = true);
+
+/// <summary>The admin contact every signed-in user may read (VIEWS.md 8.2, <c>GET /server/contact</c>), <c>null</c> = none set.</summary>
+public sealed record ServerContactView(string? Contact);
 
 public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> contexts, ServerSettingsSnapshot snapshot, TimeProvider time)
 {
@@ -58,6 +64,13 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == Entity.SingletonId, cancellationToken).ConfigureAwait(false);
         return await ViewAsync(db, row, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ServerContactView> ContactAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await db.ServerSettings.AsNoTracking().Where(s => s.Id == Entity.SingletonId)
+            .Select(s => new ServerContactView(s.AdminContact)).SingleAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<PresentationSettings> PresentationAsync(CancellationToken cancellationToken)
@@ -84,6 +97,9 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
         LiveTvCreators? creators = null;
         if (update.LiveTvCreators is not null && (creators = Parse<LiveTvCreators>(update.LiveTvCreators)) is null)
             return (null, $"liveTvCreators must be {Names<LiveTvCreators>()}.");
+        var contact = update.AdminContact?.Trim();
+        if (contact is { Length: > Entity.MaxAdminContactLength })
+            return (null, $"adminContact has at most {Entity.MaxAdminContactLength} characters.");
         LiveTvPlayback? playback = null;
         if (update.LiveTvDefaultPlayback is not null && (playback = Parse<LiveTvPlayback>(update.LiveTvDefaultPlayback)) is null)
             return (null, $"liveTvDefaultPlayback must be {Names<LiveTvPlayback>()}.");
@@ -109,6 +125,8 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
             row.LiveTvCreators = creators ?? row.LiveTvCreators;
             row.LiveTvDefaultPlayback = playback ?? row.LiveTvDefaultPlayback;
             row.TrailerEmbedEnabled = update.TrailerEmbedEnabled ?? row.TrailerEmbedEnabled;
+            if (contact is not null)
+                row.AdminContact = contact.Length == 0 ? null : contact;
             row.UpdatedAt = time.GetUtcNow();
             try
             {
@@ -130,7 +148,7 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
             : await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new ServerSettingsView(row.MetadataLanguage, row.UpdatedAt, row.BackdropEnabled, row.ThemeMusicEnabled, row.ThemeVolume, row.ThemeDownload,
             [.. ids.Where(existing.Contains)], Name(row.LiveTvCreators), Name(row.LiveTvDefaultPlayback),
-            row.TrailerEmbedEnabled, row.AmbientBackdropEnabled);
+            row.TrailerEmbedEnabled, row.AmbientBackdropEnabled, row.AdminContact);
     }
 
     private static string Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());

@@ -2,6 +2,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Requests;
+using Snugshelf.Core.Users;
 
 namespace Snugshelf.Server.Events;
 
@@ -49,6 +50,8 @@ public sealed class EventVisibility(IItemVisibilityCache items, IClientEventRule
             ClientEventTypes.ThemeLanguage => clientEvent is ThemeLanguageChangedEvent theme ? theme.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.Notification => clientEvent is NotificationClientEvent notification ? notification.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.NotificationPrefs => clientEvent is NotificationPrefsClientEvent prefs ? prefs.UserId == subscriber.UserId : subscriber.IsAdmin,
+            ClientEventTypes.HomeShelves => clientEvent is HomeShelvesChangedEvent shelves ? shelves.UserId == subscriber.UserId : subscriber.IsAdmin,
+            ClientEventTypes.UserBlocks => clientEvent is UserBlocksChangedEvent blocks ? blocks.UserId == subscriber.UserId : subscriber.IsAdmin,
             ClientEventTypes.RequestChanged => subscriber.IsAdmin || (clientEvent is RequestChangedClientEvent request && request.UserId == subscriber.UserId),
             // Ein Typ ohne Regel geht an niemanden: lieber ein fehlendes Event als ein fremdes.
             _ => extraRules.CanSee(subscriber.UserId, subscriber.IsAdmin, clientEvent),

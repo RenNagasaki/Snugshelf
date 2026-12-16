@@ -9,6 +9,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
+using Snugshelf.Core.Users;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Events;
 using Snugshelf.Server.Jobs;
@@ -100,6 +101,12 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.NotificationPrefs] = (
             new NotificationPrefsClientEvent(A, ["episode-aired", "youtube-video"]),
             """{"off":["episode-aired","youtube-video"]}"""),
+        [ClientEventTypes.HomeShelves] = (
+            new HomeShelvesChangedEvent(A, [new("watchlist", false), new("featured", true), new("app:queue", true)]),
+            """{"shelves":[{"key":"watchlist","on":false},{"key":"featured","on":true},{"key":"app:queue","on":true}]}"""),
+        [ClientEventTypes.UserBlocks] = (
+            new UserBlocksChangedEvent(A, B, true),
+            """{"userId":"0193a1b2-0000-7000-8000-00000000000b","blocked":true}"""),
     };
 
     /// <summary>Addon types are <c>&lt;addonId&gt;:&lt;name&gt;</c>, not constants of <see cref="ClientEventTypes"/>; the payload goes out unchanged.</summary>

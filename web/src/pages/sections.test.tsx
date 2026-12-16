@@ -6,6 +6,7 @@ import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { CarouselChoice } from '../browse/carouselChoice';
+import { shelfKeys, type HomeShelf, type HomeShelves } from '../browse/shelves';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { SectionsPage } from './sections';
@@ -26,10 +27,14 @@ interface Server {
   /** Holds every PUT until `release` is called; `null` answers at once. */
   hold: Promise<void> | null;
   reject: boolean;
+  shelves: HomeShelves;
+  readonly shelfPuts: HomeShelf[][];
 }
 
+const allOn: HomeShelf[] = shelfKeys.map((key) => ({ key, on: true }));
+
 function server(stored: CarouselChoice | undefined, libraries: unknown[] = [movies, shows, clips, deleting]): Server {
-  return { stored, libraries, puts: [], gets: [], me: Promise.resolve(), hold: null, reject: false };
+  return { stored, libraries, puts: [], gets: [], me: Promise.resolve(), hold: null, reject: false, shelves: { stored: false, shelves: allOn }, shelfPuts: [] };
 }
 
 function renderSections(state: Server) {
@@ -41,6 +46,14 @@ function renderSections(state: Server) {
       return json({ id: 'u1', name: 'Ada', ...(state.stored === undefined ? {} : { homeCarousel: state.stored }) });
     }
     if (path === '/api/v1/libraries') return json(state.libraries);
+    if (path === '/api/v1/users/me/home-shelves') {
+      if (request.method === 'PUT') {
+        const body = (await request.json()) as { shelves: HomeShelf[] };
+        state.shelfPuts.push(body.shelves);
+        state.shelves = { stored: true, shelves: body.shelves };
+      }
+      return json(state.shelves);
+    }
     if (path === '/api/v1/users/me/home-carousel' && request.method === 'PUT') {
       const body = (await request.json()) as CarouselChoice;
       state.puts.push(body);
@@ -188,18 +201,108 @@ describe('sections: carousel selection (D152)', () => {
     expect(screen.queryByText(hint)).toBeNull();
   });
 
-  it('stays editable while the carousel is off on this device and says it is hidden here', async () => {
-    localStorage.setItem('snugshelf-shelves-u1', JSON.stringify({ featured: false }));
+  it('stays editable while the carousel section is off and says it is hidden here', async () => {
     const state = server(undefined);
+    state.shelves = { stored: true, shelves: [{ key: 'featured', on: false }] };
     renderSections(state);
     await waitFor(() => {
       expect(off(radio('Newest'))).toBe(false);
     });
-    expect(screen.getByText('This section is hidden here. Your selection stays saved.')).toBeDefined();
+    expect(await screen.findByText('This section is hidden here. Your selection stays saved.')).toBeDefined();
     expect(radio('Newest').checked).toBe(true);
     fireEvent.click(radio('Random'));
     await waitFor(() => {
       expect(state.stored).toEqual({ mode: 'random', libraryIds: [] });
     });
+  });
+});
+
+const keysOf = (shelves: readonly HomeShelf[]) => shelves.map((s) => `${s.key}=${s.on ? 'on' : 'off'}`);
+const sectionLabels = () =>
+  screen
+    .getAllByRole('listitem')
+    .filter((li) => li.dataset.shelf !== undefined)
+    .map((li) => li.querySelector('.switch-label')?.textContent);
+const defaultLabels = ['On your shelf', 'Within reach', 'Recommended for you', 'Fresh on the shelf', 'Surprise me', 'Next up', 'To-watch shelf', 'Up for deletion'];
+
+describe('sections: order and switches on the server', () => {
+  it('lists the sections in the stored order, ignores unknown keys and sends them back unchanged on a move', async () => {
+    const state = server({ mode: 'newest', libraryIds: [] });
+    state.shelves = {
+      stored: true,
+      shelves: [{ key: 'watchlist', on: false }, { key: 'app:queue', on: true }, ...allOn.filter((s) => s.key !== 'watchlist')],
+    };
+    renderSections(state);
+    const up = await screen.findByRole<HTMLButtonElement>('button', { name: 'Move On your shelf up' });
+    await waitFor(() => {
+      expect(up.disabled).toBe(false);
+    });
+    expect(sectionLabels()).toEqual(['To-watch shelf', 'On your shelf', 'Within reach', 'Recommended for you', 'Fresh on the shelf', 'Surprise me', 'Next up', 'Up for deletion']);
+    expect(screen.getByRole<HTMLInputElement>('switch', { name: 'To-watch shelf' }).checked).toBe(false);
+
+    fireEvent.click(up);
+
+    await waitFor(() => {
+      expect(state.shelfPuts).toHaveLength(1);
+    });
+    expect(keysOf(state.shelfPuts[0] ?? []).slice(0, 4)).toEqual(['featured=on', 'app:queue=on', 'watchlist=off', 'continue-watching=on']);
+    expect(sectionLabels().slice(0, 2)).toEqual(['On your shelf', 'To-watch shelf']);
+    expect(screen.getByRole('status').textContent).toBe('On your shelf, position 1 of 8');
+    // At the top the up button is disabled, so the focus moves to the down button of the same section.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move On your shelf down' }));
+  });
+
+  it('moves a section down, keeps the focus on its button and disables the ends', async () => {
+    const state = server({ mode: 'newest', libraryIds: [] });
+    renderSections(state);
+    const down = await screen.findByRole<HTMLButtonElement>('button', { name: 'Move Within reach down' });
+    await waitFor(() => {
+      expect(down.disabled).toBe(false);
+    });
+    expect(sectionLabels()).toEqual(defaultLabels);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Move On your shelf up' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Move Up for deletion down' }).disabled).toBe(true);
+    down.focus();
+
+    fireEvent.click(down);
+
+    expect(sectionLabels().slice(0, 3)).toEqual(['On your shelf', 'Recommended for you', 'Within reach']);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Within reach down' }));
+    await waitFor(() => {
+      expect(keysOf(state.shelves.shelves).slice(0, 3)).toEqual(['featured=on', 'recommendations=on', 'continue-watching=on']);
+    });
+    expect(state.shelves.stored).toBe(true);
+  });
+
+  it('a switch stores the whole list with the section off', async () => {
+    const state = server({ mode: 'newest', libraryIds: [] });
+    renderSections(state);
+    const next = await screen.findByRole<HTMLInputElement>('switch', { name: 'Next up' });
+    await waitFor(() => {
+      expect(next.disabled).toBe(false);
+    });
+
+    fireEvent.click(next);
+
+    await waitFor(() => {
+      expect(state.shelfPuts).toHaveLength(1);
+    });
+    expect(keysOf(state.shelfPuts[0] ?? [])).toEqual(keysOf(allOn.map((s) => (s.key === 'next-up' ? { ...s, on: false } : s))));
+    expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Next up' }).checked).toBe(false);
+  });
+
+  it('imports the choice this browser kept once, then shows it from the server', async () => {
+    localStorage.setItem('snugshelf-shelves-u1', JSON.stringify({ surprise: false }));
+    const state = server({ mode: 'newest', libraryIds: [] });
+    renderSections(state);
+
+    await waitFor(() => {
+      expect(state.shelves.stored).toBe(true);
+    });
+    expect(state.shelfPuts).toEqual([allOn.map((s) => (s.key === 'surprise' ? { ...s, on: false } : s))]);
+    await waitFor(() => {
+      expect(localStorage.getItem('snugshelf-shelves-u1')).toBeNull();
+    });
+    expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Surprise me' }).checked).toBe(false);
   });
 });

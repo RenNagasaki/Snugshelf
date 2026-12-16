@@ -28,14 +28,17 @@ public static class ServerSettingsEndpoints
                 + "(adminsAndAllowed: users with canCreateChannels), liveTvDefaultPlayback (clientStitching, liveHls; default clientStitching) "
                 + "is the playback of channels with playback default. "
                 + "trailerEmbedEnabled (default true) embeds YouTube trailers on Discover detail pages; while it is on, the "
-                + "Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it.")
+                + "Content-Security-Policy of every response allows frame-src https://www.youtube-nocookie.com, off removes it. "
+                + "adminContact (default null) is the contact line every signed-in user reads through getServerContact, e.g. a mail address or a note.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapPut("", ReplaceAsync)
             .WithName("replaceServerSettings")
             .WithSummary("Replace the server settings.")
             .WithDescription("400 request.invalid: metadataLanguage is not a tag like de or de-DE, themeVolume outside 0 to 100, "
-                + "an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text. Fields other than metadataLanguage may be left out and keep their value. "
+                + "an unknown library in featuredLibraryIds, an unknown liveTvCreators or liveTvDefaultPlayback text, an adminContact over "
+                + $"{Core.Entities.ServerSettings.MaxAdminContactLength} characters after trimming. Fields other than metadataLanguage may be left out and keep their value; "
+                + "adminContact is trimmed and an empty text removes it. "
                 + "A change does not refresh metadata, run a library refresh for that.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)

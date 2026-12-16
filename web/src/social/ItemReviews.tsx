@@ -9,10 +9,14 @@ import { formatDay } from '../ui/format';
 import { IconButton } from '../ui/IconButton';
 import type { ItemDetail } from '../ui/items';
 import { useReviewActions, useReviews, type Review } from './api';
+import { ContentActions } from './ContentActions';
 import { maxReviewLength, reviewStars } from './model';
 import './social.css';
 
-/** Reviews of a movie or show on the shelf, slot `panels` (D155 (f)): list newest first, the own editor, deletion. */
+/**
+ * Reviews of a movie or show on the shelf, slot `panels` (D155 (f)): list newest first, the own editor, deletion, and
+ * report and block on foreign reviews (VIEWS.md 8.2).
+ */
 export const ItemReviews: (props: ItemSlotProps) => ReactNode = ({ item }) => {
   if (item === undefined || (item.kind !== 'movie' && item.kind !== 'show')) return null;
   return <ReviewsPanel item={item} />;
@@ -110,6 +114,7 @@ function ReviewRow({
           {edited && <span className="hint">{t('social.reviews.edited')}</span>}
         </p>
         <p className="review-text">{review.text}</p>
+        {!mine && <ContentActions target={{ kind: 'review', id: review.id }} authorId={review.author.id} authorName={review.author.name} />}
         <ErrorText error={removeOwn.error ?? removeAny.error} />
       </div>
       {(mine || admin) && (

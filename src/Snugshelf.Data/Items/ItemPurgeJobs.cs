@@ -164,6 +164,7 @@ public static class ItemPurgeServices
         services.AddSnugshelfAddonData();
         services.AddSingleton<Export.IUserExportPart, Export.ReviewExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.RecommendationExportPart>();
+        services.AddSingleton<Export.IUserExportPart, Export.UserBlockExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.NotificationExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.CollectionExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.YouTubeExportPart>();

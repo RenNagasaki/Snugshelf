@@ -69,6 +69,7 @@ public static class MetadataModule
         services.AddSingleton<IHomeSeedSource, RandomHomeSeedSource>();
         services.AddSingleton<Discover.ITitleDetailsCache, Discover.TitleDetailsCache>();
         services.AddSingleton<ItemExtrasService>();
+        services.AddSingleton<Similar.SimilarItemsService>();
 
         // Signierte Bild-URLs (D17, T13). Sessions gibt es erst mit M3, bis dahin ist jede Session unbekannt.
         services.TryAddSingleton<IMediaUrlSigner>(sp => new MediaUrlSigner(

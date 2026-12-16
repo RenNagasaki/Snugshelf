@@ -98,8 +98,8 @@ public static class SnugshelfSecurity
             options.AddPolicy(CorsPolicy, p => p
                 .WithOrigins(origins)
                 .AllowAnyMethod()
-                .WithHeaders("Authorization", "Content-Type", "Last-Event-ID", "If-None-Match", "Range")
-                .WithExposedHeaders("Retry-After", "ETag", "Location", "Content-Range", "Accept-Ranges")
+                .WithHeaders("Authorization", "Content-Type", "Last-Event-ID", "If-None-Match", "Range", Views.Catalogue.ClientCatalogueContext.HeaderName)
+                .WithExposedHeaders("Retry-After", "ETag", "Vary", "Location", "Content-Range", "Accept-Ranges")
                 .SetPreflightMaxAge(TimeSpan.FromMinutes(10)));
         }
     }

@@ -1,0 +1,10 @@
+{
+  "problems.view.catalogue_required": "The app did not send its catalogue. Restart the app.",
+  "problems.view.not_found": "This page does not exist. Go back to the previous page.",
+  "problems.view.format_unsupported": "This app version is too old for the server. Update the app.",
+  "problems.catalogue.unknown": "The server no longer knows the catalogue of the app. The app registers it again, then try once more.",
+  "problems.catalogue.primitives_missing": "The app lacks building blocks every app must know. Update the app.",
+  "problems.social.report_own": "You cannot report your own posts.",
+  "problems.social.block_self": "You cannot block yourself.",
+  "problems.social.block_unknown_user": "This person does not exist. Reload the page."
+}

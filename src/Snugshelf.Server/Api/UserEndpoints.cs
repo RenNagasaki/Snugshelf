@@ -59,6 +59,9 @@ public sealed record SidebarOrderInput(IReadOnlyList<string?>? Order);
 /// <summary>The stored sidebar order, empty = default order.</summary>
 public sealed record SidebarOrderView(IReadOnlyList<string> Order);
 
+/// <summary>Body of <c>PUT /users/me/home-shelves</c>: the whole ordered list of home shelves.</summary>
+public sealed record HomeShelvesInput(IReadOnlyList<HomeShelfInput?>? Shelves = null);
+
 /// <summary>Body of <c>PUT /users/me/home-carousel</c> (D152): <c>mode</c> required, missing <c>libraryIds</c> = <c>[]</c>.</summary>
 public sealed record HomeCarouselUpdate(string? Mode = null, IReadOnlyList<Guid>? LibraryIds = null);
 
@@ -98,6 +101,24 @@ public static class UserEndpoints
             .WithName("setOwnSidebarOrder")
             .WithSummary("Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.")
             .WithDescription("400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapGet("/home-shelves", GetHomeShelvesAsync)
+            .WithName("getOwnHomeShelves")
+            .WithSummary("The own home shelves (sections of the home page) in their order: the stored list including keys this server does not know "
+                + "(clients ignore keys they do not know), then every known key missing from it in default order and switched on. Known keys in default "
+                + "order: featured, continue-watching, recommendations, recently-added, surprise, next-up, watchlist, soon-deleted. stored is false while "
+                + "the user never stored a list; shelves then is the default order, all on.")
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapPut("/home-shelves", SetHomeShelvesAsync)
+            .WithName("setOwnHomeShelves")
+            .WithSummary("Replace the own home shelves with an ordered list of { key, on }: at most 64 entries, each key 1 to 100 characters of a-z, "
+                + "0-9, ':' and '-', no duplicates, on required. Unknown keys are stored and returned. Returns the shelves like getOwnHomeShelves; the "
+                + "event home-shelves carries them to the user's other clients.")
+            .WithDescription("400 request.invalid: missing body or list, more than 64 entries, a malformed or duplicate key, an entry without on.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -251,6 +272,22 @@ public static class UserEndpoints
     /// <summary>The caller's item view exactly like <c>GET /home</c>: an API key without admin rights sees what <c>/home</c> shows it.</summary>
     private static async Task<ItemViewer?> OwnViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
+
+    private static async Task<Results<Ok<HomeShelvesView>, StatusCodeHttpResult, ProblemHttpResult>> GetHomeShelvesAsync(HttpContext context,
+        ClaimsPrincipal user, UserAdminService users, CancellationToken cancellationToken) =>
+        SnugshelfClaims.UserId(user) is { } userId && await users.GetOwnHomeShelvesAsync(userId, cancellationToken) is { } view
+            ? ImageEtag.Cached(context, view)
+            : ApiProblem.NotSignedIn();
+
+    private static async Task<Results<Ok<HomeShelvesView>, ProblemHttpResult>> SetHomeShelvesAsync(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] HomeShelvesInput? request, ClaimsPrincipal user,
+        UserAdminService users, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        var result = await users.SetOwnHomeShelvesAsync(userId, request?.Shelves, cancellationToken);
+        return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
+    }
 
     private static async Task<Results<Ok<SidebarOrderView>, ProblemHttpResult>> SetSidebarOrderAsync(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SidebarOrderInput? request, ClaimsPrincipal user,

@@ -13,3 +13,4 @@ Server side: `src/Snugshelf.Data/Notifications/CLAUDE.md`.
 - Tests `notifications/*.test.ts(x)`, `account/NotificationPrefsSection.test.tsx`, E2E `e2e/notifications.spec.ts` (base
   projects next to onboarding; relies on two seasons arriving on the same local day, so it can fail exactly at midnight).
 - Test fakes of `Services.events` need `subscribe` (root and account subscribe once the bell and the section render).
+- Recommendation rows carry report and block (`social/ContentActions`, VIEWS.md 8.2); the panel stays open on them (only links close it).

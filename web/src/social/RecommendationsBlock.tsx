@@ -9,6 +9,7 @@ import { IconButton } from '../ui/IconButton';
 import { Image, PosterFallback } from '../ui/Image';
 import { imageUrl } from '../ui/items';
 import { useDismissRecommendation, useRecommendations, type Recommendation } from './api';
+import { ContentActions } from './ContentActions';
 import '../browse/browse.css';
 import './social.css';
 
@@ -98,6 +99,7 @@ function RecommendationCard({ recommendation, busy, onDismiss }: { readonly reco
         <span>{t('social.recommendations.from', { name: from.name })}</span>
       </p>
       {note !== null && <p className="recommendation-note">{note}</p>}
+      <ContentActions target={{ kind: 'recommendation', id: recommendation.id }} authorId={from.id} authorName={from.name} />
       <IconButton
         icon="cross"
         className="card-action recommendation-dismiss"

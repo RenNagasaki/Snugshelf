@@ -56,13 +56,24 @@ public static class HistoryEndpoints
             return ApiProblem.NotSignedIn();
         if (PlayHistory.ParseOrigins(origin) is not { } origins)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "origin is a comma list of session, import, manual.");
-        var page = await history.PageAsync(viewer, origins, cursor, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit), cancellationToken);
+        return await PageAsync(viewer, items, history, origins, cursor, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit), cancellationToken) is { } page
+            ? ImageEtag.Cached(context, page)
+            : ApiProblem.Create(StatusCodes.Status400BadRequest, ItemService.CursorInvalidCode, "The cursor is not valid.");
+    }
+
+    /// <summary>One page as <c>getMyHistory</c> answers it (also for the <c>history</c> view), <c>null</c> for an invalid cursor.</summary>
+    public static async Task<HistoryPage?> PageAsync(Snugshelf.Core.Items.ItemViewer viewer, ItemService items, IPlayHistory history,
+        IReadOnlyCollection<PlayOrigin> origins, string? cursor, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(history);
+        var page = await history.PageAsync(viewer, origins, cursor, limit, cancellationToken);
         if (page.Rows is not { } rows)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemService.CursorInvalidCode, "The cursor is not valid.");
+            return null;
         var cards = (await items.CardsAsync(viewer, [.. rows.Select(r => r.ItemId)], cancellationToken)).ToDictionary(c => c.Id);
         // Der Join in der Abfrage hat schon gefiltert, die Karten filtern noch einmal (z. B. gerade unsichtbar geworden).
         var entries = rows.Where(r => cards.ContainsKey(r.ItemId))
             .Select(r => new HistoryEntry(r.EventId, r.PlayedAt, r.Origin, cards[r.ItemId])).ToList();
-        return ImageEtag.Cached(context, new HistoryPage(entries, page.NextCursor));
+        return new HistoryPage(entries, page.NextCursor);
     }
 }

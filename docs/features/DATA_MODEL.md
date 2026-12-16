@@ -263,7 +263,7 @@ YouTubeVideo (Id, VideoId unique, YouTubeChannelId (FK `CASCADE`), Title, Publis
 YouTubeVideoState (Id, UserId, VideoId, WatchedAt?, PositionSeconds?)   unique `(UserId, VideoId)`, no FK on the video (videos leave the feed window)
 ```
 
-User deletion removes reviews, recommendations sent and received, notifications, follows, video states and personal collections (`SocialUserDeletionStep`), sets `ItemCollection.AddedByUserId` null and deletes the avatar file after the commit. Library deletion removes the Manual and Smart collections of the library with their memberships and the follows in its final batch (`LibraryRowsPurgeParticipant`). Export parts: `reviews`, `recommendations`, `notifications` (prefs and entries), `collections`, `youTube`, `avatar`. Job kinds: `episode-air-check`, `youtube-feeds`, `anime-mapping`. Housekeeping steps (retention): `notifications` (per user the newest 500, nothing older than 90 days, tombstones included), `youtube` (`YouTubeVideo` rows not refreshed for 30 days, channels without follows, `youtube-video` notifications and video states whose video is gone), `avatars` (files below `/config/avatars` older than 1 h that no user, logo or invitation references).
+User deletion removes reviews, recommendations sent and received, notifications, follows, video states and personal collections (`SocialUserDeletionStep`), sets `ItemCollection.AddedByUserId` null and deletes the avatar file after the commit. Library deletion removes the Manual and Smart collections of the library with their memberships and the follows in its final batch (`LibraryRowsPurgeParticipant`). Export parts: `reviews`, `recommendations`, `notifications` (prefs and entries), `collections`, `youTube`, `avatar`, and since the M8 server views `blocks` (D163, `UserBlockExportPart`, scope `full`: per block of the user `otherUserId` and `createdAt`, never the other user's name). Job kinds: `episode-air-check`, `youtube-feeds`, `anime-mapping`. Housekeeping steps (retention): `notifications` (per user the newest 500, nothing older than 90 days, tombstones included), `youtube` (`YouTubeVideo` rows not refreshed for 30 days, channels without follows, `youtube-video` notifications and video states whose video is gone), `avatars` (files below `/config/avatars` older than 1 h that no user, logo or invitation references).
 
 **Live TV (M6, D135, D136; details and binding contracts: [LIVE_TV.md](LIVE_TV.md) "Contracts for wave 0", migration `AddLiveTv`)**
 
@@ -346,7 +346,7 @@ AddonData (Id, AddonId, Scope=global|library|item|user|user-item, LibraryId?, It
             fails the job), `UserId` RESTRICT; enum values stored in the spec spelling
 ClientCatalogue (Id, Hash (unique, 64 lowercase hex), Document (normalized JSON), CreatedAt, LastUsedAt)   VIEWS.md 6.2, no user reference
 UserBlock (Id, BlockerUserId, BlockedUserId, CreatedAt)   VIEWS.md 8.2, unique `IX_UserBlock_Pair`, CHECK `CK_UserBlock_NotSelf`, both FKs RESTRICT
-User + Sections? (JSON of the own sections, VIEWS.md 8.3; format and checks belong to the server views code)
+User + Sections? (JSON of the own home shelves, VIEWS.md 8.3, D163: an ordered array of `{ "key", "on" }`, at most 64 entries, key `^[a-z0-9:-]{1,100}$`, unknown keys kept; read and written by `getOwnHomeShelves`/`setOwnHomeShelves`)
 ServerSettings + AdminContact? (at most 500, the contact line of VIEWS.md 8.2)
 SecurityAudit.Kind   at most 200 characters (addon audit kinds `<addonId>:<name>`)
 ```
@@ -359,7 +359,8 @@ SecurityAudit.Kind   at most 200 characters (addon audit kinds `<addonId>:<name>
   (`AddonUserDeletionStep`, order 40), then the addons' callbacks run (`AddonCallbackUserDeletionStep`, order 41).
   An addon exception rolls the operation back (`addon.failed`). `UserBlock` rows go in both directions with
   `SocialUserDeletionStep`. The export part `addons` (scope `full`) holds the user's `user` and `user-item` rows; the
-  `UserBlock` export part follows with the server views plan.
+  `UserBlock` rows of the user as blocker go into the export part `blocks` (scope `full`, `otherUserId` and
+  `createdAt`, D163).
 - **Reserved rows (D161):** keys starting with `$` belong to the host; `global` rows `$secret:<name>` hold an addon's
   encrypted secrets and are never listed, exported or counted against `Addons:StoreLimitMiB` (which counts characters
   of the JSON values; one value at most 256 KiB in UTF-8 bytes).

@@ -45,7 +45,7 @@ public static class SearchEndpoints
     }
 
     private static async Task<Results<Ok<SearchResult>, StatusCodeHttpResult, ProblemHttpResult>> Search(
-        HttpContext context, ClaimsPrincipal user, ItemService items, PersonService people, IDbContextFactory<SnugshelfDbContext> contexts, IDatabaseProvider provider,
+        HttpContext context, ClaimsPrincipal user, ItemService items, SearchReader reader,
         string? q, int? limit, CancellationToken cancellationToken)
     {
         if (ItemSearch.ValidQuery(q) is not { } query)
@@ -54,19 +54,7 @@ public static class SearchEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var max = ItemSearch.Limit(limit);
-        List<Guid> topIds;
-        List<Guid> episodeIds;
-        await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
-        {
-            var index = provider.CreateSearchIndex();
-            topIds = await ItemSearch.FindAsync(db, index, viewer, query, max, episodes: false, cancellationToken);
-            episodeIds = await ItemSearch.FindAsync(db, index, viewer, query, max, episodes: true, cancellationToken);
-        }
-        var result = new SearchResult(
-            await items.CardsAsync(viewer, topIds, cancellationToken),
-            await items.CardsAsync(viewer, episodeIds, cancellationToken),
-            await people.SearchAsync(viewer, query, max, cancellationToken));
+        var result = await reader.ReadAsync(viewer, query, ItemSearch.Limit(limit), cancellationToken);
         return ImageEtag.OkOrNotModified(context, result).Result switch
         {
             Ok<SearchResult> ok => ok,

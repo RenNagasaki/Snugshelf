@@ -1,6 +1,8 @@
 # Server-driven views
 
 > Status: 2026-12-14, binding for every M8 plan and every client built on it (decision D159, [OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md)).
+> Amended 2026-12-16 by D163 (M8 wave 1 server views, as built: view paths, merged items, raw 409 scope, admin field
+> rule, `surprise`, per-entry actions, home shelves, report and block).
 > Companion: [ADDONS.md](ADDONS.md) (how addons contribute views). Background: D158 (Apple first, server-driven views),
 > D147 (store rules for requests), D157 (delta sync, ETags, image signing, `oasdiff`).
 
@@ -54,18 +56,35 @@ All under `/api/v1`, policy `api` (rate limit `api`), `problem+json` errors, sig
 
 | Operation | Purpose |
 |---|---|
-| `POST /clients/catalogues` (`registerCatalogue`) | Registers a catalogue (section 6). Answers `{ hash }`, 201 when new, 200 when known. Any signed-in user, API keys too. Body at most 64 KiB, at most 500 block and 50 engine entries, else 400 `request.invalid`; without the mandatory primitives 400 `catalogue.primitives_missing`; no served format major in `formats` 406 `view.format_unsupported` |
-| `GET /views/root` (`getRootView`) | Root navigation of the signed-in user (section 8.1) |
-| `GET /views/{*route}` (`getView`) | One view document. Query parameters belong to the route (`seed`, `q`, `kind`, filters) |
-| `GET /views/{*route}/sections/{sectionId}` (`getViewSection`) | One section again (refresh after an action or a stale event), same document rules |
+| `POST /clients/catalogues` (`registerCatalogue`) | Registers a catalogue (section 6). Answers `{ hash }`, 201 when new, 200 when known. Any signed-in user, API keys too; a `Snugshelf-Catalogue` header is ignored. Body at most 64 KiB (raw bytes), at most 500 block and 50 engine entries, else 400 `request.invalid`; no served format major in `formats` 406 `view.format_unsupported`; without the mandatory primitives 400 `catalogue.primitives_missing` (checked in this order, section 6.2) |
+| `GET /views/root` (`getRootView`) | Root navigation of the signed-in user (section 8.1); no query parameters |
+| `GET /views?route=<route>` (`getView`) | One view document. `route` is the whole route string of a `navigate` action including its own query (`surprise?seed=1`, `library/<id>/shelf?sort=title`), URL-encoded as ONE query value; the route's own parameters (`seed`, `q`, `kind`, filters) live inside it |
+| `GET /views/sections/{sectionId}?route=<route>` (`getViewSection`) | One section again (refresh after an action or a stale event), same document rules and the same `route` value |
+
+Amended by D163: the earlier catch-all paths `GET /views/{*route}` and `GET /views/{*route}/sections/{sectionId}` are
+replaced by the route as a query value (a catch-all must be the last segment, collides with routes such as
+`settings/sections` and is not describable in OpenAPI). A missing or repeated `route`, or any other query parameter on
+`getView` and `getViewSection`, answers 400 `request.invalid`. Route strings are at most 2,048 characters and 16
+segments of `[A-Za-z0-9._~:-]`, no `.` or `..` segment; the route's own query is parsed like any URL query.
 
 Every view request carries the header `Snugshelf-Catalogue: <hash>`. Without it the server answers 400
 `view.catalogue_required`; with an unknown hash 409 `catalogue.unknown` (after a `db restore` that predates the
-registration, or after housekeeping removed an unused entry), and the client registers again and retries once.
+registration, or after housekeeping removed an unused entry), and the client registers again and retries once. The
+409 applies to view endpoints and to the enriched raw operations of section 4.4 only; every other operation (auth,
+images, streams, `/events`, `registerCatalogue`) ignores the header, so a stale hash never locks a client out (D163).
 
 Answers: 200 with the document and an `ETag` (section 7.3), 304 on `If-None-Match`, 404 `view.not_found` for an
-unknown route or a resource the user may not see (never 403, no hint at hidden content), 406
-`view.format_unsupported` with `minClientVersion` when no format major is shared (section 7.1).
+unknown or malformed route, an unknown section or a resource the user may not see (never 403, no hint at hidden
+content), 406 `view.format_unsupported` with `minClientVersion` when no format major is shared (section 7.1). The
+checks run in the order 401, query 400, missing header 400, unknown hash 409, format 406, then the route.
+
+**As built (D163):** endpoints in `Api/ViewEndpoints`, engine in `src/Snugshelf.Server/Views/Engine/`. A request runs
+through `ViewPipeline`: route parse -> route table match (`IViewRoute` per route pattern) -> build of the unresolved
+document with the user's viewer (`ItemService.ViewerAsync`) and request language -> accessibility defaults and the
+accent -> resolver with model enrichment (sections 6.4, 4.4) -> runtime URL guard (every `source.url`, `source.next`,
+`call`, `submit` and `toggle` URL must be an operation of the host's endpoint table with that `operationId` and method;
+a section with a wrong source or a button with a wrong action is removed and an error logged) -> WebUI hand-off URLs
+made absolute from the request origin and path base (or `Http:BaseUrl`) -> one serialization -> `ETag`.
 
 ## 4. Document format
 
@@ -88,8 +107,11 @@ unknown route or a resource the user may not see (never 403, no hint at hidden c
 - `format`: the format major the server chose (section 7.1).
 - `kind`: `page` (scrolling page), `tabs` (a page whose first section is a `tabs` block switching sub-routes, used by
   library tabs), `form` (a settings form with one submit), `sheet` (presented modally on top of the current view).
-- `redirect`: a route the client replaces the current one with (an item merged into another, D67; a removed tab).
-  When set, `sections` is empty.
+- `redirect`: a route the client replaces the current one with (a removed tab, for example `library/{id}/browse`
+  without a catalogue provider; the pick of the `surprise` route, 8.2).
+  When set, `sections` is empty. Merged items get no server `redirect` (D163, amends this field): the server keeps no
+  old-id mapping (D67: it exists only in the `item-merged` event), so the old id answers 404 `view.not_found` and the
+  client follows `item-merged` to the target (section 4.6).
 - `appearance`: values the client applies to this view: `accent` (D116), `backdrop` (image of the view's backdrop,
   D151, `null` when off or none). Server logo and avatars come as `image` props.
 - `toolbar`: blocks of the view's bar (search, filter, more menu).
@@ -138,6 +160,13 @@ A block is `{ "type", "v", "props", "children"?, "item"?, "action"?, "a11y"? }`.
 - Unknown props are ignored by clients (additive props never need a new version, section 7.2).
 - Inside an `item` template, action fields (`route`, `params` values, `url` and `body` values) may be bindings too, with
   the same path rules; elsewhere actions are literal.
+- **Absent bound URL (D163):** when the bound `url` of an entry's action (`call`, `toggle.on`/`off`, `handoff`) or the
+  bound `route` of its `navigate` is absent for an entry, the client does not offer that control for this entry (no
+  disabled button, no error); the other entries keep theirs. This is how per-entry actions (4.4), per-entry web pages
+  (`view.webUrl`) and per-entry pages only some entries have (the channel editor through `view.route`) are switched off.
+- **Per-entry actions (D163):** because there are no string templates, an entry's call target comes as data: an item
+  template binds `view.actions.<name>.url` and `view.actions.<name>.body.<field>` of the entry (section 4.4), never a
+  URL assembled on the client and never an extra entry object beside the model.
 
 ### 4.4 Data and sources (hybrid)
 
@@ -154,8 +183,51 @@ A data section carries its first page inline and a **source** for everything aft
 - `model` entries are exactly the schema of the source operation plus two additive objects that the server adds to
   every model of a document and of a raw operation called with a catalogue hash: `labels` (texts, section 9.2) and
   `view` (`route` of the entry's own view, `progress` 0..1 where a position exists, `poster` and `backdrop`: the
-  signed URL of the image the server chose for this entry); the inline page and a fetched
-  page are interchangeable.
+  signed URL of the image the server chose for this entry, `webUrl`: the absolute `https` URL of the entry's page
+  outside the server, today the watch page of a `YouTubeVideoView`, the hand-off target when the client lacks the
+  engine, `actions`: the per-entry calls below); the inline page and a fetched page are interchangeable.
+- **Enriched models (as built, D163):** `ItemCard`, `ItemView`, `ItemCreditView`, `DiscoverCreditView`,
+  `DiscoverEntry`, `DiscoverTitleView`, `DiscoverSeasonView`, `DiscoverDetailsView`, `RequestView`, `PersonView`,
+  `PersonHit`, `NotificationView`, `RecommendationView`, `ItemReviewView`, `PlaylistSummary`, `PlaylistView`,
+  `PlaylistEntryView`, `CollectionView`, `HistoryEntry`, `KeepMarkView`, `ChannelSummary`, `ChannelView`, `NowView`,
+  `GuideChannel`, `ProgramView`, `YouTubeVideoView`, `YouTubeChannelView`, `DeviceView`, `ApiKeyView`,
+  `BlockedUserView`. Wrappers (`HomeView`, `ItemCardPage`, `SearchResult`, `RequestPage`, `NotificationPage`, ...) are
+  walked, never labelled. `view.route` is one of `item/{id}`, `person/{id}`, `collection/{id}`, `playlist/{id}`,
+  `discover/{kind}/{tmdbId}` and, on a `ChannelSummary` the caller may edit, `livetv/channels/{id}` (the channel editor);
+  `view.progress` is rounded to 3 decimals; null fields are left out. The OpenAPI document shows `labels` (object of strings) and `view` (schema `ModelView`) as optional on
+  every enriched schema; nothing in them is required.
+- **Enriched raw operations:** the GET operations that answer these models (for example `getHome`, `listItems`,
+  `getItem`, `getItemChildren`, `getSimilarItems`, `search`, `discover`, `listRequests`, `getRequest`,
+  `listNotifications`, `listRecommendations`, `listItemReviews`, `getPlaylist`, `getCollection`, `listMyKeeps`,
+  `listChannels`, `getGuide`, `listYouTubeVideos`, `listYouTubeChannels`, `listOwnDevices`, `listApiKeys`,
+  `listOwnBlocks`) and the writes that return one (`createRequest`, `saveOwnItemReview`,
+  `changeCollectionItems`, `setYouTubeVideoState`, ...). With a known hash their answer is enriched and carries its
+  own `ETag` (section 7.3); without the header it stays byte for byte the answer of before.
+
+**Per-entry actions (`view.actions`, D163):** an object, name -> `ModelAction { url, body? }`. `url` is a full
+`/api/v1/...` URL of one public operation, `body` the JSON values that operation needs for this entry. A name is
+present only when the caller may perform it at that moment (the operation's own rules decide); `actions` is left out
+when empty. Names use the binding path rules of 4.3.
+
+| Model | Name: operation | Present when |
+|---|---|---|
+| `RequestView` | `cancel`: `cancelRequest` | own request `pending` or `failed`; any request for an admin in a client with the admin capability |
+| `ItemReviewView` | `report`: `reportItemReview`; `blockAuthor`: `blockUser` | the author is not the caller |
+| `RecommendationView` | `dismiss`: `dismissRecommendation`; `report`: `reportRecommendation`; `blockSender`: `blockUser` | `dismiss` always; the other two when the sender is not the caller |
+| `NotificationView` | `markRead`: `markNotificationRead`; `delete`: `deleteNotification` | `markRead` while unread; `delete` always |
+| `PlaylistEntryView` | `remove`: `removePlaylistEntry`; `moveUp`, `moveDown`: `reorderPlaylist` (body `entryIds`, the whole order with the neighbour swapped) | the playlist is known from the source (`getPlaylist`); moves not at its ends; the order is always the whole playlist the caller sees, also when a document carries only the first 60 entries inline |
+| `KeepMarkView` | `unkeep`: `unkeepItem` | an unlocked mark; a locked one only for an admin in a client with the admin capability |
+| `ItemCard` | `removeFromCollection`: `changeCollectionItems` (body `{ "remove": [<itemId>] }`) | cards of a manual collection the caller may edit (`getCollection`, `listItems?collectionId=`), never preview cards |
+| `YouTubeVideoView` | `watched`, `unwatched`: `setYouTubeVideoState` (body `{ "watched": true }` or `false`) | the library is known from the source; both always, a toggle needs both sides |
+| `YouTubeChannelView` | `unfollow`: `unfollowYouTubeChannel` | the library is known from the source (`listYouTubeChannels` lists only followed channels) |
+| `ChannelSummary` | `delete`: `deleteChannel` | `canEdit` (owner or admin); the same channels carry `view.route` to their editor |
+| `DeviceView` | `revoke`: `revokeOwnDevice` | the device is not revoked and the caller is not signed in with an API key (the operation answers 403 then) |
+| `ApiKeyView` | `delete`: `deleteApiKey` | every listed key, also one no longer valid; never for a caller signed in with an API key |
+| `BlockedUserView` | `unblock`: `unblockUser` | always (the list holds only the caller's own blocks) |
+
+What decides beyond the entry comes from the request: the caller, the operation and its route and query values. In a
+document the server reads them from the section's `source`, so a section whose source is `getViewSection` has no such
+context: views use the public operation as the source of every section with per-entry actions.
 - Signed image URLs inside documents follow D17 and D157 (6): a document is an image list, its `ETag` covers the
   image window.
 
@@ -164,7 +236,9 @@ A data section carries its first page inline and a **source** for everything aft
 Settings and editors are views of `kind: "form"` or sections with a `form` block:
 
 - `form` carries `fields` (blocks such as `textField`, `toggle`, `select`, `languagePicker`, `multiSelect`), `values`
-  (current values keyed by field name), and `submit` (an action of type `submit`, section 5).
+  (current values keyed by field name), and `submit` (an action of type `submit`, section 5). JSON shape (as built,
+  D163): the fields are the form block's `children`, the values its prop `values`, the submit its `action`. A field
+  `name` is a dot path into `values` and into the submitted body.
 - Field props: `name`, `label`, `help`, `required`, `min`/`max`/`maxLength`, `options` (value and label, server
   texts), `secret` (write-only, shown as "set" or "not set").
 - Validation is the operation's own: a 400 `problem+json` with `errors` keyed by field name carries server-localized
@@ -180,8 +254,8 @@ Settings and editors are views of `kind: "form"` or sections with a `form` block
 
 - marks every section whose selector matches an incoming event stale and refreshes the visible stale sections from
   their source (or `getViewSection`) with `If-None-Match`; hidden ones refresh when they become visible;
-- refreshes the whole view on `resync` and on `item-merged` when the route names the old id (the server then answers
-  with `redirect`);
+- refreshes the whole view on `resync`; on `item-merged` whose old id the current route names it replaces the view
+  with the same route for the target id (D163: the server has no old-id mapping, the old id answers 404);
 - on `server-updated` re-fetches `GET /system/info`, registers its catalogue again when the server's
   `viewFormats` changed, and reloads root and the current view;
 - never polls: views without a matching event refresh only on navigation or an action's `then`.
@@ -223,6 +297,11 @@ The closed set; anything else is not an action. Every action can carry `confirm`
 
 `call` and `submit` follow the operation's normal rules (auth, rate limits, idempotency, 202 jobs). A view never
 contains a credential; `url` carries no token.
+
+JSON shape (as built, D163): every action is an object with the discriminator `type`; `then` is an object with its
+own `type`: `{ "type": "refresh", "sections": [...] }`, `{ "type": "navigate", "route": ... }`,
+`{ "type": "replace", "route": ... }`, `{ "type": "back" }`, `{ "type": "toast", "text": ... }`. `toggle.on` and
+`toggle.off` are written with `"type": "call"`. `method` is an upper-case HTTP verb.
 
 ## 6. Catalogue and capabilities
 
@@ -270,6 +349,18 @@ an app update and after 409 `catalogue.unknown`; it keeps the hash per server. `
 day per hash; housekeeping deletes entries unused for 180 days. The table is in the database backup; a restore that
 lacks a newer registration leads to the 409 above.
 
+**As built (D163):** required are `client` (`name`, `version`, each 1 to 100 characters, `platform`), `formats`
+(positive integers), `blocks` (each with at least one positive version) and `capabilities` with `input`; `engines`,
+`icons`, engine `features` and `languages` may be left out (empty), `webEngine` and `admin` default to `false`,
+`storePolicy` to `null`. Block, engine, feature, icon and language names are 1 to 100 ASCII letters, digits and
+`. _ : -`, starting with a letter or digit. Refusals in this order: the raw body over 64 KiB, more than 500 blocks or
+50 engines, malformed JSON, a missing member, an unknown platform or input, a bad name -> 400 `request.invalid`; no
+served format major -> 406 `view.format_unsupported` with `minClientVersion`; missing primitives -> 400
+`catalogue.primitives_missing` with the missing names under `errors.blocks`. The normalized form sorts entries by
+type, versions ascending, features, icons and languages sorted and distinct; the hash is the lowercase hex SHA-256 of
+its canonical UTF-8 JSON. A cached hash whose row is gone (housekeeping, restore) is evicted on its next use and
+answers 409.
+
 ### 6.3 Native engines
 
 | Engine | Version 1 | Hand-over params |
@@ -296,22 +387,59 @@ The server resolves every document for the client's catalogue before sending:
 3. **No web engine** (`webEngine: false`, tvOS): `openUrl` becomes `handoff`; flows that need a browser (the Plex PIN
    sign-in of the self-import, the Google consent of the YouTube subscription import) are described as `handoff` to
    the WebUI page that runs them; trailer buttons are removed (a trailer is not worth a second device). YouTube
-   libraries stay visible; playing a video is a `handoff` to the video's page.
+   libraries stay visible; playing a video is a `handoff` to the video's page (bound to the entry's `view.webUrl`).
 4. **Icons:** an icon the client did not report is dropped and its label shown as text.
 5. **Store policy `apple`** (D147, amended by D159): the server applies it to documents **and to every raw operation
    called with a catalogue hash whose policy is `apple`**. Quality state (`QualityState`, on Discover cards and
    details, person titles, watchlist wishes, recommendations, library browse lists): `downloading` is sent as
    `requested`, `partial` as `available` with the available seasons. Requests (`RequestView`): `status` keeps its
    neutral enum value and `labels.status` carries the D147 text (`pending`, `approved`, `sent` read "requested");
-   `progress`, estimated completion, `failureCode` and every request target field (`targetId`, `targetName`,
-   `targetFallback`, `qualityProfileId`, `rootFolderPath`, `tags`) are `null`; failed requests carry the generic text.
+   `progress`, `failureCode` and every request target field (`targetId`, `targetName`, `qualityProfileId`,
+   `rootFolderPath`, `tags`) are `null` and `targetFallback` is `false` (a boolean, D163); `RequestView` has no
+   estimated completion field (D163), so there is nothing to clear. Failed requests carry the generic text.
    No text names Sonarr, Radarr or "*arr" or uses the word "download". Without the header raw operations stay as in
    D147. Reviews and recommendations stay (section 8.2: report and block).
 6. **Admin:** a client without the admin capability never receives admin views, admin sections or admin actions,
-   whatever the user's role.
+   whatever the user's role. **Admin field rule (D163):** unless the user is an admin AND the catalogue reports
+   `admin: true`, `RequestView.targetId`, `targetName`, `qualityProfileId`, `rootFolderPath` and `tags` are `null` and
+   `targetFallback` is `false`, under any store policy, in documents and in raw operations called with the header,
+   so an inline page and a fetched page stay interchangeable (4.4). In the request sheet the advanced fields are
+   marked admin-only, so a non-admin with the right to request advanced options sees none in views.
+
+**Raw operations with the header (D163):** the store policy, the admin field rule, `labels` and `view` apply to the
+enriched raw operations of 4.4; an unknown hash answers 409 `catalogue.unknown` only there (section 3).
 
 The resolver is pure (document, catalogue, policy) -> document and is covered by table tests in the server plan: one
 case per semantic block with a client that lacks it, one per engine, the store policy on every request field.
+
+**As built (D163):** the resolver lives in the host (`src/Snugshelf.Server/Views/Resolution/`, `ViewResolver`), not in
+the addon contract; only the document model is public in `Snugshelf.Addons.Abstractions.Views` (ADDONS.md 2.1). Route
+builders return the unresolved document for the full catalogue v1 and mark nodes with server-internal annotations that
+are never serialized: `WebUrl` (an engine target with a web page, for the hand-off), `RequiresBrowser` (a flow that
+needs the WebUI page), `AdminOnly` and `StoreHidden` (removed under `apple`). Rules at every block position (section
+block, item template, children, `empty`, toolbar, form fields), in this order:
+
+- highest shared version, else the fallback of 6.6, resolved again until every node is a reported pair; a block type
+  the server does not know is kept only when the client reported exactly its version;
+- a binding on a prop the catalogue entry does not declare bindable is removed (unknown props pass); a binding in an
+  action outside an item template removes the action;
+- an engine the client lacks (or a required feature: `trailer-embed` and `youtube-embed` need `webEngine`) becomes a
+  `handoff` when the node is marked `WebUrl`, else the action is removed; inside an item template `WebUrl` may be a
+  binding (`view.webUrl`), which the `handoff` carries as its bound `url` (4.3); a bound `WebUrl` outside a template
+  removes the action;
+- `webEngine: false`: `openUrl` becomes `handoff` (same URL, the a11y label as label), `RequiresBrowser` nodes become a
+  `handoff` to their WebUI URL, trailer buttons are removed, YouTube play becomes a `handoff` to the video page;
+- icons outside `catalogue.icons`: an `icon` primitive becomes `text` with its label, an `icon` prop is dropped and
+  the label stays;
+- `AdminOnly` nodes, sections and actions are removed unless the admin capability holds; `StoreHidden` nodes are
+  removed under `apple`;
+- a `button` whose action was removed is removed with it; other blocks keep themselves without the action;
+  containers left without children are dropped; a section left with no block content and no data, or with a data
+  section without entries and without `empty`, is dropped;
+- then model enrichment and the policies (4.4, items 5 and 6) on every `data`, on deep copies;
+- limits: at most 40 sections; more than 60 inline entries are cut to 60 with `source.next` set to `null` and
+  `source.url` kept (the client refetches from the first page, so no entry is unreachable); above 512 KiB inline
+  pages are cut the same way from the last section backwards, only in sections with a source, never whole sections.
 
 ### 6.5 Icons
 
@@ -376,14 +504,30 @@ with 400 `catalogue.primitives_missing`):
 | `emptyState` | icon, title, text and one action | `stack` of `icon`, `text`, `button` |
 | `qrSignIn` | device code approval code entry (`/link`) | `form` |
 
+**Prop shapes of version 1 (as built, D163, `Views/Resolution/BlockCatalogueV1`):** every block is served in version 1
+only. Bindable props of the semantic blocks (all others are literal): `itemCard` `title`, `subtitle`, `image`,
+`progress`, `watched`, `badge`; `detailHeader` `title`, `subtitle`, `meta`, `overview`, `poster`, `backdrop`;
+`personHeader` `name`, `photo`, `knownFor`, `biography`; `requestCard` `title`, `status`, `quality`, `poster`,
+`progress`; `channelTile` `logo`, `name`, `program`, `progress`; `historyRow` `title`, `subtitle`, `time`;
+`notificationItem` `text`, `time`. Literal props the covered views use: `emptyState` `title`, `text`, `icon`,
+`actionLabel` and one action; `notificationItem` `iconLabel`; `filterBar` `sort`, `sortLabel`, `sortOptions` (value
+and label), `filters`, `facetsUrl`; `tabs` `selected` and `tabs` (key, label, route). The `reviewList` item template
+holds the report and block actions of each entry (bound to `view.actions`, 4.4). `navigation`, `hero`, `hubRow`,
+`posterGrid`, `actionBar`, `playlistRow`, `sortableList` and `settingsGroup` are containers (children or an item
+template). Each fallback produces the tree of the table above, for example `detailHeader` -> `stack` of `image`
+(poster, bound), `text` title, `text` meta, `text` overview; `seasonPicker` -> `tabs`; `personHeader` ->
+`detailHeader`; `requestCard` -> `itemCard`.
+
 ## 7. Versioning and caching
 
 ### 7.1 Format majors
 
 `format` changes only for a break of the envelope (sections 4.1 to 4.6, action semantics). The server lists its
-majors in `GET /system/info` (`viewFormats`, a new field of the M8 server task) and picks the highest major in the client's `formats`. An older major
+majors in `GET /system/info` (`viewFormats`, `[1]` today) and picks the highest major in the client's `formats`. An older major
 stays served for **at least 12 months** after the first release that offers the new one; afterwards
-`registerCatalogue` and `getView` refuse it with 406 `view.format_unsupported` and `minClientVersion`.
+`registerCatalogue` and `getView` refuse it with 406 `view.format_unsupported` and `minClientVersion`. Format 1 has
+no retirement date (D163). As built, the served majors and `minClientVersion` per platform come from the injectable
+`IViewFormats` (default: served `[1]`, `minClientVersion` `null` for every platform while no major was retired).
 
 ### 7.2 Block versions
 
@@ -401,6 +545,13 @@ store policy) and the image window (D157 (6): through `ImageEtag.OkOrNotModified
 `Cache-Control: private, no-cache`. After an app update a client registers a new catalogue and so gets a new hash:
 cached documents of the old hash are never reused.
 
+As built (D163): the `ETag` is computed over the final serialized bytes plus the request language plus the catalogue
+hash (`ImageEtag.OkOrNotModified(context, body, language + "\n" + hash)`); the signed image URLs in the body carry the
+image window. Enriched raw operations called with a known hash answer the same way: the server strips
+`If-None-Match` before the operation runs (its own 304 would skip the enrichment) and answers 304 itself from the
+enriched `ETag`, with `Vary: Accept-Language, Snugshelf-Catalogue`; a changed language or catalogue gives 200 with the
+new labels. Without the header the operation's own `ETag` rules apply.
+
 ## 8. Covered views
 
 Each row: route, sections and blocks, data source operations, actions. "Store" marks fields the store policy changes.
@@ -411,7 +562,7 @@ appears, not even as a count or a title (D148 (5)).
 
 | Route | Content | Sources | Actions |
 |---|---|---|---|
-| `root` | `navigation`: For you, Discover, Live TV, one entry per visible library, Watchlist, Favorites, Playlists, Search, Notifications (badge with unread count), then the foot: Settings, About, Administration (admin capability only) | `listLibraries`, `getOwnUser` (`sidebarOrder`), `listNotifications` (unread count) | `navigate` |
+| `root` | `navigation`: For you, Discover, Live TV, one entry per visible library (clip libraries left out, 8.2), Watchlist, Favorites, Playlists, Search, Notifications (badge with unread count), then the foot: Settings, About, Administration (admin capability only) | `listLibraries`, `getOwnUser` (`sidebarOrder`), `listNotifications` (unread count) | `navigate` |
 
 Entry keys are **server-known** from now on: `home`, `discover`, `livetv`, `library:<id>`, `watchlist`,
 `favorites`, `playlists`, `search`, `notifications`, plus `addon:<addonId>:<key>` for addon entries. `User.SidebarOrder`
@@ -424,38 +575,39 @@ under "More", decided by the client from the order.
 
 | Route | Sections and blocks | Sources | Actions |
 |---|---|---|---|
-| `home` | `hero` (`featured`), then one `hubRow` per hub (`continue-watching`, `watchlist`, `next-up`, `soon-deleted`, `recently-added` per library) | `getHome` (with `seed`) | `navigate` to `item/{id}`, `engine` `video-player` on resume cards, `call` `getSurprise` then `navigate` ("Surprise me") |
-| `library/{id}` (tabs) | `tabs`: Start, Stoebern, Regal, Kollektionen, Genres (Stoebern only for movie and show libraries with a catalogue provider, ADDONS.md 1.1 and 9.2); the library type addon may add or replace tabs (ADDONS.md 5.2) | `getLibrary` | `navigate` |
+| `home` | sections in the order and with the switches of the user's home shelves (keys `featured`, `continue-watching`, `recommendations`, `recently-added`, `surprise`, `next-up`, `watchlist`, `soon-deleted`; D163): `hero` (`featured`), one `hubRow` per hub (`recently-added` once per library), recommendations as a `hubRow`, `surprise` as a section with the "Surprise me" button; hubs of keys the shelves do not know follow in server order | `getHome` (with `seed`), `listRecommendations`, `getOwnHomeShelves` | `navigate` to `item/{id}`, `engine` `video-player` on resume cards, `navigate` to `surprise?seed=<seed>` ("Surprise me") |
+| `library/{id}` (tabs) | `tabs`: Start, Stoebern, Regal, Kollektionen, Genres (Stoebern only for movie and show libraries with a catalogue provider, ADDONS.md 1.1 and 9.2; `library/{id}/browse` without one redirects to `library/{id}/start`); the library type addon may add or replace tabs (ADDONS.md 5.2). **Clip libraries are not browsable** (D163, decision 2026-12-16, as the WebUI): they hold Live TV filler only, so they have no root entry, `library/{id}` and every sub-route of one answer 404 `view.not_found`, and no view lists them (the home hubs and the carousel choice leave them out; the channel editor reaches clips through `listClips`) | `getLibrary` | `navigate` |
 | `library/{id}/start` | as `home` limited to the library plus `unwatched` | `getHome?libraryId=` | as `home` |
 | `library/{id}/browse` | (Store: quality state) one `hubRow` per Discover list of the library's kind (now playing, on the air, airing today, current anime season) | `discover` | `navigate` to `discover/{kind}/{catalogueId}` |
 | `library/{id}/shelf` | `filterBar`, `posterGrid` | `getItemFacets`, `listItems` (cursor), `listItemIds` for offline clients | `navigate`, filter changes `navigate` with `replace` |
 | `library/{id}/collections` | `posterGrid` of collections (TMDB, shared, own; manual and smart) | `listLibraryCollections` | `navigate` to `collection/{id}`, `call` `createCollection` |
 | `library/{id}/genres` | `hubRow` per genre with counts | `getItemFacets`, `listItems?genre=` | `navigate` |
-| `collection/{id}` | `detailHeader`, `posterGrid` | `getCollection`, `listItems?collectionId=` | `call` `changeCollectionItems`, `updateCollection`, `deleteCollection` (owner) |
-| `item/{id}` | by kind, decided by the library type addon (ADDONS.md 5.2). Movie: `detailHeader`, `actionBar`, `versionPicker`, `castRow`, extras `hubRow`, `reviewList`, similar titles `hubRow`. Show: `detailHeader`, `actionBar` (play or resume the episode the server picks), `seasonPicker` (opens the season of the last watched episode), `episodeList`, `castRow`, `reviewList`. Season: `episodeList`. Episode: `detailHeader`, `actionBar`, `versionPicker` | `getItem`, `getItemChildren`, `getPlayTarget`, `getItemExtras`, `listItemReviews`, `getShowPlaybackPrefs` | `engine` `video-player`, `toggle` watched/favorite (`setItemState`), watchlist (`addWish`/`removeWish` or `setItemState`), `call` `keepItem`/`unkeepItem`, `present` `item/{id}/recommend`, `engine` `trailer-embed` |
+| `collection/{id}` | `detailHeader`, `posterGrid` | `getCollection`, `listItems?collectionId=` | `call` `changeCollectionItems` (per card through `view.actions.removeFromCollection`, manual collections the caller may edit), `updateCollection`, `deleteCollection` (owner) |
+| `item/{id}` | by kind, decided by the library type addon (ADDONS.md 5.2). Movie: `detailHeader`, `actionBar`, `versionPicker`, `castRow`, extras `hubRow`, `reviewList`, similar titles `hubRow` (title "Steht gleich daneben" / "Similar titles", last, left out when empty or TMDB fails). Show: `detailHeader`, `actionBar` (play or resume the episode the server picks), `seasonPicker` (opens the season of the last watched episode), `episodeList`, `castRow`, `reviewList`. Season: `episodeList`. Episode: `detailHeader`, `actionBar`, `versionPicker` | `getItem`, `getItemChildren`, `getPlayTarget`, `getItemExtras`, `listItemReviews`, `getShowPlaybackPrefs`, `getSimilarItems` | `engine` `video-player`, `toggle` watched/favorite (`setItemState`), watchlist (`addWish`/`removeWish` or `setItemState`), `call` `keepItem`/`unkeepItem`, `present` `item/{id}/recommend`, `engine` `trailer-embed` |
 | `item/{id}/recommend` (sheet) | `form`: recipients (`multiSelect`), note | `listRecommendationRecipients` | `submit` `sendRecommendation` |
 | `item/{id}/review` (sheet) | `form`: rating, text | `listItemReviews` (own) | `submit` `saveOwnItemReview`, `call` `deleteOwnItemReview` |
 | `discover` | (Store: quality state) `searchField`, `hubRow` per list | `discover` | `navigate` |
-| `discover/{kind}/{catalogueId}` | `detailHeader`, `actionBar` (request, watchlist, trailer), seasons with availability (Store: quality state), `castRow` | `discoverTitle`, `discoverTitleDetails`, `requestOptions` | `present` `discover/{kind}/{tmdbId}/request`, `toggle` watchlist (`addWish`/`removeWish`) |
-| `discover/{kind}/{tmdbId}/request` (sheet) | `requestForm` (advanced fields only with `CanRequestAdvanced` and the admin capability; never under store policy `apple`) | `requestOptions` | `submit` `createRequest` |
-| `requests` | `list` of `requestCard` (Store: `RequestView` fields), own requests | `listRequests` | `call` `cancelRequest` |
+| `discover/{kind}/{catalogueId}` | `detailHeader`, `actionBar` (request, watchlist, trailer), seasons with availability (Store: quality state), `castRow` | `discoverTitle`, `discoverTitleDetails`, `requestOptions` | `present` `discover/{kind}/{tmdbId}/request`, `toggle` watchlist (`addWish`/`removeWish`), `call` `cancelRequest` per own pending or failed request of the title (withdraw, confirm, then refresh) |
+| `discover/{kind}/{tmdbId}/request` (sheet) | `requestForm` (advanced fields: request target, quality profile, root folder, tags, only for an admin with `CanRequestAdvanced` in a client with the admin capability, D163 decision 2026-12-16; never under store policy `apple`) | `requestOptions` | `submit` `createRequest` |
+| `requests` | `list` of `requestCard` (Store: `RequestView` fields), own requests only, never `scope=all` | `listRequests` | `call` `cancelRequest` through `view.actions.cancel` (confirm, then refresh) |
+| `surprise` (and `surprise?libraryId=`, D163) | no sections: a document with `redirect: item/<id>` of the pick, or an `emptyState` when nothing fits; the closed action set cannot navigate to a call result, so "Surprise me" navigates here | `getSurprise` | none |
 | `search` | `searchField`, result sections per kind (movies, shows, episodes, people, collections, addon kinds) | `search` | `navigate` |
-| `notifications` | (Store: quality state of recommended titles) `list` of `notificationItem`, recommendations with note, "mark all read" | `listNotifications`, `listRecommendations` | `call` `markNotificationRead`, `markAllNotificationsRead`, `deleteNotification`, `dismissRecommendation`, `navigate` |
+| `notifications` | (Store: quality state of recommended titles) `list` of `notificationItem` (text `labels.text`), recommendations with note (title `labels.title`), "mark all read" | `listNotifications`, `listRecommendations` | `call` `markNotificationRead`, `deleteNotification`, `dismissRecommendation`, `reportRecommendation`, `blockUser` through `view.actions`, `markAllNotificationsRead`, `navigate` |
 | `person/{id}` | (Store: quality state of other titles) `personHeader`, titles in libraries `posterGrid`, other titles `hubRow` | `getPerson`, `getPersonTitles` | `navigate` |
 | `playlists` | `list` of playlists | `listPlaylists` | `navigate`, `call` `createPlaylist` |
-| `playlist/{id}` | `actionBar` (play all, shuffle), `sortableList` of `playlistRow` | `getPlaylist` | `engine` `video-player` with `queue`, `call` `reorderPlaylist`, `removePlaylistEntry`, `renamePlaylist`, `deletePlaylist` |
+| `playlist/{id}` | `actionBar` (play all, shuffle), `sortableList` of `playlistRow` | `getPlaylist` | `engine` `video-player` with `queue`, `call` `reorderPlaylist` and `removePlaylistEntry` through `view.actions`, `renamePlaylist`, `deletePlaylist` |
 | `watchlist` | (Store: quality state of wishes) `posterGrid` (library titles and Discover wishes) | `listItems?watchlist=true`, `listWishes` | `navigate` |
 | `favorites` | `posterGrid` | `listItems?favorite=true` | `navigate` |
-| `keeps` | `list` of own keep marks with expiry | `listMyKeeps` | `call` `unkeepItem` |
+| `keeps` | `list` of own keep marks with expiry | `listMyKeeps` | `call` `unkeepItem` through `view.actions.unkeep` |
 | `history` | `list` of `historyRow` | `getMyHistory` | `navigate` |
-| `settings/sections` | `sortableList` of the user's shelves (Faecher; a settings page since D154 (1), no root entry) | **new**: shelves move from browser storage to the server (M8 task "Server views": `GET`/`PUT /users/me/sections` on `User`, like D150) | `call` the new operation |
+| `settings/sections` | `sortableList` of the user's home shelves (Faecher; a settings page since D154 (1), no root entry) with on/off and move up/down | `getOwnHomeShelves` (`GET /users/me/home-shelves`, D163) | `call` `setOwnHomeShelves` (`PUT /users/me/home-shelves`, the whole list) |
 | `livetv` | `channelTile` grid, "now" per channel | `listChannels`, `getChannelNow` | `engine` `live-player` |
 | `livetv/guide` | `guideGrid` | `getGuide` | `engine` `live-player` |
-| `livetv/channels` | own and editable channels (`User.CanCreateChannels`, owners) | `listChannels`, `getLiveTvOptions` | `navigate`, `call` `createChannel`, `deleteChannel` |
-| `livetv/channels/{id}` (form) | channel editor form (name, audience, playback, logo, fillers) | `getChannel`, `listFillerPresets`, `listClips` | `submit` `updateChannel`, `call` `setChannelLogo`, `resetChannel` |
+| `livetv/channels` | the channels of `listChannels` (`labels.title` = number and name); "Edit" and "Delete" only on channels the caller may edit (owners, admins); the new channel form for `User.CanCreateChannels`; 404 for a user who may do neither | `listChannels`, `getLiveTvOptions` | `navigate` to `view.route` (the editor, which links the schedule), `call` `deleteChannel` through `view.actions.delete`, `submit` `createChannel` |
+| `livetv/channels/{id}` (form) | channel editor form (name, number, description, audience, playback, profiles, time zone, languages, logo placement; a new logo is uploaded in the WebUI); 404 for a user who may not edit the channel | `getChannel`, `getLiveTvOptions`, `listLiveTvEditorUsers` | `submit` `updateChannel`, `call` `resetChannel`, `deleteChannelLogo`, `navigate` to the schedule |
 | `livetv/channels/{id}/schedule` (form) | schedule blocks editor (`sortableList` of blocks with `form` per block) | `getChannelSchedule` | `submit` `replaceChannelSchedule` |
-| `library/{id}` of a YouTube library (answered by the YouTube library type, ADDONS.md 5.2; its sub-pages under `addon/snugshelf.youtube/...`) | channels `hubRow`, new videos `posterGrid`, follow form | `getYouTubeLibrary`, `listYouTubeChannels`, `listYouTubeVideos` | `engine` `youtube-embed` (or `handoff`), `call` `followYouTubeChannels`, `unfollowYouTubeChannel`, `setYouTubeVideoState` |
-| `link` | `qrSignIn`: enter a device code, approve or deny | `lookupDeviceCode` | `call` `approveDeviceCode`, `denyDeviceCode` |
+| `library/{id}` of a YouTube library (answered by the YouTube library type, ADDONS.md 5.2; its sub-pages under `addon/snugshelf.youtube/...`) | channels `hubRow`, new videos `posterGrid`, follow form | `getYouTubeLibrary`, `listYouTubeChannels`, `listYouTubeVideos` | `engine` `youtube-embed` (or a `handoff` to the video's page, bound to `view.webUrl`), `call` `followYouTubeChannels`, `unfollowYouTubeChannel` through `view.actions.unfollow` (confirm with a message that the channel's videos and their notifications go, then refresh), `toggle` watched per video (`setYouTubeVideoState` through `view.actions.watched`/`unwatched`, D163) |
+| `link` | `qrSignIn`: enter a device code, approve or deny | none | `submit` `lookupDeviceCode`, `approveDeviceCode`, `denyDeviceCode` |
 | `about` | server name and logo, version, source code offer (AGPL-3.0 section 13: a link to the source of the running version), third-party licenses | `getSystemInfo`, `getThirdPartyLicenses`, `getAppearance` | `openUrl` (or `handoff`) to the source |
 
 **User-generated content (guideline 1.2).** `reviewList` entries and recommendation notes carry two actions on every
@@ -464,22 +616,37 @@ reporter, rate limited) and **block user** (new operation: hides that user's rev
 blocker everywhere, listed and undone in settings). Both are core functions for every client. Settings show a contact
 line (the admin contact set in server settings).
 
+| Operation | Rule (as built, D163) |
+|---|---|
+| `POST /reviews/{id}/report` (`reportItemReview`), `POST /recommendations/{id}/report` (`reportRecommendation`) | only an entry the caller sees and does not own (own: 400 `social.report_own`, unseen: 404); raises the admin notice `content.reported` (scope `review:<id>` or `recommendation:<id>`, reporter's name and id, content cut to 500 characters; a repeated report counts the same notice up; the notice keeps the text when the entry is deleted later); 204; rate-limit policy `report` (10 per user and hour) |
+| `PUT /users/me/blocks/{userId}` (`blockUser`), `DELETE /users/me/blocks/{userId}` (`unblockUser`), `GET /users/me/blocks` (`listOwnBlocks`) | block idempotent 204, self 400 `social.block_self`, unknown or invisible user 404 `social.block_unknown_user`; unblock 204; the list carries user id, display name, avatar URL and `createdAt` (image `ETag`); event `user-blocks` to the own user only |
+| `GET /server/contact` (`getServerContact`) | any signed-in user: `{ contact }` (the admin contact, `null` when unset); admins edit it as `adminContact` in the server settings |
+
+Hiding is per blocker: the blocked user's reviews (and their share of review counts and averages), recommendations and
+recommendation notifications (also those created before the block, with the unread count) are absent for the blocker
+in `listItemReviews`, `listRecommendations`, `listNotifications`, home and every view. A blocked user can still send a
+recommendation: it is stored but creates no notification for the blocker and stays hidden until an unblock, which
+shows old entries again unless they were dismissed. Views put the report and block actions on foreign entries only,
+through `view.actions` (4.4), each with a confirm and then a refresh; sections with reviews or recommendations carry
+`staleOn` `user-blocks`.
+
 ### 8.3 Settings views (own settings)
 
 | Route | Sections | Sources | Actions |
 |---|---|---|---|
-| `settings` | `tabs`: account, sections (Faecher), playback, languages, notifications, appearance, home, sidebar, devices, API keys, self-import, blocked users, data export | `getOwnUser` | `navigate` |
-| `settings/account` | name, avatar, password, sign out everywhere | `getOwnUser` | `submit` `updateOwnUser`, `changeOwnPassword`, `call` `setOwnAvatar`, `deleteOwnAvatar`, `logoutAll` |
+| `settings` | `tabs`: account, sections (Faecher), playback, languages, notifications, appearance, home, sidebar, devices, API keys, self-import, blocked users, data export; entries to `keeps` and `history`; the contact line (left out when no contact is set) | `getOwnUser`, `getServerContact` | `navigate` |
+| `settings/account` | name (read-only, D163 decision 2026-12-16: no operation changes the own name), avatar, password, sign out everywhere | `getOwnUser` | `call` `deleteOwnAvatar`, `logoutAll`; a new picture (an upload) opens the WebUI account page (`openUrl`, a `handoff` without a web engine); "change password" is a `handoff` to the WebUI account page for every catalogue (D163: `changeOwnPassword` answers new tokens a generic client cannot adopt) |
+| `settings/languages` (D163) | own language (`de`, `en` or the server default) and the theme music language option | `getOwnUser` | `submit` `setOwnLanguage`, `setOwnThemeLanguage` |
 | `settings/playback` | track and quality preferences (D133), autoplay | `getOwnUser`, `listPlaybackLanguages` | `submit` `updateOwnUser` |
 | `settings/notifications` | switch per notification kind (addon kinds included) | `getOwnNotificationPrefs` | `submit` `setOwnNotificationPrefs` |
 | `settings/appearance` | ambient backdrop (own) | `getOwnUser`, `getPresentationSettings` | `submit` `updateOwnUser` |
 | `settings/home` | carousel mode and libraries (D152) | `getOwnUser` | `submit` `setOwnHomeCarousel` |
-| `settings/sidebar` | `sortableList` of root entries | `getOwnUser` | `submit` `setOwnSidebarOrder` |
-| `settings/devices` | own devices | `listOwnDevices` | `call` `revokeOwnDevice` |
-| `settings/api-keys` | own API keys | `listApiKeys` | `call` `createApiKey`, `deleteApiKey` |
+| `settings/sidebar` | `sortableList` of the root entries, move up/down per entry | `getOwnUser` (`sidebarOrder`), `listLibraries` | `call` `setOwnSidebarOrder` (the whole new order) |
+| `settings/devices` | own devices (`labels.subtitle`: platform, this device, last use or revocation), the way to `link` | `listOwnDevices` | `call` `revokeOwnDevice` through `view.actions.revoke` (confirm, then refresh) |
+| `settings/api-keys` | own API keys (`labels.subtitle`: state and last use) | `listApiKeys` | `call` `deleteApiKey` through `view.actions.delete` (confirm, then refresh); "Create API key" opens the WebUI devices page (`openUrl`, a `handoff` without a web engine), because only the answer of `createApiKey` shows the key |
 | `settings/self-import` | Plex self-import (D155 (h)) | `createSelfImportPin`, `checkSelfImportPin`, `listSelfImportServers` | `openUrl` to the PIN page (or `handoff` to the WebUI page), `call` |
-| `settings/blocked` | blocked users | new (8.2) | `call` unblock |
-| `settings/export` | data export | `exportMyData` | `openUrl` (download link) or `handoff` |
+| `settings/blocked` | a hint, the blocked users, `staleOn` `user-blocks` | `listOwnBlocks` | `call` `unblockUser` through `view.actions.unblock` |
+| `settings/export` | data export | none | `handoff` to the WebUI account page (D163: the export is an authenticated download, a view never puts a token into a URL) |
 
 **Admin views** (`admin/*`: users, libraries, integrations, import, cleanup, Live TV administration, jobs, notices,
 server settings, addons and addon settings forms) use the same format and are served only to clients with the admin
@@ -487,6 +654,11 @@ capability and only to admins. The Apple app never reports the capability (D158 
 WebUI rebuild plan; addon settings forms are defined in ADDONS.md section 5.4.
 
 ### 8.4 Examples
+
+The JSON examples below are copied verbatim into `tests/Snugshelf.IntegrationTests/Views/Engine/views-8.4-examples.json`
+(all six, validated against the exported document schema) and, for Home, Library Regal tab, Movie detail and
+Requests, into `tests/Snugshelf.Addons.Abstractions.Tests/Views/ViewExamples.cs` (model round trips); no .NET test
+reads `docs/`. A change to an example changes those copies in the same commit.
 
 **Home** (store policy none, abbreviated item fields):
 
@@ -607,7 +779,7 @@ audiobook has no web URL for a hand-off; the section without children is dropped
   "appearance": { "accent": "#c46a2b", "backdrop": null }, "toolbar": [],
   "sections": [
     { "id": "header", "block": { "type": "stack", "v": 1, "props": { "axis": "vertical" }, "children": [
-        { "type": "image", "v": 1, "props": { "url": { "$bind": "view.poster" }, "aspect": "2:3" } },
+        { "type": "image", "v": 1, "props": { "url": { "$bind": "view.poster" }, "aspect": "2:3" }, "a11y": { "decorative": true } },
         { "type": "text", "v": 1, "props": { "text": { "$bind": "title" }, "style": "title" } },
         { "type": "text", "v": 1, "props": { "text": { "$bind": "labels.meta" }, "style": "secondary" } } ] },
       "data": { "model": "ItemView", "item": { "id": "0194b7", "title": "Der Report der Magd", "view": { "poster": "/api/v1/images/0194c0?st=..." },
@@ -623,21 +795,35 @@ audiobook has no web URL for a hand-off; the section without children is dropped
 }
 ```
 
-**Requests under store policy `apple`** (the request is `downloading` at 40 % on the server and was sent to a 4K
-target; the client sees neither):
+**Requests under store policy `apple`** (as built, D163: each entry is a `stack` of the `requestCard` and the
+"withdraw" button bound to `view.actions.cancel`. The first request is `downloading` at 40 % on the server and was sent
+to a 4K target; the client sees neither, and as a sent request it cannot be withdrawn, so its button is not offered
+(4.3). The second is still pending and carries its `cancel` URL):
 
 ```json
 {
-  "format": 1, "route": "requests", "title": "Meine Wuensche", "lang": "de", "kind": "page", "redirect": null,
+  "format": 1, "route": "requests", "title": "Meine Anfragen", "lang": "de", "kind": "page", "redirect": null,
   "appearance": { "accent": "#c46a2b", "backdrop": null }, "toolbar": [],
   "sections": [
-    { "id": "mine", "block": { "type": "list", "v": 1, "item": { "type": "requestCard", "v": 1, "props": {
-        "title": { "$bind": "title" }, "status": { "$bind": "labels.status" }, "quality": { "$bind": "labels.quality" } } } },
-      "data": { "model": "RequestView", "items": [ {
-          "id": "0195d1", "title": "Dune: Part Two", "year": 2024, "kind": "movie", "is4K": true, "status": "sent",
-          "targetId": null, "targetName": null, "targetFallback": false, "qualityProfileId": null, "rootFolderPath": null, "tags": null,
-          "failureCode": null, "progress": null,
-          "labels": { "status": "Angefragt", "quality": "4K" } } ],
+    { "id": "mine", "block": { "type": "list", "v": 1, "item": { "type": "stack", "v": 1, "props": { "axis": "vertical" }, "children": [
+        { "type": "requestCard", "v": 1, "props": {
+            "title": { "$bind": "title" }, "status": { "$bind": "labels.status" }, "quality": { "$bind": "labels.quality" }, "poster": { "$bind": "view.poster" } },
+          "action": { "type": "navigate", "route": { "$bind": "view.route" } } },
+        { "type": "button", "v": 1, "props": { "label": "Anfrage zurueckziehen", "style": "destructive" },
+          "action": { "type": "call", "operation": "cancelRequest", "method": "DELETE", "url": { "$bind": "view.actions.cancel.url" },
+                      "then": { "type": "refresh", "sections": ["mine"] },
+                      "confirm": { "title": "Anfrage zurueckziehen", "message": "Diese Anfrage zurueckziehen?", "confirmLabel": "Ja, zurueckziehen", "destructive": true } } } ] } },
+      "data": { "model": "RequestView", "items": [
+          { "id": "0195d1", "kind": "movie", "tmdbId": "693134", "title": "Dune: Part Two", "year": 2024, "is4K": true, "status": "sent",
+            "targetId": null, "targetName": null, "targetFallback": false, "qualityProfileId": null, "rootFolderPath": null, "tags": null,
+            "failureCode": null, "progress": null,
+            "view": { "route": "discover/movie/693134" },
+            "labels": { "status": "Angefragt", "quality": "4K" } },
+          { "id": "0195d2", "kind": "movie", "tmdbId": "945961", "title": "Alien: Romulus", "year": 2024, "is4K": false, "status": "pending",
+            "targetId": null, "targetName": null, "targetFallback": false, "qualityProfileId": null, "rootFolderPath": null, "tags": null,
+            "failureCode": null, "progress": null,
+            "view": { "route": "discover/movie/945961", "actions": { "cancel": { "url": "/api/v1/requests/0195d2" } } },
+            "labels": { "status": "Angefragt", "quality": "Standard" } } ],
           "source": { "operation": "listRequests", "url": "/api/v1/requests?page=1", "next": null, "etag": "\"r1\"" } },
       "staleOn": ["request-changed"] }
   ]
@@ -652,7 +838,13 @@ The server resolves one language per request: the user's language setting (`User
 `Accept-Language`, else the server's default language (DE and EN today). Documents carry `lang`. All texts in
 documents (titles, labels, button texts, help, empty states, accessible names, problem `detail`) come in that
 language. Wording follows [sprache.md](../sprache.md); addon texts follow it too and come from the addon's
-translations (ADDONS.md section 5.5), with the addon's English text as the fallback.
+translations (ADDONS.md section 5.5), with the addon's English text as the fallback. A catalogue's
+`capabilities.languages` does not influence the request language (it names the languages of the client's native
+engines). As built (D163): `IRequestLanguage` in `src/Snugshelf.Server/Localization/` resolves it once per request;
+the server default is the `effectiveLanguage` that `GET /users/me` reports for a user without a language (D162).
+Server texts are ICU MessageFormat strings in `Localization/Texts/<lang>/<area>.json` (flat keys, one file per area, a
+key in two files of one language is an error), formatted through the NuGet package `MessageFormat` 8.0.0
+(CLDR plural rules); a key a language lacks falls back to the English text.
 
 ### 9.2 Labels for typed values
 
@@ -660,8 +852,26 @@ Every model in a document, and every model of a raw operation called with a cata
 `labels` object (and `view`, section 4.4) with ready texts for its typed values: `subtitle`, `meta`, `runtime`, `availability`, `status`,
 `quality`, `ageRating`, `airDate`, `deleteAt` ("wird am 3. Januar geloescht"), `duration`, relative times. Typed
 values stay for logic and sorting. Numbers, dates and plurals are formatted on the server with the .NET culture of
-the language and ICU plural rules; the library for the plural rules is named and approved in the M8 server plan (new
-dependency rule). Without a catalogue hash raw operations carry neither `labels` nor `view` (unchanged answers).
+the language and ICU plural rules; the library for the plural rules is the NuGet package `MessageFormat` 8.0.0 (MIT,
+approved 2026-12-16, D163). Without a catalogue hash raw operations carry neither `labels` nor `view` (unchanged answers).
+
+Labels per enriched model (as built, D163; separator: a middle dot between spaces, like the WebUI; written as `-` below; empty labels are left out):
+
+| Model | `labels` |
+|---|---|
+| `ItemCard` | `subtitle` (episode `S2 E4 - remaining`, movie `year - remaining or runtime`, show `year`, clip `remaining or duration`), `runtime`, `duration`, `remaining`, `deleteAt` |
+| `ItemView` | `subtitle` (episode code), `meta` (year - runtime - age rating), `runtime`, `remaining`, `ageRating`, `airDate`, `deleteAt` |
+| `DiscoverEntry`, `DiscoverTitleView`, `DiscoverSeasonView`, `DiscoverDetailsView` | `subtitle`, `availability`; titles and details also `meta`, details `runtime` and `ageRating`, seasons `airDate` |
+| `RequestView` | `status` (D147 text, store policy applied), `quality` |
+| `PersonHit`, `PlaylistSummary`, `PlaylistView`, `CollectionView` | `subtitle` (a count with its plural) |
+| `NotificationView` | `text` (the localized notification line per kind), `relative` |
+| `RecommendationView` | `title` (title of the library item, else of the Discover title), `text` ("<sender> recommends <title>"), `relative` |
+| `ItemReviewView`, `HistoryEntry` | `relative` |
+| `KeepMarkView` | `expiresAt` (relative) |
+| `ChannelSummary`, `ChannelView` | `ageRating` |
+| `NowView` | `remaining` |
+| `ProgramView` | `duration`, `time` (start and end in the server time zone) |
+| `YouTubeVideoView` | `subtitle` (channel - relative), `relative`, `unavailable` (only when the player reported the video gone) |
 
 ### 9.3 Errors
 
@@ -669,6 +879,12 @@ A problem response keeps `code` for logic and carries a server-localized `detail
 described views show `detail` as is. This amends ARCHITECTURE section 7 "Errors" ("The apps localize via the code"):
 native engines may still map core codes to their own texts. Addon codes start with the addon id
 (`org.example.audiobooks.chapter_missing`).
+
+As built (D163): the server localizes `detail` for the codes of the M8 server views work (`view.catalogue_required`,
+`view.not_found`, `view.format_unsupported`, `catalogue.unknown`, `catalogue.primitives_missing`,
+`social.report_own`, `social.block_self`, `social.block_unknown_user`) by wrapping the host's problem customization;
+every other core code keeps its English `detail` until the M8 task "Server-localized problem details for every core
+problem code" (ROADMAP), which also covers the field errors of existing operations that described forms submit to.
 
 ### 9.4 WebUI after its rebuild
 
@@ -687,6 +903,9 @@ the server. Until the rebuild the current WebUI stays as it is.
   request plus one per scrolled page.
 - Routes are validated against the route table of the server and of enabled addons; an unknown or malformed route is
   404 `view.not_found`.
+- Every URL in a document is checked at runtime against the operations of the running host (section 3, "As built");
+  hand-off URLs to WebUI pages are absolute, built from the request origin and path base like the device-code
+  verification URL.
 - Third-party addon views are drawn by the app as data (principle 1). The app's publisher remains responsible for
   what it shows (guideline 4.7); the store policy and the user-content actions (8.2) apply to addon content the same
   way, and an addon cannot switch them off.

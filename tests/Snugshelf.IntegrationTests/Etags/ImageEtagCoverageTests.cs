@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.IntegrationTests.Views;
+using Snugshelf.IntegrationTests.Views.Catalogue;
+using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Etags;
 
@@ -17,7 +21,8 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed record Row(string Path, Func<EtagScene, string> Url);
+    /// <summary><paramref name="View"/>: sent with a registered full catalogue; <paramref name="Images"/> false: no image in the answer today, only 200, ETag and 304 are checked.</summary>
+    private sealed record Row(string Path, Func<EtagScene, string> Url, bool View = false, bool Images = true);
 
     private static readonly Row[] Rows =
     [
@@ -25,6 +30,7 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
         new("/api/v1/items/{id}", s => $"/items/{s.MovieId}"),
         new("/api/v1/items/{id}/children", s => $"/items/{s.ShowId}/children"),
         new("/api/v1/items/{id}/extras", s => $"/items/{s.MovieId}/extras"),
+        new("/api/v1/items/{id}/similar", s => $"/items/{s.MovieId}/similar"),
         new("/api/v1/items/{id}/match/candidates", s => $"/items/{s.MovieId}/match/candidates?query=matrix"),
         new("/api/v1/items/{id}/previews", s => $"/items/{s.MovieId}/previews"),
         new("/api/v1/libraries/{id}/unmatched", s => $"/libraries/{s.ShowLibraryId}/unmatched"),
@@ -33,6 +39,7 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
         new("/api/v1/people/{id}", s => $"/people/{s.PersonId}"),
         new("/api/v1/people/{id}/titles", s => $"/people/{s.PersonId}/titles"),
         new("/api/v1/users/me/history", s => "/users/me/history"),
+        new("/api/v1/users/me/blocks", s => "/users/me/blocks"),
         new("/api/v1/surprise", s => "/surprise?seed=7"),
         new("/api/v1/libraries/{id}/collections", s => $"/libraries/{s.MovieLibraryId}/collections"),
         new("/api/v1/libraries/{id}/people", s => $"/libraries/{s.MovieLibraryId}/people?query=kea"),
@@ -54,6 +61,9 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
         new("/api/v1/channels", s => "/channels"),
         new("/api/v1/channels/{id}", s => $"/channels/{s.ChannelId}"),
         new("/api/v1/guide", s => "/guide?from=" + Instant(EtagScene.Start) + "&to=" + Instant(EtagScene.Start.AddHours(6))),
+        new("/api/v1/views/root", s => "/views/root", View: true, Images: false),
+        new("/api/v1/views", s => "/views?route=" + Uri.EscapeDataString($"item/{s.MovieId}"), View: true),
+        new("/api/v1/views/sections/{sectionId}", s => "/views/sections/header?route=" + Uri.EscapeDataString($"item/{s.MovieId}"), View: true),
     ];
 
     /// <summary>Schema properties that carry a signed image URL (D17): item images, TMDB pass-through images, avatars, channel logos, preview frames.</summary>
@@ -64,7 +74,7 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
         ("PersonView", "photoUrl"), ("PersonHit", "photoUrl"), ("ItemCreditView", "photoUrl"), ("DiscoverCreditView", "photoUrl"),
         ("DiscoverEntry", "posterUrl"), ("DiscoverTitleView", "posterUrl"), ("DiscoverDetailsView", "posterUrl"), ("DiscoverDetailsView", "backdropUrl"),
         ("DiscoverImageView", "url"), ("DiscoverImageView", "thumbUrl"), ("MatchCandidate", "posterUrl"), ("RequestView", "posterUrl"),
-        ("PreviewsView", "urls"), ("SignedImage", "url"),
+        ("PreviewsView", "urls"), ("SignedImage", "url"), ("ViewImage", "url"), ("SectionData", "items"), ("SectionData", "item"),
     ];
 
     private static string Instant(DateTimeOffset value) =>
@@ -75,12 +85,14 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
     public async Task Every_image_list_revalidates_with_304_and_changes_its_etag_with_the_image_window(DatabaseKind kind)
     {
         await using var scene = await EtagScene.StartAsync(kind, postgres);
+        var catalogue = await RegisterFullCatalogueAsync(scene);
         var failures = new List<string>();
-        var first = new Dictionary<string, string>(StringComparer.Ordinal);
+        var first = new Dictionary<string, (string Etag, string? Catalogue)>(StringComparer.Ordinal);
         foreach (var row in Rows)
         {
             var url = row.Url(scene);
-            using var response = await scene.GetAsync(url);
+            var header = row.View ? catalogue : null;
+            using var response = await scene.GetAsync(url, catalogue: header);
             var body = await response.Content.ReadAsStringAsync(Ct);
             if (response.StatusCode != HttpStatusCode.OK)
             {
@@ -94,18 +106,19 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
             }
             if (response.Headers.CacheControl is not { Private: true, NoCache: true, NoStore: false, MaxAge: null, Public: false })
                 failures.Add($"{url}: Cache-Control {response.Headers.CacheControl}");
-            if (!body.Contains("?st=", StringComparison.Ordinal) && !body.Contains("&st=", StringComparison.Ordinal))
+            if (row.Images && !body.Contains("?st=", StringComparison.Ordinal) && !body.Contains("&st=", StringComparison.Ordinal))
                 failures.Add($"{url}: no signed image URL in {body}");
-            using var again = await scene.GetAsync(url, etag);
+            using var again = await scene.GetAsync(url, etag, header);
             if (again.StatusCode != HttpStatusCode.NotModified || again.Headers.ETag?.Tag != etag)
                 failures.Add($"{url}: revalidation gave {(int)again.StatusCode} with ETag {again.Headers.ETag?.Tag}, expected 304 with {etag}");
-            first[url] = etag;
+            if (row.Images)
+                first[url] = (etag, header);
         }
 
         scene.CrossImageWindow();
-        foreach (var (url, etag) in first)
+        foreach (var (url, (etag, header)) in first)
         {
-            using var response = await scene.GetAsync(url, etag);
+            using var response = await scene.GetAsync(url, etag, header);
             if (response.StatusCode != HttpStatusCode.OK || response.Headers.ETag?.Tag is not { } next || next == etag)
                 failures.Add($"{url}: after the window change {(int)response.StatusCode} with ETag {response.Headers.ETag?.Tag}, expected 200 with a new ETag");
         }
@@ -133,7 +146,9 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
                 expected.Add(path.Name);
         }
 
-        Assert.Equal(expected, new SortedSet<string>(Rows.Select(r => r.Path), StringComparer.Ordinal));
+        var rows = new SortedSet<string>(Rows.Select(r => r.Path), StringComparer.Ordinal);
+        Assert.True(expected.SetEquals(rows),
+            $"missing rows: {string.Join(", ", expected.Except(rows))}; rows without signed URL: {string.Join(", ", rows.Except(expected))}");
     }
 
     [Theory]
@@ -159,6 +174,15 @@ public sealed class ImageEtagCoverageTests(PostgresFixture postgres)
         using var none = await scene.GetAsync($"/surprise?libraryId={Guid.CreateVersion7()}&seed={seedA}", etagA);
         Assert.Equal(HttpStatusCode.NoContent, none.StatusCode);
         Assert.Null(none.Headers.ETag);
+    }
+
+    private static async Task<string> RegisterFullCatalogueAsync(EtagScene scene)
+    {
+        using var request = CatalogueSamples.Register(CatalogueSamples.Bytes(ViewTestKit.Body(KitCatalogue.Full)), TestAuth.Admin(scene.Host.AdminId));
+        using var response = await scene.Host.Client.SendAsync(request, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.IsSuccessStatusCode, text);
+        return JsonNode.Parse(text)!["hash"]!.GetValue<string>();
     }
 
     private static bool CarriesSignedUrl(string schema, JsonElement schemas, Dictionary<string, bool> memo, HashSet<string> visiting)

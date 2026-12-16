@@ -91,4 +91,9 @@ public static class ClientEventTypes
 
     /// <summary>The own notification switches changed (D155), other tabs and devices follow. Only the own user.</summary>
     public const string NotificationPrefs = "notification-prefs";
+
+    /// <summary>The own home shelves changed (VIEWS.md 8.2 <c>settings/sections</c>), other tabs and devices follow. Only the own user.</summary>
+    public const string HomeShelves = "home-shelves";
+    /// <summary>The own blocks changed (VIEWS.md 8.2): a user was blocked or unblocked. Only the own user.</summary>
+    public const string UserBlocks = "user-blocks";
 }

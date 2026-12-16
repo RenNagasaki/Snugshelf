@@ -1,3 +1,4 @@
+using Snugshelf.Server.Views.Catalogue;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,8 @@ namespace Snugshelf.IntegrationTests.Etags;
 /// One host on a fake clock with data behind every row of the ETag table in <c>src/Snugshelf.Server/Api/etags.CLAUDE.md</c>:
 /// a movie and a show with posters, a person with a TMDB photo, avatars for the admin and a second user, a play event,
 /// a collection, a playlist, a review, a recommendation, a request, a watchlist wish, a channel with a logo and two preview
-/// frames of the movie; TMDB is a <see cref="FakeWeb"/> that knows the trending list, the movie search, movie 603 and person 500.
+/// frames of the movie, a second movie the movie's TMDB recommendations name; TMDB is a <see cref="FakeWeb"/> that knows the
+/// trending list, the movie search, movie 603 with its recommendations and person 500.
 /// The show has no external id, so it is unmatched. The caller of every row is the admin.
 /// </summary>
 internal sealed class EtagScene : IAsyncDisposable
@@ -66,6 +68,7 @@ internal sealed class EtagScene : IAsyncDisposable
                 {"id": 603, "title": "The Matrix", "release_date": "1999-03-31", "poster_path": "/matrix.jpg", "backdrop_path": "/backdrop.jpg",
                  "images": {"backdrops": [{"file_path": "/b1.jpg", "width": 1920, "height": 1080}], "posters": []}}
                 """)
+            .Json("/3/movie/603/recommendations", """{"results": [{"id": 604, "media_type": "movie", "title": "The Matrix Reloaded"}]}""")
             .Json("/3/search/movie", """{"results": [{"id": 603, "title": "The Matrix", "release_date": "1999-03-31", "poster_path": "/matrix.jpg"}]}""")
             .Json("/3/person/500", """{"id": 500, "name": "Keanu Reeves", "biography": "An actor."}""")
             .Json("/3/person/500/combined_credits", """
@@ -96,12 +99,14 @@ internal sealed class EtagScene : IAsyncDisposable
         MovieLibraryId = movies.Id;
         ShowLibraryId = shows.Id;
         var movie = await Host.AddItemAsync(movies.Id, ItemKind.Movie, "The Matrix", file: Path.Combine(Host.Folder("movies"), "matrix.mkv"));
+        var reloaded = await Host.AddItemAsync(movies.Id, ItemKind.Movie, "The Matrix Reloaded");
         var show = await Host.AddItemAsync(shows.Id, ItemKind.Show, "Dark");
         var season = await Host.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", parentId: show.Id, index: 1);
         await Host.AddItemAsync(shows.Id, ItemKind.Episode, "Secrets", parentId: season.Id, index: 1, file: Path.Combine(Host.Folder("shows"), "dark.mkv"));
         MovieId = movie.Id;
         ShowId = show.Id;
         var friend = await Host.AddUserAsync();
+        var blocked = await Host.AddUserAsync();
         Assert.Equal(HttpStatusCode.OK, (await Host.SendAsync(HttpMethod.Put, $"/users/{friend}/libraries", new { libraryIds = new[] { movies.Id } })).StatusCode);
 
         var person = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", TmdbId = "500", ProfilePath = "/keanu.jpg" };
@@ -120,12 +125,15 @@ internal sealed class EtagScene : IAsyncDisposable
         {
             db.ItemImages.AddRange(
                 new ItemImage { ItemId = movie.Id, Kind = ImageKind.Poster, Path = "posters/matrix.jpg" },
+                new ItemImage { ItemId = reloaded.Id, Kind = ImageKind.Poster, Path = "posters/reloaded.jpg" },
                 new ItemImage { ItemId = show.Id, Kind = ImageKind.Poster, Path = "posters/dark.jpg" },
                 new ItemImage { ItemId = season.Id, Kind = ImageKind.Poster, Path = "posters/dark-s1.jpg" });
-            db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" });
+            db.ExternalIds.AddRange(
+                new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" },
+                new ExternalId { ItemId = reloaded.Id, Provider = "tmdb", Value = "604" });
             db.People.Add(person);
             db.Credits.Add(new Credit { ItemId = movie.Id, PersonId = person.Id, Kind = CreditKind.Actor, Order = 0 });
-            foreach (var user in db.Users.Where(u => u.Id == Host.AdminId || u.Id == friend))
+            foreach (var user in db.Users.Where(u => u.Id == Host.AdminId || u.Id == friend || u.Id == blocked))
                 user.AvatarFile = $"user-{user.Id:D}-0123abcd.webp";
             db.PlayEvents.Add(new PlayEvent { UserId = Host.AdminId, ItemId = movie.Id, PlayedAt = Start.AddHours(-1), Origin = PlayOrigin.Session });
             db.MediaRequests.Add(request);
@@ -154,13 +162,16 @@ internal sealed class EtagScene : IAsyncDisposable
         Assert.Equal(HttpStatusCode.OK, (await Host.SendAsync(HttpMethod.Put, $"/items/{movie.Id}/reviews/me", new { text = "Still great." })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Host.SendAsync(HttpMethod.Post, "/recommendations",
             new { itemId = movie.Id, userIds = new[] { Host.AdminId } }, userId: friend)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Host.SendAsync(HttpMethod.Put, $"/users/me/blocks/{blocked}", null)).StatusCode);
     }
 
-    /// <summary>GET as the admin with an optional <c>If-None-Match</c>.</summary>
-    public async Task<HttpResponseMessage> GetAsync(string url, string? ifNoneMatch = null)
+    /// <summary>GET as the admin with an optional <c>If-None-Match</c> and <c>Snugshelf-Catalogue</c>.</summary>
+    public async Task<HttpResponseMessage> GetAsync(string url, string? ifNoneMatch = null, string? catalogue = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1" + url);
         request.Headers.Authorization = TestAuth.Admin(Host.AdminId);
+        if (catalogue is not null)
+            request.Headers.Add(ClientCatalogueContext.HeaderName, catalogue);
         if (ifNoneMatch is not null)
             request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
         return await Host.Client.SendAsync(request, Ct);

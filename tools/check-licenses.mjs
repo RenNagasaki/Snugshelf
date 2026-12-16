@@ -41,6 +41,8 @@ try {
   const nugetFile = join(tmp, 'nuget.json');
   const nugetRun = run('dotnet', [
     'nuget-license', '-i', 'src/Snugshelf.Server/Snugshelf.Server.csproj', '-t',
+    // Packages whose nuspec carries no license (each also justified in exceptions.json).
+    '-override', 'tools/licenses/nuget-overrides.json',
     '-o', 'Json', '-fo', nugetFile,
   ]);
   if (nugetRun.status !== 0) {

@@ -51,23 +51,12 @@ public static class HomeEndpoints
     }
 
     private static async Task<Results<Ok<HomeView>, StatusCodeHttpResult, ProblemHttpResult>> Home(
-        HttpContext context, ClaimsPrincipal user, ItemService service, IEnumerable<IHomeHub> hubs, IDbContextFactory<SnugshelfDbContext> contexts,
-        TimeProvider time, IHomeSeedSource seeds, CancellationToken cancellationToken, int? seed = null, Guid? libraryId = null)
+        HttpContext context, ClaimsPrincipal user, ItemService service, HomeHubReader reader, IHomeSeedSource seeds, CancellationToken cancellationToken, int? seed = null, Guid? libraryId = null)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await service.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var home = new HomeContext(time.GetUtcNow(), HubLimit, seed ?? seeds.Next(), libraryId, Addons.Http.RequestLanguage.From(context.Request));
-        var results = new List<HomeHubResult>();
-        await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
-        {
-            foreach (var hub in hubs.OrderBy(h => h.Order))
-                results.AddRange(await hub.GetAsync(db, viewer, home, cancellationToken));
-        }
-        var cards = (await service.CardsAsync(viewer, [.. results.SelectMany(r => r.ItemIds)], cancellationToken)).ToDictionary(c => c.Id);
-        var view = new HomeView([.. results
-            .Select(r => new HomeHubView(r.Key, r.LibraryId, [.. r.ItemIds.Distinct().Where(cards.ContainsKey).Select(id => cards[id])], r.Mode, r.Title))
-            .Where(h => h.Items.Count > 0)]);
+        var view = await reader.ReadAsync(viewer, seed ?? seeds.Next(), libraryId, Addons.Http.RequestLanguage.From(context.Request), cancellationToken);
         return ImageEtag.OkOrNotModified(context, view).Result switch
         {
             Ok<HomeView> ok => ok,

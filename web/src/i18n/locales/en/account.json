@@ -73,6 +73,14 @@
       "playback": "Playback",
       "data": "Your data"
     },
-    "keepsNav": "Keep marks"
+    "keepsNav": "Keep marks",
+    "blocked": {
+      "title": "Blocked users",
+      "hint": "You see no reviews or recommendations from blocked users. They are not told.",
+      "empty": "You have not blocked anyone.",
+      "unblock": "Unblock",
+      "unblockLabel": "Unblock {{name}}"
+    },
+    "contact": "Admin contact:"
   }
 }
