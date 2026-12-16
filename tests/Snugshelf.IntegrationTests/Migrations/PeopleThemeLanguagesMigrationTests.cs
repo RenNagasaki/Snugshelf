@@ -31,11 +31,8 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
 
     private static readonly string[] DubColumns = ["DubFetchedAt", "Language", "OriginalLanguage", "WikidataId"];
 
-    private static Task<List<string>> ColumnsAsync(SnugshelfDbContext db, DatabaseKind kind, string table) => (kind == DatabaseKind.Sqlite
-            ? db.Database.SqlQueryRaw<string>("""SELECT "name" AS "Value" FROM pragma_table_info({0}) ORDER BY "name" """, table)
-            : db.Database.SqlQueryRaw<string>(
-                """SELECT column_name::text AS "Value" FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = {0} ORDER BY column_name""", table))
-        .ToListAsync(Ct);
+    private static Task<List<string>> ColumnsAsync(SnugshelfDbContext db, DatabaseKind kind, string table) =>
+        OldSchemaRows.ColumnsAsync(db, kind, table, Ct);
 
     private static async Task<string> PreviousMigrationAsync(SnugshelfDbContext db)
     {

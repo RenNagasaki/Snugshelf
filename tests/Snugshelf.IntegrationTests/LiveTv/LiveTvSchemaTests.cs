@@ -600,10 +600,11 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
             var before = migrations[migrations.FindIndex(m => m.EndsWith("_AddLiveTv", StringComparison.Ordinal)) - 1];
             await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
 
-            // Tables the migration does not change go through the model; the session row needs the old column set.
+            // Tables no later migration changed go through the model; Item and the session row need the old column set.
             db.Devices.Add(device);
             db.Libraries.Add(library);
-            db.Items.Add(movie);
+            await db.SaveChangesAsync(Ct);
+            await OldSchemaRows.InsertAsync(db, kind, [movie], Ct);
             db.MediaVersions.Add(version);
             await db.SaveChangesAsync(Ct);
 

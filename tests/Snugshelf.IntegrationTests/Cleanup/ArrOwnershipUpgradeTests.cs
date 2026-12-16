@@ -68,10 +68,11 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
             Assert.EndsWith("_AddChannelAudioPins", before, StringComparison.Ordinal);
             await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
 
-            // Tables the migration does not change go through the model; the library link needs the old column.
+            // Tables no later migration changed go through the model; the library link and Item need the old column set.
             db.ArrInstances.Add(radarr);
             db.Libraries.AddRange(linked, unlinked);
-            db.Items.AddRange(movies);
+            await db.SaveChangesAsync(Ct);
+            await OldSchemaRows.InsertAsync(db, kind, movies, Ct);
             db.CleanupCandidates.AddRange(executing, failed, deleted, trash, noLink, tooLong);
             await db.SaveChangesAsync(Ct);
             await db.Database.ExecuteSqlRawAsync("""UPDATE "Library" SET "ArrInstanceId" = {0} WHERE "Id" = {1}""", [radarr.Id, linked.Id], Ct);
