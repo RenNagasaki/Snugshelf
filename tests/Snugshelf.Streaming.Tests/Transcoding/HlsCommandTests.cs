@@ -85,6 +85,29 @@ public sealed class HlsCommandTests
         Assert.DoesNotContain("-af", args);
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Every_audio_output_drops_packets_before_source_time_zero(bool transcode, bool audioCopy)
+    {
+        var decision = (transcode ? Transcode : Remux) with { AudioCopy = audioCopy };
+        var args = HlsCommand.Build(Job(decision, transcode ? "libx264" : "copy")).ToList();
+
+        var bsf = args.IndexOf("-bsf:a");
+        Assert.Equal("noise=drop=lt(pts\\,0)", args[bsf + 1]);
+        Assert.Equal(1, args.Count(a => a == "-bsf:a"));
+        Assert.True(bsf > args.IndexOf("-c:a") && bsf < args.IndexOf("-f", args.IndexOf("-c:a")), "the filter belongs to the audio output options");
+    }
+
+    [Fact]
+    public void Without_audio_there_is_no_audio_filter()
+    {
+        var args = HlsCommand.Build(Job(Remux, "copy") with { AudioIndex = null }).ToList();
+
+        Assert.DoesNotContain("-bsf:a", args);
+    }
+
     [Fact]
     public void Copied_audio_has_neither_filter_nor_ac()
     {

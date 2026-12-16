@@ -277,6 +277,34 @@ public sealed class TranscodeTests(PostgresFixture postgres)
         Assert.Equal(durations.Take(far).Sum() + HlsCommand.TimestampOffset, firstVideo.Pts, 0.05);
     }
 
+    public static TheoryData<PlaybackMode, string> ModesAndContainers => new()
+    {
+        { PlaybackMode.Remux, "mkv" },
+        { PlaybackMode.Remux, "mp4" },
+        { PlaybackMode.Transcode, "mkv" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ModesAndContainers))]
+    public async Task The_first_fragment_starts_audio_no_earlier_than_video(PlaybackMode mode, string container)
+    {
+        // Pure FFmpeg behaviour, independent of the database provider. Without the priming filter audio started at 0.979.
+        var (host, admin) = await StartAsync(DatabaseKind.Sqlite, TestDoubles.UseMode(mode));
+        await using var _ = host;
+        var media = await PlaybackHarness.AddGeneratedMovieAsync(host, admin, new TestMediaSpec(Container: container, Seconds: 8), Ct);
+        var decided = await PlaybackHarness.DecideAsync(host, admin, media.ItemId, Ct);
+        Assert.Equal(mode, decided.Mode);
+        var hls = new HlsClient(host, decided);
+        await hls.SegmentsAsync(Ct);
+
+        var probe = await HlsProbe.WriteAsync(Path.Combine(host.Database.Root, "probe"),
+            [await hls.BytesAsync("init.mp4", Ct), await hls.BytesAsync("0.m4s", Ct)], Ct);
+        Assert.Equal("h264,video;aac,audio", await HlsProbe.StreamsAsync(probe, Ct));
+        var packets = await HlsProbe.PacketsAsync(probe, Ct);
+        Assert.Equal(HlsCommand.TimestampOffset, packets.Where(p => p.Stream == 0).Min(p => p.Pts), 3);
+        Assert.Equal(HlsCommand.TimestampOffset, packets.Where(p => p.Stream == 1).Min(p => p.Pts), 3);
+    }
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Transcode_delivers_playable_h264_aac_with_the_chosen_audio_and_reports_the_encoder(DatabaseKind kind)
