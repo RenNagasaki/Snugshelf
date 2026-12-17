@@ -153,6 +153,8 @@ interface PlayerProps {
   readonly loadHls?: HlsLoader;
   readonly onEnded?: () => void;
   readonly onViewMode?: (mode: ViewMode) => void;
+  /** "From start" (`?start=0`): start at 0 instead of `userState.positionTicks`. */
+  readonly fromStart?: boolean;
 }
 
 /**
@@ -162,12 +164,12 @@ interface PlayerProps {
  * `/system/info` (ohne Antwort 10). Bedienung über `PlayerControls` statt `controls`, Ansichten Seite, Browser-Vollbild
  * und Vollbild über `useViewMode`.
  */
-export function Player({ item, heading, next = null, queue = null, queueCard, loadHls = defaultLoadHls, onEnded, onViewMode }: PlayerProps) {
+export function Player({ item, heading, next = null, queue = null, queueCard, loadHls = defaultLoadHls, onEnded, onViewMode, fromStart = false }: PlayerProps) {
   const { t } = useTranslation();
   const info = useSystemInfo();
   if (info.isPending) return <p role="status">{t('player.status.starting')}</p>;
   const stallSeconds = Number(info.data?.stallSeconds ?? 10) || 10;
-  return <PlayerCore item={item} heading={heading} next={next} queue={queue} queueCard={queueCard} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} onViewMode={onViewMode} />;
+  return <PlayerCore item={item} heading={heading} next={next} queue={queue} queueCard={queueCard} loadHls={loadHls} stallSeconds={stallSeconds} onEnded={onEnded} onViewMode={onViewMode} fromStart={fromStart} />;
 }
 
 interface CoreProps {
@@ -180,13 +182,14 @@ interface CoreProps {
   readonly stallSeconds: number;
   readonly onEnded: (() => void) | undefined;
   readonly onViewMode: ((mode: ViewMode) => void) | undefined;
+  readonly fromStart: boolean;
 }
 
 // Unvollständige DTOs in Tests: `userState` kann fehlen.
-const resumeTicks = (item: ItemDetail) => Number((item as Partial<ItemDetail>).userState?.positionTicks ?? 0);
+const resumeTicks = (item: ItemDetail, fromStart: boolean) => (fromStart ? 0 : Number((item as Partial<ItemDetail>).userState?.positionTicks ?? 0));
 
 /** Stage, `<video>` and view stay mounted across items; everything below belongs to one item and resets on a change. */
-function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSeconds, onEnded, onViewMode }: CoreProps) {
+function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSeconds, onEnded, onViewMode, fromStart }: CoreProps) {
   const { t, i18n } = useTranslation();
   const { api, session, baseUrl } = useServices();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -205,9 +208,9 @@ function PlayerCore({ item, heading, next, queue, queueCard, loadHls, stallSecon
   const { mode, setMode } = useViewMode(stageRef, videoRef);
   const stage = useStageControls({ transport, mode, setMode, queueOpen, setQueueOpen });
   const itemId = item.id;
-  const [shown, setShown] = useState(() => ({ itemId, resume: resumeTicks(item) }));
+  const [shown, setShown] = useState(() => ({ itemId, resume: resumeTicks(item, fromStart) }));
   if (shown.itemId !== itemId) {
-    setShown({ itemId, resume: resumeTicks(item) });
+    setShown({ itemId, resume: resumeTicks(item, fromStart) });
     setView({ kind: 'starting' });
     setDecision(undefined);
     setQuality(null);

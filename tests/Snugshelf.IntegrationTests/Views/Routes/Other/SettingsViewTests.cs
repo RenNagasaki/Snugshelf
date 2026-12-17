@@ -16,7 +16,7 @@ namespace Snugshelf.IntegrationTests.Views.Routes.Other;
 public sealed class SettingsViewTests(PostgresFixture postgres)
 {
     private static readonly string[] Tabs =
-        ["account", "sections", "playback", "languages", "notifications", "appearance", "home", "sidebar", "devices", "api-keys", "self-import", "blocked", "export"];
+        ["account", "sections", "playback", "languages", "notifications", "appearance", "home", "sidebar", "devices", "api-keys", "self-import", "youtube", "blocked", "export"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

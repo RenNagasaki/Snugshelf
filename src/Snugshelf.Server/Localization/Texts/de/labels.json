@@ -38,8 +38,6 @@
   "labels.status.failed_generic": "Senden hat nicht geklappt. Ein Admin schaut es sich an.",
   "labels.unknown_title": "Ein Titel",
   "labels.unknown_sender": "Jemand",
-  "labels.unavailable": "Nicht verfügbar",
-  "labels.feed_failing": "Feed nicht erreichbar",
   "labels.device.current": "Dieses Gerät",
   "labels.device.last_seen": "Zuletzt gesehen {when}",
   "labels.device.revoked": "Widerrufen {when}",
@@ -51,6 +49,7 @@
   "labels.text.episode_on_shelf": "{show}: Staffel {season}, Folge {episode} steht jetzt im Regal.",
   "labels.text.episode_aired": "{show}: Staffel {season}, Folge {episode} ist erschienen.",
   "labels.text.youtube_video": "Neues Video von {channel}: {title}",
+  "labels.text.youtube_video_generic": "Neues Video von einem abonnierten Kanal",
   "labels.text.recommendation": "{from} empfiehlt dir {title}.",
   "labels.text.other": "{title}"
 }

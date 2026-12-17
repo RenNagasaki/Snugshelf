@@ -20,6 +20,24 @@
 .item-poster .media {
   box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
 }
+/* Progress and season/episode of the play target below the poster (Feedback J scope 9), on the dark hero surface. */
+.item-poster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+progress.item-poster-progress {
+  width: 100%;
+  background: var(--hero-track);
+}
+progress.item-poster-progress::-webkit-progress-bar {
+  background: var(--hero-track);
+}
+.item-play-target {
+  margin: 0;
+  color: var(--on-hero-2);
+  font-weight: 600;
+}
 .item-main {
   flex: 1 1 20rem;
   min-width: 0;

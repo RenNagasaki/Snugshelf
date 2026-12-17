@@ -1,8 +1,106 @@
-.surprise-filters {
-  margin-block-end: var(--space-3);
+/* "Überrasch mich" as a tile (Feedback J): wider than tall, taller than one row, never the full width. */
+.surprise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'text controls'
+    'chips chips'
+    'status status';
+  align-content: start;
+  gap: var(--space-3) var(--space-4);
+  box-sizing: border-box;
+  width: min(36rem, 90%);
+  min-height: 10rem;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
-button.surprise-go.icon-button {
+.surprise-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.surprise-text > h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.surprise-hint {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+
+.surprise-controls {
+  grid-area: controls;
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  align-self: start;
+}
+
+button.surprise-button.icon-button {
   border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.surprise-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 20;
+  width: min(24rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.surprise-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.surprise-fields .grid-field > select {
+  width: 100%;
+}
+
+.surprise-fields .grid-check {
+  grid-column: 1 / -1;
+}
+
+.surprise-chips {
+  grid-area: chips;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.surprise-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding-left: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: var(--fs-small);
+}
+
+.surprise-status,
+.surprise > .error {
+  grid-area: status;
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .surprise-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,44 +1,67 @@
 {
+  "nav": {
+    "youTubeAccount": "YouTube account"
+  },
   "youtube": {
     "library": {
       "title": "YouTube",
-      "lead": "New videos from the channels you follow. Snugshelf checks their feeds every 30 minutes."
+      "lead": "Your subscriptions, new videos and your playlists from your linked YouTube account."
     },
-    "follow": {
-      "title": "Follow channels",
-      "label": "Channels to follow",
-      "hintWithHandles": "One per line: a channel link (https://www.youtube.com/channel/UC… or https://www.youtube.com/@name), a channel ID (UC…) or a handle (@name).",
-      "hintIdsOnly": "One per line: a channel link https://www.youtube.com/channel/UC… or a channel ID (UC…). Handles (@name) need a YouTube API key, which an admin can store under Integrations.",
-      "tooMany": "At most {{max}} channels at once.",
-      "submit": "Follow",
-      "followed_one": "You now follow {{count}} channel.",
-      "followed_other": "You now follow {{count}} channels.",
-      "failures": "Channels that could not be followed",
-      "failed": "This channel could not be followed."
+    "link": {
+      "title": "Link YouTube account",
+      "text": "Link your YouTube account to see your subscriptions, new videos and your playlists here.",
+      "relinkTitle": "Link YouTube account again",
+      "relinkText": "The link to YouTube no longer works. Link your account again.",
+      "notAvailableTitle": "YouTube is not set up yet",
+      "notAvailableText": "An admin has to add a Google OAuth client under Integrations."
     },
-    "import": {
-      "start": "Import from YouTube",
-      "title": "Your YouTube subscriptions",
-      "choose_one": "{{count}} channel you do not follow here yet",
-      "choose_other": "{{count}} channels you do not follow here yet",
-      "nothingNew": "You already follow all of your subscriptions here.",
-      "otherLibrary": "This list belongs to another YouTube shelf.",
-      "follow_one": "Follow {{count}} channel",
-      "follow_other": "Follow {{count}} channels",
-      "discard": "Discard",
-      "done": "Done"
+    "account": {
+      "title": "YouTube account",
+      "lead": "With the link Snugshelf only reads: your subscriptions, your playlists and the videos in them. It changes nothing in your YouTube account.",
+      "link": "Link YouTube account",
+      "relink": "Link again",
+      "unlink": "Unlink",
+      "unlinkQuestion": "Unlink? Snugshelf deletes your bell settings, your watched states and your YouTube notifications and revokes its access at Google.",
+      "none": "No YouTube account linked.",
+      "active": "Linked to {{channel}}.",
+      "activeNoChannel": "Linked (the account has no channel of its own).",
+      "needsRelink": "The link has to be renewed.",
+      "permissions": "Manage access in your Google account",
+      "reasons": {
+        "grant_revoked": "Access was revoked at Google or has expired.",
+        "client_invalid": "Google refuses this server's OAuth client.",
+        "client_unauthorized": "This server's OAuth client may no longer use this access.",
+        "token_unreadable": "The stored access can no longer be read.",
+        "client_changed": "An admin changed the Google OAuth client.",
+        "oauth_not_configured": "An admin removed the Google OAuth client."
+      }
     },
     "channels": {
-      "title": "Channels",
-      "none": "You do not follow any channel here yet.",
-      "failing": "Feed unreachable",
-      "unfollow": "Unfollow {{name}}"
+      "title": "Subscriptions",
+      "none": "Your YouTube account has no subscriptions.",
+      "truncated": "You have more subscriptions than Snugshelf reads at once. It shows the first 2000.",
+      "bell": "Bell for {{name}}"
+    },
+    "channel": {
+      "title": "Channel",
+      "uploads": "Videos",
+      "empty": "This channel has no videos."
+    },
+    "playlists": {
+      "title": "Playlists",
+      "none": "You have no playlists on YouTube.",
+      "count_one": "{{count}} video",
+      "count_other": "{{count}} videos"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "empty": "This playlist has no playable videos.",
+      "truncated": "The playlist is longer than Snugshelf reads at once. It shows the first 1000 videos."
     },
     "feed": {
-      "title": "Latest videos",
-      "titleFor": "Latest videos from {{name}}",
-      "empty": "No videos yet.",
-      "unavailable": "Unavailable",
+      "title": "New videos",
+      "empty": "No new videos.",
+      "partial": "Not all subscriptions have been read yet. Reload the page in a moment.",
       "watched": "Watched",
       "markWatched": "Mark {{title}} as watched",
       "markUnwatched": "Watched: {{title}} – mark as unwatched",
@@ -49,32 +72,44 @@
       "frame": "YouTube player: {{title}}",
       "back": "Back to {{name}}",
       "openOnYouTube": "Open on YouTube",
+      "next": {
+        "title": "Up next: {{title}}",
+        "countdown_one": "Starts in {{count}} second.",
+        "countdown_other": "Starts in {{count}} seconds.",
+        "now": "Now",
+        "cancel": "Cancel"
+      },
       "failures": {
         "unavailable": "This video was removed or made private.",
-        "embedBlocked": "The channel does not allow playing this video outside YouTube.",
+        "embedBlocked": "The channel does not allow this video outside YouTube.",
         "failed": "The YouTube player could not play this video."
       }
     }
   },
   "errors": {
     "youtube": {
-      "channel_invalid": "This is not a channel link, channel ID or handle. Use https://www.youtube.com/channel/UC…, UC… or @name.",
-      "handle_needs_key": "Handles (@name) only work with a YouTube API key. Use the channel link with UC… or ask an admin to store a key under Integrations.",
-      "channel_not_found": "YouTube does not know this channel.",
-      "unreachable": "YouTube could not be reached. Try again later.",
-      "api_key_rejected": "YouTube rejected the stored API key. An admin can check it under Integrations.",
-      "follow_limit": "You follow the most channels allowed in this shelf. Unfollow one first.",
-      "not_following": "You do not follow this channel here.",
-      "video_not_found": "This video is not in your feed.",
-      "state_invalid": "The position could not be stored.",
+      "not_linked": "Link your YouTube account first.",
+      "needs_relink": "The link to YouTube no longer works. Link your account again.",
+      "busy": "Your YouTube link is being changed right now. Try again in a moment.",
+      "quota_exceeded": "This server's daily YouTube quota is used up. It resets at midnight Pacific Time.",
+      "unreachable": "YouTube is not answering right now. Try again later.",
+      "not_subscribed": "You are not subscribed to this channel.",
+      "playlist_not_found": "Your YouTube account has no such playlist.",
+      "video_not_found": "YouTube does not know this video.",
+      "source_invalid": "Snugshelf does not know this list.",
+      "source_not_found": "The list you opened the video from no longer exists.",
+      "state_invalid": "The position could not be saved.",
       "cursor_invalid": "The list could not be continued. Reload the page.",
-      "settings_invalid": "A value contains spaces or is too long. Copy it again from the Google Cloud console.",
-      "oauth_not_configured": "Importing needs a Google OAuth client. An admin can store it under Integrations.",
-      "oauth_state_invalid": "The sign-in with Google expired or did not start here. Start the import again.",
-      "oauth_denied": "The sign-in with Google was cancelled. Nothing was imported.",
-      "oauth_failed": "Google did not hand out the subscriptions. Start the import again.",
-      "import_not_found": "This subscription list expired or was already used. Start the import again.",
-      "feed_failed": "The feed of a YouTube channel failed three times in a row (removed channel or YouTube changed the feed)."
+      "settings_invalid": "A value contains spaces or is too long. Copy it again from the Google Cloud Console.",
+      "oauth_not_configured": "Linking needs a Google OAuth client. An admin can add it under Integrations.",
+      "oauth_state_invalid": "The Google sign-in expired or was not started here. Link your account again.",
+      "oauth_denied": "The Google sign-in was cancelled. Your account is not linked.",
+      "oauth_failed": "Google did not grant access. Link your account again.",
+      "grant_revoked": "Access was revoked at Google or has expired.",
+      "client_invalid": "Google refuses this server's OAuth client.",
+      "client_unauthorized": "This server's OAuth client may no longer use this access.",
+      "token_unreadable": "The stored access can no longer be read.",
+      "client_changed": "An admin changed the Google OAuth client."
     }
   }
 }

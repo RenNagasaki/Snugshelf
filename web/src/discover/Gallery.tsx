@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { IconButton } from '../ui/IconButton';
 import { imageUrl } from '../ui/items';
 import type { DiscoverImage } from './discover';
+import { useModalDialog } from '../ui/useModalDialog';
 
 /**
  * Backdrops and posters of a Discover title (D149): a row that scrolls by CSS alone, a click opens the large view in a
@@ -73,18 +74,8 @@ function Lightbox({
 }) {
   const { t } = useTranslation();
   const { baseUrl } = useServices();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog } = useModalDialog();
   const headingId = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    // jsdom has no showModal.
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
   const count = images.length;
   const step = (delta: number) => {
     onIndex((index + delta + count) % count);

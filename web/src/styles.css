@@ -135,6 +135,15 @@ body {
   margin: 0;
 }
 
+/* Set by ui/useModalDialog while a modal dialog is open; separate from the player's player-window-open. */
+:root.modal-open {
+  overflow: hidden;
+}
+
+dialog {
+  overscroll-behavior: contain;
+}
+
 /* `hidden` schlägt jede eigene display-Regel (Profilmenü, Dialoge). */
 [hidden] {
   display: none !important;
@@ -989,6 +998,15 @@ fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  align-items: center;
+}
+
+/* Icon and text buttons of an action row share one centre line. */
+.actions button,
+.confirm button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .confirm {

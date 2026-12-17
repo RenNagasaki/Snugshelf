@@ -46,7 +46,10 @@ public sealed class HomeViewTests(PostgresFixture postgres)
         var featured = Section(full, "featured");
         Assert.Equal("hero", featured["block"]!["type"]!.GetValue<string>());
         Assert.Equal(["item", "home-carousel", "home-shelves", "user-blocks", "user-language"], featured["staleOn"]!.AsArray().Select(s => s!.GetValue<string>()));
-        var surprise = Section(full, "surprise")["block"]!["children"]![1]!;
+        var surpriseSection = Section(full, "surprise");
+        Assert.Equal("Überrasch mich", surpriseSection["title"]!.GetValue<string>());
+        Assert.Equal("Ein zufälliger Titel aus deinen Regalen", surpriseSection["block"]!["children"]![0]!["props"]!["text"]!.GetValue<string>());
+        var surprise = surpriseSection["block"]!["children"]![1]!;
         Assert.Equal("surprise?seed=7", surprise["action"]!["route"]!.GetValue<string>());
         Assert.Equal("Überrasch mich", surprise["props"]!["label"]!.GetValue<string>());
         Assert.Equal("search", full["toolbar"]![0]!["action"]!["route"]!.GetValue<string>());
@@ -55,6 +58,7 @@ public sealed class HomeViewTests(PostgresFixture postgres)
 
         var english = await scene.Kit.GetAsync("home?seed=7", KitCatalogue.Full, scene.User, "en");
         Assert.Equal("Fresh on the shelf in Filme", Section(english, $"recently-added-{scene.MoviesId}")["title"]!.GetValue<string>());
+        Assert.Equal("A random title from your shelves", Section(english, "surprise")["block"]!["children"]![0]!["props"]!["text"]!.GetValue<string>());
     }
 
     [Theory]

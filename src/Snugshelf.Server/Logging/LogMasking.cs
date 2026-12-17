@@ -33,8 +33,8 @@ public static partial class LogMasking
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OAuthQuery();
 
-    // Google API keys (AIza + 35), OAuth client secrets (GOCSPX-) and access tokens (ya29.).
-    [GeneratedRegex(@"AIza[0-9A-Za-z_-]{35}|GOCSPX-[0-9A-Za-z_-]+|ya29\.[0-9A-Za-z._-]+", RegexOptions.CultureInvariant)]
+    // Google API keys (AIza + 35), OAuth client secrets (GOCSPX-), access tokens (ya29.) and refresh tokens (1//).
+    [GeneratedRegex(@"AIza[0-9A-Za-z_-]{35}|GOCSPX-[0-9A-Za-z_-]+|ya29\.[0-9A-Za-z._-]+|(?<![0-9A-Za-z/:])1//[0-9A-Za-z_-]+", RegexOptions.CultureInvariant)]
     private static partial Regex GoogleSecret();
 
     // ?st=…, &token=…, auch URL-kodiert als %3F/%26 und in beliebiger Groß-/Kleinschreibung.

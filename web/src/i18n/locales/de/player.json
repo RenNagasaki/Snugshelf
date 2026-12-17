@@ -43,6 +43,8 @@
   },
   "player": {
     "play": "Abspielen",
+    "resume": "Fortsetzen",
+    "fromStart": "Von vorn",
     "title": "Wiedergabe: {{title}}",
     "back": "Zurück zu den Details",
     "video": "Video: {{title}}",

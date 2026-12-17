@@ -123,7 +123,7 @@ public sealed class SecurityHeaderTests
     }
 
     /// <summary>
-    /// YouTube library (D155 (i)): the player frame and <c>https://i.ytimg.com</c> images only while one exists, with or
+    /// YouTube library (D155 (i)): the player frame and video and channel images (<c>i.ytimg.com</c>, <c>yt3.ggpht.com</c>, <c>yt3.googleusercontent.com</c>) only while one exists, with or
     /// without trailers; never an external script source.
     /// </summary>
     [Theory]
@@ -136,7 +136,7 @@ public sealed class SecurityHeaderTests
         var directives = Directives(SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary));
 
         Assert.Equal(frame ? [YouTube] : null, directives.GetValueOrDefault("frame-src"));
-        Assert.Equal(thumbnails ? ["'self'", "data:", "blob:", "https://i.ytimg.com"] : ["'self'", "data:", "blob:"], directives["img-src"]);
+        Assert.Equal(thumbnails ? ["'self'", "data:", "blob:", "https://i.ytimg.com", "https://yt3.ggpht.com", "https://yt3.googleusercontent.com"] : ["'self'", "data:", "blob:"], directives["img-src"]);
         Assert.Equal(["'self'", "'wasm-unsafe-eval'"], directives["script-src"]);
         Assert.Equal(["'self'"], directives["connect-src"]);
         Assert.Equal(["'none'"], directives["frame-ancestors"]);

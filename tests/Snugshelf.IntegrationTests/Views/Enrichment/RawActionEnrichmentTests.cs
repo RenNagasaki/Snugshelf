@@ -246,13 +246,12 @@ public sealed class RawActionEnrichmentTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task YouTube_videos_offer_the_watched_toggle_raw_and_through_a_document_source(DatabaseKind kind)
     {
-        var fake = new FakeYouTube();
+        var fake = new FakeYouTube { Subscriptions = [new(YouTubeHosts.ChannelA, "Kochkanal", ViewScene.Start.AddYears(-1))] };
         fake.Feed(YouTubeHosts.ChannelA, "Kochkanal", null, ("vidAAAAAAA1", "Pasta", ViewScene.Start.AddHours(-3)));
-        await using var scene = await ViewScene.StartAsync(kind, postgres,
-            s => s.AddHttpClient(YouTubeApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => fake));
+        await using var scene = await ViewScene.StartAsync(kind, postgres, s => YouTubeHosts.Configure(s, fake));
         var library = (await YouTubeHosts.CreateLibraryAsync(scene.Host)).Id;
-        await YouTubeHosts.FollowAsync(scene.Host, scene.Host.AdminId, library, YouTubeHosts.ChannelA);
-        await YouTubeHosts.FetchFeedsAsync(scene.Host);
+        await YouTubeHosts.ConfigureClientAsync(scene.Host);
+        await YouTubeHosts.SeedLinkAsync(scene.Host, scene.Host.AdminId, ViewScene.Start.AddDays(-1));
         var (client, auth, full) = (scene.Host.Client, scene.Admin.Auth, scene.Kit.Hash(KitCatalogue.Full));
 
         var feed = await JsonAsync(await SendAsync(client, HttpMethod.Get, $"/youtube/libraries/{library}/videos", auth, full, "de"));

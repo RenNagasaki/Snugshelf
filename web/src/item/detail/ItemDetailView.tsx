@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BackLink } from '../../detail/BackLink';
 import { DetailLayout, type DetailFact } from '../../detail/DetailLayout';
 import { tmdbRatingFact } from '../../detail/facts';
+import { ProgressBar } from '../../ui/blocks';
 import { Image } from '../../ui/Image';
 import { ItemThemeMusic } from '../../ui/ThemeMusic';
 import { useItemDetail } from '../../ui/itemDetail';
@@ -11,6 +12,7 @@ import { itemSlotProps } from '../slots';
 import { EpisodeList, SeasonPicker } from './Episodes';
 import { useItemExtras } from './extras';
 import { episodeCode, formatResolution, formatRuntime, imageOf, listOf } from './format';
+import { targetCaption, targetPercent, usePlayTarget } from './playTarget';
 
 /** Ein Eltern-Item für die Brotkrumen (dieselbe Abfrage wie seine Detailseite). */
 const useParent = useItemDetail;
@@ -80,6 +82,27 @@ function Versions({ item }: { readonly item: ItemDetail }) {
 }
 
 /**
+ * Poster column of the hero: the poster, below it the progress of the play target and, for a show or season, its season
+ * and episode (Feedback J scope 9). Without poster and target information nothing.
+ */
+function PosterColumn({ item }: { readonly item: ItemDetail }) {
+  const { t } = useTranslation();
+  const target = usePlayTarget(item.id).data;
+  const poster = imageOf(item.images, 'poster') ?? (item.kind === 'episode' ? imageOf(item.images, 'thumb') : null);
+  const percent = target === undefined ? null : targetPercent(target);
+  const caption = target === undefined ? null : targetCaption(t, item.kind, target);
+  if (poster === null && percent === null && caption === null) return null;
+  const wide = poster?.kind === 'thumb';
+  return (
+    <div className={wide ? 'item-poster item-poster-wide' : 'item-poster'}>
+      {poster !== null && <Image image={poster} alt={t('item.posterOf', { title: item.title })} ratio={wide ? 'thumb' : 'poster'} sizes="12rem" />}
+      {percent !== null && <ProgressBar className="item-poster-progress" percent={percent} label={t('cards.progress', { percent })} />}
+      {caption !== null && <p className="item-play-target">{caption}</p>}
+    </div>
+  );
+}
+
+/**
  * Detailseite eines Items auf dem gemeinsamen Layout (D155 (11), `detail/DetailLayout`): Film und Serie mit Rücklink,
  * Trailern, Bildern und TMDB-Bewertung aus `GET /items/{id}/extras`; Serien mit Staffel-Auswahl, Staffeln mit
  * Episodenliste, Staffel und Folge mit Brotkrumen; dazu Versionen, Titelmusik und die Slots der Seite.
@@ -89,7 +112,6 @@ export function ItemDetailView({ item }: { readonly item: ItemDetail }) {
   const extras = useItemExtras(item).data;
   const topLevel = item.kind === 'movie' || item.kind === 'show';
   const backdrop = imageOf(item.images, 'backdrop');
-  const poster = imageOf(item.images, 'poster') ?? (item.kind === 'episode' ? imageOf(item.images, 'thumb') : null);
   const credits = listOf(item.credits);
 
   const facts: DetailFact[] = [];
@@ -112,13 +134,7 @@ export function ItemDetailView({ item }: { readonly item: ItemDetail }) {
       nav={topLevel ? <BackLink fallback={{ to: '/library/$id', libraryId: item.libraryId }} /> : <Breadcrumbs item={item} />}
       backdrop={backdrop ?? imageOf(item.images, 'poster')}
       extras={<ItemThemeMusic url={item.themeUrl} />}
-      poster={
-        poster !== null && (
-          <div className={poster.kind === 'thumb' ? 'item-poster item-poster-wide' : 'item-poster'}>
-            <Image image={poster} alt={t('item.posterOf', { title: item.title })} ratio={poster.kind === 'thumb' ? 'thumb' : 'poster'} sizes="12rem" />
-          </div>
-        )
-      }
+      poster={<PosterColumn item={item} />}
       eyebrow={t(`item.kinds.${item.kind}`)}
       title={item.title}
       originalTitle={item.originalTitle}

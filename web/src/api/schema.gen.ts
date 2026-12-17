@@ -1970,7 +1970,7 @@ export interface paths {
         };
         /**
          * What Play starts (D122): a movie or episode itself, for a show or season the first unwatched episode with a file (specials only without other episodes), all watched = the first again.
-         * @description 404 item.not_found. 409 item.nothing_to_play: no visible episode or file.
+         * @description seasonId, seasonNumber and episodeNumber describe an episode target. resume = positionTicks > 0 and not watched; progress = positionTicks / (runtimeSeconds * 10^7) clamped to 0..1, none without resume. openSeasonId (show only): season of the last played visible episode, else the target's season, else the first season in getItemChildren order (season 0 only when it is the only one). 404 item.not_found. 409 item.nothing_to_play: no visible episode or file; for a show the problem carries openSeasonId.
          */
         get: operations["getPlayTarget"];
         put?: never;
@@ -4222,13 +4222,71 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Google OAuth client id, whether a client secret and a YouTube Data API key are stored (never their values), and the redirect URI to register for the client (scheme and host of this request plus Http:BaseUrl; Google accepts only https except for localhost). */
+        /** Google OAuth client id, whether a client secret is stored (never its value), and the redirect URI to register for the client (scheme and host of this request plus Http:BaseUrl; Google accepts only https except for localhost). */
         get: operations["getYouTubeSettings"];
         /**
-         * Store the OAuth client and the Data API key. Per field: missing or null keeps the stored value, an empty string removes it. Secret and key are write-only and encrypted; GET /server-settings never returns them. With client id and secret users can import their subscriptions once; with the key they can follow by @handle.
-         * @description 400 youtube.settings_invalid: whitespace or control characters, client id over 300 or secret/key over 500 characters.
+         * Store the OAuth client users link their YouTube account with. Per field: missing or null keeps the stored value, an empty string removes it. The secret is write-only and encrypted. Changing the client id marks every link needs-relink (youtube.client_changed), removing it (youtube.oauth_not_configured).
+         * @description 400 youtube.settings_invalid: whitespace or control characters, client id over 300 or secret over 500 characters.
          */
         put: operations["setYouTubeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's YouTube account link: linkAvailable (an OAuth client is stored), state none, active or needs-relink, reason of needs-relink (youtube.grant_revoked, youtube.client_invalid, youtube.client_unauthorized, youtube.token_unreadable, youtube.client_changed, youtube.oauth_not_configured), the own channel title and when it was linked. */
+        get: operations["getYouTubeAccount"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove the caller's link with its bells, seen videos, watched states and YouTube notifications, and revoke the token at Google (a failed revoke still removes the link).
+         * @description 404 youtube.not_linked. 409 youtube.busy: the link is being changed; try again.
+         */
+        delete: operations["unlinkYouTubeAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/account/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking (or relinking) the caller's YouTube account: returns the Google consent URL (scope youtube.readonly, offline access, PKCE, state valid 10 minutes). Google then calls the callback, which redirects to /account/youtube of the WebUI (?linkError=<code> on failure).
+         * @description 409 youtube.oauth_not_configured: no OAuth client stored.
+         */
+        post: operations["startYouTubeAccountLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Redirect target of the Google consent (anonymous). Takes the state once, exchanges the code for a refresh token, stores the link and redirects (302) to /account/youtube; failures redirect with linkError (youtube.oauth_state_invalid, youtube.oauth_denied, youtube.oauth_failed, youtube.oauth_not_configured, youtube.busy). */
+        get: operations["youTubeOAuthCallback"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4244,7 +4302,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A YouTube library the caller can see: name, handlesSupported (a Data API key is stored) and importAvailable (an OAuth client is stored).
+         * A YouTube library the caller can see: name, linkAvailable and the caller's link state, reason and channel title.
          * @description 404 library.not_found: unknown, not a YouTube library, being deleted or without access.
          */
         get: operations["getYouTubeLibrary"];
@@ -4263,21 +4321,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The channels the caller follows in this library, by title. feedFailing: the last three feed fetches failed. */
-        get: operations["listYouTubeChannels"];
-        put?: never;
         /**
-         * Follow 1 to 100 channels: https://www.youtube.com/channel/UC..., UC... or (only with the stored Data API key) @handle and https://www.youtube.com/@handle. One result per input: channel, or code youtube.channel_invalid, youtube.handle_needs_key, youtube.channel_not_found, youtube.unreachable, youtube.api_key_rejected or youtube.follow_limit (at most 2000 per library). Following again is no error. A channel new to the server is fetched once; its current videos notify nobody.
-         * @description 400 youtube.channel_invalid: no list or more than 100 entries. 404 library.not_found.
+         * The caller's YouTube subscriptions by title with bell (false = notifications of this channel muted in Snugshelf). truncated: the account has more than 2,000 subscriptions; the rest is not shown.
+         * @description 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
          */
-        post: operations["followYouTubeChannels"];
+        get: operations["listYouTubeSubscriptions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/youtube/libraries/{libraryId}/channels/{channelId}": {
+    "/api/v1/youtube/libraries/{libraryId}/channels/{channelId}/bell": {
         parameters: {
             query?: never;
             header?: never;
@@ -4285,13 +4342,33 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Switch the notifications of one subscribed channel on or off (body { "on": bool }); YouTube itself is not changed.
+         * @description 400 youtube.state_invalid: no body. 404 youtube.not_subscribed: the linked account does not subscribe to the channel. 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
+         */
+        put: operations["setYouTubeChannelBell"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/channels/{channelId}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page (up to 50) of a subscribed channel's uploads, newest first, with the caller's state. page = nextPage of the previous answer.
+         * @description 404 youtube.not_subscribed. 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
+         */
+        get: operations["listYouTubeChannelUploads"];
         put?: never;
         post?: never;
-        /**
-         * Stop following a channel (by its UC... id) in this library; the caller's notifications of its videos in this library go too.
-         * @description 404 youtube.not_following or library.not_found.
-         */
-        delete: operations["unfollowYouTubeChannel"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4305,10 +4382,50 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Videos of the followed channels (channel = one UC... id), newest first, with the caller's watched flag and position. before = nextBefore of the previous page, limit 1 to 100 (default 30). Videos the feed has not listed for 30 days are deleted.
-         * @description 400 youtube.cursor_invalid: before is not a cursor of this list or limit is out of range.
+         * New videos of all subscriptions from the channels' feeds (about the last 15 per channel), newest first, with the caller's watched flag and position. before = nextBefore of the previous page, limit 1 to 100 (default 30). partial: some feeds are not read yet; ask again.
+         * @description 400 youtube.cursor_invalid: before is not a cursor of this list or limit is out of range. 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
          */
         get: operations["listYouTubeVideos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own YouTube playlists. truncated: more than 500.
+         * @description 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
+         */
+        get: operations["listYouTubePlaylists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/playlists/{playlistId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An own playlist with its playable entries in order (private and deleted entries skipped, position counts the kept ones) and the caller's state. truncated: more than 1,000 entries.
+         * @description 404 youtube.playlist_not_found: not a playlist of the linked account. 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
+         */
+        get: operations["getYouTubePlaylist"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4325,10 +4442,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One video of a followed channel with the caller's state.
-         * @description 404 youtube.video_not_found: unknown, deleted or of a channel the caller does not follow here.
+         * One video of a subscribed channel, or with from=playlist:<id> an entry of that own playlist (position picks the entry when the video is in it twice), with the caller's state.
+         * @description 400 youtube.source_invalid: from is not feed, channel:<id> or playlist:<id>. 404 youtube.video_not_found: unknown, removed or not reachable for the caller. 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
          */
         get: operations["getYouTubeVideo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/youtube/libraries/{libraryId}/videos/{videoId}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The video to play after this one: from=feed or channel:<id> the next older one not watched, from=playlist:<id> the next position (position = the current entry's). 204: end of the list or the video is not in it.
+         * @description 400 youtube.source_invalid. 404 youtube.source_not_found: the channel is not subscribed or the playlist not own. 409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). 409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.
+         */
+        get: operations["getNextYouTubeVideo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4347,89 +4484,9 @@ export interface paths {
         get?: never;
         /**
          * Set watched (true = watched now, false = not watched) and/or the position in seconds (0 to 604800). Missing fields stay. Clients mark watched at 90 % of the duration.
-         * @description 400 youtube.state_invalid: neither field or the position out of range. 404 youtube.video_not_found.
+         * @description 400 youtube.state_invalid: neither field or the position out of range. 404 youtube.video_not_found: not a video id. 409 youtube.not_linked.
          */
         put: operations["setYouTubeVideoState"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/youtube/libraries/{libraryId}/videos/{videoId}/unavailable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report that the embedded player says the video is removed or private (player error 100); the feed then lists it as unavailable.
-         * @description 404 youtube.video_not_found.
-         */
-        post: operations["markYouTubeVideoUnavailable"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/youtube/oauth/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Start the one-time subscription import: returns the Google sign-in URL (scope youtube.readonly, PKCE, state valid 10 minutes). After the sign-in Google calls the callback, which redirects to /youtube/{libraryId}?import=<id> of the WebUI (or ?importError=<code>).
-         * @description 404 library.not_found. 409 youtube.oauth_not_configured: no OAuth client stored.
-         */
-        get: operations["startYouTubeOAuth"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/youtube/oauth/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Redirect target of the Google sign-in (anonymous). Takes the state once, exchanges the code, reads the subscriptions, discards the token and redirects (302) to the library page with a one-time import id valid 10 minutes; errors redirect with importError (youtube.oauth_denied, youtube.oauth_failed, youtube.oauth_not_configured).
-         * @description 400 youtube.oauth_state_invalid: unknown, used or expired state.
-         */
-        get: operations["youTubeOAuthCallback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/youtube/oauth/import/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The subscription list of a finished sign-in, once and only for the user who started it. Follow the chosen channels with followYouTubeChannels.
-         * @description 404 youtube.import_not_found: unknown, foreign, already taken or expired.
-         */
-        get: operations["takeYouTubeImport"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -6814,6 +6871,19 @@ export interface components {
         PlayTargetView: {
             /** Format: uuid */
             itemId: string;
+            /** Format: uuid */
+            seasonId: null | string;
+            /** Format: int32 */
+            seasonNumber: null | number | string;
+            /** Format: int32 */
+            episodeNumber: null | number | string;
+            resume: boolean;
+            /** Format: int64 */
+            positionTicks: number | string;
+            /** Format: int64 */
+            runtimeSeconds: null | number | string;
+            /** Format: uuid */
+            openSeasonId: null | string;
         };
         PresentationSettings: {
             backdropEnabled: boolean;
@@ -7730,69 +7800,98 @@ export interface components {
             kind: components["schemas"]["DiscoverKind"];
             tmdbId: string;
         };
-        YouTubeChannelInfo: {
-            channelId: string;
-            title: string;
+        YouTubeAccountView: {
+            linkAvailable: boolean;
+            state: string;
+            reason: null | string;
+            channelTitle: null | string;
+            /** Format: date-time */
+            linkedAt: null | string;
         };
-        YouTubeChannelView: {
+        YouTubeBellInput: {
+            on: boolean;
+        };
+        YouTubeChannelUploads: {
             channelId: string;
             title: string;
-            /** Format: date-time */
-            followedAt: string;
-            /** Format: date-time */
-            lastFetchedAt: null | string;
-            feedFailing: boolean;
+            thumbUrl: null | string;
+            bell: boolean;
+            items: components["schemas"]["YouTubeVideoView"][];
+            nextPage: null | string;
+        };
+        YouTubeFeedPage: {
+            items: components["schemas"]["YouTubeVideoView"][];
+            nextBefore: null | string;
+            partial: boolean;
+        };
+        YouTubeLibraryView: {
+            /** Format: uuid */
+            libraryId: string;
+            name: string;
+            linkAvailable: boolean;
+            state: string;
+            reason: null | string;
+            channelTitle: null | string;
+        };
+        YouTubeLinkStart: {
+            url: string;
+        };
+        YouTubePlaylistDetail: {
+            playlistId: string;
+            title: string;
+            items: components["schemas"]["YouTubeVideoView"][];
+            truncated: boolean;
+        };
+        YouTubePlaylistSummary: {
+            playlistId: string;
+            title: string;
+            thumbUrl: null | string;
+            /** Format: int32 */
+            itemCount: number | string;
             /** @description Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header. */
             labels?: {
                 [key: string]: string;
             };
             view?: components["schemas"]["ModelView"];
         };
-        YouTubeFeedPage: {
-            items: components["schemas"]["YouTubeVideoView"][];
-            nextBefore: null | string;
-        };
-        YouTubeFollowInput: {
-            channels: null | string[];
-        };
-        YouTubeFollowResponse: {
-            results: components["schemas"]["YouTubeFollowResult"][];
-        };
-        YouTubeFollowResult: {
-            input: string;
-            channel: null | components["schemas"]["YouTubeChannelView"];
-            code: null | string;
-        };
-        YouTubeImportView: {
-            /** Format: uuid */
-            libraryId: string;
-            channels: components["schemas"]["YouTubeChannelInfo"][];
-        };
-        YouTubeLibraryView: {
-            /** Format: uuid */
-            libraryId: string;
-            name: string;
-            handlesSupported: boolean;
-            importAvailable: boolean;
-        };
-        YouTubeOAuthStartResponse: {
-            url: string;
+        YouTubePlaylistSummaryPage: {
+            items: components["schemas"]["YouTubePlaylistSummary"][];
+            truncated: boolean;
         };
         YouTubeSettingsInput: {
             clientId?: null | string;
             clientSecret?: null | string;
-            apiKey?: null | string;
         };
         YouTubeSettingsResponse: {
             clientId: null | string;
             hasSecret: boolean;
-            hasApiKey: boolean;
             redirectUri: string;
+        };
+        YouTubeSubscriptionPage: {
+            items: components["schemas"]["YouTubeSubscriptionView"][];
+            truncated: boolean;
+        };
+        YouTubeSubscriptionView: {
+            channelId: string;
+            title: string;
+            thumbUrl: null | string;
+            bell: boolean;
+            /** @description Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header. */
+            labels?: {
+                [key: string]: string;
+            };
+            view?: components["schemas"]["ModelView"];
         };
         YouTubeVideoStateInput: {
             watched?: null | boolean;
             /** Format: int32 */
             positionSeconds?: null | number | string;
+        };
+        YouTubeVideoStateView: {
+            videoId: string;
+            watched: boolean;
+            /** Format: int32 */
+            positionSeconds: null | number | string;
         };
         YouTubeVideoView: {
             videoId: string;
@@ -7801,11 +7900,14 @@ export interface components {
             channelTitle: string;
             /** Format: date-time */
             publishedAt: string;
-            thumbUrl: null | string;
-            unavailable: boolean;
+            thumbUrl: string;
             watched: boolean;
             /** Format: int32 */
             positionSeconds: null | number | string;
+            /** Format: int32 */
+            position?: null | number | string;
+            /** Format: int32 */
+            durationSeconds?: null | number | string;
             /** @description Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header. */
             labels?: {
                 [key: string]: string;
@@ -22254,6 +22356,140 @@ export interface operations {
             };
         };
     };
+    getYouTubeAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeAccountView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    unlinkYouTubeAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    startYouTubeAccountLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeLinkStart"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    youTubeOAuthCallback: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getYouTubeLibrary: {
         parameters: {
             query?: never;
@@ -22294,7 +22530,7 @@ export interface operations {
             };
         };
     };
-    listYouTubeChannels: {
+    listYouTubeSubscriptions: {
         parameters: {
             query?: never;
             header?: {
@@ -22314,7 +22550,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YouTubeChannelView"][];
+                    "application/json": components["schemas"]["YouTubeSubscriptionPage"];
                 };
             };
             /** @description Unauthorized */
@@ -22335,8 +22571,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22346,18 +22591,22 @@ export interface operations {
             };
         };
     };
-    followYouTubeChannels: {
+    setYouTubeChannelBell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
+                "Snugshelf-Catalogue"?: string;
+            };
             path: {
                 libraryId: string;
+                channelId: string;
             };
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": null | components["schemas"]["YouTubeFollowInput"];
+                "application/json": null | components["schemas"]["YouTubeBellInput"];
             };
         };
         responses: {
@@ -22367,7 +22616,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YouTubeFollowResponse"];
+                    "application/json": components["schemas"]["YouTubeSubscriptionView"];
                 };
             };
             /** @description Bad Request */
@@ -22397,12 +22646,35 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
-    unfollowYouTubeChannel: {
+    listYouTubeChannelUploads: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                page?: string;
+            };
+            header?: {
+                /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
+                "Snugshelf-Catalogue"?: string;
+            };
             path: {
                 libraryId: string;
                 channelId: string;
@@ -22411,12 +22683,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["YouTubeChannelUploads"];
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -22436,12 +22710,29 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     listYouTubeVideos: {
         parameters: {
             query?: {
-                channel?: string;
                 before?: string;
                 limit?: number | string;
             };
@@ -22492,8 +22783,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22503,7 +22803,7 @@ export interface operations {
             };
         };
     };
-    getYouTubeVideo: {
+    listYouTubePlaylists: {
         parameters: {
             query?: never;
             header?: {
@@ -22512,7 +22812,6 @@ export interface operations {
             };
             path: {
                 libraryId: string;
-                videoId: string;
             };
             cookie?: never;
         };
@@ -22524,161 +22823,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YouTubeVideoView"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    setYouTubeVideoState: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
-                "Snugshelf-Catalogue"?: string;
-            };
-            path: {
-                libraryId: string;
-                videoId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": null | components["schemas"]["YouTubeVideoStateInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["YouTubeVideoView"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    markYouTubeVideoUnavailable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                libraryId: string;
-                videoId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    startYouTubeOAuth: {
-        parameters: {
-            query: {
-                libraryId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["YouTubeOAuthStartResponse"];
+                    "application/json": components["schemas"]["YouTubePlaylistSummaryPage"];
                 };
             };
             /** @description Unauthorized */
@@ -22708,23 +22853,182 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
-    youTubeOAuthCallback: {
+    getYouTubePlaylist: {
         parameters: {
-            query?: {
-                state?: string;
-                code?: string;
-                error?: string;
+            query?: never;
+            header?: {
+                /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
+                "Snugshelf-Catalogue"?: string;
             };
-            header?: never;
-            path?: never;
+            path: {
+                libraryId: string;
+                playlistId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Found */
-            302: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubePlaylistDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getYouTubeVideo: {
+        parameters: {
+            query?: {
+                from?: string;
+                position?: number | string;
+            };
+            header?: {
+                /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
+                "Snugshelf-Catalogue"?: string;
+            };
+            path: {
+                libraryId: string;
+                videoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeVideoView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getNextYouTubeVideo: {
+        parameters: {
+            query?: {
+                from?: string;
+                position?: number | string;
+            };
+            header?: {
+                /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
+                "Snugshelf-Catalogue"?: string;
+            };
+            path: {
+                libraryId: string;
+                videoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeVideoView"];
+                };
+            };
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22739,18 +23043,59 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
-    takeYouTubeImport: {
+    setYouTubeVideoState: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                libraryId: string;
+                videoId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["YouTubeVideoStateInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -22758,7 +23103,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YouTubeImportView"];
+                    "application/json": components["schemas"]["YouTubeVideoStateView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -22772,6 +23126,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

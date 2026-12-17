@@ -1,10 +1,14 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Integrations.YouTube;
 
 namespace Snugshelf.Integrations.Tests.YouTube;
 
-/// <summary>HTTP shape of the YouTube and Google calls: conditional feed requests, the API key header, PKCE exchange, paging.</summary>
+/// <summary>
+/// HTTP shape of the YouTube and Google calls (D164): conditional feed requests, PKCE exchange, refresh and revoke, bearer
+/// only Data API reads with paging and filtering, and the quota gate.
+/// </summary>
 public sealed class YouTubeApiTests
 {
     private const string Channel = YouTubeFeedParserTests.ChannelId;
@@ -28,6 +32,11 @@ public sealed class YouTubeApiTests
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 
+    private static readonly DateTimeOffset Noon = new(2026, 12, 16, 20, 0, 0, TimeSpan.Zero);
+
+    private static YouTubeApi Api(HttpMessageHandler handler, TimeProvider? time = null) =>
+        new(new Factory(handler), new YouTubeQuota(time ?? new FakeTimeProvider(Noon)));
+
     private static HttpResponseMessage Text(HttpStatusCode status, string body, string type = "application/json") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, type) };
 
@@ -41,7 +50,7 @@ public sealed class YouTubeApiTests
             response.Content.Headers.LastModified = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero);
             return response;
         });
-        var api = new YouTubeApi(new Factory(handler));
+        var api = Api(handler);
 
         var fetch = await api.FetchFeedAsync(Channel, "\"v1\"", "Thu, 10 Dec 2026 08:00:00 GMT", Ct);
 
@@ -59,7 +68,7 @@ public sealed class YouTubeApiTests
     [InlineData(HttpStatusCode.OK, "<html>consent</html>", YouTubeFeedStatus.Malformed)]
     public async Task Feed_answers_map_to_their_status(HttpStatusCode status, string body, YouTubeFeedStatus expected)
     {
-        var api = new YouTubeApi(new Factory(new StubHandler((_, _) => Text(status, body, "text/xml"))));
+        var api = Api(new StubHandler((_, _) => Text(status, body, "text/xml")));
 
         var fetch = await api.FetchFeedAsync(Channel, null, null, Ct);
 
@@ -71,7 +80,7 @@ public sealed class YouTubeApiTests
     {
         var other = YouTubeFeedParserTests.Recorded.Replace("<yt:channelId>abcdefghijklmnopqrstuv</yt:channelId>",
             "<yt:channelId>UCzzzzzzzzzzzzzzzzzzzzzz</yt:channelId>", StringComparison.Ordinal);
-        var api = new YouTubeApi(new Factory(new StubHandler((_, _) => Text(HttpStatusCode.OK, other, "text/xml"))));
+        var api = Api(new StubHandler((_, _) => Text(HttpStatusCode.OK, other, "text/xml")));
 
         Assert.Equal(YouTubeFeedStatus.Malformed, (await api.FetchFeedAsync(Channel, null, null, Ct)).Status);
     }
@@ -79,100 +88,221 @@ public sealed class YouTubeApiTests
     [Fact]
     public async Task A_network_failure_is_unreachable()
     {
-        var api = new YouTubeApi(new Factory(new StubHandler((_, _) => throw new HttpRequestException("reset"))));
+        var api = Api(new StubHandler((_, _) => throw new HttpRequestException("reset")));
 
         Assert.Equal(YouTubeFeedStatus.Unreachable, (await api.FetchFeedAsync(Channel, null, null, Ct)).Status);
     }
 
     [Fact]
-    public async Task A_handle_lookup_sends_the_key_as_header_never_in_the_query()
+    public async Task The_code_exchange_posts_the_pkce_verifier_and_returns_both_tokens()
     {
-        var handler = new StubHandler((_, _) => Text(HttpStatusCode.OK,
-            $$$"""{"kind":"youtube#channelListResponse","items":[{"kind":"youtube#channel","id":"{{{Channel}}}","snippet":{"title":"Werkstatt Kanal"}}]}"""));
-        var api = new YouTubeApi(new Factory(handler));
+        var handler = new StubHandler((_, _) => Text(HttpStatusCode.OK, """{"access_token":"ya29.tok-1","expires_in":3599,"refresh_token":"1//rt-1","token_type":"Bearer"}"""));
+        var api = Api(handler);
 
-        var result = await api.ChannelForHandleAsync("@Werkstatt", "test-key-value", Ct);
-
-        var request = Assert.Single(handler.Requests).Request;
-        Assert.Equal("https://www.googleapis.com/youtube/v3/channels?part=snippet&forHandle=%40Werkstatt", request.RequestUri!.ToString());
-        Assert.DoesNotContain("test-key-value", request.RequestUri.ToString(), StringComparison.Ordinal);
-        Assert.Equal(["test-key-value"], request.Headers.GetValues(YouTubeApi.ApiKeyHeader));
-        Assert.Equal(new YouTubeChannelInfo(Channel, "Werkstatt Kanal"), result.Value);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.OK, """{"items":[]}""", YouTubeErrors.ChannelNotFound)]
-    [InlineData(HttpStatusCode.OK, """{"pageInfo":{"totalResults":0}}""", YouTubeErrors.ChannelNotFound)]
-    [InlineData(HttpStatusCode.Forbidden, """{"error":{"code":403}}""", YouTubeErrors.ApiKeyRejected)]
-    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400}}""", YouTubeErrors.ApiKeyRejected)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "", YouTubeErrors.Unreachable)]
-    [InlineData(HttpStatusCode.OK, "not json", YouTubeErrors.Unreachable)]
-    public async Task Handle_lookup_failures_have_their_code(HttpStatusCode status, string body, string code)
-    {
-        var api = new YouTubeApi(new Factory(new StubHandler((_, _) => Text(status, body))));
-
-        Assert.Equal(code, (await api.ChannelForHandleAsync("@nobody", "k", Ct)).Code);
-    }
-
-    [Fact]
-    public async Task The_code_exchange_posts_the_pkce_verifier_and_returns_the_token()
-    {
-        var handler = new StubHandler((_, _) => Text(HttpStatusCode.OK, """{"access_token":"tok-1","expires_in":3599,"token_type":"Bearer"}"""));
-        var api = new YouTubeApi(new Factory(handler));
-
-        var token = await api.ExchangeCodeAsync("c0de", "client-1", "secret-1", "https://media.example/api/v1/youtube/oauth/callback", "verif", Ct);
+        var answer = await api.ExchangeCodeAsync("c0de", "client-1", "secret-1", "https://media.example/api/v1/youtube/oauth/callback", "verif", Ct);
 
         var (request, body) = Assert.Single(handler.Requests);
         Assert.Equal((HttpMethod.Post, "https://oauth2.googleapis.com/token"), (request.Method, request.RequestUri!.ToString()));
         Assert.Equal(
             "code=c0de&client_id=client-1&client_secret=secret-1&redirect_uri=https%3A%2F%2Fmedia.example%2Fapi%2Fv1%2Fyoutube%2Foauth%2Fcallback"
             + "&grant_type=authorization_code&code_verifier=verif", body);
-        Assert.Equal("tok-1", token);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""")]
-    [InlineData(HttpStatusCode.OK, """{"token_type":"Bearer"}""")]
-    [InlineData(HttpStatusCode.OK, """{"access_token":""}""")]
-    public async Task A_failed_exchange_gives_no_token(HttpStatusCode status, string body)
-    {
-        var api = new YouTubeApi(new Factory(new StubHandler((_, _) => Text(status, body))));
-
-        Assert.Null(await api.ExchangeCodeAsync("c", "i", "s", "https://x.example/cb", "v", Ct));
+        Assert.Equal((YouTubeTokenStatus.Ok, new YouTubeTokens("ya29.tok-1", 3599, "1//rt-1")), (answer.Status, answer.Tokens));
     }
 
     [Fact]
-    public async Task Subscriptions_follow_the_page_token_with_the_bearer_token_and_drop_duplicates()
+    public async Task A_refresh_posts_the_refresh_grant()
+    {
+        var handler = new StubHandler((_, _) => Text(HttpStatusCode.OK, """{"access_token":"ya29.tok-2","expires_in":1800}"""));
+
+        var answer = await Api(handler).RefreshAsync("1//rt-1", "client-1", "secret-1", Ct);
+
+        Assert.Equal("refresh_token=1%2F%2Frt-1&client_id=client-1&client_secret=secret-1&grant_type=refresh_token", Assert.Single(handler.Requests).Body);
+        Assert.Equal(new YouTubeTokens("ya29.tok-2", 1800, null), answer.Tokens);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"Token has been expired or revoked."}""", YouTubeTokenStatus.InvalidGrant)]
+    [InlineData(HttpStatusCode.Unauthorized, """{"error":"invalid_client"}""", YouTubeTokenStatus.InvalidClient)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":"unauthorized_client"}""", YouTubeTokenStatus.UnauthorizedClient)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":"invalid_request"}""", YouTubeTokenStatus.Failed)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "", YouTubeTokenStatus.Failed)]
+    [InlineData(HttpStatusCode.OK, """{"token_type":"Bearer"}""", YouTubeTokenStatus.Failed)]
+    public async Task Token_errors_are_told_apart(HttpStatusCode status, string body, YouTubeTokenStatus expected)
+    {
+        var answer = await Api(new StubHandler((_, _) => Text(status, body))).RefreshAsync("1//rt", "i", "s", Ct);
+
+        Assert.Equal((expected, null), (answer.Status, answer.Tokens));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, true)]
+    [InlineData(HttpStatusCode.BadRequest, false)]
+    public async Task Revoke_posts_the_token_as_form(HttpStatusCode status, bool expected)
+    {
+        var handler = new StubHandler((_, _) => Text(status, "{}"));
+
+        var revoked = await Api(handler).RevokeAsync("1//rt-1", Ct);
+
+        var (request, body) = Assert.Single(handler.Requests);
+        Assert.Equal((HttpMethod.Post, "https://oauth2.googleapis.com/revoke", "token=1%2F%2Frt-1", expected),
+            (request.Method, request.RequestUri!.ToString(), body, revoked));
+        Assert.Equal("application/x-www-form-urlencoded", request.Content!.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
+    public async Task Subscriptions_follow_the_page_token_with_the_bearer_token_only_and_drop_duplicates_and_foreign_images()
     {
         var handler = new StubHandler((request, _) => request.RequestUri!.Query.Contains("pageToken=P2", StringComparison.Ordinal)
             ? Text(HttpStatusCode.OK, """
                 {"items":[
-                  {"snippet":{"title":"Zwei","resourceId":{"kind":"youtube#channel","channelId":"UCbbbbbbbbbbbbbbbbbbbbbb"}}},
+                  {"snippet":{"title":"Zwei","publishedAt":"2026-01-02T10:00:00Z","resourceId":{"kind":"youtube#channel","channelId":"UCbbbbbbbbbbbbbbbbbbbbbb"},
+                    "thumbnails":{"default":{"url":"https://evil.example/b.jpg"}}}},
                   {"snippet":{"title":"Eins doppelt","resourceId":{"kind":"youtube#channel","channelId":"UCaaaaaaaaaaaaaaaaaaaaaa"}}}]}
                 """)
             : Text(HttpStatusCode.OK, """
                 {"nextPageToken":"P2","items":[
-                  {"snippet":{"title":"Eins","resourceId":{"kind":"youtube#channel","channelId":"UCaaaaaaaaaaaaaaaaaaaaaa"}}},
+                  {"snippet":{"title":"Eins","publishedAt":"2025-05-01T08:30:00Z","resourceId":{"kind":"youtube#channel","channelId":"UCaaaaaaaaaaaaaaaaaaaaaa"},
+                    "thumbnails":{"default":{"url":"https://yt3.ggpht.com/a=s88"},"high":{"url":"https://yt3.ggpht.com/a=s800"}}}},
                   {"snippet":{"title":"Kaputt","resourceId":{"kind":"youtube#channel","channelId":"nope"}}}]}
                 """));
-        var api = new YouTubeApi(new Factory(handler));
 
-        var list = await api.SubscriptionsAsync("tok-1", Ct);
+        var list = await Api(handler).SubscriptionsAsync("ya29.tok-1", Ct);
 
-        Assert.Equal([new YouTubeChannelInfo("UCaaaaaaaaaaaaaaaaaaaaaa", "Eins"), new YouTubeChannelInfo("UCbbbbbbbbbbbbbbbbbbbbbb", "Zwei")], list);
+        Assert.Equal(YouTubeCallStatus.Ok, list.Status);
+        Assert.True(list.Value!.Complete);
+        Assert.Equal(
+        [
+            new YouTubeSubscription("UCaaaaaaaaaaaaaaaaaaaaaa", "Eins", "https://yt3.ggpht.com/a=s800", new DateTimeOffset(2025, 5, 1, 8, 30, 0, TimeSpan.Zero)),
+            new YouTubeSubscription("UCbbbbbbbbbbbbbbbbbbbbbb", "Zwei", null, new DateTimeOffset(2026, 1, 2, 10, 0, 0, TimeSpan.Zero)),
+        ], list.Value.Items);
         Assert.Equal(
         [
             "https://www.googleapis.com/youtube/v3/subscriptions?part=snippet&mine=true&maxResults=50",
             "https://www.googleapis.com/youtube/v3/subscriptions?part=snippet&mine=true&maxResults=50&pageToken=P2",
         ], handler.Requests.Select(r => r.Request.RequestUri!.ToString()));
-        Assert.All(handler.Requests, r => Assert.Equal("Bearer tok-1", r.Request.Headers.Authorization!.ToString()));
+        Assert.All(handler.Requests, r => Assert.Equal("Bearer ya29.tok-1", r.Request.Headers.Authorization!.ToString()));
+        Assert.All(handler.Requests, r => Assert.DoesNotContain("key=", r.Request.RequestUri!.Query, StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task A_failed_subscription_page_fails_the_list()
+    public async Task Subscriptions_stop_at_the_page_cap_and_say_so()
     {
-        var api = new YouTubeApi(new Factory(new StubHandler((_, _) => Text(HttpStatusCode.Unauthorized, "{}"))));
+        var page = 0;
+        var handler = new StubHandler((_, _) =>
+        {
+            page++;
+            return Text(HttpStatusCode.OK, "{\"nextPageToken\":\"P" + page + "\",\"items\":[{\"snippet\":{\"title\":\"C\",\"resourceId\":{\"channelId\":\"UC"
+                + page.ToString("D22", System.Globalization.CultureInfo.InvariantCulture) + "\"}}}]}");
+        });
 
-        Assert.Null(await api.SubscriptionsAsync("tok", Ct));
+        var list = await Api(handler).SubscriptionsAsync("ya29.t", Ct);
+
+        Assert.Equal((YouTubeApi.MaxSubscriptionPages, YouTubeApi.MaxSubscriptionPages, false),
+            (handler.Requests.Count, list.Value!.Items.Count, list.Value.Complete));
+    }
+
+    [Fact]
+    public async Task Playlist_items_skip_private_and_deleted_entries_and_keep_the_order()
+    {
+        var handler = new StubHandler((_, _) => Text(HttpStatusCode.OK, """
+            {"nextPageToken":"N2","items":[
+              {"snippet":{"title":"Eins","position":0,"videoOwnerChannelId":"UCaaaaaaaaaaaaaaaaaaaaaa","videoOwnerChannelTitle":"Werkstatt"},
+               "contentDetails":{"videoId":"AAAAAAAAAA1","videoPublishedAt":"2026-12-01T10:00:00Z"},"status":{"privacyStatus":"public"}},
+              {"snippet":{"title":"Private video","position":1},"contentDetails":{"videoId":"AAAAAAAAAA2","videoPublishedAt":"2026-12-02T10:00:00Z"},
+               "status":{"privacyStatus":"private"}},
+              {"snippet":{"title":"Deleted video","position":2},"contentDetails":{"videoId":"AAAAAAAAAA3"},"status":{"privacyStatus":"public"}},
+              {"snippet":{"title":"Zwei","position":3},"contentDetails":{"videoId":"AAAAAAAAAA4","videoPublishedAt":"2026-12-03T10:00:00Z"},
+               "status":{"privacyStatus":"unlisted"}}]}
+            """));
+
+        var page = await Api(handler).PlaylistItemsAsync("ya29.t", "PLx1", "N1", Ct);
+
+        Assert.Equal("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails,status&playlistId=PLx1&maxResults=50&pageToken=N1",
+            Assert.Single(handler.Requests).Request.RequestUri!.ToString());
+        Assert.Equal(["AAAAAAAAAA1", "AAAAAAAAAA4"], page.Value!.Entries.Select(e => e.VideoId));
+        Assert.Equal(("UCaaaaaaaaaaaaaaaaaaaaaa", "Werkstatt", "N2"), (page.Value.Entries[0].ChannelId, page.Value.Entries[0].ChannelTitle, page.Value.NextPageToken));
+    }
+
+    [Fact]
+    public async Task Videos_go_in_batches_of_50_and_unknown_ids_are_missing()
+    {
+        var ids = Enumerable.Range(0, 51).Select(i => $"V{i:D10}").ToList();
+        var handler = new StubHandler((request, _) => request.RequestUri!.Query.Contains("V0000000050", StringComparison.Ordinal)
+            ? Text(HttpStatusCode.OK, """{"items":[]}""")
+            : Text(HttpStatusCode.OK, """
+                {"items":[{"id":"V0000000001","snippet":{"title":"T","channelId":"UCaaaaaaaaaaaaaaaaaaaaaa","channelTitle":"Werkstatt",
+                  "publishedAt":"2026-12-01T10:00:00Z"},"contentDetails":{"duration":"PT1H2M3S"}}]}
+                """));
+
+        var videos = await Api(handler).VideosAsync("ya29.t", ids, Ct);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(new YouTubeVideoInfo("V0000000001", "T", "UCaaaaaaaaaaaaaaaaaaaaaa", "Werkstatt", new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), 3723),
+            Assert.Single(videos.Value!).Value);
+    }
+
+    [Fact]
+    public async Task Quota_exceeded_closes_the_gate_until_midnight_pacific_and_sends_nothing_meanwhile()
+    {
+        var time = new FakeTimeProvider(Noon);
+        var handler = new StubHandler((_, _) => Text(HttpStatusCode.Forbidden,
+            """{"error":{"code":403,"message":"quota","errors":[{"message":"quota","domain":"youtube.quota","reason":"quotaExceeded"}]}}"""));
+        var api = Api(handler, time);
+
+        var first = await api.VideosAsync("ya29.t", ["AAAAAAAAAA1"], Ct);
+        time.SetUtcNow(new DateTimeOffset(2026, 12, 17, 7, 59, 0, TimeSpan.Zero));
+        var blocked = await api.SubscriptionsAsync("ya29.t", Ct);
+        time.SetUtcNow(new DateTimeOffset(2026, 12, 17, 8, 0, 0, TimeSpan.Zero));
+        var after = await api.SubscriptionsAsync("ya29.t", Ct);
+
+        Assert.Equal((YouTubeCallStatus.QuotaExceeded, YouTubeCallStatus.QuotaExceeded, YouTubeCallStatus.QuotaExceeded), (first.Status, blocked.Status, after.Status));
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("2026-12-16T20:00:00Z", "2026-12-17T08:00:00Z")]
+    [InlineData("2026-07-01T06:59:00Z", "2026-07-01T07:00:00Z")]
+    [InlineData("2026-03-08T09:00:00Z", "2026-03-09T07:00:00Z")]
+    public void The_reset_is_the_next_midnight_in_los_angeles(string now, string reset)
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        Assert.Equal(DateTimeOffset.Parse(reset, culture), YouTubeQuota.NextReset(DateTimeOffset.Parse(now, culture)));
+    }
+
+    [Fact]
+    public async Task A_rate_limit_is_retried_once()
+    {
+        var calls = 0;
+        var handler = new StubHandler((_, _) => ++calls == 1
+            ? Text(HttpStatusCode.Forbidden, """{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}""")
+            : Text(HttpStatusCode.OK, """{"items":[{"id":"UCaaaaaaaaaaaaaaaaaaaaaa","snippet":{"title":"Ich"}}]}"""));
+
+        var own = await Api(handler).OwnChannelAsync("ya29.t", Ct);
+
+        Assert.Equal((2, new YouTubeOwnChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Ich")), (calls, own.Value));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"items":[]}""", YouTubeCallStatus.Ok)]
+    [InlineData(HttpStatusCode.Unauthorized, "{}", YouTubeCallStatus.Unauthorized)]
+    [InlineData(HttpStatusCode.InternalServerError, "", YouTubeCallStatus.Failed)]
+    public async Task An_account_without_a_channel_or_a_failure_has_no_own_channel(HttpStatusCode status, string body, YouTubeCallStatus expected)
+    {
+        var own = await Api(new StubHandler((_, _) => Text(status, body))).OwnChannelAsync("ya29.t", Ct);
+
+        Assert.Equal((expected, null), (own.Status, own.Value));
+    }
+
+    [Fact]
+    public async Task Uploads_playlists_come_from_content_details()
+    {
+        var handler = new StubHandler((_, _) => Text(HttpStatusCode.OK,
+            """{"items":[{"id":"UCaaaaaaaaaaaaaaaaaaaaaa","contentDetails":{"relatedPlaylists":{"uploads":"UUaaaaaaaaaaaaaaaaaaaaaa"}}}]}"""));
+
+        var uploads = await Api(handler).UploadsPlaylistsAsync("ya29.t", ["UCaaaaaaaaaaaaaaaaaaaaaa", "UCbbbbbbbbbbbbbbbbbbbbbb"], Ct);
+
+        Assert.Equal("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=UCaaaaaaaaaaaaaaaaaaaaaa,UCbbbbbbbbbbbbbbbbbbbbbb&maxResults=50",
+            Assert.Single(handler.Requests).Request.RequestUri!.ToString());
+        Assert.Equal(new Dictionary<string, string> { ["UCaaaaaaaaaaaaaaaaaaaaaa"] = "UUaaaaaaaaaaaaaaaaaaaaaa" }, uploads.Value);
     }
 }

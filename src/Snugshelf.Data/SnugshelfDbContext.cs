@@ -179,11 +179,11 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
 
-    public DbSet<YouTubeChannel> YouTubeChannels => Set<YouTubeChannel>();
+    public DbSet<YouTubeAccountLink> YouTubeAccountLinks => Set<YouTubeAccountLink>();
 
-    public DbSet<YouTubeFollow> YouTubeFollows => Set<YouTubeFollow>();
+    public DbSet<YouTubeChannelMute> YouTubeChannelMutes => Set<YouTubeChannelMute>();
 
-    public DbSet<YouTubeVideo> YouTubeVideos => Set<YouTubeVideo>();
+    public DbSet<YouTubeSeenVideo> YouTubeSeenVideos => Set<YouTubeSeenVideo>();
 
     public DbSet<YouTubeVideoState> YouTubeVideoStates => Set<YouTubeVideoState>();
 

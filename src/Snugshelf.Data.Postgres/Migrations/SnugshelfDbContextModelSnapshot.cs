@@ -3398,10 +3398,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
-                    b.Property<string>("YouTubeApiKeyEncrypted")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
                     b.Property<string>("YouTubeOAuthClientId")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
@@ -3953,7 +3949,62 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.ToTable("WatchlistWish", (string)null);
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeChannel", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeAccountLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientIdAtLink")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("FeedBaselineAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GoogleChannelId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NeedsRelinkSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RefreshTokenEncrypted")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("RelinkReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("TitleRefreshedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("YouTubeAccountLink", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeChannelMute", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -3963,107 +4014,49 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<int>("FailedRuns")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("FeedETag")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<string>("FeedLastModified")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<DateTimeOffset?>("LastFetchedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ThumbUrl")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ChannelId")
-                        .IsUnique();
-
-                    b.ToTable("YouTubeChannel", (string)null);
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeFollow", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("LibraryId")
-                        .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("YouTubeChannelId")
-                        .HasColumnType("uuid");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("LibraryId");
-
-                    b.HasIndex("YouTubeChannelId");
-
-                    b.HasIndex("UserId", "LibraryId", "YouTubeChannelId")
+                    b.HasIndex("UserId", "ChannelId")
                         .IsUnique();
 
-                    b.ToTable("YouTubeFollow", (string)null);
+                    b.ToTable("YouTubeChannelMute", (string)null);
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideo", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeSeenVideo", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("FetchedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("PublishedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ThumbUrl")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<string>("Title")
+                    b.Property<string>("ChannelId")
                         .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
-                    b.Property<bool>("Unavailable")
-                        .HasColumnType("boolean");
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("VideoId")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<Guid>("YouTubeChannelId")
-                        .HasColumnType("uuid");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("FetchedAt");
+                    b.HasIndex("SeenAt");
 
-                    b.HasIndex("VideoId")
+                    b.HasIndex("UserId", "VideoId")
                         .IsUnique();
 
-                    b.HasIndex("YouTubeChannelId", "PublishedAt");
-
-                    b.ToTable("YouTubeVideo", (string)null);
+                    b.ToTable("YouTubeSeenVideo", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideoState", b =>
@@ -4073,6 +4066,9 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.Property<int?>("PositionSeconds")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -4086,6 +4082,8 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.HasIndex("UserId", "VideoId")
                         .IsUnique();
@@ -4996,32 +4994,29 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeFollow", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeAccountLink", b =>
                 {
-                    b.HasOne("Snugshelf.Core.Entities.Library", null)
-                        .WithMany()
-                        .HasForeignKey("LibraryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
 
-                    b.HasOne("Snugshelf.Core.Entities.YouTubeChannel", null)
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeChannelMute", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("YouTubeChannelId")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideo", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeSeenVideo", b =>
                 {
-                    b.HasOne("Snugshelf.Core.Entities.YouTubeChannel", null)
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("YouTubeChannelId")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

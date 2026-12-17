@@ -96,9 +96,9 @@ public sealed class YouTubeFeedParserTests
     [Fact]
     public void A_title_longer_than_the_column_is_clipped()
     {
-        var feed = Parse(Recorded.Replace("Werkzeug Review", new string('x', YouTubeChannel.MaxTitleLength + 50), StringComparison.Ordinal));
+        var feed = Parse(Recorded.Replace("Werkzeug Review", new string('x', YouTubeLimits.MaxTitleLength + 50), StringComparison.Ordinal));
 
-        Assert.Equal(YouTubeChannel.MaxTitleLength, feed!.Entries[1].Title.Length);
+        Assert.Equal(YouTubeLimits.MaxTitleLength, feed!.Entries[1].Title.Length);
     }
 
     [Fact]

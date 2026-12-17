@@ -23,7 +23,7 @@ namespace Snugshelf.IntegrationTests.Purge;
 /// <summary>
 /// Rows of Feedback I (D155) in the D53 lifecycle on both providers: purge and merge of reviews and collection
 /// memberships, user deletion with the avatar file after the commit, library deletion of manual and smart collections
-/// and YouTube follows, and the youtube library without folders and items.
+/// (the YouTube rows belong to the user's account link and stay), and the youtube library without folders and items.
 /// </summary>
 public sealed class SocialRowsTests(PostgresFixture postgres)
 {
@@ -45,12 +45,19 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         return await host.ReadAsync<LibraryView>(response, HttpStatusCode.Created);
     }
 
-    private static async Task<YouTubeChannel> AddFollowAsync(ItemHost host, Guid userId, Guid libraryId)
+    /// <summary>A link (token not readable, so no revoke goes out), one mute and one seen video of the user.</summary>
+    private static async Task<string> AddLinkRowsAsync(ItemHost host, Guid userId)
     {
         await using var db = await host.ContextAsync();
-        var channel = new YouTubeChannel { ChannelId = "UC" + Guid.NewGuid().ToString("N")[..20], Title = "Channel" };
-        db.YouTubeChannels.Add(channel);
-        db.YouTubeFollows.Add(new YouTubeFollow { UserId = userId, LibraryId = libraryId, YouTubeChannelId = channel.Id, CreatedAt = DateTimeOffset.UtcNow });
+        var channel = "UC" + Guid.NewGuid().ToString("N")[..22];
+        var now = DateTimeOffset.UtcNow;
+        db.YouTubeAccountLinks.Add(new YouTubeAccountLink
+        {
+            UserId = userId, RefreshTokenEncrypted = "not-a-token", ClientIdAtLink = "client", State = YouTubeAccountLink.Active, LinkedAt = now,
+            FeedBaselineAt = now, Title = "Own channel",
+        });
+        db.YouTubeChannelMutes.Add(new YouTubeChannelMute { UserId = userId, ChannelId = channel, CreatedAt = now });
+        db.YouTubeSeenVideos.Add(new YouTubeSeenVideo { UserId = userId, VideoId = "AAAAAAAAAA1", ChannelId = channel, SeenAt = now });
         await db.SaveChangesAsync(Ct);
         return channel;
     }
@@ -155,8 +162,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         await File.WriteAllBytesAsync(path, [1], Ct);
         var shared = new Collection { Name = "Shared", NameKey = "shared", Kind = CollectionKind.Manual, LibraryId = library.Id, CreatedAt = DateTimeOffset.UtcNow };
         var personal = new Collection { Name = "Personal", NameKey = "personal", Kind = CollectionKind.Manual, LibraryId = library.Id, OwnerUserId = gone, CreatedAt = DateTimeOffset.UtcNow };
-        await AddFollowAsync(host, gone, youtube.Id);
-        var otherChannel = await AddFollowAsync(host, other, youtube.Id);
+        await AddLinkRowsAsync(host, gone);
+        var otherChannel = await AddLinkRowsAsync(host, other);
         await using (var db = await host.ContextAsync())
         {
             await db.Users.Where(u => u.Id == gone).ExecuteUpdateAsync(s => s.SetProperty(u => u.AvatarFile, file), Ct);
@@ -181,7 +188,9 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         Assert.Equal(["stays"], await check.ItemReviews.Select(r => r.Text).ToListAsync(Ct));
         Assert.False(await check.Recommendations.AnyAsync(Ct));
         Assert.Equal([other], await check.UserNotifications.Select(n => n.UserId).ToListAsync(Ct));
-        Assert.Equal([otherChannel.Id], await check.YouTubeFollows.Select(f => f.YouTubeChannelId).ToListAsync(Ct));
+        Assert.Equal([other], await check.YouTubeAccountLinks.Select(l => l.UserId).ToListAsync(Ct));
+        Assert.Equal([otherChannel], await check.YouTubeChannelMutes.Select(m => m.ChannelId).ToListAsync(Ct));
+        Assert.Equal([other], await check.YouTubeSeenVideos.Select(v => v.UserId).ToListAsync(Ct));
         Assert.Equal([other], await check.YouTubeVideoStates.Select(s => s.UserId).ToListAsync(Ct));
         Assert.Equal([shared.Id], await check.Collections.Where(c => c.Kind != CollectionKind.Tmdb).Select(c => c.Id).ToListAsync(Ct));
         var membership = await check.ItemCollections.SingleAsync(Ct);
@@ -212,7 +221,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Library_delete_removes_manual_and_smart_collections_and_youtube_follows(DatabaseKind kind)
+    public async Task Library_delete_removes_manual_and_smart_collections_and_keeps_the_youtube_link(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
@@ -220,7 +229,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
-        await AddFollowAsync(host, user, youtube.Id);
+        await AddLinkRowsAsync(host, user);
         var tmdb = new Collection { Name = "Saga", NameKey = "saga", TmdbId = "10" };
         var manual = new Collection { Name = "Manual", NameKey = "manual", Kind = CollectionKind.Manual, LibraryId = library.Id, CreatedAt = DateTimeOffset.UtcNow };
         var smart = new Collection { Name = "Smart", NameKey = "smart", Kind = CollectionKind.Smart, LibraryId = library.Id, FilterJson = "{}", CreatedAt = DateTimeOffset.UtcNow };
@@ -240,7 +249,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         await using var check = await host.ContextAsync();
         Assert.Equal(new[] { elsewhere.Id, tmdb.Id }.Order().ToList(), (await check.Collections.Select(c => c.Id).ToListAsync(Ct)).Order().ToList());
         Assert.False(await check.ItemCollections.AnyAsync(Ct));
-        Assert.False(await check.YouTubeFollows.AnyAsync(Ct));
+        Assert.Equal([user], await check.YouTubeAccountLinks.Select(l => l.UserId).ToListAsync(Ct));
+        Assert.Equal(1, await check.YouTubeChannelMutes.CountAsync(Ct));
         Assert.False(await check.Libraries.AnyAsync(l => l.Id == youtube.Id, Ct));
     }
 
@@ -254,8 +264,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
         var other = await host.AddUserAsync();
-        var channel = await AddFollowAsync(host, user, youtube.Id);
-        await AddFollowAsync(host, other, youtube.Id);
+        var channel = await AddLinkRowsAsync(host, user);
+        await AddLinkRowsAsync(host, other);
         var mine = new Collection { Name = "Mine", NameKey = "mine", Kind = CollectionKind.Manual, LibraryId = library.Id, OwnerUserId = user, CreatedAt = DateTimeOffset.UtcNow };
         var theirs = new Collection { Name = "Theirs", NameKey = "theirs", Kind = CollectionKind.Manual, LibraryId = library.Id, OwnerUserId = other, CreatedAt = DateTimeOffset.UtcNow };
         await using (var db = await host.ContextAsync())
@@ -286,8 +296,11 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         Assert.Single(full["notifications"]!["entries"]!.AsArray());
         var collection = Assert.Single(full["collections"]!.AsArray())!;
         Assert.Equal(("Mine", movie.Id.ToString("D")), (collection["name"]!.GetValue<string>(), collection["itemIds"]![0]!.GetValue<string>()));
-        Assert.Equal([channel.ChannelId], full["youTube"]!["follows"]!.AsArray().Select(f => f!["channelId"]!.GetValue<string>()));
-        Assert.Equal(["v1"], full["youTube"]!["videos"]!.AsArray().Select(v => v!["videoId"]!.GetValue<string>()));
+        var youTube = full["youTube"]!;
+        Assert.Equal(("active", "Own channel"), (youTube["link"]!["state"]!.GetValue<string>(), youTube["link"]!["title"]!.GetValue<string>()));
+        Assert.DoesNotContain("not-a-token", youTube.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal([channel], youTube["mutes"]!.AsArray().Select(f => f!["channelId"]!.GetValue<string>()));
+        Assert.Equal([("v1", 30)], youTube["states"]!.AsArray().Select(v => (v!["videoId"]!.GetValue<string>(), v["positionSeconds"]!.GetValue<int>())));
         Assert.Equal("a.webp", full["avatar"]!["file"]!.GetValue<string>());
     }
 

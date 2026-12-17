@@ -228,11 +228,11 @@ public sealed class ViewResolverRuleTests
         var document = Document("""
             { "id": "pin", "block": { "type": "button", "v": 1, "props": { "label": "Bei Plex anmelden" },
               "action": { "type": "call", "operation": "createSelfImportPin", "method": "POST", "url": "/api/v1/users/me/self-import/pin" }, "a11y": { "label": "Bei Plex anmelden" } } },
-            { "id": "consent", "block": { "type": "stack", "v": 1, "a11y": { "label": "Google verbinden" },
-              "children": [ { "type": "textField", "v": 1, "props": { "name": "channel", "label": "Kanal" } } ] } }
+            { "id": "consent", "block": { "type": "stack", "v": 1, "a11y": { "label": "YouTube-Konto verknüpfen" },
+              "children": [ { "type": "textField", "v": 1, "props": { "name": "account", "label": "Konto" } } ] } }
             """);
         document.Sections[0].Block.RequiresBrowser("/settings/self-import");
-        document.Sections[1].Block.RequiresBrowser("/youtube/import");
+        document.Sections[1].Block.RequiresBrowser("/account/youtube");
 
         var tv = Resolve(document, Context(PrimitiveOnly(webEngine: false)));
         var web = Resolve(document, Context(PrimitiveOnly(webEngine: true)));
@@ -240,7 +240,7 @@ public sealed class ViewResolverRuleTests
         AssertJson("""
             [ { "id": "pin", "block": { "type": "button", "v": 1, "props": { "label": "Bei Plex anmelden" },
                 "action": { "type": "handoff", "url": "/settings/self-import", "label": "Bei Plex anmelden" }, "a11y": { "label": "Bei Plex anmelden" } } },
-              { "id": "consent", "block": { "type": "handoff", "v": 1, "props": { "url": "/youtube/import", "label": "Google verbinden", "qr": true }, "a11y": { "label": "Google verbinden" } } } ]
+              { "id": "consent", "block": { "type": "handoff", "v": 1, "props": { "url": "/account/youtube", "label": "YouTube-Konto verknüpfen", "qr": true }, "a11y": { "label": "YouTube-Konto verknüpfen" } } } ]
             """, Json(tv)["sections"]);
         Assert.Equal(Sections(document), Sections(web));
     }

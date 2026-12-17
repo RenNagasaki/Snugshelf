@@ -108,7 +108,8 @@ test('Startseite → Bibliothek → Filter → Film, Zurück stellt den Filter h
   await expect(page.getByText('1987')).toBeVisible();
   await expectNoAxeViolations(page);
 
-  // M3 0c: „Abspielen“ führt auf die Seite des Players (Stub bis m3-player-web).
+  // M3 0c: „Abspielen“ führt auf die Seite des Players; never played, so "Play" without "From start" (Feedback J).
+  await expect(page.getByRole('link', { name: 'From start', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Playing Beta Browse' })).toBeVisible();
   await expectNoAxeViolations(page);
@@ -214,6 +215,7 @@ test('Serie → Episode → Staffel über Brotkrumen', async () => {
   await page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ }).click();
   await expect(page.getByRole('heading', { name: 'Gamma Browse', level: 2 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Seasons' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0);
   const episodes = page.getByRole('list', { name: /^Episodes of / });
   await expect(episodes.getByRole('listitem')).toHaveCount(2);

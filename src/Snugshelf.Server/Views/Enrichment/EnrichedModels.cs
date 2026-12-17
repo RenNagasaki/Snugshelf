@@ -34,7 +34,8 @@ public static class EnrichedModels
     public const string GuideChannel = nameof(GuideChannel);
     public const string ProgramView = nameof(ProgramView);
     public const string YouTubeVideoView = nameof(YouTubeVideoView);
-    public const string YouTubeChannelView = nameof(YouTubeChannelView);
+    public const string YouTubeSubscriptionView = nameof(YouTubeSubscriptionView);
+    public const string YouTubePlaylistSummary = nameof(YouTubePlaylistSummary);
     public const string DeviceView = nameof(DeviceView);
     public const string ApiKeyView = nameof(ApiKeyView);
     public const string BlockedUserView = nameof(BlockedUserView);
@@ -44,7 +45,7 @@ public static class EnrichedModels
         ItemCard, ItemView, ItemCreditView, RequestView, DiscoverEntry, DiscoverTitleView, DiscoverDetailsView, DiscoverSeasonView,
         DiscoverCreditView, PersonView, PersonHit, NotificationView, RecommendationView, ItemReviewView, PlaylistSummary,
         PlaylistView, PlaylistEntryView, CollectionView, HistoryEntry, KeepMarkView, ChannelSummary, ChannelView, NowView,
-        GuideChannel, ProgramView, YouTubeVideoView, YouTubeChannelView, DeviceView, ApiKeyView, BlockedUserView,
+        GuideChannel, ProgramView, YouTubeVideoView, YouTubeSubscriptionView, YouTubePlaylistSummary, DeviceView, ApiKeyView, BlockedUserView,
     };
 }
 
@@ -68,6 +69,10 @@ public static class ModelContainers
             ["HistoryPage"] = [("items", EnrichedModels.HistoryEntry)],
             ["CollectionPage"] = [("collection", EnrichedModels.CollectionView), ("items", EnrichedModels.ItemCard)],
             ["YouTubeFeedPage"] = [("items", EnrichedModels.YouTubeVideoView)],
+            ["YouTubeSubscriptionPage"] = [("items", EnrichedModels.YouTubeSubscriptionView)],
+            ["YouTubeChannelUploads"] = [("items", EnrichedModels.YouTubeVideoView)],
+            ["YouTubePlaylistSummaryPage"] = [("items", EnrichedModels.YouTubePlaylistSummary)],
+            ["YouTubePlaylistDetail"] = [("items", EnrichedModels.YouTubeVideoView)],
         };
 
     /// <summary>

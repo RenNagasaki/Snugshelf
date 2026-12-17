@@ -68,6 +68,7 @@ public sealed class NotificationEnricher(ILabelFormatter labels, IServerTexts te
         };
         return String(entry, "kind") switch
         {
+            NotificationKinds.YouTubeVideo when String(entry, "title") is null => texts.Format(language, TextKeys.LabelsTextYouTubeVideoGeneric),
             NotificationKinds.RequestAvailable => texts.Format(language,
                 Detail(NotificationDetailKeys.Quality) == "4k" ? TextKeys.LabelsTextRequestAvailableUhd : TextKeys.LabelsTextRequestAvailable,
                 new Dictionary<string, object?> { ["title"] = title }),

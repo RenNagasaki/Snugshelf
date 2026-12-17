@@ -16,7 +16,7 @@ events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/Not
   (`VisibleItemsFor`) and Discover targets above the viewer's age rating or hidden by `UnratedPolicy`; hidden rows do not
   count as unread.
 - **Details per kind:** `INotificationDetailSource` (`NotificationDetails.cs`) resolves title, image and link per kind
-  (request-available, episode-on-shelf, episode-aired here; recommendation from T10, youtube-video from T12). A kind
+  (request-available, episode-on-shelf, episode-aired here; recommendation from T10, youtube-video from T12: resolved live at read time since D164, `YouTubeVideoDetails`; a video YouTube no longer knows is hidden, a transient failure gives title null and the generic text `labels.text.youtube_video_generic`). A kind
   without a source is listed with its payload strings; a row its source leaves out is hidden but still counted, so the
   owner of a kind deletes the notifications of targets that are gone.
 - **Retention:** `NotificationRetentionStep` (housekeeping, order 66): per user the newest 500, nothing older than 90 days.

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { ApiError } from '../api/problem';
@@ -10,6 +10,7 @@ import { IconButton } from '../ui/IconButton';
 import { imageUrl, itemKeys } from '../ui/items';
 import { ListBones, Skeleton } from '../ui/Skeleton';
 import { adminContentKeys } from './adminContentKeys';
+import { useModalDialog } from '../ui/useModalDialog';
 
 type MatchCandidate = components['schemas']['MatchCandidate'];
 
@@ -61,7 +62,7 @@ export function FixMatchDialog({ item, onMatched, onClose }: { readonly item: Fi
   const { t } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog } = useModalDialog();
   const titleId = useId();
   const providerId = useId();
   const [query, setQuery] = useState(item.title);
@@ -71,16 +72,6 @@ export function FixMatchDialog({ item, onMatched, onClose }: { readonly item: Fi
   const [provider, setProvider] = useState<string>('tmdb');
   const [value, setValue] = useState('');
   const path = { id: item.id };
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    // jsdom has no showModal.
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
   const candidates = useQuery({
     queryKey: ['items', item.id, 'match-candidates', search],
     retry: false,

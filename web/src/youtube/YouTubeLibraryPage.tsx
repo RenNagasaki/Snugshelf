@@ -1,282 +1,107 @@
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageHeader, Tag } from '../ui/blocks';
+import { PageHeader } from '../ui/blocks';
 import { ErrorText, Notice } from '../ui/forms';
-import { formatDate } from '../ui/format';
-import { IconButton } from '../ui/IconButton';
-import { keepScroll } from '../ui/scroll';
-import {
-  useFollowChannels,
-  useSetVideoState,
-  useStartImport,
-  useUnfollowChannel,
-  useYouTubeChannels,
-  useYouTubeFeed,
-  useYouTubeImport,
-  useYouTubeLibrary,
-  type YouTubeChannelView,
-  type YouTubeFollowResult,
-  type YouTubeLibraryView,
-  type YouTubeVideoView,
-} from './api';
-import { maxFollowInputs, parseChannelInputs } from './model';
-import type { YouTubeLibrarySearch } from './search';
+import { useYouTubeFeed, useYouTubeLibrary, useYouTubePlaylists, useYouTubeSubscriptions, type YouTubeLibraryView } from './api';
+import { BellToggle, MoreButton, VideoList } from './parts';
 import './youtube.css';
 
-const knownCode = /^youtube\.[a-z_]+$/u;
-
-function useCodeText(): (code: string) => string {
+/** Without an active link: the way to `/account/youtube`, or the admin hint without an OAuth client. */
+function LinkPrompt({ library }: { readonly library: YouTubeLibraryView }) {
   const { t } = useTranslation();
-  return (code) => (knownCode.test(code) ? t(`errors.${code}`, { defaultValue: t('youtube.follow.failed') }) : t('youtube.follow.failed'));
+  if (!library.linkAvailable) {
+    return (
+      <section className="card youtube-link-prompt" aria-labelledby="youtube-link-title">
+        <h3 id="youtube-link-title">{t('youtube.link.notAvailableTitle')}</h3>
+        <p>{t('youtube.link.notAvailableText')}</p>
+      </section>
+    );
+  }
+  const relink = library.state === 'needs-relink';
+  return (
+    <section className="card youtube-link-prompt" aria-labelledby="youtube-link-title">
+      <h3 id="youtube-link-title">{relink ? t('youtube.link.relinkTitle') : t('youtube.link.title')}</h3>
+      <p>{relink ? t('youtube.link.relinkText') : t('youtube.link.text')}</p>
+      <Link to="/account/youtube" className="button primary">
+        {relink ? t('youtube.account.relink') : t('youtube.account.link')}
+      </Link>
+    </section>
+  );
 }
 
-function FollowFailures({ results }: { readonly results: readonly YouTubeFollowResult[] }) {
+function Subscriptions({ libraryId }: { readonly libraryId: string }) {
   const { t } = useTranslation();
-  const codeText = useCodeText();
-  const failed = results.filter((r) => r.code !== null);
-  const followed = results.length - failed.length;
+  const subscriptions = useYouTubeSubscriptions(libraryId);
   return (
-    <>
-      {followed > 0 && <Notice>{t('youtube.follow.followed', { count: followed })}</Notice>}
-      {failed.length > 0 && (
-        <ul className="youtube-list youtube-failures" role="alert" aria-label={t('youtube.follow.failures')}>
-          {failed.map((r) => (
-            <li key={r.input}>
-              <code>{r.input}</code>: {codeText(r.code ?? '')}
+    <section className="youtube-subscriptions" aria-labelledby="youtube-subscriptions-title">
+      <h3 id="youtube-subscriptions-title">{t('youtube.channels.title')}</h3>
+      <ErrorText error={subscriptions.error} />
+      {subscriptions.data?.items.length === 0 && <p>{t('youtube.channels.none')}</p>}
+      {subscriptions.data !== undefined && subscriptions.data.items.length > 0 && (
+        <ul className="youtube-row youtube-channels" aria-label={t('youtube.channels.title')}>
+          {subscriptions.data.items.map((channel) => (
+            <li key={channel.channelId} className="youtube-channel">
+              <Link to="/youtube/$libraryId/channel/$channelId" params={{ libraryId, channelId: channel.channelId }} className="youtube-channel-link">
+                {channel.thumbUrl !== null && <img src={channel.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer" width={88} height={88} />}
+                <span className="youtube-channel-name">{channel.title}</span>
+              </Link>
+              <BellToggle libraryId={libraryId} channel={channel} />
             </li>
           ))}
         </ul>
       )}
-    </>
-  );
-}
-
-function FollowForm({ library }: { readonly library: YouTubeLibraryView }) {
-  const { t } = useTranslation();
-  const id = useId();
-  const [text, setText] = useState('');
-  const follow = useFollowChannels(library.libraryId);
-  const inputs = parseChannelInputs(text);
-  const tooMany = inputs.length > maxFollowInputs;
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    if (inputs.length === 0 || tooMany) return;
-    follow.mutate(inputs, {
-      onSuccess: (results) => {
-        setText(results.filter((r) => r.code !== null).map((r) => r.input).join('\n'));
-      },
-    });
-  };
-  return (
-    <form className="youtube-follow" aria-label={t('youtube.follow.title')} onSubmit={submit}>
-      <div className="field">
-        <label htmlFor={id}>{t('youtube.follow.label')}</label>
-        <textarea
-          id={id}
-          aria-describedby={`${id}-hint`}
-          rows={3}
-          value={text}
-          onChange={(e) => { setText(e.target.value); }}
-          placeholder="https://www.youtube.com/channel/UC…"
-        />
-        <p id={`${id}-hint`} className="hint">
-          {library.handlesSupported ? t('youtube.follow.hintWithHandles') : t('youtube.follow.hintIdsOnly')}
-        </p>
-      </div>
-      {tooMany && <p className="error" role="alert">{t('youtube.follow.tooMany', { max: maxFollowInputs })}</p>}
-      <div className="actions">
-        <IconButton icon="plus" label={t('youtube.follow.submit')} submit disabled={inputs.length === 0 || tooMany || follow.isPending} />
-      </div>
-      <ErrorText error={follow.error} />
-      {follow.data !== undefined && <FollowFailures results={follow.data} />}
-    </form>
-  );
-}
-
-function ImportPanel({ library, importId }: { readonly library: YouTubeLibraryView; readonly importId: string }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const list = useYouTubeImport(importId);
-  const channels = useYouTubeChannels(library.libraryId);
-  const follow = useFollowChannels(library.libraryId);
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const followed = new Set((channels.data ?? []).map((c) => c.channelId));
-  const close = () => {
-    void navigate({ to: '/youtube/$libraryId', params: { libraryId: library.libraryId }, search: {}, replace: true, ...keepScroll });
-  };
-  const candidates = (list.data?.channels ?? []).filter((c) => !followed.has(c.channelId));
-  const chosen = candidates.filter((c) => !skipped.has(c.channelId)).map((c) => c.channelId);
-  const toggle = (channelId: string) => {
-    setSkipped((current) => {
-      const next = new Set(current);
-      if (!next.delete(channelId)) next.add(channelId);
-      return next;
-    });
-  };
-  return (
-    <section className="card youtube-import" aria-labelledby="youtube-import-title">
-      <h3 id="youtube-import-title">{t('youtube.import.title')}</h3>
-      <ErrorText error={list.error} />
-      {list.data !== undefined && list.data.libraryId !== library.libraryId && <p className="error" role="alert">{t('youtube.import.otherLibrary')}</p>}
-      {list.data?.libraryId === library.libraryId && (
-        <>
-          {candidates.length === 0 ? (
-            <p>{t('youtube.import.nothingNew')}</p>
-          ) : (
-            <fieldset className="youtube-import-list">
-              <legend>{t('youtube.import.choose', { count: candidates.length })}</legend>
-              {candidates.map((c) => (
-                <label key={c.channelId} className="choice">
-                  <input type="checkbox" checked={!skipped.has(c.channelId)} onChange={() => { toggle(c.channelId); }} />
-                  {c.title}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <div className="actions">
-            {candidates.length > 0 && (
-              <button
-                type="button"
-                className="primary"
-                disabled={chosen.length === 0 || follow.isPending || follow.isSuccess}
-                onClick={() => { follow.mutate(chosen); }}
-              >
-                {t('youtube.import.follow', { count: chosen.length })}
-              </button>
-            )}
-            <IconButton icon={follow.isSuccess || candidates.length === 0 ? 'check' : 'cross'} label={follow.isSuccess || candidates.length === 0 ? t('youtube.import.done') : t('youtube.import.discard')} onClick={close} />
-          </div>
-          <ErrorText error={follow.error} />
-          {follow.data !== undefined && <FollowFailures results={follow.data} />}
-        </>
-      )}
+      {subscriptions.data?.truncated === true && <Notice>{t('youtube.channels.truncated')}</Notice>}
     </section>
   );
 }
 
-function ChannelList({
-  libraryId,
-  channels,
-  filter,
-  onFilter,
-}: {
-  readonly libraryId: string;
-  readonly channels: readonly YouTubeChannelView[];
-  readonly filter: string | null;
-  readonly onFilter: (channelId: string | null) => void;
-}) {
+function Feed({ libraryId }: { readonly libraryId: string }) {
   const { t } = useTranslation();
-  const unfollow = useUnfollowChannel(libraryId);
-  if (channels.length === 0) return <p>{t('youtube.channels.none')}</p>;
-  return (
-    <>
-      <ul className="youtube-list youtube-channels" aria-label={t('youtube.channels.title')}>
-        {channels.map((channel) => (
-          <li key={channel.channelId} className={channel.channelId === filter ? 'is-current' : undefined}>
-            <button
-              type="button"
-              className="link youtube-channel-name"
-              aria-pressed={channel.channelId === filter}
-              onClick={() => { onFilter(channel.channelId === filter ? null : channel.channelId); }}
-            >
-              {channel.title}
-            </button>
-            {channel.feedFailing && <Tag tone="warn">{t('youtube.channels.failing')}</Tag>}
-            <IconButton
-              icon="cross"
-              tipAlign="end"
-              label={t('youtube.channels.unfollow', { name: channel.title })}
-              disabled={unfollow.isPending}
-              onClick={() => {
-                if (channel.channelId === filter) onFilter(null);
-                unfollow.mutate(channel.channelId);
-              }}
-            />
-          </li>
-        ))}
-      </ul>
-      <ErrorText error={unfollow.error} />
-    </>
-  );
-}
-
-function VideoCard({ libraryId, video }: { readonly libraryId: string; readonly video: YouTubeVideoView }) {
-  const { t, i18n } = useTranslation();
-  const setState = useSetVideoState(libraryId);
-  return (
-    <li className={video.watched ? 'youtube-video is-watched' : 'youtube-video'}>
-      <Link to="/youtube/$libraryId/watch/$videoId" params={{ libraryId, videoId: video.videoId }} className="youtube-video-link">
-        {video.thumbUrl !== null && <img src={video.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer" width={320} height={180} />}
-        <span className="youtube-video-title">{video.title}</span>
-      </Link>
-      <p className="youtube-video-meta">
-        {video.channelTitle} · {formatDate(video.publishedAt, i18n.language)}
-      </p>
-      <div className="youtube-video-state">
-        {video.unavailable && <Tag tone="warn">{t('youtube.feed.unavailable')}</Tag>}
-        {video.watched && <Tag tone="ok">{t('youtube.feed.watched')}</Tag>}
-        <IconButton
-          icon="check"
-          tipAlign="end"
-          pressed={video.watched}
-          label={video.watched ? t('youtube.feed.markUnwatched', { title: video.title }) : t('youtube.feed.markWatched', { title: video.title })}
-          disabled={setState.isPending}
-          onClick={() => { setState.mutate({ videoId: video.videoId, watched: !video.watched }); }}
-        />
-      </div>
-      <ErrorText error={setState.error} />
-    </li>
-  );
-}
-
-function Feed({ libraryId, channel, channelTitle }: { readonly libraryId: string; readonly channel: string | null; readonly channelTitle: string | null }) {
-  const { t } = useTranslation();
-  const feed = useYouTubeFeed(libraryId, channel);
+  const feed = useYouTubeFeed(libraryId);
   const videos = feed.data?.pages.flatMap((p) => p.items) ?? [];
-  const title = channelTitle === null ? t('youtube.feed.title') : t('youtube.feed.titleFor', { name: channelTitle });
+  const partial = feed.data?.pages.some((p) => p.partial) === true;
   return (
     <section className="youtube-feed" aria-labelledby="youtube-feed-title">
-      <h3 id="youtube-feed-title">{title}</h3>
+      <h3 id="youtube-feed-title">{t('youtube.feed.title')}</h3>
       <ErrorText error={feed.error} />
+      {partial && <Notice>{t('youtube.feed.partial')}</Notice>}
       {feed.isSuccess && videos.length === 0 && <p>{t('youtube.feed.empty')}</p>}
-      {videos.length > 0 && (
-        <ul className="youtube-list youtube-videos">
-          {videos.map((video) => (
-            <VideoCard key={video.videoId} libraryId={libraryId} video={video} />
+      {videos.length > 0 && <VideoList libraryId={libraryId} videos={videos} from="feed" label={t('youtube.feed.title')} />}
+      <MoreButton shown={feed.hasNextPage} busy={feed.isFetchingNextPage} onMore={() => { void feed.fetchNextPage(); }} />
+    </section>
+  );
+}
+
+function Playlists({ libraryId }: { readonly libraryId: string }) {
+  const { t } = useTranslation();
+  const playlists = useYouTubePlaylists(libraryId);
+  return (
+    <section className="youtube-playlists" aria-labelledby="youtube-playlists-title">
+      <h3 id="youtube-playlists-title">{t('youtube.playlists.title')}</h3>
+      <ErrorText error={playlists.error} />
+      {playlists.data?.items.length === 0 && <p>{t('youtube.playlists.none')}</p>}
+      {playlists.data !== undefined && playlists.data.items.length > 0 && (
+        <ul className="youtube-row youtube-playlist-row" aria-label={t('youtube.playlists.title')}>
+          {playlists.data.items.map((playlist) => (
+            <li key={playlist.playlistId}>
+              <Link to="/youtube/$libraryId/playlist/$playlistId" params={{ libraryId, playlistId: playlist.playlistId }} className="youtube-video-link">
+                {playlist.thumbUrl !== null && <img src={playlist.thumbUrl} alt="" loading="lazy" referrerPolicy="no-referrer" width={320} height={180} />}
+                <span className="youtube-video-title">{playlist.title}</span>
+              </Link>
+              <p className="youtube-video-meta">{t('youtube.playlists.count', { count: Number(playlist.itemCount) })}</p>
+            </li>
           ))}
         </ul>
       )}
-      {feed.hasNextPage && (
-        <IconButton icon="chevronDown" label={t('youtube.feed.more')} disabled={feed.isFetchingNextPage} onClick={() => { void feed.fetchNextPage(); }} />
-      )}
     </section>
   );
 }
 
-function ImportButton({ libraryId }: { readonly libraryId: string }) {
+/** A YouTube library `/youtube/$libraryId` from the caller's linked account (D164): subscriptions, new videos, playlists. */
+export const YouTubeLibraryPage: (props: { readonly libraryId: string }) => ReactNode = ({ libraryId }) => {
   const { t } = useTranslation();
-  const start = useStartImport();
-  return (
-    <>
-      <button type="button" disabled={start.isPending || start.isSuccess} onClick={() => { start.mutate(libraryId); }}>
-        {t('youtube.import.start')}
-      </button>
-      <ErrorText error={start.error} />
-    </>
-  );
-}
-
-/** Channels and feed of a YouTube library `/youtube/$libraryId` (D155 (i)). */
-export const YouTubeLibraryPage: (props: { readonly libraryId: string; readonly search: YouTubeLibrarySearch }) => ReactNode = ({
-  libraryId,
-  search,
-}) => {
-  const { t } = useTranslation();
-  const codeText = useCodeText();
   const library = useYouTubeLibrary(libraryId);
-  const channels = useYouTubeChannels(libraryId);
-  const [filter, setFilter] = useState<string | null>(null);
   if (library.error !== null) {
     return (
       <section className="youtube-page">
@@ -286,27 +111,19 @@ export const YouTubeLibraryPage: (props: { readonly libraryId: string; readonly 
     );
   }
   if (library.data === undefined) return <section className="youtube-page" aria-busy="true" />;
-  const filterTitle = channels.data?.find((c) => c.channelId === filter)?.title ?? null;
+  const linked = library.data.state === 'active';
   return (
     <section className="youtube-page">
-      <PageHeader
-        title={library.data.name}
-        lead={t('youtube.library.lead')}
-        actions={library.data.importAvailable ? <ImportButton libraryId={libraryId} /> : undefined}
-      />
-      {search.importError !== undefined && <p className="error" role="alert">{codeText(search.importError)}</p>}
-      {search.import !== undefined && <ImportPanel key={search.import} library={library.data} importId={search.import} />}
-      <div className="youtube-layout">
-        <aside className="card youtube-side" aria-labelledby="youtube-channels-title">
-          <h3 id="youtube-channels-title">{t('youtube.channels.title')}</h3>
-          <ErrorText error={channels.error} />
-          {channels.data !== undefined && (
-            <ChannelList libraryId={libraryId} channels={channels.data} filter={filter} onFilter={setFilter} />
-          )}
-          <FollowForm library={library.data} />
-        </aside>
-        <Feed libraryId={libraryId} channel={filterTitle === null ? null : filter} channelTitle={filterTitle} />
-      </div>
+      <PageHeader title={library.data.name} lead={linked ? t('youtube.library.lead') : undefined} />
+      {linked ? (
+        <>
+          <Subscriptions libraryId={libraryId} />
+          <Feed libraryId={libraryId} />
+          <Playlists libraryId={libraryId} />
+        </>
+      ) : (
+        <LinkPrompt library={library.data} />
+      )}
     </section>
   );
 };

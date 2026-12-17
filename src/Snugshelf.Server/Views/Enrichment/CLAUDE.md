@@ -38,8 +38,9 @@ Label separator `" · "` (same as the WebUI). Routes: `item/{id}`, `person/{id}`
 | `NowView` | `remaining` | progress (from the answer's `serverTime`) |
 | `GuideChannel` | none | poster = logo |
 | `ProgramView` | `duration`, `time` (`20:15 – 21:45` in the server time zone) | empty |
-| `YouTubeVideoView` | `subtitle` (channel · relative), `relative` (publishedAt), `unavailable` (only when the player reported it gone) | poster = thumbnail, `webUrl` = YouTube watch page; `watched`, `unwatched` |
-| `YouTubeChannelView` | `subtitle` ("feed unreachable" while `feedFailing`) | `unfollow` |
+| `YouTubeVideoView` | `subtitle` (channel · relative), `relative` (publishedAt) | poster = thumbnail, `webUrl` = YouTube watch page; `watched`, `unwatched` |
+| `YouTubeSubscriptionView` | none | `route` = `library/{id}/channel/{channelId}`, poster = channel picture, `bellOn`/`bellOff` |
+| `YouTubePlaylistSummary` | none | `route` = `library/{id}/playlist/{playlistId}`, poster = playlist picture |
 | `DeviceView` | `subtitle` (platform · this device · last seen or revoked, relative) | `revoke` |
 | `ApiKeyView` | `subtitle` (valid or not · last used, relative) | `delete` |
 | `BlockedUserView` | `relative` (createdAt) | poster = avatar; `unblock` |
@@ -67,7 +68,7 @@ operation per model: `ModelActions.ByModel` (tests check every URL against the O
 | `KeepMarkView` | `unkeep`: `unkeepItem` | unlocked mark; a locked one (`?locked=true`) only when `AdminCapable` |
 | `ItemCard` | `removeFromCollection`: `changeCollectionItems` (body `{ "remove": [id] }`) | the cards of a manual collection the caller may edit (`CollectionPage.items`, `listItems?collectionId=`), never preview cards |
 | `YouTubeVideoView` | `watched`/`unwatched`: `setYouTubeVideoState` (body `{ "watched": true/false }`) | library known; both always (a toggle needs both sides) |
-| `YouTubeChannelView` | `unfollow`: `unfollowYouTubeChannel` | library known (the list holds only followed channels) |
+| `YouTubeSubscriptionView` | `bellOn`/`bellOff`: `setYouTubeChannelBell` (body `{ "on": true/false }`) | library known; both always (a toggle needs both sides) |
 | `ChannelSummary` | `delete`: `deleteChannel` | `canEdit` (owner or admin, as the operation checks) |
 | `DeviceView` | `revoke`: `revokeOwnDevice` | not revoked and `!ApiKeyCaller` (policy `interactive`) |
 | `ApiKeyView` | `delete`: `deleteApiKey` | every listed key and `!ApiKeyCaller` |
@@ -88,7 +89,7 @@ GET: `getHome`, `listItems`, `getItem`, `getItemChildren`, `getSurprise`, `getSi
 `listLibraryPeople`, `discover`, `discoverTitle`, `discoverTitleDetails`, `listWishes`, `listRequests`, `getRequest`,
 `listNotifications`, `listRecommendations`, `listItemReviews`, `listPlaylists`, `getPlaylist`,
 `listLibraryCollections`, `getCollection`, `getMyHistory`, `listMyKeeps`, `listChannels`, `getChannel`,
-`getChannelNow`, `getGuide`, `listYouTubeVideos`, `getYouTubeVideo`, `listYouTubeChannels`, `listOwnDevices`, `listApiKeys`,
+`getChannelNow`, `getGuide`, `listYouTubeVideos`, `getYouTubeVideo`, `listYouTubeSubscriptions`, `listYouTubeChannelUploads`, `listYouTubePlaylists`, `getYouTubePlaylist`, `getNextYouTubeVideo`, `listOwnDevices`, `listApiKeys`,
 `listOwnBlocks`. Writes: `updateItem`, `addWish`, `createRequest`, `approveRequest`, `declineRequest`,
 `retryRequest`, `saveOwnItemReview`, `createPlaylist`, `renamePlaylist`, `addPlaylistItems`, `reorderPlaylist`,
 `createCollection`, `updateCollection`, `changeCollectionItems`, `keepItem`, `createChannel`, `updateChannel`,

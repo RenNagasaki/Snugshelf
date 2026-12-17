@@ -9,7 +9,7 @@
   "view.browse.hub.recently_added": "Fresh on the shelf in {library}",
   "view.browse.hub.recommendations": "Recommended for you",
   "view.browse.surprise.title": "Surprise me",
-  "view.browse.surprise.hint": "A random title from your shelf",
+  "view.browse.surprise.hint": "A random title from your shelves",
   "view.browse.surprise.empty": "Nothing on the shelf fits these filters.",
   "view.browse.tabs.start": "Start",
   "view.browse.tabs.browse": "Browse",

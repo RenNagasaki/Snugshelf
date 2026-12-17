@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
+import { playTargetQuery } from '../item/detail/playTarget';
 import { ErrorText } from '../ui/forms';
 import { IconButton, IconLink } from '../ui/IconButton';
 import type { IconName } from '../ui/icons';
@@ -40,6 +41,7 @@ export type PlayButtonProps = Target & IconLook;
 export function PlayButton(props: PlayButtonProps) {
   const { id, kind, playlist } = props;
   const { api } = useServices();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +53,7 @@ export function PlayButton(props: PlayButtonProps) {
     setError(null);
     void (async () => {
       try {
-        const target = unwrap(await api.GET('/api/v1/items/{id}/play-target', { params: { path: { id } } }));
+        const target = await queryClient.query(playTargetQuery(api, id));
         await navigate({ to: '/play/$id', params: { id: target.itemId }, search });
       } catch (e) {
         setError(e);

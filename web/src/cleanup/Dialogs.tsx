@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton } from '../ui/IconButton';
+import { useModalDialog } from '../ui/useModalDialog';
 
 /**
  * Bestätigung im UI statt `window.confirm`: Text und zwei Knöpfe an Ort und Stelle, der Fokus springt auf „Bestätigen“.
@@ -40,17 +41,8 @@ export function Confirm({
 
 /** Modaler `<dialog>` (`showModal`: Hintergrund inert, Escape schließt). jsdom kennt `showModal` nicht, dort nur `open`. */
 export function Modal({ title, onClose, children }: { readonly title: string; readonly onClose: () => void; readonly children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog } = useModalDialog();
   const titleId = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
   return (
     <dialog
       ref={dialog}

@@ -10,25 +10,22 @@ using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Api;
 
-/// <summary><c>GET /youtube/settings</c>: the stored values without secrets, plus the redirect URI to register at Google.</summary>
-public sealed record YouTubeSettingsResponse(string? ClientId, bool HasSecret, bool HasApiKey, string RedirectUri);
-
-/// <summary>Body of <c>POST /youtube/libraries/{libraryId}/channels</c>: channel URLs, ids (<c>UC...</c>) or handles.</summary>
-public sealed record YouTubeFollowInput(IReadOnlyList<string?>? Channels);
-
-/// <summary>Answer of the follow call: one result per input, in input order.</summary>
-public sealed record YouTubeFollowResponse(IReadOnlyList<YouTubeFollowResult> Results);
-
-/// <summary><c>GET /youtube/oauth/start</c>: the Google sign-in URL the client opens.</summary>
-public sealed record YouTubeOAuthStartResponse(string Url);
+/// <summary><c>GET /youtube/settings</c>: the stored client without its secret, plus the redirect URI to register at Google.</summary>
+public sealed record YouTubeSettingsResponse(string? ClientId, bool HasSecret, string RedirectUri);
 
 /// <summary>
-/// The YouTube library (D155 (i)): optional Google OAuth client and Data API key (admins), per-user follows, feed,
-/// watched state and position, and the one-time subscription import. Logic in <c>Snugshelf.Integrations.YouTube</c>.
+/// The YouTube library per user (D155 (i), D164): the Google OAuth client (admins), the caller's account link, and the
+/// caller's subscriptions, new videos, channel uploads, own playlists, watched state and next video, read live from
+/// YouTube. Logic in <c>Snugshelf.Integrations.YouTube</c>.
 /// </summary>
 public static class YouTubeEndpoints
 {
     public const string CallbackPath = "/youtube/oauth/callback";
+
+    public const string AccountPage = "/account/youtube";
+
+    private const string LinkErrors = "409 youtube.not_linked: no linked account. 409 youtube.needs_relink: the link has to be renewed (reason in getYouTubeAccount). "
+        + "409 youtube.quota_exceeded: the server's daily Data API quota is used up (resets at midnight Pacific time). 502 youtube.unreachable: YouTube did not answer.";
 
     public static RouteGroupBuilder MapYouTubeEndpoints(this RouteGroupBuilder api)
     {
@@ -40,81 +37,118 @@ public static class YouTubeEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
         admin.MapGet("", GetSettingsAsync)
             .WithName("getYouTubeSettings")
-            .WithSummary("Google OAuth client id, whether a client secret and a YouTube Data API key are stored (never their values), and the redirect URI to register for the client "
+            .WithSummary("Google OAuth client id, whether a client secret is stored (never its value), and the redirect URI to register for the client "
                 + "(scheme and host of this request plus Http:BaseUrl; Google accepts only https except for localhost).");
         admin.MapPut("", SetSettingsAsync)
             .WithName("setYouTubeSettings")
-            .WithSummary("Store the OAuth client and the Data API key. Per field: missing or null keeps the stored value, an empty string removes it. Secret and key are write-only "
-                + "and encrypted; GET /server-settings never returns them. With client id and secret users can import their subscriptions once; with the key they can follow by @handle.")
-            .WithDescription("400 youtube.settings_invalid: whitespace or control characters, client id over 300 or secret/key over 500 characters.")
+            .WithSummary("Store the OAuth client users link their YouTube account with. Per field: missing or null keeps the stored value, an empty string removes it. "
+                + "The secret is write-only and encrypted. Changing the client id marks every link needs-relink (youtube.client_changed), removing it "
+                + "(youtube.oauth_not_configured).")
+            .WithDescription("400 youtube.settings_invalid: whitespace or control characters, client id over 300 or secret over 500 characters.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        var account = youtube.MapGroup("/account").RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        account.MapGet("", GetAccountAsync)
+            .WithName("getYouTubeAccount")
+            .WithSummary("The caller's YouTube account link: linkAvailable (an OAuth client is stored), state none, active or needs-relink, reason of needs-relink "
+                + "(youtube.grant_revoked, youtube.client_invalid, youtube.client_unauthorized, youtube.token_unreadable, youtube.client_changed, "
+                + "youtube.oauth_not_configured), the own channel title and when it was linked.");
+        account.MapPost("/link", StartLinkAsync)
+            .WithName("startYouTubeAccountLink")
+            .WithSummary("Start linking (or relinking) the caller's YouTube account: returns the Google consent URL (scope youtube.readonly, offline access, PKCE, "
+                + "state valid 10 minutes). Google then calls the callback, which redirects to /account/youtube of the WebUI (?linkError=<code> on failure).")
+            .WithDescription("409 youtube.oauth_not_configured: no OAuth client stored.")
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        account.MapDelete("", UnlinkAsync)
+            .WithName("unlinkYouTubeAccount")
+            .WithSummary("Remove the caller's link with its bells, seen videos, watched states and YouTube notifications, and revoke the token at Google "
+                + "(a failed revoke still removes the link).")
+            .WithDescription("404 youtube.not_linked. 409 youtube.busy: the link is being changed; try again.")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        youtube.MapGet("/oauth/callback", CallbackAsync).AllowAnonymous()
+            .WithName("youTubeOAuthCallback")
+            .WithSummary("Redirect target of the Google consent (anonymous). Takes the state once, exchanges the code for a refresh token, stores the link and "
+                + "redirects (302) to /account/youtube; failures redirect with linkError (youtube.oauth_state_invalid, youtube.oauth_denied, youtube.oauth_failed, "
+                + "youtube.oauth_not_configured, youtube.busy).")
+            .Produces(StatusCodes.Status302Found);
 
         var libraries = youtube.MapGroup("/libraries/{libraryId:guid}").RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
         libraries.MapGet("", GetLibraryAsync)
             .WithName("getYouTubeLibrary")
-            .WithSummary("A YouTube library the caller can see: name, handlesSupported (a Data API key is stored) and importAvailable (an OAuth client is stored).")
+            .WithSummary("A YouTube library the caller can see: name, linkAvailable and the caller's link state, reason and channel title.")
             .WithDescription("404 library.not_found: unknown, not a YouTube library, being deleted or without access.");
-        libraries.MapGet("/channels", ListChannelsAsync)
-            .WithName("listYouTubeChannels")
-            .WithSummary("The channels the caller follows in this library, by title. feedFailing: the last three feed fetches failed.");
-        libraries.MapPost("/channels", FollowAsync)
-            .WithName("followYouTubeChannels")
-            .WithSummary("Follow 1 to 100 channels: https://www.youtube.com/channel/UC..., UC... or (only with the stored Data API key) @handle and https://www.youtube.com/@handle. "
-                + "One result per input: channel, or code youtube.channel_invalid, youtube.handle_needs_key, youtube.channel_not_found, youtube.unreachable, "
-                + "youtube.api_key_rejected or youtube.follow_limit (at most 2000 per library). Following again is no error. A channel new to the server is fetched once; "
-                + "its current videos notify nobody.")
-            .WithDescription("400 youtube.channel_invalid: no list or more than 100 entries. 404 library.not_found.")
-            .ProducesProblem(StatusCodes.Status400BadRequest);
-        libraries.MapDelete("/channels/{channelId}", UnfollowAsync)
-            .WithName("unfollowYouTubeChannel")
-            .WithSummary("Stop following a channel (by its UC... id) in this library; the caller's notifications of its videos in this library go too.")
-            .WithDescription("404 youtube.not_following or library.not_found.");
+        libraries.MapGet("/channels", ListSubscriptionsAsync)
+            .WithName("listYouTubeSubscriptions")
+            .WithSummary("The caller's YouTube subscriptions by title with bell (false = notifications of this channel muted in Snugshelf). truncated: the account has "
+                + "more than 2,000 subscriptions; the rest is not shown.")
+            .WithDescription(LinkErrors)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        libraries.MapPut("/channels/{channelId}/bell", SetBellAsync)
+            .WithName("setYouTubeChannelBell")
+            .WithSummary("Switch the notifications of one subscribed channel on or off (body { \"on\": bool }); YouTube itself is not changed.")
+            .WithDescription("400 youtube.state_invalid: no body. 404 youtube.not_subscribed: the linked account does not subscribe to the channel. " + LinkErrors)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        libraries.MapGet("/channels/{channelId}/videos", ListChannelUploadsAsync)
+            .WithName("listYouTubeChannelUploads")
+            .WithSummary("One page (up to 50) of a subscribed channel's uploads, newest first, with the caller's state. page = nextPage of the previous answer.")
+            .WithDescription("404 youtube.not_subscribed. " + LinkErrors)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
         libraries.MapGet("/videos", ListVideosAsync)
             .WithName("listYouTubeVideos")
-            .WithSummary("Videos of the followed channels (channel = one UC... id), newest first, with the caller's watched flag and position. before = nextBefore of the "
-                + "previous page, limit 1 to 100 (default 30). Videos the feed has not listed for 30 days are deleted.")
-            .WithDescription("400 youtube.cursor_invalid: before is not a cursor of this list or limit is out of range.")
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .WithSummary("New videos of all subscriptions from the channels' feeds (about the last 15 per channel), newest first, with the caller's watched flag and "
+                + "position. before = nextBefore of the previous page, limit 1 to 100 (default 30). partial: some feeds are not read yet; ask again.")
+            .WithDescription("400 youtube.cursor_invalid: before is not a cursor of this list or limit is out of range. " + LinkErrors)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        libraries.MapGet("/playlists", ListPlaylistsAsync)
+            .WithName("listYouTubePlaylists")
+            .WithSummary("The caller's own YouTube playlists. truncated: more than 500.")
+            .WithDescription(LinkErrors)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        libraries.MapGet("/playlists/{playlistId}", GetPlaylistAsync)
+            .WithName("getYouTubePlaylist")
+            .WithSummary("An own playlist with its playable entries in order (private and deleted entries skipped, position counts the kept ones) and the caller's state. "
+                + "truncated: more than 1,000 entries.")
+            .WithDescription("404 youtube.playlist_not_found: not a playlist of the linked account. " + LinkErrors)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
         libraries.MapGet("/videos/{videoId}", GetVideoAsync)
             .WithName("getYouTubeVideo")
-            .WithSummary("One video of a followed channel with the caller's state.")
-            .WithDescription("404 youtube.video_not_found: unknown, deleted or of a channel the caller does not follow here.");
+            .WithSummary("One video of a subscribed channel, or with from=playlist:<id> an entry of that own playlist (position picks the entry when the video is in "
+                + "it twice), with the caller's state.")
+            .WithDescription("400 youtube.source_invalid: from is not feed, channel:<id> or playlist:<id>. 404 youtube.video_not_found: unknown, removed or not "
+                + "reachable for the caller. " + LinkErrors)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        libraries.MapGet("/videos/{videoId}/next", GetNextVideoAsync)
+            .WithName("getNextYouTubeVideo")
+            .WithSummary("The video to play after this one: from=feed or channel:<id> the next older one not watched, from=playlist:<id> the next position "
+                + "(position = the current entry's). 204: end of the list or the video is not in it.")
+            .WithDescription("400 youtube.source_invalid. 404 youtube.source_not_found: the channel is not subscribed or the playlist not own. " + LinkErrors)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
         libraries.MapPut("/videos/{videoId}/state", SetVideoStateAsync)
             .WithName("setYouTubeVideoState")
             .WithSummary("Set watched (true = watched now, false = not watched) and/or the position in seconds (0 to 604800). Missing fields stay. "
                 + "Clients mark watched at 90 % of the duration.")
-            .WithDescription("400 youtube.state_invalid: neither field or the position out of range. 404 youtube.video_not_found.")
-            .ProducesProblem(StatusCodes.Status400BadRequest);
-        libraries.MapPost("/videos/{videoId}/unavailable", MarkUnavailableAsync)
-            .WithName("markYouTubeVideoUnavailable")
-            .WithSummary("Report that the embedded player says the video is removed or private (player error 100); the feed then lists it as unavailable.")
-            .WithDescription("404 youtube.video_not_found.");
-
-        var oauth = youtube.MapGroup("/oauth");
-        oauth.MapGet("/start", StartOAuthAsync).RequireAuthorization()
-            .WithName("startYouTubeOAuth")
-            .WithSummary("Start the one-time subscription import: returns the Google sign-in URL (scope youtube.readonly, PKCE, state valid 10 minutes). "
-                + "After the sign-in Google calls the callback, which redirects to /youtube/{libraryId}?import=<id> of the WebUI (or ?importError=<code>).")
-            .WithDescription("404 library.not_found. 409 youtube.oauth_not_configured: no OAuth client stored.")
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithDescription("400 youtube.state_invalid: neither field or the position out of range. 404 youtube.video_not_found: not a video id. "
+                + "409 youtube.not_linked.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        oauth.MapGet("/callback", CallbackAsync).AllowAnonymous()
-            .WithName("youTubeOAuthCallback")
-            .WithSummary("Redirect target of the Google sign-in (anonymous). Takes the state once, exchanges the code, reads the subscriptions, discards the token "
-                + "and redirects (302) to the library page with a one-time import id valid 10 minutes; errors redirect with importError "
-                + "(youtube.oauth_denied, youtube.oauth_failed, youtube.oauth_not_configured).")
-            .WithDescription("400 youtube.oauth_state_invalid: unknown, used or expired state.")
-            .Produces(StatusCodes.Status302Found)
-            .ProducesProblem(StatusCodes.Status400BadRequest);
-        oauth.MapGet("/import/{id}", TakeImport).RequireAuthorization()
-            .WithName("takeYouTubeImport")
-            .WithSummary("The subscription list of a finished sign-in, once and only for the user who started it. Follow the chosen channels with followYouTubeChannels.")
-            .WithDescription("404 youtube.import_not_found: unknown, foreign, already taken or expired.")
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound);
         return api;
     }
 
@@ -122,7 +156,7 @@ public static class YouTubeEndpoints
         HttpContext context, YouTubeSettingsService settings, SettingsLoadResult loaded, CancellationToken cancellationToken)
     {
         var view = await settings.GetAsync(cancellationToken);
-        return TypedResults.Ok(new YouTubeSettingsResponse(view.ClientId, view.HasSecret, view.HasApiKey, RedirectUri(context.Request, loaded.Settings?.Http.BaseUrl)));
+        return TypedResults.Ok(new YouTubeSettingsResponse(view.ClientId, view.HasSecret, RedirectUri(context.Request, loaded.Settings?.Http.BaseUrl)));
     }
 
     private static async Task<Results<Ok<YouTubeSettingsResponse>, ProblemHttpResult>> SetSettingsAsync(
@@ -133,108 +167,131 @@ public static class YouTubeEndpoints
         if (!result.IsOk)
             return Problem(result);
         var view = result.Value!;
-        return TypedResults.Ok(new YouTubeSettingsResponse(view.ClientId, view.HasSecret, view.HasApiKey, RedirectUri(context.Request, loaded.Settings?.Http.BaseUrl)));
+        return TypedResults.Ok(new YouTubeSettingsResponse(view.ClientId, view.HasSecret, RedirectUri(context.Request, loaded.Settings?.Http.BaseUrl)));
     }
 
-    private static async Task<Results<Ok<YouTubeLibraryView>, ProblemHttpResult>> GetLibraryAsync(
-        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        return Answer(await channels.LibraryAsync(viewer, libraryId, cancellationToken));
-    }
-
-    private static async Task<Results<Ok<IReadOnlyList<YouTubeChannelView>>, ProblemHttpResult>> ListChannelsAsync(
-        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        return Answer(await channels.ListAsync(viewer, libraryId, cancellationToken));
-    }
-
-    private static async Task<Results<Ok<YouTubeFollowResponse>, ProblemHttpResult>> FollowAsync(
-        Guid libraryId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] YouTubeFollowInput? input, ClaimsPrincipal user,
-        IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        var result = await channels.FollowAsync(viewer, libraryId, input?.Channels, cancellationToken);
-        return result.IsOk ? TypedResults.Ok(new YouTubeFollowResponse(result.Value!)) : Problem(result);
-    }
-
-    private static async Task<Results<NoContent, ProblemHttpResult>> UnfollowAsync(
-        Guid libraryId, string channelId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        var result = await channels.UnfollowAsync(viewer, libraryId, channelId, cancellationToken);
-        return result.IsOk ? TypedResults.NoContent() : Problem(result);
-    }
-
-    private static async Task<Results<Ok<YouTubeFeedPage>, ProblemHttpResult>> ListVideosAsync(
-        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken,
-        string? channel = null, string? before = null, int? limit = null)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        return Answer(await channels.FeedAsync(viewer, libraryId, channel, before, limit ?? YouTubeChannelService.DefaultLimit, cancellationToken));
-    }
-
-    private static async Task<Results<Ok<YouTubeVideoView>, ProblemHttpResult>> GetVideoAsync(
-        Guid libraryId, string videoId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        return Answer(await channels.VideoAsync(viewer, libraryId, videoId, cancellationToken));
-    }
-
-    private static async Task<Results<Ok<YouTubeVideoView>, ProblemHttpResult>> SetVideoStateAsync(
-        Guid libraryId, string videoId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] YouTubeVideoStateInput? input, ClaimsPrincipal user,
-        IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        return Answer(await channels.SetStateAsync(viewer, libraryId, videoId, input, cancellationToken));
-    }
-
-    private static async Task<Results<NoContent, ProblemHttpResult>> MarkUnavailableAsync(
-        Guid libraryId, string videoId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeChannelService channels, CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        var result = await channels.MarkUnavailableAsync(viewer, libraryId, videoId, cancellationToken);
-        return result.IsOk ? TypedResults.NoContent() : Problem(result);
-    }
-
-    private static async Task<Results<Ok<YouTubeOAuthStartResponse>, ProblemHttpResult>> StartOAuthAsync(
-        Guid libraryId, HttpContext context, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeOAuthService oauth, SettingsLoadResult loaded,
-        CancellationToken cancellationToken)
-    {
-        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
-            return ApiProblem.NotSignedIn();
-        var result = await oauth.StartAsync(viewer, libraryId, RedirectUri(context.Request, loaded.Settings?.Http.BaseUrl), cancellationToken);
-        return result.IsOk ? TypedResults.Ok(new YouTubeOAuthStartResponse(result.Value!)) : Problem(result);
-    }
-
-    private static async Task<Results<RedirectHttpResult, ProblemHttpResult>> CallbackAsync(
-        HttpContext context, YouTubeOAuthService oauth, SettingsLoadResult loaded, CancellationToken cancellationToken,
-        string? state = null, string? code = null, string? error = null)
-    {
-        var outcome = await oauth.CallbackAsync(state, code, error, cancellationToken);
-        if (outcome is null)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, YouTubeErrors.OAuthStateInvalid, "The sign-in is unknown, used or expired. Start the import again.");
-        var basePath = BasePath(context.Request, loaded.Settings?.Http.BaseUrl);
-        var query = outcome.ImportId is { } id ? "import=" + Uri.EscapeDataString(id) : "importError=" + Uri.EscapeDataString(outcome.ErrorCode!);
-        return TypedResults.Redirect($"{basePath}/youtube/{outcome.LibraryId:D}?{query}");
-    }
-
-    private static Results<Ok<YouTubeImportView>, ProblemHttpResult> TakeImport(string id, ClaimsPrincipal user, YouTubeOAuthService oauth)
+    private static async Task<Results<Ok<YouTubeAccountView>, ProblemHttpResult>> GetAccountAsync(
+        ClaimsPrincipal user, YouTubeAccountService accounts, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
-        return oauth.Take(userId, id) is { } import
-            ? TypedResults.Ok(import)
-            : ApiProblem.Create(StatusCodes.Status404NotFound, YouTubeErrors.ImportNotFound, "The subscription list is unknown, taken or expired.");
+        return TypedResults.Ok(await accounts.GetAsync(userId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeLinkStart>, ProblemHttpResult>> StartLinkAsync(
+        HttpContext context, ClaimsPrincipal user, YouTubeAccountService accounts, SettingsLoadResult loaded, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        return Answer(await accounts.StartAsync(userId, RedirectUri(context.Request, loaded.Settings?.Http.BaseUrl), cancellationToken));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> UnlinkAsync(
+        HttpContext context, ClaimsPrincipal user, YouTubeAccountService accounts, CancellationToken cancellationToken)
+    {
+        if (SnugshelfClaims.UserId(user) is not { } userId)
+            return ApiProblem.NotSignedIn();
+        var result = await accounts.UnlinkAsync(userId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        return result.IsOk ? TypedResults.NoContent() : Problem(result);
+    }
+
+    private static async Task<RedirectHttpResult> CallbackAsync(
+        HttpContext context, YouTubeAccountService accounts, SettingsLoadResult loaded, CancellationToken cancellationToken,
+        string? state = null, string? code = null, string? error = null)
+    {
+        var outcome = await accounts.CallbackAsync(state, code, error, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        var target = BasePath(context.Request, loaded.Settings?.Http.BaseUrl) + AccountPage;
+        var failure = outcome is null ? YouTubeErrors.OAuthStateInvalid : outcome.ErrorCode;
+        return TypedResults.Redirect(failure is null ? target : $"{target}?linkError={Uri.EscapeDataString(failure)}");
+    }
+
+    private static async Task<Results<Ok<YouTubeLibraryView>, ProblemHttpResult>> GetLibraryAsync(
+        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.LibraryAsync(viewer, libraryId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeSubscriptionPage>, ProblemHttpResult>> ListSubscriptionsAsync(
+        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.SubscriptionsAsync(viewer, libraryId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeSubscriptionView>, ProblemHttpResult>> SetBellAsync(
+        Guid libraryId, string channelId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] YouTubeBellInput? input, ClaimsPrincipal user,
+        IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.SetBellAsync(viewer, libraryId, channelId, input, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeChannelUploads>, ProblemHttpResult>> ListChannelUploadsAsync(
+        Guid libraryId, string channelId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken,
+        string? page = null)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.UploadsAsync(viewer, libraryId, channelId, page, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeFeedPage>, ProblemHttpResult>> ListVideosAsync(
+        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken,
+        string? before = null, int? limit = null)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.FeedAsync(viewer, libraryId, before, limit ?? YouTubeLibraryService.DefaultLimit, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubePlaylistSummaryPage>, ProblemHttpResult>> ListPlaylistsAsync(
+        Guid libraryId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.PlaylistsAsync(viewer, libraryId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubePlaylistDetail>, ProblemHttpResult>> GetPlaylistAsync(
+        Guid libraryId, string playlistId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.PlaylistAsync(viewer, libraryId, playlistId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeVideoView>, ProblemHttpResult>> GetVideoAsync(
+        Guid libraryId, string videoId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken,
+        string? from = null, int? position = null)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.VideoAsync(viewer, libraryId, videoId, from, position, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<YouTubeVideoView>, NoContent, ProblemHttpResult>> GetNextVideoAsync(
+        Guid libraryId, string videoId, ClaimsPrincipal user, IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken,
+        string? from = null, int? position = null)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        var result = await library.NextAsync(viewer, libraryId, videoId, from, position, cancellationToken);
+        if (!result.IsOk)
+            return Problem(result);
+        return result.Value is { } next ? TypedResults.Ok(next) : TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<YouTubeVideoStateView>, ProblemHttpResult>> SetVideoStateAsync(
+        Guid libraryId, string videoId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] YouTubeVideoStateInput? input, ClaimsPrincipal user,
+        IItemVisibilityCache visibility, YouTubeLibraryService library, CancellationToken cancellationToken)
+    {
+        if (await ViewerAsync(user, visibility, cancellationToken) is not { } viewer)
+            return ApiProblem.NotSignedIn();
+        return Answer(await library.SetStateAsync(viewer, libraryId, videoId, input, cancellationToken));
     }
 
     /// <summary>

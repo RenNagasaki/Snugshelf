@@ -1,23 +1,15 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton } from '../../ui/IconButton';
 import { AudioTrackPicker } from './AudioTrackPicker';
 import { useFocusReturn } from './focusReturn';
+import { useModalDialog } from '../../ui/useModalDialog';
 
 /** Modal `<dialog>` (background inert, Escape closes). jsdom has no `showModal`, there only `open`. */
 function AudioPinDialog({ channelId, itemId, title, onClose }: { readonly channelId: string; readonly itemId: string; readonly title: string; readonly onClose: () => void }) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog } = useModalDialog();
   const titleId = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
   return (
     <dialog
       ref={dialog}

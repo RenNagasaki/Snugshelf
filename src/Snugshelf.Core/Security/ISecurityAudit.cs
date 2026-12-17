@@ -103,6 +103,15 @@ public readonly partial record struct SecurityAuditKind
     /// <summary>An admin asked for a restart (<c>POST /admin/restart</c>).</summary>
     public static SecurityAuditKind ServerRestarted { get; } = new(nameof(ServerRestarted));
 
+    /// <summary>A user linked a YouTube account for the first time (D164), <c>Detail</c> without token content.</summary>
+    public static SecurityAuditKind YouTubeAccountLinked { get; } = new(nameof(YouTubeAccountLinked));
+
+    /// <summary>A user linked the YouTube account again (new refresh token), <c>Detail.previousState</c>.</summary>
+    public static SecurityAuditKind YouTubeAccountRelinked { get; } = new(nameof(YouTubeAccountRelinked));
+
+    /// <summary>A user removed the YouTube account link (the token is revoked at Google after the commit).</summary>
+    public static SecurityAuditKind YouTubeAccountUnlinked { get; } = new(nameof(YouTubeAccountUnlinked));
+
     private static readonly HashSet<string> CoreNames = new(StringComparer.Ordinal)
     {
         nameof(Login),
@@ -140,6 +149,9 @@ public readonly partial record struct SecurityAuditKind
         nameof(AddonEnabled),
         nameof(AddonDisabled),
         nameof(ServerRestarted),
+        nameof(YouTubeAccountLinked),
+        nameof(YouTubeAccountRelinked),
+        nameof(YouTubeAccountUnlinked),
     };
 
     /// <summary>The core kinds, for tests and documentation.</summary>

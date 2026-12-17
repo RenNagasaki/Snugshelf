@@ -23,7 +23,8 @@
       "other": "{{title}}",
       "recommendation": "{{from}} empfiehlt dir {{title}}.",
       "recommendationNote": "{{from}} empfiehlt dir {{title}}: „{{note}}“",
-      "youtubeVideo": "Neues Video von {{channel}}: {{title}}"
+      "youtubeVideo": "Neues Video von {{channel}}: {{title}}",
+      "youtubeVideoGeneric": "Neues Video von einem abonnierten Kanal"
     },
     "prefs": {
       "title": "Benachrichtigungen",

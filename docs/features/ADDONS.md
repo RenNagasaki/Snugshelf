@@ -31,7 +31,7 @@ point** (a contract kind an addon can fill), **core** (everything that is not an
 | Media manager | ownership of files by path, unmonitor, file deletion through the manager, a "monitored" rule condition, webhook (D12, D20, D145) | Sonarr/Radarr |
 | Import source | `IWatchHistorySource` (D22, D40, D90, D91) and the self-import flow | Plex |
 | Notification transport | delivery of notification box entries over another transport (mail, push) | none yet; the box itself is core |
-| Feed source | external channels with entries users follow and watch through an embedded engine (D155 (i)) | YouTube |
+| Feed source | external channels with entries users follow and watch through an embedded engine (D155 (i)); YouTube reads live from each user's linked account instead (D164) and uses no feed-source rows | none yet (podcasts later) |
 | Theme source | theme music candidates (URL, ISO 639-1 language or unknown, audio media type) for a movie or show; the host downloads, filters by language and selects per user (contract 1.1.0, D162; amends D155 (c): addon sources may serve movies) | tvthemes (built-in source `snugshelf:tvthemes`, shows only, first in order) |
 
 Per addon, beside its extension points: views and sections (section 5), settings forms, translations, jobs and
@@ -122,6 +122,10 @@ The core names no type, provider or source. The current exceptions are replaced 
 | `SecurityAuditKind.ArrWebhookSecretIssued` | the *arr addon's audit kind `snugshelf.arr:webhook-secret-issued` |
 | lock key `arr-request:{kind}:{tmdbId}` | `request-send:{serviceId}:{catalogueId}` in the core request workflow |
 | job kinds `youtube-feeds`, `anime-mapping` | addon job kinds `snugshelf.youtube:feeds`, `snugshelf.tmdb:anime-mapping` |
+| `SecurityAuditKind.YouTubeAccountLinked`, `YouTubeAccountRelinked`, `YouTubeAccountUnlinked`, lock key `youtube-account:{userId}` (D164) | the YouTube addon's audit kinds `snugshelf.youtube:account-linked`, `...-relinked`, `...-unlinked` and its own lock key |
+
+`FeedSource`, `FeedFollow` and `FeedEntry` (section 6.3) lose their YouTube rows with D164: YouTube stores no
+channels, follows or videos any more; the tables stay the target for feed sources that need stored entries (podcasts).
 | `RequestBecameAvailable.TmdbId` | catalogue id |
 | `IArrClient`, `ArrOwnershipResolver`, `ArrPaths`, `ArrLibraryRules` in `Snugshelf.Core` | move into the *arr addon behind the media manager and request backend interfaces of the contract |
 
@@ -454,14 +458,14 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 | `ArrLibraryEntry` | `ExternalHolding` (service, external entry key, content kind, catalogue ids, quality key, held seasons, `SyncedAt`) | D148 rules unchanged |
 | `ArrUnmonitorPending` | `ExternalPendingAction` (service, action kind string, payload JSON, library, candidate, attempts, last error) | the deletion tables keep their FK semantics |
 | `MediaRequest` *arr columns (`ArrInstanceId`, `ArrEntryId`, `QualityProfileId`, `RootFolderPath`, `Tags`) and `TmdbId`/`TvdbId` | `ServiceId`, `ExternalEntryKey`, `TargetSettings` JSON, catalogue ids | the request workflow stays core (section 9.1) |
-| `YouTubeChannel` | `FeedSource` (addon id, external id, title, thumbnail, fetch state JSON, last fetched, failed runs) | fits podcasts later |
-| `YouTubeFollow` | `FeedFollow` (user, library, feed source) | |
-| `YouTubeVideo` | `FeedEntry` (feed source, external id, title, published, thumbnail, fetched, unavailable) | |
-| `YouTubeVideoState` | `FeedEntryState` (user, entry, watched, position) | |
+| none (YouTube dropped its channel, follow and video tables with D164) | `FeedSource` (addon id, external id, title, thumbnail, fetch state JSON, last fetched, failed runs), `FeedFollow` (user, library, feed source), `FeedEntry` (feed source, external id, title, published, thumbnail, fetched, unavailable) | for feed sources with stored entries (podcasts later) |
+| `YouTubeAccountLink` (D164) | user-scoped addon secret: wave 2 extends `IAddonSecrets` with a user scope (deleted with the user, never exported); state, reason and channel title in the addon store, user scope; Data Protection purpose `youtube-account` kept | |
+| `YouTubeChannelMute`, `YouTubeSeenVideo` (D164) | addon store, user scope | |
+| `YouTubeVideoState` | `FeedEntryState` keyed by (user, source kind, external id), with watched, position and updated | no entry row needed |
 | `ImportSource`, `ImportSourceLibrary`, `ImportAccountMap`, `ImportSourceItem`, `ImportSourceItemKey`, `ImportRecord`, `ImportRun` | unchanged | already source-neutral: source keys are opaque text built by the source (D90, D91) |
 | `WatchlistWish`, `Recommendation` (TMDB title ids) | catalogue ids | |
 | `UserNotification` | unchanged, `Kind` from the registered kinds | |
-| `ServerSettings.YouTubeOAuthClientId`, `YouTubeOAuthClientSecretEncrypted`, `YouTubeApiKeyEncrypted` | YouTube addon settings (global store, secrets) | |
+| `ServerSettings.YouTubeOAuthClientId`, `YouTubeOAuthClientSecretEncrypted` | YouTube addon settings (global store, secrets) | the API key went with D164 |
 | `ServerSettings.PlexClientIdentifier` | Plex addon global store | |
 | `ServerSettings.TrailerEmbedEnabled`, `EpisodeAirCheckedThrough` | TMDB addon settings and global store | |
 | `ServerSettings.ArrOwnershipCheckedAt` | *arr addon global store | |
@@ -548,7 +552,7 @@ list of `https` URLs; there is no built-in repository and no repository URL in t
 | Addon | Contributes | From today's module |
 |---|---|---|
 | `snugshelf.video` | library types movies, shows, clips; kinds `movie`, `show`, `season`, `episode`, `clip`; their views; anime setting | `Snugshelf.LibraryTypes.Video` |
-| `snugshelf.youtube` | library type `youtube`, feed source, `youtube-embed` engine use, subscription import, notification kind | `YouTubeHandler`, `Snugshelf.Integrations/YouTube` |
+| `snugshelf.youtube` | library type `youtube`, the per-user account link (D164), `youtube-embed` engine use, notification kind, job `youtube-feeds` | `YouTubeHandler`, `Snugshelf.Integrations/YouTube` |
 | `snugshelf.tmdb` | metadata provider and catalogue provider (Discover lists, title details, trailers, person titles, TMDB collections, the AniList current season list with its mapping job) | `Snugshelf.Metadata` (TMDB, Discover, anime) |
 | `snugshelf.nfo` | metadata provider from NFO files | `Snugshelf.Metadata` (NFO) |
 | `snugshelf.arr` | request backend and media manager for Sonarr and Radarr (ownership, unmonitor, deletion, `inArrMonitored`, webhook, path mappings, library sync) | `Snugshelf.Integrations` (*arr), *arr parts of `Snugshelf.Cleanup` |
@@ -573,7 +577,7 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 | Metadata without any provider | items keep their metadata; refresh and match report "no provider" |
 | Live TV fillers | Live TV asks the capability "filler-capable kinds"; without the video addon no kind is filler-capable: channels run without fillers and an admin notice names them |
 | Import without its source | archived sources stay archived; runs are refused; matched events stay (D44) |
-| Feed source (YouTube) | follows, entries and states stay; feeds are not fetched; the library is hidden as above |
+| YouTube (D164) | links, mutes, seen ids and watched states stay; nothing is read from YouTube; the library is hidden as above |
 | Theme sources (D162, as built) | sources follow `IAddonAvailability` when a refresh run starts, no restart needed: from the next refresh of a movie or show a disabled addon's sources are not asked and their `ItemTheme` rows of that item are removed; local and `snugshelf:tvthemes` rows stay; until then the stored rows keep playing |
 
 ## 10. Endpoints

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../app/context';
 import { Tag } from '../ui/blocks';
@@ -11,6 +11,7 @@ import { maxCollectionName } from './AddToCollectionButton';
 import { useCollectionActions, useLibraryCollections, type CollectionView, type SmartCollectionFilter } from './api';
 import { FilterSummary } from './FilterSummary';
 import './collections.css';
+import { useModalDialog } from '../ui/useModalDialog';
 
 /** Kind and audience of a collection as marks: TMDB/NFO, manual or smart; shared or personal. */
 export function CollectionMarks({ collection }: { readonly collection: Pick<CollectionView, 'kind' | 'shared'> }) {
@@ -84,26 +85,15 @@ export function CreateCollectionDialog({
   const auth = useAuth();
   const navigate = useNavigate();
   const actions = useCollectionActions();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog, close } = useModalDialog();
   const id = useId();
   const [name, setName] = useState('');
   const [shared, setShared] = useState(false);
   const admin = auth.status === 'signedIn' && auth.role === 'admin';
   const onClose = () => {
-    const element = dialog.current;
-    if (element?.open === true && typeof element.close === 'function') element.close();
+    close();
     closed();
   };
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    // jsdom has no showModal: only set it open there.
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     const trimmed = name.trim();

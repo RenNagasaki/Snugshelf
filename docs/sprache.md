@@ -58,6 +58,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
   | `back` | navigate back to the parent page |
   | `ban` | decline (a request, a device sign-in, a cleanup run) |
   | `bell` | open the notifications |
+  | `bellRing` / `bellOff` | notify about new videos of this YouTube channel on / off (toggle with `aria-pressed`) |
   | `bookmark` | to-watch shelf |
   | `calendar` | schedule |
   | `check` | accept: approve, confirm, apply, done, mark read, take a candidate, watched |
@@ -71,7 +72,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
   | `dice` | surprise me |
   | `download` | download, export |
   | `edit` | edit, change the current choice (source, output device) |
-  | `filter` | filter (reserved) |
+  | `filter` | open the filter popover of a block (`Überrasch mich`) |
   | `grip` | drag handle |
   | `heart` | top shelf |
   | `keep` | keep |
@@ -82,8 +83,9 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
   | `pause` / `play` | pause / start or resume playback (titles, carousel rotation) |
   | `person` | person or profile (reserved) |
   | `playlist` | add to a playlist, the queue |
-  | `plus` | create a new object, add a row or entry, follow a channel |
+  | `plus` | create a new object, add a row or entry |
   | `refresh` | reload, refresh, retry |
+  | `resume` | continue playback at the remembered position (`Fortsetzen`, shown with its text) |
   | `restore` | restore, discard unsaved changes, reset |
   | `save` | store the form as it is |
   | `search` | search, look up |
@@ -105,7 +107,6 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
   |---|---|
   | Confirm steps (`Ja, löschen`, `Ja, entfernen`, `Anfrage ablehnen`, `Neuen Server bestätigen`, `Ja, die Historie ist vollständig`, ...) | the step states the consequence |
   | `Bedingung zu {group} hinzufügen` / `Gruppe zu {group} hinzufügen` (cleanup rule) | two additions side by side |
-  | `Clientschlüssel entfernen` / `API-Key entfernen` (YouTube settings) | two removals side by side |
   | `Scharf schalten`, `Zurück in den Probelauf`, `Jetzt ausführen`, `Aufgabe starten`, `Import starten`, `Probelauf starten`, `Testen und hinzufügen`, `Reaktivieren`, `Sendeplan zurücksetzen` | domain verbs; `play` means playback |
   | `Scannen`, `Vorschaubilder erzeugen`, `Korrigieren` (fix match), `Stattdessen eine ID eingeben`, `Bewusst ohne Treffer`, `Manuelle Zuordnung lösen` | domain verbs, no symbol |
   | `Verbindung testen`, `Secret erneuern`, `Widerrufen`, `Reset-Code` | no universal symbol |
@@ -113,8 +114,9 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
   | `Anmelden`, `Admin anlegen`, `Weiter`, `Konto anlegen`, `Passwort setzen`, `Passwort ändern`, `Bei Plex anmelden`, `Erneut anmelden`, `Von Plex abmelden`, `Abmelden`, `Abmelden auf allen Geräten` | sign-in, first-run and sign-out steps |
   | `Anfragen` and the request menu entry `Eigene` | no universal request symbol |
   | `Für alle Geräte veröffentlichen` (appearance) | no universal publish symbol |
-  | `Aus YouTube übernehmen` | imports subscriptions from an account, not a file |
-  | `{{count}} Kanälen folgen` (YouTube import) | the count matters before the click |
+  | `YouTube-Konto verknüpfen`, `Erneut verknüpfen`, `Verknüpfung lösen` | account link steps, like the Plex sign-in |
+  | `Von vorn` (beside `Fortsetzen`) | two playback starts side by side |
+  | `Abbrechen` / `Jetzt` (YouTube countdown) | two actions of the same kind side by side |
   | `Keine Vor-Historie für {library} bestätigen`, `Lese-Lücken bestätigen`, `Eindeutige Vorschläge der Auswahl bestätigen`, `Auswahl als ohne Treffer markieren` | attestations and conditions; `check` would read as approve |
   | `Aus Vorlage: {name}`, `Füllmaterial-Vorlagen`, `Tags für Füllmaterial`, `Audiospur` (per title), `Anderer Titel`, `Andere Serie`, `Jetzt` (guide), `Zurück zu Live`, `Stöbern gehen` (empty state) | names, sub-pages or a jump without a universal symbol |
   | Player `Qualität: {quality}` | shows the current value |
@@ -151,6 +153,10 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | `Eingeräumt am` | date added | `Hinzugefügt am` |
 | Griffbereit | titles in progress | Weiterschauen, Fortsetzen (as the name of the section) |
 | Fortsetzen | button that continues playing at the remembered position | Weiterschauen (as a button) |
+| Abspielen / `Von vorn` | play button of a title without a position / start a started title from the beginning | Starten, Neu starten |
+| YouTube-Konto verknüpfen / Verknüpfung lösen | link the own YouTube account (Settings) / remove the link | Verbinden, Trennen, Import |
+| Abo | a channel the user subscribed to on YouTube | Follow, Kanal folgen |
+| Glocke | per-channel switch for notifications about new videos | Benachrichtigungston, Abo-Glocke |
 | `Nächste Folge` | next unwatched episode of a series | Next up |
 | Steht gleich daneben | similar titles | `Ähnliche Titel`, Empfehlungen |
 | Folge | episode of a series | Episode |
@@ -230,6 +236,9 @@ for new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, s
 | `Frisch eingeräumt` | Fresh on the shelf | Recently added |
 | `Eingeräumt am` (sorting) | Date shelved | Date added |
 | Griffbereit | Within reach | Continue watching |
+| Fortsetzen / `Von vorn` / Abspielen | Resume / From start / Play | Continue |
+| YouTube-Konto verknüpfen / Verknüpfung lösen | Link YouTube account / Unlink | Connect, Import |
+| Abo / Glocke | subscription / bell | follow |
 | `Nächste Folge` | Next up | |
 | `Bald gelöscht` | Up for deletion | Leaving soon |
 | Einstellungen (own account) | Settings | Account (as a page name) |

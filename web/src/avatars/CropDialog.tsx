@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/problem';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { initialCrop, keyCrop, moveCrop, resizeCrop, type AspectRange, type CropRect, type Size } from './crop';
 import { StillImage } from './StillImage';
+import { useModalDialog } from '../ui/useModalDialog';
 
 interface Drag {
   readonly mode: 'move' | 'resize';
@@ -39,7 +40,7 @@ export function CropDialog({
   readonly onConfirm: (crop: CropRect) => void;
 }) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog } = useModalDialog();
   const stage = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const hintId = useId();
@@ -48,15 +49,6 @@ export function CropDialog({
   const [unreadable, setUnreadable] = useState(false);
   const drag = useRef<Drag | null>(null);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
 
   useLayoutEffect(() => {
     const element = stage.current;

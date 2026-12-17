@@ -1,6 +1,4 @@
-/** Pure helpers of the YouTube library (D155 (i)): follow input, the embed URL and the player's postMessage protocol. */
-
-export const maxFollowInputs = 100;
+/** Pure helpers of the YouTube library (D155 (i), D164): the list a video was opened from, the embed URL and the player's postMessage protocol. */
 
 export const playerOrigin = 'https://www.youtube-nocookie.com';
 
@@ -15,24 +13,28 @@ export const resumeFromSeconds = 5;
 
 export const maxPositionSeconds = 604_800;
 
-/** Channel ids, channel URLs and handles from free text: one per line, comma or space; trimmed, unique, in order. */
-export function parseChannelInputs(text: string): string[] {
-  const seen = new Set<string>();
-  for (const part of text.split(/[\s,]+/u)) {
-    if (part !== '') seen.add(part);
-  }
-  return [...seen];
+/** Seconds the overlay counts down before the next video of the list starts. */
+export const nextCountdownSeconds = 5;
+
+/** An autoplayed embed that is not playing after this long shows the normal start state (the browser refused autoplay). */
+export const autoplayFallbackMs = 3000;
+
+/** The list a video was opened from: `feed`, `channel:<id>` or `playlist:<id>` with the entry's position. */
+export interface VideoSource {
+  readonly from: string;
+  readonly position?: number | undefined;
 }
 
-export function chunk<T>(list: readonly T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < list.length; i += size) chunks.push(list.slice(i, i + size));
-  return chunks;
+const sourcePattern = /^(?:feed|channel:UC[0-9A-Za-z_-]{22}|playlist:[0-9A-Za-z_-]{2,64})$/u;
+
+export function isVideoSource(from: string): boolean {
+  return sourcePattern.test(from);
 }
 
-export function embedUrl(videoId: string, origin: string, startSeconds: number): string {
+export function embedUrl(videoId: string, origin: string, startSeconds: number, autoplay = false): string {
   const query = new URLSearchParams({ enablejsapi: '1', origin, rel: '0', playsinline: '1' });
   if (startSeconds > 0) query.set('start', String(Math.floor(startSeconds)));
+  if (autoplay) query.set('autoplay', '1');
   return `${playerOrigin}/embed/${encodeURIComponent(videoId)}?${query.toString()}`;
 }
 

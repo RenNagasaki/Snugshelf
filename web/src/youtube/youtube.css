@@ -4,58 +4,66 @@
   padding: 0;
 }
 
-.youtube-layout {
+.youtube-page {
   display: grid;
-  grid-template-columns: minmax(14rem, 20rem) 1fr;
   gap: var(--space-5);
-  align-items: start;
 }
 
-@media (max-width: 52rem) {
-  .youtube-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.youtube-side {
+.youtube-row {
   display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(9rem, 12rem);
   gap: var(--space-4);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
 }
 
-.youtube-channels li {
-  display: flex;
-  align-items: center;
+.youtube-playlist-row {
+  grid-auto-columns: minmax(14rem, 18rem);
+}
+
+.youtube-channel {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.youtube-channel-link {
+  display: grid;
+  justify-items: center;
   gap: var(--space-2);
+  color: inherit;
+  text-decoration: none;
 }
 
-.youtube-channels li.is-current .youtube-channel-name {
-  font-weight: 600;
+.youtube-channel-link img {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--border);
 }
 
 .youtube-channel-name {
-  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  text-align: start;
 }
 
-.youtube-follow textarea {
-  width: 100%;
+.youtube-link-prompt {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
 }
 
-.youtube-failures li {
-  overflow-wrap: anywhere;
-}
-
-.youtube-import {
-  margin-bottom: var(--space-5);
-}
-
-.youtube-import-list {
+.youtube-next {
   display: grid;
   gap: var(--space-2);
-  max-height: 24rem;
-  overflow-y: auto;
+}
+
+.youtube-account .card {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .youtube-videos {

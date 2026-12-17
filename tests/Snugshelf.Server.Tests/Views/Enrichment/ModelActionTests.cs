@@ -131,14 +131,15 @@ public sealed partial class ModelActionTests
     [InlineData("en", "episode-aired", """{"season": "1", "episode": "10"}""", "Dune: season 1, episode 10 has aired.")]
     [InlineData("de", "youtube-video", """{"channelTitle": "Kochkanal"}""", "Neues Video von Kochkanal: Dune")]
     [InlineData("en", "youtube-video", "{}", "Dune")]
+    [InlineData("en", "youtube-video", """{"videoId": "AAAAAAAAAA1"}""", null)]
     [InlineData("de", "recommendation", """{"fromName": "Kim"}""", "Kim empfiehlt dir Dune.")]
     [InlineData("en", "recommendation", "{}", "Someone recommends Dune to you.")]
     [InlineData("de", "something-new", "{}", "Dune")]
-    public void Notification_text_per_kind(string language, string kind, string details, string text)
+    public void Notification_text_per_kind(string language, string kind, string details, string? text)
     {
-        var entry = Enrich(EnrichedModels.NotificationView, Notification(kind, read: false, "Dune", details), Context(language: language), Request(Me));
+        var entry = Enrich(EnrichedModels.NotificationView, Notification(kind, read: false, text is null ? null : "Dune", details), Context(language: language), Request(Me));
 
-        Assert.Equal(text, Label(entry, "text"));
+        Assert.Equal(text ?? "New video from a subscribed channel", Label(entry, "text"));
     }
 
     [Fact]
@@ -250,29 +251,28 @@ public sealed partial class ModelActionTests
 
     private const string LibraryId = "0193a1aa-0000-7000-8000-000000000051";
 
-    private static JsonObject Video(bool unavailable) => Parse($$"""
+    private static JsonObject Video() => Parse("""
         {"videoId": "vid-A_1", "title": "Pasta", "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa", "channelTitle": "Kochkanal",
          "publishedAt": "2027-01-01T09:00:00+00:00", "thumbUrl": "https://i.ytimg.com/vi/vid/hqdefault.jpg",
-         "unavailable": {{(unavailable ? "true" : "false")}}, "watched": false, "positionSeconds": null}
+         "watched": false, "positionSeconds": null}
         """);
 
     [Theory]
-    [InlineData("de", "Kochkanal · vor 3 Stunden", "Nicht verfügbar")]
-    [InlineData("en", "Kochkanal · 3 hours ago", "Unavailable")]
-    public void YouTube_videos_carry_subtitle_poster_web_url_and_both_sides_of_the_watched_toggle(string language, string subtitle, string unavailable)
+    [InlineData("de", "Kochkanal · vor 3 Stunden")]
+    [InlineData("en", "Kochkanal · 3 hours ago")]
+    public void YouTube_videos_carry_subtitle_poster_web_url_and_both_sides_of_the_watched_toggle(string language, string subtitle)
     {
-        var video = Enrich(EnrichedModels.YouTubeVideoView, Video(unavailable: true), Context(language: language),
+        var video = Enrich(EnrichedModels.YouTubeVideoView, Video(), Context(language: language),
             Request(Me, "listYouTubeVideos", ("libraryId", LibraryId)));
-        var plain = Enrich(EnrichedModels.YouTubeVideoView, Video(unavailable: false), Context(language: language), Request(Me));
+        var plain = Enrich(EnrichedModels.YouTubeVideoView, Video(), Context(language: language), Request(Me));
 
-        Assert.Equal((subtitle, unavailable), (Label(video, "subtitle"), Label(video, "unavailable")));
+        Assert.Equal(subtitle, Label(video, "subtitle"));
         Assert.Equal("https://i.ytimg.com/vi/vid/hqdefault.jpg", video["view"]!["poster"]!.GetValue<string>());
         Assert.Equal(["unwatched", "watched"], Names(video));
         var url = $"/api/v1/youtube/libraries/{LibraryId}/videos/vid-A_1/state";
         Assert.Equal((url, url), (Url(video, "watched"), Url(video, "unwatched")));
         Assert.True(JsonNode.DeepEquals(new JsonObject { ["watched"] = true }, Body(video, "watched")));
         Assert.True(JsonNode.DeepEquals(new JsonObject { ["watched"] = false }, Body(video, "unwatched")));
-        Assert.Null(Label(plain, "unavailable"));
         Assert.Empty(Names(plain));
         Assert.Equal(("https://www.youtube.com/watch?v=vid-A_1", "https://www.youtube.com/watch?v=vid-A_1"),
             (video["view"]!["webUrl"]!.GetValue<string>(), plain["view"]!["webUrl"]!.GetValue<string>()));
@@ -281,7 +281,7 @@ public sealed partial class ModelActionTests
     [Fact]
     public void A_YouTube_video_without_an_id_has_no_web_url()
     {
-        var video = Video(unavailable: false);
+        var video = Video();
         video.Remove("videoId");
 
         var enriched = Enrich(EnrichedModels.YouTubeVideoView, video, Context(), Request(Me, "listYouTubeVideos", ("libraryId", LibraryId)));
@@ -380,20 +380,34 @@ public sealed partial class ModelActionTests
         Assert.Empty(Names(unknownCaller));
     }
 
-    [Theory]
-    [InlineData("de", "Feed nicht erreichbar")]
-    [InlineData("en", "Feed unreachable")]
-    public void Followed_YouTube_channels_offer_unfollow_in_a_known_library_and_name_a_failing_feed(string language, string failing)
+    [Fact]
+    public void Subscriptions_offer_both_bell_sides_and_their_uploads_route_in_a_known_library()
     {
-        var channel = Parse("""{"channelId": "UC/a b", "title": "Kochkanal", "followedAt": "2026-12-01T10:00:00+00:00", "lastFetchedAt": null, "feedFailing": true}""");
-        var known = Enrich(EnrichedModels.YouTubeChannelView, channel.DeepClone().AsObject(), Context(language: language),
-            Request(Me, "listYouTubeChannels", ("libraryId", LibraryId)));
-        var unknownLibrary = Enrich(EnrichedModels.YouTubeChannelView, channel, Context(language: language), Request(Me));
+        var channel = Parse("""{"channelId": "UC/a b", "title": "Kochkanal", "thumbUrl": "https://yt3.ggpht.com/k=s240", "bell": true}""");
+        var known = Enrich(EnrichedModels.YouTubeSubscriptionView, channel.DeepClone().AsObject(), Context(),
+            Request(Me, "listYouTubeSubscriptions", ("libraryId", LibraryId)));
+        var unknownLibrary = Enrich(EnrichedModels.YouTubeSubscriptionView, channel, Context(), Request(Me));
 
-        Assert.Equal(failing, Label(known, "subtitle"));
-        Assert.Equal(["unfollow"], Names(known));
-        Assert.Equal($"/api/v1/youtube/libraries/{LibraryId}/channels/UC%2Fa%20b", Url(known, "unfollow"));
+        Assert.Equal(["bellOff", "bellOn"], Names(known));
+        var url = $"/api/v1/youtube/libraries/{LibraryId}/channels/UC%2Fa%20b/bell";
+        Assert.Equal((url, url), (Url(known, "bellOn"), Url(known, "bellOff")));
+        Assert.True(JsonNode.DeepEquals(new JsonObject { ["on"] = true }, Body(known, "bellOn")));
+        Assert.True(JsonNode.DeepEquals(new JsonObject { ["on"] = false }, Body(known, "bellOff")));
+        Assert.Equal(($"library/{LibraryId}/channel/UC/a b", "https://yt3.ggpht.com/k=s240"),
+            (known["view"]!["route"]!.GetValue<string>(), known["view"]!["poster"]!.GetValue<string>()));
         Assert.Empty(Names(unknownLibrary));
+        Assert.Null(unknownLibrary["view"]!["route"]);
+    }
+
+    [Fact]
+    public void Own_playlists_route_to_their_entries()
+    {
+        var playlist = Parse("""{"playlistId": "PLabc", "title": "Später", "thumbUrl": "https://i.ytimg.com/vi/x/hqdefault.jpg", "itemCount": 4}""");
+
+        var enriched = Enrich(EnrichedModels.YouTubePlaylistSummary, playlist, Context(), Request(Me, "listYouTubePlaylists", ("libraryId", LibraryId)));
+
+        Assert.Equal($"library/{LibraryId}/playlist/PLabc", enriched["view"]!["route"]!.GetValue<string>());
+        Assert.Empty(Names(enriched));
     }
 
     [Fact]
@@ -421,7 +435,7 @@ public sealed partial class ModelActionTests
         var names = ModelActions.ByModel.SelectMany(m => m.Value.Keys).Distinct().ToList();
 
         Assert.All(names, n => Assert.Matches(BindingSegment(), n));
-        Assert.Equal(17, names.Count);
+        Assert.Equal(18, names.Count);
         Assert.All(ModelActions.ByModel.Keys, m => Assert.Contains(m, EnrichedModels.All));
     }
 

@@ -34,14 +34,11 @@ public sealed class ServerSettings : Entity, IVersioned
     /// <summary>Bibliotheken des Hubs <c>featured</c> (D125), leer = alle sichtbaren.</summary>
     public List<Guid> FeaturedLibraryIds { get; set; } = [];
 
-    /// <summary>Client id of the optional Google OAuth client for the YouTube subscription import (D155).</summary>
+    /// <summary>Client id of the optional Google OAuth client for the YouTube account link (D155, D164).</summary>
     public string? YouTubeOAuthClientId { get; set; }
 
     /// <summary>Client secret, encrypted with Data Protection (purpose <c>youtube-oauth</c>), never returned by the API.</summary>
     public string? YouTubeOAuthClientSecretEncrypted { get; set; }
-
-    /// <summary>Optional YouTube Data API key, encrypted with Data Protection (purpose <c>youtube-api-key</c>).</summary>
-    public string? YouTubeApiKeyEncrypted { get; set; }
 
     /// <summary>Plex client identifier of this server (D155), set once on first use with a conditional update.</summary>
     public string? PlexClientIdentifier { get; set; }

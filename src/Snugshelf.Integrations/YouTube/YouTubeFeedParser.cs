@@ -48,7 +48,7 @@ public static class YouTubeFeedParser
         if (root is null || root.Name != Atom + "feed")
             return null;
         var channelId = root.Element(Yt + "channelId")?.Value.Trim();
-        if (channelId is not null && !YouTubeChannelInput.IsChannelId(channelId))
+        if (channelId is not null && !YouTubeIds.IsChannelId(channelId))
             channelId = null;
         var title = Clip(root.Element(Atom + "title")?.Value) ?? Clip(root.Element(Atom + "author")?.Element(Atom + "name")?.Value);
         var entries = new List<YouTubeFeedEntry>();
@@ -58,7 +58,7 @@ public static class YouTubeFeedParser
             if (entries.Count >= MaxEntries)
                 break;
             var videoId = entry.Element(Yt + "videoId")?.Value.Trim();
-            if (!YouTubeChannelInput.IsVideoId(videoId) || !seen.Add(videoId!))
+            if (!YouTubeIds.IsVideoId(videoId) || !seen.Add(videoId!))
                 continue;
             if (!DateTimeOffset.TryParse(entry.Element(Atom + "published")?.Value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var published))
                 continue;
@@ -72,6 +72,6 @@ public static class YouTubeFeedParser
         var text = value?.Trim();
         if (string.IsNullOrEmpty(text))
             return null;
-        return text.Length <= YouTubeChannel.MaxTitleLength ? text : text[..YouTubeChannel.MaxTitleLength];
+        return text.Length <= YouTubeLimits.MaxTitleLength ? text : text[..YouTubeLimits.MaxTitleLength];
     }
 }

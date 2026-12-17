@@ -1,6 +1,8 @@
 {
   "view.items.resume": "Fortsetzen",
   "view.items.from_start": "Von vorn",
+  "view.items.target_season_episode": "Staffel {season} – Folge {episode}",
+  "view.items.target_episode": "Folge {episode}",
   "view.items.watched": "Gesehen",
   "view.items.trailer": "Trailer",
   "view.items.favorite": "Lieblingsregal",

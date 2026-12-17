@@ -7,8 +7,8 @@ namespace Snugshelf.Data.Libraries;
 
 /// <summary>
 /// Library deletion (D53, D155): rows that hang on the library itself, not on an item: manual and smart collections of
-/// the library (with their memberships) and YouTube follows. Runs in the final batch, which also comes for a library
-/// without items. Never refuses.
+/// the library (with their memberships). Runs in the final batch, which also comes for a library without items. Never
+/// refuses. YouTube rows belong to the user's account link, not to a library (D164), so they stay.
 /// </summary>
 public sealed class LibraryRowsPurgeParticipant : IItemPurgeParticipant
 {
@@ -32,11 +32,8 @@ public sealed class LibraryRowsPurgeParticipant : IItemPurgeParticipant
         await db.ItemCollections.Where(m => collections.Contains(m.CollectionId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var deletedCollections = await db.Collections.Where(c => c.LibraryId == libraryId && c.Kind != CollectionKind.Tmdb)
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        var deletedFollows = await db.YouTubeFollows.Where(f => f.LibraryId == libraryId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         if (deletedCollections > 0)
             counters["library.collections"] = deletedCollections;
-        if (deletedFollows > 0)
-            counters["library.youTubeFollows"] = deletedFollows;
         return counters;
     }
 }

@@ -12,6 +12,7 @@ import { watchedPercent } from '../../ui/format';
 import { Image } from '../../ui/Image';
 import { PreviewFrames, usePreview } from '../../ui/PreviewSlideshow';
 import { episodeCode, formatRuntime } from './format';
+import { openSeasonOf, usePlayTarget } from './playTarget';
 import { Skeleton, TileBones } from '../../ui/Skeleton';
 
 /** Kinder eines Items unter dem gemeinsamen Schlüssel (`itemChildrenQuery`), damit Events sie treffen. */
@@ -85,15 +86,20 @@ function seasonLabel(t: TFunction, season: ItemCard): string {
   return season.title.trim() !== '' ? season.title : t('item.seasonLabel', { n: String(season.indexNumber ?? '') });
 }
 
-/** Staffelwahl einer Serie als Auswahlliste, darunter die Episoden der gewählten Staffel. */
+/**
+ * Staffelwahl einer Serie als Auswahlliste, darunter die Episoden der gewählten Staffel. Starts at the season the play
+ * target names (`openSeasonId`, also from a 409 body), else the first; the user's choice wins afterwards.
+ */
 export function SeasonPicker({ showId }: { readonly showId: string }) {
   const { t } = useTranslation();
   const seasons = useChildren(showId);
+  const target = usePlayTarget(showId);
   const [selected, setSelected] = useState<string | null>(null);
-  if (seasons.isPending) return <EpisodesSkeleton />;
+  if (seasons.isPending || target.isPending) return <EpisodesSkeleton />;
   if (seasons.isError) return <ErrorText error={seasons.error} />;
   const list = seasons.data;
-  const current = list.find((s) => s.id === selected) ?? list[0];
+  const wanted = selected ?? openSeasonOf(target);
+  const current = list.find((s) => s.id === wanted) ?? list[0];
   if (current === undefined) return <p>{t('item.noSeasons')}</p>;
   return (
     <section className="seasons" aria-labelledby="item-seasons">

@@ -490,7 +490,7 @@ taken before the migration.
 - [ ] By hand on `:edge`: listening test of a 5.1 film on stereo headphones: dialogue clear, no missing channels, levels like the stereo track; switching to a 5.1 device changes the downmix (deferred by the developer 2026-12-13, not run yet)
 - [ ] By hand on `:edge`: Live TV over a watched episode leaves it watched (no progress bar), over a started episode moves its position only forward (deferred by the developer 2026-12-13, not run yet)
 - [ ] By hand on `:edge` against the real Plex server: invite a Plex account as a new user (name and picture prefilled, the account mapped after redemption, history and watchlist with the next run); friends' watchlists imported where visible, private ones counted; a user self-import (watchlist, playlists, watched state, ratings) incl. a skipped account (deferred by the developer 2026-12-13, not run yet)
-- [ ] By hand on `:edge`: YouTube library: follow a channel by URL and by `@handle` (with an API key), real Google `forHandle` answer and real feed shapes, a new video in the feed and in the notification box, playback in the embedded player marks it watched; the optional OAuth subscription import with a real Google client (deferred by the developer 2026-12-13, not run yet)
+- Superseded, no checkbox: the YouTube library by channel follows (D164 removed following by URL, handle and the import; see section 29)
 - [ ] By hand on `:edge`: library tabs on the real libraries: Start, Stoebern, Regal, Kollektionen, Genres; an anime library shows "Aktuelle Season", "Laeuft gerade" and "Heute neu" with plausible titles (deferred by the developer 2026-12-13, not run yet)
 - [ ] By hand on `:edge`: a real request becoming available and a new episode of a watchlisted show (aired and on the shelf) arrive in the notification box; switching a kind off stops it (deferred by the developer 2026-12-13, not run yet)
 - [ ] By hand on `:edge`: icon buttons review: every icon button has a tooltip with its name, works by keyboard (focus visible, Enter and Space), the new symbols are understandable; the buttons on the approved keep-text list still show text (deferred by the developer 2026-12-13, not run yet)
@@ -601,3 +601,34 @@ Mixed states:
 - [ ] Theme sources (contract 1.1.0): `Addons/ThemeSourceTests` (addon source for movies and shows, throwing source keeps its rows, a disabled addon loses them without a restart, longest addon id and source name fit), `Addons/LoaderContributionTests` (unlisted theme source refused), `Addons.Abstractions.Tests/BaselineTests` (version 1.1.0) green
 - [ ] Theme option: `Users/ThemeLanguageTests` (stored and returned, 400 without a value, event to the own user only, admin lists without the option), web `pages/account.test.tsx` (switch disabled while theme music is off, payload, event, invalidation) and `ui/ThemeMusic.test.tsx` (another `v` is another file)
 - [ ] By hand on `:edge` after the rollout: a German and an English test account each see the UI in their account language; on a title with local theme variants (for example `theme.mp3` and `theme.de.mp3`) the theme option changes the played variant
+
+## 29. Feedback J: YouTube per user and detail page findings (plan `feedback-j`, D164)
+
+Goes live with `:edge`: migration `ReplaceYouTubeFollowsWithAccountLinks` (drops `YouTubeChannel`, `YouTubeFollow`,
+`YouTubeVideo`, `ServerSettings.YouTubeApiKeyEncrypted` and every `youtube-video` notification; new tables
+`YouTubeAccountLink`, `YouTubeChannelMute`, `YouTubeSeenVideo`; `YouTubeVideoState.UpdatedAt`; after going live only
+reversible by a restore), the YouTube account link on `/account/youtube` with live Data API reads, the RSS ticker with
+per-channel bells, channel and playlist pages, continuous play, the removal of 15 YouTube operations (listed in
+`docs/api/breaking-allowed.txt`), the extended `play-target` answer, the detail page play button with Resume and From
+start, the poster progress, the compact "Ueberrasch mich" tile and the modal scroll lock.
+
+Mixed states:
+- Image old, schema new: the previous image refuses to start on the newer schema (D50); a rollback needs the restore of
+  the pre-migration backup, which brings back follows, videos and the API key.
+- Image new, schema old: the start migrates first (backup before the migration).
+- Open WebUI tab of the old image after the rollout: its YouTube page calls removed operations and shows errors until a
+  reload; every other page keeps working (`play-target` is additive).
+- Existing YouTube users lose their follows by design (D164) and have to link their account; operators must set the
+  Google client to "In production" (DEPLOYMENT) or links fall to `needs-relink` after 7 days.
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `Migrations/YouTubeAccountLinkMigrationTests` green on both providers
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests` green on this commit; rollback only by restore (by hand, not checkable in operation without a restore)
+- [ ] Link, unlink, relink reasons, token never in answers, logs or export, SecurityAudit kinds: `YouTube/*` integration tests green on both providers
+- [ ] Ticker dedupe, bells, retention, notification text at read time: `YouTube/*` and `Housekeeping/*` green on both providers
+- [ ] Play target, season to open, detail header progress and caption: `Items/PlayTargetTests`, `Views/Routes/Items/*`, `Metadata.Tests/PlayTargetRulesTests` green
+- [ ] `e2e` green on prefix and lan with `youtube.spec.ts`, `layout.spec.ts`, `detail-play.spec.ts`, `surprise.spec.ts`, `item-edit.spec.ts`, `player.spec.ts`
+- [ ] By hand on `:edge` with a real Google client in "In production" behind an https redirect URI: link, subscriptions, playlists, channel page, new video notification end to end, bell off and on
+- [ ] By hand on `:edge`: the link still works 8 days later (no `needs-relink`); revoking access on the Google permissions page sets `needs-relink` at the next ticker run
+- [ ] By hand on `:edge`: quota exhaustion shows the quota message and RSS notifications go on
+- [ ] By hand on `:edge`: continuous play starts the next video after the countdown in Chrome, Safari and iOS Safari (autoplay), and falls back to the normal start when autoplay is blocked
+- [ ] By hand on `:edge`: detail page of a started series opens the season of the last watched episode, shows "Fortsetzen" and "Von vorn", the poster progress and season and episode below

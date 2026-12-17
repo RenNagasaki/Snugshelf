@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notifications;
@@ -10,11 +9,13 @@ using Snugshelf.Data.Notifications;
 namespace Snugshelf.Integrations.YouTube;
 
 /// <summary>
-/// <c>youtube-video</c> in the notification box: title = video title, details <c>videoId</c>, <c>channelId</c>,
-/// <c>channelTitle</c>, <c>thumbUrl</c>; the target library is the YouTube library. A row whose video is gone is left
-/// out (the retention step deletes it).
+/// <c>youtube-video</c> in the notification box (D164 (5)), resolved at read time with the recipient's link: title =
+/// video title, details <c>videoId</c>, <c>channelId</c>, <c>channelTitle</c>, <c>thumbUrl</c>. A video YouTube no
+/// longer knows is left out (retention deletes the row). When YouTube cannot be asked (quota, <c>needs-relink</c>, no
+/// link, network) the entry stays with title <c>null</c> and only <c>videoId</c> and <c>channelId</c>: clients show the
+/// generic "new video from a subscribed channel".
 /// </summary>
-public sealed class YouTubeVideoDetails : INotificationDetailSource
+public sealed class YouTubeVideoDetails(YouTubeLiveData live) : INotificationDetailSource
 {
     public const string VideoId = "videoId";
     public const string ChannelId = "channelId";
@@ -26,41 +27,51 @@ public sealed class YouTubeVideoDetails : INotificationDetailSource
     public async Task<IReadOnlyDictionary<Guid, NotificationDetail>> ResolveAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<UserNotification> rows,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(rows);
-        var videoIds = rows.Select(r => VideoOf(r.PayloadJson)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var videos = await (from v in db.YouTubeVideos.AsNoTracking()
-                            join c in db.YouTubeChannels.AsNoTracking() on v.YouTubeChannelId equals c.Id
-                            where videoIds.Contains(v.VideoId)
-                            select new { v.VideoId, v.Title, v.ThumbUrl, c.ChannelId, ChannelTitle = c.Title })
-            .ToDictionaryAsync(v => v.VideoId, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+        var payloads = rows.ToDictionary(r => r.Id, r => Payload(r.PayloadJson));
+        var videoIds = payloads.Values.Select(p => p.VideoId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var lookup = videoIds.Count == 0 ? null : await live.VideosAsync(viewer.UserId, videoIds, cancellationToken).ConfigureAwait(false);
         var result = new Dictionary<Guid, NotificationDetail>();
         foreach (var row in rows)
         {
-            if (VideoOf(row.PayloadJson) is not { } id || !videos.TryGetValue(id, out var video))
+            var (videoId, channelId) = payloads[row.Id];
+            if (videoId is null)
                 continue;
-            var details = new Dictionary<string, string>(StringComparer.Ordinal)
+            if (lookup is { IsOk: true, Value: { } answer })
             {
-                [VideoId] = video.VideoId,
-                [ChannelId] = video.ChannelId,
-                [ChannelTitle] = video.ChannelTitle,
-            };
-            if (video.ThumbUrl is { } thumb)
-                details[ThumbUrl] = thumb;
-            result[row.Id] = new NotificationDetail(video.Title, details);
+                if (!answer.Found.TryGetValue(videoId, out var video))
+                    continue;
+                result[row.Id] = new NotificationDetail(video.Title, new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [VideoId] = video.VideoId,
+                    [ChannelId] = video.ChannelId,
+                    [ChannelTitle] = video.ChannelTitle,
+                    [ThumbUrl] = YouTubeApi.ThumbnailUrl(video.VideoId),
+                });
+                continue;
+            }
+            var generic = new Dictionary<string, string>(StringComparer.Ordinal) { [VideoId] = videoId };
+            if (channelId is not null)
+                generic[ChannelId] = channelId;
+            result[row.Id] = new NotificationDetail(null, generic);
         }
         return result;
     }
 
-    private static string? VideoOf(string payload)
+    private static (string? VideoId, string? ChannelId) Payload(string payload)
     {
         try
         {
-            return JsonNode.Parse(payload)?[YouTubeFeedStore.PayloadVideoId] is JsonValue value && value.TryGetValue<string>(out var id) ? id : null;
+            var node = JsonNode.Parse(payload);
+            return (Text(node?[YouTubeFeedsJob.PayloadVideoId], YouTubeIds.IsVideoId), Text(node?[YouTubeFeedsJob.PayloadChannelId], YouTubeIds.IsChannelId));
         }
         catch (JsonException)
         {
-            return null;
+            return (null, null);
         }
     }
+
+    private static string? Text(JsonNode? node, Func<string?, bool> valid) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) && valid(text) ? text : null;
 }

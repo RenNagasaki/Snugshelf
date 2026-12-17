@@ -29,7 +29,10 @@ public static class JobKinds
     /// <summary>Daily check of TMDB air dates of shows on watchlists (D155 (e)), notifies <c>episode-aired</c>.</summary>
     public const string EpisodeAirCheck = "episode-air-check";
 
-    /// <summary>Fetches the RSS feeds of followed YouTube channels (D155 (i)), every 30 minutes.</summary>
+    /// <summary>
+    /// Reads the subscriptions of every active YouTube account link and the RSS feeds of the subscribed channels, stores
+    /// seen video ids and notifies about new videos of channels whose bell is on (D164), every 30 minutes.
+    /// </summary>
     public const string YouTubeFeeds = "youtube-feeds";
 
     /// <summary>Daily refresh of the anime id mapping (Fribb/anime-lists, D155 (j)).</summary>

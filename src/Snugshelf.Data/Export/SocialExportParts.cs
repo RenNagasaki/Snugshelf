@@ -140,7 +140,11 @@ public sealed class CollectionExportPart : IUserExportPart
     }
 }
 
-/// <summary>Data export <c>youTube</c>: followed channels per library and the watched state of videos.</summary>
+/// <summary>
+/// Data export <c>youTube</c> (D164): <c>link</c> (state, reason, own channel id and title, link time; never the token;
+/// <c>null</c> without a link), <c>mutes</c> (channels whose bell is off) and <c>states</c> (watched state and position per
+/// video). Seen video ids are deduplication data of the notifications and stay out.
+/// </summary>
 public sealed class YouTubeExportPart : IUserExportPart
 {
     public string Key => "youTube";
@@ -150,28 +154,35 @@ public sealed class YouTubeExportPart : IUserExportPart
     public async Task<JsonNode> ExportAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var follows = await (from follow in db.YouTubeFollows.AsNoTracking()
-                             join channel in db.YouTubeChannels on follow.YouTubeChannelId equals channel.Id
-                             where follow.UserId == userId
-                             orderby follow.CreatedAt, follow.Id
-                             select new { follow.LibraryId, channel.ChannelId, channel.Title, follow.CreatedAt })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var link = await db.YouTubeAccountLinks.AsNoTracking().Where(l => l.UserId == userId)
+            .Select(l => new { l.State, l.RelinkReason, l.GoogleChannelId, l.Title, l.LinkedAt, l.NeedsRelinkSince })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var mutes = await db.YouTubeChannelMutes.AsNoTracking().Where(m => m.UserId == userId).OrderBy(m => m.ChannelId)
+            .Select(m => new { m.ChannelId, m.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var states = await db.YouTubeVideoStates.AsNoTracking().Where(s => s.UserId == userId).OrderBy(s => s.VideoId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return new JsonObject
         {
-            ["follows"] = new JsonArray([.. follows.Select(f => (JsonNode?)new JsonObject
+            ["link"] = link is null ? null : new JsonObject
             {
-                ["libraryId"] = f.LibraryId,
-                ["channelId"] = f.ChannelId,
-                ["title"] = f.Title,
-                ["createdAt"] = ReviewExportPart.Time(f.CreatedAt),
+                ["state"] = link.State,
+                ["reason"] = link.RelinkReason,
+                ["channelId"] = link.GoogleChannelId,
+                ["title"] = link.Title,
+                ["linkedAt"] = ReviewExportPart.Time(link.LinkedAt),
+                ["needsRelinkSince"] = ReviewExportPart.Time(link.NeedsRelinkSince),
+            },
+            ["mutes"] = new JsonArray([.. mutes.Select(m => (JsonNode?)new JsonObject
+            {
+                ["channelId"] = m.ChannelId,
+                ["createdAt"] = ReviewExportPart.Time(m.CreatedAt),
             })]),
-            ["videos"] = new JsonArray([.. states.Select(s => (JsonNode?)new JsonObject
+            ["states"] = new JsonArray([.. states.Select(s => (JsonNode?)new JsonObject
             {
                 ["videoId"] = s.VideoId,
                 ["watchedAt"] = ReviewExportPart.Time(s.WatchedAt),
                 ["positionSeconds"] = s.PositionSeconds,
+                ["updatedAt"] = ReviewExportPart.Time(s.UpdatedAt),
             })]),
         };
     }

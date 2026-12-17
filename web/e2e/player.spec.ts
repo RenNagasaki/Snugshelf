@@ -125,7 +125,7 @@ test('Unter dem Player: Regal-Knöpfe und Playlist, kein Abspielknopf; Lieblings
   await expect(topShelf).toHaveAttribute('aria-pressed', 'false');
   await expect(status.getByRole('button', { name: 'To-watch shelf' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Playlist', exact: true })).toBeVisible();
-  await expect(page.locator('.player-actions').getByRole('link', { name: 'Play' })).toHaveCount(0);
+  await expect(page.locator('.player-actions').getByRole('link', { name: /^(Play|Resume|From start)$/ })).toHaveCount(0);
 
   const saved = page.waitForResponse((r) => r.url().includes(`/items/${episodeId}/state`) && r.request().method() === 'PUT');
   await topShelf.click();

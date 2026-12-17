@@ -53,6 +53,11 @@ public static class JobLockKeys
     public static string ArrRequest(DiscoverKind kind, string tmdbId) =>
         ArrRequestPrefix + (kind == DiscoverKind.Movie ? "movie" : "show") + ":" + tmdbId;
 
+    private const string YouTubeAccountPrefix = "youtube-account:";
+
+    /// <summary>Rank 36: one user's YouTube account link (link, relink, unlink and the ticker run of that user; D164).</summary>
+    public static string YouTubeAccount(Guid userId) => YouTubeAccountPrefix + userId.ToString("D");
+
     private const string AddonPrefix = "addon:";
 
     /// <summary>Lowest rank of the addon band (ADDONS.md 3), above every core rank.</summary>
@@ -117,6 +122,7 @@ public static class JobLockKeys
             _ when key.StartsWith(ChannelPrefix, StringComparison.Ordinal) => 25,
             _ when key.StartsWith(MediaRequestUserPrefix, StringComparison.Ordinal) => 32,
             _ when key.StartsWith(ArrRequestPrefix, StringComparison.Ordinal) => 34,
+            _ when key.StartsWith(YouTubeAccountPrefix, StringComparison.Ordinal) => 36,
             _ when key.StartsWith(ImportSourcePrefix, StringComparison.Ordinal) => 50,
             _ => throw new ArgumentException($"Lock key '{key}' is not in the lock catalog (JobLockKeys).", nameof(key)),
         };

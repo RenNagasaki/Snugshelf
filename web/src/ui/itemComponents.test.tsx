@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
@@ -203,7 +203,9 @@ describe('ItemPage (Platzhalter)', () => {
     expect(await screen.findByRole('heading', { name: 'Big Buck Bunny' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'state Big Buck Bunny' })).toBeDefined();
     expect(screen.getByText('panel item-1')).toBeDefined();
-    expect(requests).toEqual(['/api/v1/items/item-1']);
+    await waitFor(() => {
+      expect(requests).toEqual(['/api/v1/items/item-1', '/api/v1/items/item-1/play-target']);
+    });
   });
 
   it('leitet bei item-merged auf das Ziel um', async () => {

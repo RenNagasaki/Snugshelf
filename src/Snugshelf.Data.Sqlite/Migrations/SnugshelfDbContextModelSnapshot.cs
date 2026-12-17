@@ -3371,10 +3371,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("YouTubeApiKeyEncrypted")
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("YouTubeOAuthClientId")
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
@@ -3926,7 +3922,62 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.ToTable("WatchlistWish", (string)null);
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeChannel", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeAccountLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClientIdAtLink")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("FeedBaselineAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GoogleChannelId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LinkedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("NeedsRelinkSince")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RefreshTokenEncrypted")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RelinkReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("TitleRefreshedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("YouTubeAccountLink", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeChannelMute", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
@@ -3936,107 +3987,49 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("FailedRuns")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("FeedETag")
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("FeedLastModified")
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("LastFetchedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ThumbUrl")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ChannelId")
-                        .IsUnique();
-
-                    b.ToTable("YouTubeChannel", (string)null);
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeFollow", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
-
-                    b.Property<Guid>("LibraryId")
-                        .HasColumnType("TEXT");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("YouTubeChannelId")
-                        .HasColumnType("TEXT");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("LibraryId");
-
-                    b.HasIndex("YouTubeChannelId");
-
-                    b.HasIndex("UserId", "LibraryId", "YouTubeChannelId")
+                    b.HasIndex("UserId", "ChannelId")
                         .IsUnique();
 
-                    b.ToTable("YouTubeFollow", (string)null);
+                    b.ToTable("YouTubeChannelMute", (string)null);
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideo", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeSeenVideo", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("FetchedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long>("PublishedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ThumbUrl")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Title")
+                    b.Property<string>("ChannelId")
                         .IsRequired()
-                        .HasMaxLength(300)
+                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("Unavailable")
+                    b.Property<long>("SeenAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("VideoId")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("YouTubeChannelId")
-                        .HasColumnType("TEXT");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("FetchedAt");
+                    b.HasIndex("SeenAt");
 
-                    b.HasIndex("VideoId")
+                    b.HasIndex("UserId", "VideoId")
                         .IsUnique();
 
-                    b.HasIndex("YouTubeChannelId", "PublishedAt");
-
-                    b.ToTable("YouTubeVideo", (string)null);
+                    b.ToTable("YouTubeSeenVideo", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideoState", b =>
@@ -4045,6 +4038,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("PositionSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("UserId")
@@ -4059,6 +4055,8 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.HasIndex("UserId", "VideoId")
                         .IsUnique();
@@ -4969,32 +4967,29 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeFollow", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeAccountLink", b =>
                 {
-                    b.HasOne("Snugshelf.Core.Entities.Library", null)
-                        .WithMany()
-                        .HasForeignKey("LibraryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
 
-                    b.HasOne("Snugshelf.Core.Entities.YouTubeChannel", null)
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeChannelMute", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("YouTubeChannelId")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideo", b =>
+            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeSeenVideo", b =>
                 {
-                    b.HasOne("Snugshelf.Core.Entities.YouTubeChannel", null)
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("YouTubeChannelId")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

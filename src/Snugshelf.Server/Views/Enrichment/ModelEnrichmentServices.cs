@@ -38,7 +38,8 @@ public static class ModelEnrichmentServices
         services.AddSingleton<IModelEnricher>(sp => new ProgramEnricher(
             sp.GetRequiredService<ILabelFormatter>(), sp.GetRequiredService<SettingsLoadResult>().TimeZone ?? TimeZoneInfo.Utc));
         services.AddSingleton<IModelEnricher, YouTubeVideoEnricher>();
-        services.AddSingleton<IModelEnricher, YouTubeChannelEnricher>();
+        services.AddSingleton<IModelEnricher, YouTubeSubscriptionEnricher>();
+        services.AddSingleton<IModelEnricher, YouTubePlaylistEnricher>();
         services.AddSingleton<IModelEnricher, DeviceEnricher>();
         services.AddSingleton<IModelEnricher, ApiKeyEnricher>();
         services.AddSingleton<IModelEnricher, BlockedUserEnricher>();

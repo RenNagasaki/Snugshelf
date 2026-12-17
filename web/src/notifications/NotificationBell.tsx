@@ -35,6 +35,8 @@ function useGroupText() {
       case 'episode-aired':
         return t('notifications.text.episodeAired', { count: entries.length, show: title, season: details.season, episode: details.episode });
       case 'youtube-video':
+        // No title: YouTube could not be asked at read time (quota, relink, network), the entry still counts.
+        if (newest.title === null) return t('notifications.text.youtubeVideoGeneric');
         return details.channelTitle ? t('notifications.text.youtubeVideo', { channel: details.channelTitle, title }) : t('notifications.text.other', { title });
       case 'recommendation': {
         const from = details.fromName ?? t('notifications.unknownSender');

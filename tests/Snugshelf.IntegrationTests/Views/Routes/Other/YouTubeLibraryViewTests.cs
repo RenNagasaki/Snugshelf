@@ -1,6 +1,4 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
-using Snugshelf.Integrations.YouTube;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -11,113 +9,138 @@ using static Snugshelf.IntegrationTests.Views.Routes.Other.OtherJson;
 namespace Snugshelf.IntegrationTests.Views.Routes.Other;
 
 /// <summary>
-/// The YouTube library page (VIEWS.md 8.2, plans T11 and T14): follow form, channels, the videos over
-/// <c>listYouTubeVideos</c> with the watched toggle on <c>view.actions</c>, the embed hand-over and, without the engine, the
-/// hand-off to the video's YouTube page bound to <c>view.webUrl</c> (plan T15). Both providers.
+/// The YouTube library page and its sub-routes (VIEWS.md 8.2, D164) and <c>settings/youtube</c> (VIEWS.md 8.3): the link
+/// prompt without a link, subscriptions with the bell toggle, the feed with the embed hand-over carrying <c>from</c>,
+/// playlists, <c>channel/{channelId}</c> and <c>playlist/{playlistId}</c>, all live through <see cref="FakeYouTube"/>.
+/// Both providers.
 /// </summary>
 public sealed class YouTubeLibraryViewTests(PostgresFixture postgres)
 {
-    private static async Task<(ViewScene Scene, Guid Library)> StartAsync(DatabaseKind kind, PostgresFixture postgres, FakeYouTube fake)
+    private const string ChannelA = YouTubeHosts.ChannelA;
+
+    private static async Task<(ViewScene Scene, Guid Library)> StartAsync(DatabaseKind kind, PostgresFixture postgres, FakeYouTube fake, bool client = true)
     {
-        var scene = await ViewScene.StartAsync(kind, postgres,
-            s => s.AddHttpClient(YouTubeApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => fake));
+        var scene = await ViewScene.StartAsync(kind, postgres, s => YouTubeHosts.Configure(s, fake));
         var library = await YouTubeHosts.CreateLibraryAsync(scene.Host);
+        if (client)
+            await YouTubeHosts.ConfigureClientAsync(scene.Host);
         return (scene, library.Id);
     }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task The_page_lists_followed_channels_and_videos_toggles_watched_and_plays_through_the_embed(DatabaseKind kind)
+    public async Task Without_a_link_the_page_hands_over_to_the_account_page_and_without_a_client_shows_the_admin_hint(DatabaseKind kind)
     {
         var fake = new FakeYouTube();
-        fake.Feed(YouTubeHosts.ChannelA, "Kochkanal", null,
-            ("vidAAAAAAA1", "Pasta", ViewScene.Start.AddDays(-1)),
-            ("vidAAAAAAA2", "Brot", ViewScene.Start.AddDays(-2)));
-        var (scene, library) = await StartAsync(kind, postgres, fake);
+        var (scene, library) = await StartAsync(kind, postgres, fake, client: false);
         await using var _ = scene;
-        await YouTubeHosts.FollowAsync(scene.Host, scene.Host.AdminId, library, YouTubeHosts.ChannelA);
-        await YouTubeHosts.FetchFeedsAsync(scene.Host);
 
-        var documents = await scene.Kit.AssertRouteAsync($"library/{library}", scene.Admin);
-        var full = documents[KitCatalogue.Full];
-        Assert.Equal(["follow", "channels", "videos"], SectionIds(full));
-        Assert.Equal("YouTube", Text(full["title"]));
+        var hint = (await scene.Kit.AssertRouteAsync($"library/{library}", scene.Admin))[KitCatalogue.Full];
+        await YouTubeHosts.ConfigureClientAsync(scene.Host);
+        var prompt = (await scene.Kit.AssertRouteAsync($"library/{library}", scene.Admin))[KitCatalogue.Full];
+        var settings = (await scene.Kit.AssertRouteAsync("settings/youtube", scene.Admin))[KitCatalogue.Full];
 
-        var follow = Section(full, "follow")["block"]!["action"]!;
-        Assert.Equal(("followYouTubeChannels", "POST", $"/api/v1/youtube/libraries/{library}/channels"),
-            (Text(follow["operation"]), Text(follow["method"]), Text(follow["url"])));
-
-        var channels = Section(full, "channels");
-        Assert.Equal(("YouTubeChannelView", "listYouTubeChannels", $"/api/v1/youtube/libraries/{library}/channels"),
-            (Text(channels["data"]!["model"]), Text(channels["data"]!["source"]!["operation"]), Text(channels["data"]!["source"]!["url"])));
-        var followed = Assert.Single(channels["data"]!["items"]!.AsArray())!;
-        Assert.Equal(("Kochkanal", $"/api/v1/youtube/libraries/{library}/channels/{YouTubeHosts.ChannelA}"),
-            (Text(followed["title"]), Text(followed["view"]!["actions"]!["unfollow"]!["url"])));
-        var unfollow = Assert.Single(Blocks(channels["block"]), b => b["action"]?["operation"]?.ToString() == "unfollowYouTubeChannel")["action"]!;
-        Assert.Equal(("DELETE", "view.actions.unfollow.url"), (Text(unfollow["method"]), Text(unfollow["url"]!["$bind"])));
-        Assert.Equal(("Nicht mehr folgen", "Seine Videos erscheinen hier dann nicht mehr, auch die Benachrichtigungen dazu fallen weg.", "Nicht mehr folgen", true),
-            (Text(unfollow["confirm"]!["title"]), Text(unfollow["confirm"]!["message"]), Text(unfollow["confirm"]!["confirmLabel"]),
-             unfollow["confirm"]!["destructive"]!.GetValue<bool>()));
-
-        var videos = Section(full, "videos");
-        Assert.Equal(("listYouTubeVideos", $"/api/v1/youtube/libraries/{library}/videos?limit=30"),
-            (Text(videos["data"]!["source"]!["operation"]), Text(videos["data"]!["source"]!["url"])));
-        var entries = videos["data"]!["items"]!.AsArray();
-        Assert.Equal(["Pasta", "Brot"], entries.Select(e => Text(e!["title"])));
-        Assert.Equal("Kochkanal", Text(entries[0]!["labels"]!["subtitle"]).Split(" · ")[0]);
-        var state = $"/api/v1/youtube/libraries/{library}/videos/vidAAAAAAA1/state";
-        var actions = entries[0]!["view"]!["actions"]!;
-        Assert.Equal((state, true, state, false),
-            (Text(actions["watched"]!["url"]), actions["watched"]!["body"]!["watched"]!.GetValue<bool>(),
-             Text(actions["unwatched"]!["url"]), actions["unwatched"]!["body"]!["watched"]!.GetValue<bool>()));
-
-        var template = videos["block"]!["item"]!;
-        var card = template["children"]![0]!;
-        Assert.Equal(("itemCard", "title", "labels.subtitle", "view.poster", "watched", "labels.unavailable"),
-            (Text(card["type"]), Text(card["props"]!["title"]!["$bind"]), Text(card["props"]!["subtitle"]!["$bind"]), Text(card["props"]!["image"]!["$bind"]),
-             Text(card["props"]!["watched"]!["$bind"]), Text(card["props"]!["badge"]!["$bind"])));
-        var play = card["action"]!;
-        Assert.Equal(("engine", "youtube-embed", "videoId", library.ToString()),
-            (Text(play["type"]), Text(play["engine"]), Text(play["params"]!["videoId"]!["$bind"]), Text(play["params"]!["libraryId"])));
-        var toggle = template["children"]![1]!["action"]!;
-        Assert.Equal(("toggle", "watched"), (Text(toggle["type"]), Text(toggle["bind"])));
-        Assert.Equal(("setYouTubeVideoState", "PUT", "view.actions.watched.url", "view.actions.watched.body.watched"),
-            (Text(toggle["on"]!["operation"]), Text(toggle["on"]!["method"]), Text(toggle["on"]!["url"]!["$bind"]), Text(toggle["on"]!["body"]!["watched"]!["$bind"])));
-        Assert.Equal(("setYouTubeVideoState", "PUT", "view.actions.unwatched.url", "view.actions.unwatched.body.watched"),
-            (Text(toggle["off"]!["operation"]), Text(toggle["off"]!["method"]), Text(toggle["off"]!["url"]!["$bind"]), Text(toggle["off"]!["body"]!["watched"]!["$bind"])));
-
-        Assert.Equal(["https://www.youtube.com/watch?v=vidAAAAAAA1", "https://www.youtube.com/watch?v=vidAAAAAAA2"],
-            entries.Select(e => Text(e!["view"]!["webUrl"])));
-        var tvVideos = Section(documents[KitCatalogue.Tv], "videos");
-        var tv = tvVideos["block"]!["item"]!["children"]![0]!["action"]!;
-        Assert.Equal(("handoff", "view.webUrl", "Abspielen"), (Text(tv["type"]), Text(tv["url"]!["$bind"]), Text(tv["label"])));
-        Assert.Equal(["https://www.youtube.com/watch?v=vidAAAAAAA1", "https://www.youtube.com/watch?v=vidAAAAAAA2"],
-            tvVideos["data"]!["items"]!.AsArray().Select(e => Text(e!["view"]!["webUrl"])));
-        Assert.Empty(Actions(documents[KitCatalogue.Tv], "engine"));
-        Assert.Equal("engine", Text(Section(documents[KitCatalogue.Apple], "videos")["block"]!["item"]!["children"]![0]!["action"]!["type"]));
-
-        using (var watched = await scene.Host.SendAsync(HttpMethod.Put, state["/api/v1".Length..], actions["watched"]!["body"], scene.Host.AdminId))
-            Assert.Equal(HttpStatusCode.OK, watched.StatusCode);
-        var after = Section(await scene.Kit.GetAsync($"library/{library}", KitCatalogue.Full, scene.Admin), "videos")["data"]!["items"]!.AsArray();
-        Assert.Equal([true, false], after.Select(e => e!["watched"]!.GetValue<bool>()));
+        Assert.Equal(["link"], SectionIds(hint));
+        Assert.Equal(("YouTube ist noch nicht eingerichtet", null), (Text(Section(hint, "link")["block"]!["props"]!["title"]), Section(hint, "link")["block"]!["action"]));
+        var link = Section(prompt, "link")["block"]!;
+        Assert.Equal(("YouTube-Konto verknüpfen", "handoff", "http://localhost/account/youtube"),
+            (Text(link["props"]!["title"]), Text(link["action"]!["type"]), Text(link["action"]!["url"])));
+        Assert.Equal(["Kein YouTube-Konto verknüpft.", "YouTube-Konto verknüpfen"], Texts(Section(settings, "account")));
+        Assert.DoesNotContain(fake.Calls, c => !c.Url.Contains("oauth2", StringComparison.Ordinal));
     }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Without_channels_the_page_shows_empty_states_and_unknown_sub_routes_are_404(DatabaseKind kind)
+    public async Task The_page_lists_subscriptions_with_the_bell_the_feed_with_from_and_the_playlists(DatabaseKind kind)
     {
-        var (scene, library) = await StartAsync(kind, postgres, new FakeYouTube());
+        var fake = new FakeYouTube { Subscriptions = [new(ChannelA, "Kochkanal", ViewScene.Start.AddYears(-1))] };
+        fake.Feed(ChannelA, "Kochkanal", null, ("vidAAAAAAA1", "Pasta", ViewScene.Start.AddDays(-1)), ("vidAAAAAAA2", "Brot", ViewScene.Start.AddDays(-2)));
+        fake.Playlists["PLmine"] = new FakeYouTube.Playlist("Später", [new("vidAAAAAAA1", "Pasta", ViewScene.Start)]);
+        var (scene, library) = await StartAsync(kind, postgres, fake);
         await using var _ = scene;
+        await YouTubeHosts.SeedLinkAsync(scene.Host, scene.Host.AdminId, ViewScene.Start.AddDays(-1));
+
+        var documents = await scene.Kit.AssertRouteAsync($"library/{library}", scene.Admin);
+        var full = documents[KitCatalogue.Full];
+        Assert.Equal(["subscriptions", "videos", "playlists"], SectionIds(full));
+
+        var subscriptions = Section(full, "subscriptions");
+        var channel = Assert.Single(subscriptions["data"]!["items"]!.AsArray())!;
+        var bellUrl = $"/api/v1/youtube/libraries/{library}/channels/{ChannelA}/bell";
+        Assert.Equal(("Kochkanal", true, $"library/{library}/channel/{ChannelA}", bellUrl, true, false),
+            (Text(channel["title"]), channel["bell"]!.GetValue<bool>(), Text(channel["view"]!["route"]), Text(channel["view"]!["actions"]!["bellOn"]!["url"]),
+             channel["view"]!["actions"]!["bellOn"]!["body"]!["on"]!.GetValue<bool>(), channel["view"]!["actions"]!["bellOff"]!["body"]!["on"]!.GetValue<bool>()));
+        var bell = Assert.Single(Blocks(subscriptions["block"]), b => b["action"]?["type"]?.ToString() == "toggle")["action"]!;
+        Assert.Equal(("bell", "setYouTubeChannelBell", "PUT", "view.actions.bellOn.url", "view.actions.bellOff.body.on"),
+            (Text(bell["bind"]), Text(bell["on"]!["operation"]), Text(bell["on"]!["method"]), Text(bell["on"]!["url"]!["$bind"]), Text(bell["off"]!["body"]!["on"]!["$bind"])));
+
+        var videos = Section(full, "videos");
+        Assert.Equal(["Pasta", "Brot"], videos["data"]!["items"]!.AsArray().Select(e => Text(e!["title"])));
+        var play = videos["block"]!["item"]!["children"]![0]!["action"]!;
+        Assert.Equal(("youtube-embed", "videoId", library.ToString(), "feed"),
+            (Text(play["engine"]), Text(play["params"]!["videoId"]!["$bind"]), Text(play["params"]!["libraryId"]), Text(play["params"]!["from"])));
+        Assert.Equal("https://www.youtube.com/watch?v=vidAAAAAAA1", Text(videos["data"]!["items"]![0]!["view"]!["webUrl"]));
+        var tv = Section(documents[KitCatalogue.Tv], "videos")["block"]!["item"]!["children"]![0]!["action"]!;
+        Assert.Equal(("handoff", "view.webUrl"), (Text(tv["type"]), Text(tv["url"]!["$bind"])));
+
+        var playlist = Assert.Single(Section(full, "playlists")["data"]!["items"]!.AsArray())!;
+        Assert.Equal(("Später", $"library/{library}/playlist/PLmine"), (Text(playlist["title"]), Text(playlist["view"]!["route"])));
+
+        using (var off = await scene.Host.SendAsync(HttpMethod.Put, bellUrl["/api/v1".Length..], channel["view"]!["actions"]!["bellOff"]!["body"], scene.Host.AdminId))
+            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        var after = Section(await scene.Kit.GetAsync($"library/{library}", KitCatalogue.Full, scene.Admin), "subscriptions")["data"]!["items"]![0]!;
+        Assert.False(after["bell"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Channel_and_playlist_sub_routes_carry_their_source_and_unknown_ones_are_404(DatabaseKind kind)
+    {
+        var fake = new FakeYouTube { Subscriptions = [new(ChannelA, "Kochkanal", ViewScene.Start.AddYears(-1))] };
+        fake.Uploads[ChannelA] = [new("vidAAAAAAA1", "Pasta", ViewScene.Start.AddDays(-1))];
+        fake.Playlists["PLmine"] = new FakeYouTube.Playlist("Später", [new("vidAAAAAAA2", "Brot", ViewScene.Start), new("vidAAAAAAA3", "Weg", null)]);
+        var (scene, library) = await StartAsync(kind, postgres, fake);
+        await using var _ = scene;
+        await YouTubeHosts.SeedLinkAsync(scene.Host, scene.Host.AdminId, ViewScene.Start.AddDays(-1));
+
+        var channel = (await scene.Kit.AssertRouteAsync($"library/{library}/channel/{ChannelA}", scene.Admin))[KitCatalogue.Full];
+        var playlist = (await scene.Kit.AssertRouteAsync($"library/{library}/playlist/PLmine", scene.Admin))[KitCatalogue.Full];
+        var settings = (await scene.Kit.AssertRouteAsync("settings/youtube", scene.Admin))[KitCatalogue.Full];
+
+        Assert.Equal("Kochkanal", Text(channel["title"]));
+        Assert.Equal(["uploads"], SectionIds(channel));
+        Assert.Equal($"channel:{ChannelA}", Text(Section(channel, "uploads")["block"]!["item"]!["children"]![0]!["action"]!["params"]!["from"]));
+        Assert.Equal(["Pasta"], Section(channel, "uploads")["data"]!["items"]!.AsArray().Select(e => Text(e!["title"])));
+        Assert.Equal("Später", Text(playlist["title"]));
+        Assert.Equal(["entries"], SectionIds(playlist));
+        Assert.Equal("playlist:PLmine", Text(Section(playlist, "entries")["block"]!["item"]!["children"]![0]!["action"]!["params"]!["from"]));
+        Assert.Equal(["Brot"], Section(playlist, "entries")["data"]!["items"]!.AsArray().Select(e => Text(e!["title"])));
+        Assert.Equal(["Verknüpft mit Mein Kanal.", "Verknüpfung lösen", "Zugriffe im Google-Konto verwalten"], Texts(Section(settings, "account")));
+
+        foreach (var unknown in new[] { "other", $"channel/{YouTubeHosts.ChannelB}", "channel/nochannel", "playlist/PLforeign" })
+        {
+            using var response = await scene.Kit.SendAsync($"library/{library}/{unknown}", KitCatalogue.Full, scene.Admin.Auth);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_quota_stop_shows_the_quota_text_in_every_list(DatabaseKind kind)
+    {
+        var fake = new FakeYouTube { QuotaExceeded = true };
+        var (scene, library) = await StartAsync(kind, postgres, fake);
+        await using var _ = scene;
+        await YouTubeHosts.SeedLinkAsync(scene.Host, scene.Host.AdminId, ViewScene.Start.AddDays(-1));
 
         var full = (await scene.Kit.AssertRouteAsync($"library/{library}", scene.Admin))[KitCatalogue.Full];
-        Assert.Equal("Du folgst hier noch keinem Kanal.", Text(Section(full, "channels")["empty"]!["props"]!["title"]));
-        Assert.Empty(Section(full, "channels")["data"]!["items"]!.AsArray());
-        Assert.Equal("Noch keine Videos.", Text(Section(full, "videos")["empty"]!["props"]!["title"]));
 
-        var older = (await scene.Kit.AssertRouteAsync($"library/{library}/videos", scene.Admin))[KitCatalogue.Full];
-        Assert.Equal(["videos"], SectionIds(older));
-
-        using var unknown = await scene.Kit.SendAsync($"library/{library}/other", KitCatalogue.Full, scene.Admin.Auth);
-        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        const string quota = "Das tägliche YouTube-Kontingent dieses Servers ist aufgebraucht. Es wird um Mitternacht pazifischer Zeit zurückgesetzt.";
+        Assert.All(["subscriptions", "videos", "playlists"], id => Assert.Equal(quota, Text(Section(full, id)["empty"]!["props"]!["title"])));
     }
+
+    /// <summary>The visible texts of a settings section: text blocks and button labels in order.</summary>
+    private static List<string> Texts(System.Text.Json.Nodes.JsonNode section) =>
+        [.. Blocks(section["block"]).Where(b => b["type"]?.ToString() is "text" or "button")
+            .Select(b => Text(b["type"]!.ToString() == "text" ? b["props"]!["text"] : b["props"]!["label"]))];
 }

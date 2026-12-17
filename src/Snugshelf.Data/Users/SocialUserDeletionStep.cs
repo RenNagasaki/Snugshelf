@@ -5,14 +5,18 @@ using Snugshelf.Core.Entities;
 namespace Snugshelf.Data.Users;
 
 /// <summary>
-/// Deletion table (ARCHITECTURE section 7, D37, D155, D160): reviews, recommendations sent and received, notifications,
-/// YouTube follows and watched state, personal collections and blocks in both directions go with the user;
+/// Deletion table (ARCHITECTURE section 7, D37, D155, D160, D164): reviews, recommendations sent and received,
+/// notifications, the YouTube account link with its mutes, seen video ids and watched states (the token is revoked
+/// after the commit by the YouTube module's own step), personal collections and blocks in both directions go with the user;
 /// <c>ItemCollection.AddedByUserId</c> of shared collections is nulled (the membership stays).
 /// </summary>
 internal sealed class SocialUserDeletionStep : IUserDeletionStep
 {
     public IReadOnlyList<string> Tables { get; } =
-        ["ItemReview", "Recommendation", "UserNotification", "YouTubeFollow", "YouTubeVideoState", "Collection", "ItemCollection", "UserBlock"];
+        [
+            "ItemReview", "Recommendation", "UserNotification", "YouTubeAccountLink", "YouTubeChannelMute", "YouTubeSeenVideo", "YouTubeVideoState",
+            "Collection", "ItemCollection", "UserBlock",
+        ];
 
     public int Order => 40;
 
@@ -24,7 +28,9 @@ internal sealed class SocialUserDeletionStep : IUserDeletionStep
         await db.ItemReviews.Where(r => r.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.Recommendations.Where(r => r.FromUserId == userId || r.ToUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.UserNotifications.Where(n => n.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        await db.YouTubeFollows.Where(f => f.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.YouTubeAccountLinks.Where(l => l.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.YouTubeChannelMutes.Where(m => m.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.YouTubeSeenVideos.Where(v => v.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.YouTubeVideoStates.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.UserBlocks.Where(b => b.BlockerUserId == userId || b.BlockedUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var personal = db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Tmdb).Select(c => c.Id);

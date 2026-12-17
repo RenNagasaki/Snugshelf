@@ -5,6 +5,8 @@ public static partial class TextKeys
 {
     public const string ViewItemsResume = "view.items.resume";
     public const string ViewItemsFromStart = "view.items.from_start";
+    public const string ViewItemsTargetSeasonEpisode = "view.items.target_season_episode";
+    public const string ViewItemsTargetEpisode = "view.items.target_episode";
     public const string ViewItemsWatched = "view.items.watched";
     public const string ViewItemsTrailer = "view.items.trailer";
     public const string ViewItemsFavorite = "view.items.favorite";

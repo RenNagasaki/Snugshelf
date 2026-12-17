@@ -183,6 +183,7 @@ test("Feedback I pages", async ({ browser }) => {
 
     for (const path of [
       "account/plex",
+      "account/youtube",
       `library/${movie.libraryId}`,
       `library/${movie.libraryId}/browse`,
       `library/${movie.libraryId}/shelf`,
@@ -232,7 +233,7 @@ test("Feedback I pages", async ({ browser }) => {
       expect(removed.status(), `DELETE collection ${collectionId}`).toBe(204);
     }
 
-    // Only the empty feed: a video needs a followed channel, which only the stubbed feed of youtube.spec.ts provides.
+    // Only the link prompt: a linked account needs Google, which only the stubs of youtube.spec.ts provide.
     const youtube = await page.request.post("api/v1/libraries", {
       headers,
       data: { name: `A11y YouTube ${project}`, type: "youtube", folders: [] },

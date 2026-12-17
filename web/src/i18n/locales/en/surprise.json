@@ -1,7 +1,12 @@
 {
   "surprise": {
     "title": "Surprise me",
+    "hint": "A random title from your shelves",
     "filters": "Surprise me filters",
+    "chooseFilters": "Choose filters",
+    "activeFilters": "Active filters",
+    "chip": "{{name}}: {{value}}",
+    "removeFilter": "Take {{filter}} out of the filters",
     "library": "Shelf",
     "allLibraries": "All shelves",
     "genre": "Genre",

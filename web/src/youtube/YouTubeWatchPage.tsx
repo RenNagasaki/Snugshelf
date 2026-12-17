@@ -1,13 +1,16 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { formatDate } from '../ui/format';
 import { IconButton, IconLink } from '../ui/IconButton';
-import { useMarkUnavailable, useSetVideoState, useYouTubeLibrary, useYouTubeVideo, type YouTubeVideoView } from './api';
+import { useNextVideo, useSetVideoState, useYouTubeLibrary, useYouTubeVideo, type YouTubeVideoView } from './api';
 import {
+  autoplayFallbackMs,
   embedUrl,
   handshakeMessages,
+  nextCountdownSeconds,
   parsePlayerMessage,
   playerFailure,
   playerOrigin,
@@ -19,25 +22,41 @@ import {
   watchOnYouTubeUrl,
   type PlayerFailure,
 } from './model';
+import { videoSource, type YouTubeWatchSearch } from './search';
 import './youtube.css';
 
 /**
  * The youtube-nocookie frame, driven only through postMessage (no `iframe_api` script): progress, watched at 90 %,
  * the stored position and the error state. Mounted once per video, so the frame never reloads while the state changes.
  */
-function Player({ libraryId, video, onFailure }: { readonly libraryId: string; readonly video: YouTubeVideoView; readonly onFailure: (failure: PlayerFailure) => void }) {
+function Player({
+  libraryId,
+  video,
+  autoplay,
+  onFailure,
+  onPlaying,
+  onEnded,
+}: {
+  readonly libraryId: string;
+  readonly video: YouTubeVideoView;
+  readonly autoplay: boolean;
+  readonly onFailure: (failure: PlayerFailure) => void;
+  readonly onPlaying: () => void;
+  readonly onEnded: () => void;
+}) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
-  const [src] = useState(() => embedUrl(video.videoId, window.location.origin, startSeconds(video)));
+  const [src] = useState(() => embedUrl(video.videoId, window.location.origin, startSeconds(video), autoplay));
   const setState = useSetVideoState(libraryId);
-  const markUnavailable = useMarkUnavailable(libraryId);
   const save = useRef(setState.mutate);
-  const unavailable = useRef(markUnavailable.mutate);
   const failed = useRef(onFailure);
+  const playing = useRef(onPlaying);
+  const ended = useRef(onEnded);
   useEffect(() => {
     save.current = setState.mutate;
-    unavailable.current = markUnavailable.mutate;
     failed.current = onFailure;
+    playing.current = onPlaying;
+    ended.current = onEnded;
   });
 
   useEffect(() => {
@@ -61,9 +80,7 @@ function Player({ libraryId, video, onFailure }: { readonly libraryId: string; r
       const message = parsePlayerMessage(event.data);
       if (message === null) return;
       if (message.kind === 'error') {
-        const failure = playerFailure(message.code);
-        if (failure === 'unavailable') unavailable.current(videoId);
-        failed.current(failure);
+        failed.current(playerFailure(message.code));
         return;
       }
       const state = message.kind === 'state' ? message.state : message.kind === 'progress' ? message.state : null;
@@ -72,8 +89,11 @@ function Player({ libraryId, video, onFailure }: { readonly libraryId: string; r
         if (message.duration !== null && reachedWatched(message.currentTime, message.duration)) markWatched();
         else if (Math.abs(message.currentTime - saved) >= positionStepSeconds) store();
       }
-      if (state === playerStates.ended) markWatched();
-      else if (state === playerStates.paused && position !== null && position !== saved) store();
+      if (state === playerStates.playing) playing.current();
+      if (state === playerStates.ended) {
+        markWatched();
+        ended.current();
+      } else if (state === playerStates.paused && position !== null && position !== saved) store();
     };
     window.addEventListener('message', onMessage);
     return () => {
@@ -119,13 +139,83 @@ function Failure({ failure, videoId }: { readonly failure: PlayerFailure; readon
   );
 }
 
-/** Embedded player of one video `/youtube/$libraryId/watch/$videoId` (D155 (i)). */
-export const YouTubeWatchPage: (props: { readonly libraryId: string; readonly videoId: string }) => ReactNode = ({ libraryId, videoId }) => {
+/** The next video of the list after the end: counts down, then replaces this page with it (autoplay). */
+function NextOverlay({ next, onNow, onCancel }: { readonly next: YouTubeVideoView; readonly onNow: () => void; readonly onCancel: () => void }) {
+  const { t } = useTranslation();
+  const [left, setLeft] = useState(nextCountdownSeconds);
+  const now = useRef(onNow);
+  useEffect(() => {
+    now.current = onNow;
+  });
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setLeft((seconds) => seconds - 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  useEffect(() => {
+    if (left <= 0) now.current();
+  }, [left]);
+  return (
+    <section className="card youtube-next" aria-labelledby="youtube-next-title">
+      <h3 id="youtube-next-title">{t('youtube.watch.next.title', { title: next.title })}</h3>
+      <p role="status">{t('youtube.watch.next.countdown', { count: Math.max(0, left) })}</p>
+      <div className="actions">
+        <button type="button" className="primary" onClick={onNow}>
+          {t('youtube.watch.next.now')}
+        </button>
+        <button type="button" onClick={onCancel}>
+          {t('youtube.watch.next.cancel')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Embedded player of one video `/youtube/$libraryId/watch/$videoId` (D155 (i), D164); `from` plays the list on. */
+export const YouTubeWatchPage: (props: { readonly libraryId: string; readonly videoId: string; readonly search: YouTubeWatchSearch }) => ReactNode = ({
+  libraryId,
+  videoId,
+  search,
+}) => {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const source = videoSource(search);
   const library = useYouTubeLibrary(libraryId);
-  const video = useYouTubeVideo(libraryId, videoId);
+  const video = useYouTubeVideo(libraryId, videoId, source);
   const setState = useSetVideoState(libraryId);
+  const nextVideo = useNextVideo(libraryId);
   const [failure, setFailure] = useState<PlayerFailure | null>(null);
+  // autoplay: started by the countdown; fallback: it did not play in time, the frame shows its normal start state.
+  const [start, setStart] = useState<'normal' | 'autoplay' | 'playing' | 'fallback'>(search.autoplay === 1 ? 'autoplay' : 'normal');
+  const [next, setNext] = useState<YouTubeVideoView | null>(null);
+  useEffect(() => {
+    if (start !== 'autoplay') return undefined;
+    const timer = window.setTimeout(() => {
+      setStart('fallback');
+    }, autoplayFallbackMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [start]);
+  const playing = () => {
+    setStart((current) => (current === 'autoplay' ? 'playing' : current));
+  };
+  const ended = () => {
+    if (source === undefined || nextVideo.isPending) return;
+    nextVideo.mutate({ videoId, source }, { onSuccess: setNext });
+  };
+  const playNext = (target: YouTubeVideoView) => {
+    const position = target.position === null || target.position === undefined ? undefined : Number(target.position);
+    void navigate({
+      to: '/youtube/$libraryId/watch/$videoId',
+      params: { libraryId, videoId: target.videoId },
+      search: { ...(search.from === undefined ? {} : { from: search.from }), ...(position === undefined ? {} : { position }), autoplay: 1 },
+      replace: true,
+    });
+  };
   const back = (
     <IconLink
       to="/youtube/$libraryId"
@@ -146,15 +236,30 @@ export const YouTubeWatchPage: (props: { readonly libraryId: string; readonly vi
   }
   if (video.data === undefined) return <section className="youtube-watch" aria-busy="true">{back}</section>;
   const view = video.data;
-  const shownFailure = failure ?? (view.unavailable ? 'unavailable' : null);
   return (
     <section className="youtube-watch">
       {back}
-      {shownFailure === null ? (
-        <Player libraryId={libraryId} video={view} onFailure={setFailure} />
+      {failure === null ? (
+        <Player
+          key={start === 'fallback' ? 'fallback' : 'first'}
+          libraryId={libraryId}
+          video={view}
+          autoplay={start === 'autoplay' || start === 'playing'}
+          onFailure={setFailure}
+          onPlaying={playing}
+          onEnded={ended}
+        />
       ) : (
-        <Failure failure={shownFailure} videoId={view.videoId} />
+        <Failure failure={failure} videoId={view.videoId} />
       )}
+      {next !== null && (
+        <NextOverlay
+          next={next}
+          onNow={() => { playNext(next); }}
+          onCancel={() => { setNext(null); }}
+        />
+      )}
+      <ErrorText error={nextVideo.error} />
       <PageHeader
         title={view.title}
         eyebrow={view.channelTitle}

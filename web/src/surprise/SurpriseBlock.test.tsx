@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
@@ -67,8 +67,19 @@ function renderBlock(libraryId: string | undefined, surprise: Answer[]) {
 }
 
 async function ready() {
-  await screen.findByRole('option', { name: 'Drama' });
   await screen.findByText('Surprise me');
+}
+
+async function openFilters() {
+  fireEvent.click(screen.getByRole('button', { name: 'Choose filters' }));
+  const popover = await screen.findByRole('dialog', { name: 'Surprise me filters' });
+  await within(popover).findByRole('option', { name: 'Drama' });
+  return popover;
+}
+
+function chipTexts() {
+  const list = screen.queryByRole('list', { name: 'Active filters' });
+  return list === null ? [] : [...list.querySelectorAll('li > span')].map((s) => s.textContent);
 }
 
 beforeAll(async () => {
@@ -81,26 +92,142 @@ afterEach(() => {
 });
 
 describe('SurpriseBlock on For you', () => {
-  it('offers only selectable shelves and sends every chosen filter', async () => {
+  it('is a tile with title, hint, filter and dice button and keeps the filters closed until asked', async () => {
+    const { facetCalls } = renderBlock(undefined, []);
+    await ready();
+    const region = screen.getByRole('region', { name: 'Surprise me' });
+    expect(within(region).getByText('A random title from your shelves').className).toBe('surprise-hint');
+    expect(within(region).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Choose filters', 'Go']);
+    expect(screen.getByRole('button', { name: 'Choose filters' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Active filters' })).toBeNull();
+    expect(facetCalls).toEqual([]);
+  });
+
+  it('offers only selectable shelves in the popover, shows every chosen filter as a chip and sends them', async () => {
     const { calls } = renderBlock(undefined, [() => json(card('m7'))]);
     await ready();
-    await screen.findByRole('option', { name: 'Movies' });
-    const library = screen.getByLabelText('Shelf');
+    const popover = await openFilters();
+    const library = within(popover).getByLabelText('Shelf');
     expect([...library.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['All shelves', 'Movies', 'Shows']);
 
     fireEvent.change(library, { target: { value: 'lib-s' } });
-    await screen.findByRole('option', { name: 'Comedy' });
-    fireEvent.change(screen.getByLabelText('Genre'), { target: { value: 'Comedy' } });
-    fireEvent.change(screen.getByLabelText('Length'), { target: { value: '45' } });
-    fireEvent.change(screen.getByLabelText('Age rating'), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText('Minimum rating'), { target: { value: '7' } });
-    fireEvent.click(screen.getByLabelText('Only unwatched'));
-    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    await within(popover).findByRole('option', { name: 'Comedy' });
+    fireEvent.change(within(popover).getByLabelText('Genre'), { target: { value: 'Comedy' } });
+    fireEvent.change(within(popover).getByLabelText('Length'), { target: { value: '45' } });
+    fireEvent.change(within(popover).getByLabelText('Age rating'), { target: { value: '12' } });
+    fireEvent.change(within(popover).getByLabelText('Minimum rating'), { target: { value: '7' } });
+    fireEvent.click(within(popover).getByLabelText('Only unwatched'));
+    expect(chipTexts()).toEqual(['Shelf: Shows', 'Genre: Comedy', 'Length: up to 45 min', 'Age rating: up to 12', 'Minimum rating: 7 or more', 'Only unwatched']);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
     expect(await screen.findByText('item page m7')).toBeDefined();
     expect(Object.fromEntries(calls[0] ?? [])).toEqual({
       libraryId: 'lib-s', genre: 'Comedy', maxRuntime: '45', maxAgeRating: '12', unwatched: 'true', minRating: '7',
     });
+  });
+
+  it('moves the focus into the popover; Escape closes it and gives the focus back', async () => {
+    renderBlock(undefined, []);
+    await ready();
+    const toggle = screen.getByRole('button', { name: 'Choose filters' });
+    const popover = await openFilters();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe(popover.id);
+    expect(document.activeElement).toBe(within(popover).getByLabelText('Shelf'));
+
+    fireEvent.keyDown(within(popover).getByLabelText('Genre'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes on a click outside and gives the focus back, but not on a click inside', async () => {
+    renderBlock(undefined, []);
+    await ready();
+    const toggle = screen.getByRole('button', { name: 'Choose filters' });
+    const popover = await openFilters();
+    fireEvent.click(within(popover).getByLabelText('Length'));
+    expect(screen.getByRole('dialog')).toBe(popover);
+
+    fireEvent.click(screen.getByText('A random title from your shelves'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('treats the focus a click on text gives the page container as no choice, but keeps it on a control clicked outside', async () => {
+    renderBlock(undefined, []);
+    await ready();
+    const toggle = screen.getByRole('button', { name: 'Choose filters' });
+    const main = document.createElement('main');
+    main.tabIndex = -1;
+    const other = document.createElement('button');
+    document.body.append(main, other);
+    try {
+      let popover = await openFilters();
+      fireEvent.focusOut(within(popover).getByLabelText('Shelf'), { relatedTarget: main });
+      main.focus();
+      expect(screen.getByRole('dialog')).toBe(popover);
+      fireEvent.click(main);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(toggle);
+
+      popover = await openFilters();
+      other.focus();
+      fireEvent.click(other);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(other);
+    } finally {
+      main.remove();
+      other.remove();
+    }
+  });
+
+  it('closes when the focus tabs out of it and leaves the focus there', async () => {
+    renderBlock(undefined, []);
+    await ready();
+    const popover = await openFilters();
+    const go = screen.getByRole('button', { name: 'Go' });
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    fireEvent.focusOut(within(popover).getByLabelText('Only unwatched'), { relatedTarget: go });
+    expect(screen.getByRole('dialog')).toBe(popover);
+    fireEvent.focusOut(within(popover).getByLabelText('Only unwatched'), { relatedTarget: outside });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    outside.remove();
+  });
+
+  it('takes a filter out with its chip: the stored filters and the next draw follow, the focus stays in the chips', async () => {
+    localStorage.setItem('snugshelf-surprise-u1-home', JSON.stringify({ libraryId: 'lib-m', genre: 'Drama', maxRuntime: 90 }));
+    const { calls } = renderBlock(undefined, [() => json(card('m3'))]);
+    await ready();
+    await waitFor(() => { expect(chipTexts()).toEqual(['Shelf: Movies', 'Genre: Drama', 'Length: up to 90 min']); });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take Genre: Drama out of the filters' }));
+    expect(chipTexts()).toEqual(['Shelf: Movies', 'Length: up to 90 min']);
+    expect(JSON.parse(localStorage.getItem('snugshelf-surprise-u1-home') ?? 'null')).toEqual({ libraryId: 'lib-m', maxRuntime: 90 });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take Length: up to 90 min out of the filters' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take Length: up to 90 min out of the filters' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take Shelf: Movies out of the filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Take Shelf: Movies out of the filters' }));
+    expect(screen.queryByRole('list', { name: 'Active filters' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose filters' }));
+    expect(JSON.parse(localStorage.getItem('snugshelf-surprise-u1-home') ?? 'null')).toEqual({});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    await screen.findByText('item page m3');
+    expect(Object.fromEntries(calls[0] ?? [])).toEqual({});
+  });
+
+  it('shows no chip for a remembered shelf that is no longer selectable and does not send it', async () => {
+    localStorage.setItem('snugshelf-surprise-u1-home', JSON.stringify({ libraryId: 'lib-d', unwatched: true }));
+    const { calls } = renderBlock(undefined, [() => json(card('m4'))]);
+    await ready();
+    await waitFor(() => { expect(chipTexts()).toEqual(['Only unwatched']); });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    await screen.findByText('item page m4');
+    expect(Object.fromEntries(calls[0] ?? [])).toEqual({ unwatched: 'true' });
   });
 
   it('says so inline when nothing fits and stays on the page', async () => {
@@ -111,7 +238,8 @@ describe('SurpriseBlock on For you', () => {
     expect(Object.fromEntries(calls[0] ?? [])).toEqual({});
     expect(router.state.location.pathname).toBe('/');
 
-    fireEvent.change(screen.getByLabelText('Genre'), { target: { value: 'Drama' } });
+    const popover = await openFilters();
+    fireEvent.change(within(popover).getByLabelText('Genre'), { target: { value: 'Drama' } });
     expect(screen.queryByRole('status')).toBeNull();
   });
 
@@ -125,15 +253,18 @@ describe('SurpriseBlock on For you', () => {
   it('remembers the filters for the next visit and reads genres of the chosen shelf', async () => {
     const first = renderBlock(undefined, []);
     await ready();
-    fireEvent.change(screen.getByLabelText('Shelf'), { target: { value: 'lib-m' } });
-    fireEvent.change(screen.getByLabelText('Length'), { target: { value: '90' } });
+    const popover = await openFilters();
+    fireEvent.change(within(popover).getByLabelText('Shelf'), { target: { value: 'lib-m' } });
+    fireEvent.change(within(popover).getByLabelText('Length'), { target: { value: '90' } });
     await waitFor(() => { expect(first.facetCalls).toContain('lib-m'); });
     cleanup();
 
     const again = renderBlock(undefined, [() => json(card('m1'))]);
     await ready();
-    await waitFor(() => { expect(screen.getByLabelText<HTMLSelectElement>('Shelf').value).toBe('lib-m'); });
-    expect(screen.getByLabelText<HTMLSelectElement>('Length').value).toBe('90');
+    await waitFor(() => { expect(chipTexts()).toEqual(['Shelf: Movies', 'Length: up to 90 min']); });
+    const reopened = await openFilters();
+    expect(within(reopened).getByLabelText<HTMLSelectElement>('Shelf').value).toBe('lib-m');
+    expect(within(reopened).getByLabelText<HTMLSelectElement>('Length').value).toBe('90');
     fireEvent.click(screen.getByRole('button', { name: 'Go' }));
     await screen.findByText('item page m1');
     expect(Object.fromEntries(again.calls[0] ?? [])).toEqual({ libraryId: 'lib-m', maxRuntime: '90' });
@@ -141,15 +272,21 @@ describe('SurpriseBlock on For you', () => {
 });
 
 describe('SurpriseBlock on a library Start tab', () => {
-  it('has no shelf choice, always sends its library and keeps its own filters', async () => {
+  it('has no shelf choice or chip, always sends its library and keeps its own filters', async () => {
     localStorage.setItem('snugshelf-surprise-u1-home', JSON.stringify({ libraryId: 'lib-m', genre: 'Drama' }));
     const { calls, facetCalls } = renderBlock('lib-s', [() => json(card('s1'))]);
     await ready();
-    expect(screen.queryByLabelText('Shelf')).toBeNull();
-    expect(screen.getByLabelText<HTMLSelectElement>('Genre').value).toBe('');
+    expect(chipTexts()).toEqual([]);
+    const popover = await openFilters();
+    expect(within(popover).queryByLabelText('Shelf')).toBeNull();
+    expect(within(popover).getByLabelText<HTMLSelectElement>('Genre').value).toBe('');
+    expect(document.activeElement).toBe(within(popover).getByLabelText('Genre'));
     expect(facetCalls).toEqual(['lib-s']);
+    fireEvent.click(within(popover).getByLabelText('Only unwatched'));
+    expect(chipTexts()).toEqual(['Only unwatched']);
+    expect(JSON.parse(localStorage.getItem('snugshelf-surprise-u1-library:lib-s') ?? 'null')).toEqual({ unwatched: true });
     fireEvent.click(screen.getByRole('button', { name: 'Go' }));
     await screen.findByText('item page s1');
-    expect(Object.fromEntries(calls[0] ?? [])).toEqual({ libraryId: 'lib-s' });
+    expect(Object.fromEntries(calls[0] ?? [])).toEqual({ libraryId: 'lib-s', unwatched: 'true' });
   });
 });

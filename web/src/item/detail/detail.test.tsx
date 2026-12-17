@@ -34,11 +34,21 @@ function card(over: Record<string, unknown>) {
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 
+/** A route that answers with a problem body and its status. */
+class Problem {
+  constructor(readonly status: number, readonly body: Record<string, unknown>) {}
+}
+
+const playTarget = (over: Record<string, unknown>) => ({
+  itemId: 'x', seasonId: null, seasonNumber: null, episodeNumber: null, resume: false, positionTicks: 0, runtimeSeconds: null, openSeasonId: null, ...over,
+});
+
 function services(routes: Record<string, unknown>, requests: string[] = []): AppServices {
   const fetch = (request: Request) => {
     const url = new URL(request.url);
     requests.push(url.pathname + url.search);
     const body = routes[url.pathname];
+    if (body instanceof Problem) return json(body.body, body.status);
     return body === undefined ? json({ code: 'item.not_found', status: 404, title: 'x' }, 404) : json(body);
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
@@ -198,6 +208,81 @@ describe('Detailseite', () => {
     fireEvent.change(select, { target: { value: 's2' } });
     expect(await screen.findByRole('link', { name: /Lies/ })).toBeDefined();
     expect(screen.queryByRole('link', { name: /Secrets/ })).toBeNull();
+  });
+
+  const seasons = {
+    '/api/v1/items/s': detail({ id: 's', kind: 'show', title: 'Dark' }),
+    '/api/v1/items/s/children': [
+      card({ id: 's1', kind: 'season', title: 'Season 1', indexNumber: 1 }),
+      card({ id: 's2', kind: 'season', title: 'Season 2', indexNumber: 2 }),
+      card({ id: 's3', kind: 'season', title: 'Season 3', indexNumber: 3 }),
+    ],
+    '/api/v1/items/s1/children': [card({ id: 'e1', title: 'Secrets', indexNumber: 1 })],
+    '/api/v1/items/s2/children': [card({ id: 'e2', title: 'Lies', indexNumber: 1 })],
+    '/api/v1/items/s3/children': [card({ id: 'e3', title: 'Paradise', indexNumber: 1 })],
+  };
+
+  it('show: opens the season of the play target, the poster shows its progress and "Season 2 – Episode 3"; the own choice wins', async () => {
+    renderAt('/item/s', services({
+      ...seasons,
+      '/api/v1/items/s/play-target': playTarget({ itemId: 'e2', seasonId: 's2', seasonNumber: 2, episodeNumber: 3, resume: true, positionTicks: 6_000_000_000, runtimeSeconds: 1200, openSeasonId: 's2' }),
+    }));
+    const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Season' });
+    expect(select.value).toBe('s2');
+    expect(await screen.findByRole('link', { name: /Lies/ })).toBeDefined();
+    const progress = await screen.findByRole('progressbar', { name: '50 % watched' });
+    expect([progress.getAttribute('value'), progress.getAttribute('max'), progress.closest('.item-poster') !== null]).toEqual(['50', '100', true]);
+    expect(screen.getByText('Season 2 – Episode 3').className).toBe('item-play-target');
+
+    fireEvent.change(select, { target: { value: 's1' } });
+    expect(await screen.findByRole('link', { name: /Secrets/ })).toBeDefined();
+    expect(select.value).toBe('s1');
+  });
+
+  it('show with nothing to play: the season comes from the 409 body, no progress and no caption', async () => {
+    renderAt('/item/s', services({
+      ...seasons,
+      '/api/v1/items/s/play-target': new Problem(409, { code: 'item.nothing_to_play', status: 409, title: 'x', openSeasonId: 's3' }),
+    }));
+    const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Season' });
+    expect(select.value).toBe('s3');
+    expect(await screen.findByRole('link', { name: /Paradise/ })).toBeDefined();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(document.querySelector('.item-play-target')).toBeNull();
+  });
+
+  it('show: an open season id the list does not hold falls back to the first season', async () => {
+    renderAt('/item/s', services({ ...seasons, '/api/v1/items/s/play-target': playTarget({ itemId: 'e9', openSeasonId: 'gone' }) }));
+    expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Season' })).value).toBe('s1');
+  });
+
+  it('season: caption "Episode 4" without progress when the target does not resume; none when the number is missing', async () => {
+    renderAt('/item/se', services({
+      '/api/v1/items/se': detail({ id: 'se', kind: 'season', title: 'Season 1' }),
+      '/api/v1/items/se/children': [],
+      '/api/v1/items/se/play-target': playTarget({ itemId: 'e4', seasonId: 'se', seasonNumber: 1, episodeNumber: 4, resume: false, positionTicks: 0, runtimeSeconds: 1200 }),
+    }));
+    expect(await screen.findByText('Episode 4')).toBeDefined();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    cleanup();
+
+    renderAt('/item/se', services({
+      '/api/v1/items/se': detail({ id: 'se', kind: 'season', title: 'Season 1' }),
+      '/api/v1/items/se/children': [],
+      '/api/v1/items/se/play-target': playTarget({ itemId: 'e4', seasonId: 'se', seasonNumber: 1, episodeNumber: null, resume: true, positionTicks: 12_000_000_000, runtimeSeconds: 1200 }),
+    }));
+    expect((await screen.findByRole('progressbar', { name: '100 % watched' })).getAttribute('value')).toBe('100');
+    expect(document.querySelector('.item-play-target')).toBeNull();
+  });
+
+  it('movie: progress of its own position at the poster, no caption', async () => {
+    renderAt('/item/m', services({
+      '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', images: [{ id: 'img-1', kind: 'poster', url: 'api/v1/images/p.jpg', blurHash: null }] }),
+      '/api/v1/items/m/play-target': playTarget({ itemId: 'm', resume: true, positionTicks: 1_500_000_000, runtimeSeconds: 600 }),
+    }));
+    const progress = await screen.findByRole('progressbar', { name: '25 % watched' });
+    expect(progress.closest('.item-poster')?.querySelector('img')).not.toBeNull();
+    expect(document.querySelector('.item-play-target')).toBeNull();
   });
 
   it('Episode: Brotkrumen Serie → Staffel → Episode', async () => {

@@ -1,32 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chunk,
   embedUrl,
   handshakeMessages,
-  parseChannelInputs,
+  isVideoSource,
   parsePlayerMessage,
   playerFailure,
   reachedWatched,
   startSeconds,
   storablePosition,
 } from './model';
-import { parseYouTubeLibrarySearch } from './search';
-
-describe('follow input', () => {
-  it('splits on lines, commas and spaces, trims and keeps the first of duplicates', () => {
-    expect(parseChannelInputs(' UCaaaaaaaaaaaaaaaaaaaaaa,\n\n@name  https://www.youtube.com/@name\r\nUCaaaaaaaaaaaaaaaaaaaaaa ')).toEqual([
-      'UCaaaaaaaaaaaaaaaaaaaaaa',
-      '@name',
-      'https://www.youtube.com/@name',
-    ]);
-    expect(parseChannelInputs(' \n , ')).toEqual([]);
-  });
-
-  it('chunks at the size and keeps the rest', () => {
-    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
-    expect(chunk([], 100)).toEqual([]);
-  });
-});
+import { parseYouTubeAccountSearch, parseYouTubeWatchSearch, videoSource } from './search';
 
 describe('embed', () => {
   it('uses youtube-nocookie with the js api, the page origin and the whole-second start', () => {
@@ -34,6 +17,11 @@ describe('embed', () => {
       'https://www.youtube-nocookie.com/embed/AAAAAAAAAA1?enablejsapi=1&origin=https%3A%2F%2Fmedia.example&rel=0&playsinline=1&start=95',
     );
     expect(embedUrl('AAAAAAAAAA1', 'http://localhost:8420', 0)).not.toContain('start=');
+  });
+
+  it('asks for autoplay only when the countdown started the video', () => {
+    expect(new URL(embedUrl('AAAAAAAAAA1', 'https://media.example', 0, true)).searchParams.get('autoplay')).toBe('1');
+    expect(new URL(embedUrl('AAAAAAAAAA1', 'https://media.example', 0)).searchParams.has('autoplay')).toBe(false);
   });
 
   it('resumes only an unwatched video from five seconds on', () => {
@@ -92,10 +80,27 @@ describe('player messages', () => {
   });
 });
 
-describe('library search', () => {
-  it('keeps import id and error code, drops empty, foreign and oversized values', () => {
-    expect(parseYouTubeLibrarySearch({ import: 'abc', importError: 'youtube.oauth_denied' })).toEqual({ import: 'abc', importError: 'youtube.oauth_denied' });
-    expect(parseYouTubeLibrarySearch({ import: '', importError: 5 })).toEqual({});
-    expect(parseYouTubeLibrarySearch({ import: 'x'.repeat(201) })).toEqual({});
+describe('video source', () => {
+  it('accepts the feed, a channel id and a playlist id, nothing else', () => {
+    expect(['feed', 'channel:UCaaaaaaaaaaaaaaaaaaaaaa', 'playlist:PLabc_-1'].map(isVideoSource)).toEqual([true, true, true]);
+    expect(['', 'feeds', 'channel:UCshort', 'channel:XXaaaaaaaaaaaaaaaaaaaaaa', 'playlist:', 'playlist:a/b', 'search:x'].map(isVideoSource)).toEqual([
+      false, false, false, false, false, false, false,
+    ]);
+  });
+});
+
+describe('search', () => {
+  it('keeps a known source, a playlist position and autoplay=1, drops the rest', () => {
+    expect(parseYouTubeWatchSearch({ from: 'playlist:PLabc', position: '3', autoplay: 1 })).toEqual({ from: 'playlist:PLabc', position: 3, autoplay: 1 });
+    expect(parseYouTubeWatchSearch({ from: 'elsewhere', position: -1, autoplay: 2 })).toEqual({});
+    expect(parseYouTubeWatchSearch({ from: 'feed', position: 1.5, autoplay: 0 })).toEqual({ from: 'feed' });
+    expect(videoSource({ from: 'playlist:PLabc', position: 0 })).toEqual({ from: 'playlist:PLabc', position: 0 });
+    expect(videoSource({ position: 4 })).toBeUndefined();
+  });
+
+  it('keeps the link error code, drops empty and oversized values', () => {
+    expect(parseYouTubeAccountSearch({ linkError: 'youtube.oauth_denied' })).toEqual({ linkError: 'youtube.oauth_denied' });
+    expect(parseYouTubeAccountSearch({ linkError: '' })).toEqual({});
+    expect(parseYouTubeAccountSearch({ linkError: 'x'.repeat(101) })).toEqual({});
   });
 });

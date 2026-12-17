@@ -141,25 +141,20 @@
       },
       "youtube": {
         "title": "YouTube",
-        "lead": "YouTube shelves follow channels through their public feeds without any key. A Google OAuth client lets users import their subscriptions once; a YouTube Data API key lets them follow by handle (@name).",
+        "lead": "With a Google OAuth client users link their own YouTube account: subscriptions, new videos and playlists then come live from their account. When the client changes, everyone has to link their account again.",
         "clientId": "OAuth client ID",
         "clientSecret": "OAuth client secret",
-        "secretHint": "Google Cloud console › APIs & Services › Credentials › OAuth client ID (type Web application).",
-        "apiKey": "YouTube Data API key",
-        "apiKeyHint": "Google Cloud console › Credentials › API key, restricted to the YouTube Data API v3.",
+        "secretHint": "Google Cloud console › APIs & Services › Credentials › OAuth client ID (type Web application), with the YouTube Data API v3 and the scope youtube.readonly.",
         "keepHint": "Stored. Leave empty to keep it.",
         "redirectUri": "Authorized redirect URI",
         "copyRedirectUri": "Copy redirect URI",
         "redirectHint": "Enter this address in the OAuth client at Google. Google accepts it only with https (or http://localhost).",
         "save": "Save YouTube settings",
         "removeSecret": "Remove client secret",
-        "removeApiKey": "Remove API key",
         "confirmRemove": "Yes, remove",
         "saved": "YouTube settings saved.",
-        "importOn": "Import on",
-        "importOff": "Import off",
-        "handlesOn": "Handles on",
-        "handlesOff": "Handles off"
+        "linkOn": "Linking on",
+        "linkOff": "Linking off"
       }
     }
   }

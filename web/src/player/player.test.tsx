@@ -12,6 +12,7 @@ import { PlayerPage } from '../pages/player';
 import { ItemSlotsContext, collectSlots, itemSlotProps, type ItemSlotProps } from '../item/slots';
 import { iconPaths } from '../ui/icons';
 import type { ItemCard, ItemDetail } from '../ui/items';
+import { validatePlayerSearch } from '../routes/player';
 import { CardPlayAction, PlayAction, isPlayable } from './PlayAction';
 import { controlIcons } from './PlayerControls';
 import { clampSeek, formatClock } from './mediaState';
@@ -154,11 +155,21 @@ describe('PlayAction und PlayerPage', () => {
     expect(['movie', 'show', 'season', 'episode'].filter((k) => isPlayable(k as ItemDetail['kind']))).toEqual(['movie', 'episode']);
   });
 
-  it('Knopf verlinkt auf /play/$id, nicht abgemeldet', async () => {
-    renderRoutes(services(() => json({}), signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('movie'))} />);
-    expect((await screen.findByRole('link', { name: /Play/ })).getAttribute('href')).toBe('/play/item-1');
+  const target = (over: Record<string, unknown> = {}) => ({
+    itemId: 'item-1', seasonId: null, seasonNumber: null, episodeNumber: null, resume: false, positionTicks: 0, runtimeSeconds: 1200, openSeasonId: null, ...over,
+  });
+  const answer = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': status === 200 ? 'application/json' : 'application/problem+json' } });
+  const nothingToPlay = { code: 'item.nothing_to_play', status: 409, title: 'x', openSeasonId: 's-3' };
+  const iconOf = (element: HTMLElement) => element.querySelector('path')?.getAttribute('d');
+
+  it('movie without a position: link "Play" with icon and text on /play/$id, no "From start"; signed out nothing', async () => {
+    renderRoutes(services(() => Promise.resolve(answer(target())), signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('movie'))} />);
+    const play = await screen.findByRole('link', { name: 'Play' });
+    expect([play.getAttribute('href'), play.className, play.textContent, iconOf(play)]).toEqual(['/play/item-1', 'play-action', 'Play', iconPaths.play]);
+    expect(screen.queryByRole('link', { name: 'From start' })).toBeNull();
     cleanup();
-    renderRoutes(services(() => json({}), { status: 'signedOut', revoked: false }), '/item/item-1', () => (
+    renderRoutes(services(() => Promise.resolve(answer(target())), { status: 'signedOut', revoked: false }), '/item/item-1', () => (
       <>
         <PlayAction {...itemSlotProps(item('movie'))} />
         <span>loaded</span>
@@ -168,26 +179,74 @@ describe('PlayAction und PlayerPage', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('Serie: Knopf fragt das Ziel ab und springt zur ersten ungesehenen Folge, ohne Ziel steht der Fehler da (D122)', async () => {
+  it('movie with a position: "Resume" with the resume icon and "From start" on /play/$id?start=0', async () => {
     const requests: string[] = [];
-    let answer: Response = new Response(JSON.stringify({ itemId: 'e-5' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     const fetch = (request: Request) => {
       requests.push(new URL(request.url).pathname);
-      return Promise.resolve(answer);
+      return Promise.resolve(answer(target({ resume: true, positionTicks: 6_000_000_000 })));
     };
+    renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('movie'))} />);
+    const resume = await screen.findByRole('link', { name: 'Resume' });
+    expect([resume.getAttribute('href'), resume.textContent, iconOf(resume)]).toEqual(['/play/item-1', 'Resume', iconPaths.resume]);
+    const fromStart = screen.getByRole('link', { name: 'From start' });
+    expect([fromStart.getAttribute('href'), fromStart.className]).toEqual(['/play/item-1?start=0', 'button play-from-start']);
+    expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+    expect(requests).toEqual(['/api/v1/items/item-1/play-target']);
+  });
+
+  it('a watched movie with a position left reads "Play" (resume is the server state)', async () => {
+    renderRoutes(services(() => Promise.resolve(answer(target({ resume: false, positionTicks: 6_000_000_000 }))), signedIn), '/item/item-1', () => (
+      <PlayAction {...itemSlotProps(item('movie'))} />
+    ));
+    expect((await screen.findByRole('link', { name: 'Play' })).getAttribute('href')).toBe('/play/item-1');
+    expect(screen.queryByRole('link', { name: 'From start' })).toBeNull();
+  });
+
+  it('show: the button plays the target; resuming adds "From start" of the target episode', async () => {
+    let body: unknown = target({ itemId: 'e-5' });
+    const fetch = () => Promise.resolve(answer(body));
     const router = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('show'))} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Play/ }));
+    const play = await screen.findByRole('button', { name: 'Play' });
+    expect([play.className, iconOf(play)]).toEqual(['play-action', iconPaths.play]);
+    fireEvent.click(play);
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/play/e-5');
     });
-    expect(requests).toEqual(['/api/v1/items/item-1/play-target']);
     cleanup();
 
-    answer = new Response(JSON.stringify({ code: 'item.nothing_to_play', status: 409, title: 'x' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
-    const second = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('season'))} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Play/ }));
+    body = target({ itemId: 'e-7', resume: true, positionTicks: 1 });
+    renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('show'))} />);
+    expect(iconOf(await screen.findByRole('button', { name: 'Resume' }))).toBe(iconPaths.resume);
+    expect(screen.getByRole('link', { name: 'From start' }).getAttribute('href')).toBe('/play/e-7?start=0');
+  });
+
+  it('season with nothing to play (409): "Play" asks again on click and shows the error, the page stays', async () => {
+    const requests: string[] = [];
+    const fetch = (request: Request) => {
+      requests.push(new URL(request.url).pathname);
+      return Promise.resolve(answer(nothingToPlay, 409));
+    };
+    const router = renderRoutes(services(fetch, signedIn), '/item/item-1', () => <PlayAction {...itemSlotProps(item('season'))} />);
+    const play = await screen.findByRole('button', { name: 'Play' });
+    await waitFor(() => {
+      expect(requests).toHaveLength(1);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(play);
     expect((await screen.findByRole('alert')).textContent).toContain('nothing to play');
-    expect(second.state.location.pathname).toBe('/item/item-1');
+    expect(router.state.location.pathname).toBe('/item/item-1');
+    expect(requests).toEqual(['/api/v1/items/item-1/play-target', '/api/v1/items/item-1/play-target']);
+    expect(screen.queryByRole('link', { name: 'From start' })).toBeNull();
+  });
+
+  it('the route keeps start only as 0 and a non-empty playlist', () => {
+    expect([
+      validatePlayerSearch({ start: 0 }),
+      validatePlayerSearch({ start: '0' }),
+      validatePlayerSearch({ start: 5 }),
+      validatePlayerSearch({ start: 'x', playlist: '' }),
+      validatePlayerSearch({ start: 0, playlist: 'p-1' }),
+    ]).toEqual([{ start: 0 }, { start: 0 }, {}, {}, { playlist: 'p-1', start: 0 }]);
   });
 
   it('Karte: Abspielen als Symbol, Film als Link und Serie als Knopf, Name wie bisher', async () => {
@@ -308,6 +367,39 @@ describe('PlayAction und PlayerPage', () => {
     });
     expect([bodies[1]?.itemId, bodies[1]?.sessionId, bodies[1]?.positionTicks, bodies[1]?.fallback]).toEqual(['item-1', 's-1', 420_000_000, 'decodeError']);
     expect('fallback' in (bodies[0] ?? {})).toBe(false);
+  });
+});
+
+describe('From start', () => {
+  beforeAll(async () => {
+    await initI18n(['en']);
+  });
+
+  async function firstDecide(fromStart: boolean): Promise<Record<string, unknown>> {
+    const bodies: Record<string, unknown>[] = [];
+    const started = { ...item('movie'), runtimeSeconds: 1200, userState: { watched: false, positionTicks: 6_000_000_000 } };
+    const fetch = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/system/info') return json({ stallSeconds: 10 });
+      if (path === '/api/v1/playback/decide') {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return new Response(JSON.stringify({ code: 'playback.limit_reached', status: 429, title: 'x' }), { status: 429, headers: { 'Content-Type': 'application/problem+json' } });
+      }
+      return json(started);
+    };
+    const base = services(fetch, signedIn);
+    const app = { ...base, baseUrl: 'http://test', session: Object.assign(Object.create(base.session) as AuthSession, { fetch }) };
+    renderRoutes(app, '/play/item-1', (id) => <PlayerPage id={id} loadHls={vi.fn()} fromStart={fromStart} />);
+    await vi.waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    cleanup();
+    return bodies[0] ?? {};
+  }
+
+  it('without start the player decides at the remembered position, with start=0 at 0', async () => {
+    expect((await firstDecide(false)).positionTicks).toBe(6_000_000_000);
+    expect('positionTicks' in (await firstDecide(true))).toBe(false);
   });
 });
 

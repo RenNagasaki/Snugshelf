@@ -53,46 +53,43 @@ internal sealed class UserNotificationConfiguration : IEntityTypeConfiguration<U
     }
 }
 
-internal sealed class YouTubeChannelConfiguration : IEntityTypeConfiguration<YouTubeChannel>
+internal sealed class YouTubeAccountLinkConfiguration : IEntityTypeConfiguration<YouTubeAccountLink>
 {
-    public void Configure(EntityTypeBuilder<YouTubeChannel> builder)
+    public void Configure(EntityTypeBuilder<YouTubeAccountLink> builder)
     {
-        builder.ToTable("YouTubeChannel");
-        builder.Property(c => c.ChannelId).HasMaxLength(YouTubeChannel.MaxChannelIdLength);
-        builder.Property(c => c.Title).HasMaxLength(YouTubeChannel.MaxTitleLength);
-        builder.Property(c => c.ThumbUrl).HasMaxLength(YouTubeChannel.MaxUrlLength);
-        builder.Property(c => c.FeedETag).HasMaxLength(YouTubeChannel.MaxETagLength);
-        builder.Property(c => c.FeedLastModified).HasMaxLength(YouTubeChannel.MaxETagLength);
-        builder.HasIndex(c => c.ChannelId).IsUnique();
+        builder.ToTable("YouTubeAccountLink");
+        builder.Property(l => l.GoogleChannelId).HasMaxLength(YouTubeLimits.MaxChannelIdLength);
+        builder.Property(l => l.Title).HasMaxLength(YouTubeLimits.MaxTitleLength);
+        builder.Property(l => l.RefreshTokenEncrypted).HasMaxLength(YouTubeAccountLink.MaxEncryptedTokenLength);
+        builder.Property(l => l.ClientIdAtLink).HasMaxLength(YouTubeAccountLink.MaxClientIdLength);
+        builder.Property(l => l.State).HasMaxLength(YouTubeAccountLink.MaxStateLength);
+        builder.Property(l => l.RelinkReason).HasMaxLength(YouTubeAccountLink.MaxReasonLength);
+        builder.HasOne<User>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(l => l.UserId).IsUnique();
     }
 }
 
-internal sealed class YouTubeFollowConfiguration : IEntityTypeConfiguration<YouTubeFollow>
+internal sealed class YouTubeChannelMuteConfiguration : IEntityTypeConfiguration<YouTubeChannelMute>
 {
-    public void Configure(EntityTypeBuilder<YouTubeFollow> builder)
+    public void Configure(EntityTypeBuilder<YouTubeChannelMute> builder)
     {
-        builder.ToTable("YouTubeFollow");
-        builder.HasOne<User>().WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<Library>().WithMany().HasForeignKey(f => f.LibraryId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<YouTubeChannel>().WithMany().HasForeignKey(f => f.YouTubeChannelId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(f => new { f.UserId, f.LibraryId, f.YouTubeChannelId }).IsUnique();
-        builder.HasIndex(f => f.LibraryId);
-        builder.HasIndex(f => f.YouTubeChannelId);
+        builder.ToTable("YouTubeChannelMute");
+        builder.Property(m => m.ChannelId).HasMaxLength(YouTubeLimits.MaxChannelIdLength);
+        builder.HasOne<User>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(m => new { m.UserId, m.ChannelId }).IsUnique();
     }
 }
 
-internal sealed class YouTubeVideoConfiguration : IEntityTypeConfiguration<YouTubeVideo>
+internal sealed class YouTubeSeenVideoConfiguration : IEntityTypeConfiguration<YouTubeSeenVideo>
 {
-    public void Configure(EntityTypeBuilder<YouTubeVideo> builder)
+    public void Configure(EntityTypeBuilder<YouTubeSeenVideo> builder)
     {
-        builder.ToTable("YouTubeVideo");
-        builder.Property(v => v.VideoId).HasMaxLength(YouTubeVideo.MaxVideoIdLength);
-        builder.Property(v => v.Title).HasMaxLength(YouTubeChannel.MaxTitleLength);
-        builder.Property(v => v.ThumbUrl).HasMaxLength(YouTubeChannel.MaxUrlLength);
-        builder.HasOne<YouTubeChannel>().WithMany().HasForeignKey(v => v.YouTubeChannelId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(v => v.VideoId).IsUnique();
-        builder.HasIndex(v => new { v.YouTubeChannelId, v.PublishedAt });
-        builder.HasIndex(v => v.FetchedAt);
+        builder.ToTable("YouTubeSeenVideo");
+        builder.Property(v => v.VideoId).HasMaxLength(YouTubeLimits.MaxVideoIdLength);
+        builder.Property(v => v.ChannelId).HasMaxLength(YouTubeLimits.MaxChannelIdLength);
+        builder.HasOne<User>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(v => new { v.UserId, v.VideoId }).IsUnique();
+        builder.HasIndex(v => v.SeenAt);
     }
 }
 
@@ -101,9 +98,10 @@ internal sealed class YouTubeVideoStateConfiguration : IEntityTypeConfiguration<
     public void Configure(EntityTypeBuilder<YouTubeVideoState> builder)
     {
         builder.ToTable("YouTubeVideoState");
-        builder.Property(s => s.VideoId).HasMaxLength(YouTubeVideo.MaxVideoIdLength);
+        builder.Property(s => s.VideoId).HasMaxLength(YouTubeLimits.MaxVideoIdLength);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => new { s.UserId, s.VideoId }).IsUnique();
+        builder.HasIndex(s => s.UpdatedAt);
     }
 }
 

@@ -8,7 +8,7 @@ public static class ViewIcons
 {
     public static readonly IReadOnlyList<string> All =
     [
-        "play", "resume", "search", "heart", "heart-filled", "check", "plus", "more", "edit", "delete", "share", "bell",
+        "play", "resume", "search", "heart", "heart-filled", "check", "plus", "more", "edit", "delete", "share", "bell", "bell-ring", "bell-off",
         "filter", "sort", "shuffle", "cast", "subtitles", "audio", "info", "settings", "back", "close", "warning", "error",
         "lock", "qr",
     ];

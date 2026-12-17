@@ -1,7 +1,12 @@
 {
   "surprise": {
     "title": "Überrasch mich",
+    "hint": "Ein zufälliger Titel aus deinen Regalen",
     "filters": "Filter für Überrasch mich",
+    "chooseFilters": "Filter wählen",
+    "activeFilters": "Aktive Filter",
+    "chip": "{{name}}: {{value}}",
+    "removeFilter": "{{filter}} aus den Filtern nehmen",
     "library": "Regal",
     "allLibraries": "Alle Regale",
     "genre": "Genre",

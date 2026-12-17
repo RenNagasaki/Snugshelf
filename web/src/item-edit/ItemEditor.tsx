@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/problem';
 import { unwrap } from '../api/client';
@@ -25,6 +25,7 @@ import {
 } from './form';
 import '../ui/admin.css';
 import './item-edit.css';
+import { useModalDialog } from '../ui/useModalDialog';
 
 const conflictCode = 'item.conflict';
 
@@ -71,11 +72,10 @@ export function ItemEditor({ item, onClose: closed }: { readonly item: ItemDetai
   const { t } = useTranslation();
   const { api } = useServices();
   const client = useQueryClient();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { ref: dialog, close } = useModalDialog();
   // Erst schließen, dann melden: solange der modale Dialog offen ist, ist der Rest inert und nimmt keinen Fokus an.
   const onClose = () => {
-    const element = dialog.current;
-    if (element?.open === true && typeof element.close === 'function') element.close();
+    close();
     closed();
   };
   const titleId = useId();
@@ -85,16 +85,6 @@ export function ItemEditor({ item, onClose: closed }: { readonly item: ItemDetai
   const [errors, setErrors] = useState<readonly DraftError[]>([]);
   const locked = lockedSet(base);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    // jsdom kennt showModal nicht: dort nur offen setzen.
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-    return () => {
-      if (element.open && typeof element.close === 'function') element.close();
-    };
-  }, []);
 
   const save = useMutation({
     mutationFn: async (patch: ItemPatch) => unwrap(await api.PATCH('/api/v1/items/{id}', { params: { path: { id: base.id } }, body: patch })),

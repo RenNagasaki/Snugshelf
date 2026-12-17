@@ -1,11 +1,12 @@
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { addScannedLibrary, apiSignInAdmin, createUser, expectNoAxeViolations, removeLibrary, signInForToken } from './helpers';
 
 /**
- * "Surprise me" on For you (D155): an own library on `fixtures/media/surprise/movies` (NFO genre, runtime and rating:
- * Quiet Harbor Drama 95 min 8.0, Loud Carnival Comedy 130 min 6.0) and an own user with access only to it, so titles of
- * other specs never match. A filter that leaves one title opens its detail page, the filters stay after a reload, a
- * filter that leaves none says so inline. Runs in the projects `<run>-items` (needs the admin of admin.spec.ts).
+ * "Surprise me" on For you (D155, tile since Feedback J): an own library on `fixtures/media/surprise/movies` (NFO genre,
+ * runtime and rating: Quiet Harbor Drama 95 min 8.0, Loud Carnival Comedy 130 min 6.0) and an own user with access only
+ * to it, so titles of other specs never match. The tile keeps its filters in a popover and shows the active ones as
+ * chips; a filter that leaves one title opens its detail page, the filters stay after a reload, a filter that leaves
+ * none says so inline. Runs in the projects `<run>-items` (needs the admin of admin.spec.ts).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -64,30 +65,80 @@ async function openHome() {
   return page.getByRole('region', { name: 'Surprise me' });
 }
 
+async function openFilters(block: Locator) {
+  const toggle = block.getByRole('button', { name: 'Choose filters' });
+  await toggle.click();
+  const popover = block.getByRole('dialog', { name: 'Surprise me filters' });
+  await expect(popover).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  return popover;
+}
+
+const chips = (block: Locator) => block.getByRole('list', { name: 'Active filters' }).getByRole('listitem');
+
+test('the tile is wider than tall, taller than a row and never the full width', async () => {
+  const block = await openHome();
+  await expect(block.getByText('A random title from your shelves')).toBeVisible();
+  const tile = await block.boundingBox();
+  const main = await page.getByRole('main').boundingBox();
+  expect(tile).not.toBeNull();
+  expect(main).not.toBeNull();
+  if (tile === null || main === null) return;
+  expect(tile.width).toBeGreaterThan(tile.height);
+  expect(tile.height).toBeGreaterThan(2 * 44);
+  expect(tile.width).toBeLessThan(main.width);
+  await expect(block.getByRole('dialog')).toHaveCount(0);
+  await expect(block.getByRole('list', { name: 'Active filters' })).toHaveCount(0);
+});
+
+test('the filter popover takes the focus and gives it back on Escape and on a click outside', async () => {
+  const block = await openHome();
+  const toggle = block.getByRole('button', { name: 'Choose filters' });
+  let popover = await openFilters(block);
+  await expect(popover.getByLabel('Shelf')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  popover = await openFilters(block);
+  await block.getByText('A random title from your shelves').click();
+  await expect(popover).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+});
+
 test('a filter that leaves one title opens its detail page', async () => {
   const block = await openHome();
-  await expect(block.getByLabel('Shelf').getByRole('option')).toHaveText(['All shelves', shelf]);
-  await expect(block.getByLabel('Genre').getByRole('option', { name: 'Drama' })).toHaveCount(1);
-  await block.getByLabel('Genre').selectOption('Drama');
-  await block.getByLabel('Length').selectOption({ label: 'up to 120 min' });
-  await block.getByLabel('Minimum rating').selectOption({ label: '7 or more' });
+  const popover = await openFilters(block);
+  await expect(popover.getByLabel('Shelf').getByRole('option')).toHaveText(['All shelves', shelf]);
+  await expect(popover.getByLabel('Genre').getByRole('option', { name: 'Drama' })).toHaveCount(1);
+  await popover.getByLabel('Genre').selectOption('Drama');
+  await popover.getByLabel('Length').selectOption({ label: 'up to 120 min' });
+  await popover.getByLabel('Minimum rating').selectOption({ label: '7 or more' });
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(chips(block)).toHaveText([/Genre: Drama/, /Length: up to 120 min/, /Minimum rating: 7 or more/]);
   await expectNoAxeViolations(page);
   await block.getByRole('button', { name: 'Go' }).click();
   await expect(page.getByRole('heading', { name: 'Quiet Harbor', exact: true })).toBeVisible();
 });
 
-test('the filters stay after a reload; one that leaves nothing says so', async () => {
+test('the filters stay after a reload; one that leaves nothing says so; a chip takes its filter out', async () => {
   await page.reload();
   const block = await openHome();
-  await expect(block.getByLabel('Genre')).toHaveValue('Drama');
-  await expect(block.getByLabel('Length')).toHaveValue('120');
-  await block.getByLabel('Genre').selectOption('Comedy');
+  await expect(chips(block)).toHaveText([/Genre: Drama/, /Length: up to 120 min/, /Minimum rating: 7 or more/]);
+  const popover = await openFilters(block);
+  await expect(popover.getByLabel('Genre')).toHaveValue('Drama');
+  await expect(popover.getByLabel('Length')).toHaveValue('120');
+  await popover.getByLabel('Genre').selectOption('Comedy');
+  await page.keyboard.press('Escape');
   await block.getByRole('button', { name: 'Go' }).click();
   await expect(block.getByRole('status')).toHaveText('Nothing on your shelves fits these filters.');
   await expect(page.getByRole('heading', { name: `Welcome, ${user.name}` })).toBeVisible();
 
-  await block.getByLabel('Length').selectOption({ label: 'Any length' });
-  await block.getByLabel('Minimum rating').selectOption({ label: 'Any rating' });
+  await block.getByRole('button', { name: 'Take Length: up to 120 min out of the filters' }).click();
+  await block.getByRole('button', { name: 'Take Minimum rating: 7 or more out of the filters' }).click();
+  await expect(chips(block)).toHaveText([/Genre: Comedy/]);
   await block.getByRole('button', { name: 'Go' }).click();
   await expect(page.getByRole('heading', { name: 'Loud Carnival', exact: true })).toBeVisible();
 });

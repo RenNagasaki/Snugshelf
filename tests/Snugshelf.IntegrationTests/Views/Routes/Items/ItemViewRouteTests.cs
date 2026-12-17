@@ -8,13 +8,15 @@ using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Social;
 using Snugshelf.IntegrationTests.Views.Engine;
+using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.IntegrationTests.Views.Routes.Items;
 
 /// <summary>
 /// <c>item/{id}</c> of movies, shows, seasons, episodes and clips (VIEWS.md 8.2, 8.4, plan T10): the movie detail as in
 /// the 8.4 example, the trailer per catalogue, report and block bound to <c>view.actions</c> of foreign reviews only, blocked authors left out, the
-/// show opened at the last played season, 404 after losing access, all through the kit. Both providers.
+/// show opened at the last played season, the play target's progress and caption on show and season headers, 404 after
+/// losing access, all through the kit. Both providers.
 /// </summary>
 public sealed class ItemViewRouteTests(PostgresFixture postgres)
 {
@@ -253,6 +255,64 @@ public sealed class ItemViewRouteTests(PostgresFixture postgres)
         var episode = (await scene.Kit.AssertRouteAsync($"item/{episodes[3].Id}", user))[KitCatalogue.Full];
         Assert.Equal(["header", "actions"], SectionIds(episode));
         Assert.Equal("initial", Section(episode, "actions")["focus"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Show_and_season_headers_carry_the_progress_and_caption_of_the_play_target(DatabaseKind kind)
+    {
+        await using var scene = await ViewScene.StartAsync(kind, postgres);
+        var folder = scene.Host.Folder("shows");
+        var shows = await scene.Host.CreateLibraryAsync("Serien", ItemHost.Shows, folder);
+        var user = new KitUser(await BrowseSeed.UserAsync(scene.Host, shows.Id), Admin: false);
+        var show = await scene.Host.AddItemAsync(shows.Id, ItemKind.Show, "Dark");
+        var s1 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Season, "Staffel 1", show.Id, index: 1);
+        var s2 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Season, "Staffel 2", show.Id, index: 2);
+        var s1e1 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S1E1", s1.Id, Path.Combine(folder, "s1e1.mkv"), 1);
+        var s2e1 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S2E1", s2.Id, Path.Combine(folder, "s2e1.mkv"), 1);
+        var s2e2 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S2E2", s2.Id, Path.Combine(folder, "s2e2.mkv"), 2);
+        var s2e3 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S2E3", s2.Id, Path.Combine(folder, "s2e3.mkv"), 3);
+
+        var fresh = Section((await scene.Kit.AssertRouteAsync($"item/{show.Id}", user))[KitCatalogue.Full], "header")["block"]!["props"]!.AsObject();
+        Assert.Null(fresh["progress"]);
+        Assert.Equal("Staffel 1 \u2013 Folge 1", fresh["caption"]!.GetValue<string>());
+
+        await using (var db = await scene.Host.ContextAsync())
+        {
+            db.Items.Single(i => i.Id == s2e3.Id).Runtime = TimeSpan.FromSeconds(1200);
+            db.UserItemStates.AddRange(
+                new UserItemState { UserId = user.Id, ItemId = s1e1.Id, Watched = true },
+                new UserItemState { UserId = user.Id, ItemId = s2e1.Id, Watched = true },
+                new UserItemState { UserId = user.Id, ItemId = s2e2.Id, Watched = true },
+                new UserItemState { UserId = user.Id, ItemId = s2e3.Id, LastPlayedAt = ViewScene.Start, PlayCount = 1, PositionTicks = TimeSpan.FromSeconds(600).Ticks });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var documents = await scene.Kit.AssertRouteAsync($"item/{show.Id}", user);
+
+        var full = documents[KitCatalogue.Full];
+        var header = Section(full, "header")["block"]!["props"]!;
+        Assert.Equal((0.5, "Staffel 2 \u2013 Folge 3"), (header["progress"]!.GetValue<double>(), header["caption"]!.GetValue<string>()));
+        using var api = await scene.Host.SendAsync(HttpMethod.Get, $"/items/{show.Id}/play-target", userId: user.Id);
+        var target = await scene.Host.ReadAsync<PlayTargetView>(api);
+        Assert.Equal(s2.Id, target.OpenSeasonId);
+        Assert.Equal(target.OpenSeasonId.ToString(), Section(full, "seasons")["block"]!["props"]!["selected"]!.GetValue<string>());
+        Assert.Equal(["Fortsetzen", "Von vorn"], Buttons(full).Take(2).Select(b => b!["props"]!["label"]!.GetValue<string>()));
+        Assert.Equal((s2e3.Id.ToString(), true), (Buttons(full)[0]!["action"]!["params"]!["itemId"]!.GetValue<string>(),
+            Buttons(full)[0]!["action"]!["params"]!["resume"]!.GetValue<bool>()));
+        var primitive = Section(documents[KitCatalogue.Primitive], "header")["block"]!["children"]!.AsArray();
+        var (bar, caption) = (primitive[^2]!, primitive[^1]!);
+        Assert.Equal(("progress", 0.5), (bar["type"]!.GetValue<string>(), bar["props"]!["value"]!.GetValue<double>()));
+        Assert.Equal(("text", "Staffel 2 \u2013 Folge 3", "caption"),
+            (caption["type"]!.GetValue<string>(), caption["props"]!["text"]!.GetValue<string>(), caption["props"]!["style"]!.GetValue<string>()));
+        var english = Section(await scene.Kit.GetAsync($"item/{show.Id}", KitCatalogue.Full, user, "en"), "header")["block"]!["props"]!;
+        Assert.Equal("Season 2 \u2013 Episode 3", english["caption"]!.GetValue<string>());
+
+        var season = Section((await scene.Kit.AssertRouteAsync($"item/{s2.Id}", user))[KitCatalogue.Full], "header")["block"]!["props"]!;
+        Assert.Equal((0.5, "Folge 3"), (season["progress"]!.GetValue<double>(), season["caption"]!.GetValue<string>()));
+        var episode = Section((await scene.Kit.AssertRouteAsync($"item/{s2e3.Id}", user))[KitCatalogue.Full], "header")["block"]!["props"]!;
+        Assert.Equal(0.5, episode["progress"]!.GetValue<double>());
+        Assert.Null(episode["caption"]);
     }
 
     [Theory]

@@ -1,10 +1,7 @@
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Data;
-using Snugshelf.Data.Items;
 using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Configuration;
@@ -37,7 +34,6 @@ internal sealed record VideoTrailer(string Key);
 /// <c>getItemExtras</c>), every action an operation of the item (<c>setItemState</c>, <c>keepItem</c>, <c>unkeepItem</c>).
 /// </summary>
 public sealed class VideoSections(
-    IDbContextFactory<SnugshelfDbContext> contexts,
     ItemService items,
     ItemExtrasService extras,
     ServerSettingsService settings,
@@ -67,9 +63,11 @@ public sealed class VideoSections(
 
     /// <summary>
     /// <c>detailHeader</c> over <c>getItem</c> (8.4): title, meta line, overview and poster bound to the enriched
-    /// <c>ItemView</c>; episodes add their code as subtitle.
+    /// <c>ItemView</c>; episodes add their code as subtitle. From the play target: <c>progress</c>
+    /// (<see cref="PlayTargetRules.Progress"/>) and, on a show or season, <c>caption</c> with the target's season and
+    /// episode, both literal and only when set.
     /// </summary>
-    internal ViewSection Header(ItemView item, bool subtitle = false)
+    internal ViewSection Header(ViewRequest request, ItemView item, PlayTargetView? target, bool subtitle = false)
     {
         var props = new List<KeyValuePair<string, PropValue>> { new("title", PropValue.Bind("title")) };
         if (subtitle)
@@ -77,6 +75,10 @@ public sealed class VideoSections(
         props.Add(new("meta", PropValue.Bind("labels.meta")));
         props.Add(new("overview", PropValue.Bind("summary")));
         props.Add(new("poster", PropValue.Bind("view.poster")));
+        if (target is not null && PlayTargetRules.Progress(target) is { } progress)
+            props.Add(new("progress", progress));
+        if (target is not null && Caption(request.Language, item.Kind, target) is { } caption)
+            props.Add(new("caption", caption));
         return ViewBlocks.Section(
             HeaderSection,
             new Block { Type = "detailHeader", V = 1, Props = new ValueMap(props) },
@@ -222,31 +224,13 @@ public sealed class VideoSections(
         (await items.ChildrenAsync(request.Viewer, id, includeRemoved: false, updatedSince: null, cancellationToken).ConfigureAwait(false)).Value ?? [];
 
     /// <summary>
-    /// The season of the episode of <paramref name="showId"/> the user played last, <c>null</c> when they played none. Only
-    /// visible seasons and episodes count.
+    /// What "play" starts (<c>getPlayTarget</c>) with its resume state and, for a show, the season to open; the target is
+    /// <c>null</c> when nothing is playable, the season to open is set then too.
     /// </summary>
-    internal async Task<Guid?> LastPlayedSeasonAsync(ViewRequest request, Guid showId, CancellationToken cancellationToken)
+    internal async Task<(PlayTargetView? Target, Guid? OpenSeasonId)> PlayTargetAsync(ViewRequest request, Guid id, CancellationToken cancellationToken)
     {
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var visible = db.VisibleItemsFor(request.Viewer);
-        var userId = request.UserId;
-        return await (from episode in visible
-                      join season in visible on episode.ParentId equals season.Id
-                      join state in db.UserItemStates.AsNoTracking() on episode.Id equals state.ItemId
-                      where season.ParentId == showId && season.Kind == ItemKind.Season && episode.Kind == ItemKind.Episode
-                            && state.UserId == userId && state.LastPlayedAt != null
-                      orderby state.LastPlayedAt descending
-                      select (Guid?)season.Id)
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>What "play" starts for a show or season (<c>getPlayTarget</c>) and whether it resumes; <c>null</c> when nothing is playable.</summary>
-    internal async Task<(Guid ItemId, bool Resume)?> PlayTargetAsync(ViewRequest request, Guid id, CancellationToken cancellationToken)
-    {
-        if ((await items.PlayTargetAsync(request.Viewer, id, cancellationToken).ConfigureAwait(false)).Value is not { } target)
-            return null;
-        var card = (await items.CardsAsync(request.Viewer, [target.ItemId], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
-        return (target.ItemId, card is { UserState: { PositionTicks: > 0, Watched: false } });
+        var result = await items.PlayTargetAsync(request.Viewer, id, cancellationToken).ConfigureAwait(false);
+        return (result.Target, result.Target?.OpenSeasonId ?? result.OpenSeasonId);
     }
 
     /// <summary>The reviews of a movie or show: the review button for the action bar and the review sections.</summary>
@@ -261,7 +245,15 @@ public sealed class VideoSections(
     internal static bool Recommendable(ItemView item) =>
         item.Kind is ItemKind.Movie or ItemKind.Show && item.ExternalIds.ContainsKey("tmdb");
 
-    internal static bool Resumable(ItemView item) => item.UserState is { PositionTicks: > 0, Watched: false };
+    /// <summary>"Staffel 2 – Folge 3" on a show, "Folge 3" on a season; <c>null</c> on other kinds or without the numbers.</summary>
+    private string? Caption(string language, ItemKind kind, PlayTargetView target) => kind switch
+    {
+        ItemKind.Show when target is { SeasonNumber: { } season, EpisodeNumber: { } episode } =>
+            texts.Format(language, TextKeys.ViewItemsTargetSeasonEpisode, new Dictionary<string, object?> { ["season"] = season, ["episode"] = episode }),
+        ItemKind.Season when target.EpisodeNumber is { } episode =>
+            texts.Format(language, TextKeys.ViewItemsTargetEpisode, new Dictionary<string, object?> { ["episode"] = episode }),
+        _ => null,
+    };
 
     private static EngineAction Play(Guid itemId, bool resume) =>
         new() { Engine = ViewEngines.VideoPlayer, Params = ValueMap.Of(("itemId", itemId.ToString()), ("resume", resume)) };

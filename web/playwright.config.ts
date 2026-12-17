@@ -71,7 +71,7 @@ const results = process.env.E2E_RESULTS_DIR ?? 'e2e-results';
 // Eng gefasst (H-5): `playback-admin.spec.ts` gehört nicht in die Admin-Projekte.
 const adminSpec = /(^|\/)admin\.spec\.ts$/;
 // account.spec.ts (M3, m3-direct) braucht nur den Admin der Ersteinrichtung und läuft deshalb ebenfalls hier (H-8).
-const itemSpec = /(a11y|account|age|appearance|avatar|discover-detail|collections|item-edit|item-state|search|sidebar|social|surprise)\.spec\.ts$/;
+const itemSpec = /(a11y|account|age|appearance|avatar|discover-detail|collections|item-edit|item-state|search|sidebar|social|surprise|layout|detail-play)\.spec\.ts$/;
 // browse.spec.ts (M2) legt eigene Bibliotheken an und meldet sich an: erst nach admin.spec.ts (leere Bibliotheksliste,
 // Limit `auth` der Ersteinrichtung) und nach den Item-Specs, deren Treffer die eigenen Bibliotheken sonst verändern.
 const browseSpec = /browse\.spec\.ts$/;

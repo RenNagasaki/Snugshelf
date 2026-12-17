@@ -70,7 +70,7 @@ public static class ItemEndpoints
         items.MapGet("/{id:guid}/play-target", PlayTargetAsync)
             .WithName("getPlayTarget")
             .WithSummary("What Play starts (D122): a movie or episode itself, for a show or season the first unwatched episode with a file (specials only without other episodes), all watched = the first again.")
-            .WithDescription("404 item.not_found. 409 item.nothing_to_play: no visible episode or file.")
+            .WithDescription("seasonId, seasonNumber and episodeNumber describe an episode target. resume = positionTicks > 0 and not watched; progress = positionTicks / (runtimeSeconds * 10^7) clamped to 0..1, none without resume. openSeasonId (show only): season of the last played visible episode, else the target's season, else the first season in getItemChildren order (season 0 only when it is the only one). 404 item.not_found. 409 item.nothing_to_play: no visible episode or file; for a show the problem carries openSeasonId.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         items.MapGet("/{id:guid}/theme", ThemeAsync)
@@ -266,7 +266,12 @@ public static class ItemEndpoints
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return NotFound();
         var result = await service.PlayTargetAsync(viewer, id, cancellationToken);
-        return result.Value is { } target ? TypedResults.Ok(target) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        if (result.Target is { } target)
+            return TypedResults.Ok(target);
+        var problem = ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        if (result.OpenSeasonId is { } openSeason)
+            problem.ProblemDetails.Extensions[PlayTargetRules.OpenSeasonIdExtension] = openSeason;
+        return problem;
     }
 
     private static async ValueTask<Snugshelf.Core.Items.ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken) =>

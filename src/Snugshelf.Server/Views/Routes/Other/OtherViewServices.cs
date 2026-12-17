@@ -28,6 +28,7 @@ public static class OtherViewServices
         services.AddSingleton<IViewRoute, SettingsDevicesViewRoute>();
         services.AddSingleton<IViewRoute, SettingsApiKeysViewRoute>();
         services.AddSingleton<IViewRoute, SettingsSelfImportViewRoute>();
+        services.AddSingleton<IViewRoute, SettingsYouTubeViewRoute>();
         services.AddSingleton<IViewRoute, SettingsBlockedViewRoute>();
         services.AddSingleton<IViewRoute, SettingsExportViewRoute>();
         services.AddSingleton<ILibraryViewBuilder, YouTubeLibraryViewBuilder>();

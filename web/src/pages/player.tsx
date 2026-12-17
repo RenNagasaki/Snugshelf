@@ -27,8 +27,19 @@ import { Skeleton, TitleBones } from '../ui/Skeleton';
  * Der Rückweg steht im Player. Mit `?playlist=` (D123) springt er am Ende zum nächsten Eintrag und nennt ihn vorab,
  * sonst führt „Als Nächstes“ im Player zur nächsten Folge der Staffel.
  * A new `id` keeps the previous item on screen until the next one loaded, so the stage and its view survive.
+ * `fromStart` ("From start", `?start=0`) starts at 0 instead of the remembered position.
  */
-export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; readonly loadHls?: HlsLoader; readonly playlist?: string }) {
+export function PlayerPage({
+  id,
+  loadHls,
+  playlist,
+  fromStart = false,
+}: {
+  readonly id: string;
+  readonly loadHls?: HlsLoader;
+  readonly playlist?: string;
+  readonly fromStart?: boolean;
+}) {
   const { t } = useTranslation();
   const { api } = useServices();
   const item = useQuery({ ...itemDetailQuery(api, id), placeholderData: keepPreviousData });
@@ -79,6 +90,7 @@ export function PlayerPage({ id, loadHls, playlist }: { readonly id: string; rea
             queue={queue}
             queueCard={queueCard}
             onViewMode={setMode}
+            fromStart={fromStart}
             {...(loadHls === undefined ? {} : { loadHls })}
             {...(onEnded === undefined ? {} : { onEnded })}
           />

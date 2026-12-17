@@ -181,6 +181,19 @@ describe('NotificationBell (D155)', () => {
     expect(link?.getAttribute('href')).toBe('/youtube/yt-lib/watch/abcDEF12345');
   });
 
+  it('shows the generic text for a YouTube video YouTube could not resolve and still counts it', async () => {
+    renderBell({
+      items: [entry('y', 'youtube-video', { title: null, target: { itemId: null, libraryId: 'yt-lib', kind: null, tmdbId: null }, details: { videoId: 'abcDEF12345' } })],
+      unread: 1,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const panel = await screen.findByRole('dialog');
+
+    const link = within(await within(panel).findByRole('listitem')).getAllByRole('link')[0];
+    expect(link?.textContent).toBe('New video from a subscribed channel');
+    expect(link?.getAttribute('href')).toBe('/youtube/yt-lib/watch/abcDEF12345');
+  });
+
   it('a single episode leads to the episode, mark read sends only that entry', async () => {
     const box: Box = { items: [episode('n1', '4')], unread: 1 };
     const { calls } = renderBell(box);

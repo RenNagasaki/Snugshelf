@@ -1,6 +1,8 @@
 {
   "view.items.resume": "Resume",
   "view.items.from_start": "From the start",
+  "view.items.target_season_episode": "Season {season} – Episode {episode}",
+  "view.items.target_episode": "Episode {episode}",
   "view.items.watched": "Watched",
   "view.items.trailer": "Trailer",
   "view.items.favorite": "Top shelf",

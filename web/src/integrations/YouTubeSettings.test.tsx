@@ -13,7 +13,6 @@ const admin: AuthState = { status: 'signedIn', userId: 'admin-1', role: 'admin',
 const stored = (over: Partial<YouTubeSettingsView> = {}): YouTubeSettingsView => ({
   clientId: null,
   hasSecret: false,
-  hasApiKey: false,
   redirectUri: 'https://media.example/api/v1/youtube/oauth/callback',
   ...over,
 });
@@ -25,13 +24,12 @@ function renderCard(initial: YouTubeSettingsView) {
   const puts: unknown[] = [];
   const fetch = async (request: Request) => {
     if (request.method === 'PUT') {
-      const body = JSON.parse(await request.text()) as { clientId?: string; clientSecret?: string; apiKey?: string };
+      const body = JSON.parse(await request.text()) as { clientId?: string; clientSecret?: string };
       puts.push(body);
       current = {
         ...current,
         ...(body.clientId === undefined ? {} : { clientId: body.clientId === '' ? null : body.clientId }),
         ...(body.clientSecret === undefined ? {} : { hasSecret: body.clientSecret !== '' }),
-        ...(body.apiKey === undefined ? {} : { hasApiKey: body.apiKey !== '' }),
       };
     }
     return json(current);
@@ -58,46 +56,44 @@ afterEach(() => {
 });
 
 describe('settings input', () => {
-  it('sends a changed client id, typed secrets and nothing that stayed', () => {
-    const view = stored({ clientId: 'c1', hasSecret: true, hasApiKey: true });
-    expect(settingsInput(view, { clientId: ' c1 ', clientSecret: '', apiKey: '' })).toEqual({});
-    expect(settingsInput(view, { clientId: 'c2', clientSecret: ' s ', apiKey: 'k' })).toEqual({ clientId: 'c2', clientSecret: 's', apiKey: 'k' });
-    expect(settingsInput(view, { clientId: '', clientSecret: '', apiKey: '' })).toEqual({ clientId: '' });
+  it('sends a changed client id, a typed secret and nothing that stayed', () => {
+    const view = stored({ clientId: 'c1', hasSecret: true });
+    expect(settingsInput(view, { clientId: ' c1 ', clientSecret: '' })).toEqual({});
+    expect(settingsInput(view, { clientId: 'c2', clientSecret: ' s ' })).toEqual({ clientId: 'c2', clientSecret: 's' });
+    expect(settingsInput(view, { clientId: '', clientSecret: '' })).toEqual({ clientId: '' });
   });
 });
 
 describe('YouTube settings card', () => {
-  it('stores client, secret and key, clears the secret fields and never shows them again', async () => {
+  it('stores client and secret, clears the secret field, never shows it again and has no API key field', async () => {
     const { puts } = renderCard(stored());
     const form = await screen.findByRole('form', { name: 'YouTube' });
+    expect(screen.getByText('Linking off')).toBeDefined();
     expect(within(form).getByLabelText('Authorized redirect URI')).toHaveProperty('value', 'https://media.example/api/v1/youtube/oauth/callback');
     expect(within(form).getByRole<HTMLButtonElement>('button', { name: 'Save YouTube settings' }).disabled).toBe(true);
+    expect(within(form).queryByLabelText(/API key/u)).toBeNull();
 
     fireEvent.change(within(form).getByLabelText('OAuth client ID'), { target: { value: 'client-1.apps.example' } });
     fireEvent.change(within(form).getByLabelText('OAuth client secret'), { target: { value: 'secret-1' } });
-    fireEvent.change(within(form).getByLabelText('YouTube Data API key'), { target: { value: 'key-1' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save YouTube settings' }));
 
-    expect(await screen.findByText('Import on')).toBeDefined();
-    expect(screen.getByText('Handles on')).toBeDefined();
+    expect(await screen.findByText('Linking on')).toBeDefined();
     expect(screen.getByRole('status').textContent).toBe('YouTube settings saved.');
-    expect(puts).toEqual([{ clientId: 'client-1.apps.example', clientSecret: 'secret-1', apiKey: 'key-1' }]);
+    expect(puts).toEqual([{ clientId: 'client-1.apps.example', clientSecret: 'secret-1' }]);
     const after = screen.getByRole('form', { name: 'YouTube' });
     expect([
       within(after).getByLabelText<HTMLInputElement>('OAuth client secret').value,
-      within(after).getByLabelText<HTMLInputElement>('YouTube Data API key').value,
       within(after).getByLabelText<HTMLInputElement>('OAuth client secret').type,
-    ]).toEqual(['', '', 'password']);
-    expect(within(after).getAllByText('Stored. Leave empty to keep it.')).toHaveLength(2);
+    ]).toEqual(['', 'password']);
+    expect(within(after).getByText('Stored. Leave empty to keep it.')).toBeDefined();
   });
 
-  it('removes only the key after confirming', async () => {
-    const { puts } = renderCard(stored({ clientId: 'c1', hasSecret: true, hasApiKey: true }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove API key' }));
+  it('removes only the secret after confirming', async () => {
+    const { puts } = renderCard(stored({ clientId: 'c1', hasSecret: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove client secret' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
 
-    expect(await screen.findByText('Handles off')).toBeDefined();
-    expect(screen.getByText('Import on')).toBeDefined();
-    await waitFor(() => { expect(puts).toEqual([{ apiKey: '' }]); });
+    expect(await screen.findByText('Linking off')).toBeDefined();
+    await waitFor(() => { expect(puts).toEqual([{ clientSecret: '' }]); });
   });
 });

@@ -16,6 +16,7 @@ public sealed class WebUiPages(IHttpContextAccessor accessor, SettingsLoadResult
     public const string Account = "/account";
     public const string Devices = "/devices";
     public const string PlexSelfImport = "/account/plex";
+    public const string YouTubeAccount = "/account/youtube";
     public const string About = "/about";
 
     public string Url(string path)

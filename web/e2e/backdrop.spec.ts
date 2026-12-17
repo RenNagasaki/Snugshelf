@@ -120,7 +120,7 @@ test('after a reload on the library page the remembered image shows again withou
 test('the player page paints no backdrop', async () => {
   await page.getByRole('list', { name: `Items in ${library}` }).getByRole('link', { name: new RegExp(`^${title}`) }).click();
   await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible();
-  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await page.locator('.item-head').getByRole('link', { name: 'Play', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/play/${itemId}`));
   await expect(page.locator('.page-backdrop')).toHaveCount(0, { timeout: lingerMs - 500 });
   await expect(page.locator('html')).not.toHaveAttribute('data-backdrop');

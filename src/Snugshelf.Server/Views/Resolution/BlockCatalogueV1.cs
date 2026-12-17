@@ -39,7 +39,7 @@ public static class BlockCatalogueV1
         Semantic("itemCard", "stack", BlockFallbacks.ItemCard, bindable: ["title", "subtitle", "image", "progress", "watched", "badge"]),
         Semantic("posterGrid", "grid", BlockFallbacks.PosterGrid, container: true),
         Semantic("filterBar", "stack", BlockFallbacks.FilterBar),
-        Semantic("detailHeader", "stack", BlockFallbacks.DetailHeader, bindable: ["title", "subtitle", "meta", "overview", "poster", "backdrop"]),
+        Semantic("detailHeader", "stack", BlockFallbacks.DetailHeader, bindable: ["title", "subtitle", "meta", "overview", "poster", "backdrop", "progress", "caption"]),
         Semantic("actionBar", "stack", BlockFallbacks.ActionBar, container: true),
         Semantic("versionPicker", "select", BlockFallbacks.VersionPicker),
         Semantic("seasonPicker", "tabs", BlockFallbacks.SeasonPicker),

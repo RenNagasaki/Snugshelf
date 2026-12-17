@@ -31,11 +31,12 @@ public static class SnugshelfSecurity
 
     /// <summary>
     /// <see cref="ContentSecurityPolicy"/> while a YouTube library exists (D155 (i), <see cref="ServerSettingsSnapshot"/>):
-    /// the embedded player without cookies and the video thumbnails of <c>https://i.ytimg.com</c>, independent of trailers.
+    /// the embedded player without cookies, the video thumbnails of <c>https://i.ytimg.com</c> and the channel avatars of
+    /// <c>https://yt3.ggpht.com</c> and <c>https://yt3.googleusercontent.com</c> (D164), independent of trailers.
     /// No external <c>script-src</c>: the player page talks to the frame through <c>postMessage</c> only.
     /// </summary>
     public const string ContentSecurityPolicyWithYouTube =
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob:; "
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; media-src 'self' blob:; "
         + "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
         + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
 

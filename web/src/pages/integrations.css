@@ -24,6 +24,10 @@
   margin: 0;
 }
 
+.arr-card > .actions {
+  margin-top: var(--space-4);
+}
+
 .arr-card-targets li,
 .arr-target {
   display: flex;

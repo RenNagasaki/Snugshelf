@@ -23,7 +23,8 @@
       "other": "{{title}}",
       "recommendation": "{{from}} recommends {{title}} to you.",
       "recommendationNote": "{{from}} recommends {{title}} to you: “{{note}}”",
-      "youtubeVideo": "New video from {{channel}}: {{title}}"
+      "youtubeVideo": "New video from {{channel}}: {{title}}",
+      "youtubeVideoGeneric": "New video from a subscribed channel"
     },
     "prefs": {
       "title": "Notifications",

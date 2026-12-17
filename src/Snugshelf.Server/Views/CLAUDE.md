@@ -49,6 +49,10 @@ language, `ResolveContext`, format, route values, query) -> `IViewRoute.BuildAsy
   (`DefaultItemViewBuilder`: header `detailHeader` over `getItem`, actions with Play `engine video-player` when the
   item has a version, children list over `getItemChildren`; `DefaultLibraryViewBuilder`: `posterGrid` over
   `listItems`, no sub-routes). Defaults name no video terms.
+- Video item builders (`Kinds/Video/`, Feedback J) read the play target only through `ItemService.PlayTargetAsync`
+  (`resume`, `openSeasonId`, numbers, progress; no second rule in the views); `detailHeader` carries `progress` and
+  `caption` as literal props from it. The YouTube library builder answers the sub-routes `videos`, `channel/{id}` and
+  `playlist/{id}` and an empty state with the link handoff without a link (D164).
 - Every URL in a document must be an operation of this server: `source.url`/`next` GET, `call`/`submit`/`toggle`
   with the operation's method. `ViewUrlGuard` removes a section with a wrong source and a button with a wrong action
   and logs an error; the kit fails on it. Build URLs only with `SourceLink`.
@@ -57,7 +61,7 @@ language, `ResolveContext`, format, route values, query) -> `IViewRoute.BuildAsy
   each body field to `view.actions.<name>.body.<field>`. Never put action or text objects into entries and never use
   `getViewSection` as the source of a list with actions: the source is the public operation (`listItemReviews`,
   `listRecommendations`, `listNotifications`, `getPlaylist`, `listMyKeeps`, `listRequests`, `listItems?collectionId=`,
-  `listYouTubeVideos`, `listYouTubeChannels`, `listOwnDevices`, `listApiKeys`, `listOwnBlocks`, `listChannels`), because the
+  `listYouTubeVideos`, `listYouTubeSubscriptions`, `listYouTubeChannelUploads`, `getYouTubePlaylist`, `listOwnDevices`, `listApiKeys`, `listOwnBlocks`, `listChannels`), because the
   enrichment decides the actions from it. No route builds per-entry rows with literal URLs (T16): a list whose entries
   need calls is an enriched model over its public list operation (`OtherBlocks.BoundRow(titlePath, subtitlePath,
   buttons)` for simple rows); a per-entry page only some entries have binds `view.route` (absent route = no control). An entry without the action leaves the
@@ -65,10 +69,13 @@ language, `ResolveContext`, format, route values, query) -> `IViewRoute.BuildAsy
 - As built (T14, T15): clip libraries have no views (no root entry, `library/{id}` and sub-routes 404, decision
   2026-12-16); `settings/account` "change password" is a `handoff` to `/account` for every client, the name read-only;
   the YouTube videos are a `posterGrid` over `listYouTubeVideos` with a watched toggle, without the engine a hand-off
-  to the video's YouTube page bound to `view.webUrl`; `playlist/{id}` entries carry `moveUp`/`moveDown` (whole order).
+  to the video's YouTube page bound to `view.webUrl`; YouTube per user (D164): without an active link one empty state
+  (hand-off to `/account/youtube` or the admin hint), sub-routes `library/{id}/videos`, `channel/{channelId}`,
+  `playlist/{playlistId}` (404 for a channel not subscribed or a playlist not owned), the engine carries `from`,
+  `settings/youtube` (tab after `self-import`, `SettingsYouTubeViewRoute`); `playlist/{id}` entries carry `moveUp`/`moveDown` (whole order).
   T16: `settings/devices`, `settings/api-keys`, `settings/blocked` (hint in its own section), `livetv/channels` (every
   channel of `listChannels`, edit via `view.route` and delete only where `canEdit`; the schedule is linked from the
-  editor) and the followed YouTube channels bind `view.actions`; per-entry buttons carry generic labels.
+  editor) and the YouTube subscriptions (bell `bellOn`/`bellOff`, icon `bell-ring`) bind `view.actions`; per-entry buttons carry generic labels.
   One exception: the withdraw buttons in the `discover/{kind}/{catalogueId}` action bar (data `DiscoverTitleView`, no
   `RequestView` to bind) carry the `cancelRequest` URL per own request, read over every page (`OwnRequests.AllAsync`)
   and filtered by `RequestEnricher.CanCancel`, the same rule as `RequestView.cancel`.

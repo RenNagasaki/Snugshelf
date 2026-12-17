@@ -16,7 +16,6 @@ internal sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Ser
         builder.Property(s => s.FeaturedLibraryIds).HasGuidListConversion(8000);
         builder.Property(s => s.YouTubeOAuthClientId).HasMaxLength(ServerSettings.MaxYouTubeClientIdLength);
         builder.Property(s => s.YouTubeOAuthClientSecretEncrypted).HasMaxLength(ServerSettings.MaxEncryptedSecretLength);
-        builder.Property(s => s.YouTubeApiKeyEncrypted).HasMaxLength(ServerSettings.MaxEncryptedSecretLength);
         builder.Property(s => s.PlexClientIdentifier).HasMaxLength(ServerSettings.MaxPlexClientIdentifierLength);
         builder.Property(s => s.AdminContact).HasMaxLength(ServerSettings.MaxAdminContactLength);
         builder.HasData(new ServerSettings

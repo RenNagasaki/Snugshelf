@@ -15,17 +15,15 @@ export type YouTubeSettingsInput = components['schemas']['YouTubeSettingsInput']
 export const youTubeSettingsKey = ['youtube', 'settings'] as const;
 
 /**
- * What a save sends: the client id only when it changed (empty removes it), secret and key only when typed; the
- * server keeps every field the body leaves out, and never returns secret or key.
+ * What a save sends: the client id only when it changed (empty removes it), the secret only when typed; the server
+ * keeps every field the body leaves out, and never returns the secret.
  */
-export function settingsInput(stored: YouTubeSettingsView, draft: { clientId: string; clientSecret: string; apiKey: string }): YouTubeSettingsInput {
+export function settingsInput(stored: YouTubeSettingsView, draft: { clientId: string; clientSecret: string }): YouTubeSettingsInput {
   const clientId = draft.clientId.trim();
   const clientSecret = draft.clientSecret.trim();
-  const apiKey = draft.apiKey.trim();
   return {
     ...(clientId === (stored.clientId ?? '') ? {} : { clientId }),
     ...(clientSecret === '' ? {} : { clientSecret }),
-    ...(apiKey === '' ? {} : { apiKey }),
   };
 }
 
@@ -41,7 +39,7 @@ function useSaveYouTubeSettings() {
     mutationFn: async (body: YouTubeSettingsInput) => unwrap(await api.PUT('/api/v1/youtube/settings', { body })),
     onSuccess: (view) => {
       queries.setQueryData(youTubeSettingsKey, view);
-      // Library pages show the handle hint and the import button from these settings.
+      // Account and library pages offer linking only with a complete client; a new client id ends every link.
       void queries.invalidateQueries({ queryKey: ['youtube'], predicate: (q) => q.queryKey[1] !== 'settings' });
     },
   });
@@ -54,8 +52,7 @@ function SettingsForm({ stored, onSaved }: { readonly stored: YouTubeSettingsVie
   const remove = useSaveYouTubeSettings();
   const [clientId, setClientId] = useState(stored.clientId ?? '');
   const [clientSecret, setClientSecret] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const input = settingsInput(stored, { clientId, clientSecret, apiKey });
+  const input = settingsInput(stored, { clientId, clientSecret });
   const dirty = Object.keys(input).length > 0;
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -64,7 +61,6 @@ function SettingsForm({ stored, onSaved }: { readonly stored: YouTubeSettingsVie
     save.mutate(input, {
       onSuccess: () => {
         setClientSecret('');
-        setApiKey('');
         onSaved(true);
       },
     });
@@ -94,21 +90,6 @@ function SettingsForm({ stored, onSaved }: { readonly stored: YouTubeSettingsVie
           {stored.hasSecret ? t('admin.integrations.youtube.keepHint') : t('admin.integrations.youtube.secretHint')}
         </p>
       </div>
-      <div className="field">
-        <label htmlFor={`${id}-key`}>{t('admin.integrations.youtube.apiKey')}</label>
-        <input
-          id={`${id}-key`}
-          type="password"
-          autoComplete="new-password"
-          aria-describedby={`${id}-key-hint`}
-          value={apiKey}
-          maxLength={500}
-          onChange={(e) => { setApiKey(e.target.value); }}
-        />
-        <p id={`${id}-key-hint`} className="hint">
-          {stored.hasApiKey ? t('admin.integrations.youtube.keepHint') : t('admin.integrations.youtube.apiKeyHint')}
-        </p>
-      </div>
       <CopyField label={t('admin.integrations.youtube.redirectUri')} value={stored.redirectUri} copyLabel={t('admin.integrations.youtube.copyRedirectUri')} />
       <p className="hint">{t('admin.integrations.youtube.redirectHint')}</p>
       <div className="actions">
@@ -121,21 +102,13 @@ function SettingsForm({ stored, onSaved }: { readonly stored: YouTubeSettingsVie
             onConfirm={() => { removeField({ clientSecret: '' }); }}
           />
         )}
-        {stored.hasApiKey && (
-          <ConfirmButton
-            text={t('admin.integrations.youtube.removeApiKey')}
-            confirmLabel={t('admin.integrations.youtube.confirmRemove')}
-            busy={remove.isPending}
-            onConfirm={() => { removeField({ apiKey: '' }); }}
-          />
-        )}
       </div>
       <ErrorText error={save.error ?? remove.error} />
     </form>
   );
 }
 
-/** Admin card of the YouTube libraries (D155 (i)): Google OAuth client for the subscription import and the Data API key for handles. */
+/** Admin card of the YouTube libraries (D155 (i), D164): the Google OAuth client users link their YouTube account with. */
 export function YouTubeSettingsCard() {
   const { t } = useTranslation();
   const settings = useYouTubeSettings();
@@ -147,16 +120,9 @@ export function YouTubeSettingsCard() {
       <div className="arr-card-head">
         <h3 id={headingId}>{t('admin.integrations.youtube.title')}</h3>
         {settings.data !== undefined && (
-          <>
-            <Tag {...(settings.data.clientId !== null && settings.data.hasSecret ? { tone: 'ok' as const } : {})}>
-              {settings.data.clientId !== null && settings.data.hasSecret
-                ? t('admin.integrations.youtube.importOn')
-                : t('admin.integrations.youtube.importOff')}
-            </Tag>
-            <Tag {...(settings.data.hasApiKey ? { tone: 'ok' as const } : {})}>
-              {settings.data.hasApiKey ? t('admin.integrations.youtube.handlesOn') : t('admin.integrations.youtube.handlesOff')}
-            </Tag>
-          </>
+          <Tag {...(settings.data.clientId !== null && settings.data.hasSecret ? { tone: 'ok' as const } : {})}>
+            {settings.data.clientId !== null && settings.data.hasSecret ? t('admin.integrations.youtube.linkOn') : t('admin.integrations.youtube.linkOff')}
+          </Tag>
         )}
       </div>
       <p>{t('admin.integrations.youtube.lead')}</p>

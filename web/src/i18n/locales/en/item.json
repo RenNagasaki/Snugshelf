@@ -44,6 +44,10 @@
     "seasonsAndEpisodes": "Seasons and episodes",
     "back": "Back",
     "episodeCount_one": "{{count}} episode",
-    "episodeCount_other": "{{count}} episodes"
+    "episodeCount_other": "{{count}} episodes",
+    "playTarget": {
+      "seasonEpisode": "Season {{season}} – Episode {{episode}}",
+      "episode": "Episode {{episode}}"
+    }
   }
 }

@@ -97,7 +97,7 @@ internal static class BlockFallbacks
         return Stack("horizontal", selects, block);
     }
 
-    /// <summary>Poster (or backdrop) image, title, subtitle, meta line and overview, each only when set.</summary>
+    /// <summary>Poster (or backdrop) image, title, subtitle, meta line, overview, progress and caption, each only when set.</summary>
     public static Block DetailHeader(Block block)
     {
         var children = new List<Block>();
@@ -109,6 +109,9 @@ internal static class BlockFallbacks
         AddText(children, Prop(block, "subtitle"), "headline");
         AddText(children, Prop(block, "meta"), "secondary");
         AddText(children, Prop(block, "overview"), "body");
+        if (Prop(block, "progress") is { } progress)
+            children.Add(Primitive("progress", ValueMap.Of(("value", progress))));
+        AddText(children, Prop(block, "caption"), "caption");
         return Stack("vertical", children, block);
     }
 

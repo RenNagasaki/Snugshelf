@@ -54,8 +54,6 @@ public static partial class TextKeys
 
     public const string LabelsUnknownTitle = "labels.unknown_title";
     public const string LabelsUnknownSender = "labels.unknown_sender";
-    public const string LabelsUnavailable = "labels.unavailable";
-    public const string LabelsFeedFailing = "labels.feed_failing";
     public const string LabelsDeviceCurrent = "labels.device.current";
     public const string LabelsDeviceLastSeen = "labels.device.last_seen";
     public const string LabelsDeviceRevoked = "labels.device.revoked";
@@ -67,6 +65,7 @@ public static partial class TextKeys
     public const string LabelsTextEpisodeOnShelf = "labels.text.episode_on_shelf";
     public const string LabelsTextEpisodeAired = "labels.text.episode_aired";
     public const string LabelsTextYouTubeVideo = "labels.text.youtube_video";
+    public const string LabelsTextYouTubeVideoGeneric = "labels.text.youtube_video_generic";
     public const string LabelsTextRecommendation = "labels.text.recommendation";
     public const string LabelsTextOther = "labels.text.other";
 

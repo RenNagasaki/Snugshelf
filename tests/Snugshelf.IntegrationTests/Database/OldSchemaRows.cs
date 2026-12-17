@@ -35,6 +35,25 @@ public static class OldSchemaRows
         }
     }
 
+    /// <summary>
+    /// One row into a table the current model no longer knows (dropped by a later migration). Values are CLR values,
+    /// stored the way the provider stores them: on SQLite a <see cref="Guid"/> as upper-case text, a
+    /// <see cref="DateTimeOffset"/> as UTC ticks.
+    /// </summary>
+    public static Task InsertAsync(SnugshelfDbContext db, DatabaseKind kind, string table, IReadOnlyDictionary<string, object> values, CancellationToken ct)
+    {
+        var stored = values.Select(v => kind == DatabaseKind.Sqlite
+            ? v.Value switch
+            {
+                Guid id => id.ToString().ToUpperInvariant(),
+                DateTimeOffset at => at.UtcTicks,
+                var other => other,
+            }
+            : v.Value).ToList();
+        var sql = $"""INSERT INTO "{table}" ({string.Join(", ", values.Keys.Select(c => $"\"{c}\""))}) VALUES ({string.Join(", ", values.Select((_, i) => $"{{{i}}}"))})""";
+        return db.Database.ExecuteSqlRawAsync(sql, stored, ct);
+    }
+
     private static object? Stored(IProperty property, object? value) =>
         value is not null && property.GetTypeMapping().Converter is { } converter ? converter.ConvertToProvider(value) : value;
 

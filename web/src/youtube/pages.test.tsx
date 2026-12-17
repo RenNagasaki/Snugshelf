@@ -1,19 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { iconPaths } from '../ui/icons';
-import type { YouTubeChannelView, YouTubeLibraryView, YouTubeVideoView } from './api';
-import { parseYouTubeLibrarySearch } from './search';
+import type { YouTubeAccountView, YouTubeLibraryView, YouTubeSubscriptionView, YouTubeVideoView } from './api';
+import { parseYouTubeAccountSearch, parseYouTubeWatchSearch } from './search';
+import { YouTubeAccountPage } from './YouTubeAccountPage';
 import { YouTubeLibraryPage } from './YouTubeLibraryPage';
+import { YouTubeChannelPage, YouTubePlaylistPage } from './YouTubeListPages';
 import { YouTubeWatchPage } from './YouTubeWatchPage';
-
-const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];
 
 interface Call {
   readonly method: string;
@@ -31,33 +31,43 @@ const problem = (code: string, status: number) =>
 
 const lib = 'lib-1';
 const base = `/api/v1/youtube/libraries/${lib}`;
+const channelA = 'UCaaaaaaaaaaaaaaaaaaaaaa';
+const channelB = 'UCbbbbbbbbbbbbbbbbbbbbbb';
 const user: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
 
 const library = (over: Partial<YouTubeLibraryView> = {}): YouTubeLibraryView => ({
   libraryId: lib,
   name: 'Kanäle',
-  handlesSupported: false,
-  importAvailable: false,
+  linkAvailable: true,
+  state: 'active',
+  reason: null,
+  channelTitle: 'Mein Kanal',
   ...over,
 });
 
-const channel = (channelId: string, title: string, over: Partial<YouTubeChannelView> = {}): YouTubeChannelView => ({
+const account = (over: Partial<YouTubeAccountView> = {}): YouTubeAccountView => ({
+  linkAvailable: true,
+  state: 'none',
+  reason: null,
+  channelTitle: null,
+  linkedAt: null,
+  ...over,
+});
+
+const subscription = (channelId: string, title: string, bell = true): YouTubeSubscriptionView => ({
   channelId,
   title,
-  followedAt: '2026-12-01T00:00:00Z',
-  lastFetchedAt: null,
-  feedFailing: false,
-  ...over,
+  thumbUrl: `https://yt3.ggpht.com/${channelId}=s800`,
+  bell,
 });
 
 const video = (videoId: string, over: Partial<YouTubeVideoView> = {}): YouTubeVideoView => ({
   videoId,
   title: `Video ${videoId}`,
-  channelId: 'UCaaaaaaaaaaaaaaaaaaaaaa',
+  channelId: channelA,
   channelTitle: 'Werkstatt',
   publishedAt: '2026-12-10T12:00:00Z',
   thumbUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-  unavailable: false,
   watched: false,
   positionSeconds: null,
   ...over,
@@ -84,21 +94,47 @@ function renderAt(path: string, handler: Handler) {
   const libraryRoute = createRoute({
     getParentRoute: () => root,
     path: '/youtube/$libraryId',
-    validateSearch: parseYouTubeLibrarySearch,
     component: function Page() {
-      const { libraryId } = libraryRoute.useParams();
-      return <YouTubeLibraryPage libraryId={libraryId} search={libraryRoute.useSearch()} />;
+      return <YouTubeLibraryPage libraryId={libraryRoute.useParams().libraryId} />;
+    },
+  });
+  const channelRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/youtube/$libraryId/channel/$channelId',
+    component: function Page() {
+      const { libraryId, channelId } = channelRoute.useParams();
+      return <YouTubeChannelPage libraryId={libraryId} channelId={channelId} />;
+    },
+  });
+  const playlistRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/youtube/$libraryId/playlist/$playlistId',
+    component: function Page() {
+      const { libraryId, playlistId } = playlistRoute.useParams();
+      return <YouTubePlaylistPage libraryId={libraryId} playlistId={playlistId} />;
     },
   });
   const watchRoute = createRoute({
     getParentRoute: () => root,
     path: '/youtube/$libraryId/watch/$videoId',
+    validateSearch: parseYouTubeWatchSearch,
     component: function Page() {
       const { libraryId, videoId } = watchRoute.useParams();
-      return <YouTubeWatchPage libraryId={libraryId} videoId={videoId} />;
+      return <YouTubeWatchPage key={videoId} libraryId={libraryId} videoId={videoId} search={watchRoute.useSearch()} />;
     },
   });
-  const router: AnyRouter = createRouter({ routeTree: root.addChildren([libraryRoute, watchRoute]), history: createMemoryHistory({ initialEntries: [path] }) });
+  const accountRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/account/youtube',
+    validateSearch: parseYouTubeAccountSearch,
+    component: function Page() {
+      return <YouTubeAccountPage search={accountRoute.useSearch()} />;
+    },
+  });
+  const router: AnyRouter = createRouter({
+    routeTree: root.addChildren([libraryRoute, channelRoute, playlistRoute, watchRoute, accountRoute]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <ServicesProvider services={services}>
@@ -112,156 +148,197 @@ function renderAt(path: string, handler: Handler) {
 
 const writes = (calls: readonly Call[]) => calls.filter((c) => c.method !== 'GET').map(({ method, path, body }) => ({ method, path, body }));
 
+const iconOf = (button: HTMLElement) => button.querySelector('path')?.getAttribute('d');
+
+function withLocation<T>(run: (assigned: string[]) => Promise<T>): Promise<T> {
+  const assigned: string[] = [];
+  const original = window.location;
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: { origin: original.origin, href: original.href, pathname: original.pathname, search: original.search, hash: original.hash, assign: (url: string) => assigned.push(url) },
+  });
+  return run(assigned).finally(() => {
+    Object.defineProperty(window, 'location', { configurable: true, value: original });
+  });
+}
+
 beforeAll(async () => {
   await initI18n(['en']);
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe('library page', () => {
-  it('follows the typed inputs in one call, keeps the refused ones in the field and names their reason', async () => {
-    let channels = [channel('UCaaaaaaaaaaaaaaaaaaaaaa', 'Werkstatt')];
-    const { calls } = renderAt(`/youtube/${lib}`, (call) => {
-      if (call.path === base) return json(library());
-      if (call.path === `${base}/channels` && call.method === 'GET') return json(channels);
-      if (call.path === `${base}/videos`) return json({ items: [], nextBefore: null });
-      if (call.path === `${base}/channels` && call.method === 'POST') {
-        channels = [...channels, channel('UCbbbbbbbbbbbbbbbbbbbbbb', 'Garten')];
-        return json({
-          results: [
-            { input: 'UCbbbbbbbbbbbbbbbbbbbbbb', channel: channels[1], code: null },
-            { input: '@werkstatt', channel: null, code: 'youtube.handle_needs_key' },
-          ],
-        });
-      }
-      return undefined;
-    });
+  it('without a link sends the user to the account page and reads nothing from YouTube', async () => {
+    const { calls } = renderAt(`/youtube/${lib}`, (call) => (call.path === base ? json(library({ state: 'none', channelTitle: null })) : undefined));
 
-    expect(await screen.findByText(/Handles \(@name\) need a YouTube API key/u)).toBeDefined();
-    const form = screen.getByRole('form', { name: 'Follow channels' });
-    fireEvent.change(within(form).getByLabelText('Channels to follow'), { target: { value: 'UCbbbbbbbbbbbbbbbbbbbbbb\n@werkstatt\nUCbbbbbbbbbbbbbbbbbbbbbb' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Follow' }));
-
-    const failures = await screen.findByRole('alert', { name: 'Channels that could not be followed' });
-    expect(failures.textContent).toBe('@werkstatt: Handles (@name) only work with a YouTube API key. Use the channel link with UC… or ask an admin to store a key under Integrations.');
-    expect(screen.getByRole('status').textContent).toBe('You now follow 1 channel.');
-    expect(within(form).getByLabelText<HTMLTextAreaElement>('Channels to follow').value).toBe('@werkstatt');
-    expect(writes(calls)).toEqual([{ method: 'POST', path: `${base}/channels`, body: { channels: ['UCbbbbbbbbbbbbbbbbbbbbbb', '@werkstatt'] } }]);
-    expect(await screen.findByRole('button', { name: 'Unfollow Garten' })).toBeDefined();
+    const prompt = await screen.findByRole('region', { name: 'Link YouTube account' });
+    expect(within(prompt).getByRole('link', { name: 'Link YouTube account' }).getAttribute('href')).toBe('/account/youtube');
+    expect(calls.map((c) => c.path)).toEqual([base]);
   });
 
-  it('refuses more than 100 inputs before sending', async () => {
-    const { calls } = renderAt(`/youtube/${lib}`, (call) => {
-      if (call.path === base) return json(library({ handlesSupported: true }));
-      if (call.path === `${base}/channels`) return json([]);
-      if (call.path === `${base}/videos`) return json({ items: [], nextBefore: null });
-      return undefined;
-    });
-    const field = await screen.findByLabelText('Channels to follow');
-    const inputs = Array.from({ length: 101 }, (_, i) => `@channel${String(i)}`);
-    fireEvent.change(field, { target: { value: inputs.join('\n') } });
+  it('asks for the relink after a broken link and names the admin when no client is set', async () => {
+    renderAt(`/youtube/${lib}`, (call) => (call.path === base ? json(library({ state: 'needs-relink', reason: 'youtube.grant_revoked' })) : undefined));
+    const relink = await screen.findByRole('region', { name: 'Link YouTube account again' });
+    expect(within(relink).getByRole('link', { name: 'Link again' }).getAttribute('href')).toBe('/account/youtube');
+    cleanup();
 
-    expect(screen.getByText('At most 100 channels at once.')).toBeDefined();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Follow' }).disabled).toBe(true);
-    expect(writes(calls)).toEqual([]);
+    renderAt(`/youtube/${lib}`, (call) => (call.path === base ? json(library({ linkAvailable: false, state: 'none' })) : undefined));
+    const hint = await screen.findByRole('region', { name: 'YouTube is not set up yet' });
+    expect(within(hint).queryByRole('link')).toBeNull();
   });
 
-  it('pages the feed with the cursor, filters by channel and toggles watched in place', async () => {
+  it('lists subscriptions with their bell, switches it and opens channel, video and playlist from their list', async () => {
+    let bells: Record<string, boolean> = { [channelA]: true, [channelB]: false };
     const { calls } = renderAt(`/youtube/${lib}`, (call) => {
       if (call.path === base) return json(library());
-      if (call.path === `${base}/channels`) return json([channel('UCaaaaaaaaaaaaaaaaaaaaaa', 'Werkstatt'), channel('UCbbbbbbbbbbbbbbbbbbbbbb', 'Garten', { feedFailing: true })]);
-      if (call.path === `${base}/videos`) {
-        const query = new URLSearchParams(call.query);
-        if (query.get('channel') === 'UCbbbbbbbbbbbbbbbbbbbbbb') return json({ items: [video('BBBBBBBBBB1', { channelTitle: 'Garten' })], nextBefore: null });
-        return query.get('before') === 'c1' ? json({ items: [video('AAAAAAAAAA2')], nextBefore: null }) : json({ items: [video('AAAAAAAAAA1')], nextBefore: 'c1' });
+      if (call.path === `${base}/channels`)
+        return json({ items: [subscription(channelA, 'Werkstatt', bells[channelA]), subscription(channelB, 'Garten', bells[channelB])], truncated: false });
+      if (call.path === `${base}/channels/${channelA}/bell`) {
+        bells = { ...bells, [channelA]: (call.body as { on: boolean }).on };
+        return json(subscription(channelA, 'Werkstatt', bells[channelA]));
       }
-      if (call.path === `${base}/videos/AAAAAAAAAA2/state`) return json(video('AAAAAAAAAA2', { watched: true }));
+      if (call.path === `${base}/videos`) return json({ items: [video('AAAAAAAAAA1')], nextBefore: null, partial: false });
+      if (call.path === `${base}/playlists`)
+        return json({ items: [{ playlistId: 'PLmine', title: 'Später', thumbUrl: null, itemCount: 4 }], truncated: false });
       return undefined;
     });
 
-    expect(await screen.findByText('Video AAAAAAAAAA1')).toBeDefined();
-    expect(screen.getByText('Feed unreachable')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    const toggle = await screen.findByRole('button', { name: 'Mark Video AAAAAAAAAA2 as watched' });
+    const werkstatt = await screen.findByRole('button', { name: 'Bell for Werkstatt' });
+    const garten = screen.getByRole('button', { name: 'Bell for Garten' });
+    expect([werkstatt.getAttribute('aria-pressed'), iconOf(werkstatt), garten.getAttribute('aria-pressed'), iconOf(garten)]).toEqual([
+      'true', iconPaths.bellRing, 'false', iconPaths.bellOff,
+    ]);
+    fireEvent.click(werkstatt);
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Bell for Werkstatt' }).getAttribute('aria-pressed')).toBe('false'); });
+    expect(iconOf(screen.getByRole('button', { name: 'Bell for Werkstatt' }))).toBe(iconPaths.bellOff);
+    expect(writes(calls)).toEqual([{ method: 'PUT', path: `${base}/channels/${channelA}/bell`, body: { on: false } }]);
+
+    expect(screen.getByRole('link', { name: 'Werkstatt' }).getAttribute('href')).toBe(`/youtube/${lib}/channel/${channelA}`);
+    expect((await screen.findByRole('link', { name: 'Video AAAAAAAAAA1' })).getAttribute('href')).toBe(`/youtube/${lib}/watch/AAAAAAAAAA1?from=feed`);
+    expect((await screen.findByRole('link', { name: 'Später' })).getAttribute('href')).toBe(`/youtube/${lib}/playlist/PLmine`);
+    expect(screen.getByText('4 videos')).toBeDefined();
+  });
+
+  it('loads older videos from the cursor, says when not every feed was read and shows the quota error', async () => {
+    const { calls } = renderAt(`/youtube/${lib}`, (call) => {
+      if (call.path === base) return json(library());
+      if (call.path === `${base}/channels`) return json({ items: [], truncated: false });
+      if (call.path === `${base}/playlists`) return problem('youtube.quota_exceeded', 409);
+      if (call.path === `${base}/videos` && call.query === '?limit=30') return json({ items: [video('AAAAAAAAAA2')], nextBefore: 'cur-1', partial: true });
+      if (call.path === `${base}/videos` && call.query === '?limit=30&before=cur-1') return json({ items: [video('AAAAAAAAAA1')], nextBefore: null, partial: false });
+      return undefined;
+    });
+
+    expect(await screen.findByText('Not all subscriptions have been read yet. Reload the page in a moment.')).toBeDefined();
+    expect(await screen.findByText("This server's daily YouTube quota is used up. It resets at midnight Pacific Time.")).toBeDefined();
+    expect(screen.getByText('Your YouTube account has no subscriptions.')).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('link', { name: 'Video AAAAAAAAAA1' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
-    fireEvent.click(toggle);
-    const pressed = await screen.findByRole('button', { name: 'Watched: Video AAAAAAAAAA2 – mark as unwatched' });
-    expect(pressed.getAttribute('aria-pressed')).toBe('true');
-    expect(writes(calls)).toEqual([{ method: 'PUT', path: `${base}/videos/AAAAAAAAAA2/state`, body: { watched: true } }]);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Garten' }));
-    expect(await screen.findByRole('heading', { name: 'Latest videos from Garten' })).toBeDefined();
-    expect(await screen.findByText('Video BBBBBBBBBB1')).toBeDefined();
-    expect(screen.queryByText('Video AAAAAAAAAA1')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Video BBBBBBBBBB1' }).getAttribute('href')).toBe(`/youtube/${lib}/watch/BBBBBBBBBB1`);
+    expect(calls.filter((c) => c.path === `${base}/videos`).map((c) => c.query)).toEqual(['?limit=30', '?limit=30&before=cur-1']);
   });
 
-  it('offers the import only when configured and starts it at the URL the server built', async () => {
-    const assigned: string[] = [];
-    const original = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { origin: original.origin, href: original.href, pathname: original.pathname, search: original.search, hash: original.hash, assign: (url: string) => assigned.push(url) } });
-    try {
-      renderAt(`/youtube/${lib}`, (call) => {
-        if (call.path === base) return json(library({ importAvailable: true }));
-        if (call.path === `${base}/channels`) return json([]);
-        if (call.path === `${base}/videos`) return json({ items: [], nextBefore: null });
-        if (call.path === '/api/v1/youtube/oauth/start' && call.query === `?libraryId=${lib}`) return json({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s' });
+  it('marks a video watched and shows the answer in the list', async () => {
+    const { calls } = renderAt(`/youtube/${lib}`, (call) => {
+      if (call.path === base) return json(library());
+      if (call.path === `${base}/channels`) return json({ items: [], truncated: false });
+      if (call.path === `${base}/playlists`) return json({ items: [], truncated: false });
+      if (call.path === `${base}/videos`) return json({ items: [video('AAAAAAAAAA1')], nextBefore: null, partial: false });
+      if (call.path === `${base}/videos/AAAAAAAAAA1/state`) return json({ videoId: 'AAAAAAAAAA1', watched: true, positionSeconds: null });
+      return undefined;
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark Video AAAAAAAAAA1 as watched' }));
+    expect(await screen.findByRole('button', { name: 'Watched: Video AAAAAAAAAA1 – mark as unwatched' })).toBeDefined();
+    expect(writes(calls)).toEqual([{ method: 'PUT', path: `${base}/videos/AAAAAAAAAA1/state`, body: { watched: true } }]);
+  });
+});
+
+describe('channel and playlist pages', () => {
+  it('lists a channel\'s uploads page by page with its bell and opens videos from the channel', async () => {
+    const { calls } = renderAt(`/youtube/${lib}/channel/${channelA}`, (call) => {
+      if (call.path === base) return json(library());
+      if (call.path === `${base}/channels/${channelA}/videos` && call.query === '')
+        return json({ channelId: channelA, title: 'Werkstatt', thumbUrl: null, bell: false, items: [video('AAAAAAAAAA3')], nextPage: 'p2' });
+      if (call.path === `${base}/channels/${channelA}/videos` && call.query === '?page=p2')
+        return json({ channelId: channelA, title: 'Werkstatt', thumbUrl: null, bell: false, items: [video('AAAAAAAAAA1')], nextPage: null });
+      return undefined;
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Werkstatt' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Bell for Werkstatt' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('link', { name: 'Video AAAAAAAAAA3' }).getAttribute('href')).toBe(`/youtube/${lib}/watch/AAAAAAAAAA3?from=channel%3A${channelA}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('link', { name: 'Video AAAAAAAAAA1' })).toBeDefined();
+    expect(calls.filter((c) => c.path.endsWith('/videos')).map((c) => c.query)).toEqual(['', '?page=p2']);
+  });
+
+  it('lists a playlist in its order and opens each entry with its position', async () => {
+    renderAt(`/youtube/${lib}/playlist/PLmine`, (call) => {
+      if (call.path === base) return json(library());
+      if (call.path === `${base}/playlists/PLmine`)
+        return json({ playlistId: 'PLmine', title: 'Später', truncated: false, items: [video('AAAAAAAAAA2', { position: 0 }), video('AAAAAAAAAA1', { position: 1 })] });
+      return undefined;
+    });
+
+    const list = await screen.findByRole('list', { name: 'Später' });
+    expect(within(list).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
+      `/youtube/${lib}/watch/AAAAAAAAAA2?from=playlist%3APLmine&position=0`,
+      `/youtube/${lib}/watch/AAAAAAAAAA1?from=playlist%3APLmine&position=1`,
+    ]);
+  });
+});
+
+describe('account page', () => {
+  it('links through the URL the server built and shows the error of a failed consent', async () => {
+    await withLocation(async (assigned) => {
+      const { calls } = renderAt('/account/youtube?linkError=youtube.oauth_denied', (call) => {
+        if (call.path === '/api/v1/youtube/account') return json(account());
+        if (call.path === '/api/v1/youtube/account/link') return json({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s' });
         return undefined;
       });
-      fireEvent.click(await screen.findByRole('button', { name: 'Import from YouTube' }));
+      expect(await screen.findByText('The Google sign-in was cancelled. Your account is not linked.')).toBeDefined();
+      expect(await screen.findByText('No YouTube account linked.')).toBeDefined();
+      expect(screen.queryByRole('link', { name: 'Manage access in your Google account' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Link YouTube account' }));
       await waitFor(() => { expect(assigned).toEqual(['https://accounts.google.com/o/oauth2/v2/auth?state=s']); });
-    } finally {
-      Object.defineProperty(window, 'location', { configurable: true, value: original });
-    }
+      expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/youtube/account/link', body: undefined }]);
+    });
   });
 
-  it('follows the chosen subscriptions of an import, skips followed ones and fetches the list once', async () => {
-    const { calls, router } = renderAt(`/youtube/${lib}?import=imp-1`, (call) => {
-      if (call.path === base) return json(library({ importAvailable: true }));
-      if (call.path === `${base}/channels` && call.method === 'GET') return json([channel('UCaaaaaaaaaaaaaaaaaaaaaa', 'Werkstatt')]);
-      if (call.path === `${base}/videos`) return json({ items: [], nextBefore: null });
-      if (call.path === '/api/v1/youtube/oauth/import/imp-1')
-        return json({
-          libraryId: lib,
-          channels: [
-            { channelId: 'UCaaaaaaaaaaaaaaaaaaaaaa', title: 'Werkstatt' },
-            { channelId: 'UCbbbbbbbbbbbbbbbbbbbbbb', title: 'Garten' },
-            { channelId: 'UCcccccccccccccccccccccc', title: 'Küche' },
-          ],
-        });
-      if (call.path === `${base}/channels` && call.method === 'POST')
-        return json({ results: [{ input: 'UCcccccccccccccccccccccc', channel: channel('UCcccccccccccccccccccccc', 'Küche'), code: null }] });
+  it('shows a broken link with its reason, offers relink and unlinks after confirming', async () => {
+    let current = account({ state: 'needs-relink', reason: 'youtube.client_changed', channelTitle: 'Mein Kanal', linkedAt: '2026-12-01T00:00:00Z' });
+    const { calls } = renderAt('/account/youtube', (call) => {
+      if (call.path === '/api/v1/youtube/account' && call.method === 'GET') return json(current);
+      if (call.path === '/api/v1/youtube/account' && call.method === 'DELETE') {
+        current = account();
+        return new Response(null, { status: 204 });
+      }
       return undefined;
     });
 
-    const panel = await screen.findByRole('region', { name: 'Your YouTube subscriptions' });
-    expect(within(panel).queryByLabelText('Werkstatt')).toBeNull();
-    fireEvent.click(await within(panel).findByLabelText('Garten'));
-    expect(iconOf(within(panel).getByRole('button', { name: 'Discard' }))).toEqual(['', 'Discard', iconPaths.cross]);
-    expect(within(panel).queryByRole('button', { name: 'Done' })).toBeNull();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Follow 1 channel' }));
-    await within(panel).findByText('You now follow 1 channel.');
-    expect(within(panel).queryByRole('button', { name: 'Discard' })).toBeNull();
-    expect(iconOf(within(panel).getByRole('button', { name: 'Done' }))).toEqual(['', 'Done', iconPaths.check]);
-    fireEvent.click(within(panel).getByRole('button', { name: 'Done' }));
-
-    await waitFor(() => { expect(router.state.location.search).toEqual({}); });
-    expect(writes(calls)).toEqual([{ method: 'POST', path: `${base}/channels`, body: { channels: ['UCcccccccccccccccccccccc'] } }]);
-    expect(calls.filter((c) => c.path === '/api/v1/youtube/oauth/import/imp-1')).toHaveLength(1);
+    expect(await screen.findByText('The link has to be renewed.')).toBeDefined();
+    expect(screen.getByText('An admin changed the Google OAuth client.')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Link again' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Manage access in your Google account' }).getAttribute('href')).toBe('https://myaccount.google.com/permissions');
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
+    expect(await screen.findByText('No YouTube account linked.')).toBeDefined();
+    expect(writes(calls)).toEqual([{ method: 'DELETE', path: '/api/v1/youtube/account', body: undefined }]);
   });
 
-  it('names a failed sign-in and an expired import', async () => {
-    renderAt(`/youtube/${lib}?import=gone&importError=youtube.oauth_denied`, (call) => {
-      if (call.path === base) return json(library({ importAvailable: true }));
-      if (call.path === `${base}/channels`) return json([]);
-      if (call.path === `${base}/videos`) return json({ items: [], nextBefore: null });
-      if (call.path === '/api/v1/youtube/oauth/import/gone') return problem('youtube.import_not_found', 404);
-      return undefined;
-    });
-    expect(await screen.findByText('The sign-in with Google was cancelled. Nothing was imported.')).toBeDefined();
-    expect(await screen.findByText('This subscription list expired or was already used. Start the import again.')).toBeDefined();
+  it('without an OAuth client offers no link and shows an active link with its channel', async () => {
+    renderAt('/account/youtube', (call) => (call.path === '/api/v1/youtube/account' ? json(account({ linkAvailable: false })) : undefined));
+    expect(await screen.findByText('An admin has to add a Google OAuth client under Integrations.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Link YouTube account' })).toBeNull();
+    cleanup();
+
+    renderAt('/account/youtube', (call) => (call.path === '/api/v1/youtube/account' ? json(account({ state: 'active', channelTitle: 'Mein Kanal' })) : undefined));
+    expect(await screen.findByText('Linked to Mein Kanal.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Link YouTube account' })).toBeNull();
   });
 });
 
@@ -280,9 +357,8 @@ describe('watch page', () => {
       if (call.path === `${base}/videos/${current.videoId}` && call.method === 'GET') return json(current);
       if (call.path === `${base}/videos/${current.videoId}/state`) {
         const body = call.body as { watched?: boolean; positionSeconds?: number };
-        return json({ ...current, watched: body.watched ?? current.watched, positionSeconds: body.positionSeconds ?? current.positionSeconds });
+        return json({ videoId: current.videoId, watched: body.watched ?? current.watched, positionSeconds: body.positionSeconds ?? current.positionSeconds });
       }
-      if (call.path === `${base}/videos/${current.videoId}/unavailable`) return new Response(null, { status: 204 });
       return undefined;
     };
   }
@@ -326,7 +402,7 @@ describe('watch page', () => {
 
   it('stores the last position when the page goes away', async () => {
     const { calls, router } = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1`, (call) =>
-      call.path === `${base}/channels` || call.path === `${base}/videos` ? json(call.path.endsWith('videos') ? { items: [], nextBefore: null } : []) : watchHandler(video('AAAAAAAAAA1'))(call),
+      call.path === base ? json(library({ state: 'none' })) : watchHandler(video('AAAAAAAAAA1'))(call),
     );
     const frame = await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA1');
     post(frame, { event: 'infoDelivery', info: { currentTime: 7.8, duration: 100 } });
@@ -338,23 +414,110 @@ describe('watch page', () => {
     expect(screen.queryByTitle('YouTube player: Video AAAAAAAAAA1')).toBeNull();
   });
 
-  it('marks a removed video unavailable and links a refused embed to YouTube', async () => {
+  it('shows a removed video without storing anything and links a refused embed to YouTube', async () => {
     const first = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1`, watchHandler(video('AAAAAAAAAA1')));
     post(await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA1'), { event: 'onError', info: 100 });
     expect((await screen.findByRole('alert')).textContent).toBe('This video was removed or made private.');
-    await waitFor(() => { expect(writes(first.calls)).toEqual([{ method: 'POST', path: `${base}/videos/AAAAAAAAAA1/unavailable`, body: undefined }]); });
+    expect(writes(first.calls)).toEqual([]);
     cleanup();
 
-    const second = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA2`, watchHandler(video('AAAAAAAAAA2')));
+    renderAt(`/youtube/${lib}/watch/AAAAAAAAAA2`, watchHandler(video('AAAAAAAAAA2')));
     post(await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2'), { event: 'onError', info: 150 });
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByRole('link', { name: 'Open on YouTube' }).getAttribute('href')).toBe('https://www.youtube.com/watch?v=AAAAAAAAAA2');
-    expect(writes(second.calls)).toEqual([]);
   });
 
-  it('shows a video the server knows as unavailable without a frame', async () => {
-    renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1`, watchHandler(video('AAAAAAAAAA1', { unavailable: true })));
-    expect((await screen.findByRole('alert')).textContent).toBe('This video was removed or made private.');
-    expect(document.querySelector('iframe')).toBeNull();
+  function listHandler(videos: readonly YouTubeVideoView[], next: Record<string, YouTubeVideoView | null>) {
+    return (call: Call) => {
+      if (call.path === base) return json(library());
+      const match = /\/videos\/([^/]+)(\/next|\/state)?$/u.exec(call.path);
+      const current = videos.find((v) => v.videoId === match?.[1]);
+      if (current === undefined) return undefined;
+      if (match?.[2] === '/next') {
+        const target = next[current.videoId];
+        return target === null || target === undefined ? new Response(null, { status: 204 }) : json(target);
+      }
+      if (match?.[2] === '/state') return json({ videoId: current.videoId, watched: true, positionSeconds: null });
+      return json(current);
+    };
+  }
+
+  it('after the end counts down five seconds and replaces the page with the next video of the list, autoplaying', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const videos = [video('AAAAAAAAAA1', { position: 0 }), video('AAAAAAAAAA2', { position: 1 })];
+    const { calls, router } = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1?from=playlist%3APLmine&position=0`, listHandler(videos, { AAAAAAAAAA1: videos[1] ?? null }));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA1');
+    expect(new URL(frame.src).searchParams.has('autoplay')).toBe(false);
+
+    post(frame, { event: 'onStateChange', info: 0 });
+    const overlay = await screen.findByRole('region', { name: 'Up next: Video AAAAAAAAAA2' });
+    expect(within(overlay).getByRole('status').textContent).toBe('Starts in 5 seconds.');
+    expect(document.querySelector('.youtube-frame iframe')).not.toBeNull();
+    expect(overlay.closest('.youtube-frame')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(within(overlay).getByRole('status').textContent).toBe('Starts in 1 second.');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+
+    const nextFrame = await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2');
+    expect(new URL(nextFrame.src).searchParams.get('autoplay')).toBe('1');
+    expect(router.state.location.href).toBe(`/youtube/${lib}/watch/AAAAAAAAAA2?from=playlist%3APLmine&position=1&autoplay=1`);
+    expect((router.history as { readonly length: number }).length).toBe(1);
+    expect(calls.filter((c) => c.path.endsWith('/next')).map((c) => c.query)).toEqual(['?from=playlist%3APLmine&position=0']);
+  });
+
+  it('starts the next video at once with Now, stays with Cancel and shows nothing at the end of the list', async () => {
+    const videos = [video('AAAAAAAAAA1'), video('AAAAAAAAAA2'), video('AAAAAAAAAA3')];
+    const now = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1?from=feed`, listHandler(videos, { AAAAAAAAAA1: videos[1] ?? null }));
+    post(await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA1'), { event: 'onStateChange', info: 0 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Now' }));
+    expect(await screen.findByTitle('YouTube player: Video AAAAAAAAAA2')).toBeDefined();
+    expect(now.router.state.location.href).toBe(`/youtube/${lib}/watch/AAAAAAAAAA2?from=feed&autoplay=1`);
+    cleanup();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1?from=feed`, listHandler(videos, { AAAAAAAAAA1: videos[1] ?? null }));
+    post(await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA1'), { event: 'onStateChange', info: 0 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(screen.queryByRole('region', { name: /Up next/u })).toBeNull();
+    expect(screen.getByTitle('YouTube player: Video AAAAAAAAAA1')).toBeDefined();
+    cleanup();
+    vi.useRealTimers();
+
+    const end = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA3?from=feed`, listHandler(videos, {}));
+    post(await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA3'), { event: 'onStateChange', info: 0 });
+    await waitFor(() => { expect(end.calls.filter((c) => c.path.endsWith('/next'))).toHaveLength(1); });
+    expect(screen.queryByRole('region', { name: /Up next/u })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('without a source asks for no next video', async () => {
+    const videos = [video('AAAAAAAAAA1')];
+    const { calls } = renderAt(`/youtube/${lib}/watch/AAAAAAAAAA1`, listHandler(videos, {}));
+    post(await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA1'), { event: 'onStateChange', info: 0 });
+    await waitFor(() => { expect(writes(calls)).toHaveLength(1); });
+    expect(calls.filter((c) => c.path.endsWith('/next'))).toEqual([]);
+  });
+
+  it('falls back to the normal start state when the autoplayed video does not play within 3 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAt(`/youtube/${lib}/watch/AAAAAAAAAA2?from=feed&autoplay=1`, listHandler([video('AAAAAAAAAA2')], {}));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2');
+    expect(new URL(frame.src).searchParams.get('autoplay')).toBe('1');
+    await act(async () => { await vi.advanceTimersByTimeAsync(2900); });
+    expect(new URL(screen.getByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2').src).searchParams.get('autoplay')).toBe('1');
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+
+    expect(new URL(screen.getByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2').src).searchParams.has('autoplay')).toBe(false);
+  });
+
+  it('keeps the autoplayed frame once it plays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAt(`/youtube/${lib}/watch/AAAAAAAAAA2?from=feed&autoplay=1`, listHandler([video('AAAAAAAAAA2')], {}));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2');
+    post(frame, { event: 'onStateChange', info: 1 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+
+    expect(screen.getByTitle<HTMLIFrameElement>('YouTube player: Video AAAAAAAAAA2')).toBe(frame);
   });
 });

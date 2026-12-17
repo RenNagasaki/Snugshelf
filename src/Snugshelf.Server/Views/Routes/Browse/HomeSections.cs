@@ -18,8 +18,8 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 /// <c>seed</c>, and <c>libraryId</c> on the Start tab) ordered and switched by the user's home shelves
 /// (<see cref="HomeShelfRules"/>): <c>featured</c> as <c>hero</c>, every other hub as a <c>hubRow</c>,
 /// <c>recently-added</c> once per library, <c>recommendations</c> from <c>listRecommendations</c>, <c>surprise</c> as
-/// the "Surprise me" button. Hubs of keys the shelves do not know (<c>unwatched</c>, addon hubs) follow in server order
-/// unless the list switches their key off.
+/// a compact section with its hint and the "Surprise me" button. Hubs of keys the shelves do not know
+/// (<c>unwatched</c>, addon hubs) follow in server order unless the list switches their key off.
 /// </summary>
 public sealed class HomeSections(
     HomeHubReader hubs,

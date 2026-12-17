@@ -43,6 +43,8 @@
   },
   "player": {
     "play": "Play",
+    "resume": "Resume",
+    "fromStart": "From start",
     "title": "Playing {{title}}",
     "back": "Back to details",
     "video": "Video: {{title}}",

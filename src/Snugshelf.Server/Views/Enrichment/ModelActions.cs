@@ -26,7 +26,8 @@ public static class ModelActions
     public const string Unwatched = "unwatched";
     public const string Revoke = "revoke";
     public const string Unblock = "unblock";
-    public const string Unfollow = "unfollow";
+    public const string BellOn = "bellOn";
+    public const string BellOff = "bellOff";
 
     /// <summary>Model -> action name -> (operation id, HTTP method).</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, (string Operation, string Method)>> ByModel =
@@ -42,7 +43,7 @@ public static class ModelActions
             [EnrichedModels.KeepMarkView] = Map((Unkeep, "unkeepItem", "DELETE")),
             [EnrichedModels.ItemCard] = Map((RemoveFromCollection, "changeCollectionItems", "PUT")),
             [EnrichedModels.YouTubeVideoView] = Map((Watched, "setYouTubeVideoState", "PUT"), (Unwatched, "setYouTubeVideoState", "PUT")),
-            [EnrichedModels.YouTubeChannelView] = Map((Unfollow, "unfollowYouTubeChannel", "DELETE")),
+            [EnrichedModels.YouTubeSubscriptionView] = Map((BellOn, "setYouTubeChannelBell", "PUT"), (BellOff, "setYouTubeChannelBell", "PUT")),
             [EnrichedModels.DeviceView] = Map((Revoke, "revokeOwnDevice", "DELETE")),
             [EnrichedModels.ApiKeyView] = Map((Delete, "deleteApiKey", "DELETE")),
             [EnrichedModels.BlockedUserView] = Map((Unblock, "unblockUser", "DELETE")),
