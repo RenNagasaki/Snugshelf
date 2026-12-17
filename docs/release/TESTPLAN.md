@@ -621,12 +621,12 @@ Mixed states:
 - Existing YouTube users lose their follows by design (D164) and have to link their account; operators must set the
   Google client to "In production" (DEPLOYMENT) or links fall to `needs-relink` after 7 days.
 
-- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `Migrations/YouTubeAccountLinkMigrationTests` green on both providers
-- [ ] Older image refuses the newer schema (D50): `Database/StartupTests` green on this commit; rollback only by restore (by hand, not checkable in operation without a restore)
-- [ ] Link, unlink, relink reasons, token never in answers, logs or export, SecurityAudit kinds: `YouTube/*` integration tests green on both providers
-- [ ] Ticker dedupe, bells, retention, notification text at read time: `YouTube/*` and `Housekeeping/*` green on both providers
-- [ ] Play target, season to open, detail header progress and caption: `Items/PlayTargetTests`, `Views/Routes/Items/*`, `Metadata.Tests/PlayTargetRulesTests` green
-- [ ] `e2e` green on prefix and lan with `youtube.spec.ts`, `layout.spec.ts`, `detail-play.spec.ts`, `surprise.spec.ts`, `item-edit.spec.ts`, `player.spec.ts`
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `Migrations/YouTubeAccountLinkMigrationTests` green on both providers (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Older image refuses the newer schema (D50): `Database/StartupTests` green on this commit; rollback only by restore (by hand, not checkable in operation without a restore); the restore rollback itself not checked (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Link, unlink, relink reasons, token never in answers, logs or export, SecurityAudit kinds: `YouTube/*` integration tests green on both providers (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Ticker dedupe, bells, retention, notification text at read time: `YouTube/*` and `Housekeeping/*` green on both providers (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Play target, season to open, detail header progress and caption: `Items/PlayTargetTests`, `Views/Routes/Items/*`, `Metadata.Tests/PlayTargetRulesTests` green (CI origin/main 2026-12-17, commit cf79c96)
+- [x] `e2e` green on prefix and lan with `youtube.spec.ts`, `layout.spec.ts`, `detail-play.spec.ts`, `surprise.spec.ts`, `item-edit.spec.ts`, `player.spec.ts` (CI origin/main 2026-12-17, commit cf79c96)
 - [ ] By hand on `:edge` with a real Google client in "In production" behind an https redirect URI: link, subscriptions, playlists, channel page, new video notification end to end, bell off and on
 - [ ] By hand on `:edge`: the link still works 8 days later (no `needs-relink`); revoking access on the Google permissions page sets `needs-relink` at the next ticker run
 - [ ] By hand on `:edge`: quota exhaustion shows the quota message and RSS notifications go on
