@@ -28,7 +28,7 @@ Decisions of 2026-12-17 (recorded as D165 by this plan):
    Container = `series` and `series-group`; playable = `standalone` and `series-entry`; top level = `standalone` and
    `series`.
 2. **Flags per kind:**
-   - `progress`: tracks position and watched state; gets trickplay and continue watching; item state writes need it;
+   - `progress`: tracks position and watched state; gets trickplay and continue watching; item state writes need it or a container role (series, series group);
    - `listed`: appears in item lists, delta sync, browse, search, home, recommendations, collections and playlists;
      libraries with such kinds have pages, deletion rules and import targets;
    - `filler-capable`: may serve as a Live TV filler; libraries with such kinds are filler libraries and get the clip
@@ -174,21 +174,21 @@ Decisions of 2026-12-17 (recorded as D165 by this plan):
 
 ## Acceptance criteria
 
-- [ ] `enum ItemKind` is gone. `ItemKind` is a string value type in `Snugshelf.Core.Entities`. `IItemKinds` is built
+- [x] `enum ItemKind` is gone. `ItemKind` is a string value type in `Snugshelf.Core.Entities`. `IItemKinds` is built
       from `ILibraryTypeHandler.Kinds`. A kind name registered twice with different descriptors fails the start with
       both handlers named. The same descriptor twice is accepted (tests).
-- [ ] The migration `NeutralItemKinds` exists for both providers, created with `tools/add-migration.sh`; its model
+- [x] The migration `NeutralItemKinds` exists for both providers, created with `tools/add-migration.sh`; its model
       diff is empty apart from the data update. An upgrade test on both providers (empty DB, `OldSchemaRows`) seeds
       `Movie`..`Clip`, migrates to lowercase and `Down` restores the exact PascalCase values. `tools/check-migrations.sh`
       is green.
-- [ ] Equality, `Contains` over a kind list, ordering and grouping over `Item.Kind` translate to SQL on both
+- [x] Equality, `Contains` over a kind list, ordering and grouping over `Item.Kind` translate to SQL on both
       providers without client evaluation (test over `ToQueryString()` and execution).
-- [ ] Every library type name gate of Starting point except YouTube decides by capability. No file outside
+- [x] Every library type name gate of Starting point except YouTube decides by capability. No file outside
       `src/Snugshelf.LibraryTypes.Video/` and `src/Snugshelf.Server/Views/Kinds/Video/` references `VideoKinds`,
       `LibraryTypeNames.Movies|Shows|Clips` or passes a video kind literal to `ItemKind` construction or parsing (the card subtitle in `ItemEnrichers` decides by
       role, covered by a T6 case).
       This is enforced by the architecture test `ItemKindNames` (a source scan) with a negative control.
-- [ ] Three test library types behave like video:
+- [x] Three test library types behave like video:
       - `testfilms` with `film`;
       - `testserien` with `serie`/`staffel`/`folge`;
       - `testschnipsel` with `schnipsel`.
@@ -201,13 +201,13 @@ Decisions of 2026-12-17 (recorded as D165 by this plan):
       - `listItems`, search rows, a home hub, delta sync marking the `serie`, a playlist expanding a `staffel`;
       - an import run matching a `film` and a `folge` by external id and numbering;
       - the clip tag pass on `testschnipsel`.
-- [ ] An item of an unregistered kind:
+- [x] An item of an unregistered kind:
       - answers 404 on `getItem`;
       - is absent from `listItems`, children and search;
       - is not played, scheduled, matched or chosen by cleanup.
 
       Scan, refresh, cleanup preview and housekeeping succeed with it present (host test, both providers).
-- [ ] API values are unchanged:
+- [x] API values are unchanged:
       - item operations answer the same `kind` values;
       - import DTOs answer `movie`/`show`/`season`/`episode` (test with the Plex fake);
       - a `kind` query value outside the registry answers 400 `item.field_invalid` as today, and `kind=Movie`
@@ -215,15 +215,15 @@ Decisions of 2026-12-17 (recorded as D165 by this plan):
       - `docs/api/openapi.json` differs only by the new `ImportItemKind` schema (same values) and the three source
         DTO references to it; the `ItemKind` component keeps its enum and order;
       - `npm run api:check` is green and `openapi:breaking` reports nothing breaking.
-- [ ] Stored import identity hashes are unchanged. A golden-hash test over `SourceSnapshot.IdentityHash()` fixes the
+- [x] Stored import identity hashes are unchanged. A golden-hash test over `SourceSnapshot.IdentityHash()` fixes the
       value computed by the code before this plan. A source item with `MatchedBy=Manual` stored before the plan is not
       "source changed" afterwards (test).
-- [ ] The existing test suites pass. Every changed expectation is listed in the plan under "Changed expectations" with
+- [x] The existing test suites pass. Every changed expectation is listed in the plan under "Changed expectations" with
       its reason, and nothing else changed beyond mechanical renames.
-- [ ] `dotnet test --project tests/Snugshelf.IntegrationTests` (all classes, both providers, Docker context
+- [x] `dotnet test --project tests/Snugshelf.IntegrationTests` (all classes, both providers, Docker context
       `docker-host`) ran green on the final plan tree, and `VERIFY_LEVEL=quick node .claude/verify.js` is green on the
       same tree.
-- [ ] D165, ADDONS.md 2.2 and 6.3, VIEWS.md, DATA_MODEL.md, IMPORT.md, the TESTPLAN item (with the old/new image x
+- [x] D165, ADDONS.md 2.2 and 6.3, VIEWS.md, DATA_MODEL.md, IMPORT.md, the TESTPLAN item (with the old/new image x
       old/new database matrix) and the touched CLAUDE.md files describe the built state. The linked roadmap task is
       ticked.
 
