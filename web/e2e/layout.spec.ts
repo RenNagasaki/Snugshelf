@@ -2,8 +2,9 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { admin, signInForToken } from './helpers';
 
 /**
- * Feedback J scope 11: a modal dialog locks the page scroll, icon and text buttons of an action row share one centre
- * line (also the text play button with "From start" of scope 9, play target stubbed to resume), the integration card
+ * Feedback J scope 11: a modal dialog locks the page scroll, the detail page play buttons ("From start" of scope 9,
+ * play target stubbed to resume) keep a line of their own and the actions below share one centre line and do not move
+ * with the resume state, the integration card
  * footer keeps its distance. Uses "Big Buck Bunny" of the `<run>-items` data and an own
  * Sonarr instance created through the API (removed in `afterAll`).
  */
@@ -86,9 +87,9 @@ async function centres(row: Locator): Promise<{ name: string; icon: boolean; cen
   );
 }
 
-function expectOneCentreLine(found: { name: string; icon: boolean; centre: number }[]) {
+function expectOneCentreLine(found: { name: string | null; icon: boolean; centre: number }[], needsText = true) {
   expect(found.some((b) => b.icon), JSON.stringify(found)).toBe(true);
-  expect(found.some((b) => !b.icon), JSON.stringify(found)).toBe(true);
+  if (needsText) expect(found.some((b) => !b.icon), JSON.stringify(found)).toBe(true);
   const lines = found.map((b) => b.centre);
   expect(Math.max(...lines) - Math.min(...lines), JSON.stringify(found)).toBeLessThanOrEqual(1);
 }
@@ -126,16 +127,33 @@ test('the page does not scroll under the open item editor', async () => {
   await expect.poll(scrollY).toBeGreaterThan(0);
 });
 
-test('icon and text buttons of the detail page actions share one centre line', async () => {
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto(`item/${movieId}`);
-  const row = page.locator('.item-main > .actions');
-  await expect(row.getByRole('button', { name: 'Edit metadata' })).toBeVisible();
-  expectOneCentreLine(await centres(row));
-});
+/** The play line of the detail actions and every other visible control of the row with its centre. */
+async function actionLines(row: Locator) {
+  return row.evaluate((element) => {
+    const play = element.querySelector<HTMLElement>('.play-actions');
+    const box = play?.getBoundingClientRect();
+    const describe = (b: HTMLElement) => {
+      const r = b.getBoundingClientRect();
+      return { name: b.getAttribute('aria-label') ?? b.textContent, icon: b.classList.contains('icon-button'), centre: r.top + r.height / 2, top: r.top, height: r.height };
+    };
+    const visible = [...element.querySelectorAll<HTMLElement>('button, a')]
+      .filter((b) => b.closest('dialog') === null && b.checkVisibility({ visibilityProperty: true }));
+    return {
+      playBottom: box?.bottom ?? Number.NaN,
+      play: visible.filter((b) => play?.contains(b) === true).map(describe),
+      rest: visible.filter((b) => play?.contains(b) !== true).map(describe),
+    };
+  });
+}
 
-test('the text play button and "From start" share the centre line and the 44 px height with the icon buttons', async () => {
+test('the play buttons keep a line of their own: the actions below sit the same with and without "From start"', async () => {
   await page.setViewportSize({ width: 1600, height: 900 });
+  const row = page.locator('.item-main > .actions');
+  await page.goto(`item/${movieId}`);
+  await expect(row.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Edit metadata' })).toBeVisible();
+  const plain = await actionLines(row);
+
   await page.route(`**/api/v1/items/${movieId}/play-target`, (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -144,20 +162,19 @@ test('the text play button and "From start" share the centre line and the 44 px 
   );
   try {
     await page.goto(`item/${movieId}`);
-    const row = page.locator('.item-main > .actions');
     await expect(row.getByRole('link', { name: 'Resume', exact: true })).toBeVisible();
     await expect(row.getByRole('link', { name: 'From start', exact: true })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Edit metadata' })).toBeVisible();
-    // The longer row wraps: compare the buttons on the visual line of the play button.
-    const found = await centres(row);
-    const playLine = found.find((b) => b.name === 'Resume')?.centre ?? Number.NaN;
-    const onLine = found.filter((b) => Math.abs(b.centre - playLine) < 20);
-    expect(onLine.filter((b) => !b.icon).map((b) => b.name)).toEqual(expect.arrayContaining(['Resume', 'From start']));
-    expectOneCentreLine(onLine);
-    const heights = await row.evaluate((element) =>
-      [...element.querySelectorAll<HTMLElement>('.play-action, .play-from-start')].map((b) => b.getBoundingClientRect().height),
-    );
-    expect(heights).toEqual([44, 44]);
+    const resumed = await actionLines(row);
+
+    expect(plain.play.map((b) => b.name)).toEqual(['Play']);
+    expect(resumed.play.map((b) => [b.name, b.height])).toEqual([['Resume', 44], ['From start', 44]]);
+    expect(Math.abs((resumed.play[0]?.centre ?? 0) - (resumed.play[1]?.centre ?? Number.NaN))).toBeLessThanOrEqual(1);
+    for (const layout of [plain, resumed]) {
+      expect(Math.min(...layout.rest.map((b) => b.top)), JSON.stringify(layout)).toBeGreaterThanOrEqual(layout.playBottom);
+      expectOneCentreLine(layout.rest, false);
+    }
+    expect(resumed.rest.map((b) => [b.name, b.centre])).toEqual(plain.rest.map((b) => [b.name, b.centre]));
   } finally {
     await page.unroute(`**/api/v1/items/${movieId}/play-target`);
   }

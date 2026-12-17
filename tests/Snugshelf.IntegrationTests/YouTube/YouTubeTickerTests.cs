@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Integrations.YouTube;
@@ -74,6 +75,25 @@ public sealed class YouTubeTickerTests(PostgresFixture postgres)
         await using var db = await scene.Host.ContextAsync();
         var row = await db.UserNotifications.AsNoTracking().SingleAsync(Ct);
         Assert.Equal((scene.Library, """{"videoId":"AAAAAAAAAA2","channelId":"UCaaaaaaaaaaaaaaaaaaaaaa"}"""), (row.TargetLibraryId, row.PayloadJson));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task New_videos_announce_the_library_change_to_the_linked_user_only(DatabaseKind kind)
+    {
+        await using var scene = await StartSceneAsync(kind);
+        var received = new List<LibraryChangedEvent>();
+        using var subscription = scene.Host.Host.Services.GetRequiredService<IEventBus>().Subscribe<IClientEvent>(e =>
+        {
+            if (e is LibraryChangedEvent changed)
+                lock (received)
+                    received.Add(changed);
+        });
+        scene.Fake.Feed(ChannelA, "Werkstatt", null, ("AAAAAAAAAA1", "Neu", Start.AddMinutes(10)));
+
+        await RunFeedsAsync(scene.Host);
+
+        Assert.Equal([new LibraryChangedEvent(scene.Library, scene.User)], received);
     }
 
     [Theory]

@@ -214,7 +214,7 @@ export function SurpriseBlock({ libraryId }: { readonly libraryId?: string | und
                 size={18}
                 label={t('surprise.removeFilter', { filter: c.text })}
                 onClick={() => {
-                  change({ [c.key]: undefined });
+                  change(c.key === 'libraryId' ? { libraryId: undefined, genre: undefined } : { [c.key]: undefined });
                   removedAt.current = index;
                 }}
               />

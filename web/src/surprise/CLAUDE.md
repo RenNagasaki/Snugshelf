@@ -14,7 +14,8 @@
   Genres (`/items/facets` of the chosen shelf, `itemKeys.facets`) load only while the popover is open.
 - Filters: shelf, genre, length, age rating, minimum rating ("Mindestbewertung", the TMDB/NFO `Item.Rating`), "Nur Ungesehenes".
   Remembered in localStorage per user and place (`snugshelf-surprise-<user>-home` or `-library:<id>`, validated on read,
-  `surprise.ts`, unchanged by the tile). A chip removes exactly its filter (the shelf chip keeps the genre). A hit opens
+  `surprise.ts`, unchanged by the tile). A chip removes exactly its filter; the shelf chip also drops the genre, like a shelf change in the
+  popover (genres come from the chosen shelf). A hit opens
   `/item/$id`, 204 shows an inline status.
 - Texts `locales/<lang>/surprise.json`. Tests `surprise/*.test.ts(x)` (popover open/close and focus, chips, storage, dice query),
   E2E `e2e/surprise.spec.ts` (`<run>-items`, fixtures `e2e/fixtures/media/surprise/movies`: tile geometry, popover focus, chips).

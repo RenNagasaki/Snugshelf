@@ -256,7 +256,7 @@ The client reports progress every ~10 s via `POST /api/v1/sessions/{id}/progress
   | Session started/active/dormant/ended (`session`, D30, "ended" with `endReason`, D35) | admins and the user themselves |
   | Progress (`progress`, continue watching in other tabs) | only the user themselves. Admins see positions via `session` and `GET /activity` (D81, M-3) |
   | Item changed/added (`item`), merged (`item-merged`, D74) | users with access to the library and a matching age rating (on merge for the target) |
-  | Library changed (`library-changed`, throttle D74) | users with access to the library |
+  | Library changed (`library-changed`, throttle D74) | users with access to the library; a change of one user's view (YouTube ticker, D164) only that user |
   | User state (`item-state`) | only the user themselves (not even an admin) |
   | Sidebar order (`sidebar-order`, D150) | only the user themselves (not even an admin) |
   | User language (`user-language`) and theme option (`theme-language`), D162 | only the user themselves (not even an admin) |

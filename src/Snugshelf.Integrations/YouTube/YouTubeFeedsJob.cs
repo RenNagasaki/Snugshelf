@@ -160,7 +160,7 @@ public sealed class YouTubeFeedsJob(
                 counters["notifications"]++;
         }
         foreach (var library in visible)
-            events.Publish(new LibraryChangedEvent(library.Id));
+            events.Publish(new LibraryChangedEvent(library.Id, link.UserId));
     }
 
     private async Task RefreshTitleAsync(YouTubeAccountLink link, DateTimeOffset now, CancellationToken cancellationToken)

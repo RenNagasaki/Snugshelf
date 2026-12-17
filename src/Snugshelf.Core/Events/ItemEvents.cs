@@ -34,8 +34,10 @@ public sealed record ItemMergedEvent(Guid LibraryId, Guid FromItemId, Guid ItemI
 /// <summary>
 /// Client-Event <c>library-changed</c>: zu viele Änderungen für einzelne Events (Drossel, Review <c>2026-11-21-m2-plans</c>
 /// H-3), der Client verwirft die Listen der Bibliothek. Ohne Item-Daten, sichtbar mit Zugriff auf die Bibliothek.
+/// With <paramref name="UserId"/> the change concerns only that user's view of the library (YouTube per user, D164):
+/// then only that user sees it, admins included.
 /// </summary>
-public sealed record LibraryChangedEvent(Guid LibraryId) : IClientEvent
+public sealed record LibraryChangedEvent(Guid LibraryId, Guid? UserId = null) : IClientEvent
 {
     public string EventType => ClientEventTypes.LibraryChanged;
 

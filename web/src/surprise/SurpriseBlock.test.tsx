@@ -220,6 +220,22 @@ describe('SurpriseBlock on For you', () => {
     expect(Object.fromEntries(calls[0] ?? [])).toEqual({});
   });
 
+  it('drops the genre with the shelf chip, since the genres come from the chosen shelf', async () => {
+    localStorage.setItem('snugshelf-surprise-u1-home', JSON.stringify({ libraryId: 'lib-m', genre: 'Drama', maxRuntime: 90 }));
+    const { calls } = renderBlock(undefined, [() => json(card('m5'))]);
+    await ready();
+    await waitFor(() => { expect(chipTexts()).toEqual(['Shelf: Movies', 'Genre: Drama', 'Length: up to 90 min']); });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take Shelf: Movies out of the filters' }));
+    expect(chipTexts()).toEqual(['Length: up to 90 min']);
+    expect(JSON.parse(localStorage.getItem('snugshelf-surprise-u1-home') ?? 'null')).toEqual({ maxRuntime: 90 });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take Length: up to 90 min out of the filters' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    await screen.findByText('item page m5');
+    expect(Object.fromEntries(calls[0] ?? [])).toEqual({ maxRuntime: '90' });
+  });
+
   it('shows no chip for a remembered shelf that is no longer selectable and does not send it', async () => {
     localStorage.setItem('snugshelf-surprise-u1-home', JSON.stringify({ libraryId: 'lib-d', unwatched: true }));
     const { calls } = renderBlock(undefined, [() => json(card('m4'))]);

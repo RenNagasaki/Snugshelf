@@ -15,7 +15,8 @@ export { isPlayable } from './PlayButton';
 
 /**
  * Primary play button of the detail page (slot `actions` order 5, Feedback J scope 9): icon and text, "Play" or, when
- * the target resumes, "Resume" plus "From start" (`/play/$id?start=0`). Movie and episode link to themselves, show and
+ * the target resumes, "Resume" plus "From start" (`/play/$id?start=0`), on a line of their own above the other actions
+ * so the row below sits the same in every state. Movie and episode link to themselves, show and
  * season jump to the target of `GET /items/{id}/play-target` (D122). Signed in only.
  */
 export function PlayAction({ item }: ItemSlotProps) {
@@ -39,7 +40,7 @@ function PlayActions({ item }: { readonly item: ItemDetail }) {
     </>
   );
   return (
-    <>
+    <div className="play-actions">
       {isPlayable(item.kind) ? (
         <Link to="/play/$id" params={{ id: item.id }} className="play-action">
           {content}
@@ -54,7 +55,7 @@ function PlayActions({ item }: { readonly item: ItemDetail }) {
           {t('player.fromStart')}
         </Link>
       )}
-    </>
+    </div>
   );
 }
 

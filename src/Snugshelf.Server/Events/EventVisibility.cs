@@ -35,8 +35,9 @@ public sealed class EventVisibility(IItemVisibilityCache items, IClientEventRule
                 clientEvent is IItemClientEvent item ? CanSeeItem(subscriber, item) : subscriber.IsAdmin,
             // Fremder Status geht auch an Admins nicht (Privatsphäre), nur der Probe-Test ohne User sieht die Regel.
             ClientEventTypes.ItemState => clientEvent is ItemStateChangedEvent state ? state.UserId == subscriber.UserId : subscriber.IsAdmin,
-            ClientEventTypes.LibraryChanged => subscriber.IsAdmin
-                || (clientEvent is LibraryChangedEvent library && items.GetViewer(subscriber.UserId) is { } viewer && viewer.LibraryIds.Contains(library.LibraryId)),
+            ClientEventTypes.LibraryChanged => clientEvent is LibraryChangedEvent library
+                ? (library.UserId is not { } owner || owner == subscriber.UserId) && (subscriber.IsAdmin || CanSeeLibrary(subscriber, library.LibraryId))
+                : subscriber.IsAdmin,
             // Sessions (M3): eigene und für Admins alle. Fortschritt nur der eigene User (D81 M-3), ohne User nur der Probe-Test.
             ClientEventTypes.Session => subscriber.IsAdmin || (clientEvent is SessionClientEvent session && session.UserId == subscriber.UserId),
             ClientEventTypes.Progress => clientEvent is ProgressClientEvent progress ? progress.UserId == subscriber.UserId : subscriber.IsAdmin,
@@ -66,6 +67,9 @@ public sealed class EventVisibility(IItemVisibilityCache items, IClientEventRule
         return subscriber.IsAdmin
             || (items.GetViewer(subscriber.UserId) is { } viewer && viewer.CanSee(clientEvent.LibraryId, clientEvent.EffectiveAgeRating));
     }
+
+    private bool CanSeeLibrary(EventSubscriber subscriber, Guid libraryId) =>
+        items.GetViewer(subscriber.UserId) is { } viewer && viewer.LibraryIds.Contains(libraryId);
 
     /// <summary>
     /// <c>updated</c> and <c>programs</c>: whoever passes the audience after the change. <c>removed</c>: whoever passed it

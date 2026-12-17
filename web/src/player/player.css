@@ -1,4 +1,13 @@
 /* Bereich `player` (ROADMAP M3 0c). */
+/* Own line in the detail actions: "From start" appearing must not move the actions below (Feedback J). */
+.play-actions {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
 .play-action {
   display: inline-flex;
   align-items: center;

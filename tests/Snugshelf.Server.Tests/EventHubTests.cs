@@ -399,6 +399,21 @@ public sealed class ItemEventVisibilityTests
     }
 
     [Fact]
+    public void Library_changed_for_one_user_goes_only_to_that_user_with_access()
+    {
+        var library = Guid.CreateVersion7();
+        var other = Guid.CreateVersion7();
+        _items.Viewers[User.UserId] = new ItemViewer(User.UserId, false, new HashSet<Guid> { library }, null, UnratedPolicy.Show);
+        _items.Viewers[other] = new ItemViewer(other, false, new HashSet<Guid> { library }, null, UnratedPolicy.Show);
+
+        Assert.True(_visibility.CanSee(User, new LibraryChangedEvent(library, User.UserId)));
+        Assert.False(_visibility.CanSee(User with { UserId = other }, new LibraryChangedEvent(library, User.UserId)));
+        Assert.False(_visibility.CanSee(Admin, new LibraryChangedEvent(library, User.UserId)));
+        Assert.True(_visibility.CanSee(Admin, new LibraryChangedEvent(library, Admin.UserId)));
+        Assert.False(_visibility.CanSee(User, new LibraryChangedEvent(Guid.CreateVersion7(), User.UserId)));
+    }
+
+    [Fact]
     public void Library_changed_needs_access_and_item_state_goes_only_to_its_user()
     {
         var library = Guid.CreateVersion7();

@@ -160,7 +160,7 @@ export interface paths {
          *     - `item`: item added or changed. Users who can see the item (library access and age rating).
          *     - `item-merged`: item merged, old ID to target. Users who can see the target.
          *     - `item-state`: user state of an item changed. The own user only, not other admins.
-         *     - `library-changed`: many items of a library changed. Admins and users with access to the library.
+         *     - `library-changed`: many items of a library changed. Admins and users with access to the library; with a user (YouTube per user) only that user.
          *     - `session`: playback session started, active/idle or ended with endReason. The own user and admins.
          *     - `progress`: playback progress of a session. The own user only, not admins.
          *     - `import-progress`: progress and counters of an import run or rematch. Admins only.
