@@ -695,18 +695,17 @@ privacy-gate:
 # wird nie still überschrieben. Committer ist, wer die Pipeline ausgelöst hat. Ziel steht fest hier (eine
 # Projektvariable könnte es sonst umleiten), GITHUB_USER/GITHUB_PAT (maskiert, geschützt) nur über den
 # Credential-Helper, nie in der URL oder im Log.
-# Vorerst `when: manual`, bis der erste Snapshot auf GitHub geprüft ist; danach beide `when`/`allow_failure` streichen.
+# Automatic since 2026-12-17 (first snapshot checked on GitHub). Never in the weekly github-about schedule pipeline:
+# it would push a new parentless commit of an unchanged tree.
 mirror:github:
   stage: mirror
   image: alpine:3.22
   needs: [gitleaks, privacy-gate, smoke:image, e2e, scan:trivy]
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-      allow_failure: true
     - if: $CI_COMMIT_TAG
-      when: manual
-      allow_failure: true
   interruptible: false
   resource_group: github-mirror
   variables:

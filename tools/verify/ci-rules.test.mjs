@@ -127,16 +127,16 @@ test('the local key of an included gated job sets only optional needs, so the ch
 
 const SCHEDULE_NEVER = { if: '$CI_PIPELINE_SOURCE == "schedule"', when: 'never' };
 
-/** Publish and deploy jobs that a schedule pipeline would start without a hand on the button. */
+/** Mirror, publish and deploy jobs that a schedule pipeline would start without a hand on the button. */
 export function scheduleUnguarded(jobs) {
   return Object.entries(jobs)
-    .filter(([, job]) => (job.stage === 'publish' || job.stage === 'deploy') && job.when !== 'manual')
+    .filter(([, job]) => ['mirror', 'publish', 'deploy'].includes(job.stage) && job.when !== 'manual')
     .filter(([, job]) => !(job.rules?.length && job.rules.every((rule) => rule.when === 'manual')))
     .filter(([, job]) => !job.rules || JSON.stringify(job.rules[0]) !== JSON.stringify(SCHEDULE_NEVER))
     .map(([name]) => name);
 }
 
-test('no publish or deploy job runs in the weekly github-about schedule pipeline', () => {
+test('no mirror, publish or deploy job runs in the weekly github-about schedule pipeline', () => {
   assert.deepEqual(scheduleUnguarded(jobs), []);
 });
 
@@ -147,8 +147,9 @@ by-hand: { stage: publish, when: manual, script: [x] }
 by-rule: { stage: publish, rules: [{ if: $CI_COMMIT_BRANCH, when: manual }], script: [x] }
 open: { stage: deploy, rules: [{ if: $CI_COMMIT_BRANCH }], script: [x] }
 bare: { stage: deploy, script: [x] }
+mirror: { stage: mirror, rules: [{ if: $CI_COMMIT_BRANCH }], script: [x] }
 `));
-  assert.deepEqual(scheduleUnguarded(synthetic), ['open', 'bare']);
+  assert.deepEqual(scheduleUnguarded(synthetic), ['open', 'bare', 'mirror']);
 });
 
 test('the chain check treats an included gated job as .post', () => {
