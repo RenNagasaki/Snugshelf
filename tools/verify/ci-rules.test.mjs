@@ -14,9 +14,14 @@ const YAML = createRequire(join(root, 'web', 'package.json'))('yaml');
 const TEST_JOBS = ['test:web', 'license:check', 'test:server:pg18', 'migrations:check', 'openapi:check', 'openapi:breaking', 'smoke:image', 'e2e', 'scan:trivy'];
 const GATED_STAGES = new Set(['mirror', 'publish', 'deploy', '.post']);
 const BACKEND_JOBS = ['test:server:pg18', 'migrations:check', 'openapi:check'];
-const INCLUDES = ['private/claude:tools/ci/privacy-gate.gitlab-ci.yml', 'private/claude:tools/ci/github-about.gitlab-ci.yml'];
+const INCLUDES = [
+  'private/claude:tools/ci/privacy-gate.gitlab-ci.yml',
+  'private/claude:tools/ci/github-about.gitlab-ci.yml',
+  'private/claude:tools/ci/site-check.gitlab-ci.yml',
+];
 // Included jobs are invisible here; the local key of an included gated job may only add needs, and the chain check
-// runs on it with the stage and resource_group of the template.
+// runs on it with the stage and resource_group of the template. The site-check template (site-check without needs,
+// so after every earlier stage; update-website needs only site-check) forbids a local key (site-check ci.own-job).
 const INCLUDED_GATED = { 'github-about': { stage: '.post', resource_group: 'github-mirror' } };
 const SHORT_CIRCUIT = 'if [ "$BACKEND_COVERED" = "covered:$CI_PIPELINE_ID" ]; then';
 const KEYWORDS = new Set(['stages', 'include', 'workflow', 'default', 'variables', 'image', 'services', 'cache', 'before_script', 'after_script']);

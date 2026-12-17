@@ -1,4 +1,5 @@
-# Snugshelf
+<p align="center"><img src="site/images/icon.png" width="96" height="96" alt=""></p>
+<h1 align="center">Snugshelf</h1>
 
 Self-hosted media server for movies and series, with a WebUI and an open REST API for your own apps.
 Intended as an alternative to Plex: libraries, playback with transcoding, multiple users with permissions per

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "type": "oss",
+  "slug": "snugshelf",
+  "name": "Snugshelf",
+  "platforms": ["Web", "Linux"],
+  "license": "AGPL-3.0-only",
+  "links": {
+    "source": "https://github.com/RenNagasaki/Snugshelf",
+    "issues": "https://github.com/RenNagasaki/Snugshelf/issues",
+    "docs": "https://github.com/RenNagasaki/Snugshelf/blob/main/docs/DEPLOYMENT.md"
+  },
+  "icon": "icon.png"
+}

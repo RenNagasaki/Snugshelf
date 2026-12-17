@@ -26,6 +26,8 @@ include:
     file: tools/ci/privacy-gate.gitlab-ci.yml
   - project: private/claude
     file: tools/ci/github-about.gitlab-ci.yml
+  - project: private/claude
+    file: tools/ci/site-check.gitlab-ci.yml
 
 workflow:
   rules:
@@ -689,7 +691,6 @@ privacy-gate:
     - apk add --no-cache git >/dev/null
     - sh tools/ci/github-snapshot.sh
 
-# site-check: not-listed
 # main mit force (jeder Snapshot ist ein neuer Commit ohne Eltern), Tags ohne force: ein vorhandener Tag auf GitHub
 # wird nie still überschrieben. Committer ist, wer die Pipeline ausgelöst hat. Ziel steht fest hier (eine
 # Projektvariable könnte es sonst umleiten), GITHUB_USER/GITHUB_PAT (maskiert, geschützt) nur über den
