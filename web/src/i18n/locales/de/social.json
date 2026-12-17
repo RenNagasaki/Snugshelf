@@ -54,7 +54,7 @@
       },
       "reportConfirm": "Ja, melden",
       "reported": "Gemeldet. Die Admins sehen es sich an.",
-      "block": "Person blockieren",
+      "block": "Blockieren",
       "blockLabel": "{{name}} blockieren",
       "blockQuestion": "{{name}} blockieren? Du siehst dann keine Rezensionen und Empfehlungen von {{name}} mehr.",
       "blockConfirm": "Ja, blockieren"

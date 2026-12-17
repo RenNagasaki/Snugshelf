@@ -54,7 +54,7 @@
       },
       "reportConfirm": "Yes, report",
       "reported": "Reported. The admins will take a look.",
-      "block": "Block user",
+      "block": "Block",
       "blockLabel": "Block {{name}}",
       "blockQuestion": "Block {{name}}? You will no longer see reviews and recommendations from {{name}}.",
       "blockConfirm": "Yes, block"
